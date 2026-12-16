@@ -1,0 +1,9 @@
+Blueprint Racer is a racing game played on your own drawing. A closed outline in CadCraft becomes the circuit: draw a loop with the Polyline tool (or a circle), press the Racer button, and a moment later you are in the driver's seat of an open-wheel car on it, with its wheel, its dash and a helmet in front of you, or behind the car if you prefer.
+
+Race up to seven rivals that follow the road, brake for the corners and move over for a car in their way, or drive a time trial against the ghost of your own best lap, with the gap to it on your dash. It is drawn as glowing wireframe on a night circuit, or as white lines on blueprint blue, with towers and grandstands at the roadside. Keyboard, gamepad or racing wheel: controllers are ignored until you tick the box, and the settings show every axis of a wheel live so its pedals can be found.
+
+If the points of your polyline carry heights, the circuit has hills: the car slows going up and runs going down, and the camera rises and falls with the road. Eight demo circuits come with it, two of them with hills: a kinked oval, a blocky loop of square corners, a sprawling meander, a mountain climb and more.
+
+It is also a showcase of what an add-on can do. It registers commands and a toolbar button, opens a window in the shared dialog look, draws on a canvas over the drawing area, reads the open drawing, and writes ordinary entities back into it as one undo step: a demo circuit, the line you drove in three colors of speed with a ring at each braking point, and your whole race on a NEW SHEET, an A3 layout with the circuit, every car's line, numbered corners, the results, your laps and a speed trace. Everything runs in the page and nothing is sent anywhere.
+
+The cars, rivals, rules and circuits are our own. This is a game for fun, not a drafting tool, and it is not a copy of any other game or of any real circuit.

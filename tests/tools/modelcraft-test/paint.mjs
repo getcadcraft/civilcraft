@@ -139,6 +139,55 @@ export async function run({ ok, close, section, APP }) {
     m.setAttr('color', 0, [0, 0, 0, 0]);
     ok(col(m, 0).join() === '1,1,1,1', 'a corner never written counts as white');
   }
+
+  // 0.15 MW.746: height band, brushed colors into 3MF and OBJ, filament numbers
+  const P3 = await import(path.join(APP, 'print3d.js'));
+  const E = await import(path.join(APP, 'mesh/paint-export.js'));
+  const { printTriangles } = await import(path.join(APP, 'print-mc.js'));
+  const { exportObj } = await import(path.join(APP, 'io/obj.js'));
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  section('paint colors: height band');
+  {
+    const m = cube();
+    ok(P.facesInBand(m, I, 0.9, 2).join() === '1', 'only the top face has its middle above 0.9');
+    ok(P.facesInBand(m, I, 0.6, 0.4).length === 4, 'the four sides, whichever height is given first');
+    ok(P.facesInBand(m, I, 1.5, 2).length === 0, 'nothing above the cube');
+  }
+  section('paint colors: files');
+  {
+    const model = new M.Model(), m = cube();
+    ok(E.brushedTriangles(m) === null, 'no color layer: nothing brushed');
+    const redHex = colorToHex(red), blueHex = colorToHex(blue);
+    new Painter(m).fill([1], red); new Painter(m).fill(null, blue); new Painter(m).fill([1], red);
+    const d = model.newMeshDef(m, 'cube');
+    model.place(model.root, d.id, I);
+    const pt = printTriangles(model);
+    const byColor = new Map(); for (const x of pt.tris) byColor.set(x.color, (byColor.get(x.color) || 0) + 1);
+    // the two faces' corners are separate in the color layer, so the top stays red and the rest blue
+    ok(pt.tris.length === 12 && byColor.get(redHex) === 2 && byColor.get(blueHex) === 10 && pt.brushed === 2, 'print triangles carry the brushed colors', [...byColor].join(' '));
+    const pm = P3.meshFromTriangles(pt.tris);
+    const xml = (z) => new TextDecoder().decode(z);
+    const plain = xml(P3.threeMF(pm));
+    ok(plain.includes('displaycolor="' + redHex.toUpperCase() + 'FF"') && plain.includes('displaycolor="' + blueHex.toUpperCase() + 'FF"'), '3MF has both colors');
+    const bases = (s) => [...s.matchAll(/<base name="([^"]*)" displaycolor="([^"]*)"/g)].map((x) => x[2]);
+    const third = xml(P3.threeMF(pm, { filaments: { [redHex]: 3, [blueHex]: 4 } }));
+    ok(bases(third).join() === ['#C8C8C8FF', '#C8C8C8FF', redHex.toUpperCase() + 'FF', blueHex.toUpperCase() + 'FF'].join(), 'filament 3 and 4 with 1 and 2 unused: listed third and fourth', bases(third).join());
+    ok(third.includes('p1="2"') && third.includes('p1="3"') && !third.includes('p1="0"'), 'the triangles point at those places');
+    const f = P3.filamentSlots([{ color: 'a', n: 1 }, { color: 'b', n: 5 }, { color: 'c', n: 2 }], { b: 2 });
+    ok(f.slots.join() === 'a,b,c' && f.at.get('b') === 1, 'colors without a number take the lowest free places', f.slots.join());
+    const same = P3.filamentSlots([{ color: 'a', n: 1 }, { color: 'b', n: 5 }], { a: 1, b: 1 });
+    ok(same.slots.join() === 'b' && same.at.get('a') === 0, 'one number for two colors: the more used one names it');
+    const many = Array.from({ length: 200 }, (_, i) => colorToHex([i / 200, (i * 7 % 200) / 200, 0.3, 1]));
+    const lim = P3.limitColors(many, 16);
+    ok(new Set(lim.values()).size <= 16 && lim.size === new Set(many).size, 'many brushed colors come down to 16', String(new Set(lim.values()).size));
+    const o = exportObj(model);
+    ok(o.report.brushed === 2 && o.mtl.includes('newmtl Colour_' + redHex.slice(1)) && o.mtl.includes('newmtl Colour_' + blueHex.slice(1)) && o.obj.includes('usemtl Colour_' + redHex.slice(1)), 'OBJ has both colors as materials', o.mtl);
+    // one corner of one face differs: that face goes out as its triangles
+    const m2 = cube(); new Painter(m2).layer(); m2.setAttr('color', m2.faceCorners(1)[1], red);
+    const model2 = new M.Model(), d2 = model2.newMeshDef(m2, 'c'); model2.place(model2.root, d2.id, I);
+    const o2 = exportObj(model2);
+    ok(o2.report.faces === 7 && o2.report.brushed >= 1, 'a face with two colors is written as two triangles', String(o2.report.faces));
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

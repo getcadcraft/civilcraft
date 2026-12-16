@@ -136,6 +136,76 @@ export async function run({ ok, section, APP }) {
     back.load(JSON.parse(JSON.stringify(model.toJSON())));
     const bd = [...back.defs.values()].find((x) => x.mods?.length);
     ok(bd.mods[0].params.image === id && bd.mods[0].params.size === 0.04, 'saved and opened: the settings are in the file'); }
+  // MW.843: on part of the surface only — a mask object, Inside or Outside, with a fade
+  { const MK = await I('mesh/mask.js');
+    const tris = (lists) => { const pos = [], tri = [], parts = [];
+      for (const [p, t] of lists) { const b = pos.length / 3; pos.push(...p); tri.push(...t.map((i) => i + b)); parts.push(tri.length / 3); }
+      return { pos: Float64Array.from(pos), tri: Uint32Array.from(tri), parts }; };
+    const boxAt = (x0, y0, z0, x1, y1, z1) => [[x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1],
+      [0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]];
+    const tube = (R, r, h, n) => { const p = [], t = [];
+      for (let i = 0; i < n; i++) { const a = (2 * Math.PI * i) / n, c = Math.cos(a), s = Math.sin(a); p.push(R * c, R * s, 0, R * c, R * s, h, r * c, r * s, h, r * c, r * s, 0); }
+      for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const a = i * 4 + k, b = ((i + 1) % n) * 4 + k, c = ((i + 1) % n) * 4 + ((k + 1) % 4), d = i * 4 + ((k + 1) % 4); t.push(a, b, c, a, c, d); }
+      return [p, t]; };
+    const B = MK.maskSolid(tris([boxAt(0, 0, 0, 1, 1, 1)])), T = MK.maskSolid(tris([tube(3, 2, 2, 48)]));
+    ok(B.parts.length === 1 && !B.open && MK.inside(B.parts[0], [0.5, 0.5, 0.5]) && MK.inside(B.parts[0], [1, 0.5, 0.5]) && MK.inside(B.parts[0], [0, 0, 0]) && !MK.inside(B.parts[0], [1.001, 0.5, 0.5]) && !MK.inside(B.parts[0], [0.5, 0.5, -0.001]),
+      'mask: inside and outside of a box; a point on its surface counts as inside');
+    let wrong = 0;
+    for (let i = -4; i <= 8; i++) for (let j = -4; j <= 8; j++) for (let k = -4; k <= 8; k++) {
+      const p = [i / 4, j / 4, k / 4];
+      if (MK.inside(B.parts[0], p) !== p.every((x) => x >= 0 && x <= 1)) wrong++;
+    }
+    ok(wrong === 0, 'mask: a grid of points level with the faces, edges and corners of the box, none miscounted (' + wrong + ')');
+    ok(MK.inside(T.parts[0], [2.5, 0, 1]) && MK.inside(T.parts[0], [0, -2.5, 0.5]) && !MK.inside(T.parts[0], [0, 0, 1]) && !MK.inside(T.parts[0], [1.5, 0, 1]) && !MK.inside(T.parts[0], [3.5, 0, 1]) && !MK.inside(T.parts[0], [2.5, 0, 2.5]),
+      'mask: a tube with a hole through it; a point on its axis is outside');
+    const open = MK.maskSolid(tris([[boxAt(0, 0, 0, 1, 1, 1)[0], boxAt(0, 0, 0, 1, 1, 1)[1].slice(6)]]));
+    ok(!open.parts.length && open.open === 1, 'mask: a box without a side is not closed');
+    const two = MK.maskSolid(tris([boxAt(0, 0, 0, 2, 1, 1), boxAt(1, 0, 0, 3, 1, 1)]));
+    const any = (p) => two.parts.some((S) => MK.inside(S, p));
+    ok(two.parts.length === 2 && any([0.5, 0.5, 0.5]) && any([1.5, 0.5, 0.5]) && any([2.5, 0.5, 0.5]) && !any([3.5, 0.5, 0.5]), 'mask: two meshes: inside any of them is inside, the overlap too');
+
+    // the knob: a cylinder of radius 20 and height 20 mm, knurled, against a box over its upper half
+    const knob = subdivide(PR.makePrimitive('cylinder', { r: 0.02, h: 0.02 }), 4, { flat: true }), zlo = knob.bounds().min[2], mid = zlo + 0.01;
+    const up = tris([boxAt(-0.03, -0.03, mid, 0.03, 0.03, zlo + 0.03)]);
+    const P0 = { pattern: 'knurl', size: 0.002, depth: 0.0005 };
+    const go = (p, data) => MD.evaluate(knob, MD.cleanMods([{ type: 'relief', params: { ...P0, ...p } }]), { refs: new Map(data ? [[0, { mask: data }]] : []) });
+    const full = go({}).mesh;
+    { let h = 0x811c9dc5; const u = new Uint8Array(full.P.buffer, full.P.byteOffset, full.nv * 24); for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u[i], 16777619) >>> 0;
+      ok(knob.faceCount === 12288 && full.nv === 12290 && h === 2446388072, 'mask: with none, the same vertex positions as before this build (' + h + ')'); }
+    const moved = (m, v) => Math.hypot(m.P[v * 3] - knob.P[v * 3], m.P[v * 3 + 1] - knob.P[v * 3 + 1], m.P[v * 3 + 2] - knob.P[v * 3 + 2]);
+    const want = (m, f) => { let bad = 0, n = 0; for (let v = 0; v < m.nv; v++) { const z = knob.P[v * 3 + 2], w = f(z); n += moved(m, v) > 1e-9; if (Math.abs(moved(m, v) - moved(full, v) * w) > 1e-12) bad++; } return { bad, n }; };
+    const ins = go({ mask: 'd9' }, up), a = want(ins.mesh, (z) => (z >= mid - 1e-12 ? 1 : 0));
+    ok(a.bad === 0 && a.n > 1000 && ins.mesh.info().closed && ins.mesh.faceCount === knob.faceCount && ins.info[0].mask === undefined, `mask Inside: the upper half only, the lower smooth, closed (${a.n} vertices moved)`);
+    const outs = go({ mask: 'd9', maskSide: 'outside' }, up), b = want(outs.mesh, (z) => (z >= mid - 1e-12 ? 0 : 1));
+    ok(b.bad === 0 && b.n > 1000 && outs.mesh.info().closed, `mask Outside: the lower half only (${b.n} vertices moved)`);
+    // fade 3 mm: the distance from the box is the distance from its lower face (its sides are far off the knob)
+    const s = (d) => { const x = Math.max(0, Math.min(1, d / 0.003)); return x * x * (3 - 2 * x); };
+    const fin = go({ mask: 'd9', maskFade: 0.003 }, up), c = want(fin.mesh, (z) => (z >= mid - 1e-12 ? s(z - mid) : 0));
+    const fout = go({ mask: 'd9', maskFade: 0.003, maskSide: 'outside' }, up), e = want(fout.mesh, (z) => (z >= mid - 1e-12 ? 0 : s(mid - z)));
+    ok(c.bad === 0 && e.bad === 0 && fin.mesh.info().closed, `mask fade 3 mm: rises smoothly from nothing at the edge to full depth, inside and outside (${c.bad}, ${e.bad})`);
+    const gone = go({ mask: 'd9' }, null), op = go({ mask: 'd9' }, tris([[up.pos, [...up.tri].slice(6)]]));
+    ok(want(gone.mesh, () => 1).bad === 0 && gone.info[0].mask === 'gone' && want(op.mesh, () => 1).bad === 0 && op.info[0].mask === 'open', 'mask gone or open: not used, and said so');
+    ok(MD.cleanMods([{ type: 'relief', params: {} }])[0].params.mask === '' && MD.cleanMods([{ type: 'relief', params: { mask: 'x', maskSide: 'no', maskFade: -1 } }])[0].params.maskFade === 0 && MD.refsOf(MD.cleanMods([{ type: 'relief', params: { mask: 'd4' } }]))[0].kind === 'mask',
+      'mask: an older file has none; bad values are cleaned; refsOf lists it');
+
+    // in a model: a group of two boxes as the mask, moved and turned; a deleted mask
+    const model = new M.Model(), I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const meshOf = ([p, t]) => { const v = []; for (let i = 0; i < p.length; i += 3) v.push([p[i], p[i + 1], p[i + 2]]); const f = []; for (let i = 0; i < t.length; i += 3) f.push([t[i], t[i + 1], t[i + 2]]); return knob.constructor.fromLists(v, f); };
+    const made = model.change('add', (mm) => {
+      const k = mm.newMeshDef(knob.clone(), 'Knob'); mm.place(mm.root, k.id, I4);
+      const g = mm.newMeshDef(meshOf(boxAt(-0.03, -0.03, 0, 0.03, 0.03, 0.004)), 'Low'); const h = mm.newMeshDef(meshOf(boxAt(-0.03, -0.03, 0, 0.03, 0.03, 0.004)), 'High');
+      const G = mm.newDef('group', 'Both');
+      { mm.place(G, g.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, zlo, 1]); mm.place(G, h.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, zlo + 0.016, 1]); mm.place(mm.root, G.id, I4); }
+      return { k: k.id, G: G?.id };
+    });
+    ok(!!made.G, 'mask: a group of two boxes');
+    model.change('relief', (mm) => { mm.def(made.k).mods = MD.cleanMods([{ type: 'relief', params: { ...P0, mask: made.G } }]); }, [made.k]);
+    const ev = new ME.ModEval(model), got = ev.now(model.def(made.k)).mesh;
+    const g = want(got, (z) => (z <= zlo + 0.004 + 1e-12 || z >= zlo + 0.016 - 1e-12 ? 1 : 0));
+    ok(g.bad === 0 && g.n > 500, `mask: a group: the pattern in both places and nowhere else (${g.bad} wrong of ${got.nv})`);
+    model.change('del', (mm) => { for (const [iid, i] of mm.root.insts) if (i.def === made.G) mm.root.insts.delete(iid); });
+    const after = ev.now(model.def(made.k));
+    ok(want(after.mesh, () => 1).bad === 0 && after.info[0].mask === 'gone', 'mask deleted: the whole surface again, and it says the mask is gone'); }
   // the worker's job: the same result with the pixels passed as data
   { const job = await I('mesh/mod-job.js'), arr = fine.toArrays(), m1 = mod({ pattern: 'picture', image: 'tabc', size: 0.04 });
     const out = job.evaluate({ mesh: arr, mods: [m1], refs: [[0, structuredClone({ image: img })]] });

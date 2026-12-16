@@ -70,6 +70,11 @@ export async function siteProgressMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ok(SM.readSiteProgress(W()).length === 0, 'one undo takes all three marks off');
   ed.redo();
   ok(SM.readSiteProgress(W()).length === 3, 'redo puts them back');
+  // MW.766: the phone card's mark of two picked walls is one step, with the live session's name on each
+  ed.modelChange(SM.setSiteProgressOp([wg[0], wg[1]], 'done', { on: '2026-12-13', by: 'Phone Pia' }));
+  ok(SM.readSiteProgress(W()).filter((x) => x.record.by === 'Phone Pia').length === 2, 'two walls marked in one op carry the name');
+  ed.undo();
+  ok(SM.readSiteProgress(W()).every((x) => x.record.by === 'Ann'), 'one undo takes both of those marks back');
   ed.modelChange(SM.setSiteProgressOp([wg[0]], 'started', { on: '2026-12-03' }));
   ok(SM.readSiteProgress(W()).find((x) => x.guid === wg[0]).record.state === 'started', 'a new mark replaces the old one');
   ed.modelChange(SM.setSiteProgressOp([wg[1]], '', {}));

@@ -47,10 +47,18 @@
 
   // ---- text ----
   function fold(s) { return String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
+  // FX.1198: a pop-up that is shut (the layout drop-down's list, a menu, a dialog) is not text anyone can see: it never makes a hit
+  function shut(n) { return n.nodeType === 1 && (n.hasAttribute('hidden') || (n.matches('[data-ws-pop], .shell-ws-pop, [popover], dialog:not([open])') && getComputedStyle(n).display === 'none')); }
+  function visibleText(el) {
+    var out = [], w = document.createTreeWalker(el, 1 | 4, { acceptNode: function (n) { return n !== el && shut(n) ? 2 : 1; } }), n;
+    while ((n = w.nextNode())) if (n.nodeType === 3) out.push(n.nodeValue);
+    return out.join('');
+  }
+  function inShut(n, root) { for (; n && n !== root; n = n.parentNode) if (shut(n)) return true; return false; }
   function textOf(el) {
-    var t = el.textContent || '', extra = [], n, i;
+    var t = visibleText(el), extra = [], n, i;
     n = el.querySelectorAll('[aria-label], [title], [placeholder]');
-    for (i = 0; i < n.length && i < 60; i++) extra.push(n[i].getAttribute('aria-label') || '', n[i].getAttribute('title') || '', n[i].getAttribute('placeholder') || '');
+    for (i = 0; i < n.length && i < 60; i++) { if (inShut(n[i], el)) continue; extra.push(n[i].getAttribute('aria-label') || '', n[i].getAttribute('title') || '', n[i].getAttribute('placeholder') || ''); }
     if (el.getAttribute) extra.push(el.getAttribute('aria-label') || '', el.getAttribute('title') || '');
     return fold(t + ' ' + extra.join(' '));
   }
@@ -75,7 +83,7 @@
     var prevHit = false;
     for (i = 0; i < kids.length; i++) {
       k = kids[i];
-      if (isHead(k) || isHidden(k) || k === none || k.tagName === 'SCRIPT' || k.tagName === 'STYLE') continue;
+      if (isHead(k) || isHidden(k) || shut(k) || k === none || k.tagName === 'SCRIPT' || k.tagName === 'STYLE') continue;
       if (k.getAttribute('data-sec-nav') !== null) continue;
       if (isLeaf(k)) {
         hit = whole || all(fold(ctx + ' ' + textOf(k)), terms);

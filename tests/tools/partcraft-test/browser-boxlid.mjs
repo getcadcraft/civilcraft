@@ -289,6 +289,76 @@ try {
   msg2 = (await bad()).join();
   ok(/meets a screw post/.test(msg2), 'a mount typed onto a corner post is refused in words: ' + msg2);
 
+  // ---- 0.15 MW.644: snap-on, sliding, seal: the brief's four acceptance checks, through the page ----
+  console.log('\n== MW.644 snap-on, sliding, seal');
+  await newPart(); await settle();
+  await cmd('boxlid-sizes');
+  const B3 = await idAt(0);
+  const lab3 = (text) => page.locator('[data-props]').getByLabel(text, { exact: true }).first();
+  const style = async (v) => { await sel('Lid style').selectOption(v); await settle(); };
+  await pc((id) => window.partcraft.selectFeature(id), B3); await settle();
+  await style('snap');
+  const strain = page.locator('[data-props] [data-boxlid-strain]');
+  ok((await pieces()).length === 2 && (await strain.count()) === 1, 'Snap-on: box and lid side by side; the panel shows the strain: ' + (await strain.textContent().catch(() => '')));
+  ok((await strain.getAttribute('data-boxlid-over')) === '0', 'no allowed strain typed: not red');
+  await setField(B3 + '.allow', 1);
+  const col = await strain.evaluate((e) => getComputedStyle(e).color);
+  ok((await strain.getAttribute('data-boxlid-over')) === '1' && /is-over/.test(await strain.getAttribute('class')), `allowed strain 1 typed: the figure turns red (${col}): ${await strain.textContent()}`);
+  await shot('mw644-1-snap');
+  await setField(B3 + '.allow', 5);
+  ok((await strain.getAttribute('data-boxlid-over')) === '0', 'allowed 5: not red');
+  await pc(() => document.activeElement?.blur());
+  await page.keyboard.press('Control+z'); await settle();
+  ok((await feat(B3)).allow === 1, 'Undo brings back the allowed strain 1');
+  await page.keyboard.press('Control+y'); await settle();
+  ok((await feat(B3)).allow === 5, 'Redo: 5');
+  const snapSaved = await pc(async () => (await import('/assets/apps/partcraft/dev/part.js')).toJSON(window.partcraft.part));
+
+  await style('slide');
+  const slide = page.locator('[data-props] [data-boxlid-slide]');
+  let pc3 = await pieces();
+  ok((await bad()).length === 0 && pc3.length === 2 && near(pc3[1].hi[1], 2, 1e-3), `Sliding: a flat plate 2 high beside the box; ${await slide.textContent().catch(() => '')}`);
+  ok((await feat(B3)).allow === undefined && (await feat(B3)).depth !== undefined, 'the snap fields left with the snap style');
+  await shot('mw644-2-slide');
+  await lab3('Click bumps (hold it shut)').check(); await settle();
+  ok((await bad()).length === 0 && near((await pieces())[1].hi[1], 2.7, 1e-3), 'Click bumps: ridges 0.7 high on the plate: ' + (await bad()).join());
+  await setField(B3 + '.radius', 25);
+  const slideMsg = (await bad()).join();
+  ok(/straight walls/.test(slideMsg) && /straight walls/.test(await page.textContent('[data-props]')), 'round opening: refused in words, in the panel too: ' + slideMsg);
+  await shot('mw644-3-slide-round');
+  await setField(B3 + '.radius', 4);
+  ok((await bad()).length === 0, 'corner radius back to 4: builds');
+  const slideSaved = await pc(async () => (await import('/assets/apps/partcraft/dev/part.js')).toJSON(window.partcraft.part));
+
+  await style('plug');
+  const volNoSeal = (await pieces())[1].vol;
+  await lab3('Seal (groove for an O-ring)').check(); await settle();
+  const seal = page.locator('[data-props] [data-boxlid-seal]');
+  pc3 = await pieces();
+  ok((await bad()).length === 0 && pc3.length === 2 && pc3[1].vol < volNoSeal - 500 && (await lab3('Cord diameter (mm)').inputValue()) === '2', `Seal on a plug lid, cord 2: groove takes ${(volNoSeal - pc3[1].vol).toFixed(1)} mm3 from the lid; ${await seal.textContent().catch(() => '')}`);
+  await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); }); await page.waitForTimeout(400);
+  await shot('mw644-4-seal');
+  await pc(() => document.activeElement?.blur());
+  await page.keyboard.press('Control+z'); await settle();
+  ok(!(await feat(B3)).seal && near((await pieces())[1].vol, volNoSeal, 0.01), 'Undo takes the seal off');
+  await page.keyboard.press('Control+y'); await settle();
+  ok((await feat(B3)).seal === true, 'Redo puts it back');
+  await setField(B3 + '.wall', 1);
+  const sealMsg = (await bad()).join();
+  ok(/plug wall must be at least 2 mm/.test(sealMsg), 'wall 1: refused in words: ' + sealMsg);
+  await shot('mw644-5-seal-thin');
+  await setField(B3 + '.wall', 2);
+  const sealSaved = await pc(async () => (await import('/assets/apps/partcraft/dev/part.js')).toJSON(window.partcraft.part));
+
+  for (const [name, txt, check] of [['snap', snapSaved, (g) => g.style === 'snap' && g.allow === 5], ['slide', slideSaved, (g) => g.style === 'slide' && g.click === true], ['seal', sealSaved, (g) => g.style === 'plug' && g.seal === true]]) {
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.partcraft && window.partcraft.regen, null, { timeout: 30000 }); await settle();
+    await pc((t) => window.partcraft.openText(t, 'closure.partcraft.json'), txt); await settle();
+    const g = await feat(B3);
+    const stl = await pc(async () => { const E = await import('/assets/apps/partcraft/dev/export.js'); const m = window.partcraft.regen.mesh, buf = E.stlBinary(m, 'p'); return { n: new DataView(buf.buffer ?? buf).getUint32(80, true), e: m.indices.length / 3 }; });
+    ok(check(g) && (await pieces()).length === 2 && (await bad()).length === 0 && stl.n === stl.e, `${name}: saved (file version ${JSON.parse(txt).version}), page reloaded, opened: kept; STL ${stl.n} triangles, box and lid`);
+  }
+
   const errs = h.problems.filter((x) => !/429/.test(x));
   ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ' (429 lines from the Library excused)'));
 } catch (e) { await h.failed(e); }

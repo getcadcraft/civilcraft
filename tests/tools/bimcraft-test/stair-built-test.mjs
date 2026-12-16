@@ -69,12 +69,20 @@ export async function builtMode({ APP, WebIFC, IfcModel, quiet }) {
   const itemsOf = (id) => { const l = ed.api.GetLine(ed.mid, id, false), sh = ed.api.GetLine(ed.mid, l.Representation.value, false), rep = ed.api.GetLine(ed.mid, sh.Representations[0].value, false); return rep.Items.length; };
   const flightOf = (s) => s.parts.find((p) => ed.api.GetLineType(ed.mid, p) === WebIFC.IFCSTAIRFLIGHT);
   ok(st.built === 'solid' && itemsOf(flightOf(st)) === 16, 'a new stair is solid: 16 blocks', [st.built, itemsOf(flightOf(st))]);
+  // the flight's own volume quantity (m³): what a schedule lists
+  const volOf = (s) => { const w = W(), d = w.defNamed(flightOf(s), 'Qto_StairFlightBaseQuantities'); for (const h of d?.line.Quantities || []) { const q = ed.api.GetLine(ed.mid, h.value, false); if (String(q.Name?.value) === 'NetVolume') return Number(q.VolumeValue.value); } return null; };
+  const handSolid = () => { const L = ST.stairLayout({ ...st, height: 3000 }); return L.treads * L.tread * st.width * L.riser / 1e9; };
+  const solidVol = volOf(st);
+  ok(solidVol !== null && near(solidVol, handSolid(), 1e-4), 'the flight carries NetVolume: steps x going x width x riser', [solidVol, handSolid()]);
   doOp(ST.changeStair(st.guid, { built: 'folded' }));
   st = ST.readStairs(W())[0];
   ok(st.built === 'folded' && itemsOf(flightOf(st)) === 32 && near(st.plate, 0, 1e-6), 'Built as folded: 16 slabs + 16 strips; thickness left to the default (150)', [st.built, itemsOf(flightOf(st)), st.plate]);
   doOp(ST.changeStair(st.guid, { plate: 120 }));
   st = ST.readStairs(W())[0];
   ok(near(st.plate, 120, 0.01), 'the thickness reads back', st.plate);
+  doOp(ST.changeStair(st.guid, { plate: 80 }));
+  st = ST.readStairs(W())[0];
+  ok(volOf(st) > 0 && volOf(st) < solidVol, 'folded, 80 thick: the scheduled volume is smaller than Solid', [volOf(st), solidVol]);
   doOp(ST.changeStair(st.guid, { built: 'cantilever', wallSide: 'left' }));
   st = ST.readStairs(W())[0];
   ok(st.built === 'cantilever' && st.wallSide === 'left' && itemsOf(flightOf(st)) === 16 && near(st.plate, 0, 1e-6), 'cantilevered: 16 separate treads, a new mode starts at its own thickness', [st.built, st.plate]);

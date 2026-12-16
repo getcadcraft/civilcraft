@@ -98,6 +98,10 @@ export const COMMANDS = [
   C('surface.fl-team', 'surface', 'bi-people', T('Surface', 'fl-team'), { label: 'flt.cmd.fl-team' }),
   C('surface.design-point', 'surface', 'bi-diamond', T('Surface', 'design-point'), { label: 'dp.tb' }),   // 0.12 CV.7: the Design point tool (design-points-ui.js)
   C('surface.point-groups', 'surface', 'bi-collection', T('Surface', 'point-groups'), { label: 'pg.tb' }),   // 0.12 CV.8: the Point groups dialog (point-groups-ui.js)
+  C('surface.parcel-row', 'surface', 'bi-sign-merge-right', T('Surface', 'parcel-row'), { label: 'pc.row.tb' }),   // MW.836: a right of way parcel along an alignment
+  C('surface.table-parcels', 'surface', 'bi-table', T('Surface', 'table-parcels'), { label: 'ptb.tb.parcels' }),   // 0.15 MW.835: tables on the plan
+  C('surface.table-courses', 'surface', 'bi-signpost-split', T('Surface', 'table-courses'), { label: 'ptb.tb.courses' }),
+  C('surface.table-points', 'surface', 'bi-list-ol', T('Surface', 'table-points'), { label: 'ptb.tb.points' }),
   C('surface.sections', 'surface', 'bi-layout-three-columns', T('Surface', 'sections'), { defKeys: ['X'] }),
   C('surface.mass', 'surface', 'bi-buildings', T('Surface', 'mass'), { label: 'ms.tb' }),   // 0.7 LC.1 (session massing): the Mass tool
   C('surface.river', 'surface', 'bi-water', T('Surface', 'river'), { label: 'sx.su957.tb' }),   // 0.8 SU.957: the River tool (river-ui.js)
@@ -126,6 +130,7 @@ export const COMMANDS = [
   C('surface.eg-pond', 'surface', 'bi-water', T('Surface', 'eg-pond'), { label: 'eg.tb.pond' }),   // 0.8 EG.12 detention ponds
   C('surface.eg-site', 'surface', 'bi-geo-alt', T('Surface', 'eg-site'), { label: 'eg.tb.site' }),   // 0.8 EG.63 address to site
   C('surface.eg-progress', 'surface', 'bi-graph-up', T('Surface', 'eg-progress'), { label: 'eg.tb.progress' }),   // 0.8 EG.39 progress from surveys
+  C('surface.asbuilt', 'surface', 'bi-clipboard-check', T('Surface', 'asbuilt'), { label: 'ab.tb' }),   // MW.866: surveyed points against design (asbuilt-ui.js)
   C('surface.geo-soil', 'surface', 'bi-layers-half', T('Surface', 'geo-soil'), { label: 'geo.tb.soil' }),   // 0.8 civil-geo: soils and slopes
   C('surface.geo-road', 'surface', 'bi-sign-intersection', T('Surface', 'geo-road'), { label: 'geo.tb.road' }),   // 0.8 civil-geo: junctions and striping
   C('surface.geo-survey', 'surface', 'bi-rulers', T('Surface', 'geo-survey'), { label: 'geo.tb.survey' }),   // 0.8 civil-geo: survey
@@ -218,15 +223,15 @@ const WS_TABS = WS_TOOLS.map(([ws, , panels]) => ({ label: 'input.m.' + ws, pane
 // import and export of that geometry sit together. The tools moved here from Home, Surfaces, Geolocation and Output; each is on exactly one tab.
 // Reports: no report is a command in CivilCraft today (they are panels: the surface report, quantities, Plot), so there is no Reports group yet.
 const GEOMETRY_RIBBON = tab('geometry', [
-  ['points', [{ id: 'surface.design-point', size: 'lg' }, { id: 'surface.point-groups', size: 'sm' }, { id: 'surface.station-offset', size: 'sm' }, { id: 'surface.create-points', size: 'sm' }, { id: 'survey.inverse', size: 'sm' }, { id: 'survey.best-fit', size: 'sm' }], { more: ['surface.geo-survey'] }],   // 0.13.1 s-2578: Station and offset input   // FX.805: Survey (civil-geo) came from Home > Create
-  ['alignments', [{ id: 'design.alignment', size: 'lg' }, { id: 'design.alignment-from-line', size: 'sm' }]],
+  ['points', [{ id: 'surface.design-point', size: 'lg' }, { id: 'surface.point-groups', size: 'sm' }, { id: 'surface.station-offset', size: 'sm' }, { id: 'surface.create-points', size: 'sm' }, { id: 'survey.inverse', size: 'sm' }, { id: 'survey.best-fit', size: 'sm' }, { id: 'surface.table-points', size: 'sm' }, { id: 'surface.table-parcels', size: 'sm' }, { id: 'surface.table-courses', size: 'sm' }], { more: ['surface.geo-survey'] }],   // 0.13.1 s-2578: Station and offset input   // FX.805: Survey (civil-geo) came from Home > Create
+  ['alignments', [{ id: 'design.alignment', size: 'lg' }, { id: 'design.alignment-from-line', size: 'sm' }, { id: 'surface.parcel-row', size: 'sm' }]],
   ['profiles', [{ id: 'design.profile', size: 'lg' }, { id: 'design.pvi-add', size: 'sm' }]],
   ['sections', [{ id: 'surface.sections', size: 'lg' }, { id: 'surface.free-section', size: 'sm' }, { id: 'surface.section-lines', size: 'sm' }, { id: 'surface.sample-lines', size: 'sm' }]],
   ['exchange', [{ id: 'export.landxml', size: 'lg' }, { id: 'gis.import', size: 'sm' }, { id: 'gis.export', size: 'sm' }]],
 ]);
 const GEOMETRY_DRAFTING = tab('geometry', [
-  ['points', ['surface.design-point', 'surface.point-groups', 'surface.station-offset', 'surface.create-points', 'survey.inverse', 'survey.best-fit', 'surface.geo-survey']],
-  ['alignments', ['design.alignment', 'design.alignment-from-line']],
+  ['points', ['surface.design-point', 'surface.point-groups', 'surface.station-offset', 'surface.create-points', 'survey.inverse', 'survey.best-fit', 'surface.table-points', 'surface.table-parcels', 'surface.table-courses', 'surface.geo-survey']],
+  ['alignments', ['design.alignment', 'design.alignment-from-line', 'surface.parcel-row']],
   ['profiles', ['design.profile', 'design.pvi-add']],
   ['sections', ['surface.sections', 'surface.free-section', 'surface.section-lines', 'surface.sample-lines']],
   ['exchange', ['export.landxml', 'gis.import', 'gis.export']],
@@ -257,7 +262,7 @@ const DISCIPLINES = {
     ['boundaryedit', ['surface.boundary-extract', 'surface.boundary-remove']],   // 0.15 FX.1072
     ['tinedit', ['surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm'], ['surface.tin-flip', 'surface.tin-line', 'surface.tin-unedit', 'surface.tin-reset']],   // 0.13.1 s-2582
     ['terrains', ['surface.terrains', 'surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours']],
-    ['analyze', ['surface.grades', 'surface.measure', 'surface.eg-earthwork', 'surface.eg-progress'], ['surface.surface-volume', 'surface.geo-soil']],
+    ['analyze', ['surface.grades', 'surface.measure', 'surface.eg-earthwork', 'surface.eg-progress'], ['surface.surface-volume', 'surface.geo-soil', 'surface.asbuilt']],
     ['surfaceview', ['surface.triangles']],   // FX.845: the plan's triangle edges
   ],
   site: [
@@ -320,9 +325,9 @@ export const STYLES = {
       'edit.paste-in-place': ['PASTEORIG'], 'edit.duplicate': ['DUPLICATE', 'DUP'], 'edit.delete': ['ERASE', 'E', 'DELETE'], 'edit.select-all': ['SELECTALL', 'AI_SELALL'],
       'edit.select-none': ['DESELECT'], 'file.new': ['NEW'], 'file.open': ['OPEN'], 'file.save': ['SAVE', 'QSAVE'], 'export.pdf': ['PLOT', 'PRINT', 'PDF'],
       'surface.edit-boundary': ['EDITBOUNDARY', 'BOUNDARYEDIT'], 'surface.boundary-remove': ['REMOVEBOUNDARY', 'BOUNDARYREMOVE'], 'surface.boundary-extract': ['EXTRACTBOUNDARY', 'BOUNDARYEXTRACT'], 'surface.tin-tri': ['DELETETRIANGLE', 'DELTRI'], 'surface.tin-add': ['ADDSURFACEPOINT', 'TINADDPOINT'], 'surface.tin-rm': ['REMOVESURFACEPOINT', 'TINREMOVEPOINT'], 'surface.tin-flip': ['FLIPEDGE', 'FLIPFACE'],
-      'surface.tin-line': ['DELETEBYLINE', 'DELTRILINE'], 'surface.tin-unedit': ['REMOVEEDITS', 'UNEDIT'], 'surface.tin-reset': ['RETRIANGULATE', 'RESETEDITS'], 'surface.station-offset': ['CIVILINPUT', 'STAOFFSETINPUT', 'SOINPUT'], 'surface.create-points': ['CREATEPOINTS', 'COGOPOINTS'], 'surface.surface-volume': ['VOLUMEBETWEEN', 'SURFACEVOLUME', 'CUTFILL'],   // 0.13.1 s-2582 / s-2578
+      'surface.tin-line': ['DELETEBYLINE', 'DELTRILINE'], 'surface.tin-unedit': ['REMOVEEDITS', 'UNEDIT'], 'surface.tin-reset': ['RETRIANGULATE', 'RESETEDITS'], 'surface.station-offset': ['CIVILINPUT', 'STAOFFSETINPUT', 'SOINPUT'], 'surface.create-points': ['CREATEPOINTS', 'COGOPOINTS'], 'surface.parcel-row': ['RIGHTOFWAY', 'ROWPARCEL'], 'surface.table-parcels': ['PARCELTABLE'], 'surface.table-courses': ['COURSETABLE'], 'surface.table-points': ['POINTTABLE'], 'surface.surface-volume': ['VOLUMEBETWEEN', 'SURFACEVOLUME', 'CUTFILL'],   // 0.13.1 s-2582 / s-2578
       'export.landxml': ['LANDXML', 'LANDXMLOUT'], 'export.dxf': ['DXFOUT', 'DXF'], 'export.dwg': ['DWGOUT', 'DWG'], 'file.save-as': ['SAVEAS'], 'export.ifc': ['IFCOUT', 'IFC', 'IFCEXPORT'], 'surface.cad-open': ['XATTACH', 'LINEWORK'],
-      'gis.import': ['MAPIMPORT', 'IMPORT'], 'gis.export': ['MAPEXPORT', 'EXPORT'], 'gis.crs': ['MAPCSASSIGN', 'CRS', 'COORDINATES'], 'gis.basemap': ['MAP', 'BASEMAP', 'GEOMAP'], 'gis.analysis': ['GISANALYSIS', 'ANALYZE', 'BUFFER'], 'gis.table': ['ATTRIBUTES', 'ATTTABLE', 'TABLE'],
+      'gis.import': ['MAPIMPORT', 'IMPORT', 'KML', 'IMPORTKML'], 'gis.export': ['MAPEXPORT', 'EXPORT'], 'gis.crs': ['MAPCSASSIGN', 'CRS', 'COORDINATES'], 'gis.basemap': ['MAP', 'BASEMAP', 'GEOMAP'], 'gis.analysis': ['GISANALYSIS', 'ANALYZE', 'BUFFER'], 'gis.table': ['ATTRIBUTES', 'ATTTABLE', 'TABLE'],
       'app.settings': ['OPTIONS', 'SETTINGS'], 'app.help': ['HELP'],
       'surface.measure': ['MEASURE', 'DIST'], 'measure.two-point': ['MEASURE3D', 'DIST3D'], 'measure.station': ['STAOFFSET', 'STATIONOFFSET'], 'measure.label-soe': ['LABELSTATION'], 'measure.label-point': ['LABELPOINT'], 'measure.label-slope': ['LABELSLOPE'], 'measure.labels': ['LABELS'], 'measure.label-bearing': ['BEARINGLABEL', 'LABELBEARING', 'LINELABEL', 'CURVELABEL', 'LABELCURVE'], 'survey.inverse': ['INVERSE', 'INV'], 'survey.best-fit': ['BESTFIT', 'FITLINE', 'FITCURVE'],   // 0.12 SU.2032
     },
@@ -361,7 +366,8 @@ export const FAMILY = { civilcraft: 'own', drafting: 'classic', ribbon: 'ribbon'
 export const STORE = 'civilcraft.input';
 
 /** The page side the shell asks for (app-input-ui.js). civilcraft.js sets window.ccInputHooks = { status, busy }. */
-export function hooks() {
+export function hooks({ t } = {}) {
+  const T = (k, fb) => (t ? t(k) : fb);
   return {
     toolbar: () => document.querySelector('body > main > .cv-tools'),
     mouse: (mm) => setMouse(mm),
@@ -370,6 +376,10 @@ export function hooks() {
     // workspace on, as its toolbar button would)
     why(cmd, b, generic) {
       if (cmd.id === 'app.about' && !b && document.querySelector('[data-about]')) return '';   // 0.12 ABT.1: the shell's About button exists only inside the Help panel; the event opens the same dialog
+      // FX.1202: a Profile view that cannot open says what to do first (the button's own tip only repeats the name)
+      if (cmd.id === 'design.profile' && b && (b.disabled || b.getAttribute('aria-disabled') === 'true')) return T('input.why.noalign', 'There is no alignment yet.');
+      // FX.1203: Export DXF runs from the DWG / DXF dialog's own command button, which is never shown: that is no reason to grey it
+      if (cmd.id === 'export.dxf' && b) return b.disabled ? T('input.why.nowork', 'There is nothing to export yet.') : '';
       const h = b?.closest('[hidden]');
       if (h && h.matches('[data-ls-group], [data-pl-group]') && !b.disabled && b.getAttribute('aria-disabled') !== 'true') return '';
       return generic(cmd, b);

@@ -257,7 +257,7 @@ export async function run({ ok, close, section, APP }) {
     const back = new M.Model();
     back.load(file);
     ok(back.def(r.def)?.mesh && close(back.def(r.def).mesh.info().volume, 30, 1e-9) && back.def(r.def).mesh.paints.includes('#00ff00'), 'saved and opened: the mesh, its volume and paint');
-    const newer = { ...file, version: 3 };
+    const newer = { ...file, version: M.VERSION + 1 };
     let msg = '';
     try { new M.Model().load(newer); } catch (e) { msg = e.message; }
     ok(/newer/i.test(msg), 'a file from a newer version is refused with the newer-version message');
@@ -1064,6 +1064,8 @@ export async function run({ ok, close, section, APP }) {
       ok(zs.every((z) => z < -0.9 && z > -2.1), `the target is found through both placements: the skin (placed 3 m up) lands on the ball's top in its own space (z ≈ ${zs[0].toFixed(3)})`);
     }
   }
+  // 0.15: Separate / Combine (ModelCraft only)
+  if (where === 'modelcraft/dev') await (await import('./mesh-pieces.mjs')).run({ ok, section, APP });
   // MW.141: the second UV set (ModelCraft only)
   if (where === 'modelcraft/dev') await (await import('./uv-second.mjs')).run({ ok, section, APP });
   // MW.130: the Relief modifier (ModelCraft only: CadCraft's m3d copy carries no modifiers)

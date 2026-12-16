@@ -117,7 +117,85 @@ def _run_steps(src, ns, budget):
         code = compile(_ast.Module(body=[node], type_ignores=[]), _FILE, 'exec')
         exec(code, ns)
 
+# ---- Notebook (MW.583): one interpreter runs cell after cell in one namespace. The host is asked for the next "cell" (and given what the
+# last one gave); the answer comes when the person runs one. A cell's value is its last line when that line is an expression, as at a prompt.
+def _short(v):
+    try: s = v if isinstance(v, str) else repr(v)
+    except BaseException: s = '<' + type(v).__name__ + '>'
+    return s[:201]
+
+def _shape(v):
+    try:
+        if isinstance(v, (list, tuple)) and v:
+            top = v[:200]
+            if all(isinstance(r, dict) for r in top):
+                head = []
+                for r in top:
+                    for k in r:
+                        if k not in head: head.append(k)
+                head = head[:31]
+                return {'type': 'table', 'head': [_short(h) for h in head], 'rows': [[_short(r[h]) if h in r else '' for h in head] for r in top], 'total': len(v)}
+            if all(isinstance(r, (list, tuple)) for r in top):
+                return {'type': 'table', 'head': None, 'rows': [[_short(x) for x in r[:31]] for r in top], 'total': len(v)}
+        return {'type': 'text', 'text': repr(v)[:20001]}
+    except BaseException as e:
+        return {'type': 'text', 'text': '<' + type(v).__name__ + '>'}
+
+def _run_cell(src, ns, name, budget):
+    count = [0, 0]
+    def tr(frame, event, arg):
+        if event == 'line':
+            count[0] += 1
+            if count[0] >= 1000:
+                count[0] = 0
+                count[1] += 1000
+                if budget and count[1] >= budget: _rpc('budget', budget)
+        return tr
+    res = {}
+    try:
+        tree = _ast.parse(src, name, 'exec')
+        last = None
+        if tree.body and isinstance(tree.body[-1], _ast.Expr):
+            last = _ast.Expression(body=tree.body.pop().value)
+        code = compile(tree, name, 'exec')
+        value = compile(last, name, 'eval') if last is not None else None
+        _sys.settrace(tr)
+        try:
+            exec(code, ns)
+            if value is not None:
+                v = eval(value, ns)
+                if v is not None:
+                    ns['_'] = v
+                    res['value'] = _shape(v)
+        finally:
+            _sys.settrace(None)
+    except SystemExit:
+        pass
+    except BaseException as e:
+        frames = [f for f in _tb.extract_tb(e.__traceback__) if f.filename == name]
+        line = frames[-1].lineno if frames else None
+        if isinstance(e, SyntaxError) and e.filename == name: line = e.lineno
+        try: message = ''.join(_tb.format_exception_only(type(e), e)).strip().split('\n')[-1]
+        except BaseException: message = type(e).__name__
+        res['error'] = {'message': message[:2000], 'line': line}
+    try:
+        _sys.stdout.flush(); _sys.stderr.flush()
+    except BaseException:
+        pass
+    return res
+
+def _session():
+    ns = {'__name__': '__main__', '__builtins__': _bi}
+    reply, k = None, 0
+    while True:
+        c = _rpc('cell', reply)
+        k += 1
+        reply = _run_cell(c['src'], ns, 'cell-' + str(k), _job.get('budget') or 0)
+
 def _main():
+    if _job.get('session'):
+        _session()
+        return
     ns = {'__name__': '__main__', '__builtins__': _bi}
     try:
         (_run_steps if _job.get('step') else _run)(_job['src'], ns, _job.get('budget') or 0)

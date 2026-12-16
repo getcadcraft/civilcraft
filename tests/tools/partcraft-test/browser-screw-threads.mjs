@@ -89,6 +89,63 @@ try {
   ok(/M10×1\.5 - 6g, thread 20 long \(modeled\)/.test(sheetText), 'the drawing sheet carries the callout');
   await shot('th-3-drawing');
   await h.tool('dr-back');
+
+  // 0.15 MW.665: the photographic filter family, on a Ø52 shaft and a Ø49 bore
+  console.log('\n== photographic filter threads (0.15 MW.665)');
+  const form = () => page.locator('.pc-right label:text-is("Form") + select');
+  const size = () => page.locator('.pc-right label:text-is("Size") + select');
+  const th = () => pc(() => { const p = window.partcraft, f = p.part.features.at(-1), x = p.regen.threads.get(f.id), r = p.regen.results.get(f.id); return { st: r?.status, warn: r?.warning || '', callout: x?.callout, form: f.form, size: f.size, modelled: x?.modelled, vol: p.regen.stats.volume }; });
+  const threadOn = async (json, name, at) => {
+    await pc(([t, n]) => window.partcraft.openText(t, n), [json, name]); await built();
+    await pc(() => window.partcraft.view.view('iso')); await page.waitForTimeout(250);
+    const c = await pc(() => window.partcraft.regen.faces.find((f) => f.type === 'cylinder'));
+    await page.keyboard.press('Escape');
+    await menu('thread');
+    await page.waitForFunction(() => window.partcraft.mode === 'pick');
+    const pt = await proj3(at(c.axis.o));
+    await page.mouse.click(pt[0], pt[1]); await built();
+    await h.tool('pick-done'); await built();
+    await form().selectOption({ label: 'Photographic filter' }); await built();
+  };
+  const ring = P.newPart('Ring');
+  const r1 = P.addFeature(ring, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: (() => { const k = S.newSketch(); S.addCircle(k, [0, 0], 26); return k; })() });
+  P.addFeature(ring, 'extrude', { sketch: r1.id, depth: 8 });
+  await threadOn(P.toJSON(ring), 'Ring.partcraft.json', (o) => [o[0] + 26 * Math.SQRT1_2, 4, o[2] + 26 * Math.SQRT1_2]);
+  let q = await th();
+  ok(q.st === 'ok' && q.form === 'photo' && q.size === 'auto' && q.callout === 'M52×0.75, thread 8 long', `Ø52 shaft, Fit to the face: "${q.callout}"`);
+  const chosen = await size().locator('option').allTextContents();
+  ok(chosen.includes('M52×0.75') && chosen.includes('M86×1') && chosen.includes('M40.5×0.5') && chosen.length === 26, 'the Size list: Fit to the face and 25 filter sizes');
+  const whole = q.vol;
+  await page.locator('.pc-right label.pc-check', { hasText: 'Modeled' }).locator('input').check(); await built();
+  q = await th();
+  ok(q.st === 'ok' && q.modelled && whole - q.vol > 10 && !q.warn, `modeled: ${(whole - q.vol).toFixed(1)} mm³ cut, "${q.callout}"`);
+  await shot('mw665-1-shaft');
+  // save and open again
+  const saved = await pc(() => { const p = window.partcraft; return p.P.toJSON(p.part); });
+  await pc((t) => window.partcraft.openText(t, 'Ring.partcraft.json'), P.toJSON(P.newPart('Empty'))); await built();
+  await pc((t) => window.partcraft.openText(t, 'Ring.partcraft.json'), saved); await built();
+  q = await th();
+  ok(JSON.parse(saved).version >= 68 && q.form === 'photo' && q.callout === 'M52×0.75, thread 8 long (modeled)', `saved (version ${JSON.parse(saved).version}) and reopened: "${q.callout}"`);
+  await h.tool('drawing');
+  await page.waitForTimeout(600);
+  const note = await page.locator('.pc-stage, [data-sheet], svg').allTextContents().then((a) => a.join(' '));
+  ok(note.includes('M52×0.75, thread 8 long'), 'the drawing callout reads M52×0.75');
+  await shot('mw665-2-drawing');
+  await h.tool('dr-back');
+
+  const bore = P.newPart('Bore');
+  const b1 = P.addFeature(bore, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: (() => { const k = F.blockSketch(64, 64).sk; S.addCircle(k, [32, 32], 24.5); return k; })() });
+  P.addFeature(bore, 'extrude', { sketch: b1.id, depth: 8 });
+  await threadOn(P.toJSON(bore), 'Bore.partcraft.json', (o) => [o[0] - 24.5 * Math.SQRT1_2, 6, o[2] - 24.5 * Math.SQRT1_2]);
+  q = await th();
+  ok(q.st === 'ok' && q.callout === 'M49×0.75, thread through', `Ø49 bore, inside: "${q.callout}"`);
+  await page.locator('.pc-right label.pc-check', { hasText: 'Modeled' }).locator('input').check(); await built();
+  q = await th();
+  ok(/nearly M49×0\.75's full diameter.*Ø48\.188 mm/.test(q.warn) || /nearly M49×0\.75's full diameter.*Ø48\.19 mm/.test(q.warn), `modeled at the nominal bore, said: "${q.warn}"`);
+  await shot('mw665-3-bore');
+  await size().selectOption('M52×0.75'); await built();
+  await page.keyboard.press('Control+z'); await built();
+  ok((await th()).size === 'auto', 'one Ctrl+Z puts Fit to the face back');
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join('; ') : ''));
 } catch (e) { await h.failed(e); }
 await h.finish();

@@ -4,7 +4,7 @@
  * model by mep/pipe-specs-model.js), the starter specs' data, the in-line components (mep/inline.js: more valves, a strainer,
  * dampers on ducts), manufacturers' families on a run and as equipment (mep/oem-families.js), radiators and convectors
  * (mep/equip-more.js), and the files they make (IFC4 + IFC2X3; IfcOpenShell validates and reads the classes back when its venv
- * exists). `--only data|model` runs one section. Temp files go to a mkdtemp folder that is removed at the end.
+ * exists). `--only data|model|fit` runs one section (fit: the fittings table, MW.519). Temp files go to a mkdtemp folder that is removed at the end.
  */
 import path from 'node:path';
 import fs from 'node:fs';
@@ -127,6 +127,65 @@ export async function pipeSpecsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args =
       'equipment classes: radiator IfcSpaceHeater RADIATOR, convector CONVECTOR; air handler AIRHANDLER, diffuser DIFFUSER, grille GRILLE (already there)');
     const rad = E.buildEquipment('radiator', {}).built.ports;
     ok(rad.map((q) => q.name + ':' + q.system + ':' + q.direction).join() === 'flow:hhw:in,return:hhw:out' && rad[0].nominal === '1/2', 'a radiator has a flow and a return connection, heating water, 1/2"');
+  }
+
+  // ============================================================================================ 1b. the fittings table (MW.519)
+  if (!only || only === 'fit') {
+    console.log('== the fittings table: CSV, JSON, layout lengths, fallback');
+    const FCSV = '# name: Fit tube\nSize,OD (mm),Wall (mm),Elbow (mm),Tee run (mm),Tee branch (mm)\nA50,60,3,76,64,60\nA80,90,3,,,\nA100,114,4,152,105,105\nFrom,To,Reducer (mm),Tee run (mm),Tee branch (mm)\nA100,A80,102,,\nA50,A100,,105,89\n';
+    const f = SP.specFromCsv(FCSV).spec;
+    const two = SP.cleanSpec({ ...f, source: { url: 'https://a.example/1', url2: 'https://b.example/2' } }).spec;
+    ok(SP.specFromCsv(SP.specToCsv(two)).spec.source.url2 === 'https://b.example/2', 'the CSV keeps both source pages');
+    ok(f && f.sizes[0].e90 === 76 && f.sizes[0].teeRun === 64 && f.sizes[1].e90 === undefined && f.pairs.length === 2 && f.pairs[1].from === 'A100' && f.pairs[1].to === 'A50', 'CSV with fitting columns and size pairs (the larger size put first)', JSON.stringify(f));
+    ok(JSON.stringify(SP.specFromCsv(SP.specToCsv(f)).spec) === JSON.stringify(f) && JSON.stringify(SP.specsFromJson(SP.specToJson(f)).specs[0]) === JSON.stringify(f), 'the table goes out and in again as CSV and as JSON');
+    ok(SP.cleanSpec({ name: 'x', sizes: [{ name: 'A', od: 100, wall: 3, e90: 40 }] }).error === 'mep.spec.err.fit' && SP.cleanSpec({ name: 'x', sizes: [{ name: 'A', od: 10, wall: 1 }], pairs: [{ from: 'A', to: 'B', length: 5 }] }).error === 'mep.spec.err.pairsize', 'an elbow inside its own pipe, or a pair naming a size the spec lacks: refused');
+    const sch40 = SD.starterSpec('steel-sch40-nps');
+    ok(sch40.sizes.every((z) => z.e90 > z.od / 2) && sch40.sizes.find((z) => z.name === '4"').e90 === 152.4 && sch40.sizes.every((z) => z.teeRun === undefined), 'the steel starter carries the cited elbow lengths only (4": 152.4), no tee numbers');
+    SP.setModelSpecs([f]);
+    const mat = SP.specMaterial(f.id);
+    ok(SP.specStamp(f.id) !== (SP.setModelSpecs([{ ...f, pairs: [] }]), SP.specStamp(f.id)), 'the stamp changes with the table');
+    SP.setModelSpecs([f]);
+    const run = (guid, size, points) => ({ guid, kind: 'pipe', system: 'chw', mat, cls: '', size, points, slope: 0, valves: [], ends: [null, null] });
+    const main = run('m', 'A100', [[0, 0, 0], [3000, 0, 0], [3000, 3000, 0]]), small = run('s', 'A80', [[3000, 3000, 0], [3000, 5000, 0]]), br = run('b', 'A100', [[1500, 0, 0], [1500, -2000, 0]]);
+    const L = M.planLayout([main, small, br]);
+    const parts = [...L.runs.values()].flatMap((x) => x.parts), len = (p) => Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1], p.b[2] - p.a[2]);
+    const bend = parts.find((p) => p.kind === 'bend'), tee = parts.find((p) => p.kind === 'tee'), red = parts.find((p) => p.kind === 'reducer');
+    ok(near(bend.T, 152) && bend.fit.by === 'spec' && near(tee.m, 105) && near(tee.mb, 105) && tee.fit.by === 'spec' && near(len(red), 102) && red.fit.by === 'spec', 'elbow 152, tee 105/105 and reducer 102 as the table says', JSON.stringify([bend.T, tee.m, tee.mb, len(red)]));
+    const first = L.runs.get('m').parts[0];
+    ok(first.kind === 'segment' && near(len(first), 1500 - 105), 'the pipe before the tee is shorter by the tee\'s run length', String(len(first)));
+    const L2 = M.planLayout([run('m', 'A50', [[0, 0, 0], [3000, 0, 0]]), run('b', 'A50', [[1500, 0, 0], [1500, -2000, 0]]), run('z', 'A80', [[3000, 0, 0], [3000, 2000, 0]])]);
+    const p2 = [...L2.runs.values()].flatMap((x) => x.parts);
+    ok(p2.find((p) => p.kind === 'tee').fit.by === 'spec' && p2.find((p) => p.kind === 'reducer').fit.by === 'run' && p2.find((p) => p.kind === 'bend').fit.by === 'spec', 'a pair without a reducer length falls back and is marked; the rest keep the table');
+    const red2 = M.planLayout([run('m', 'A100', [[0, 0, 0], [3000, 0, 0]]), run('b', 'A50', [[1500, 0, 0], [1500, -2000, 0]])]);
+    const t2 = [...red2.runs.values()].flatMap((x) => x.parts).find((p) => p.kind === 'tee');
+    ok(near(t2.m, 105) && near(t2.mb, 89) && t2.fit.by === 'spec', 'a reducing tee takes its size pair\'s lengths');
+    SP.setModelSpecs([{ ...f, sizes: f.sizes.map((z) => (z.name === 'A100' ? { ...z, e90: 400 } : z)) }]);
+    const zig = [[0, 0, 0], [1000, 0, 0], [1000, 500, 0], [2000, 500, 0]], tight = M.planLayout([run('m', 'A100', zig)]).runs.get('m').parts.filter((p) => p.kind === 'bend');
+    ok(tight.length === 2 && tight.every((p) => p.fit.by === 'run' && near(p.R, 171)), 'a leg with no room for two table elbows: both sized from the run (1.5 × 114), not refused', JSON.stringify(tight.map((p) => [p.R, p.fit])));
+    SP.setModelSpecs([SP.cleanSpec({ name: 'Plain', sizes: [{ name: 'A', od: 100, wall: 3 }] }).spec]);
+    const plain = M.planLayout([{ ...run('m', 'A', [[0, 0, 0], [3000, 0, 0], [3000, 3000, 0]]), mat: 'spec:plain' }]).runs.get('m').parts;
+    ok(plain.every((p) => p.fit === undefined) && near(plain.find((p) => p.kind === 'bend').R, 150), 'a spec without a table: nothing marked, elbows at 1.5 × OD as before');
+
+    // in a model: the fittings' sets, the schedule's rows, the Connections check, save and open
+    SP.setModelSpecs([]);
+    const eng = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((x) => eng.load(x))(new TextEncoder().encode(N.newBuilding({ name: 'FIT', levels: N.stackLevels(1, 3000, () => 'Level 1'), fileName: 'f.ifc', now: new Date('2026-12-14T12:00:00Z') })));
+    const ed = new IfcEditor(WebIFC, eng), w = () => new ModelWriter(WebIFC, ed.api, ed.mid);
+    const go = (op, label) => ed.modelChange(op, { label });
+    const L1 = U.val(ed.api.GetLine(ed.mid, U.ids(ed.api, ed.mid, 'IFCBUILDINGSTOREY')[0], false).GlobalId);
+    go(SM.saveSpecs([f], {}), 'specs');
+    for (const x of [['A100', [[0, 0, 2700], [3000, 0, 2700], [3000, 3000, 2700]]], ['A80', [[3000, 3000, 2700], [3000, 5000, 2700]]], ['A100', [[1500, 0, 2700], [1500, -2000, 2700]]]]) go(M.placeRun({ storey: L1, kind: 'pipe', system: 'chw', mat, cls: '', size: x[0], points: x[1] }), 'run');
+    const S = M.runSchedules(w()), row = (k) => S.fittings.find((x) => x.what === k);
+    ok(row('bend')?.fit?.by === 'spec' && near(row('bend').fit.c, 152) && near(row('tee').fit.cb, 105) && near(row('reducer').fit.len, 102) && row('reducer').size === 'A100 × A80', 'the schedule rows name the size and the table\'s lengths', JSON.stringify(S.fittings.map((x) => [x.what, x.size, x.fit])));
+    ok(!C.checkConnections(w()).issues.some((i) => i.code === 'spec-length'), 'nothing listed while every fitting has its length');
+    go(SM.saveSpecs([{ ...SP.modelSpecs()[0], pairs: [] }], {}), 'no pairs');
+    ok(M.runSchedules(w()).fittings.find((x) => x.what === 'reducer').fit.by === 'run' && C.checkConnections(w()).issues.filter((i) => i.code === 'spec-length').length === 1, 'the reducer length removed: the run is made again, sized from the run, and the Connections check says so');
+    ed.undo();
+    const eng2 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((x) => eng2.load(x))(ed.api.SaveModel(ed.mid));
+    const ed2 = new IfcEditor(WebIFC, eng2), S2 = M.runSchedules(new ModelWriter(WebIFC, ed2.api, ed2.mid));
+    ok(SP.modelSpecs()[0].pairs.length === 2 && near(S2.fittings.find((x) => x.what === 'reducer').fit.len, 102), 'saved and opened again: the table and the lengths are kept');
+    SP.setModelSpecs([]); SP.setSystemSpecs({});
   }
 
   // ============================================================================================ 2. in the model

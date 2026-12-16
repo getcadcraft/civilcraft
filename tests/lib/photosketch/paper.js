@@ -13,7 +13,7 @@ export const PAPERS = [
   { key: 'arch-c', w: 24, h: 18, unit: 'in' }, { key: 'arch-d', w: 36, h: 24, unit: 'in' }, { key: 'arch-e', w: 48, h: 36, unit: 'in' },
 ];
 export const UNIT_MM = {
-  millimeters: 1, centimeters: 10, meters: 1000, kilometers: 1e6, inches: 25.4, feet: 304.8, yards: 914.4,
+  millimeters: 1, centimeters: 10, meters: 1000, kilometers: 1e6, inches: 25.4, feet: 304.8, ussurveyfeet: 1200000 / 3937, yards: 914.4,
   miles: 1609344, microinches: 25.4e-6, mils: 0.0254, mm: 1, in: 25.4,
 };
 export function arcThrough(p1, p2, p3) {

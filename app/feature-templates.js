@@ -63,7 +63,7 @@ export function installFeatureTemplates(Project) {
     return this.memo('ftrig:' + ft.id, JSON.stringify([ft, f ? [f.pts, f.closed, f.stroke] : null, tpl, this.state.units]), () => {   // f.stroke: 0.13.2 #2598
       const bad = (msg) => ({ ok: false, problems: [msg] });
       if (!f || (f.pts || []).length < 2) return bad(t('ft.err.line'));
-      if (!tpl || !['pavement', 'end'].includes(tpl.kind)) return bad(t('ft.err.tpl'));
+      if (!tpl || !['pavement', 'site', 'end'].includes(tpl.kind)) return bad(t('ft.err.tpl'));
       const P = flatten(f);
       const sta = [0];
       for (let i = 1; i < P.length; i++) sta.push(sta[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y));

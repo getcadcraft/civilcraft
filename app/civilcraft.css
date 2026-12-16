@@ -414,6 +414,7 @@ html.cc-compact .cv-toolhint { left: .5rem; right: 5.75rem; transform: none; max
   max-width: calc(100% - 1rem); max-height: calc(var(--cv-dlg-h, 100vh) - 1rem);
 }
 .cv:has(> .ws-stage) > dialog.cv-inarea[open]:not(:modal) > .cv-dlg { max-height: calc(var(--cv-dlg-h, 100vh) - 1rem - 6px); }
+dialog.cv-inarea[open]:not(:modal) { z-index: 6; }   /* over the empty drawing's start hint (.cv-hint, 5), which covered the window's buttons */
 .ws-statusbar .cv-status { border-top: 0; background: none; padding: 0; }
 .cv-ws-slot { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .cv-ws-mirror { width: auto; min-width: 6rem; }

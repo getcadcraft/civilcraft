@@ -69,7 +69,7 @@
   var root = document.documentElement;
   var form = dlg.querySelector('form');
   var KEY = 'cc-app-settings:' + dlg.getAttribute('data-app');
-  var DEFAULTS = { zoom: 1, left: null, right: null, tips: true, screen: 'normal', tb: 'both', tbGroups: true, tbTouch: 'row', tbRows: 'wrap', order: null, tab: 'app', secs: null, layoutAt: 0, tbLock: false, ui: 1, density: 'comfortable', whatcan: true, asDelay: 2, asMax: 30 };
+  var DEFAULTS = { zoom: 1, left: null, right: null, tips: true, screen: 'normal', tb: 'both', tbGroups: true, tbTouch: 'row', tbRows: 'wrap', order: null, tab: 'app', secs: null, layoutAt: 0, tbLock: false, ui: 1, density: 'comfortable', whatcan: true, asDelay: 2, asMax: 30, handlesLayer: true };
   // 0.11 UI.17 (owner 2026-11-21): an app may default to tbRows 'auto' (manifest "toolbarRows": "auto", lab builds; TakeoffCraft)
   var TB_AUTO = dlg.querySelector('input[name="tbRows"][value="auto"]') !== null;
   if (TB_AUTO && dlg.getAttribute('data-tb-rows-default') === 'auto') DEFAULTS.tbRows = 'auto';
@@ -82,13 +82,14 @@
   // own entry keeps a copy (older builds and the first paint read it). Still this app's own: the toolbar's order and rows, the last tab and section.
   // Another tab that changes the shared entry is followed at once (the storage listener at the end of this file).
   var GKEY = 'cc-settings-global';
-  var GFIELDS = ['zoom', 'left', 'right', 'tips', 'screen', 'tb', 'tbGroups', 'tbLock', 'ui', 'density', 'whatcan', 'asDelay', 'asMax'];   // whatcan: the floating (?) "What can I do here?" button shows (the owner, 2026-12-09)
+  var GFIELDS = ['zoom', 'left', 'right', 'tips', 'screen', 'tb', 'tbGroups', 'tbLock', 'ui', 'density', 'whatcan', 'asDelay', 'asMax', 'handlesLayer'];   // handlesLayer: selected objects' grips and outline take their layer's color (owner 2026-12-15, on by default; CadCraft reads it, lab builds only); whatcan: the floating (?) "What can I do here?" button shows (the owner, 2026-12-09)
   function takeGlobal(out, g) {
     if (!g || typeof g !== 'object') return out;
     if (typeof g.zoom === 'number' && g.zoom >= 0.5 && g.zoom <= 2) out.zoom = g.zoom;
     ['left', 'right'].forEach(function (k) { if (typeof g[k] === 'number') out[k] = g[k]; else if (g[k] === null) out[k] = null; });
     if (typeof g.tips === 'boolean') out.tips = g.tips;
     if (typeof g.whatcan === 'boolean') out.whatcan = g.whatcan;
+    if (typeof g.handlesLayer === 'boolean') out.handlesLayer = g.handlesLayer;
     if (['normal', 'full', 'autohide'].indexOf(g.screen) !== -1) out.screen = g.screen;
     if (['both', 'icons', 'labels'].indexOf(g.tb) !== -1) out.tb = g.tb;
     if (typeof g.tbGroups === 'boolean') out.tbGroups = g.tbGroups;
@@ -116,6 +117,7 @@
       if (typeof v.right === 'number') out.right = v.right;
       if (typeof v.tips === 'boolean') out.tips = v.tips;
       if (typeof v.whatcan === 'boolean') out.whatcan = v.whatcan;
+      if (typeof v.handlesLayer === 'boolean') out.handlesLayer = v.handlesLayer;
       if (['normal', 'full', 'autohide'].indexOf(v.screen) !== -1) out.screen = v.screen;
       if (['both', 'icons', 'labels'].indexOf(v.tb) !== -1) out.tb = v.tb;
       if (typeof v.tbGroups === 'boolean') out.tbGroups = v.tbGroups;
@@ -964,7 +966,7 @@
   /* 0.7 WS.17: a value is a built-in layout's id, addon:<id> (an add-on of kind workspace in this build) or file:<id> (a file the
    * person imported, kept in cc-workspace-files); the layout engine (assets/js/app-workspace.js) registers itself here with
    * register(api) so Settings can list its layouts, import, export and remove them. Without the engine the list stays hidden. */
-  var WS_KEY = 'cc-workspace', WS_RE = /^(standard|(addon:|file:)?[a-z][a-z0-9-]{1,39})$/, wsApi = null;
+  var WS_KEY = 'cc-workspace', WS_RE = /^(standard|file:[a-z][a-z0-9-]{1,39}|addon:[a-z0-9][a-z0-9.-]{1,79}|[a-z][a-z0-9-]{1,39})$/, wsApi = null;
   /* 0.9 FX.82 (owner 2026-11-06): a layout for this app alone. localStorage cc-workspace-app = {<app slug>: layout}; an entry wins over the
    * global choice for that app, no entry = follows the global one. SuperCad Studio hosts the apps, so its slug is the active app's
    * (window.ccWorkspaceAppSlug, set by Studio): the layout follows whichever app you are working in. */
@@ -1013,6 +1015,12 @@
   }
   function wsMark() {
     var v = wsChoice(); form.querySelectorAll('input[name="workspace"]').forEach(function (r) { r.checked = r.value === v; });
+    /* Owner 2026-12-14 (/use: "there isn't a selected interface style by default ... BAD"): a stored choice this build does not list (a layout
+     * picked in /lab, same browser storage) ticked nothing and left the box blank. Tick the layout that is running, else the default, else classic. */
+    if (!form.querySelector('input[name="workspace"]:checked')) {
+      var run = window.ccWorkspaceEngine && window.ccWorkspaceEngine.layout;
+      [run, WS_DEFAULT, 'standard'].some(function (k) { var r = k && form.querySelector('input[name="workspace"][value="' + k + '"]:not([disabled])'); if (r) { r.checked = true; v = k; } return !!r; });
+    }
     wsCur(); wsCannot(v);
     var c = form.querySelector('[data-ws-perapp]'); if (c) c.checked = !!wsAppOwn();
     if (wsScoped) { var sc = wsScope(); form.querySelectorAll('[data-ws-scope]').forEach(function (r) { r.checked = r.value === sc; }); }
@@ -1339,6 +1347,7 @@
   window.ccShellHardware = { allowed: hwAllowed, set: setHw, desktop: hwDesktop };
   /* FX.309: the engine of some apps (BimCraft) registers before its built-in styles are all known, so a built-in the page's list lacks (Drafting) was never offered: draw the extra rows again whenever a layout is chosen */
   window.addEventListener('cc-workspace', function () { if (wsApi) wsRender(); });
+  window.addEventListener('cc-workspace-addons', function () { if (wsApi) { wsRender(); wsMark(); } });   // owner 2026-12-14: an add-on layout came or went (app-workspace.js)
   window.addEventListener('storage', function (e) { if (e.key === IC_KEY) { icApply(); icMark(); window.dispatchEvent(new CustomEvent('cc-icons')); } if (e.key === WS_KEY) { wsMark(); wsTell(); } if (e.key === 'cc-workspace-files') wsRender(); });
   /* MW.182: "Sound when a long job ends" (app-settings.inc prints [data-job-sound] for lab builds and releases from 0.14). The build's own
    * app-busy.js keeps the choice and plays the tone, so Try it sounds exactly as a finished job does; it is loaded on the first open. */
@@ -1351,16 +1360,22 @@
   function soundShow(v) { form.elements.jobSound.checked = v.on; form.elements.jobSoundMin.value = String(v.min); }
   function soundSync() { soundLoad(function (m) { soundShow(m.soundSettings()); }); }
   if (soundSet) soundSet.querySelector('[data-job-sound-try]').addEventListener('click', function () { soundLoad(function (m) { m.playTone('done'); }); });
-  function syncForm() {
+  /* later (open() only, owner 2026-12-13: "open should be immediate ... lazy load the rest"): the layout list asks the engine what every layout can do in
+   * this app, which walks every command's button; it is filled once the dialog is on screen. Every other caller fills it at once, as before. */
+  function syncForm(later) {
     soundSync();
-    wsRender();
-    if (wsApi && wsApi.notice && wsApi.notice()) wsSay(wsApi.notice());   // a layout that could not be used: why
+    var wsFill = function () {
+      wsRender();
+      if (later && !wsApi) wsMark();   // no layout engine on this page: wsRender did nothing, the marks are still due
+      if (wsApi && wsApi.notice && wsApi.notice()) wsSay(wsApi.notice());   // a layout that could not be used: why
+    };
+    if (later) whenOpen(wsFill); else wsFill();
     if (form.elements.toursAll) form.elements.toursAll.checked = toursOn();
     if (form.elements.startTips) form.elements.startTips.checked = hintOn();
     if (form.elements.viewcubeAt) { var vcAt = 'top'; try { if (localStorage.getItem('cc-viewcube-at') === 'bottom') vcAt = 'bottom'; } catch (e) { /* top */ } form.elements.viewcubeAt.value = vcAt; }   // owner 2026-11-28: one view cube position for every app (viewcube.js)
     hiddenRender();
     syncHw();
-    wsMark();
+    if (!later) wsMark();   // later: wsFill above marks the layout (it also asks the engine what the chosen layout leaves out)
     icMark();
     var th = themeChoice();
     form.querySelectorAll('input[name="theme"]').forEach(function (r) { r.checked = r.value === th; });
@@ -1379,6 +1394,7 @@
     });
     form.elements.tips.checked = s.tips;
     if (form.elements.whatcan) form.elements.whatcan.checked = s.whatcan !== false;
+    if (form.elements.handlesLayer) form.elements.handlesLayer.checked = s.handlesLayer !== false;
     if (form.elements.asDelay) { form.elements.asDelay.value = String(s.asDelay); form.elements.asMax.value = String(s.asMax); }
     form.elements.autofocus.checked = AF.enabled();
     form.elements.screen.value = s.screen;
@@ -1685,18 +1701,55 @@
   function loadUnits() {
     if (!unitsBox || unitsLoaded) return;
     unitsLoaded = true;
+    whenOpen(loadUnitsNow);
+  }
+  function loadUnitsNow() {
     // resolved against the page: in an edition or Studio the src is relative to the page, and import() in this classic script would
     // resolve it against this file's folder (assets/js/) instead (closing part 2)
     import(new URL(unitsBox.getAttribute('data-units-src'), document.baseURI).href).then(function (m) { m.mountUnitSettings(unitsBox, T); }).catch(function () { unitsBox.hidden = true; });
   }
 
+  /* owner 2026-12-13 ("what if it animated from the corner to open position"): the dialog grows out of the Settings button (else the top right corner) to its place
+   * while the rest fills in. Position and opacity only, so the browser keeps it moving while the page is busy filling the lists. Not with reduced motion. */
+  var lastPress = null;   // where the pointer last went down: the open motion starts there
+  document.addEventListener('pointerdown', function (e) { lastPress = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+  function openMotion() {
+    try {
+      if (!dlg.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var r = dlg.getBoundingClientRect(), b = btn ? btn.getBoundingClientRect() : null;
+      if (!r.width || !r.height) return;
+      // from where the person pressed (a layout's own Settings button, a menu row), else the Settings button, else the top right corner
+      var fromPress = lastPress && Date.now() - lastPress.t < 1500;
+      var fx = fromPress ? lastPress.x : b && b.width ? b.left + b.width / 2 : window.innerWidth, fy = fromPress ? lastPress.y : b && b.width ? b.top + b.height / 2 : 0;
+      var dx = Math.round(fx - (r.left + r.width / 2)), dy = Math.round(fy - (r.top + r.height / 2));
+      // a pop: out of the press point fast, a little past full size, then settling (owner 2026-12-13: "doesn't really pop open")
+      var an = dlg.animate([
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.12)', opacity: 0, easing: 'cubic-bezier(.2, .75, .3, 1)' },
+        { transform: 'translate(0, 0) scale(1.04)', opacity: 1, offset: .62, easing: 'cubic-bezier(.3, 0, .3, 1)' },
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 }], { duration: 280 });
+      try { dlg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out', pseudoElement: '::backdrop' }); } catch (e) { /* no ::backdrop animation here: it shows at once */ }
+      return an.finished;
+    } catch (e) { /* no motion: the dialog is simply open */ }
+  }
+  /* Run fn once the dialog is in place: after its open motion, or after the first frame when there is none. The page stays idle while the dialog moves (work
+   * started during the motion froze it: owner 2026-12-13, "didn't really see it animate"), so everything that fills a list on open waits here (dlg.ccWhenOpen:
+   * app-devices-ui.js, the apps' own panels). */
+  var openDone = null;
+  function whenOpen(fn) {
+    var go = function () { if (dlg.open) fn(); };
+    var soon = function () { setTimeout(go, 0); };   // each waiting fill is a step of its own, so a click or a key gets in between them
+    if (openDone) openDone.then(soon, soon); else requestAnimationFrame(soon);
+  }
+  dlg.ccWhenOpen = whenOpen;
   function open() {
     layout();
-    syncForm();
-    loadUnits();
     showTab(s.tab);
-    if (!dlg.open) dlg.showModal();
+    var was = dlg.open;
+    if (!was) dlg.showModal();   // shown first; what takes time to work out is filled in after (syncForm(true))
     if (btn) btn.setAttribute('aria-expanded', 'true');
+    if (!was) { openDone = openMotion() || null; if (openDone) { var mine = openDone; mine.then(function () { if (openDone === mine) openDone = null; }, function () { if (openDone === mine) openDone = null; }); } }
+    syncForm(true);
+    loadUnits();
   }
   /* Open Settings at one section (Global tab), shown and focused: app-fit.js's "Limited drawing area" buttons (owner 2026-11-21). */
   window.ccShellSettingsAt = function (sel) {
@@ -1725,6 +1778,7 @@
     else if (t.name === 'autofocus') { try { localStorage.setItem('cc-autofocus', t.checked ? 'on' : 'off'); } catch (e) { /* this visit only */ } window.dispatchEvent(new Event('cc-autofocus-changed')); }
     else if (t.name === 'tips') { s.tips = t.checked; if (!s.tips) hideTip(); save(); }
     else if (t.name === 'whatcan') { s.whatcan = t.checked; save(); applyWhatcan(); }
+    else if (t.name === 'handlesLayer') { s.handlesLayer = t.checked; save(); applyHandles(); }
     else if (t.name === 'asDelay' || t.name === 'asMax') { setAutosave(t.name === 'asDelay' ? 'delay' : 'max', t.value); }
     else if (t.name === 'screen') { s.screen = t.value; save(); }
     else if (t.name === 'tb') { s.tb = t.value; applyTb(); save(); }
@@ -1973,6 +2027,7 @@
     takeGlobal(s, { asDelay: s.asDelay, asMax: s.asMax });   // limits 1 to 600, longest wait not under the delay
     save(); applyAutosave(); syncForm();
   }
+  function applyHandles() { try { window.dispatchEvent(new Event('cc-handles-setting')); } catch (e) {} }   // the app's drawing reads cc-settings-global itself (CadCraft: cadcraft.js)
   function applyWhatcan() { try { window.dispatchEvent(new Event('cc-whatcan-setting')); } catch (e) {} }
   // Another tab or app changed a shared setting, or the theme: follow it at once.
   function adoptGlobal() {
@@ -1990,6 +2045,7 @@
     if (has('tb') || has('tbGroups')) applyTb();
     if (has('tips') && !s.tips) hideTip();
     if (has('whatcan')) applyWhatcan();
+    if (has('handlesLayer')) applyHandles();
     if (has('asDelay') || has('asMax')) applyAutosave();
     if (dlg.open) syncForm();   // the screen mode and the toolbar lock are read where they are used: nothing to redraw
   }

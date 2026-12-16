@@ -10,6 +10,8 @@
  *             heightFrom: 'source'|'levels' (levels × 3 m is an ASSUMPTION), label (text from the source, ≤ 120) }]
  *   a 'road' item (0.14 MW.585; the file is then v2, written only when roads are in it) has `line: [[x, y]…]` (a center line, ≥ 2 points) instead of `ring`, `label` (the road kind), `width` (m | null),
  *   `widthFrom` 'tag'|'lanes'|'kind' (the last two are ESTIMATES: `estimated: true`), `lanes`, `surface`, `oneway`; roads are context to draw, never added to a model.
+ *   a 'water' or 'green' item (0.15 MW.799; the file is then v3, written only when such areas are in it) has `ring` and, when the area has islands or clearings,
+ *   `holes: [[[x, y]…]…]`; `label` is the map's tag. Context to draw too, never added to a model.
  *   origin { lat, lon }, radius (m), attribution [text], made (ISO date)
  * Nothing is added to a model by reading it. `proposals()` lists what could be added and a person ticks what to keep (the apps' Suggest mode).
  *
@@ -23,10 +25,11 @@
  */
 export const FORMAT = 'cc-site-context';
 export const LEVEL_HEIGHT = 3;   // metres a storey is assumed to stand when only the number of levels is given (said in the proposal)
-const KINDS = ['building', 'parcel', 'zoning', 'flood', 'soil', 'road'];
-export const CONTEXT_VERSION = 2;   // 0.14 MW.585: 2 only when the file carries road center lines (written only then); an older reader refuses it ('format') rather than half-read it
+const KINDS = ['building', 'parcel', 'zoning', 'flood', 'soil', 'road', 'water', 'green'];
+const AREA_KINDS = ['water', 'green'];
+export const CONTEXT_VERSION = 3;   // 2 = road center lines (0.14 MW.585), 3 = water and green areas (0.15 MW.799), each written only when used; an older reader refuses it rather than half-read it
 const WIDTH_FROM = ['tag', 'lanes', 'kind'];   // a road's width: the map's tag, or ESTIMATED from lanes x a lane width, or from the usual width for the kind
-const MAX_ITEMS = 2000, MAX_RING = 400, MAX_BYTES = 8 * 1024 * 1024;
+const MAX_ITEMS = 2000, MAX_RING = 400, MAX_HOLES = 100, MAX_BYTES = 8 * 1024 * 1024;
 const M_PER_DEG = 111320;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const S = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
@@ -49,6 +52,11 @@ function roadFields(it) {
   return { name: S(it.name, 80), label: S(it.label, 40), width: w, widthFrom: from, estimated: from === 'lanes' || from === 'kind', lanes, surface: S(it.surface, 40), oneway: it.oneway === true };
 }
 const hasRoads = (items) => items.some((i) => i.kind === 'road');
+/** The version a list of items needs: the oldest one that can read all of it. */
+const versionOf = (items) => (items.some((i) => AREA_KINDS.includes(i.kind)) ? 3 : hasRoads(items) ? 2 : 1);
+const inRing = (x, y, r) => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) k = !k; } return k; };
+const roundPt = (p) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
+const boundedRing = (ring) => thin(clean(ring.map((p) => (Array.isArray(p) ? [p[0], p[1]] : [NaN, NaN])).filter((p) => fin(p[0]) && fin(p[1]) && Math.abs(p[0]) < 1e6 && Math.abs(p[1]) < 1e6)));
 
 /** A strip of half-width h about a polyline [[x, y]…] as a closed ring (corners mitred, the miter held to 2 × h). */
 export function roadStrip(pts, h) {
@@ -84,6 +92,16 @@ export function buildContext({ origin, radius, items, attribution = [], now = ne
       }
       continue;
     }
+    if (AREA_KINDS.includes(it.kind)) {
+      for (const poly of it.polys || []) {
+        const rings = poly.map((r) => boundedRing(r.map((p) => toLocal(origin, p[0], p[1]))));
+        const ring = rings[0], holes = rings.slice(1).filter((h) => h.length >= 3).slice(0, MAX_HOLES);
+        if (!ring || ring.length < 3 || !(inRing(0, 0, ring) || ring.some((p) => Math.hypot(p[0], p[1]) <= radius * 1.5))) continue;   // nowhere near the point
+        if (out.length >= MAX_ITEMS) break;
+        out.push({ id: it.kind[0] + (++n), kind: it.kind, name: S(it.name, 80), ring: ring.map(roundPt), ...(holes.length ? { holes: holes.map((h) => h.map(roundPt)) } : {}), height: null, heightFrom: null, label: S(it.label, 120) });
+      }
+      continue;
+    }
     for (const ring of it.rings || []) {
       const local = thin(clean(ring.map((p) => toLocal(origin, p[0], p[1]))));
       if (local.length < 3) continue;
@@ -94,11 +112,11 @@ export function buildContext({ origin, radius, items, attribution = [], now = ne
         height: h !== null ? h : lv !== null ? lv * LEVEL_HEIGHT : null, heightFrom: h !== null ? 'source' : lv !== null ? 'levels' : null, label: S(it.label, 120) });
     }
   }
-  return { format: FORMAT, v: hasRoads(out) ? CONTEXT_VERSION : 1, origin: { lat: origin.lat, lon: origin.lon }, radius, attribution: attribution.map((a) => S(a, 160)).slice(0, 20), made: now.toISOString().slice(0, 10), items: out };
+  return { format: FORMAT, v: versionOf(out), origin: { lat: origin.lat, lon: origin.lon }, radius, attribution: attribution.map((a) => S(a, 160)).slice(0, 20), made: now.toISOString().slice(0, 10), items: out };
 }
 
 export function cleanContext(o) {
-  if (!o || typeof o !== 'object' || o.format !== FORMAT || !(o.v === 1 || o.v === CONTEXT_VERSION)) return null;
+  if (!o || typeof o !== 'object' || o.format !== FORMAT || !(Number.isInteger(o.v) && o.v >= 1 && o.v <= CONTEXT_VERSION)) return null;
   const org = o.origin;
   if (!org || !fin(org.lat) || !fin(org.lon) || Math.abs(org.lat) > 90 || Math.abs(org.lon) > 180) return null;
   const items = [];
@@ -109,13 +127,15 @@ export function cleanContext(o) {
       continue;
     }
     if (!it || !KINDS.includes(it.kind) || !Array.isArray(it.ring)) continue;
+    if (AREA_KINDS.includes(it.kind) && o.v < 3) continue;   // only a v3 file carries water and green areas
     const ring = thin(clean(it.ring.map((p) => (Array.isArray(p) ? [p[0], p[1]] : [NaN, NaN])).filter((p) => fin(p[0]) && fin(p[1]) && Math.abs(p[0]) < 1e6 && Math.abs(p[1]) < 1e6)));
     if (ring.length < 3) continue;
     const h = fin(it.height) && it.height > 0 && it.height < 2000 ? it.height : null;
-    items.push({ id: S(it.id, 12) || it.kind[0] + (items.length + 1), kind: it.kind, name: S(it.name, 80), ring, height: h, heightFrom: h === null ? null : it.heightFrom === 'levels' ? 'levels' : 'source', label: S(it.label, 120) });
+    const holes = AREA_KINDS.includes(it.kind) && Array.isArray(it.holes) ? it.holes.slice(0, MAX_HOLES).filter(Array.isArray).map(boundedRing).filter((r) => r.length >= 3) : [];
+    items.push({ ...(holes.length ? { holes } : {}), id: S(it.id, 12) || it.kind[0] + (items.length + 1), kind: it.kind, name: S(it.name, 80), ring, height: h, heightFrom: h === null ? null : it.heightFrom === 'levels' ? 'levels' : 'source', label: S(it.label, 120) });
   }
   const seen = new Set(); for (const it of items) { while (seen.has(it.id)) it.id += 'x'; seen.add(it.id); }
-  return { format: FORMAT, v: hasRoads(items) ? CONTEXT_VERSION : 1, origin: { lat: org.lat, lon: org.lon }, radius: fin(o.radius) && o.radius > 0 && o.radius < 1e5 ? o.radius : 150,
+  return { format: FORMAT, v: versionOf(items), origin: { lat: org.lat, lon: org.lon }, radius: fin(o.radius) && o.radius > 0 && o.radius < 1e5 ? o.radius : 150,
     attribution: (Array.isArray(o.attribution) ? o.attribution : []).slice(0, 20).map((a) => S(a, 160)), made: S(o.made, 10), items,
     ...provenance(o) };
 }
@@ -132,10 +152,11 @@ export function readContext(text) {
 export function proposals(ctx, { defaultHeight = 6 } = {}) {
   return (ctx?.items || []).map((it) => ({
     id: it.id, kind: it.kind, name: it.name, ring: it.ring, label: it.label,
+    ...(it.holes ? { holes: it.holes } : {}),
     ...(it.kind === 'road' ? { line: it.line, width: it.width, widthFrom: it.widthFrom, estimated: it.estimated, lanes: it.lanes, surface: it.surface, oneway: it.oneway } : {}),
     height: it.kind === 'building' ? (it.height !== null ? it.height : defaultHeight) : null,
     assumed: it.kind === 'building' ? (it.height === null ? 'default' : it.heightFrom === 'levels' ? 'levels' : null) : null,
-    adds: it.kind === 'building' || it.kind === 'parcel',   // roads are context to draw (their own layer), not something to add
+    adds: it.kind === 'building' || it.kind === 'parcel',   // roads, water and green are context to draw (their own layers), not something to add
   }));
 }
 export const pick = (list, ids) => list.filter((p) => ids.includes(p.id));
@@ -156,7 +177,7 @@ export const pick = (list, ids) => list.filter((p) => ids.includes(p.id));
 //   SITE_VERSION · buildSite({ address, origin, radius, items, sources, info, attribution, now }) → site
 //   cleanSite(obj) → { ok, site } | { ok: false, why: 'format' | 'newer' }       untrusted: bounded, text cut, unknown fields dropped
 //   siteContext(site) → the cc-site-context object (so proposals() and the .ccsite.json writer take it as before)
-export const SITE_VERSION = 2;   // 0.14 MW.585: 2 only when the site holds roads (buildSite/cleanSite write 1 otherwise, so a file without roads is read by every build)
+export const SITE_VERSION = 3;   // 2 = holds roads (0.14 MW.585), 3 = holds water or green areas (0.15 MW.799); buildSite/cleanSite write the lowest that fits, so a file without them is read by every build
 const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : '');
 const slug = (v, n) => String(v ?? '').replace(/[^A-Za-z0-9._-]/g, '-').slice(0, n);
 
@@ -181,7 +202,7 @@ export function buildSite({ address = '', origin, radius = 150, items = [], sour
   const src = sources.map((s) => ({ id: slug(s.id, 40), name: S(s.name, 120), licence: S(s.licence, 160), where: S(s.where, 200), via: s.via === 'file' ? 'file' : 'fetch', fetched: day(s.fetched) || now.toISOString().slice(0, 10), kinds: (s.kinds || []).map((k) => slug(k, 20)).slice(0, 8) })).filter((s) => s.id);
   const cleanInfo = info.map((i) => ({ id: slug(i.id || i.key + '-' + (i.src || ''), 60), key: slug(i.key, 40), value: cleanInfoValue(i.value), src: slug(i.src, 40) })).filter((i) => i.id && i.key && i.value !== null);
   return {
-    v: hasRoads(items) ? SITE_VERSION : 1, address: S(address, 200), label: '', origin: { lat: origin.lat, lon: origin.lon }, radius,
+    v: versionOf(items), address: S(address, 200), label: '', origin: { lat: origin.lat, lon: origin.lon }, radius,
     fetched: src.map((s) => s.fetched).sort().pop() || now.toISOString().slice(0, 10),
     attribution: attribution.map((a) => S(a, 160)).slice(0, 20), sources: src, info: cleanInfo,
     items: items.map((it) => ({ ...it, id: itemId(it, used) })),
@@ -191,7 +212,7 @@ export function buildSite({ address = '', origin, radius = 150, items = [], sour
 export function cleanSite(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o) || !Number.isInteger(o.v) || o.v < 1) return { ok: false, why: 'format' };
   if (o.v > SITE_VERSION) return { ok: false, why: 'newer' };
-  const ctx = cleanContext({ ...o, format: FORMAT, v: o.v >= 2 ? 2 : 1 });
+  const ctx = cleanContext({ ...o, format: FORMAT });
   if (!ctx) return { ok: false, why: 'format' };
   const { sources, info } = cleanProvenance(o);
   return { ok: true, site: { v: ctx.v, address: S(o.address, 200), label: S(o.label, 120), origin: ctx.origin, radius: ctx.radius, fetched: day(o.fetched), attribution: ctx.attribution, sources, info, items: ctx.items } };
@@ -220,6 +241,6 @@ function provenance(o) {
 }
 
 export function siteContext(site) {
-  return { format: FORMAT, v: hasRoads(site.items) ? CONTEXT_VERSION : 1, origin: { ...site.origin }, radius: site.radius, attribution: site.attribution.slice(), made: site.fetched || '', items: site.items.map((it) => ({ ...it })),
+  return { format: FORMAT, v: versionOf(site.items), origin: { ...site.origin }, radius: site.radius, attribution: site.attribution.slice(), made: site.fetched || '', items: site.items.map((it) => ({ ...it })),
     ...(site.address ? { address: site.address } : {}), ...(site.sources.length ? { sources: site.sources.map((x) => ({ ...x })) } : {}), ...(site.info.length ? { info: site.info.map((x) => ({ ...x })) } : {}) };
 }

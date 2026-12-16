@@ -16,7 +16,292 @@ const REPO = path.resolve(HERE, '../..');
 const DEV = path.join(REPO, 'public_html/assets/apps/partcraft/dev/');
 const PI = Math.PI;
 
+/** An edge flange whose leg takes its outline and holes from a sketch (sheet-profile.js; mesh kernel, sheet-unfold.js). */
+export async function runProfileTests({ ok, section, oc }) {
+  const S = await import(DEV + 'sketch.js');
+  const P = await import(DEV + 'part.js');
+  const K = await import(DEV + 'kernel.js');
+  const B = await import(DEV + 'brep.js');
+  const U = await import(DEV + 'sheet-unfold.js');
+  const I18N = await import(DEV + 'i18n.js');
+  I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
+  const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));
+  const M = await Module(); M.setup();
+  const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
+  const BA = (PI / 2) * (2 + 0.44 * 2);   // 90°, r 2, t 2, K 0.44
+  const front = { kind: 'base', name: 'front' };
+  const loop = (sk, pts) => { const first = S.addLine(sk, pts[0], pts[1]); let prev = first; for (let i = 2; i < pts.length; i++) prev = S.addLine(sk, prev.p2, pts[i]); S.addLine(sk, prev.p2, first.p1); };
+  /** A tab x0 … x0 + 40: straight sides 10 high, a half round of radius 20 on top (30 in all), two 5 mm holes 12 up. */
+  const tab = (sk, x0 = 30, holes = [[10, 12], [30, 12]]) => {
+    S.addLine(sk, [x0, 0], [x0 + 40, 0]); S.addLine(sk, [x0 + 40, 0], [x0 + 40, 10]); S.addArc(sk, [x0 + 20, 10], [x0 + 40, 10], [x0, 10]); S.addLine(sk, [x0, 10], [x0, 0]);
+    for (const [a, b] of holes) S.addCircle(sk, [x0 + a, b], 2.5);
+  };
+  const make = (draw, extra = {}) => {
+    const part = P.newPart('Tab');
+    const sk = S.newSketch(); S.addRect(sk, [0, 0], [100, 60]);
+    const top = sk.entities.filter((e) => e.type === 'line')[2].id;
+    const s = P.addFeature(part, 'sketch', { plane: front, sketch: sk });
+    const base = P.addFeature(part, 'sheetbase', { sketch: s.id, t: 2, r: 2, k: 0.44 });
+    const o = S.newSketch(); if (draw) draw(o);
+    const os = P.addFeature(part, 'sketch', { plane: front, sketch: o });
+    const fl = P.addFeature(part, 'sheetflange', { edge: { faces: [`${base.id}.end`, `${base.id}.side:${top}`], at: [50, 60, 2] }, angle: 90, length: 20, ...(draw ? { profile: os.id } : {}), ...extra });
+    return { part, base, os, fl };
+  };
+  const build = (part) => K.regenerate(part, M, { checkpoints: false });
+  const why = (r) => [...r.results].filter(([, x]) => x.status !== 'ok').map(([k, x]) => `${k}: ${x.message}`).join('; ');
+  const flat = (part) => { const r = build(part); if (why(r)) throw new Error(why(r)); return { r, fl: U.flatFromRegen(part, r) }; };
+  const circles = (fl) => fl.segs.filter((s) => s.type === 'circle').sort((a, b) => a.c[0] - b.c[0]);
+  const atHoles = (fl, list) => circles(fl).length === list.length && circles(fl).every((c, i) => near(c.r, 2.5) && near(c.c[0], list[i][0], 1e-4) && near(c.c[1], list[i][1], 1e-4));
+
+  section('sheet metal: an edge flange with its outline and holes from a sketch');
+  try {
+    const { part, os, fl: f, base } = make((o) => tab(o));
+    let { r, fl } = flat(part);
+    // plate 12000, two 2 × 4 × 2 reliefs, a 40 long bend (section 3π), the leg (400 + 200π − 2 holes) × 2
+    const vol = 12000 - 32 + 40 * 3 * PI + 2 * (400 + 200 * PI - 12.5 * PI);
+    ok(r.stats.bodies === 1 && Math.abs(r.stats.volume - vol) < 2e-3 * vol, `one body, volume ${r.stats.volume.toFixed(2)} ≈ ${vol.toFixed(2)}`);
+    ok(near(r.stats.bbox.max[2], 4 + 30, 1e-6) && near(r.stats.bbox.max[1], 64, 1e-6), 'the tab stands 30 past the bend, outside face at y 64');
+    const area = 6000 - 16 + 40 * BA + 400 + 200 * PI - 12.5 * PI;
+    ok(near(fl.box.y1 - fl.box.y0, 60 + BA + 30, 0.05) && Math.abs(fl.area - area) < 2e-3 * area, `flat ${(fl.box.y1 - fl.box.y0).toFixed(3)} deep, area ${fl.area.toFixed(2)} ≈ ${area.toFixed(2)}`);
+    ok(atHoles(fl, [[40, 60 + BA + 12], [60, 60 + BA + 12]]), `both holes true circles, 12 past the bend: ${JSON.stringify(circles(fl).map((c) => c.c))}`);
+    const arc = fl.segs.filter((s) => s.type === 'arc' && near(s.r, 20, 1e-6));
+    ok(arc.length === 1 && near(arc[0].c[0], 50, 1e-4) && near(arc[0].c[1], 60 + BA + 10, 1e-4), 'the round end is one arc of radius 20 in the flat');
+    ok(fl.bends.length === 1 && near(Math.abs(fl.bends[0].b[0] - fl.bends[0].a[0]), 40) && near(Math.min(fl.bends[0].a[0], fl.bends[0].b[0]), 30), 'the bend line is 40 long, from x 30');
+    ok(r.faces.some((q) => q.type === 'cylinder' && near(q.r, 2.5)), 'the solid has the hole faces');
+    const info = r.results.get(f.id).info;
+    ok(near(info.edgeLen, 100) && near(info.run, 40) && near(info.lengthUsed, 30, 1e-2), 'the panel is told the edge, the bend and the height');
+    // change a hole: both follow
+    const hole = os.sketch.entities.filter((e) => e.type === 'circle')[0], c = os.sketch.entities.find((e) => e.id === hole.c);
+    c.x = 45; c.y = 18;
+    ({ fl } = flat(part));
+    ok(atHoles(fl, [[45, 60 + BA + 18], [60, 60 + BA + 12]]), 'a hole moved in the sketch moves in the flat');
+    // the file: the profile is kept and versioned; without it neither
+    const text = P.toJSON(part), back = P.readPart(text);
+    ok(JSON.parse(text).version === 111 && back.features.find((x) => x.id === f.id).profile === os.id, 'saved with its profile, version 111');
+    ok(P.dependsOn(f).includes(os.id) && P.dependents(part, os.id).some((x) => x.id === f.id), 'the flange depends on the sketch');
+    delete f.profile;
+    ({ fl } = flat(part));
+    ok(JSON.parse(P.toJSON(part)).version < 111 && near(fl.box.y1 - fl.box.y0, 60 + BA + 20) && !circles(fl).length && near(fl.area, 100 * (80 + BA), 1e-6), 'profile cleared: the rectangle returns, and the file says no new version');
+    // flipped: X starts at the other end (the left one seen from inside the bend)
+    const flip = make((o) => loop(o, [[0, 0], [30, 0], [30, 15], [0, 15]]), { flip: true });
+    ({ r, fl } = flat(flip.part));
+    ok(near(Math.min(fl.bends[0].a[0], fl.bends[0].b[0]), 70) && !fl.bends[0].up && near(r.stats.bbox.min[2], -17 - 0, 1e-6), 'flipped: X runs from the other end, the bend goes down');
+    // a rectangle drawn as an outline is the plain flange
+    const a = make((o) => loop(o, [[0, 0], [100, 0], [100, 20], [0, 20]])), b = make(null);
+    const x = flat(a.part), y = flat(b.part);
+    ok(near(x.r.stats.volume, y.r.stats.volume, 1e-3) && near(x.fl.area, y.fl.area, 1e-3), `a 100 × 20 outline is the plain 20 flange (${x.r.stats.volume} = ${y.r.stats.volume})`);
+    // an edge flange on the shaped tab's own straight side
+    const g = make((o) => tab(o));
+    const rg = build(g.part), side = rg.edges.filter((e) => e.type === 'line').find((e) => near(e.at[0], 70, 1e-6) && e.at[2] > 5);
+    ok(!!side, 'the tab has a side edge to pick');
+    const g2 = P.addFeature(g.part, 'sheetflange', { edge: { faces: [...side.faces], at: [...side.at] }, angle: 90, length: 5 }), r2 = build(g.part);
+    ok(r2.results.get(g2.id).status === 'ok' && r2.stats.bodies === 1, `an edge flange on the tab's own side: ${why(r2)}`);
+    // refusals, each in its own words
+    const refused = (draw, re, what, extra) => { const q = make(draw, extra), res = build(q.part).results.get(q.fl.id); ok(res.status === 'error' && re.test(res.message), `${what}: ${res.status} ${res.message || ''}`); };
+    refused((o) => { S.addLine(o, [0, 0], [40, 0]); S.addLine(o, [40, 0], [40, 20]); }, /not closed/, 'open outline');
+    refused((o) => S.addPoint(o, 1, 1), /no closed shape/, 'nothing drawn');
+    refused((o) => loop(o, [[0, 1], [40, 1], [40, 20], [0, 20]]), /does not reach the bend line/, 'above the bend line');
+    refused((o) => loop(o, [[0, -1], [40, -1], [40, 20], [0, 20]]), /goes below the bend line/, 'below the bend line');
+    refused((o) => loop(o, [[0, 0], [10, 0], [10, 5], [30, 5], [30, 0], [40, 0], [40, 20], [0, 20]]), /more than one place/, 'two sides on the bend line');
+    refused((o) => loop(o, [[0, 0], [40, 0], [0, 20], [40, 20]]), /crosses or touches itself/, 'an outline that crosses itself');
+    refused((o) => { loop(o, [[0, 0], [40, 0], [40, 20], [0, 20]]); S.addCircle(o, [20, 1], 2.5); }, /A hole touches or crosses/, 'a hole across the bend line');
+    refused((o) => { loop(o, [[0, 0], [40, 0], [40, 20], [0, 20]]); S.addCircle(o, [40, 10], 2.5); }, /A hole touches or crosses/, 'a hole across the outline');
+    refused((o) => { loop(o, [[0, 0], [40, 0], [40, 20], [0, 20]]); S.addCircle(o, [10, 10], 3); S.addCircle(o, [14, 10], 3); }, /Two holes overlap/, 'holes on each other');
+    refused((o) => { loop(o, [[0, 0], [40, 0], [40, 20], [0, 20]]); S.addCircle(o, [60, 10], 3); }, /two separate shapes/, 'two outlines');
+    refused((o) => loop(o, [[80, 0], [120, 0], [120, 20], [80, 20]]), /past the edge/, 'a side past the edge');
+    refused((o) => tab(o), /cannot be split into segments/, 'segments and an outline', { segments: [{ start: 0, width: 10, length: 10, angle: 90 }] });
+    // the exact kernel says it does not build it
+    const ex = make((o) => tab(o)), er = B.regenerateBrep(ex.part, oc).results.get(ex.fl.id);
+    ok(er.status === 'error' && /mesh kernel only/.test(er.message), `exact kernel: ${er.message}`);
+    // corner closure wants rectangles
+    const k = make((o) => loop(o, [[0, 0], [100, 0], [100, 20], [0, 20]]));
+    const right = k.part.features[0].sketch.entities.filter((e) => e.type === 'line')[1].id;
+    const f2 = P.addFeature(k.part, 'sheetflange', { edge: { faces: [`${k.base.id}.end`, `${k.base.id}.side:${right}`], at: [100, 30, 2] }, angle: 90, length: 20 });
+    const cn = P.addFeature(k.part, 'sheetcorner', { flanges: [k.fl.id, f2.id] });
+    const cr = build(k.part).results.get(cn.id);
+    ok(cr.status === 'error' && /rectangular flanges/.test(cr.message), `corner closure refused: ${cr.message}`);
+  } catch (e) { ok(false, `profile: ${e.stack || e.message}`); }
+  K.clearCheckpoints();
+}
+
+/** MW.728: the Slit bend relief: the solid of None, two open cut lines in the flat, on both kernels and in both DXFs. */
+export async function runSlitTests({ ok, section, oc }) {
+  const S = await import(DEV + 'sketch.js');
+  const P = await import(DEV + 'part.js');
+  const B = await import(DEV + 'brep.js');
+  const K = await import(DEV + 'kernel.js');
+  const FL = await import(DEV + 'sheet-flat.js');
+  const U = await import(DEV + 'sheet-unfold.js');
+  const X = await import(DEV + 'export.js');
+  const X2 = await import(DEV + 'dxf2000-export.js');
+  const D = await import(DEV + 'drawing.js');
+  const TP = await import(DEV + 'template-pdf.js');
+  const L = await import(DEV + 'laser-ui.js');
+  const I18N = await import(DEV + 'i18n.js');
+  I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
+  const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));
+  const M = await Module(); M.setup();
+  const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
+  const plate = (offsets, relief) => {
+    const part = P.newPart('Slit');
+    const sk = S.newSketch(); S.addRect(sk, [0, 0], [100, 60]);
+    const top = sk.entities.filter((e) => e.type === 'line')[2].id;
+    const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk });
+    const base = P.addFeature(part, 'sheetbase', { sketch: s.id, t: 2, r: 2, k: 0.44 });
+    const fl = P.addFeature(part, 'sheetflange', { edge: { faces: [`${base.id}.end`, `${base.id}.side:${top}`], at: [50, 60, 2] }, angle: 90, length: 20, offsets, relief });
+    return { part, fl };
+  };
+  // each slit runs from the plate's edge (y 60) inward by r + t = 4
+  const atEdge = (slits, xs) => slits.length === xs.length && slits.map((s) => [s.a, s.b]).sort((p, q) => p[0][0] - q[0][0])
+    .every(([a, b], i) => near(a[0], xs[i]) && near(b[0], xs[i]) && near(a[1], 60) && near(b[1], 56));
+  const length = (fl) => fl.segs.reduce((n, g) => n + (g.type === 'line' ? Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) : 0), 0);
+
+  section('sheet metal: a slit bend relief (0.15 MW.728)');
+  {
+    const slit = plate([10, 10], 'slit'), none = plate([10, 10], 'none');
+    const flats = [];
+    for (const [name, solid, flat] of [
+      ['exact', (p) => B.regenerateBrep(p, oc), (p) => FL.sheetFlat(p, oc)],
+      ['mesh', (p) => K.regenerate(p, M, { checkpoints: false }), (p) => U.flatFromRegen(p, K.regenerate(p, M, { checkpoints: false }))],
+    ]) {
+      const a = solid(slit.part), b = solid(none.part);
+      ok([...a.results.values()].every((x) => x.status === 'ok') && near(a.stats.volume, b.stats.volume, 1e-9 * b.stats.volume), `${name}: the solid with Slit is the solid with None (${a.stats.volume} = ${b.stats.volume})`);
+      const fs1 = flat(slit.part), fn = flat(none.part);
+      flats.push(fs1);
+      ok(atEdge(fs1.slits, [10, 90]), `${name}: two slits at x 10 and 90, from the edge 4 inward (${JSON.stringify(fs1.slits)})`);
+      ok(near(fs1.area, fn.area, 1e-6) && near(length(fs1), length(fn), 1e-6) && fn.slits.length === 0 && near(fs1.box.y1, fn.box.y1), `${name}: outline and area are those of the whole plate (${fs1.area}); None has no slit`);
+      // one offset end: the slit stands at that end of the bend line, whichever way this kernel runs the edge
+      for (const offsets of [[10, 0], [0, 15]]) {
+        const one = flat(plate(offsets, 'slit').part), bl = one.bends[0], o = offsets[0] || offsets[1];
+        const x = one.slits[0]?.a[0];
+        ok(atEdge(one.slits, [x]) && (near(x, o) || near(x, 100 - o)) && (near(x, bl.a[0]) || near(x, bl.b[0])), `${name}: offsets ${offsets.join(' / ')}: one slit, at the offset end of the bend line (${JSON.stringify(one.slits)}, bend x ${bl.a[0]}…${bl.b[0]})`);
+      }
+      ok(flat(plate([0, 0], 'slit').part).slits.length === 0 && flat(plate([10, 10], 'rect').part).slits.length === 0, `${name}: no offset, or a rectangular slot: no slit`);
+    }
+    for (const fl of flats) {
+      const count = (text, layer) => text.split(/\r\n  0\r\n/).filter((e) => e.startsWith('LINE') && e.includes(`\r\n${layer}\r\n`)).length;
+      const plain = { ...fl, slits: [] };
+      for (const [name, write] of [['R12', X.dxfFlat], ['R2000', X2.dxf2000Flat]]) {
+        const w = write(fl).text, w0 = write(plain).text;
+        ok(count(w, 'OUTLINE') === count(w0, 'OUTLINE') + 2 && count(w, 'BEND') === count(w0, 'BEND') && count(w, 'BEND') === 1, `DXF ${name}: the two slits are lines on OUTLINE, the bend line stays on BEND`);
+      }
+      ok(D.flatSegments(fl).length === D.flatSegments(plain).length + 2, 'the drawing flat view draws the two slits');
+      ok(TP.outlineOfFlat(fl).cut.length === TP.outlineOfFlat(plain).cut.length + 2, 'the full-size template cuts them');
+      const cut = L.flatInput([fl]).shapes.filter((s) => s.layer === 'CUT' && s.closed === false);
+      ok(cut.length === 1 && cut[0].loops.length === 2, 'the laser program gets two open cut lines');
+    }
+    ok(P.fileVersion(slit.part) === 89 && P.fileVersion(none.part) < 89, `only a part with a slit needs the newer file version (${P.fileVersion(slit.part)} / ${P.fileVersion(none.part)})`);
+    const back = P.readPart(P.toJSON(slit.part));
+    ok(back.features.at(-1).relief === 'slit', 'Slit survives save and open');
+  }
+}
+
+/** MW.754: an edge flange in segments, and a Corner set to Trim to bend (mesh kernel). */
+export async function runSegmentTests({ ok, section }) {
+  const S = await import(DEV + 'sketch.js');
+  const P = await import(DEV + 'part.js');
+  const K = await import(DEV + 'kernel.js');
+  const U = await import(DEV + 'sheet-unfold.js');
+  const X = await import(DEV + 'export.js');
+  const I18N = await import(DEV + 'i18n.js');
+  I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
+  const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));
+  const M = await Module(); M.setup();
+  const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
+  const build = (part) => K.regenerate(part, M, { checkpoints: false });
+  const why = (r) => [...r.results].filter(([, x]) => x.status !== 'ok').map(([k, x]) => `${k}: ${x.message}`).join('; ');
+  const TH = 2, R = 2, K44 = 0.44;
+  /** A plate with the outline pts; → { part, base, edge(i, at): the edge ref on the top face of line i }. */
+  const plate = (pts) => {
+    const part = P.newPart('Seg');
+    const sk = S.newSketch();
+    const lines = [];
+    let prev = null;
+    for (let i = 0; i < pts.length; i++) { const l = S.addLine(sk, prev ? prev.p2 : pts[i], i + 1 < pts.length ? pts[i + 1] : lines[0].p1); lines.push(l); prev = l; }
+    const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk });
+    const base = P.addFeature(part, 'sheetbase', { sketch: s.id, t: TH, r: R, k: K44 });
+    const edge = (i) => ({ faces: [`${base.id}.end`, `${base.id}.side:${lines[i].id}`], at: [(pts[i][0] + pts[(i + 1) % pts.length][0]) / 2, (pts[i][1] + pts[(i + 1) % pts.length][1]) / 2, TH] });
+    return { part, base, edge };
+  };
+  const rect = () => plate([[0, 0], [200, 0], [200, 100], [0, 100]]);
+  const area = (deg) => (deg * PI / 180) * ((R + TH) ** 2 - R ** 2) / 2;   // the bend's cross-section
+  const wall = (deg, L) => area(deg) + L * TH;
+  const segs = [{ start: 10, width: 40, length: 20, angle: 90 }, { start: 70, width: 60, length: 30, angle: 90 }, { start: 150, width: 40, length: 15, angle: 45 }];
+
+  section('sheet metal: an edge flange in segments (0.15 MW.754)');
+  {
+    const { part, edge } = rect();
+    const fl = P.addFeature(part, 'sheetflange', { edge: edge(0), segments: segs.map((x) => ({ ...x })) });
+    const r = build(part);
+    const reliefs = 6 * fl.reliefWidth * (R + TH) * TH;
+    const want = 200 * 100 * TH - reliefs + segs.reduce((n, g) => n + g.width * wall(g.angle, g.length), 0);
+    ok(!why(r) && near(r.stats.volume, want, 2e-3 * want), `three segments, a relief beside all six inner ends: volume ${r.stats.volume} ≈ ${want} (${why(r)})`);
+    const f = U.flatFromRegen(part, r);
+    const wantArea = 200 * 100 - reliefs / TH + segs.reduce((n, g) => n + g.width * ((g.angle * PI / 180) * (R + K44 * TH) + g.length), 0);
+    ok(f.bends.length === 3 && f.bends.map((b) => +Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]).toFixed(4)).sort((a, b) => a - b).join() === '40,40,60' && near(f.area, wantArea, 1e-2), `flat: three tabs, three bend lines 40, 60, 40 long, area ${f.area} = ${wantArea}`);
+    ok((X.dxfFlat(f).text.match(/\r\nBEND\r\n/g) || []).length >= 3, 'the DXF has the three bend lines');
+    fl.relief = 'slit';
+    const sl = U.flatFromRegen(part, build(part));
+    ok(sl.slits.length === 6, `slit relief: six slits (${sl.slits.length})`);
+    fl.relief = 'rect';
+    ok(P.fileVersion(part) === 98, 'a part with segments says the file version that added them');
+    const back = P.readPart(P.toJSON(part)).features.at(-1);
+    ok(JSON.stringify(back.segments) === JSON.stringify(segs), 'segments survive save and open');
+    const bad = (list, re, label) => { fl.segments = list; const x = build(part).results.get(fl.id); ok(x.status === 'error' && re.test(x.message), `${label}: "${x.message}"`); };
+    bad([segs[0], { ...segs[1], start: 40 }], /Segments 1 and 2 overlap/, 'overlapping segments refused');
+    bad([segs[0], { ...segs[1], start: 50 }], /Segments 1 and 2 touch/, 'touching segments refused');
+    bad([segs[2], { ...segs[1], start: 180 }, segs[0]], /Segment 2 ends at 240/, 'a segment past the edge refused');
+    delete fl.segments;
+    ok(P.fileVersion(part) < 89, 'without segments the older file version');
+  }
+
+  section('sheet metal: Corner, Trim to bend (0.15 MW.754)');
+  const gap = 1.5, c = gap / Math.SQRT2;
+  /** Two flanges on two edges and a trimming corner; → { part, r, plateVolume }. */
+  const corner = (p, e1, e2, angle) => {
+    const a = P.addFeature(p.part, 'sheetflange', { edge: p.edge(e1), angle, length: 20 });
+    const b = P.addFeature(p.part, 'sheetflange', { edge: p.edge(e2), angle, length: 20 });
+    P.addFeature(p.part, 'sheetcorner', { flanges: [a.id, b.id], corner: 'trim', gap });
+    return build(p.part);
+  };
+  /** The shortest distance between the ends of the two walls outside the plate (walls on the lines y = 0 and x = 0). */
+  const apart = (r) => {
+    const Q = r.mesh.positions;
+    let ax = Infinity, by = Infinity;
+    for (let i = 0; i < Q.length; i += 3) { if (Q[i + 1] < -0.01) ax = Math.min(ax, Q[i]); if (Q[i] < -0.01) by = Math.min(by, Q[i + 1]); }
+    return Math.hypot(ax, by);
+  };
+  {
+    const p = rect(), r = corner(p, 0, 3, 90);
+    const want = 200 * 100 * TH + (200 - c + 100 - c) * wall(90, 20);
+    ok(!why(r) && near(r.stats.volume, want, 2e-3 * want), `adjacent edges, 90°: each wall ${c.toFixed(4)} short, volume ${r.stats.volume} ≈ ${want} (${why(r)})`);
+    ok(near(apart(r), gap, 2e-3), `the walls stand ${apart(r)} apart, typed ${gap}`);
+    const f = U.flatFromRegen(p.part, r);
+    const lens = f.bends.map((b) => +Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]).toFixed(3)).sort((a, b) => a - b);
+    ok(near(lens[0], 100 - c, 2e-3) && near(lens[1], 200 - c, 2e-3), `flat: bend lines ${lens.join(' and ')} long`);
+    ok(P.fileVersion(p.part) === 98 && P.readPart(P.toJSON(p.part)).features.at(-1).corner === 'trim', 'Trim to bend survives save and open, at the new file version');
+  }
+  {   // walls that lean back over the sheet would run through each other; trimmed, their volumes simply add
+    const p = rect(), r = corner(p, 0, 3, 135);
+    const reach = R * Math.sin(135 * PI / 180) + 20 * Math.cos(135 * PI / 180);
+    const cut = c - reach;
+    const want = 200 * 100 * TH + (300 - 2 * cut) * wall(135, 20);
+    ok(!why(r) && near(r.stats.volume, want, 3e-3 * want), `135° walls: ${cut.toFixed(4)} off each, volume ${r.stats.volume} ≈ ${want}: nothing overlaps (${why(r)})`);
+  }
+  {   // a flange in segments trims the segment that reaches the corner
+    const p = rect();
+    const a = P.addFeature(p.part, 'sheetflange', { edge: p.edge(0), segments: [{ start: 0, width: 50, length: 20, angle: 90 }, { start: 80, width: 120, length: 20, angle: 90 }] });
+    const b = P.addFeature(p.part, 'sheetflange', { edge: p.edge(3), segments: [{ start: 0, width: 40, length: 20, angle: 90 }, { start: 60, width: 40, length: 20, angle: 90 }] });
+    P.addFeature(p.part, 'sheetcorner', { flanges: [a.id, b.id], corner: 'trim', gap });
+    const r = build(p.part);
+    ok(!why(r) && near(apart(r), gap, 2e-3), `segmented flanges: the two walls at the corner stand ${apart(r)} apart (${why(r)})`);
+  }
+}
+
 export async function runSheetMetalTests({ ok, section, oc, skip = (m) => console.log('  skip ' + m) }) {
+  await runSlitTests({ ok, section, oc });
+  await runSegmentTests({ ok, section });
+  await runProfileTests({ ok, section, oc });
   const S = await import(DEV + 'sketch.js');
   const P = await import(DEV + 'part.js');
   const B = await import(DEV + 'brep.js');
@@ -452,7 +737,7 @@ print(json.dumps({'errors': len(au.errors), 'lines': lines, 'circles': circ, 'be
     ok(msg !== '', 'a bad offset in the file is refused');
     const old = make({ upTo: undefined }); delete old.fl.upTo; o = run(old);
     back = P.readPart(P.toJSON(old.part)).features.at(-1);
-    ok(P.fileVersion(old.part) === 3 && !('upTo' in back) && !('upOffset' in back) && near(o.z[1], 24, 1e-5) && o.x.info === undefined, 'a typed flange is unchanged (version 3, no new fields)');
+    ok(P.fileVersion(old.part) === 3 && !('upTo' in back) && !('upOffset' in back) && near(o.z[1], 24, 1e-5) && o.x.info?.lengthUsed === undefined, 'a typed flange is unchanged (version 3, no new fields)');
     m.fl.upOffset = 0;
     const x = xb(m.part);
     ok(allOk(x) && near(x.results.get(m.fl.id).info.lengthUsed, 35, 1e-9) && near(bbox(x).max[2], 39, 1e-5), `exact kernel: the same length${allOk(x) ? '' : ' — ' + why(x)}`);
@@ -555,7 +840,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const { default: occtInit } = await import(path.join(REPO, 'public_html/assets/vendor/replicad-opencascadejs/current/replicad_single.js'));
   const oc = await occtInit({ print: () => {}, printErr: () => {} });
-  await runSheetMetalTests({ ok, section, oc });
+  await (process.argv.includes('--profile') ? runProfileTests : process.argv.includes('--slit') ? runSlitTests : process.argv.includes('--segments') ? runSegmentTests : runSheetMetalTests)({ ok, section, oc });
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }

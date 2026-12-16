@@ -4,7 +4,7 @@
  * test-shapes.mjs — MW.17: the ready shapes (shape.js, shape-mesh.js) on the mesh kernel, in Node with manifold-3d.
  * Defaults, volumes against closed forms (with the percentage the facets leave), six named faces, a cylinder added on the box's top
  * face at a point, a sphere cut, a cone as the first body, a torus, edits and parameters, a fillet on a box edge surviving a size
- * change, suppress, save and open (version 8), tampered files, and the Exact Solids fallback rule.
+ * change, suppress, save and open (version 8), tampered files, the Exact Solids rule, and the Tube profiles (0.15 MW.667).
  *   node tools/partcraft-test/test-shapes.mjs [--verbose]
  */
 import fs from 'node:fs';
@@ -391,7 +391,55 @@ section('MW.458: a box as a frame, shapes cut to an angle, a hollow torus');
 section('Exact Solids: the rule');
 {
   const KB = await import(DEV + 'krn-build.js');
-  ok(!KB.KRN_BUILT.has('shape'), 'shape is not in KRN_BUILT: with Exact Solids on, the part falls back to the mesh kernel and says so');
+  ok(KB.KRN_BUILT.has('shape'), 'shape is in KRN_BUILT: a whole Tube is built there (MW.667), other shapes fall back');
+}
+
+section('MW.667: Tube profiles and a solid bar');
+{
+  const area = { round: (s) => Math.PI * s * s / 4, square: (s, r = 0) => s * s - (4 - Math.PI) * r * r, hex: (s) => Math.sqrt(3) / 2 * s * s, oct: (s) => 2 * (Math.SQRT2 - 1) * s * s };
+  const KB = await import(DEV + 'krn-build.js'), N = await import(DEV + 'nurbs/index.js'), KRN = await import(DEV + 'kernel/index.js');
+  const { createNurbsEngine } = await import(DEV + 'kernel/engine-nurbs.js');
+  const reg = KRN.createRegistry(); reg.register(createNurbsEngine(N));
+  const K2 = { N, reg, async smlib() { throw new Error('smlib not needed'); } };
+  const exact = (part) => KB.buildExact(part, K2, { checkpoints: false });
+  const tube = (props) => { const part = P.newPart('T'); const f = shape(part, 'tube', { diameter: 20, wall: 2, height: 30, across: 20, ...props }); return { part, f }; };
+  const inArea = (f) => (f.inner === 'none' ? 0 : !f.inner || f.inner === 'same' ? area[f.outer || 'round'](((f.outer || 'round') === 'round' ? f.diameter : f.across) - 2 * f.wall, f.outer === 'square' ? Math.max(0, (f.corner || 0) - f.wall) : 0) : area[f.inner](f.bore, f.inner === 'square' ? Math.max(0, (f.corner || 0) - (f.across - f.bore) / 2) : 0));
+  let pairs = 0, worstMesh = 0, worstExact = 0; const bad = [];
+  for (const outer of SH.TUBE_OUTERS) for (const inner of SH.TUBE_INNERS) {
+    const { part, f } = tube({ outer, inner, bore: 10, corner: outer === 'square' ? 3 : 0 });
+    const want = (area[outer](20, f.corner) - inArea(f)) * 30;
+    const r = build(part), x = await exact(part);
+    const em = Math.abs(r.stats.volume - want) / want, ex = Math.abs(x.stats.volume - want) / want;
+    worstMesh = Math.max(worstMesh, em); worstExact = Math.max(worstExact, ex); pairs++;
+    if (!(okAll(r) && closed(r.mesh) && em < 0.006 && okAll(x) && ex < 1e-6 && Math.abs(SH.shapeVolume(f) - want) / want < 1e-12)) bad.push(`${outer}/${inner} mesh ${em} exact ${ex} closed-form ${SH.shapeVolume(f)} vs ${want}`);
+  }
+  ok(!bad.length, `${pairs} outside / inside pairs: closed, volumes right (mesh within ${(worstMesh * 100).toFixed(3)} %, exact within ${worstExact.toExponential(1)})` + bad.join('; '));
+  // the faces keep their names in both builds
+  { const { part, f } = tube({ outer: 'hex', inner: 'round', bore: 10 }); const want = ['start', 'end', 'inner', 'side:s0', 'side:s1', 'side:s2', 'side:s3', 'side:s4', 'side:s5'].map((n) => `${f.id}.${n}`).sort().join();
+    const names = (r) => [...new Set(r.faces.map((q) => q.name))].sort().join();
+    const mn = names(build(part)), xn = names(await exact(part));
+    ok(mn === want && xn === want, `hex tube, round bore: ${mn} | ${xn}`); }
+  // the angle cut: a slice of a flat-sided tube, area between two rays (a quarter of a square is a quarter of its area)
+  { const { part, f } = tube({ outer: 'square', corner: 2, sweep: 90, start: 0 }); const want = (area.square(20, 2) - area.square(16, 0)) * 30 / 4; const r = build(part);
+    ok(okAll(r) && closed(r.mesh) && near(r.stats.volume, want, want * 0.003) && near(SH.shapeVolume(f), want, 1e-9), `square tube cut to 90 deg: ${r.stats.volume.toFixed(2)} vs ${want.toFixed(2)}`); }
+  { const { part, f } = tube({ outer: 'hex', inner: 'none', sweep: 100, start: 17 }); const r = build(part);
+    ok(okAll(r) && closed(r.mesh) && near(r.stats.volume, SH.shapeVolume(f), 1e-3), `hex bar cut to 100 deg from 17: ${r.stats.volume.toFixed(3)} vs ${SH.shapeVolume(f).toFixed(3)}`); }
+  { let msg = ''; try { await exact(tube({ outer: 'hex', sweep: 90 }).part); } catch (e) { msg = e.why || e.message; } ok(msg === 'feature_type', 'Exact Solids leaves a Tube cut to an angle to the mesh kernel'); }
+  // refusals
+  for (const [what, props, key] of [['wall 0.2', { outer: 'square', wall: 0.2 }, 'shape.err.tube_thin'], ['a bore leaving 0.2', { outer: 'square', inner: 'round', bore: 19.6 }, 'shape.err.tube_thin'], ['a bore as wide as the outside', { outer: 'square', inner: 'round', bore: 20 }, 'shape.err.tube_inside'],
+    ['a square bore past a round outside', { inner: 'square', bore: 16 }, 'shape.err.tube_inside'], ['a corner past half', { outer: 'square', corner: 11 }, 'shape.err.tube_corner']]) ok(SH.shapeProblem(tube(props).f) === key, `${what}: ${SH.shapeProblem(tube(props).f)}`);
+  ok(SH.shapeProblem(tube({ wall: 0.2 }).f) === null, 'a round tube of an older file with a thin wall still builds');
+  // a square cut into a box, rounded corner radius the whole half side (four arcs, no flats)
+  { const S = await import(DEV + 'sketch.js'); const p2 = P.newPart('C'); const sk = S.newSketch(); S.addRect(sk, [-20, -15], [20, 15]);
+    const sf = P.addFeature(p2, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk }), b = P.addFeature(p2, 'extrude', { sketch: sf.id, depth: 20 });
+    shape(p2, 'tube', { plane: { kind: 'face', feature: b.id, face: 'end' }, op: 'cut', height: 5, outer: 'square', across: 20, inner: 'round', bore: 10, corner: 10, diameter: 20 });
+    const want = 24000 - (area.round(20) - area.round(10)) * 5; const r = build(p2), x = await exact(p2);
+    ok(okAll(r) && closed(r.mesh) && near(r.stats.volume, want, 8) && okAll(x) && near(x.stats.volume, want, want * 1e-6), `cut into a box, corner = half: ${r.stats.volume.toFixed(2)} / ${x.stats.volume.toFixed(2)} vs ${want.toFixed(2)}`); }
+  // save and open
+  { const { part } = tube({ outer: 'oct', inner: 'hex', bore: 10 }); const j = JSON.parse(P.toJSON(part)); const back = P.readPart(JSON.stringify(j)); const g = back.features[0];
+    ok(j.version === 70 && g.outer === 'oct' && g.inner === 'hex' && g.across === 20 && g.bore === 10 && near(build(back).stats.volume, build(part).stats.volume, 1e-9), `saved as ${j.version} and read back the same`);
+    for (const edit of [(q) => { q.outer = 'star'; }, (q) => { delete q.across; }, (q) => { q.bore = 'x'; }]) { const b2 = JSON.parse(JSON.stringify(j)); edit(b2.features[0]); let m = ''; try { P.readPart(JSON.stringify(b2)); } catch (e) { m = e.message; } ok(m.length > 0, 'a tampered tube is refused: ' + m); }
+    ok(JSON.parse(P.toJSON(tube({}).part)).version === 17, 'a round tube is still written as 17'); }
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

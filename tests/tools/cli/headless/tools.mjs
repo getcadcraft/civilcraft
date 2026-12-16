@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Roots, PathError, writeFileAtomic, listFiles } from './paths.mjs';
+import { Roots, PathError, writeFileAtomic, listFiles, pageFiles } from './paths.mjs';
 import { CadSession, extOf } from './cad.mjs';
 import { load, appDir, vendorDir } from './apps.mjs';
 import { ToolError as ToolErr } from '../../mcp/core.mjs';
@@ -54,7 +54,7 @@ export const WINDOW_ONLY = {
   modelcraft: { same: {}, only: '*', why: 'ModelCraft has no headless tools yet (render_still and render_queue need the window\'s graphics card)' },
   detailcraft: { same: {}, only: '*', why: 'DetailCraft has no headless tools yet' },
   civilcraft: { same: {}, only: ['points_select', 'project_save', 'dwg_export'], why: 'selecting is on screen; the window\'s Save and its DWG drawing (made from its panels) need the window — headless: site_save; LandXML is also opened only in the window' },
-  partcraft: { same: {}, only: ['app_info', 'break_run', 'parameter_sensitivity', 'view_screenshot', 'assembly_describe', 'assembly_clashes', 'assembly_clearance', 'assembly_group', 'assembly_parts_list_mark', 'assembly_parts_list_tree'], why: 'app_info describes the window and view_screenshot its view; break_run and parameter_sensitivity run in the window (parameter_sensitivity has no headless twin yet); the assembly tools work on the assembly open in the window' },
+  partcraft: { same: {}, only: ['app_info', 'break_run', 'parameter_sensitivity', 'view_screenshot', 'pick_ray', 'assembly_describe', 'assembly_clashes', 'assembly_clearance', 'assembly_group', 'assembly_parts_list_mark', 'assembly_parts_list_tree', 'assembly_move_point', 'assembly_joints', 'assembly_motion_study', 'assembly_joint_set', 'assembly_motion_show', 'assembly_explodes', 'animation_record_explode', 'animation_get', 'animation_clear', 'animation_play', 'animation_video', 'assembly_motion_video'], why: 'app_info describes the window and view_screenshot its view; pick_ray points into that view and part; break_run and parameter_sensitivity run in the window (parameter_sensitivity has no headless twin yet); the assembly tools work on the assembly open in the window' },
 };
 
 /**
@@ -189,11 +189,11 @@ export function headlessTools(env) {
   let civilUsdRun = null, bimUsdRun = null;
 
   T({ name: 'files_list', group: 'read', title: 'List files',
-    description: 'Files in a folder the assistant may use, newest first (up to 2000). Hidden files and links are skipped.',
-    inputSchema: obj({ folder: { ...S.path, description: 'A folder inside the allowed ones; default the first allowed folder.' }, extensions: { type: 'array', items: { type: 'string', maxLength: 12 }, maxItems: 20, description: 'e.g. ["dwg", "dxf"]' }, recursive: { type: 'boolean', default: false } }),
+    description: 'Files in a folder the assistant may use, newest first, a page at a time (100 unless limit says otherwise). left_out says how many matching files are not in the answer: call again with offset = next_offset, or narrow with name, extensions or folder. Hidden files and links are skipped.',
+    inputSchema: obj({ folder: { ...S.path, description: 'A folder inside the allowed ones; default the first allowed folder.' }, name: { type: 'string', maxLength: 200, description: 'Only files whose name contains this text (not case-sensitive).' }, extensions: { type: 'array', items: { type: 'string', maxLength: 12 }, maxItems: 20, description: 'e.g. ["dwg", "dxf"]' }, recursive: { type: 'boolean', default: false }, offset: { type: 'integer', minimum: 0, default: 0, description: 'How many files to skip, for paging (default 0).' }, limit: { type: 'integer', minimum: 1, maximum: 1000, default: 100, description: 'Most files to return in one call.' } }),
     run: async (a) => {
-      const r = listFiles(env.roots, a.folder, { extensions: a.extensions, recursive: a.recursive });
-      return { folder: r.folder, folders: env.roots.list, files: r.files, truncated: r.truncated };
+      const r = listFiles(env.roots, a.folder, { extensions: a.extensions, recursive: a.recursive, name: a.name });
+      return { folder: r.folder, folders: env.roots.list, ...pageFiles(r, a) };
     } });
 
   T({ name: 'drawing_open', group: 'read', title: 'Open a drawing',
@@ -430,10 +430,12 @@ export function headlessTools(env) {
     // FIX-0101-PLAN-HEADLESS (bimcraft#21): a level's plan as a picture, no window: BimCraft's own plan drawing (plan-export.js)
     T({ name: 'ifc_plan_plot', group: 'export', title: 'Plot a level\'s plan to PDF, SVG, DWG or DXF',
       description: 'The plan of one level of an IFC model (opened with ifc_open or ifc_new) as a vector PDF or SVG, a PNG picture, or a DWG (AutoCAD 2018) or DXF (AutoCAD 2000) drawing at true size in mm with a layer per kind of line, text and real dimensions (by the file name), no window or graphics card needed: the walls BimCraft\'s tools drew with their joins and the doors and windows in them, a title strip with the level name and the scale. Line art in mm; imported meshes, furniture, rooms and dimensions are not drawn. The result counts the walls and openings drawn.',
-      inputSchema: obj({ doc: S.doc, out: S.path, level: { type: 'string', maxLength: 255, description: 'A level by its name or GlobalId (default: the level at elevation 0, else the lowest).' }, paper: { type: 'string', enum: ['a4', 'a3', 'letter', 'tabloid'], default: 'a3' }, scale: { type: 'integer', minimum: 1, maximum: 5000, description: 'A ratio: 50 is 1:50. Default: the largest standard scale that fits.' }, pxPerMm: { type: 'number', minimum: 1, maximum: 12, default: 4, description: 'For a .png: pixels per millimetre of paper.' }, levels: { description: 'Several levels in one numbered PDF, one page each: "all" or a list of level names or GlobalIds (PDF only).', oneOf: [{ type: 'string', maxLength: 255 }, { type: 'array', items: { type: 'string', maxLength: 255 }, maxItems: 200 }] }, skipEmpty: { type: 'boolean', description: 'With levels: leave out levels with no walls; the sheets are renumbered.' }, prefix: { type: 'string', maxLength: 20, default: 'A-', description: 'With levels: sheet number prefix.' }, start: { type: 'integer', minimum: 0, maximum: 99999, default: 101, description: 'With levels: the first sheet number.' }, overwrite: S.overwrite }, ['doc', 'out']),
+      inputSchema: obj({ doc: S.doc, out: S.path, level: { type: 'string', maxLength: 255, description: 'A level by its name or GlobalId (default: the level at elevation 0, else the lowest).' }, paper: { type: 'string', enum: ['a4', 'a3', 'letter', 'tabloid'], default: 'a3' }, scale: { type: 'integer', minimum: 1, maximum: 5000, description: 'A ratio: 50 is 1:50. Default: the largest standard scale that fits.' }, pxPerMm: { type: 'number', minimum: 1, maximum: 12, default: 4, description: 'For a .png: pixels per millimetre of paper.' }, levels: { description: 'Several levels in one numbered PDF, one page each: "all" or a list of level names or GlobalIds (PDF only).', oneOf: [{ type: 'string', maxLength: 255 }, { type: 'array', items: { type: 'string', maxLength: 255 }, maxItems: 200 }] }, skipEmpty: { type: 'boolean', description: 'With levels: leave out levels with no walls; the sheets are renumbered.' }, setup: { type: 'string', maxLength: 60, description: 'For .dwg and .dxf: an export setup saved in the model, by name (layer names, colors, weights, linetypes, text styles, hatch names, units, coordinates). Default: BimCraft\'s own layers in mm. An unknown name is refused and the setups there are named.' }, prefix: { type: 'string', maxLength: 20, default: 'A-', description: 'With levels: sheet number prefix.' }, start: { type: 'integer', minimum: 0, maximum: 99999, default: 101, description: 'With levels: the first sheet number.' }, overwrite: S.overwrite }, ['doc', 'out']),
       run: async (a) => {
         const d = get(env, a.doc, 'ifc');
         const format = extOf(a.out);
+        const setup = a.setup == null || a.setup === '' ? null : a.setup;   // MW.707
+        if (setup && !['dwg', 'dxf'].includes(format)) throw new Error('An export setup applies to a .dwg or .dxf file.');
         if (a.levels != null && a.levels !== '') {   // MW.600: a numbered set, one page per level
           if (format !== 'pdf') throw new Error('Several levels go in one .pdf file; for ' + (format || 'this format') + ' plot one level at a time (level).');
           if (a.level) throw new Error('Give level (one level) or levels (several), not both.');
@@ -445,11 +447,11 @@ export function headlessTools(env) {
         if (!['pdf', 'svg', 'png', 'dwg', 'dxf'].includes(format)) throw new Error('The plan is written to a .pdf, .svg, .png, .dwg or .dxf file.');   // SU.1994: .dwg / .dxf
         const ed = await d.s.editor();
         const { planFile } = await load('bimcraft', 'plan-export.js');
-        const r = planFile(ed, { level: a.level, format: format === 'png' ? 'svg' : format, paper: a.paper || 'a3', scale: a.scale || null, name: path.basename(d.path || d.s.name || 'model').replace(/\.[^.]+$/, '') });
+        const r = planFile(ed, { level: a.level, format: format === 'png' ? 'svg' : format, paper: a.paper || 'a3', scale: a.scale || null, name: path.basename(d.path || d.s.name || 'model').replace(/\.[^.]+$/, ''), setup });
         let png = null;   // FX.377: PNG = the SVG drawn by ifc-raster.mjs (no lettering: the title strip's words are not drawn)
         if (format === 'png') { const { svgToPng } = await import('./ifc-raster.mjs'); png = svgToPng(new TextDecoder().decode(r.bytes), { pxPerMm: a.pxPerMm || 4 }); r.bytes = png.bytes; }
         const out = write(env, a.out, r.bytes, { overwrite: a.overwrite });
-        return { out, bytes: r.bytes.length, ...(png ? { pixels: { w: png.width, h: png.height }, note: 'PNG: the title strip\'s lettering is not drawn; use .pdf or .svg for the labelled sheet.' } : {}), level: r.level, walls: r.walls, openings: r.openings, scale: r.scale, sheetMm: { w: r.sheet.w, h: r.sheet.h }, unprintableCharacters: r.missing, ...(r.entities ? { entities: r.entities } : {}) };
+        return { out, bytes: r.bytes.length, ...(png ? { pixels: { w: png.width, h: png.height }, note: 'PNG: the title strip\'s lettering is not drawn; use .pdf or .svg for the labelled sheet.' } : {}), level: r.level, ...(r.setup ? { setup: r.setup } : {}), ...(r.note ? { note: r.note } : {}), walls: r.walls, openings: r.openings, scale: r.scale, sheetMm: { w: r.sheet.w, h: r.sheet.h }, unprintableCharacters: r.missing, ...(r.entities ? { entities: r.entities } : {}) };
       } });
     if (TRUST?.trustTools) for (const def of TRUST.trustTools({ ed: () => null })) {   // unverified_list: read only, no tool marks anything checked
       T({ ...def, description: def.description + ' Works on an IFC model opened with ifc_open or ifc_new (doc).',
@@ -458,7 +460,7 @@ export function headlessTools(env) {
     }
     // GH.6 / FX.377 (assistant-11): batch edits, a describe with walls, a picture and OpenUSD of the model, headless (bim-more.mjs)
     {
-      const x = bimExtras({ T, env, get, keep, write, S, obj, BIM, bimEnv, extOf, load });
+      const x = bimExtras({ T, all: () => tools, env, get, keep, write, S, obj, BIM, bimEnv, extOf, load });
       bimUsdRun = async (a) => {
         const d = get(env, a.doc, 'ifc');
         const format = extOf(a.path);

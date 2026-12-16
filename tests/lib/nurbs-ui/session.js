@@ -62,7 +62,8 @@ export function argsFor(cmdId, picks, opts = {}) {
   const id = (i) => picks[i] && picks[i].id;
   const sub = (i) => picks[i] && picks[i].sub;
   switch (cmdId) {
-    case 'curve.points': case 'curve.cvs': break;
+    case 'curve.points': case 'curve.cvs': case 'curve.path': case 'curve.onSurface': break;
+    case 'curve.offsetSurface': Object.assign(a, { curves: [id(0)], surfaces: [id(1)] }); break;   // MW.755
     case 'curve.match': Object.assign(a, { curve: id(0), end: sub(0), target: id(1), targetEnd: sub(1) }); break;
     case 'curve.blend': Object.assign(a, { a: id(0), endA: sub(0), b: id(1), endB: sub(1) }); break;
     case 'surface.network': {
@@ -85,7 +86,7 @@ export function argsFor(cmdId, picks, opts = {}) {
     case 'surface.trimCurve': Object.assign(a, { surface: id(0), curve: id(1) }); break;
     case 'curve.project': case 'curve.pull': Object.assign(a, { curves: picks.filter((p) => p.kind === 'curve').map((p) => p.id), surfaces: picks.filter((p) => p.kind === 'surface').map((p) => p.id) }); break;   // MW.409: the first curve and surface, then any number more of either
     case 'surface.unroll': case 'surface.wrapBack': Object.assign(a, { surface: id(0), curves: picks.slice(1).map((p) => p.id) }); break;   // MW.285
-    case 'surface.trimRect': case 'surface.trimCircle': case 'surface.untrim': case 'surface.reverseNormal': case 'surface.isocurve': a.surface = id(0); break;
+    case 'surface.trimRect': case 'surface.trimCircle': case 'surface.untrim': case 'surface.reverseNormal': case 'surface.isocurve': case 'surface.fair': a.surface = id(0); break;
     case 'surface.extend': Object.assign(a, { surface: id(0), edge: sub(0) }); break;
     case 'surface.offset': case 'surface.rebuild': case 'surface.insertKnot': case 'surface.elevate': case 'surface.net': case 'surface.net_check': case 'surface.remove_spare_knots': a.surface = id(0); break;
     case 'solid.box': case 'solid.cylinder': case 'solid.sphere': break;
@@ -129,14 +130,16 @@ function fieldKind(name, v) {
   if (name === 'section') return 'section';   // MW.410: Fillet: circular | conic | curvature
   if (name === 'method') return 'method';   // MW.259: Rebuild curve: by count | to a tolerance
   if (name === 'match') return 'match';   // DC.131: Tween: by parameter | by length
+  if (name === 'startTo' || name === 'endTo') return 'endpick';   // MW.755: the other curve's end to begin / finish at
+  if (name === 'startMatch' || name === 'endMatch') return 'endmatch';   // MW.755: G0 position | G1 position and direction | G2 and curvature (MW.810)
   if (name === 'dir' && typeof v === 'string') return 'dir';
   if (typeof v === 'boolean') return 'bool';
   if (Array.isArray(v) && v.length === 3) return 'vec3';
   if (Array.isArray(v) && v.length === 2) return 'pair';
-  if (['degree', 'times', 'by', 'count', 'copies', 'nu', 'nv', 'du', 'dv', 'maxPatches'].includes(name)) return 'int';
+  if (['degree', 'times', 'by', 'count', 'copies', 'nu', 'nv', 'du', 'dv', 'maxPatches', 'passes'].includes(name)) return 'int';
   return 'number';
 }
-const LIMITS = { startStrength: [0, 100], endStrength: [0, 100], radius: [0.001, 1e6], radius2: [0, 1e6], distance2: [0, 1e6], width: [0.001, 1e6], rho: [0.05, 0.95], thickness: [0.001, 1e6], height: [0.001, 1e6], u0: [0, 1], u1: [0, 1], v0: [0, 1], v1: [0, 1], u: [0, 1], v: [0, 1], r: [0.001, 0.5], degree: [1, 15], times: [1, 15], by: [1, 10], count: [2, 1000], nu: [2, 1000], nv: [2, 1000], du: [1, 15], dv: [1, 15], at: [0, 1], tol: [1e-6, 1000], minShare: [0.0005, 0.5], maxPatches: [1, 200], gap: [1e-4, 1000], angle: [-360, 360] };
+const LIMITS = { smoothTol: [1e-4, 1000], startStrength: [0, 100], endStrength: [0, 100], radius: [0.001, 1e6], radius2: [0, 1e6], distance2: [0, 1e6], width: [0.001, 1e6], rho: [0.05, 0.95], thickness: [0.001, 1e6], second: [0, 1e6], height: [0.001, 1e6], u0: [0, 1], u1: [0, 1], v0: [0, 1], v1: [0, 1], u: [0, 1], v: [0, 1], r: [0.001, 0.5], degree: [1, 15], times: [1, 15], by: [1, 10], count: [2, 1000], nu: [2, 1000], nv: [2, 1000], du: [1, 15], dv: [1, 15], at: [0, 1], tol: [1e-6, 1000], minShare: [0.0005, 0.5], maxPatches: [1, 200], passes: [1, 500], gap: [1e-4, 1000], angle: [-360, 360] };
 
 export class Session {
   constructor(N, { doc = null, onChange = () => {} } = {}) {
@@ -145,8 +148,41 @@ export class Session {
     this.past = []; this.future = [];
     this.cmd = null; this.picks = []; this.points = null; this.opts = {};
     this.env = {};
+    this.external = () => 0;   // MW.739: how many curves the host has picked for Join beside the set's own (its edges, sketch curves)
   }
   extra() { return this.cmd ? this.N.tools.COMMANDS[this.cmd].more || null : null; }
+  // ---- MW.772: picked control points of one surface; they are a view's state, not part of the patch set
+  /** { id, list: [[i, j]] } while the picks still name points of the set, else null. */
+  get poles() {
+    const p = this._poles, it = p && this.doc.items.find((i) => i.id === p.id);
+    if (!it || it.kind !== 'surface' || it.hidden) return null;
+    const list = p.list.filter(([i, j]) => i < it.surface.cvs.length && j < it.surface.cvs[0].length);
+    return list.length ? { id: p.id, list } : null;
+  }
+  /** A click on a control point: it becomes the pick; with `add` (Shift) it joins the pick, or leaves it when already in. */
+  pickPole(id, i, j, add = false) {
+    const now = this.poles, list = add && now && now.id === id ? now.list.map((q) => q.slice()) : [];
+    const at = list.findIndex((q) => q[0] === i && q[1] === j);
+    if (at >= 0) list.splice(at, 1); else list.push([i, j]);
+    this._poles = list.length ? { id, list } : null;
+    this.onChange('poles');
+  }
+  clearPoles() { if (this._poles) { this._poles = null; this.onChange('poles'); } }
+  /** The patch set as the move would leave it (nothing kept): { doc, report } | { error: { key, vars } }. */
+  tryMovePoles(dir, distance) {
+    const p = this.poles;
+    try {
+      const r = this.N.tools.run(this.doc, 'surface.movePoles', { surface: p && p.id, poles: p ? p.list : [], dir, distance });
+      return { doc: r.doc, report: r.report.poles };
+    } catch (e) { return { error: { key: e && e.code ? e.code : 'nurbs.ui.err.failed', vars: (e && e.vars) || { error: String(e?.message || e) } } }; }
+  }
+  /** Move the picked points: one history step. → { ok, report } | { ok: false, error } */
+  movePoles(dir, distance, label) {
+    const r = this.tryMovePoles(dir, distance);
+    if (r.error) return { ok: false, error: r.error };
+    if (r.report.distance) this.push(r.doc, label);
+    return { ok: true, report: r.report };
+  }
   get canUndo() { return this.past.length > 0; }
   get canRedo() { return this.future.length > 0; }
   /** A file opened (or a new one): its patch set, history cleared. */
@@ -154,7 +190,7 @@ export class Session {
   clear() { this.load(null); }
   start(cmdId) {
     if (!this.N.tools.COMMANDS[cmdId]) return false;
-    this.cmd = cmdId; this.picks = []; this.points = null; this.opts = { ...this.N.tools.COMMANDS[cmdId].options };
+    this.cmd = cmdId; this.picks = []; this.points = null; this.onSurf = null; this.opts = { ...this.N.tools.COMMANDS[cmdId].options };
     if ('width' in this.opts && 'law' in this.opts) {   // MW.413: the Size choice sits right under the radius
       const { radius, ...rest } = this.opts;
       this.opts = { radius, size: 'radius', ...rest, points: [] };
@@ -170,8 +206,36 @@ export class Session {
     Object.assign(this.opts, it.formula, { curve: id });
     this.onChange('pick'); return true;
   }
-  cancel() { if (this.cmd) { this.cmd = null; this.picks = []; this.points = null; this.opts = {}; this.onChange('cmd'); } }
-  need() { return this.cmd ? needsOf(this.N, this.cmd, this.picks, this.points, this.opts) : null; }
+  cancel() { if (this.cmd) { this.cmd = null; this.picks = []; this.points = null; this.onSurf = null; this.opts = {}; this.onChange('cmd'); } }
+  // ---- MW.755: Curve on surface. The host clicks places on a surface: target = { surface: id } or { face: { surface, trim?, name } } (a part face
+  // taken as a surface), uv = the places, pts = the same in space.
+  setOnSurface(target, uv, pts) {
+    if (this.cmd !== 'curve.onSurface') return;
+    this.onSurf = uv.length ? { ...target, uv: uv.map((q) => q.slice()) } : null;
+    this.points = pts.map((p) => p.slice());
+    this.onChange('pick');
+  }
+  /** A point of a finished curve dragged to a new place: rebuild that curve where it is, one history step. → { ok, report } | { ok: false, error } */
+  moveOnPoint(id, index, uv, label = 'curve.onSurface') {
+    const it = this.N.doc.item(this.doc, id), on = it && it.on;
+    if (!on || !on.uv || !on.uv[index]) return { ok: false, error: { key: 'nurbs.ui.err.option' } };
+    const next = on.uv.map((q, i) => (i === index ? uv.slice() : q.slice()));
+    let r;
+    try { r = this.N.tools.run(this.doc, 'curve.onSurface', { ...on, uv: next, curve: id }); } catch (e) {
+      return { ok: false, error: { key: e && e.code ? e.code : 'nurbs.ui.err.failed', vars: (e && e.vars) || { error: String(e?.message || e) } } };
+    }
+    this.push(r.doc, label);
+    return { ok: true, report: r.report };
+  }
+  need() {
+    if (!this.cmd) return null;
+    const miss = needsOf(this.N, this.cmd, this.picks, this.points, this.opts);
+    if (miss && this.cmd === 'curve.join') {   // MW.739: the host's edges and sketch curves count too
+      const have = this.picks.length + this.external();
+      return have >= miss.n ? null : { ...miss, have };
+    }
+    return miss;
+  }
   /** Add a pick; a surface command that wants an edge needs ref.sub = u0|u1|v0|v1, a curve end command start|end. */
   pick(ref) {
     if (!this.cmd || !ref || typeof ref.id !== 'string') return false;
@@ -195,6 +259,7 @@ export class Session {
     if (this.cmd === 'solid.fillet_edges') { if (this.picks.length % 2 === 1 && this.picks.at(-1).id === ref.id) return false; }   // pairs of faces, one pair per edge: a face may be in several pairs, never twice in one
     else if (!s.sub && this.picks.some((p) => p.id === ref.id)) return false;   // the same curve twice is never meant
     this.picks.push(s.sub ? { id: ref.id, sub: ref.sub } : proj ? { id: ref.id, kind: it.kind } : { id: ref.id });
+    if (this.cmd === 'curve.offsetSurface' && this.picks.length === 1 && it.on && this.N.doc.item(this.doc, it.on.surface)) this.picks.push({ id: it.on.surface });   // MW.755: the curve knows its surface
     this.onChange('pick');
     return true;
   }
@@ -213,9 +278,11 @@ export class Session {
     const fil = 'size' in this.opts;   // MW.413: the Size choice decides which boxes show; the point list has its own rows
     const hideSize = (name) => fil && (name === 'points' || (name === 'law' && this.opts.size !== 'points') || (name === 'width' && this.opts.size !== 'width') || ((name === 'radius2' || name === 'radius') && this.opts.size === 'width') || (name === 'perEdge'));
     const hideRho = (name) => name === 'rho' && 'section' in this.opts && this.opts.section !== 'conic';   // MW.410: the rho box belongs to Conic
-    const hideDir = (name) => this.cmd === 'curve.project' && name === 'dir' && this.opts.along !== 'typed';   // MW.409
+    const hideDir = (name) => (this.cmd === 'curve.project' && name === 'dir' && this.opts.along !== 'typed') || (this.cmd === 'curve.join' && name === 'smoothTol' && !this.opts.smooth)   // MW.409, MW.739
+      || (this.cmd === 'curve.onSurface' && (name === 'curve' || (this.opts.closed && /^(start|end)(To|Match)$/.test(name)) || (/^(start|end)Match$/.test(name) && !this.opts[name.slice(0, -5) + 'To'])));   // MW.755
     if (this.cmd === 'curve.formula') return Object.entries(this.opts).filter(([name]) => name !== 'curve' && name !== 'name').map(([name, value]) => ({ name, kind: FORMULA_TEXT.includes(name) ? 'text' : 'number', value }));   // MW.424
-    return Object.entries(this.opts).filter(([name]) => name !== unused && !hide(name) && !hideDir(name) && !hideRho(name) && !hideSize(name)).map(([name, value]) => ({ name, kind: name === 'profiles' ? 'int' : fieldKind(name, this.N.tools.COMMANDS[this.cmd].options[name] ?? value), value }));
+    const hideSym = (name) => this.cmd === 'solid.thicken' && this.opts.symmetric && (name === 'second' || name === 'flip');   // MW.771: Symmetric uses neither
+    return Object.entries(this.opts).filter(([name]) => name !== unused && !hideSym(name) && !hide(name) && !hideDir(name) && !hideRho(name) && !hideSize(name)).map(([name, value]) => ({ name, kind: name === 'profiles' ? 'int' : fieldKind(name, this.N.tools.COMMANDS[this.cmd].options[name] ?? value), value }));
   }
   /** MW.413: the radius points of a fillet, as rows { t (0–1 along the edge), radius }; the list is kept in order. */
   addPoint() {
@@ -314,6 +381,8 @@ export class Session {
     else if (kind === 'law') { if (!['smooth', 'linear'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }
     else if (kind === 'method') { if (!['count', 'tolerance'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }   // MW.259
     else if (kind === 'match') { if (!['param', 'length'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }   // DC.131
+    else if (kind === 'endpick') { if (s && !/^[A-Za-z0-9_.-]{1,64}\.(start|end)$/.test(s)) return { key: 'nurbs.ui.err.option' }; v = s; }   // MW.755
+    else if (kind === 'endmatch') { if (!['G0', 'G1', 'G2'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }
     else if (kind === 'bool') v = s === 'true' || s === '1' || s === 'on';
     else if (kind === 'vec3' || kind === 'pair') {
       const parts = s.split(/[\s,;]+/).filter(Boolean).map(num);   // "0, 0, 10" or "0 0 10" (a decimal point, never a comma, inside a vector)
@@ -324,13 +393,13 @@ export class Session {
       v = num(s);
       if (Number.isNaN(v)) return { key: 'nurbs.ui.err.number' };
       if (kind === 'int' && !Number.isInteger(v)) return { key: 'nurbs.ui.err.whole' };
-      const lim = name === 'profiles' ? [2, 1000] : this.cmd === 'surface.isocurve' && name === 'count' ? [1, 64] : LIMITS[name];
+      const lim = name === 'profiles' ? [2, 1000] : this.cmd === 'surface.isocurve' && name === 'count' ? [1, 64] : this.cmd === 'curve.path' && name === 'radius' ? [0, 1e6] : LIMITS[name];
       if (lim && (v < lim[0] || v > lim[1])) return { key: 'nurbs.ui.err.range', vars: { min: lim[0], max: lim[1] } };
       if (name === 'distance' && v === 0) return { key: 'nurbs.ui.err.zero' };
     }
     this.opts[name] = v;
     if (name === 'distance2' && v > 0 && this.opts.section === 'circular') this.opts.section = 'conic';   // two distances have no circular round
-    if (kind === 'section' || name === 'distance2' || kind === 'method' || kind === 'endkind' || /^(start|end)Strength$/.test(name)) this.onChange('pick');   // other fields show
+    if (kind === 'section' || name === 'distance2' || kind === 'method' || kind === 'endkind' || /^(start|end)Strength$/.test(name) || name === 'smooth' || name === 'symmetric' || (this.cmd === 'curve.onSurface' && name !== 'tol')) this.onChange('pick');   // other fields show
     return null;
   }
   push(doc, label) {
@@ -347,6 +416,7 @@ export class Session {
     if (miss) return { ok: false, error: { key: 'nurbs.ui.need.' + miss.kind, vars: { n: miss.n, have: miss.have } } };
     const args = argsFor(this.cmd, this.picks, this.opts);
     if (this.points) args.points = this.points;
+    if (this.cmd === 'curve.onSurface') { if (!this.onSurf) return { ok: false, error: { key: 'nurbs.ui.need.on_surface', vars: {} } }; Object.assign(args, this.onSurf); if (args.closed) { args.startTo = ''; args.endTo = ''; } }   // MW.755
     let r;
     try { r = this.N.tools.run(this.doc, this.cmd, args, this.env); } catch (e) {
       if (e && typeof e.code === 'string') return { ok: false, error: { key: e.code, vars: e.vars || {} } };
@@ -354,7 +424,7 @@ export class Session {
     }
     const cmd = this.cmd;
     this.push(r.doc, label || cmd);
-    this.cmd = null; this.picks = []; this.points = null; this.opts = {};
+    this.cmd = null; this.picks = []; this.points = null; this.onSurf = null; this.opts = {};
     this.onChange('cmd');
     return { ok: true, cmd, ids: r.ids, report: r.report, problems: r.problems };
   }

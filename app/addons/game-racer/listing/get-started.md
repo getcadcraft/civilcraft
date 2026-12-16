@@ -1,0 +1,3 @@
+- Switch the add-on on in Settings, Add-ons, then press the Racer button in the toolbar (or type RACE).
+- Pick a mode and a circuit and press Race. In an empty drawing a demo circuit is drawn for you. Or draw a closed loop with the Polyline tool first and choose "My drawing".
+- W or Up is gas, S or Down brakes, A and D steer, Space is the handbrake, C changes camera, Tab shows the plan over your drawing, Esc pauses. When the race ends, press "Draw my line here" or "Put my race on a sheet".

@@ -7,15 +7,16 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startHarness, cliArgs } from './browser-harness.mjs';
 const { state, out } = cliArgs();
 const h = await startHarness({ state, out, exact: false });
 const { page, ctx, ok, pc, shot } = h;
 const DEV = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public_html/assets/apps/partcraft/dev/');
-const I = await import(DEV + '/i18n.js');
+const U = pathToFileURL(DEV).href;   // Windows Node takes file: URLs only
+const I = await import(U + '/i18n.js');
 I.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + '/lang/en.json', 'utf8')) });
-const A = await import(DEV + '/assembly.js'), P = await import(DEV + '/part.js'), S = await import(DEV + '/sketch.js'), V = await import(DEV + '/vec.js'), SUB = await import(DEV + '/asm-sub.js');
+const A = await import(U + '/assembly.js'), P = await import(U + '/part.js'), S = await import(U + '/sketch.js'), V = await import(U + '/vec.js'), SUB = await import(U + '/asm-sub.js');
 const box = (name, w = 10) => { const part = P.newPart(name); const sk = S.newSketch(); S.addRect(sk, [0, 0], [w, w]); const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk }); P.addFeature(part, 'extrude', { sketch: s.id, depth: 5 }); return part; };
 const steel = { name: 'Steel', density: 7.85 };
 const inner = A.newAssembly('Gearbox');
@@ -112,6 +113,29 @@ try {
   ok((await litNow()) === 'Shaft', '4. a part in the sub-assembly: its row lights: ' + await litNow());
   await page.click('[data-bom-fold]'); await page.waitForTimeout(300);
   ok((await litNow()) === 'Gearbox', '4. folded away: the sub-assembly row lights: ' + await litNow());
+  // 5. drag in the tree: a screw into the gearbox, Undo, out again, and a linked sub-assembly refuses
+  await page.click('[data-bom-fold]'); await page.waitForTimeout(300);
+  const lines = () => page.$$eval('[data-bom-tree-view] [data-bom-row]', (r) => r.map((x) => x.querySelector('.pc-node-name').textContent.trim() + x.querySelector('.pc-node-flag').textContent.split('·')[0].replace(/\s+/g, '')).join('|'));
+  const row = (name) => page.locator('[data-bom-tree-view] li', { has: page.locator('.pc-node-name', { hasText: new RegExp('^' + name + '$') }) }).first();
+  const start = await lines();
+  await row('Screw').locator('.pc-node').dragTo(row('Gearbox')); await wait();
+  const moved = await lines();
+  ok(/Screw×3/.test(moved) && /Gearbox×1\|.*Screw×1/.test(moved), '5. drag a screw onto the sub-assembly: it moves under it, counts change: ' + moved);
+  const where = await pc(() => window.partcraft.asm.instances.filter((i) => i.sub && /Screw/.test(i.name)).map((i) => i.name + ' @' + i.place[12]).join());
+  ok(/\/ Screw/.test(where), '5. the file has it in the sub-assembly, same place: ' + where);
+  await shot('mw373-5-moved');
+  await page.mouse.click(1500, 20); await page.keyboard.press('Control+z'); await wait();
+  ok((await lines()) === start, '5. one Undo puts it back: ' + await lines());
+  await row('Screw').locator('.pc-node').dragTo(row('Gearbox')); await wait();
+  await page.locator('[data-bom-tree-view] li', { hasText: /Screw.*×\s*1/ }).locator('.pc-node').dragTo(page.locator('[data-bom-top]')); await wait();
+  ok((await lines()) === start, '5. drag it to the top line: out again: ' + await lines());
+  await pc(() => { for (const g of window.partcraft.asm.subs) Object.assign(g.source, { linked: true, file: 'Gearbox.partcraft-asm.json' }); });
+  await page.click('[data-bom-fold]'); await page.waitForTimeout(200); await page.click('[data-bom-fold]'); await page.waitForTimeout(300);
+  ok(await page.locator('[data-bom-tree-view] [data-bom-lock]').count() === 1, '5. a linked sub-assembly shows a lock');
+  await row('Screw').locator('.pc-node').dragTo(row('Gearbox')); await wait();
+  const said = await page.getByText(/comes from a linked file/).first().textContent().catch(() => '');
+  ok((await lines()) === start && /linked file/.test(said), '5. drop on a linked sub-assembly: refused with the reason: ' + said);
+  await shot('mw373-5-linked');
   ok(h.problems.length === 0, 'no console errors ' + JSON.stringify(h.problems.slice(0, 3)));
 } catch (e) { ok(false, 'run failed: ' + e.message); }
 await h.finish();

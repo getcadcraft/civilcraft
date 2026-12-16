@@ -6,7 +6,8 @@
  * the pitch slider and a =width/10 tie; a Pattern after it, suppress / unsuppress, a syntax error keeps the shape and says the line,
  * Undo restores; Save feature as a file, a new part, Script feature from a file; save the part, reopen: no script runs; a CraftScript
  * script with two inputs.
- *   flock /var/lock/cadcraft-browser.lock nice -n 10 node tools/partcraft-test/browser-script-feature.mjs [--state <file>] [--out <dir>]
+ * --mw764 runs only the handle checks (MW.764) at the end.
+ *   flock /var/lock/cadcraft-browser.lock nice -n 10 node tools/partcraft-test/browser-script-feature.mjs [--state <file>] [--out <dir>] [--mw764]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,6 +38,121 @@ const waitRun = async (ms = 90000) => { await page.waitForFunction(() => { const
 const holeArea = (n, r) => 0.5 * n * r * r * Math.sin(2 * Math.PI / n);
 const holes = async (base, r = 2) => Math.round((base - (await vol())) / (5 * holeArea(24, r)));
 const logs = []; page.on('console', (m) => { if (m.type() === 'info' || m.type() === 'log') logs.push(m.text()); });
+
+// ===================================================================== MW.764: handles a script declares (--mw764 runs this alone)
+async function handles764() {
+  console.log('\n== MW.764: handles a script declares');
+  const BOX = {
+    craft: '% input width = 40 in 10..100 step 1\n% handle width at (width, 10, 4) along (1, 0, 0)\nshow(meshBox(width, 20, 8));\n',
+    lua: '-- input width = 40 in 10..100 step 1\n-- handle width at (width, 10, 4) along (1, 0, 0)\ncs.show(cs.meshBox(width, 20, 8))\n',
+    python: '# handle width at (width, 10, 4) along (1, 0, 0)\ndef part(width=(40, 10, 100, 1)):\n    return cs.meshBox(width, 20, 8)\n',
+  };
+  const empty = () => pc(() => window.partcraft.P.toJSON(window.partcraft.P.newPart('Box')));
+  const spanX = () => pc(() => { const f = window.partcraft.part.features.find((x) => x.script); const xs = f.out.tools.flatMap((t) => t.solid.positions.filter((_, i) => i % 3 === 0)); return Math.max(...xs) - Math.min(...xs); });
+  const width = () => pc(() => window.partcraft.part.features.find((x) => x.script).inputs.width);
+  const depth = () => pc(() => window.partcraft.undoDepth);
+  const settle = async (w) => { await page.waitForFunction((w) => { const f = window.partcraft.part.features.find((x) => x.script); if (!f.out || f.inputs.width !== w) return false; const xs = f.out.tools[0].solid.positions.filter((_, i) => i % 3 === 0); return Math.abs(Math.max(...xs) - w) < 1e-6; }, w, { timeout: 90000 }); await built(); await wait(500); };
+  const select = async () => { await pc(() => { const w = window.partcraft; w.selectFeature(w.part.features.find((x) => x.script).id); }); await page.click('[data-tab="props"]'); await page.waitForFunction(() => window.partcraft.handles?.h?.kind === 'script', null, { timeout: 30000 }); await wait(400); };
+  // screen points: the grip of the arrow, and the same point moved d mm along the arrow
+  const at = (d) => pc((d) => {
+    const w = window.partcraft, it = w.handles.items[0], p = it.tip.clone().lerp(it.anchor, 0.8 / 1.5);
+    p.x += it.h.dir[0] * d; p.y += it.h.dir[1] * d; p.z += it.h.dir[2] * d;
+    p.project(w.view.camera);
+    const r = w.view.canvas.getBoundingClientRect();
+    return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height];
+  }, d);
+  const boxValue = () => page.evaluate(() => [document.querySelector('[data-handle-box="width"]')?.value, document.querySelector('[data-script-input="width"]')?.value]);
+  async function drag(d, { during = null } = {}) {
+    const a = await at(0), b = await at(d);
+    await page.mouse.move(a[0], a[1]); await wait(100);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) { await page.mouse.move(a[0] + (b[0] - a[0]) * i / 12, a[1] + (b[1] - a[1]) * i / 12); await wait(40); }
+    if (during) await during();
+    await page.mouse.up(); await wait(200);
+  }
+  for (const [lang, text] of Object.entries(BOX)) {
+    console.log('  -- ' + lang);
+    await openText(await empty(), 'Box.partcraft.json');
+    await pc(async ([lang, text]) => { await window.partcraft.scriptFeatureAdd({ lang, text, op: 'new', name: 'Box' }); }, [lang, text]);
+    await waitRun();
+    await pc(() => window.partcraft.view.fit?.()); await wait(300);
+    await select();
+    const h = await pc(() => { const h = window.partcraft.handles.h; return { base: h.base, dir: h.dir, key: h.key }; });
+    ok(h.base.join() === '40,10,4' && h.dir.join() === '1,0,0' && h.key === 'width', lang + ': the selected step shows a handle on the end face ' + JSON.stringify(h));
+    const d0 = await depth();
+    let mid = null;
+    await drag(20, { during: async () => {
+      await page.waitForFunction(() => { const f = window.partcraft.part.features.find((x) => x.script); const xs = f.out.tools[0].solid.positions.filter((_, i) => i % 3 === 0); return Math.abs(Math.max(...xs) - 60) < 2; }, null, { timeout: 30000 }).catch(() => {});
+      mid = { span: await spanX(), stored: await width(), depth: await depth(), boxes: await boxValue() };
+      await shot('764-' + lang + '-dragging');
+    } });
+    const w1 = await width();
+    ok(mid && Math.abs(mid.span - 60) <= 2 && mid.stored === 40 && mid.depth === d0, lang + ': while dragging the box follows and nothing is written ' + JSON.stringify(mid));
+    ok(Math.abs(w1 - 60) <= 1 && Number.isInteger(w1), lang + ': dragged 20 mm: width ' + w1);
+    await settle(w1);
+    const bv = await boxValue();
+    ok(Number(bv[0]) === w1 && Number(bv[1]) === w1 && (await spanX()) === w1 && (await depth()) === d0 + 1, lang + ': box ' + w1 + ' long, the number boxes agree ' + JSON.stringify(bv) + ', one undo step');
+    ok(!(await page.evaluate(() => /add-on missing/i.test(document.body.innerText))), lang + ': the script step is not flagged as a missing add-on');
+    await shot('764-' + lang + '-after');
+    await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await built(); await wait(900);
+    ok((await width()) === 40 && (await spanX()) === 40 && (await depth()) === d0, lang + ': one Undo restores 40');
+    await select();
+    await drag(150); await settle(100);
+    ok((await width()) === 100, lang + ': a long drag stops at 100 (' + await width() + ')');
+    await pc(() => window.partcraft.view.fit?.()); await wait(300); await select();
+    await drag(-150); await settle(10);
+    ok((await width()) === 10, lang + ': and at 10 the other way (' + await width() + ')');
+    // Esc during a drag
+    await pc(() => window.partcraft.view.fit?.()); await wait(300); await select();
+    const d1 = await depth();
+    await drag(30, { during: async () => { await page.keyboard.press('Escape'); await wait(300); } });
+    await built(); await wait(600);
+    ok((await width()) === 10 && (await spanX()) === 10 && (await depth()) === d1, lang + ': Esc during a drag puts 10 back');
+    // a bad handle line is refused with its line number
+    const lines = text.split('\n'), k = lines.findIndex((l) => /handle width/.test(l));
+    lines[k] = lines[k].replace('at (width, 10, 4)', 'at (width, oops, 4)');
+    await page.fill('[data-script-text]', lines.join('\n')); await wait(300);
+    const bad = await page.evaluate(() => ({ note: document.querySelector('[data-script-edit-note]').textContent, off: document.querySelector('[data-script-apply]').disabled }));
+    ok(bad.off && new RegExp('handle line for width.*line ' + (k + 1)).test(bad.note), lang + ': bad handle line refused: ' + bad.note);
+    if (lang === 'python') await shot('764-bad-line');
+  }
+  // a typed value in the box beside the arrow
+  await openText(await empty(), 'Box.partcraft.json');
+  await pc(async (t) => { await window.partcraft.scriptFeatureAdd({ lang: 'lua', text: t, op: 'new', name: 'Box' }); }, BOX.lua);
+  await waitRun(); await select();
+  await page.fill('[data-handle-box="width"]', '55'); await page.press('[data-handle-box="width"]', 'Enter'); await settle(55);
+  ok((await spanX()) === 55, 'typing 55 in the box beside the arrow builds a 55 box');
+  // save as a toolbar button, use it
+  await select();
+  await page.evaluate(() => { try { localStorage.removeItem('partcraft.scriptfeatures'); } catch {} });
+  await page.click('[data-script-save-as]'); await page.fill('[data-script-save-name]', 'Sized box'); await page.fill('[data-script-save-letters]', 'SB');
+  await page.click('[data-script-save-go]'); await wait(500);
+  await openText(await empty(), 'Box.partcraft.json');
+  await page.click('[data-script-feature-letters="SB"]'); await waitRun();
+  await select();
+  ok((await pc(() => window.partcraft.handles.h.key)) === 'width', 'the saved toolbar button adds the step with its handle');
+  await shot('764-button');
+  // save the part, reload the page, reopen
+  await drag(15); await built(); await wait(300);
+  const w2 = await width(); await settle(w2);
+  const saved = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.partcraft && window.partcraft.part, null, { timeout: 60000 }); await wait(1500);
+  await openText(saved, 'Box.partcraft.json'); await select();
+  const back = await pc(() => window.partcraft.handles.h);
+  ok((await width()) === w2 && back.base[0] === w2, 'saved and reopened: width ' + w2 + ' and the handle at its face');
+  // the reload offers to recover the unsaved part; that window lies over the arrow, so it is put away first ("Not now")
+  await page.getByRole('button', { name: 'Not now' }).click({ timeout: 5000 }).catch(() => {});
+  await wait(400); await shot('764-reopened');
+  await drag(-10); await built(); const w3 = await width(); await settle(w3);
+  ok(Math.abs(w3 - (w2 - 10)) <= 1, 'and it still drags after reopening: ' + w3);
+  await page.evaluate(() => { try { localStorage.removeItem('partcraft.scriptfeatures'); } catch {} });
+}
+
+if (process.argv.includes('--mw764')) {
+  try { await handles764(); } catch (e) { ok(false, 'run stopped: ' + (e && e.stack || e)); await shot('764-error').catch(() => {}); }
+  console.log('console problems: ' + (h.problems.length ? '\n  ' + h.problems.slice(0, 8).join('\n  ') : 'none'));
+  await h.finish();
+}
 
 try {
   console.log('\n== MW.434: Script feature');
@@ -346,6 +462,7 @@ try {
   ok(!got.isError && /failing/.test(got.text) && /line/.test(got.text), 'script_step_get gives the last error');
   await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await built(); await wait(900);
   ok(!(await lastStep()).fail && (await depth()) === d0, 'Undo takes the failing change back');
+  await handles764();
 } catch (e) { ok(false, 'run stopped: ' + (e && e.stack || e)); await shot('error').catch(() => {}); }
 console.log('console problems: ' + (h.problems.length ? '\n  ' + h.problems.slice(0, 8).join('\n  ') : 'none'));
 await h.finish();

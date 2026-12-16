@@ -79,7 +79,7 @@ export async function familiesMode({ APP, ROOT, WebIFC, IfcModel, quiet, args })
     }
     ok(cases === 414 && diff === 0, 'all 23 kinds × both faces × 3 sizes × 3 wall thicknesses: the same boxes, in the same order, the same colours (exact floats)', diff + ' differ, first ' + first);
     const all = FS.STARTER_KEYS.map((k) => FM.readFamily(FS.starterRecipe(k)));
-    ok(all.length === 37 && all.every((r) => r.ok), '37 starter families (23 doors and windows, 8 furniture, 6 plumbing fixtures) pass the untrusted reader', JSON.stringify(all.find((r) => !r.ok)?.errors));
+    ok(all.length === 38 && all.every((r) => r.ok), '38 starter families (23 doors and windows, 9 furniture, 6 plumbing fixtures) pass the untrusted reader', JSON.stringify(all.find((r) => !r.ok)?.errors));
   }
 
   // ============================================================================================ the recipe reader and evaluator
@@ -285,6 +285,58 @@ export async function familiesMode({ APP, ROOT, WebIFC, IfcModel, quiet, args })
     ed.modelChange(FO.removeFamilyElements([els[3].guid]));
     ok(FO.readFamilyElements(P.w()).length === 3 && !danglingRefs(dec(ed.save())).length, 'a cabinet deleted; nothing dangling');
     saved.place = ed.save();
+  }
+
+  // ============================================================================================ MW.878: a sofa made of modules
+  if (want('sofa')) {
+    console.log('== a modular sofa: a row or an L of modules, placed as one family, counted');
+    const SO = await import(path.join(APP, 'sofa.js'));
+    const rec = FM.readFamily(FS.starterRecipe(SO.SOFA_KEY));
+    ok(rec.ok && FS.STARTER_FURNITURE.includes(SO.SOFA_KEY), 'the starter reads (untrusted reader)', JSON.stringify(rec.errors));
+    const sofaBox = (values) => {
+      const ev = FM.evaluateFamily(rec.family, values);
+      const boxes = [...ev.solids.values()].filter((s) => s.visible !== false).map((s) => s.box);
+      return { ev, n: boxes.length, x: [Math.min(...boxes.map((b) => b[0])), Math.max(...boxes.map((b) => b[3]))], y: [Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[4]))] };
+    };
+    const row3 = sofaBox(SO.sofaValues({ shape: 'row', seats: 3 }));
+    ok(row3.ev.ok && near(row3.x[1] - row3.x[0], 180 * 2 + 3 * 800, 0.01) && near(row3.y[1] - row3.y[0], 900, 0.01), 'a row of three seats with two arms: 2760 wide, 900 deep', [row3.x, row3.y]);
+    ok(row3.ev.values.Modules === 5, 'its module count: three seats and two arms = 5', row3.ev.values.Modules);
+    const L5 = sofaBox(SO.sofaValues({ shape: 'L', seats: 2, armR: 0 }));
+    ok(L5.ev.ok && L5.ev.values.Modules === 5 && near(L5.y[1] - L5.y[0], 1900, 0.01) && near(L5.x[1] - L5.x[0], 180 + 3 * 800, 0.01), 'an L of five modules (left arm, two seats, corner, chaise): 2580 wide, 1900 deep (the chaise reaches 1000 in front)', [L5.ev.values.Modules, L5.x, L5.y]);
+    const L6 = sofaBox(SO.sofaValues({ shape: 'L', seats: 3, armR: 0 }));
+    ok(L6.ev.values.Modules === 6 && near(L6.x[1] - L6.x[0], 180 + 4 * 800, 0.01) && L6.n === L5.n + 2, 'one more seat: six modules, 800 wider, two more boxes (seat and back)', [L6.ev.values.Modules, L6.x]);
+    const ott = sofaBox(SO.sofaValues({ shape: 'row', seats: 2, ottoman: 1 }));
+    ok(near(ott.y[1] - ott.y[0], 550 + 900, 0.01) && ott.ev.values.Modules === 5, 'an ottoman in front of a row of two: 550 deeper, one more module (2 seats, 2 arms, the ottoman)', [ott.y, ott.ev.values.Modules]);
+    ok(SO.sofaValues({ shape: 'row', seats: 2, chaise: 1 }).Chaise === 0, 'a chaise without a corner is not made');
+    let refused = '';
+    try { SO.sofaValues({ seats: 0 }); } catch (e) { refused = e.key; }
+    ok(refused === 'sofa.err.seats' && (() => { try { SO.sofaValues({ seats: 9 }); return ''; } catch (e) { return e.key; } })() === 'sofa.err.seats', 'no seat, or more than eight: refused');
+    ok(SO.modulesOf(SO.sofaValues({ shape: 'L', seats: 2, armR: 0 })).total === 5 && SO.sofaSize(SO.sofaValues({ shape: 'L', seats: 2, armR: 0 })).w === 2580, 'modulesOf and sofaSize agree with the drawing');
+    // placed in a building, one element, changed with one undo step, counted
+    const P = await building();
+    const { ed, levels } = P, L1 = levels[0].guid;
+    ed.modelChange(SO.placeSofa({ storey: L1, x: 3000, y: 2000, rot: 0, shape: 'L', seats: 2, armR: 0 }), { label: 'Sofa' });
+    let sofas = SO.readSofas(P.w());
+    ok(sofas.length === 1 && sofas[0].modules.total === 5 && sofas[0].shape === 'L' && near(sofas[0].w, 2580, 0.01) && near(sofas[0].d, 1900, 0.01) && near(sofas[0].x, 3000, 1e-6), 'an L sofa of five modules placed as ONE element', JSON.stringify(sofas[0]?.modules));
+    let txt = dec(ed.save());
+    ok(count(txt, /IFCFURNITURE\(/g) === 1 && /CadCraft_FamilyInstance/.test(txt), 'IFC: one IfcFurniture, its module values kept as instance values');
+    const mesh = await meshOf(ed.save());
+    let bb = bbox(mesh(sofas[0].id));
+    ok(near(bb[0][1] - bb[0][0], 2580, 1) && near(bb[1][1] - bb[1][0], 1900, 1), 'cc-ifc draws it 2580 × 1900 (plan)', JSON.stringify(bb.map((q) => q.map(Math.round))));
+    const nCh = ed.changes.length;
+    ed.modelChange(SO.changeSofa([sofas[0].guid], { shape: 'L', seats: 3, armR: 0 }), { label: 'Sofa modules' });
+    sofas = SO.readSofas(P.w());
+    ok(ed.changes.length === nCh + 1 && sofas.length === 1 && sofas[0].modules.total === 6 && sofas[0].modules.seat === 3, 'the module count changed to six: one undo step, the same element', JSON.stringify(sofas[0]?.modules));
+    const mesh2 = await meshOf(ed.save());
+    bb = bbox(mesh2(sofas[0].id));
+    ok(near(bb[0][1] - bb[0][0], 180 + 4 * 800, 1), 'the picture follows: 800 wider', JSON.stringify(bb[0].map(Math.round)));
+    ed.modelChange(SO.placeSofa({ storey: L1, x: 8000, y: 2000, shape: 'row', seats: 3 }), { label: 'Sofa 2' });
+    const rows = SO.sofaRows(P.w());
+    ok(rows.find((r) => r.kind === 'seat')?.count === 6 && rows.find((r) => r.kind === 'corner')?.count === 1 && rows.find((r) => r.kind === 'chaise')?.count === 1 && rows.find((r) => r.kind === 'armL')?.count === 2 && rows.find((r) => r.kind === 'armR')?.count === 1, 'counted: two sofas = 6 seats, 1 corner, 1 chaise, 2 left arms, 1 right arm', JSON.stringify(rows));
+    ed.undo(); ed.undo();
+    ok(SO.readSofas(P.w())[0].modules.total === 5, 'two undos: back to the L of five');
+    ok(!danglingRefs(dec(ed.save())).length, 'nothing dangling in the file');
+    saved.sofa = ed.save();
   }
 
   // ============================================================================================ extrusions, revolves, sweeps

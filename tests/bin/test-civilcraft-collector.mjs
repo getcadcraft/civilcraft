@@ -75,4 +75,30 @@ point,2,5200,5000,100
   ok(o.free.length === 2, 'two free points'); ok(o.obs.filter((q) => q.type === 'dist').length === 2, 'two distances');
   const r = A.adjustNetwork(o.points, o.obs); ok(r.converged || r.dof <= 0, 'ran'); near(o.points['3'].x, 5100, 1e-9, 'start values from the reduction'); void r;
 }
+{   // 0.15 MW.852: the JobXML job as survey points (Import points). Hand calculation in the fixture's comment: az = 53.130102354° has cos 0.6, sin 0.8.
+  const fs = await import('node:fs'), xml = fs.readFileSync(path.join(REPO, 'tools/civilcraft-test/fixtures/jobxml-sample.jxl'), 'utf8');
+  const job = C.readCollector(xml, {}), g = C.jobPoints(job), by = Object.fromEntries(g.points.map((p) => [p.n, p]));
+  ok(job.format === 'jobxml' && job.shownUnits === 'Metres', 'sniffed, the display unit is read');
+  ok(g.points.length === 5 && g.stored === 2 && g.reduced === 3, `two stored, three reduced: ${g.points.length} ${g.stored} ${g.reduced}`);
+  const s60 = 50 * Math.sin(Math.PI / 3);
+  for (const [id, n, e, z] of [['STN1', 5000, 2000, 100], ['BS1', 5300, 2400, 102], ['T1', 5000 + 100 * 0.6, 2000 + 100 * 0.8, 100], ['T2', 5000 - 0.8 * s60, 2000 + 0.6 * s60, 100 + 25 + 1.5 - 2], ['T3', 5000 + 200 * 0.8, 2000 - 200 * 0.6, 100 + 1.5 - 1.8]]) {
+    near(by[id]?.y, n, 0.001, id + ' northing'); near(by[id]?.x, e, 0.001, id + ' easting'); near(by[id]?.z, z, 0.001, id + ' elevation');
+  }
+  ok(by.T2.d === 'TREE', 'code kept');
+  ok(g.problems.length === 2 && g.problems[0].code === 'col.damaged' && g.problems[0].id === 'BAD1' && g.problems[1].code === 'col.shot' && g.problems[1].id === 'BAD2', 'damaged records listed, the rest import: ' + JSON.stringify(g.problems));
+  const o = C.toObservations(job, {}); ok(o.free.length === 3, 'Survey adjustment takes the same job'); near(o.points.T1.x, 2080, 0.001, 'adjustment start value uses the named backsight');
+  // no station coordinates: refused, nothing at 0,0
+  const none = C.jobPoints(C.readCollector(xml.replace(/<PointRecord ID="[12]">.*\n/g, ''), {}));
+  ok(none.points.length === 0 && none.problems.some((p) => p.code === 'col.nostation' && p.n === 3), 'shots without station coordinates are refused');
+  const nobs = C.jobPoints(C.readCollector(xml.replace('<BackSight>BS1</BackSight>', ''), {}));
+  ok(nobs.points.length === 2 && nobs.problems.some((p) => p.code === 'col.nobacksight'), 'no named backsight: shots left out, stored points kept');
+  // a traverse: a point reduced from the first station is the next setup's station, sighting back on the first
+  const two = xml.replace(' </FieldBook>', '<StationRecord><StationName>T1</StationName><TheodoliteHeight>0</TheodoliteHeight></StationRecord><BackBearingRecord><BackSight>STN1</BackSight><Circle>0</Circle></BackBearingRecord><PointRecord><Name>T4</Name><Circle><HorizontalCircle>180</HorizontalCircle><VerticalCircle>90</VerticalCircle><EDMDistance>10</EDMDistance></Circle></PointRecord></FieldBook>');
+  const t4 = C.jobPoints(C.readCollector(two, {})).points.find((p) => p.n === 'T4'); near(t4.y, 5066, 0.001, 'T4 north'); near(t4.x, 2088, 0.001, 'T4 east');
+  // damaged numbers are never half read; a deleted record is passed over
+  const del = C.jobPoints(C.readCollector(xml.replace('<Name>T1</Name>', '<Name>T1</Name><Deleted>true</Deleted>').replace('100.000</EDMDistance>', '1x0</EDMDistance>'), {}));
+  ok(!del.points.some((p) => p.n === 'T1'), 'deleted record passed over');
+  const J = await import(pathToFileURL(path.join(base, 'jobxml-import.js')).href).catch(() => null);
+  if (J) { ok(J.isJobXml(xml), 'routed as JobXML'); ok(!J.isJobXml('<?xml version="1.0"?><LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2"><CgPoints/></LandXML>'), 'LandXML stays LandXML'); }
+}
 console.log(`collector: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

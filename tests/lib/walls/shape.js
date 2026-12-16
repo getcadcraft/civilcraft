@@ -13,7 +13,8 @@
  *                                         attachTop: guid | '', attachBase: guid | '', slant: [deg] | [degLeft, degRight] | null }
  *   hasShape(shape)                       true when any setting changes the body
  *   profileAt(line, s)                    a profile line's height at s (linear between its points, level past its ends); null for no line
- *   checkProfile(line, L)                 throws { key: 'wshape.err.profile' } unless the points run along the wall once (s rising)
+ *   checkProfile(line, L, over)           throws { key: 'wshape.err.profile' } unless the points run along the wall once (s rising);
+ *                                         over = [before the start, past the end] mm a point may stand outside (a mitred corner's overhang)
  *   shapeBody(wall, outline, { topAt, baseAt, breaks, slant })   the closed shell → { verts: [[x, y, z]...], faces: [[i, j, k...]...],
  *                                         volume, sideArea, footArea }; topAt(p, s) / baseAt(p, s) give the height at a plan point (s along
  *                                         the wall), `breaks` the s values where they change slope (each becomes a ring vertex on both faces),
@@ -63,12 +64,12 @@ export function profileAt(line, s) {
   }
   return line[line.length - 1][1];
 }
-export function checkProfile(line, L) {
+export function checkProfile(line, L, over = [0, 0]) {
   if (!line) return;
   if (line.length < 2) fail('wshape.err.profile');
   for (let i = 0; i < line.length; i++) {
     const [s, z] = line[i];
-    if (!Number.isFinite(s) || !Number.isFinite(z) || s < -1 || s > L + 1) fail('wshape.err.profile');
+    if (!Number.isFinite(s) || !Number.isFinite(z) || s < -1 - over[0] || s > L + 1 + over[1]) fail('wshape.err.profile');
     if (i && s <= line[i - 1][0]) fail('wshape.err.profile');
   }
 }

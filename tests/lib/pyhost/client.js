@@ -68,7 +68,7 @@ export function createPyHost({ workerUrl, runtime, spawn = browserSpawn, handler
         const done = (result) => { if (cur && cur.id === id) { clearTimeout(timer); cur = null; resolve(result); } };
         cur = { id, finish: done, stop: (error) => { kill(); done({ ok: false, error }); } };
         timer = setTimeout(() => cur && cur.id === id && cur.stop({ message: say('pyhost.run.timeout', { n: Math.round((job.timeMs || DEFAULT_TIME_MS) / 1000) }), line: null, kind: 'time' }), job.timeMs || DEFAULT_TIME_MS);
-        ready.then(() => { if (cur && cur.id === id && worker) worker.postMessage({ type: 'run', id, runtime, job: { lang: job.lang === 'lua' ? 'lua' : undefined, source: job.source, file: job.file, offset: job.offset, budget: job.budget || DEFAULT_BUDGET, app: job.app, tools: job.tools, extras: job.extras, inputs: job.inputs, step: job.step, words: workerWords() } }); });
+        ready.then(() => { if (cur && cur.id === id && worker) worker.postMessage({ type: 'run', id, runtime, job: { lang: job.lang === 'lua' ? 'lua' : undefined, source: job.source, file: job.file, offset: job.offset, budget: job.budget || DEFAULT_BUDGET, app: job.app, tools: job.tools, extras: job.extras, inputs: job.inputs, step: job.step, session: job.session, words: workerWords() } }); });
       });
     },
     stop() { if (cur) cur.stop({ message: say('pyhost.run.stopped'), line: null, kind: 'stopped' }); },

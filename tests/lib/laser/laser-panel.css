@@ -46,3 +46,7 @@
 .lp-handle { cursor: grab; padding: 0 .5rem; }
 .lp-ordername { font-weight: 600; }
 .lp-ordermode { color: var(--ink-2); margin-right: auto; }
+/* MW.383: variable text, the list, the copies */
+.lp-csv { max-height: 14rem; overflow: auto; }
+.lp-pieces { align-items: center; }
+.lp-texts { max-height: 18rem; overflow: auto; }

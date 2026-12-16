@@ -131,7 +131,7 @@ ok(bs6 && nearP(bs6.p, [5, 5]) && near(bs6.d[0], Math.SQRT1_2) && near(bs6.d[1],
 // circle guides
 const raw6 = [{ id: 'c1', scope: 'level', level: 'L1', c: [1000, 2000], r: 2400 }, { id: 'c2', scope: 'view', view: 'section:A', c: [0, 0], r: 5 }, { id: 'c3', scope: 'model', c: [0, 0], r: -3 }, { id: 'c4', scope: 'level', level: '', c: [0, 0], r: 3 }, { id: 'l1', scope: 'model', p: [0, 0], d: [1, 0] }];
 const cl6 = G.cleanGuides(raw6);
-ok(cl6.length === 2 && cl6[0].c[0] === 1000 && cl6[0].r === 2400 && cl6[1].id === 'l1', 'circles are cleaned: bad radius and no level dropped, a view-scope circle has no level and is dropped', cl6.map((x) => x.id));
+ok(cl6.length === 3 && cl6[0].c[0] === 1000 && cl6[0].r === 2400 && cl6[1].id === 'c2' && cl6[1].scope === 'view' && cl6[2].id === 'l1', 'circles are cleaned: bad radius and no level dropped; a view-scope circle (a section or an elevation) is kept (MW.606)', cl6.map((x) => x.id));
 ok(G.cleanGuides(JSON.stringify({ guides: [raw6[0]] }))[0].r === 2400, 'a circle in the saved text');
 // what an older cleaner (needs p and d) keeps of a file with circles: simulate with the old rule
 const oldKeeps6 = raw6.filter((x) => x && Array.isArray(x.p) && Array.isArray(x.d));
@@ -161,5 +161,18 @@ ok(G.viewGuides([{ id: 'c', scope: 'model', level: '', c: [0, 0], r: 5 }], 'sect
 // hidden in one view
 ok(G.cleanHidden(['level:abc', 'section:X1', 'bad', 'level:', 5, 'level:abc']).join() === 'level:abc,section:X1', 'the per-view flags: bad keys and repeats dropped');
 ok(G.cleanHidden('["elevation:2"]').join() === 'elevation:2' && G.cleanHidden('nope').length === 0, 'flags from text');
+// circles of a section or an elevation (MW.606, finish)
+const vc = G.cleanGuides([{ id: 'vc', scope: 'view', view: 'elevation:2', c: [1000, 2000], r: 500 }, { id: 'bad', scope: 'view', view: 'nope', c: [0, 0], r: 5 }, { id: 'bad2', scope: 'view', view: 'section:A', c: [0, 0], r: 0 }]);
+ok(vc.length === 1 && vc[0].scope === 'view' && vc[0].view === 'elevation:2' && vc[0].r === 500 && vc[0].level === '', 'a view circle is kept; a bad view key or a zero radius is dropped', vc);
+const vl6 = G.viewGuides([...vc, { id: 'o', scope: 'view', view: 'elevation:3', c: [0, 0], r: 5 }, { id: 'l', scope: 'view', view: 'elevation:2', p: [0, 0], d: [1, 0] }], 'elevation:2', { o: [0, 0], right: [1, 0] });
+ok(vl6.length === 2 && vl6.find((x) => x.id === "vc").circle === true && vl6.find((x) => x.id === "l").circle === undefined, 'a view shows its own circle and line, not another view\'s', vl6);
+const rg = [{ c: [0, 0], r: 1000 }];
+ok(G.snapView([10, 20], [], rg, 50).kind === 'center', 'snapView: the center');
+ok(G.snapView([990, 30], [{ id: 'u', p: [0, 0], d: [1, 0] }], rg, 50).kind === 'int' && nearP(G.snapView([990, 30], [{ id: 'u', p: [0, 0], d: [1, 0] }], rg, 50).p, [1000, 0]), 'snapView: where a line crosses the rim');
+const rim = G.snapView([707, 720], [], rg, 50);
+ok(rim && rim.kind === 'on' && near(Math.hypot(rim.p[0], rim.p[1]), 1000, 1e-6), 'snapView: on the rim', rim);
+ok(G.snapView([500, 500], [], rg, 50) === null, 'snapView: far from everything is nothing');
+const two = G.snapView([1000, 1000], [], [{ c: [0, 0], r: 1000 }, { c: [2000, 0], r: 1000 }], 80);
+ok(G.snapView([1010, 10], [], [{ c: [0, 0], r: 1000 }, { c: [2000, 0], r: 1000 }], 50).kind === 'int', 'snapView: two rings touch at (1000, 0)');
 console.log(`guides: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

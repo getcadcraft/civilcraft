@@ -47,5 +47,70 @@ const roof = [[1000, 0], [9000, 0], [9000, 4000], [1000, 4000]];
 r = shadowOf([box(0, 0, 1000, 4000, 0, 6000)], fakeSun(45, 270), { level: 3000, clip: roof });
 ok(inShadow(r, [2500, 2000]) && !inShadow(r, [4500, 2000]) && !inShadow(r, [500, 2000]), 'higher part casts 3 m onto the lower roof');
 ok(shadowOf([box(0, 0, 1000, 1000, 0, 3000)], fakeSun(45, 270), { level: 3000 }).pieces.length === 0, 'nothing above the receiver casts');
+// any solid as triangles, merged by the app's polygon kernel
+import { castTriangles, shadowRegions, sunCourse } from '../../public_html/assets/apps/bimcraft/dev/sun-shadows.js';
+import { dayFrames, yearFrames, sunFrame, sunFrameText, frameName, sheetGrid } from '../../public_html/assets/apps/bimcraft/dev/sun-shadows-study.js';
+const M = await (await import('../../public_html/assets/vendor/manifold-3d/current/manifold.js')).default(); M.setup();
+/** A closed box as triangles with outward faces. */
+function solid(x, y, w, d, z0, z1) {
+  const v = [[x, y, z0], [x + w, y, z0], [x + w, y + d, z0], [x, y + d, z0], [x, y, z1], [x + w, y, z1], [x + w, y + d, z1], [x, y + d, z1]];
+  const q = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+  return q.flatMap(([a, b, c, e]) => [...v[a], ...v[b], ...v[c], ...v[a], ...v[c], ...v[e]]);
+}
+const areaOf = (l) => l.reduce((n, p, i) => n + p[0] * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * p[1], 0) / 2;
+const total = (loops) => loops.reduce((n, l) => n + areaOf(l), 0);
+const wind = (loops, [x, y]) => loops.reduce((n, l) => { for (let i = 0; i < l.length; i++) { const a = l[i], b = l[(i + 1) % l.length]; const side = (b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]); if (a[1] <= y && b[1] > y && side > 0) n++; else if (a[1] > y && b[1] <= y && side < 0) n--; } return n; }, 0) !== 0;
+const t3 = solid(0, 0, 1000, 1000, 0, 3000);
+let polys = castTriangles(t3, fakeSun(30, 270), 0);
+ok(near(Math.max(...polys.flat().map((p) => p[0])) - 1000, 3000 / Math.tan(Math.PI / 6), 0.5), 'triangles: the same length as the prism');
+let loops = shadowRegions(M.CrossSection, { tris: t3, sun: fakeSun(45, 270), footprints: [[[0, 0], [1000, 0], [1000, 1000], [0, 1000]]] });
+ok(loops.length === 1 && near(total(loops), 3000 * 1000, 2000), 'merged: one outline, the footprint taken out: ' + total(loops));
+loops = shadowRegions(M.CrossSection, { tris: [...t3, ...solid(0, 500, 1000, 1000, 0, 3000)], sun: fakeSun(45, 270) });
+ok(loops.length === 1 && near(total(loops), 4000 * 1500, 4000), 'two overlapping boxes merge: ' + total(loops));
+ok(shadowRegions(M.CrossSection, { tris: solid(0, 0, 4000, 4000, 0, 150), sun: fakeSun(45, 270) }).length === 0, 'a slab on the ground throws nothing');
+// a 6 m tower beside a 3 m flat roof: the roof (top 3000) receives 3 m of shadow, the ground shadow keeps off the roof
+const house = [...solid(0, 0, 1000, 4000, 0, 6000), ...solid(1000, 0, 8000, 4000, 2800, 3000)];
+const flat = [{ z: 3000, tri: [[1000, 0], [9000, 0], [9000, 4000]] }, { z: 3000, tri: [[1000, 0], [9000, 4000], [1000, 4000]] }];
+const feet = [[[0, 0], [9000, 0], [9000, 4000], [0, 4000]]];
+loops = shadowRegions(M.CrossSection, { tris: house, flat, sun: fakeSun(45, 270), footprints: feet, viewTop: 4200 });
+ok(wind(loops, [2500, 2000]) && !wind(loops, [4500, 2000]) && !wind(loops, [500, 2000]), 'the higher part casts 3 m onto the lower roof');
+loops = shadowRegions(M.CrossSection, { tris: house, flat, sun: fakeSun(45, 270), footprints: feet, viewTop: 1200 });
+ok(!wind(loops, [2500, 2000]), 'a roof above the view cut is not drawn on');
+ok(sunCourse({ lat: -34, lon: 151, tz: 10, north: [0, 1] }, '2026-06-21').every((x) => x.dir[1] > 0), 'southern place: the arc is to the north');
+const north = sunCourse({ lat: 47, lon: 8, tz: 1, north: [0, 1] }, '2026-06-21');
+ok(north[0].dir[0] > 0 && north.at(-1).dir[0] < 0, 'the arc rises in the east and sets in the west');
+ok(dayFrames('2026-06-21', 540, 1020, 120).length === 5 && dayFrames('2026-06-21', 480, 1080, 120).length === 6 && dayFrames('2026-06-21', 600, 500, 60).length === 0, 'frames through a day');
+ok(yearFrames(2026, 720).length === 12 && yearFrames(2026, 720)[1].date === '2026-02-21', 'frames through the year');
+const f = sunFrame(sunFrameText({ date: '2026-06-21', minutes: 540 }, { x0: -1, y0: 0, x1: 9, y1: 8 }));
+ok(f.minutes === 540 && f.box.x1 === 9 && sunFrame('nonsense') === null && sunFrame('2026-06-21|2000') === null, 'a sheet view keeps its time');
+ok(frameName(0, { date: '2026-06-21', minutes: 480 }) === 'shadow-01-2026-06-21-0800.png', 'picture names');
+const g = sheetGrid(5, 396, 253);
+ok(g.cols === 3 && g.rows === 2, 'five frames: three by two ' + JSON.stringify(g));
+// MW.760: shadows on upright faces (elevations and sections). A 4 m wall (south face y = 0, 3 m high), a 600 mm slab out from it at 2.0 to 2.2 m.
+const { faceShadows } = await import('../../public_html/assets/apps/bimcraft/dev/sun-shadows-faces.js');
+{
+  const wall = solid(0, 0, 4000, 200, 0, 3000), slab = solid(500, -600, 2000, 600, 2000, 2200), tris = Float64Array.from([...wall, ...slab]);
+  const inLoops = (loops, [x, y]) => loops.reduce((n, l) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i][1] > y) !== (l[j][1] > y) && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c ? !n : n; }, false) === true;
+  const lowest = (loops, x) => { let y = 0; while (y < 2000 && !inLoops(loops, [x, y + 0.5])) y++; return y; };   // the shadow's lower edge under the slab, to 1 mm
+  for (const [alt, az] of [[45, 180], [30, 180], [50, 215], [35, 140]]) {
+    const r = faceShadows(M.CrossSection, { receivers: tris, casters: tris, sun: fakeSun(alt, az), dir: [0, 1] });
+    const want = 600 * Math.tan(alt * Math.PI / 180) / Math.cos((az - 180) * Math.PI / 180), side = 600 * Math.tan((az - 180) * Math.PI / 180);
+    const x = 1500 - side / 2, got = 2000 - lowest(r.loops, x);
+    ok(near(got, want, 10), 'slab shadow depth at ' + alt + '/' + az + ': ' + got + ' want ' + want.toFixed(1));
+    ok(!inLoops(r.loops, [x, 2100]) && !inLoops(r.loops, [x, 2500]) && !inLoops(r.loops, [3900, 500]), 'slab front, wall above and wall far off are lit at ' + alt + '/' + az);
+  }
+  const north = faceShadows(M.CrossSection, { receivers: tris, casters: tris, sun: fakeSun(45, 180), dir: [0, -1] });
+  const area = north.loops.reduce((n, l) => n + areaOf(l), 0);
+  ok(near(area, 4000 * 3000, 4000), 'the face turned away is toned whole: ' + Math.round(area));
+  // a section looking north, cut at y = 100 through the wall: the cut fill stays clear; a wall 2 m behind the cut is shaded by it
+  const two = Float64Array.from([...wall, ...solid(0, 2000, 4000, 200, 0, 5000)]);
+  const sec = faceShadows(M.CrossSection, { receivers: two, casters: two, sun: fakeSun(45, 180), dir: [0, 1], near: 100, cuts: [[[0, 0], [4000, 0], [4000, 3000], [0, 3000]]] });
+  ok(!inLoops(sec.loops, [2000, 1500]), 'no shadow on the cut fill');
+  ok(inLoops(sec.loops, [2000, 3300]) === false && inLoops(sec.loops, [2000, 4900]) === false, 'the far wall above the near wall shadow is lit');
+  const tall = Float64Array.from([...solid(0, 0, 4000, 200, 0, 6000), ...solid(0, 2000, 4000, 200, 0, 8000)]);
+  const s2 = faceShadows(M.CrossSection, { receivers: tall, casters: tall, sun: fakeSun(45, 180), dir: [0, 1], near: 100, cuts: [[[0, 0], [4000, 0], [4000, 3000], [0, 3000]]] });
+  ok(inLoops(s2.loops, [2000, 4000]) && !inLoops(s2.loops, [2000, 1500]) && !inLoops(s2.loops, [2000, 7000]), 'the far wall takes the near wall\'s shadow up to 6000 - 1800 = 4200');
+  ok(faceShadows(M.CrossSection, { receivers: tris, casters: tris, sun: { up: false }, dir: [0, 1] }).loops.length === 0, 'night: nothing on the faces');
+}
 console.log(`sun-shadows: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

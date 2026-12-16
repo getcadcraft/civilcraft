@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document>
+<name>Spans</name>
+<open>1</open>
+<Style id="pole"><IconStyle><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>
+<StyleMap id="route"><Pair><key>normal</key><styleUrl>#pole</styleUrl></Pair></StyleMap>
+<Folder><name>Cross</name><Placemark>
+<name>West end</name>
+<styleUrl>#pole</styleUrl>
+<Point><coordinates>125.99,10.0</coordinates></Point>
+</Placemark>
+<Placemark>
+<name>East end</name>
+<styleUrl>#pole</styleUrl>
+<Point><coordinates>126.03,10.0</coordinates></Point>
+</Placemark>
+<Placemark>
+<name>Link</name>
+<styleUrl>#pole</styleUrl>
+<LineString><tessellate>1</tessellate><coordinates>125.99,10.0,0 126.03,10.0,0</coordinates></LineString>
+</Placemark>
+</Folder></Document>
+</kml>

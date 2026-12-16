@@ -12,6 +12,8 @@
  *             { type:'arc', layer, c:{x,y}, r, a0, a1 }             counter-clockwise, radians
  *             { type:'text', layer, x, y, h, rot, text, align:'left'|'center'|'right' }
  *             { type:'point', layer, x, y, z }
+ *             { type:'circle', layer, c:{x,y}, r }
+ *             line and circle may carry color (an ACI number 1–255; else the layer's)
  * R12 wants layer names of A–Z 0–9 $ _ - up to 31 characters; others are changed and counted.
  */
 
@@ -43,7 +45,7 @@ export function writeDxf({ units = 'ft', layers = [], entities = [] }) {
   for (const e of entities) {
     if (e.pts) for (const p of e.pts) grow(p.x, p.y);
     else if (e.type === 'line') { grow(e.a.x, e.a.y); grow(e.b.x, e.b.y); }
-    else if (e.type === 'arc') { grow(e.c.x - e.r, e.c.y - e.r); grow(e.c.x + e.r, e.c.y + e.r); }
+    else if (e.type === 'arc' || e.type === 'circle') { grow(e.c.x - e.r, e.c.y - e.r); grow(e.c.x + e.r, e.c.y + e.r); }
     else if (Number.isFinite(e.x)) grow(e.x, e.y);
   }
   if (!Number.isFinite(minX)) { minX = minY = 0; maxX = maxY = 1; }
@@ -103,8 +105,9 @@ export function writeDxf({ units = 'ft', layers = [], entities = [] }) {
         [q[0], q[1], q[2], c4].forEach((p, i) => { w(10 + i, f(p.x)); w(20 + i, f(p.y)); w(30 + i, f(p.z || 0)); });
         count('face3d'); break;
       }
-      case 'line': w(0, 'LINE'); w(8, L); w(10, f(e.a.x)); w(20, f(e.a.y)); w(30, '0.0'); w(11, f(e.b.x)); w(21, f(e.b.y)); w(31, '0.0'); count('line'); break;
+      case 'line': w(0, 'LINE'); w(8, L); if (e.color) w(62, e.color); w(10, f(e.a.x)); w(20, f(e.a.y)); w(30, '0.0'); w(11, f(e.b.x)); w(21, f(e.b.y)); w(31, '0.0'); count('line'); break;
       case 'arc': w(0, 'ARC'); w(8, L); w(10, f(e.c.x)); w(20, f(e.c.y)); w(30, '0.0'); w(40, f(e.r)); w(50, f(deg(e.a0))); w(51, f(deg(e.a1))); count('arc'); break;
+      case 'circle': w(0, 'CIRCLE'); w(8, L); if (e.color) w(62, e.color); w(10, f(e.c.x)); w(20, f(e.c.y)); w(30, '0.0'); w(40, f(e.r)); count('circle'); break;
       case 'point': w(0, 'POINT'); w(8, L); w(10, f(e.x)); w(20, f(e.y)); w(30, f(e.z || 0)); count('point'); break;
       case 'text': {
         const ha = e.align === 'center' ? 1 : e.align === 'right' ? 2 : 0;

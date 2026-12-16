@@ -149,3 +149,47 @@ for size in (20, 30, 40):
     print(size, "mm:", round(p.volume(), 1), "mm3")
     cc.part_export(format="stl")      # in Studio add path="cube-%d.stl" % size to write a file; in the browser each one downloads
 ```
+
+### Motion studies from a script
+
+In the lab build (0.15). With an assembly open, a script can run the study of the **Motion** card for any settings and read the numbers, so trying twenty lengths or ranges is a loop. The block below needs an assembly with a joint.
+
+```
+import cadcraft as cc
+j = cc.assembly_joints()["joints"][0]            # id, name, type, and each value with its limits
+for to in (30, 60, 90):
+    r = cc.assembly_motion_study(joint=j["id"], from_=0, to=to, duration=2, steps=45,
+                                 follow={"part": j["parts"][1]})
+    print(r["summary"]["text"])                  # first clash with its time, least gap, top speed
+    for row in r["rows"][:3]:
+        print(row["time"], row["value"], row["point"], row["speed"], row["clashes"])
+
+cc.assembly_joint_set(joint=j["id"], value=45)   # the parts move there
+cc.assembly_motion_show(joint=j["id"], from_=0, to=90)   # the Motion card opens and plays
+```
+
+- **The settings** are those of the card: `joint`, `key` (which value, for a joint with several), `from_` and `to` (Python takes `from` for itself, so the name has an underscore; in Lua it is `from`), `duration`, `steps` (up to 400), `law` (`linear`, `ease`, `sine`, `round-trip`), `follow` (one point: `part`, and `point` in the part's own millimeters, else its middle), `clearance`, `minGap` and `stop` (end where parts touch). A range past the joint's limits is held inside them.
+- **What comes back** is `rows` (time, value, the followed point with its speed and acceleration, the clashing parts, the least gap) and `summary` (`firstClash`, `minGap`, `peak`, and `text` to print). The numbers are the card's. A study changes nothing in the assembly. One call returns up to 300 rows; `offset` gets the rest.
+- **Setting a value** changes the assembly. All the changes of one run are one undo step. A value past the joint's limits, one a coupling or a formula drives, and a joint that does not exist are refused with the reason (`cc.ToolError`). Contact sets do not stop it.
+- **Showing** opens the Motion card with the settings and plays the study; {{ui:Save video}} on the card writes it as a file, and so does `cc.assembly_motion_video` below.
+- An assistant you connect has the same four tools.
+
+### Exploded views and videos from a script
+
+In the lab build (0.15). With an assembly open, a script can turn an exploded view into the animation of its manual, play it, and save it or a motion study as a video. The block below needs an assembly with an exploded view and a joint.
+
+```
+import cadcraft as cc
+for v in cc.assembly_explodes()["views"]:
+    print(v["name"], len(v["steps"]), "steps")
+cc.animation_record_explode(view="Exploded view 1", step=1.5)   # leave view out when there is only one
+cc.animation_play()                                             # the parts move apart in Illustrate
+print(cc.animation_video(kind="webm", width=1280))              # or "mp4", or "png" (frames in a ZIP)
+j = cc.assembly_joints()["joints"][0]
+cc.assembly_motion_video(joint=j["id"], from_=0, to=90, duration=2, fps=24)   # or format="mp4", "gif", "png"
+```
+
+- **Recording** does what {{ui:Record the exploded view}} in Illustrate does: it opens the Illustrate workspace, makes the manual from the open assembly when none is open, and adds one key per step after what is there (`start` sets another time). A manual with changes that are not saved is never thrown away: the script is refused instead. Save the manual to keep the animation. All the changes of one run are one undo step of the manual.
+- **Reading, clearing, playing:** `cc.animation_get()` gives the length, the key times and how far each part ends from where it started; `cc.animation_clear()` removes the keys; `cc.animation_play()` plays, with `loop=True` to repeat.
+- **Saving:** `cc.animation_video` takes `kind` (`webm`, `mp4`, `png`) and `width`, and saves up to 10000 frames at the animation's own rate. `cc.assembly_motion_video` takes the settings of the study, plus `format` (`webm`, `mp4`, `gif`, `png`), `width` (1280, 1920, or 0 for the view's own), `fps` and `text`, and saves up to 4000 frames. A kind your browser cannot encode is refused with the ones to use instead.
+- **Where the file goes:** in the browser it downloads. In CadCraft Studio give `path=`; an existing file is replaced only with `overwrite=True`. An assistant you connect has these tools too, and needs the Export permission to save a video.

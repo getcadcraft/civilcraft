@@ -1,0 +1,12 @@
+{
+  "id": "test.marks",
+  "name": "Test end marks",
+  "version": "1.0.0",
+  "apps": ["cadcraft"],
+  "api": "1.6",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["commands"],
+  "description": "A test add-on for bin/test-cadcraft-addons.mjs and the browser check: right-click menu entries and grips.",
+  "lang": "./lang/"
+}

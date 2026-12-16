@@ -89,7 +89,7 @@ const finish = (lines, job, warnings = []) => {
 };
 
 export function studioSettings(job) {
-  return { bed: job.bed, nozzle: job.nozzle, filament: job.filament, nozzle_temp: job.nozzle_temp, bed_temp: job.bed_temp, fan: job.fan, retract: job.retract, layer: job.layer, walls: job.walls, top: job.top, bottom: job.bottom, infill: job.infill, speed: job.speed, supports: job.supports, skirt: job.skirt, material: job.material, start: startLines(job).join('\n'), end: endLines(job).join('\n') };
+  return { bed: job.bed, nozzle: job.nozzle, filament: job.filament, nozzle_temp: job.nozzle_temp, bed_temp: job.bed_temp, fan: job.fan, retract: job.retract, layer: job.layer, walls: job.walls, top: job.top, bottom: job.bottom, infill: job.infill, speed: job.speed, supports: job.supports, skirt: job.skirt, material: job.material, start: startLines(job).join('\n'), end: endLines(job).join('\n'), ...(job.supports && job.supportStyle === 'tree' ? { support_tree: true } : {}) };
 }
 
 export async function availability(id, host) {
@@ -104,11 +104,18 @@ export async function availability(id, host) {
 /** Runs a Studio engine to its end. → { bytes } | { detail } */
 export async function studioRun(id, host, tris, job, extra = {}, { onProgress, signal } = {}) {
   const engines = host.studio;
-  const run = await engines.start(id, stlBinary(tris), { ...studioSettings(job), ...extra });
+  const settings = { ...studioSettings(job), ...extra };
+  let run, plainSupports = false;
+  try { run = await engines.start(id, stlBinary(tris), settings); } catch (e) {
+    // a Studio from before tree supports (MW.759) refuses the setting it does not know: slice with its ordinary supports and say so
+    if (!settings.support_tree || !/support_tree/.test(String(e?.message || e?.detail || e))) throw e;
+    delete settings.support_tree; plainSupports = true;
+    run = await engines.start(id, stlBinary(tris), settings);
+  }
   for (;;) {
     if (signal?.aborted) { await engines.cancel(run).catch(() => {}); throw new DOMException('aborted', 'AbortError'); }
     const s = await engines.status(run);
-    if (s.state === 'done') return { bytes: await engines.result(run) };
+    if (s.state === 'done') return { bytes: await engines.result(run), plainSupports };
     if (s.state === 'failed' || s.state === 'cancelled') return { detail: [s.error, (s.log || []).slice(-2).join(' ')].filter(Boolean).join(': ').slice(0, 240) };
     onProgress?.({ stage: 'external', layer: Math.round((s.progress || 0) * 100), layers: 100 });
     await new Promise((r) => setTimeout(r, 400));
@@ -118,7 +125,7 @@ export async function studioRun(id, host, tris, job, extra = {}, { onProgress, s
 async function sliceInStudio(id, host, tris, job, opts) {
   const r = await studioRun(id, host, tris, job, {}, opts);
   if (!r.bytes) return { ok: false, error: 'failed', detail: r.detail, lines: [], stats: null, warnings: [] };
-  return finish(new TextDecoder().decode(r.bytes).split(/\r?\n/), job);
+  return finish(new TextDecoder().decode(r.bytes).split(/\r?\n/), job, r.plainSupports ? [{ kind: 'tree_studio' }] : []);
 }
 
 /** CadCraft basic on a worker. → the slice result | null when no worker could start (the caller slices in the page). Cancel ends the worker. */

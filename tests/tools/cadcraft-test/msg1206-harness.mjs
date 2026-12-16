@@ -25,7 +25,7 @@ export async function start(tag, lane) {
     const page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
     page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-    await page.goto(BASE + url, { waitUntil: 'networkidle' });
+    await page.goto(BASE + url, { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.cadcraft && !!window.cadcraft.commands);
     await page.waitForTimeout(600);
     await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));

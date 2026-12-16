@@ -29,6 +29,8 @@ CivilCraft runs today as an early browser build that is still being made. Deskto
 
 To use CivilCraft with no connection later, click {{ui:Save for offline}} in the app bar and wait for {{ui:Offline ready}}. It includes this help, the sample site, and the 3D and GIS libraries. See [Offline](common:offline). Press {{key:F1}} or click {{ui:Help}} at any time to open this help beside the app.
 
+**Recent files on the start screen** appear as tiles with a small picture of each file as it looked at its last save; the two buttons beside {{ui:Recent files}} switch to a plain list and back. The pictures stay on this computer, are never sent anywhere, and go when you take a file off the list. {{ui:Add a description}} under a tile or row takes one line of your own words (up to 200 characters); it is kept with that file's entry on this computer only, not written into the file. In Chrome and Edge the list holds the files you open with {{ui:Open}} (and those your computer's file manager hands to the installed app); Firefox and Safari list only the latter. CadCraft Studio lists every file you open there. Press Enter to keep a description, or Escape to leave it as it was. The start screen shows the five newest files and remembers for each app whether you chose tiles or the list. A file not saved since the pictures arrived shows a plain icon until its next save.
+
 ## Your first ten minutes: the sample site
 
 The sample site is a small survey in US feet: 276 points on state plane coordinates, a ridge, a swale with a flowline and two tops of bank. It comes with the app, so you can follow along without a file of your own.

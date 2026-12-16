@@ -25,6 +25,7 @@ export async function runThreadSizeTests({ ok, section, M = null }) {
   const TS = await import(DEV + 'thread-sizes.js');
   if (!M) { const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js')); M = await Module(); M.setup(); }
   const near = (a, b, t) => Math.abs(a - b) <= t;
+  ok(TS.SIZE_FORMS.every((f) => !TH.TAPER_FORMS.includes(f)), 'no sizes of your own for the taper pipe families (0.15 MW.761)');
   const boss = (thread, dia) => {
     const part = P.newPart('Boss'); const b = F.blockSketch(40, 40);
     const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: b.sk });
@@ -129,6 +130,25 @@ export async function runThreadSizeTests({ ok, section, M = null }) {
     ok(msg.length > 0, 'without the carried size the thread size is unknown (refused): ' + msg);
   }
   TS.resetSizes();
+
+  section('thread sizes: photographic filter family (0.15 MW.665)');
+  {
+    const t = TH.THREAD_TABLES.photo;
+    ok(TH.THREAD_FORMS.includes('photo') && Object.values(t).every(([d, p]) => p === (d >= 86 ? 1 : d <= 35.5 || d === 39 || d === 40.5 ? 0.5 : 0.75)), 'the pitch of every filter size');
+    ok(TH.sizeFor('photo', 52, true) === 'M52×0.75' && TH.sizeFor('photo', 49, false) === 'M49×0.75' && TH.sizeFor('photo', 200, true) === null, 'Fit to the face: Ø52 shaft, Ø49 bore, none at Ø200');
+    ok(Object.entries(t).every(([k, [d, p]]) => TH.sizeFor('photo', d, true) === k && TH.sizeFor('photo', d - 1.082532 * p, false) === k), 'every size is found from its shaft and from a bore at its minor diameter');
+    const g = TH.threadDims('photo', 'M52×0.75'), m = TH.tableDims('iso', 52, 0.75);
+    ok(['d', 'p', 'd1', 'd2', 'depth'].every((k) => g[k] === m[k]), 'the ISO metric profile');
+    ok(TH.threadCallout('photo', 'M52×0.75', { external: true, length: 5 }) === 'M52×0.75, thread 5 long', 'callout: ' + TH.threadCallout('photo', 'M52×0.75', { external: true, length: 5 }));
+    const b = boss({ form: 'photo', size: 'auto', modelled: true, clearance: 0.05 }, 30);
+    const res = K.regenerate(b.part, M), r = res.results.get(b.th.id), rec = res.threads.get(b.th.id);
+    ok(r.status === 'ok' && rec.callout.startsWith('M30×0.5') && b.r0.stats.volume - res.stats.volume > 1, 'a modeled M30×0.5 is cut ' + (r.message || ''));
+    const text = P.toJSON(b.part), back = P.readPart(text);
+    ok(P.fileVersion(b.part) >= 68 && back.features.at(-1).form === 'photo' && back.features.at(-1).size === 'auto', 'saved as version ' + P.fileVersion(b.part) + ' and read back');
+    // a size of your own with a filter's name, made before this family, still works
+    ok(TS.saveSize({ name: 'M52×0.75', form: 'iso', d: 52, pitch: 0.75 }).ok, 'a size of your own may carry the same name');
+    TS.resetSizes();
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

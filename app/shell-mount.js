@@ -14,6 +14,7 @@
 import * as UNITS from './unit-table.js';
 import { assistantPrefs, ASSIST_KEY } from './host.js';
 import { t } from './i18n.js';
+import { watchChanges } from './shell-mount-core.js';   // 0.14 MW.589
 
 /** The selection kinds a reason can be written about (the names the plan and the 3D view already use). */
 export const REASON_KINDS = ['alignment', 'pad', 'feature', 'pipe', 'structure', 'mass', 'ls-hard', 'ls-grade'];
@@ -41,7 +42,7 @@ export function elementOf(project, sel) {
   return { kind: sel.kind, id: String(sel.id), label: String(row?.name || sel.id).slice(0, 80) };
 }
 
-export function mountShell({ project, host, selection, select, undoDepth, undoTo, say }) {
+export function mountShell({ project, host, selection, picked, select, undoDepth, undoTo, say }) {
   { const h = { document: () => ({ name: project().state.name }), dirty: () => !!project().dirty }, f = () => window.ccDocTitleFollow && window.ccDocTitleFollow(h); if (window.ccDocTitleFollow) f(); else window.addEventListener('load', f); }   // 2026-11-09: tab title = project name (one pattern, app-shell.js)
   const subs = [];
   let packText = '';   // the skill pack for CivilCraft (AC.5), read once; the Ask box sends it with each question
@@ -61,6 +62,9 @@ export function mountShell({ project, host, selection, select, undoDepth, undoTo
     if (ss) { counts.triangles = ss.triangles; const b = ss.bounds; if (b && [b.minX, b.minY, b.maxX, b.maxY, ss.minZ, ss.maxZ].every(Number.isFinite)) extents = { min: [b.minX, b.minY, ss.minZ], max: [b.maxX, b.maxY, ss.maxZ] }; }
     return { units: st.units || '', path: st.name || '', extents, counts };
   };
+
+  // 0.14 MW.589: selection and drag notices to a connected program (a click or key press is when the selection can have changed here)
+  watchChanges({ control: host.control, rev: () => project().version, selectedIds: () => { const l = picked ? picked() : []; return l.length ? l : selection() ? [selection().id] : []; } });
 
   const wireAssistants = (m) => {
     m.attach({ control: host.control, rev: undoDepth, document: () => ({ name: project().state.name }), step: host.control.step, undoTo,

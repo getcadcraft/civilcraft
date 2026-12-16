@@ -58,6 +58,15 @@ export function readConnect(file) {
   } catch { return null; }
 }
 
+/** Why readConnect found nothing, in words a person can act on (shown by studio_status; the token is never printed). */
+export function connectProblem(file) {
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { return 'the file ' + file + ' is not there' + (e && e.code && e.code !== 'ENOENT' ? ' (' + e.code + ')' : '') + ': Studio writes it when it starts, so this program may be looking in a different user folder than Studio'; }
+  let j; try { j = JSON.parse(raw); } catch { return 'the file ' + file + ' is not readable (not JSON)'; }
+  if (!j || typeof j.url !== 'string' || typeof j.token !== 'string') return 'the file ' + file + ' has no address or token';
+  return 'the address in ' + file + ' is not Studio\'s local one (http://127.0.0.1:<port>/mcp)';
+}
+
 const ascii = (v) => (/^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(v) && !/^=\?base64\?.*\?=$/.test(v) ? v : '=?base64?' + Buffer.from(v, 'utf8').toString('base64') + '?=');
 
 /** Methods that change nothing in Studio: safe to send again when Studio could not answer. */
@@ -71,7 +80,7 @@ export function studioBusy(a) {
 }
 
 export function runBridge({ input, output, log = () => {}, read = () => readConnect(connectFile()), doFetch = globalThis.fetch, pollMs = 3000, version = BRIDGE_VERSION, retryMs = [500, 1500, 3000], watchMs = 5000 } = {}) {
-  let sessionId = null, initParams = null, wasUp = null, closed = false;
+  let sessionId = null, initParams = null, wasUp = null, closed = false, why = '';   // why: what the last check found, for studio_status
   const flights = new Map();   // AC.24: request id → { ac, cancelled } while the bridge waits for Studio's answer
   const write = (msg) => { if (msg && !closed) output.write(JSON.stringify(msg) + '\n'); };
   const err = (id, code, message, data) => (id === undefined ? null : { jsonrpc: '2.0', id, error: { code, message, ...(data !== undefined ? { data } : {}) } });
@@ -88,8 +97,8 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
       case 'ping': return reply(m, {});
       case 'tools/list': return reply(m, { tools: [downTool], ...(isModern(m) ? { ttlMs: 2000, cacheScope: 'private' } : {}) });
       case 'tools/call': {
-        const text = DOWN;
-        return reply(m, { content: [{ type: 'text', text }], ...(m.params && m.params.name === 'studio_status' ? { structuredContent: { running: false } } : { structuredContent: { isError: true, error: { code: 'not_open', message: DOWN, next: ['Open CadCraft Studio, then call tools/list again.'], retry: 'after_change' } }, isError: true }) });
+        const text = m.params && m.params.name === 'studio_status' && why ? DOWN + ' Check: ' + why + '.' : DOWN;
+        return reply(m, { content: [{ type: 'text', text }], ...(m.params && m.params.name === 'studio_status' ? { structuredContent: { running: false, ...(why ? { reason: why } : {}) } } : { structuredContent: { isError: true, error: { code: 'not_open', message: DOWN, next: ['Open CadCraft Studio, then call tools/list again.'], retry: 'after_change' } }, isError: true }) });
       }
       default: return m.id === undefined ? null : err(m.id, -32601, 'Method not found: ' + m.method);
     }
@@ -164,7 +173,7 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
     if (!m || typeof m !== 'object' || Array.isArray(m)) return err(null, -32600, 'Invalid request');
     if (m.method === 'initialize') { watchWanted = true; if (!isModern(m) && m.params) { initParams = m.params; sessionId = null; } }   // a legacy client that was told listChanged: true; what it said is kept even while Studio is away
     const c = read();
-    if (!c) { if (wasUp !== false) { wasUp = false; poll(); } return offline(m); }
+    if (!c) { try { why = connectProblem(connectFile()); } catch { why = 'its address file could not be read'; } if (wasUp !== false) { wasUp = false; poll(); } return offline(m); }
     const gone = () => !!(flight && flight.cancelled);
     try {
       let a = await post(c, m, false, flight ? flight.ac.signal : undefined);
@@ -187,6 +196,7 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
     } catch (e) {
       if (gone()) return null;   // the AI app cancelled: Studio is not down
       log('hub unreachable: ' + (e && e.message));
+      why = 'Studio\'s address file was found (' + c.url.replace(/^http:\/\//, '') + ') but nothing answered there: ' + String((e && (e.cause && e.cause.code || e.message)) || 'no answer') + '. Studio may still be starting, or a firewall blocks local connections';
       if (wasUp !== false) { wasUp = false; poll(); }
       return offline(m);
     }

@@ -285,7 +285,7 @@ export function createSurveyTools(ctx) {
     const kind = el('select', { className: 'cv-select', 'data-sy-kind': '', id: 'cv-sy-kind', 'aria-label': t('sy.bf.kind') }, el('option', { value: 'line' }, t('sy.bf.kind.line')), el('option', { value: 'curve' }, t('sy.bf.kind.curve')));
     const labelIn = el('input', { type: 'checkbox', id: 'cv-sy-lab', 'data-sy-label': '', checked: true });
     const table = el('tbody', {}), count = el('p', { className: 'cv-note', 'data-sy-count': '', style: 'margin:0' }), result = el('div', { 'data-sy-result': '', 'aria-live': 'polite' });
-    const tbl = el('div', { className: 'cv-table-wrap', style: 'max-height:11rem;overflow:auto' }, el('table', { className: 'cv-table', 'data-sy-table': '' },
+    const tbl = el('div', { className: 'cv-table-wrap', style: 'min-height:min(14rem,45vh);max-height:min(22rem,55vh);overflow:auto' }, el('table', { className: 'cv-table', 'data-sy-table': '' },
       el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('sy.bf.c.use')), el('th', { scope: 'col' }, t('sy.bf.c.pt')), el('th', { scope: 'col', className: 'num' }, t('sy.bf.c.off', { u: U() })), el('th', { scope: 'col' }, ''))), table));
     inputKeys(listIn, () => bfSetList(listIn.value));
     listIn.addEventListener('change', () => bfSetList(listIn.value));

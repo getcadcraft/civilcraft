@@ -112,7 +112,8 @@ export function writeFileAtomic(real, data) {
 }
 
 /** Files in a folder (inside the roots), newest first; ≤ max. */
-export function listFiles(roots, folder, { extensions = null, recursive = false, max = 2000 } = {}) {
+export function listFiles(roots, folder, { extensions = null, recursive = false, max = 2000, name = null } = {}) {
+  const part = name ? String(name).toLowerCase() : '';
   const base = roots.folder(folder);
   const exts = extensions && extensions.length ? new Set(extensions.map((e) => '.' + String(e).replace(/^\./, '').toLowerCase())) : null;
   const out = [];
@@ -127,10 +128,26 @@ export function listFiles(roots, folder, { extensions = null, recursive = false,
       if (d.isDirectory()) { if (recursive && depth < 12) walk(p, depth + 1); continue; }
       if (!d.isFile()) continue;   // links are not followed here
       if (exts && !exts.has(path.extname(d.name).toLowerCase())) continue;
+      if (part && !d.name.toLowerCase().includes(part)) continue;
       try { const st = fs.statSync(p); out.push({ path: p, size: st.size, modified: st.mtime.toISOString() }); } catch { /* gone */ }
     }
   };
   walk(base, 0);
   out.sort((a, b) => (a.modified < b.modified ? 1 : -1));
   return { folder: base, files: out, truncated };
+}
+
+/** One page of a listFiles result: offset / limit, cut further when the paths are long (the answer stays well under 64 KB). */
+export function pageFiles(r, { offset = 0, limit = 100 } = {}) {
+  const total = r.files.length, files = [];
+  let size = 0;
+  for (let i = offset; i < total && files.length < limit; i++) {
+    size += JSON.stringify(r.files[i], null, 1).length + 8;
+    if (files.length && size > 48 * 1024) break;
+    files.push(r.files[i]);
+  }
+  const next = offset + files.length, out = { files, total, offset, left_out: Math.max(0, total - next), truncated: r.truncated };
+  if (out.left_out) { out.next_offset = next; out.note = out.left_out + ' more files are not in this answer: call files_list again with offset ' + next + ', or narrow it with name, extensions or folder.'; }
+  if (r.truncated) out.note = (out.note ? out.note + ' ' : '') + 'The search stopped at ' + total + ' files, so there may be more: name a folder, name or extensions.';
+  return out;
 }

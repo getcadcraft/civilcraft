@@ -32,7 +32,9 @@ import { t } from './i18n.js';
 import { listZip, unzipEntry } from './zipfile.js';
 import { mapXY, mapZ, bounds } from './gis-geom.js';
 import { addLayers } from './gis-layers.js';
-import { byCode, crsFromPrj, crsFromEntry, frame, transformer, search, METRES_PER } from './crs.js';
+import { drawingFromLayers } from './gis-drawing.js';
+import { takeNumber } from './history/ids.js';
+import { byCode, crsFromPrj, crsFromEntry, frame, transformer, search, METRES_PER, crsProblem } from './crs.js';
 
 export class GisReadError extends Error {}
 const MAX_FILE = 200 * 1024 * 1024;
@@ -154,15 +156,54 @@ export function middleLonLat(sources) {
   return null;
 }
 
-export function planImport(state, sources) {
+/** FX.1212: the UTM zone a longitude/latitude falls in → { zone, south, code, entry } (WGS 84 / UTM zone NN N or S, EPSG 326NN / 327NN), null when the catalog lacks it. */
+export function utmFor(lon, lat) {
+  if (!Number.isFinite(lon) || !Number.isFinite(lat) || lat < -80 || lat > 84) return null;
+  const zone = Math.min(60, Math.max(1, Math.floor((lon + 180) / 6) + 1)), south = lat < 0, code = (south ? 32700 : 32600) + zone;
+  let entry = null;
+  try { entry = byCode(code); } catch { entry = null; }
+  return entry ? { zone, south, code, entry } : null;
+}
+/** The longitude/latitude box of the data of every source with a known system (null when none): [minLon, minLat, maxLon, maxLat]. */
+export function lonLatBox(sources) {
+  let box = null;
+  for (const s of sources) {
+    if (s.src.kind !== 'wgs84' && s.src.kind !== 'crs') continue;
+    const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    for (const l of s.layers) for (const f of l.features) bounds(f.g, b);
+    if (!Number.isFinite(b.minX)) continue;
+    let c = [[b.minX, b.minY], [b.maxX, b.maxY]];
+    if (s.src.kind === 'crs') { try { const tr = transformer(s.src.crs, null); c = c.map(([x, y]) => tr(x, y)); } catch { continue; } }
+    if (!c.flat().every(Number.isFinite)) continue;
+    box = box ? [Math.min(box[0], c[0][0], c[1][0]), Math.min(box[1], c[0][1], c[1][1]), Math.max(box[2], c[0][0], c[1][0]), Math.max(box[3], c[0][1], c[1][1])] : [Math.min(c[0][0], c[1][0]), Math.min(c[0][1], c[1][1]), Math.max(c[0][0], c[1][0]), Math.max(c[0][1], c[1][1])];
+  }
+  return box;
+}
+
+/** empty (FX.1211/1212): the project holds nothing, so its units may change with the system (crs-units.js projectIsEmpty).
+ *  New in 'offer': `flip` ('m' | 'ft' | null, the units the project changes to when the offer is taken), `proposed` (the system is the UTM zone the data
+ *  falls in, not one the file named), `spans` ([zoneWest, zoneEast] when the data crosses a zone line). */
+export function planImport(state, sources, { empty = false } = {}) {
   const unknown = sources.some((s) => s.src.kind === 'none');
   const near = middleLonLat(sources);
   if (state.crs) return { case: 'project', project: state.crs, offer: null, near, unknown, needPick: false };
+  const have = state.units === 'm' ? 'm' : 'ft';
   const fam = state.units === 'm' ? ['m'] : ['ft', 'ftUS'];
   const known = sources.filter((s) => s.src.kind === 'crs' || s.src.kind === 'wgs84');
   if (!known.length) return { case: 'none', project: null, offer: null, near: null, unknown, needPick: false };
   const proj = known.find((s) => s.src.kind === 'crs' && !s.src.geographic && fam.includes(s.src.crs.unit));
-  if (proj) return { case: 'offer', project: null, offer: proj.src.crs, near, unknown, needPick: false };
+  if (proj) return { case: 'offer', project: null, offer: proj.src.crs, flip: null, near, unknown, needPick: false };
+  if (empty) {   // nothing to convert: a projected file in the other unit family is offered with the units, and so is a latitude/longitude file's UTM zone
+    const other = known.find((s) => s.src.kind === 'crs' && !s.src.geographic && !crsProblem(s.src.crs, s.src.crs.unit === 'm' ? 'm' : 'ft'));
+    if (other) return { case: 'offer', project: null, offer: other.src.crs, flip: other.src.crs.unit === 'm' ? 'm' : 'ft', near, unknown, needPick: false };
+  }
+  if (known.some((s) => s.src.kind === 'wgs84' || s.src.geographic) && near && (have === 'm' || empty)) {
+    const box = lonLatBox(sources), u = utmFor(near[0], near[1]);
+    if (u) {
+      const zw = box ? utmFor(box[0], box[1])?.zone : null, ze = box ? utmFor(box[2], box[3])?.zone : null;
+      return { case: 'offer', project: null, offer: crsFromEntry(u.entry), flip: have === 'm' ? null : 'm', proposed: true, spans: zw && ze && zw !== ze ? [zw, ze] : null, near, unknown, needPick: false };
+    }
+  }
   const k = known[0].src;
   const why = k.kind === 'wgs84' || k.geographic
     ? t('gread.why.latlon')
@@ -233,11 +274,19 @@ export function crsFromLandXml(cs) {
  *  crs: the project's system to place them with (state.crs, an offered or a picked one); setCrs: make it the project's
  *  system in the same step; overrides: Map(source index → src) ({ kind: 'same' } = "same as the project", or a picked
  *  system); pick: Set of "source:layer" indexes to import (default all). → { ids, notes, count } */
-export function importInto(project, sources, { crs = project.state.crs, setCrs = false, overrides = new Map(), pick = null } = {}) {
+export function importInto(project, sources, { crs = project.state.crs, setCrs = false, overrides = new Map(), pick = null, units = null, drawing = false } = {}) {
   const chosen = sources.map((s, si) => ({ ...s, layers: s.layers.filter((l, li) => !pick || pick.has(si + ':' + li)) }));
   const { layers, notes } = buildLayers(chosen, { project: crs, units: project.state.units, overrides });
   const keep = layers.filter((l) => l.features.some((f) => f.g));
   const files = [...new Set(keep.map((l) => l.source.file))];
-  const ids = keep.length ? addLayers(project, keep, { label: files.length === 1 ? t('gread.undo', { file: files[0] }) : t('gread.undo.many', { n: files.length }), crs: setCrs ? crs : undefined }) : [];
-  return { ids, notes, count: keep.reduce((s, l) => s + l.features.length, 0) };
+  let drawn = null;
+  const withPoints = drawing && keep.length ? (s, ids, map, ed) => {   // FX.1212: the same geometry as the drawing's own points and polylines, in the SAME undo step
+    drawn = drawingFromLayers(keep, { units: s.units, existing: project.points, nextId: () => 'f' + takeNumber(s) });
+    if (drawn.points.length) ed.add(drawn.points);
+    if (drawn.lines.length) { (s.features ||= []).push(...drawn.lines); if (s.display?.construction === false) s.display.construction = true; }
+  } : undefined;
+  const ids = keep.length ? addLayers(project, keep, { label: files.length === 1 ? t('gread.undo', { file: files[0] }) : t('gread.undo.many', { n: files.length }), crs: setCrs ? crs : undefined, withPoints,
+    also: units ? (s) => { s.units = units; } : undefined }) : [];
+  if (drawn) { notes.push(...drawn.notes); }
+  return { ids, notes, count: keep.reduce((s, l) => s + l.features.length, 0), drawn: drawn ? { points: drawn.points.length, lines: drawn.lines.length } : null };
 }

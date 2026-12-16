@@ -82,7 +82,7 @@ try {
   await page.waitForTimeout(200);
   let S = await sched('walls');
   ok(await page.locator('[data-sched-layout]').count() === 1 && await page.locator('[data-sched-top]').count() === 1 && await page.locator('[data-sched-xlsx]').count() === 1 && await page.locator('[data-sched-sheets]').count() === 1, 'the layout controls and the export buttons are under the Schedules list');
-  ok(S.rows.length === 1 && S.head.length === 7 && S.foot[0] === 'Total' && S.std === '' && S.title === '', 'no standard, nothing chosen: Walls by type looks as it did', S);
+  ok(S.rows.length === 1 && S.head.length === 8 && S.foot[0] === 'Total' && S.std === '' && S.title === '', 'no standard, nothing chosen: Walls by type looks as it did', S);
   await page.click('[data-msched] tbody tr td[data-fig="0:3"]'); await page.waitForTimeout(200);
   ok((await selKeys()).sort().join() === M.walls.map((w) => w.id).sort().join(), 'a click on the length figure selects the four walls');
   await page.click('[data-msched] tbody tr td[data-fig="0:5"]'); await page.waitForTimeout(200);
@@ -97,7 +97,7 @@ try {
   await page.selectOption('[data-sched-group]', 'level'); await page.waitForTimeout(300);
   await page.selectOption('[data-sched-totals]', 'groups'); await page.waitForTimeout(300);
   S = await read();
-  ok(S.rows.length === 3 && /^Level: /.test(S.rows[0][0]) && S.rows[2][0] === 'Subtotal (1)' && S.foot[0] === 'Total (1)' && S.head.length === 5 && !S.head.includes('Level'), 'grouped by level with subtotals: a group heading, the door, a subtotal, a total; the Level column moved into the heading', S);
+  ok(S.rows.length === 3 && /^Level: /.test(S.rows[0][0]) && S.rows[2][0] === 'Subtotal (1)' && S.foot[0] === 'Total (1)' && S.head.length === 6 && !S.head.includes('Level'), 'grouped by level with subtotals: a group heading, the door, a subtotal, a total; the Level column moved into the heading', S);
   await page.fill('[data-sched-prop]', 'FireRating'); await page.click('[data-sched-prop-add]'); await page.waitForTimeout(300);
   S = await read();
   ok(S.head[S.head.length - 1] === 'FireRating' && /No element in this schedule has a value yet for: FireRating/.test(await page.locator('[data-sched-empty]').textContent()), 'a column read from a property is added; it says no door has a value yet');
@@ -126,14 +126,14 @@ try {
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   await page.click('[data-sched-sheets]'); await page.waitForTimeout(300);
   const clip = await page.evaluate(async () => { try { return await navigator.clipboard.readText(); } catch (e) { return window.bimcraftSchedules.state().tsv; } });
-  ok(clip.split('\n')[0].split('\t').join('|') === 'Mark|Type|Width (mm)|Height (mm)|In wall|FireRating' && clip.split('\n').length === 6, 'Copy for Google Sheets: tab-separated text on the clipboard (headings + 4 lines)', clip.split('\n')[0]);
+  ok(clip.split('\n')[0].split('\t').join('|') === 'Mark|Type|Width (mm)|Height (mm)|In wall|Material|FireRating' && clip.split('\n').length === 6, 'Copy for Google Sheets: tab-separated text on the clipboard (headings + 4 lines)', clip.split('\n')[0]);
   const note = await page.locator('[data-sched-sheets-note]').textContent();
   ok(/sends nothing there/.test(note) && /does not sign in to Google/.test(note) && await page.locator('[data-sched-sheets-new]').getAttribute('href') === 'https://sheets.new', 'the panel says exactly what the Google Sheets route is: paste; sheets.new is Google\'s own page; nothing is sent');
   dl = page.waitForEvent('download', { timeout: 20000 });
   await page.click('[data-msched-csv]');
   file = await dl; const p2 = p1.replace('a.xlsx', 'b.csv'); await file.saveAs(p2);
   const csv = fs.readFileSync(p2, 'utf8').replace(/^﻿/, '').split(/\r?\n/);
-  ok(csv[0] === 'Mark,Type,Width (mm),Height (mm),In wall,FireRating' && /^Level: /.test(csv[1]) && /^Subtotal \(1\)/.test(csv[3]) && /^Total \(1\)/.test(csv[4]), 'Download CSV follows the layout shown', csv.slice(0, 5));
+  ok(csv[0] === 'Mark,Type,Width (mm),Height (mm),In wall,Material,FireRating' && /^Level: /.test(csv[1]) && /^Subtotal \(1\)/.test(csv[3]) && /^Total \(1\)/.test(csv[4]), 'Download CSV follows the layout shown', csv.slice(0, 5));
 
   console.log('== BK.29 room finishes: the dialog, then the schedules');
   await page.click('[data-sched-finishes]');

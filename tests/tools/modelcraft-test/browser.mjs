@@ -773,6 +773,13 @@ try {
     await pg.keyboard.press('Escape');
     await pg.click('details:has([data-act="unhide-all"]) summary'); await pg.click('[data-act="unhide-all"]');
     ok(await pg.evaluate(() => [...window.modelcraft.model.root.insts.values()].every((i) => !i.hidden)), 'M17: Unhide all shows it again');
+    // 0.15 MW.720: Invert hidden — swap, swap back, inside a group
+    const eyes = () => pg.evaluate(() => [...window.modelcraft.model.root.insts.values()].map((i) => (i.hidden ? 1 : 0)).join(''));
+    await pg.evaluate(() => { const m = window.modelcraft.model; const id = [...m.root.insts.keys()][0]; m.change('h', (mm) => { mm.root.insts.get(id).hidden = true; }); window.modelcraft.host.changed(); });
+    await more('invert-hidden'); const one = await eyes();
+    await more('invert-hidden'); const two = await eyes();
+    ok(one === '01' && two === '10', `MW.720: Edit › More › Invert hidden swaps the two groups and back (${one}, ${two})`);
+    await pg.click('details:has([data-act="unhide-all"]) summary'); await pg.click('[data-act="unhide-all"]');
     await pg.screenshot({ path: path.join(OUT, '15-m14-17.png') });
     await pg.close();
   }

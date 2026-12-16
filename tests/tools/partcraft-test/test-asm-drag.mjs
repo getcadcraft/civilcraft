@@ -190,6 +190,131 @@ export async function runAsmDragTests({ ok, section, M = null }) {
     ok(!r2.reached && Math.abs(r2.err - 60) < 0.01, `outside reach: not reached, ${r2.err.toFixed(3)} mm left (closed form 60)`);
   }
 
+  section('drag: the stop at contact (contact sets) and the assistant tool');
+  {
+    const CS = await import(DEV + 'asm-contactset.js'), T = await import(DEV + 'asm-drag-tools.js');
+    const a = arm([40, 30], 10);
+    const O = tipOf(a.asm, a.builds, a.links[0], [0, 0, 5]), z = tipOf(a.asm, a.builds, a.tip, a.tipLocal)[2];
+    const block = bar('Block', [0]);
+    const ib = A.insertPart(a.asm, block.part, { place: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, O[0] + 5, O[1] + 55, z - 5, 1] });
+    a.builds = buildAll(a.asm);
+    ok(D.contactStopper(a.asm, a.builds, M) === null, 'no contact set: nothing stops a drag');
+    CS.newSet(a.asm, 'Arm and block', [a.tip.id, a.links[0].id, ib.id]);
+    const before = a.asm.joints.map((j) => j.angle).join();
+    const st = D.contactStopper(a.asm, a.builds, M, { budgetMs: 60000 });   // a loaded machine must not change the answer here
+    const ans = D.solveDrag(a.asm, a.builds, { inst: a.tip.id, local: a.tipLocal, target: [O[0], O[1] + 68, z], maxMs: 400 });
+    const t0 = now(), hit = st.stop(ans.values);
+    if (process.argv.includes('--verbose')) console.log(`  stop search ${(now() - t0).toFixed(0)} ms, load ${os.loadavg()[0].toFixed(1)}`);
+    ok(!!hit && [hit.a, hit.b].includes(ib.id), `the way to the target runs into the block: stopped (${hit?.a} / ${hit?.b})`);
+    ok(a.asm.joints.map((j) => j.angle).join() === before, 'the stop test leaves the joints as they were');
+    D.applyDragValues(a.asm, { values: hit.values });
+    const world = A.placeAll(a.asm, a.builds).world;
+    ok(A.interference(a.asm, a.builds, world, M, { touch: true, touchTol: CS.TOUCH_TOL }).filter((c) => [c.a, c.b].includes(ib.id)).length === 0, 'the stopped pose is clear of the block');
+    ok(a.asm.joints.map((j) => j.angle).join() !== before, 'it moved as far as the touch');
+    st.dispose();
+    // the assistant's tool: the same solve as Move point, pins kept, one commit, nearest pose reported
+    const t = arm([40, 30, 20], 10);
+    D.setPinned(t.asm, t.joints[1].id, true);
+    const Ot = tipOf(t.asm, t.builds, t.links[0], [0, 0, 5]), zt = tipOf(t.asm, t.builds, t.tip, t.tipLocal)[2];
+    const labels = [];
+    const ctx = { prefix: 'Assistant: ', asm: async () => t.asm, liveAsm: () => t.asm, builds: () => t.builds, commit: (l, fn) => { labels.push(l); fn(); } };
+    const run = (args) => T.POSE_TOOL_DEFS[0].exec(ctx, args);
+    const goal = tipOf(t.asm, t.builds, t.tip, t.tipLocal);
+    t.joints[0].angle = 40; const want = tipOf(t.asm, t.builds, t.tip, t.tipLocal); t.joints[0].angle = 10;
+    const asIs = JSON.stringify(t.asm);
+    const pv = await T.POSE_TOOL_DEFS[0].preview(ctx, { part: t.tip.id, to: want, point: t.tipLocal });
+    ok(pv.reached && JSON.stringify(t.asm) === asIs && labels.length === 0, 'its preview answers and changes nothing');
+    const r1 = await run({ part: t.tip.id, to: want, point: t.tipLocal });
+    ok(r1.reached && dist(tipOf(t.asm, t.builds, t.tip, t.tipLocal), want) < 1e-3 && labels.length === 1, `the tool moves the point there in one commit (off ${r1.offByMm})`);
+    ok(t.joints[1].angle === 18 && !r1.joints.some((j) => j.id === t.joints[1].id), 'the tool leaves a pinned joint where it is');
+    const r2 = await run({ part: t.tip.name, to: [Ot[0] + 400, Ot[1], zt], point: t.tipLocal });
+    ok(!r2.reached && r2.offByMm > 300 && /Cannot be reached.*off by [\d.]+ mm/.test(r2.message), `outside reach: ${r2.message}`);
+    const refused = async (args, re) => { try { await run(args); return false; } catch (e) { return re.test(e.message); } };
+    ok(await refused({ part: t.asm.instances[0].id, to: goal }, /grounded/), 'the grounded part is refused');
+    ok(await refused({ part: 'nobody', to: goal }, /no part/), 'an unknown part is refused');
+    ok(await refused({ part: t.tip.id, to: [1, 2] }, /three numbers/), 'a short coordinate is refused');
+    for (const j of t.joints) D.setPinned(t.asm, j.id, true);
+    ok(await refused({ part: t.tip.id, to: goal }, /pinned/), 'all joints pinned is refused');
+  }
+
+  section('MW.854: only the dragged part moves');
+  {
+    const moved = (w0, w1, inst) => Math.max(...w0.get(inst.id).map((v, k) => Math.abs(v - w1.get(inst.id)[k])));
+    const worldOf = (asm, builds) => A.placeAll(asm, builds).world;
+    /** Base, B, C: both joints turn about the one axis through the base's hole. */
+    const coax = () => {
+      const base = bar('Base', [0]), b = bar('B', [0, 40]), c = bar('C', [0, 30]), asm = A.newAssembly('Coaxial');
+      const ig = A.insertPart(asm, base.part), ib = A.insertPart(asm, b.part), ic = A.insertPart(asm, c.part);
+      const j1 = A.addJoint(asm, 'revolute', top(base, ig.id, 0), bottom(b, ib.id, 0), { angle: 10 }), j2 = A.addJoint(asm, 'revolute', top(b, ib.id, 0), bottom(c, ic.id, 0), { angle: 35 });
+      return { asm, builds: buildAll(asm), ig, ib, ic, j1, j2, local: [40, 0, 5] };
+    };
+    const a = coax();
+    const w0 = worldOf(a.asm, a.builds), p0 = V.applyMat(w0.get(a.ib.id), a.local);
+    const ang = Math.atan2(p0[1], p0[0]) + 0.9, goal = [40 * Math.cos(ang), 40 * Math.sin(ang), p0[2]];
+    const follow = D.solveDrag(a.asm, a.builds, { inst: a.ib.id, local: a.local, target: goal, maxMs: 400 });
+    D.applyDragValues(a.asm, follow);
+    ok(follow.reached && moved(w0, worldOf(a.asm, a.builds), a.ic) > 0.1, 'joined parts follow: the part behind goes along (as before)');
+    a.j1.angle = 10; a.j2.angle = 35;
+    const only = D.solveDragOnly(a.asm, a.builds, { inst: a.ib.id, local: a.local, target: goal, maxMs: 1000 });
+    D.applyDragValues(a.asm, only);
+    let w = worldOf(a.asm, a.builds);
+    ok(only.reached && only.free === 1, `only this part: the point arrives (off ${only.err.toExponential(1)} mm), one way to move`);
+    ok(moved(w0, w, a.ic) < 1e-6 && moved(w0, w, a.ib) > 0.1, `the other part stays (moved ${moved(w0, w, a.ic).toExponential(1)})`);
+    ok(!A.placeAll(a.asm, a.builds).problems.some((x) => x.joint) && Math.abs(Math.abs(a.j1.angle - 10) - Math.abs(a.j2.angle - 35)) < 1e-6, 'the two joints take up the turn and stay met');
+    // a pinned joint to a part held still holds the dragged part
+    D.setPinned(a.asm, a.j2.id, true);
+    const held = D.solveDragOnly(a.asm, a.builds, { inst: a.ib.id, local: a.local, target: p0, maxMs: 400 });
+    ok(held.free === 0 && !held.values.size, 'a pinned joint to a part held still: nothing moves');
+    D.setPinned(a.asm, a.j2.id, false);
+    // a limit on the joint behind
+    a.j1.angle = 10; a.j2.angle = 35; a.j2.limits = { min: 25, max: 45 };
+    const lim = D.solveDragOnly(a.asm, a.builds, { inst: a.ib.id, local: a.local, target: goal, maxMs: 1000 });
+    D.applyDragValues(a.asm, lim);
+    w = worldOf(a.asm, a.builds);
+    ok(lim.atLimit.some((x) => x.joint === a.j2.id) && Math.abs(Math.abs(a.j1.angle - 10) - 10) < 1e-6 && moved(w0, w, a.ic) < 1e-6, `stops at the other joint's limit (turned ${(a.j1.angle - 10).toFixed(4)}°), the other part still`);
+    delete a.j2.limits;
+
+    // joints on parallel axes apart from each other: the middle part cannot move
+    const m = arm([40, 30], 10);
+    const before = m.asm.joints.map((j) => j.angle).join();
+    const stuck = D.solveDragOnly(m.asm, m.builds, { inst: m.links[0].id, local: [20, 0, 5], target: [30, 30, 5], maxMs: 400 });
+    D.applyDragValues(m.asm, stuck);
+    ok(!stuck.error && stuck.free === 0 && m.asm.joints.map((j) => j.angle).join() === before, 'two hinges on different axes: the part stays put');
+    // the last part of a chain has one joint: it moves as before
+    const end = D.solveDragOnly(m.asm, m.builds, { inst: m.links[1].id, local: [30, 0, 5], target: V.add(tipOf(m.asm, m.builds, m.links[1], [30, 0, 5]), [-10, 10, 0]), maxMs: 400 });
+    ok(end.free === 1 && end.values.size === 1 && end.values.has(m.joints[1].id), 'the end of a chain: only its own joint moves');
+
+    // lying flat on the base (planar) and hinged to C: it can only turn about C's hinge
+    const base = bar('Base', [0]), b = bar('B', [0, 30]), c = bar('C', [0, 30]), asm = A.newAssembly('Swing');
+    const ig = A.insertPart(asm, base.part), ib = A.insertPart(asm, b.part), ic = A.insertPart(asm, c.part);
+    A.addJoint(asm, 'planar', { inst: ig.id, plane: { kind: 'face', feature: base.e, face: 'end' } }, { inst: ib.id, plane: { kind: 'face', feature: b.e, face: 'start' } });
+    A.addJoint(asm, 'revolute', top(b, ib.id, 1), bottom(c, ic.id, 0), { angle: 20 });
+    const builds = buildAll(asm), s0 = worldOf(asm, builds);
+    const hinge = V.applyMat(s0.get(ib.id), [30, 0, 5]), from = V.applyMat(s0.get(ib.id), [0, 0, 5]);
+    const a0 = Math.atan2(from[1] - hinge[1], from[0] - hinge[0]) + 0.7, to = [hinge[0] + 30 * Math.cos(a0), hinge[1] + 30 * Math.sin(a0), from[2]];
+    const sw = D.solveDragOnly(asm, builds, { inst: ib.id, local: [0, 0, 5], target: to, maxMs: 1000 });
+    D.applyDragValues(asm, sw);
+    const s1 = worldOf(asm, builds);
+    ok(sw.free === 1 && sw.reached && moved(s0, s1, ic) < 1e-6, `two joints together leave one turn: it follows the arc (off ${sw.err.toExponential(1)} mm), the hinged part still (${moved(s0, s1, ic).toExponential(1)})`);
+    ok(dist(V.applyMat(s1.get(ib.id), [30, 0, 5]), hinge) < 1e-6, 'and the hinge stays met');
+
+    // a rigid group is the one part; a part grouped to the base does not move
+    const g = coax();
+    const extra = bar('Tag', [0]), it = A.insertPart(g.asm, extra.part, { place: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 40, 1] });
+    g.builds = buildAll(g.asm);
+    const G = await import(DEV + 'asm-groups.js');
+    const gw = worldOf(g.asm, g.builds);
+    G.makeGroup(g.asm, [g.ib.id, it.id], gw);
+    ok(D.rigidBody(g.asm, g.ib.id).has(it.id), 'a rigid group counts as the one part');
+    const q = V.applyMat(gw.get(g.ib.id), g.local), qa = Math.atan2(q[1], q[0]) + 0.5;
+    const gr = D.solveDragOnly(g.asm, g.builds, { inst: g.ib.id, local: g.local, target: [40 * Math.cos(qa), 40 * Math.sin(qa), q[2]], maxMs: 1000 });
+    D.applyDragValues(g.asm, gr);
+    const gw2 = worldOf(g.asm, g.builds);
+    ok(gr.reached && moved(gw, gw2, it) > 0.1 && moved(gw, gw2, g.ic) < 1e-6, 'the group turns together, the other part stays');
+    G.makeGroup(g.asm, [g.ig.id, g.ic.id], gw2);
+    ok(D.solveDragOnly(g.asm, g.builds, { inst: g.ic.id, local: [0, 0, 0], target: [1, 2, 3] }).error === 'held', 'a part grouped with the grounded one does not move');
+  }
+
   section('drag solve: time on a twelve-joint chain');
   {
     const a = arm(new Array(12).fill(12), 3);

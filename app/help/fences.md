@@ -18,7 +18,18 @@ Make a fence along a feature line, an alignment, a parcel or a pad, with its pos
 
 Posts go at the ends, at each corner (a vertex that turns by 20 degrees or more), at both edges of every gate and at equal bays in between, none longer than the spacing. **Raked** panels follow the ground between their posts. **Stepped** panels stay level and step at the posts; the gap under a panel is widest at its downhill post, and the window warns when that gap is over the limit, or when the ground rises through a panel. Gates of 6 feet (1.8 m) and wider get two leaves; the plan shows the leaves open with their swing.
 
-**Smooth curve through the points.** Tick this before **Fence along selection** and a fence along a line of three points or more bends smoothly through them, as along a curved drive or garden edge. Posts stand at equal spacing measured along the curve; a panel fence has straight panels between posts (the spacing is made shorter on a tight curve), a rail fence has rails bent to the curve. A gate stands on a straight part only, so **With a gate** is refused on a smooth curve. Drag-to-reshape grips are in BimCraft; here the fence follows the line you chose, so change the line.
+**Smooth curve through the points.** Tick this before **Fence along selection** and a fence along a line of three points or more bends smoothly through them, as along a curved drive or garden edge. Posts stand at equal spacing measured along the curve; a panel fence has straight panels between posts (the spacing is made shorter on a tight curve), a rail fence has rails bent to the curve. A gate stands on a straight part only, so **With a gate** is refused on a smooth curve. A fence along an alignment follows its curves as the alignment is drawn. 
+
+## Reshape a placed fence
+
+In the Fences window, choose {{ui:Edit points}} on the fence. The window closes and the fence's points show on the plan:
+
+- Drag a square to move a point.
+- Drag a round handle to add a point there.
+- Click a point and press **Delete** to remove it, or right-click it and choose **Delete point**.
+- Press **Esc** when you are done.
+
+Each drag or deletion is one undo step, and the posts and panels are laid out again. A gate keeps its distance from the start of its straight part; a change that leaves it no room is refused with the reason. A fence made along an alignment has many points close together, so it is easier to change the alignment and make the fence again.
 
 ## Schedule and outputs
 
@@ -30,4 +41,4 @@ Each fence shows its length, posts by kind, panels, gates and steps, with a **CS
 
 ## What is not done
 
-The starting sizes are usual choices, not a code. Types from the Library are carried as a name only. Gates must lie in one straight run. BimCraft does not have this tool yet.
+The starting sizes are usual choices, not a code. Types from the Library are carried as a name only. Gates must lie in one straight run. BimCraft has its own fences, drawn with the Railing tool.

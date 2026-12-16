@@ -176,4 +176,25 @@ test('grids are kept with the assembly; a grid whose part is gone is left out; n
   assert.equal(A.readAssembly(A.toJSON(asm)).grids, undefined);
 });
 
+test('moving a placed part: the heading is kept when it is laid on a face', () => {
+  const base = PL.baseOf(nut, nutPart);
+  for (const turn of [0, 30, 135, 300]) {
+    for (const n of [[0, 1, 0], [1, 0, 0], V.norm([1, 2, 3])]) {
+      const m = PL.poseOn({ p: [4, 5, 6], n }, base, turn);
+      const got = PL.headingTurn(m, base, n);
+      assert.ok(Math.abs(((got - turn + 540) % 360) - 180) < 1e-5, 'turn ' + turn + ' read as ' + got);
+    }
+  }
+});
+
+test('moving a placed part: what is joined to it, straight or through other parts', () => {
+  const asm = A.newAssembly('J');
+  const ids = [0, 1, 2, 3].map(() => A.insertPart(asm, nutPart).id);
+  const end = (inst) => ({ inst, plane: { kind: 'fixed', o: [0, 0, 0], n: [0, 1, 0] } });
+  A.addJoint(asm, 'rigid', end(ids[0]), end(ids[1]));
+  A.addJoint(asm, 'planar', end(ids[2]), end(ids[1]));
+  assert.deepEqual([...PL.joinedTo(asm, ids[2])].sort(), [ids[0], ids[1], ids[2]].sort());
+  assert.deepEqual([...PL.joinedTo(asm, ids[3])], [ids[3]]);
+});
+
 console.log(n + ' passed');

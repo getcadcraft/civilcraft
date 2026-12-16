@@ -132,5 +132,53 @@ near(B.brushWeight(1999, 4000, 0), 1, 1e-12, 'hard edge');
   const one = B.brushStroke(P, F, { mode: 'raise', at: [{ x: 10000, y: 10000 }], r, amount: 500, falloff: 1 }).find((q) => P[q.i].x === 10000 && P[q.i].y === 10000);
   near(one.z, 500, 1e-9, 'one click still raises its middle by the amount');
 }
+
+// ---- MW.626: the live stroke (res-terrain-live.js)
+{
+  const L = await import(pathToFileURL(path.join(APP, 'res-terrain-live.js')).href);
+  const r = 2000, step = r / 3;
+  const path0 = Array.from({ length: 30 }, (_, k) => ({ x: 5000 + k * 500, y: 10000 + 2000 * Math.sin(k / 4) }));
+  const dabs = B.dabsAlong(path0, step);
+  // no splitting needed (spacing larger than the grid): dab by dab on the working copy = one call with every dab
+  { const { pts, faces } = grid(20000, 500);
+    const o = { mode: 'raise', r, amount: 500 * (1 / 3), falloff: 1, spacing: 1e9, limit: 1e9 };
+    const live = L.createLive(pts, faces, o);
+    for (let i = 0; i < dabs.length; i += 4) live.dab(dabs.slice(i, i + 4));
+    const one = B.brushStroke(pts, faces, { mode: 'raise', at: dabs, r, amount: o.amount, falloff: 1 });
+    const want = new Map(one.map((q) => [q.i, q.z])), sp = live.spec();
+    ok(sp.edits.length === one.length && sp.edits.every((e) => Math.abs(e.z - want.get(e.i)) < 1e-9), 'live dabs add up to the same heights as one stroke call (' + sp.edits.length + ' points)');
+    ok(pts[0].z === 0 && live.P[0].z === 0 && !sp.added.length && sp.faces === undefined, 'the ground handed in is not touched, nothing added when nothing split');
+    const cf = live.cutFill(), ref = B.strokeCutFill(pts, pts.map((_, i) => (want.has(i) ? want.get(i) : 0)), faces, { changed: new Set(want.keys()) });
+    near(cf.fill, ref.fill, ref.fill * 1e-9, 'live fill equals the one-call fill'); ok(cf.cut === 0, 'a raise cuts nothing');
+  }
+  // splitting under the brush while the stroke runs: the mesh stays whole, new points are reported, cut and fill agree with a one-shot densify
+  { const { pts, faces } = grid(20000, 2000);
+    const o = { mode: 'raise', r: 1500, amount: 200, falloff: 1, spacing: 400, limit: 20000 };
+    const live = L.createLive(pts, faces, o);
+    let grew = 0;
+    for (let i = 0; i < dabs.length; i += 3) { const res = live.dab(dabs.slice(i, i + 3)); if (res.grew) grew++; }
+    const sp = live.spec();
+    ok(grew > 0 && sp.added.length > 0 && sp.faces && live.P.length === live.n0 + sp.added.length, 'the coarse ground was split under the brush as the stroke ran (' + sp.added.length + ' points added)');
+    const edge = new Map(); for (const f of live.F) for (let k = 0; k < 3; k++) { const a = f[k], b = f[(k + 1) % 3], key = a < b ? a + '_' + b : b + '_' + a; edge.set(key, (edge.get(key) || 0) + 1); }
+    ok([...edge.values()].every((n) => n === 1 || n === 2), 'every edge belongs to one or two triangles: no open seam was made');
+    const dn = B.densify(pts, faces, dabs, 1500, 400, 20000), one = B.brushStroke(dn.points, dn.faces, { mode: 'raise', at: dabs, r: 1500, amount: 200, falloff: 1 });
+    const after = dn.points.map((q) => q.z); for (const e of one) after[e.i] = e.z;
+    const ref = B.strokeCutFill(dn.points, after, dn.faces, { changed: new Set(one.map((q) => q.i)) }), cf = live.cutFill();
+    ok(Math.abs(cf.fill - ref.fill) / ref.fill < 0.12, 'fill of the live stroke within 12% of the one-shot stroke (' + Math.round(cf.fill / 1e6) + ' vs ' + Math.round(ref.fill / 1e6) + ' m3 x1e3)');
+  }
+  // a big ground: 500,000 points; a dragged stroke worked dab by dab; time per move
+  { const n = 708, step = 100, pts = [], faces = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) pts.push({ x: i * step, y: j * step, z: 50 * Math.sin(i / 40) });
+    for (let j = 0; j + 1 < n; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i; faces.push([a, a + 1, a + n + 1], [a, a + n + 1, a + n]); }
+    const t0 = performance.now();
+    const live = L.createLive(pts, faces, { mode: 'raise', r: 1500, amount: 100, falloff: 1, spacing: 250, limit: 1e7 });
+    const t1 = performance.now(), big = Array.from({ length: 400 }, (_, k) => ({ x: 8000 + k * 120, y: 30000 + 6000 * Math.sin(k / 30) }));
+    const D = B.dabsAlong(big, 500), times = [];
+    for (let i = 0; i < D.length; i += 2) { const a = performance.now(); live.dab(D.slice(i, i + 2)); times.push(performance.now() - a); }
+    times.sort((a, b) => a - b);
+    console.log('  big ground ' + pts.length.toLocaleString('en-US') + ' points: start ' + Math.round(t1 - t0) + ' ms, ' + times.length + ' moves, median ' + times[times.length >> 1].toFixed(1) + ' ms, 95th ' + times[Math.floor(times.length * 0.95)].toFixed(1) + ' ms, worst ' + times[times.length - 1].toFixed(1) + ' ms, changed ' + live.changed.size + ' points');
+    ok(pts.length >= 500000 && live.changed.size > 1000 && times[Math.floor(times.length * 0.95)] < 250, 'a 500,000-point ground: a move of the stroke takes well under a quarter second at the 95th');
+  }
+}
 console.log('terrain-brush-test: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

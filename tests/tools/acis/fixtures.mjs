@@ -320,3 +320,26 @@ if (process.argv[2] === '--write' && process.argv[3]) {
   fs.mkdirSync(process.argv[3], { recursive: true });
   for (const [name, f] of Object.entries(SOLIDS)) fs.writeFileSync(process.argv[3] + '/' + name + '.sat', f(400).b.sat(400), 'latin1');
 }
+
+/**
+ * A drawing (doc.load input) with one solid in a block, referenced three times: turned a quarter, mirrored, and nested in
+ * another block (MW.770). The solid is a box off the block's origin and longer than wide, so a wrong turn or mirror shows.
+ * Its layer is 0 and its colour ByBlock: each reference gives both.
+ */
+export function blockDrawing() {
+  const solidItem = { type: '3DSOLID', layer: '0', color: 0, acis: { format: 'sat', data: box(100, 0, 0, 500, 200, 150).sat() } };
+  const at = (block, x, y, more = {}) => ({ type: 'insert', block, x, y, sx: 1, sy: 1, rot: 0, layer: '0', ...more });
+  return {
+    layers: [{ name: 'RED', color: 1 }, { name: 'GREEN', color: 3 }],
+    blocks: [
+      { name: 'PART', base: { x: 0, y: 0 }, entities: [], solids: [solidItem] },
+      { name: 'NEST', base: { x: 0, y: 0 }, entities: [at('PART', 0, 300)] },
+    ],
+    entities: [
+      at('PART', 1000, 0, { rot: Math.PI / 2, color: 5 }),
+      at('PART', 2000, 0, { sx: -1, layer: 'RED' }),
+      at('NEST', 3000, 0, { layer: 'GREEN', z: 250 }),
+      { type: 'line', layer: '0', x1: 0, y1: 0, x2: 4000, y2: 0 },
+    ],
+  };
+}

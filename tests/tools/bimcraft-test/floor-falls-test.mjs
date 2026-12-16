@@ -103,6 +103,45 @@ export async function fallsMode({ APP, WebIFC, IfcModel, quiet }) {
   ok(F.parseFall('80') === null && F.parseFall('1:0') === null && F.parseFall('x') === null, 'a bare number is not a fall');
   ok(F.ratioText(1 / 80) === '1:80' && F.percentText(1 / 80) === '1.25 %' && F.ratioText(0.02) === '1:50' && F.percentText(1 / 48) === '2.08 %', 'shown both ways');
 
+  console.log('== MW.892 (a): heights you set, mesh, fixed edges, stats');
+  const R6 = rect(0, 0, 6000, 4000);
+  const hv = F.cleanFalls({ mode: 'heights', edge: 60, points: [{ p: [3000, 2000], h: 20 }] }, R6, []);
+  ok(hv && hv.mode === 'heights' && hv.edge === 60 && hv.corners.length === 4 && hv.corners.every((c) => c === null), 'heights settings are clean', hv);
+  const hm = F.fallsMesh(R6, [], hv), want1 = 24e6 * (60 + 60 + 20) / 3;
+  ok(Math.abs(hm.stats.volume / want1 - 1) < 0.005 && near(hm.stats.thinnest, 20) && near(hm.stats.thickest, 60) && near(hm.stats.area, 24e6, 1), 'pyramid: thinnest 20, thickest 60, volume = worked figure', [hm.stats.volume, want1]);
+  ok(near(hm.stats.thinnestAt[0], 3000) && near(hm.stats.thinnestAt[1], 2000) && hm.stats.thinnestRef === 'p0' && hm.stats.atDrain === hm.stats.thinnest, 'thinnest is at the point');
+  ok(hm.top.tris.length === 4 && shell(hm.closed).open === 0 && near(shell(hm.closed).volume / hm.stats.volume, 1, 1e-9), 'four triangles, closed body with that volume');
+  ok(near(F.heightAt(hv, [3000, 2000], R6, []), 20) && near(F.heightAt(hv, [0, 0], R6, []), 60) && near(F.heightAt(hv, [1500, 1000], R6, []), 40, 0.01), 'heightAt answers for heights mode: plane through each triangle');
+  const hf = F.cleanFalls({ mode: 'heights', edge: 40, points: [{ p: [1500, 2000], h: 100 }, { p: [4500, 2000], h: 100 }], lines: [{ a: 'p0', b: 'p1' }] }, R6, []);
+  const mf = F.fallsMesh(R6, [], hf);
+  ok(near(mf.stats.thickest, 100) && near(mf.stats.thinnest, 40) && mf.ridges.length === 1, 'fold line: ridge at 100, corners 40', mf.stats);
+  const edgeAt = (a, b) => mf.top.tris.some((t3) => { const ix = t3.map((i) => mf.top.points[i]); return [[0, 1], [1, 2], [2, 0]].some(([i, j]) => (near(ix[i][0], a[0], 0.01) && near(ix[i][1], a[1], 0.01) && near(ix[j][0], b[0], 0.01) && near(ix[j][1], b[1], 0.01))); });
+  ok(edgeAt([1500, 2000], [4500, 2000]) || edgeAt([4500, 2000], [1500, 2000]), 'the fold line is an edge of the mesh');
+  const crosses = mf.top.tris.some((t3) => { const ix = t3.map((i) => mf.top.points[i]); const ys = ix.map((q) => q[1] - 2000); const xs = ix.map((q) => q[0]); const cen = [(xs[0] + xs[1] + xs[2]) / 3]; return cen[0] > 1500 && cen[0] < 4500 && ys.some((v) => v > 1e-6) && ys.some((v) => v < -1e-6); });
+  ok(!crosses, 'no triangle edge crosses the fold line');
+  const sect = [0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000].map((y) => F.heightAt(hf, [3000, y], R6, []));
+  ok([40, 55, 70, 85, 100, 85, 70, 55, 40].every((v, k) => near(sect[k], v, 0.01)), 'a section across: two straight slopes meeting at 100', sect);
+  const c80 = F.cleanFalls({ mode: 'heights', edge: 60, corners: [80, null, null, null], points: [{ p: [3000, 2000], h: 20 }] }, R6, []);
+  const m80 = F.fallsMesh(R6, [], c80);
+  let moved = 0;
+  hm.top.points.forEach((q, i) => { const j = m80.top.points.findIndex((r) => near(r[0], q[0], 0.01) && near(r[1], q[1], 0.01)); if (j >= 0 && !near(m80.top.points[j][2], q[2], 1e-6)) moved++; });
+  ok(moved === 1 && near(m80.stats.thickest, 80), 'a corner at 80: only that corner moves', moved);
+  const cOpen = F.cleanFalls({ mode: 'heights', edge: 40, points: [{ p: [1500, 2000], h: 100 }, { p: [4500, 2000], h: 100 }], lines: [{ a: 'p0', b: 'p1' }] }, R6, [rect(2500, 1500, 3500, 2500)]);
+  const mo = F.fallsMesh(R6, [rect(2500, 1500, 3500, 2500)], cOpen);
+  ok(cOpen && near(mo.stats.area, 24e6 - 1e6, 1) && mo.ridges.length === 2 && shell(mo.closed).open === 0, 'a fold line across an opening is cut by it', mo.ridges);
+  ok(near(F.heightAt(cOpen, [2000, 2000], R6, [rect(2500, 1500, 3500, 2500)]), 100, 0.01) && near(F.heightAt(cOpen, [2500, 1500], R6, [rect(2500, 1500, 3500, 2500)]), 85, 0.01), 'on the fold line 100; an opening corner takes the surface without it (85)');
+
+  console.log('== MW.892 (b): refusals');
+  const hc = (o) => F.checkHeights({ mode: 'heights', edge: 60, ...o }, R6, [rect(2500, 1500, 3500, 2500)]);
+  ok(hc({ points: [{ p: [3000, 2000], h: 30 }] }).err?.key === 'model.err.heights.off' && hc({ points: [{ p: [3000, 2000], h: 30 }] }).err.n === 1, 'a point inside an opening is refused, named');
+  ok(hc({ points: [{ p: [500, 500], h: 30 }, { p: [510, 500], h: 30 }] }).err?.key === 'model.err.heights.same' && hc({ points: [{ p: [500, 500], h: 30 }, { p: [510, 500], h: 30 }] }).err.n === 2, 'two points at one place are refused');
+  ok(hc({ points: [{ p: [500, 500], h: 10 }] }).err?.key === 'model.err.heights.below' && hc({ points: [{ p: [500, 500], h: 10 }] }).err.what === 'point', 'a height under least is refused, not clamped, and the point is named');
+  ok(hc({ edge: 10 }).err?.what === 'edge' && hc({ corners: [null, 5, null, null] }).err?.what === 'corner' && hc({ corners: [null, 5, null, null] }).err.n === 2, 'edge and corner heights under least are refused');
+  ok(hc({ points: [{ p: [500, 500], h: 30 }, { p: [900, 500], h: 30 }, { p: [500, 1200], h: 30 }, { p: [900, 1200], h: 30 }], lines: [{ a: 'p0', b: 'p3' }, { a: 'p1', b: 'p2' }] }).err?.key === 'model.err.heights.cross', 'a fold line that crosses another is refused');
+  ok(hc({ points: [{ p: [500, 500], h: 30 }], lines: [{ a: 'p0', b: 'p0' }] }).err?.key === 'model.err.heights.line' && hc({ points: [{ p: [500, 500], h: 30 }], lines: [{ a: 'p0', b: 'p7' }] }).err?.key === 'model.err.heights.line', 'a line to itself or to nothing');
+  ok(!hc({ points: [{ p: [500, 500], h: 20 }], corners: [20, null, null, null], lines: [{ a: 'p0', b: 'c2' }] }).err, 'a height equal to least is fine; a line from a point to a corner');
+  ok(F.cleanFalls({ drains: [pt(1200, 900)] }, rect(0, 0, 2400, 1800), []).mode === undefined, 'the drains record is as before (no mode)');
+
   const model = await import('./floor-falls-model-test.mjs');
   const r = await model.fallsModel({ APP, WebIFC, IfcModel, quiet, ok, near });
   void r;

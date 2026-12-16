@@ -64,5 +64,22 @@ ok(big && near(planToAcross(big, [1e9 + 7e5, 1e9 + 123.456]).across, 7e5, 1e-3),
   ok(near(v.bounds.x0, 0) && near(v.bounds.x1, 10000) && v.bounds.y1 === 3000, 'bounds', v.bounds);
   ok(clipPolyX([[0, 0], [10, 0], [10, 10], [0, 10]], 2, 5).every((q) => q[0] >= 2 && q[0] <= 5), 'polygon clip');
 }
+// grids, pictures and the faces a look paints go with their piece
+{
+  const { jogView, jogGrids, jogImages } = await import('../../public_html/assets/apps/bimcraft/dev/section-jog-view.js');
+  const { readFileSync } = await import('node:fs');
+  const dir = [0, 1], jl = addJog({ a: [2000, 0], b: [12000, 0], look: 'left' }, 4000, 1500);   // pieces x 2000..6000 and 6000..12000
+  const g = jogGrids(jl, dir, [{ tag: '1', x: 3000 }, { tag: '2', x: 6000 }, { tag: '3', x: 9000 }, { tag: '4', x: 20000 }]);
+  ok(g.map((q) => q.tag).join() === '1,2,3' && near(g[2].x, 9000), 'grids: each once, outside ones dropped', g);
+  const pic = (o) => (o[1] === 1500 ? [{ m: [1, 0, 0, 1, 7000, 0], w: 100, h: 100, name: 'p' }] : []);
+  ok(jogImages(jl, dir, pic).length === 1, 'a picture on the second piece shows');
+  const v = jogView(jl, (o) => ({ lines: [], cuts: [], bounds: { x0: 0, y0: 0, x1: 1, y1: 1 }, n: 1, faces: [{ key: 'f', cls: 'W', tri: [[0, 0, o[1], 20000, 0, o[1], 0, 3000, o[1]]] }] }), dir);
+  ok(v.faces.length === 2 && v.faces[0].tri.every((t) => t.length === 9 && [t[0], t[3], t[6]].every((x) => x >= 2000 - 1e-6 && x <= 6000 + 1e-6)) && v.faces[1].tri.every((t) => t[2] === 1500), 'faces clipped to their stretch, depth kept', v.faces);
+  // the words the jog uses are in the app's English file
+  const en = JSON.parse(readFileSync(new URL('../../public_html/assets/apps/bimcraft/dev/lang/en.json', import.meta.url)));
+  const src = ['rsu-sheets.js', 'section-jog-grips-ui.js'].map((f) => readFileSync(new URL('../../public_html/assets/apps/bimcraft/dev/' + f, import.meta.url), 'utf8')).join('\n');
+  const miss = [...src.matchAll(/'(res\.(?:sec\.(?:jog|hud)|err\.sectionjog)[\w.]*)'/g)].map((m) => m[1]).filter((k) => !en[k] && !k.endsWith('jogat') && !k.endsWith('.'));
+  ok(!miss.length && en['res.sec.jogat'] && en['res.sec.hud.step'] && en['res.sec.hud.piece'], 'English strings present', miss);
+}
 console.log('section-jog (with view): ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -113,6 +113,23 @@ ok(hits === 1 && S.tagProblems().length === 1, 'the list of problems is told onc
 stop(); S.setTagStyle({ door: { second: 'f:width' } }); S.setTagStyle(null);
 ok(S.tagProblems().length === 0, 'a changed tag style clears its problems');
 
+
+// MW.564: a dialog's sample is quiet; a room formula no tag uses leaves the list, door formulas stay
+S.clearTagProblems();
+ok(S.secondText(fo, { second: 'f:mark * 2' }, 'mm', true) === '' && S.roomFormulaText(room, 'f:name * 2', 'm', true) === '' && S.tagProblems().length === 0, 'a sample in the dialog adds no problem');
+S.secondText(fo, { second: 'f:mark * 2' }, 'mm'); S.roomFormulaText(room, 'f:name * 2', 'm');
+ok(S.tagProblems().length === 2 && S.tagProblems()[0].reason.code === 'words', 'text in arithmetic is listed with the schedule\'s reason (' + S.tagProblems().length + ')');
+S.keepRoomProblems(new Set(['f:name * 2']));
+ok(S.tagProblems().length === 2, 'a room formula still in use stays listed');
+S.keepRoomProblems(new Set());
+ok(S.tagProblems().length === 1 && !S.tagProblems()[0].room, 'a room formula no tag uses leaves the list; the door one stays');
+S.clearTagProblems();
+S.clearTagProblems();
+ok(S.secondText({ width: 900, props: { 'n:FireRating': 'EI30' } }, { second: 'f:FireRating * 2' }, 'mm') === '' && S.tagProblems()[0]?.reason.word === 'value', 'a property that is not a number: no line, listed with the schedule\'s word');
+S.clearTagProblems();
+ok(S.secondText(fo, { second: 'f:width / 0' }, 'mm') === '' && S.tagProblems()[0]?.reason.word === 'zero', 'divide by zero: no line, listed');
+S.clearTagProblems();
+
 // ---- MW.638: room and area tag styles, frames, note fields
 {
   const old = S.readTagStyle({ door: { shape: 'pill', second: '' } });

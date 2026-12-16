@@ -28,9 +28,10 @@ const only = gi >= 0 ? new Set(args[gi + 1].split(',')) : null;
 const ri = args.indexOf('--round');
 const ROUND = ri >= 0 ? Number(args[ri + 1]) : 4;          // 4: r4-*.mjs → <group>-5.csv, 150 each; 5: r5-*.mjs → <group>-6.csv, 250 each
 const GROUPS6 = ["printing", "aerospace", "agriculture", "architecture", "automotive", "computer", "educational", "energy", "fixtures", "hobby", "household", "industrial", "interior", "jewellery", "fun", "machine", "marine", "military", "nature", "piping", "robotics", "speedrun", "sport", "tech", "tools", "toys"];
-const GROUPS = ROUND >= 6 ? GROUPS6 : ['foodservice', 'casework', 'furniture', 'plumbing', 'electrical', 'mechanical', 'appliances', 'site', 'people', 'other',
+const GROUPS = ROUND >= 8 ? ['medical', 'construction', 'earthmoving', 'mining', 'aviation', ...GROUPS6] : ROUND >= 6 ? GROUPS6 : ['foodservice', 'casework', 'furniture', 'plumbing', 'electrical', 'mechanical', 'appliances', 'site', 'people', 'other',
   ...(ROUND >= 5 ? ['medical', 'construction', 'earthmoving', 'mining', 'aviation'] : [])];
-const TARGET = ROUND >= 7 ? 150 : ROUND >= 6 ? 100 : ROUND >= 5 ? 250 : 150;   // 6: r6-*.mjs → <group>-7.csv, 100 each in the 26 groups from the owner's category list
+const R8 = ROUND >= 8 ? JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'r8-targets.json'), 'utf8')) : null;   // 8: r8-*.mjs → <group>-9.csv, a random 75..200 per group from r8-targets.json
+const TARGET = ROUND >= 8 ? 0 : ROUND >= 7 ? 150 : ROUND >= 6 ? 100 : ROUND >= 5 ? 250 : 150;   // 6: r6-*.mjs → <group>-7.csv, 100 each in the 26 groups from the owner's category list
 
 export const LOAD_ERRORS = [];
 export async function loadFamilies() {
@@ -106,8 +107,8 @@ export async function check({ quiet = false } = {}) {
     }
   }
   const ei = args.indexOf('--expect');
-  if (ei >= 0) for (const g of args[ei + 1].split(',')) if (perGroup[g] !== TARGET) errors.push(`group ${g}: ${perGroup[g]} variants, need ${TARGET}`);
-  if (flag('--final')) for (const g of GROUPS) if (perGroup[g] !== TARGET) errors.push(`group ${g}: ${perGroup[g]} variants, need ${TARGET}`);
+  if (ei >= 0) for (const g of args[ei + 1].split(',')) if (perGroup[g] !== (R8 ? R8[g] : TARGET)) errors.push(`group ${g}: ${perGroup[g]} variants, need ${R8 ? R8[g] : TARGET}`);
+  if (flag('--final')) for (const g of GROUPS) if (perGroup[g] !== (R8 ? R8[g] : TARGET)) errors.push(`group ${g}: ${perGroup[g]} variants, need ${R8 ? R8[g] : TARGET}`);
   if (!quiet) {
     console.log('variants per group:', Object.entries(perGroup).map(([g, n]) => `${g}=${n}`).join(' '));
     for (const w of warn.slice(0, 40)) console.log('warn:', w);

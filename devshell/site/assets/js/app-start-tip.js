@@ -55,7 +55,7 @@
   function tiny(b) { b.classList.remove('btn-plot', 'btn-sm-cc'); b.classList.add('btn-line', 'btn-xs-cc', 'shell-hint-tiny'); }   /* btn-xs-cc: the compact button, sized in site.css */
   function pair() {
     document.querySelectorAll(SAMPLE).forEach(function (sb) {
-      if (sb.__pair) return; sb.__pair = true;
+      if (sb.__pair || sb.closest('dialog')) return; sb.__pair = true;   // FX.1195: a sample row inside a dialog (CadCraft's Open a sample list) carries data-sample too: it is not the start card's button
       var box = sb.closest('[data-hint], [data-empty]') || sb.parentNode;
       var tb = box.querySelector(TOUR);
       if (!tb || tb.closest('[role=menu]')) {   // a menu item of the same name is not the card's button

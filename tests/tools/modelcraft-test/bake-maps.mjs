@@ -50,6 +50,18 @@ export async function run({ ok, section, APP }) {
   // the same bake twice gives the same bytes
   const again = await B.bakeMaps(plane(), grid(40, (x) => 1.5 * Math.abs(x - 0.5)), { size: S, margin: 0, rays: 32, aoDist: 0.5, reach: 0.4 });
   ok(Buffer.compare(Buffer.from(again.ao), Buffer.from(groove.ao)) === 0, 'a bake is repeatable');
+  // 0.15 MW.633: the same bake as a pool job (bake-job.js: pack on the page, bakeCore in the worker), with progress, and Stop
+  const J = await import(path.join(APP, 'mesh/bake-job.js'));
+  const pk = B.bakePack(plane(), grid(40, (x) => 1.5 * Math.abs(x - 0.5)), { layer: 'uv' });
+  ok(pk.transfer.length === 7 && pk.transfer.every((b) => b instanceof ArrayBuffer), 'bakePack: seven buffers to hand to a worker');
+  const marks = []; let polls = 0;
+  const viaJob = await J.bakeJob({ high: pk.high, low: pk.low, size: S, margin: 0, rays: 32, aoDist: 0.5, reach: 0.4, maps: { normal: true, ao: true, color: true } }, { progress: (f) => marks.push(f), cancelled: () => { polls++; return false; } });
+  ok(Buffer.compare(Buffer.from(viaJob.ao), Buffer.from(groove.ao)) === 0 && Buffer.compare(Buffer.from(viaJob.normal), Buffer.from(groove.normal)) === 0, 'the pool job gives the same pictures as bakeMaps');
+  ok(marks.length > 0 && marks[marks.length - 1] === 1 && marks.every((f, i) => i === 0 || f >= marks[i - 1]), 'the job reports progress, ending at 1', marks.length + ' reports');
+  const pk2 = B.bakePack(plane(), grid(40, (x) => 1.5 * Math.abs(x - 0.5)), { layer: 'uv' });
+  let seen = 0;
+  const stopped = await J.bakeJob({ high: pk2.high, low: pk2.low, size: 128, margin: 4, rays: 32, aoDist: 0.5, reach: 0.4 }, { progress: () => {}, cancelled: () => ++seen > 1 });
+  ok(stopped.cancelled === true, 'Stop (ctx.cancelled) ends the job with what was done', 'polled ' + seen);
   // color: the high plane has two painted halves
   const hi = grid(8, () => 0.01);
   for (let f = 0; f < hi.nf; f++) { const c0 = hi.faceCenter(f); hi.fMat[f] = hi.paintIndex(c0[0] < 0.5 ? '#ff0000' : '#0000ff'); }

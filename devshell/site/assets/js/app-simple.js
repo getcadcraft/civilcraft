@@ -20,7 +20,7 @@ const prevKey = (app) => 'cc-simple-prev:' + app;
 export function backTo(read) {
   let v = null;
   try { v = read(); } catch (e) { v = null; }
-  return typeof v === 'string' && v && !isSimple(v) && /^(standard|(addon:|file:)?[a-z][a-z0-9-]{1,39})$/.test(v) ? v : 'standard';
+  return typeof v === 'string' && v && !isSimple(v) && /^(standard|file:[a-z][a-z0-9-]{1,39}|addon:[a-z0-9][a-z0-9.-]{1,79}|[a-z][a-z0-9-]{1,39})$/.test(v) ? v : 'standard';
 }
 /** Remember the layout a person leaves for Simple (the engine calls this when they ask for one). */
 export function remember(app, key) {

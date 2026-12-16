@@ -214,3 +214,64 @@ export function checkNet(s, { tol = 1e-3, factor = 5, minAngle = 2 } = {}) {
   }
   return { tol, factor, minAngle, doubled, poles, creases, spareKnots };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// ORS4.37 (0.15, churn model-civil): FAIR A SURFACE within a stated tolerance, with a measured before and after.
+//
+//   roughness(s, { n = 25 }) → number (1/m²): how fast the bending changes over the surface. The mean curvature is read at an
+//     n × n grid of the surface (exact derivatives), and the measure is the root mean square of its change between neighbouring
+//     grid points divided by the distance between them (mm), times a million to give 1/m². A plane and a sphere are 0 (the
+//     bending does not change); a wavy sheet is large. It does not depend on the parametrisation or on the units' scale of the
+//     net, only on the shape. It is a measure of the surface, not a claim about a surface quality class.
+//   fairSurface(s, { tol = 0.1, passes = 40, n = 25 }) → { surface, report }
+//     Smooths the control net: every inner control point moves part of the way to the average of its four neighbours (edge rows
+//     and columns stay where they are, so the boundary and the joints with neighbouring faces do not move). Passes are added while
+//     the surface stays within `tol` (mm) of the original (same u, v, sampled densely) and the roughness still falls; a step that
+//     would leave the tolerance is shortened until it fits, then the work stops. report = { passes, tol, moved (the largest
+//     distance from the original, mm), movedAt [u, v], before, after (roughness), reduced (share 0 to 1), stopped: 'passes' |
+//     'tolerance' (the next step would leave the tolerance) | 'converged' (no real gain left) }. Weights are kept. A net with no inner control points (fewer than 3 each way) is refused.
+// ---------------------------------------------------------------------------------------------------------------------------------
+export function roughness(s, { n = 25 } = {}) {
+  const w = S.reparam(s), P = [], H = [];
+  for (let i = 0; i < n; i++) { P.push([]); H.push([]); for (let j = 0; j < n; j++) { const u = (i + 0.5) / n, v = (j + 0.5) / n; P[i].push(S.point(w, u, v)); H[i].push(S.curvature(w, u, v).H); } }
+  let sum = 0, cnt = 0;
+  const pair = (i, j, a, b) => { const d = V.dist(P[i][j], P[a][b]); if (d > 1e-9) { const g = (H[i][j] - H[a][b]) / d; sum += g * g; cnt++; } };
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i + 1 < n) pair(i, j, i + 1, j); if (j + 1 < n) pair(i, j, i, j + 1); }
+  return cnt ? Math.sqrt(sum / cnt) * 1e6 : 0;
+}
+
+export function fairSurface(s, { tol = 0.1, passes = 40, n = 25 } = {}) {
+  if (!(tol > 0)) C.fail('nurbs.err.fair_tol');
+  if (!Number.isInteger(passes) || passes < 1 || passes > 500) C.fail('nurbs.err.fair_passes');
+  const nu = s.cvs.length, nv = s.cvs[0].length;
+  if (nu < 3 || nv < 3) C.fail('nurbs.err.fair_small');
+  const grid = Math.max(n, 4 * Math.max(nu, nv));
+  const w0 = S.reparam(s);
+  const ref = [];
+  for (let i = 0; i <= grid; i++) { const r = []; for (let j = 0; j <= grid; j++) r.push(S.point(w0, i / grid, j / grid)); ref.push(r); }
+  const dev = (t) => {
+    const w = S.reparam(t); let m = 0, at = [0, 0];
+    for (let i = 0; i <= grid; i++) for (let j = 0; j <= grid; j++) { const d = V.dist(S.point(w, i / grid, j / grid), ref[i][j]); if (d > m) { m = d; at = [i / grid, j / grid]; } }
+    return { m, at };
+  };
+  const step = (t, lam) => ({ ...t, cvs: t.cvs.map((row, i) => row.map((p, j) => {
+    if (i === 0 || j === 0 || i === nu - 1 || j === nv - 1) return p.slice();
+    const a = t.cvs[i - 1][j], b = t.cvs[i + 1][j], c = t.cvs[i][j - 1], d = t.cvs[i][j + 1];
+    return [0, 1, 2].map((k) => p[k] + lam * ((a[k] + b[k] + c[k] + d[k]) / 4 - p[k]));
+  })) });
+  const before = roughness(s, { n });
+  let cur = s, done = 0, stopped = 'passes', moved = 0, movedAt = [0, 0], rough = before;
+  for (let k = 0; k < passes; k++) {
+    let lam = 0.5, next = null, d = null;
+    for (let tries = 0; tries < 8; tries++) {
+      const cand = step(cur, lam), dd = dev(cand);
+      if (dd.m <= tol) { next = cand; d = dd; break; }
+      lam /= 2;
+    }
+    if (!next) { stopped = 'tolerance'; break; }
+    const r = roughness(next, { n });
+    if (!(r < rough * (1 - 1e-4))) { stopped = 'converged'; break; }   // no real gain: the net is as smooth as this method makes it
+    cur = next; rough = r; done++; moved = d.m; movedAt = d.at;
+  }
+  return { surface: cur, report: { passes: done, tol, moved, movedAt, before, after: rough, reduced: before > 0 ? 1 - rough / before : 0, stopped } };
+}

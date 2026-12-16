@@ -11,6 +11,7 @@
  *
  *   readCollector(text, { name, format, angle: 'deg'|'dms'|'gon' }) → { format, setups: [{ station, hi, coords?, backsight: {id, hz?}, shots: [{ id, hz, vz, sd, hr, code }] }], points: { id: { n, e, z, code } }, problems }
  *   reduce(job, { scale, refraction }) → { points, shots } polar reduction from each setup's station and backsight
+ *   jobPoints(job) → the job as survey points for Import points (stored coordinates, then reduced shots)
  *   toObservations(job, { sdDir (rad), sdDist (units), sdCtrl }) → { points (for adjustNetwork), obs }
  */
 import { parseXml, kids, kid, textOf } from './xml.js';
@@ -73,28 +74,48 @@ function parseGSI(text) {
   return { setups, points, problems };
 }
 
+/** JobXML is only read from its field book: stored coordinate records and total station observations. A record that cannot be read is reported
+ *  by point name and left out; records marked deleted are passed over; instrument, atmosphere and other settings records are not used. */
 function parseJobXML(text) {
-  const setups = [], points = {}, problems = []; let root;
+  const setups = [], points = Object.create(null), problems = [], targets = new Map(); let root, noTargetHeight = 0;
   try { root = parseXml(text); } catch (e) { return { setups, points, problems: [{ code: 'col.xml', message: String(e.message || e).slice(0, 120) }] }; }
   const fb = kid(root, 'FieldBook') || root;
   let cur = null;
-  const angle = (el) => num(textOf(el)) * D2R;
+  const value = (el) => { const v = textOf(el); return v === '' ? NaN : Number(v); };   // the whole text must be a number: a damaged "50O0" is never read as 50
+  const bad = (el) => textOf(el) !== '' && !Number.isFinite(value(el));
+  for (const r of fb.children) if (r.name === 'TargetRecord' && r.attrs.ID !== undefined) targets.set(r.attrs.ID, kid(r, 'TargetHeight'));
   for (const r of fb.children) {
-    if (r.name === 'StationRecord') { const id = textOf(kid(r, 'StationName')); cur = { station: id, hi: num(textOf(kid(r, 'TheodoliteHeight'))) || 0, coords: points[id] || null, backsight: null, shots: [] }; setups.push(cur); }
-    else if (r.name === 'BackBearingRecord' && cur) cur.backsight = { id: null, hz: angle(kid(r, 'Circle')) };
-    else if (r.name === 'PointRecord') {
-      const id = textOf(kid(r, 'Name')), c = kid(r, 'Circle') || kid(r, 'Observation'), grid = kid(r, 'Grid') || kid(r, 'ComputedGrid');
-      if (grid && !c) points[id] = { n: num(textOf(kid(grid, 'North'))), e: num(textOf(kid(grid, 'East'))), z: num(textOf(kid(grid, 'Elevation'))), code: textOf(kid(r, 'Code')) };
-      else if (c && cur) {
-        const hz = num(textOf(kid(c, 'HorizontalCircle'))), vz = num(textOf(kid(c, 'VerticalCircle'))), sd = num(textOf(kid(c, 'EDMDistance')));
-        if (![hz, vz, sd].every(Number.isFinite)) { problems.push({ code: 'col.shot', id }); continue; }
-        if (!cur.backsight && cur.coords === null && false) continue;
-        cur.shots.push({ id, hz: hz * D2R, vz: vz * D2R, sd, hr: num(textOf(kid(r, 'TargetHeight'))) || 0, code: textOf(kid(r, 'Code')) });
-      }
+    if (textOf(kid(r, 'Deleted')) === 'true') continue;
+    if (r.name === 'StationRecord') {
+      const id = textOf(kid(r, 'StationName')), hi = kid(r, 'TheodoliteHeight');
+      if (bad(hi)) problems.push({ code: 'col.hi', id });
+      cur = { station: id, hi: bad(hi) ? NaN : value(hi) || 0, coords: points[id] || null, backsight: null, shots: [] }; setups.push(cur);
+    } else if (r.name === 'BackBearingRecord' && cur) {
+      const hz = [kid(r, 'Circle'), kid(r, 'HorizontalCircle'), kid(r, 'Face1HorizontalCircle')].map(value).find(Number.isFinite);
+      cur.backsight = { id: textOf(kid(r, 'BackSight')) || textOf(kid(r, 'BackSightName')) || null, hz: hz === undefined ? null : hz * D2R };
+    } else if (r.name === 'PointRecord') {
+      const id = textOf(kid(r, 'Name')), c = kid(r, 'Circle') || kid(r, 'Observation'), grid = kid(r, 'Grid') || kid(r, 'ComputedGrid'), code = textOf(kid(r, 'Code'));
+      if (grid && !(c && (kid(c, 'HorizontalCircle') || kid(c, 'EDMDistance')))) {
+        const n = value(kid(grid, 'North')), e = value(kid(grid, 'East')), z = kid(grid, 'Elevation');
+        if (!id || !Number.isFinite(n) || !Number.isFinite(e) || bad(z)) { problems.push({ code: 'col.damaged', id }); continue; }
+        points[id] = { n, e, z: value(z), code };
+      } else if (c) {
+        if (!cur) { problems.push({ code: 'col.order', id }); continue; }
+        const hz = value(kid(c, 'HorizontalCircle')), vz = value(kid(c, 'VerticalCircle')), sd = value(kid(c, 'EDMDistance'));
+        if (![hz, vz, sd].every(Number.isFinite) || sd <= 0) { problems.push({ code: 'col.shot', id }); continue; }
+        const own = kid(r, 'TargetHeight'), th = own || targets.get(textOf(kid(r, 'TargetID')));
+        if (bad(th)) { problems.push({ code: 'col.shot', id }); continue; }
+        if (!Number.isFinite(value(th))) noTargetHeight++;
+        cur.shots.push({ id, hz: hz * D2R, vz: vz * D2R, sd, hr: value(th) || 0, code });
+      } else problems.push({ code: 'col.nocoords', id });
     }
   }
-  for (const s of setups) if (!s.coords && points[s.station]) s.coords = points[s.station];
-  return { setups, points, problems };
+  for (const s of setups) {
+    if (!s.coords && points[s.station]) s.coords = points[s.station];
+    if (s.backsight && s.backsight.id !== null && s.backsight.hz === null) s.backsight.hz = s.shots.find((k) => k.id === s.backsight.id)?.hz ?? null;
+  }
+  const shown = textOf(kid(kid(kid(root, 'Environment'), 'DisplaySettings'), 'DistanceUnits'));
+  return { setups, points, problems, noTargetHeight, shownUnits: shown.slice(0, 40) };
 }
 
 function parseCSV(text, o) {
@@ -124,7 +145,7 @@ export function sniff(text) {
   return 'csv';
 }
 export function readCollector(text, o = {}) {
-  const src = String(text).slice(0, 20e6), format = o.format || sniff(src);
+  const format = o.format || sniff(String(text).slice(0, 2000)), src = String(text).slice(0, format === 'jobxml' ? 200e6 : 20e6);   // XML cut short cannot be read at all
   const r = format === 'rw5' ? parseRW5(src, o) : format === 'gsi' ? parseGSI(src) : format === 'jobxml' ? parseJobXML(src) : parseCSV(src, o);
   const shots = r.setups.reduce((s, x) => s + x.shots.length, 0);
   if (!shots) r.problems.push({ code: 'col.empty' });
@@ -147,6 +168,33 @@ export function reduce(job, { scale = 1 } = {}) {
     }
   }
   return { points, shots, problems };
+}
+
+/**
+ * A job as survey points, in the file's own length unit: the stored coordinates, then the points reduced from shots with reduce(). Setups are taken
+ * in file order, so a point reduced from one setup can be the next setup's station or backsight. A setup whose station has no coordinates, or whose
+ * backsight gives no direction, is left out and reported: its shots are never placed from 0,0 or from a guessed azimuth. A stored point wins over a
+ * shot to it, and the first of two shots to one name is kept.
+ * → { points: [{ n, x, y, z | null, d }], stored, reduced, checks, repeats, unnamed, problems }
+ */
+export function jobPoints(job) {
+  const points = [], problems = [...job.problems.filter((p) => p.code !== 'col.empty')], known = Object.create(null);
+  let stored = 0, reduced = 0, checks = 0, repeats = 0, unnamed = 0;
+  const add = (id, p) => { known[id] = p; points.push({ n: String(id).slice(0, 60), x: p.e, y: p.n, z: Number.isFinite(p.z) ? p.z : null, d: String(p.code || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200) }); };
+  for (const [id, p] of Object.entries(job.points)) { add(id, p); stored++; }
+  for (const s of job.setups) {
+    if (!s.shots.length) continue;
+    const st = known[s.station], bs = s.backsight && s.backsight.id !== null ? known[s.backsight.id] : null;
+    if (!st) { problems.push({ code: 'col.nostation', station: s.station, n: s.shots.length }); continue; }
+    if (!bs || !Number.isFinite(s.backsight.hz) || Math.hypot(bs.n - st.n, bs.e - st.e) < 1e-6) { problems.push({ code: 'col.nobacksight', station: s.station, n: s.shots.length }); continue; }
+    for (const k of reduce({ setups: [{ ...s, coords: st }], points: known }).shots) {
+      if (!k.id) unnamed++;
+      else if (Object.hasOwn(job.points, k.id)) checks++;
+      else if (k.id in known) repeats++;
+      else { add(k.id, k); reduced++; }
+    }
+  }
+  return { points, stored, reduced, checks, repeats, unnamed, problems };
 }
 
 /** Turn a job into an adjustment: stations with coordinates + known backsights are control; every other shot target is free. x = easting, y = northing. */

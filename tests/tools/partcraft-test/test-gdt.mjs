@@ -70,6 +70,47 @@ export async function runGdtTests({ ok, section, near }) {
   ok(G.describe(good[0]) === 'Position dia 0.25 (M) | A | B (M)', 'describe: ' + G.describe(good[0]));
   ok(G.describe(good[1]) === 'Datum A' && /^Surface finish Ra 1.6 \(machined\)/.test(G.describe(read[2])), 'describe datum and finish');
 
+  section('MW.726: the edge symbol');
+  {
+    const P = await import(DEV + 'part.js');
+    const edge = (props) => G.newAnnotation('edge', { id: 'g1', ...props });
+    const def = edge({});
+    ok(def.state === 'removed' && def.size === 0.3 && def.general === false && def.dir === '' && !('sizeMin' in def), 'a new edge symbol is material removed, 0.3');
+    ok(G.validate(def) === null, 'and it is valid');
+    for (const size of [0, 50, 0.009, 10.01, NaN, '0.3']) ok(/0\.01 to 10 mm/.test(G.validate({ ...def, size }) || ''), 'edge size ' + size + ' is refused in words');
+    ok(G.validate({ ...def, size: 0.01 }) === null && G.validate({ ...def, size: 10 }) === null, 'the limits 0.01 and 10 are accepted');
+    ok(/0\.01 to 10/.test(G.validate({ ...def, sizeMin: 0 }) || '') && /smaller than/.test(G.validate({ ...def, size: 0.2, sizeMin: 0.2 }) || ''), 'a second limit of 0, or not smaller than the size, is refused');
+    ok(G.validate({ ...def, state: 'x' }) && G.validate({ ...def, dir: 'z' }) && G.validate({ ...def, general: 1 }) && G.validate({ ...def, note: 'x'.repeat(41) }), 'unknown state, direction, general and a long note are refused');
+    const two = edge({ state: 'burr', size: 0.5, sizeMin: 0.2 });
+    ok(G.edgeValues(two).join(' ') === '+0.5 +0.2', 'burr may stay: upper over lower');
+    ok(G.edgeValues({ ...two, state: 'removed' }).join(' ') === '-0.2 -0.5', 'material removed: the upper limit is -0.2');
+    ok(G.edgeValues({ ...two, state: 'either' }).join(' ') === '±0.5' && G.edgeValues(def).join() === '-0.3', 'either writes one value; the default reads -0.3');
+    ok(G.describe(def) === 'Edge: material removed, -0.3', 'describe: ' + G.describe(def));
+    ok(/burr may stay, \+0\.5 \/ \+0\.2 \| level stroke \| general, all other edges \| all/.test(G.describe(edge({ state: 'burr', size: 0.5, sizeMin: 0.2, dir: 'h', general: true, note: 'all' }))), 'describe with every setting');
+    const file = [two, edge({ id: 'g2', state: 'either', general: true, off: [320, 60], dir: 'v', note: 'other edges' })];
+    const back = G.readNotes(JSON.parse(JSON.stringify(file)));
+    ok(JSON.stringify(back) === JSON.stringify(file), 'every field reads back');
+    const refuse = (patch) => { try { G.readNotes([{ ...def, ...patch }]); return ''; } catch (e) { return e.message; } };
+    ok(/^Drawing note 1: an edge size is a number from 0\.01 to 10 mm\.$/.test(refuse({ size: 0 })) && /0\.01 to 10/.test(refuse({ size: 50 })), 'a file with a size of 0 or 50 is refused: ' + refuse({ size: 50 }));
+    ok(refuse({ state: 'melted' }) && refuse({ dir: 'up' }) && refuse({ general: 'yes' }), 'a file with an unknown state, direction or general is refused');
+    const at = [100, 100], segs = (g) => g.strokes.flatMap((q) => q.segs);
+    const g = G.annotationGeometry(edge({ off: [12, 10] }), at), c = [112, 110];
+    const from = segs(g).filter((q) => near(q[0], c[0]) && near(q[1], c[1]));
+    ok(from.some((q) => near(q[2], c[0]) && q[3] > c[1]) && from.some((q) => near(q[3], c[1]) && q[2] > c[0]), 'an upright and a level stroke meet at the corner');
+    ok(g.strokes[1].segs.length === 1 && near(g.strokes[1].segs[0][2], at[0]) && near(g.strokes[1].segs[0][3], at[1]) && g.fills.length === 1, 'one leader with an arrowhead to the edge');
+    ok(g.texts.length === 1 && g.texts[0].text === '-0.3' && g.texts[0].x > c[0] && g.texts[0].y > c[1], 'the value is in the corner');
+    for (const state of G.EDGE_STATES) for (const dir of G.EDGE_DIRS) {
+      const q = G.annotationGeometry(edge({ state, dir, size: 0.5, sizeMin: 0.2, off: [12, 10] }), at), ty = q.texts.map((x) => x.y);
+      ok(q.texts.length === (state === 'either' ? 1 : 2) && (ty.length < 2 || ty[0] > ty[1]) && q.texts.every((x) => (dir === 'v' ? x.x < c[0] && x.y > c[1] : dir === 'h' ? x.y < c[1] && x.x > c[0] : x.x > c[0] && x.y > c[1])), `lines and texts: ${state}, direction "${dir}"`);
+    }
+    const gen = G.annotationGeometry(edge({ general: true, off: [320, 60] }), [0, 0]);
+    ok(gen.strokes[1].segs.length === 0 && gen.fills.length === 0 && gen.box[0] >= 319 && gen.box[2] < 350, 'the general form has no leader and stands at its place');
+    const part = P.newPart('e'); part.drawing = P.readDrawing({ notes: [edge({})] });
+    ok(P.fileVersion(part) === P.VERSION && P.fileVersion(P.newPart('f')) === 2, 'only a part with an edge symbol takes the newest file version');
+    const read = P.readPart(P.toJSON(part));
+    ok((read.part || read).drawing.notes[0].kind === 'edge', 'the part file round-trips it');
+  }
+
   section('GD&T: symbol geometry');
   const allNums = (g) => [...g.strokes.flatMap((s) => s.segs.flat()), ...g.fills.flatMap((f) => f.pts.flat()), ...g.texts.flatMap((t) => [t.x, t.y, t.size]), ...g.box];
   const segsOf = (g) => g.strokes.flatMap((s) => s.segs);

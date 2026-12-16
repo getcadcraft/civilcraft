@@ -371,7 +371,7 @@ export function readDxfModel(text) {
       case 'RAY': case 'XLINE': return { ...e, start: P(10), direction: P(11) };
       case 'VIEWPORT': return { ...e, center: P(10), width: val(g, 40) || 0, height: val(g, 41) || 0, id: val(g, 69) || 0, viewCenter: point(g, 12, false),
         viewTarget: P(17), viewDirection: point(g, 16, true, { x: 0, y: 0, z: 1 }), viewHeight: val(g, 45) || 0, twist: (val(g, 51) || 0) * D2R,
-        lensLength: val(g, 42) ?? 50, frontClip: val(g, 43) || 0, backClip: val(g, 44) || 0, status: val(g, 90) || 0,
+        lensLength: val(g, 42) ?? 50, frontClip: val(g, 43) || 0, backClip: val(g, 44) || 0, status: val(g, 90) || 0, renderMode: val(g, 281) || 0,
         frozenLayers: g.filter(([c]) => c === 331).map(([, v]) => hx(v)) };
       case 'IMAGE': case 'WIPEOUT': return { ...e, insert: P(10), u: P(11), v: P(12), size: point(g, 13, false), def: hx(val(g, 340)), defReactor: hx(val(g, 360)),
         displayFlags: val(g, 70) || 0, clipping: val(g, 280) === 1, brightness: val(g, 281) ?? 50, contrast: val(g, 282) ?? 50, fade: val(g, 283) || 0,
@@ -385,7 +385,8 @@ export function readDxfModel(text) {
       }
       case 'MULTILEADER': return mleader(e, g);
       case 'ACAD_TABLE': return { ...e, insert: P(10), extrusion: ext, block: String(val(g, 2) ?? ''), partial: true };
-      case '3DSOLID': case 'REGION': case 'BODY': case 'LIGHT': case 'ACAD_PROXY_ENTITY': return e;   // type only
+      case '3DSOLID': case 'REGION': case 'BODY': case 'LIGHT': return e;   // type only
+      case 'ACAD_PROXY_ENTITY': return { ...e, classId: val(g, 91), gfxGroups: g.filter(([c]) => c === 310 || c === 92 || c === 160 || c === 93) };   // MW.513: its saved picture
       default: return { ...e, type: 'UNKNOWN', dxfName: type };
     }
   }

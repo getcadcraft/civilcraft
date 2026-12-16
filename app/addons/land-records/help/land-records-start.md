@@ -38,6 +38,7 @@ A record that states no area is "not compared". It is never shown as agreeing. T
 Tick the parcels, choose the change and press **Work it out**:
 
 - **Cut one parcel into equal lots**, or **cut lots of given areas off**, by parallel lines in a direction you give in degrees clockwise from north.
+- **Cut lots along a street frontage** with slide lines or swing lines (see below).
 - **Cut one parcel by a line** through two points.
 - **Cut one parcel along a bent line or curve**: type the points the cut passes through, one per line (easting, northing). A third number bends the piece that starts at that point into an arc: 0.5 bends it a little, 1 makes a half circle, and a positive number puts the arc to the right of the way you go. The cut must leave the parcel at both ends and cross its outline exactly twice.
 - **Cut one parcel along an arc** between two points, with a bulge you type, or **along the arc that leaves a given area** on the left of the way from the first point to the second. An arc is drawn as short chords within a millimeter of the true curve, and the areas are those of the chords.
@@ -46,6 +47,21 @@ Tick the parcels, choose the change and press **Work it out**:
 - **Change the land use or zone**.
 
 The result is shown with the parcels before and after and a balance of ground, which should be nothing. **Your lot rules** are limits you type yourself (the smallest lot, the shortest street frontage); new lots are checked against them. **Keep as a proposal** stores it with the drawing. **Apply to the drawing** replaces the old parcels with the new ones, each with a record that names what it came from, as one undo step.
+
+## Lots along a street frontage
+
+Tick one parcel, choose **Cut lots along a street frontage (slide lines)** or **(swing lines)**, and choose the frontage: click its sides in the picture or tick them in the list. Take more than one side to go round a corner; the sides must follow one another. A curved side works too. Where the lot's zoning names a street line, that side is ticked to start with.
+
+Type the areas in turn (for example `500, 700`). Each lot is cut off along the frontage, and what is left is the last lot.
+
+- **Slide lines** meet the frontage at the angle you type; 90 is square. Along a curve each line keeps that angle to the curve.
+- **Swing lines** all run through one point on the back boundary, away from the frontage: click a corner in the picture, or type the point.
+
+Lots run counterclockwise round the parcel; **Start from the other end of the frontage** runs them the other way. The result lists each lot's area and its **frontage** length, measured along the street (the arc length on a curve). Curved sides stay true curves, and areas are those of the curves. An area that cannot be met, or a lot line that would leave a lot in two pieces, is said in words and nothing changes.
+
+**Names of the new lots** offers the next free lot numbers, or the parcel's name with a letter. Joining lots numbered in one series gives the joined lot the lowest number.
+
+Not part of this: lot lines of any shape, laying out a whole block by itself, and rules about lot depth.
 
 ## Parcel lineage
 

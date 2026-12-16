@@ -92,8 +92,9 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 
 | Not built yet | Instead, today |
 |---|---|
-| Laying out lots by area or frontage, parcels from the lines around them, right-of-way | Draw each parcel by its corners, or enter its calls |
-| Curve tables and line tables on the plan; labels moved by hand | Every course is labeled along itself |
+| Laying out lots by area or frontage, parcels from the lines around them | Draw each parcel by its corners, or enter its calls |
+| Right-of-way widths that change along the way, rounded corners where two roads meet, cutting the parcels a right of way crosses, takings and easements | A right of way of one width each side is built ([A right of way along an alignment](topic:parcels#a-right-of-way-along-an-alignment)); draw the rest as parcels |
+| One curve table or line table across several parcels, number tags on the courses; labels moved by hand | Add a course table for each parcel ([A parcel table on the plan](topic:parcels#a-parcel-table-on-the-plan)); every course is labeled along itself |
 | Parcels in LandXML | Parcels are saved in the project file and go to the PDF, DWG and DXF |
 
 ## Traverses
@@ -102,7 +103,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 |---|---|
 | Least-squares adjustment, the transit rule, weighting angles against distances | The compass rule |
 | Deflection angles, zenith angles and slope distances, elevations by trigonometric leveling | Reduce to horizontal distances and angles right, or bearings |
-| Side shots, raw data files from data collectors | Import the points as a point file |
+| Side shots and raw data files from data collectors in the traverse tool | [Open a JobXML survey file](topic:import-points#open-a-jobxml-survey-file) as points, use [Survey adjustment](topic:soils-roads-survey-mines-links) (RW5, GSI, JobXML, CSV), or import a point file |
 
 ## Staking
 
@@ -202,3 +203,4 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Not built yet | Instead, today |
 |---|---|
 | Kerbs, sidewalks, parking and road markings from the map | Roads come in as center lines and flat surfaces with a width; draw the rest in the plan |
+| Water and green areas filled in the 3D view, on PDF sheets and in DXF | They are filled on the plan; 3D and exports show their outlines |

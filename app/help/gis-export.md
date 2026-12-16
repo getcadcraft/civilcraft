@@ -28,6 +28,8 @@ The dialog also holds the elevation grid export ({{ui:Surface as a GeoTIFF eleva
 | Kind | Shape | Fields |
 |---|---|---|
 | Survey points | Points with elevation | `P` point number, `N` northing, `E` easting, `Z` elevation, `D` description |
+| Drawn lines and polylines | Lines with elevations (arcs in straight pieces) | `NAME`, `SHAPE` |
+| Drawn closed shapes (as polygons) | Polygons | `NAME`, `SHAPE` |
 | Contours of existing ground, of the graded surface | Lines at their elevation | `ELEV` |
 | Breaklines | Lines with elevations | `NAME` |
 | Surface boundary | Polygon (the drawn boundary, else the surface's edge) | `NAME` |

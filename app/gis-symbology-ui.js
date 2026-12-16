@@ -45,7 +45,9 @@ export async function install(host) {
         for (const poly of g.c) for (const r of poly) r.forEach((pt, k) => { const q = v.toScreen(pt[0], pt[1]); if (k) p.lineTo(q.x, q.y); else p.moveTo(q.x, q.y); });
       }
       ctx.save(); ctx.globalAlpha = v.dark ? 0.5 : 0.45;
-      for (const [c, p] of paths) { ctx.fillStyle = c; ctx.fill(p, 'evenodd'); }
+      // Map layers (roads, water, green) overlap themselves (a crossing, grass inside a park) and wind outlines and holes opposite ways, so nonzero keeps the overlap filled.
+      const rule = l.source?.format === 'OpenStreetMap' ? 'nonzero' : 'evenodd';
+      for (const [c, p] of paths) { ctx.fillStyle = c; ctx.fill(p, rule); }
       ctx.restore();
     }
   });

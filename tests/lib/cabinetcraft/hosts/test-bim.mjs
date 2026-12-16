@@ -12,6 +12,7 @@ register('data:text/javascript,' + encodeURIComponent(`import { pathToFileURL } 
 export async function resolve(spec, ctx, next) {
   if (/^[A-Za-z]:/.test(spec)) return { url: pathToFileURL(spec).href, shortCircuit: true };
   if (spec === 'manifold-3d') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/manifold-3d/current/manifold.js')).href)}, shortCircuit: true };
+  if (spec === 'three') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/three/current/three.module.js')).href)}, shortCircuit: true };
   if (spec === 'proj4') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/proj4/current/proj4.esm.min.js')).href)}, shortCircuit: true };
   if (spec === 'delaunator') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/delaunator/current/index.js')).href)}, shortCircuit: true };
   if (spec === 'robust-predicates') return { url: ${JSON.stringify(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/robust-predicates/current/index.js')).href)}, shortCircuit: true };
@@ -178,6 +179,49 @@ if (!/bimcraft/.test(APP)) { ok(true, 'not BimCraft: skipped'); } else {
     const noSite = { ...project }; delete noSite.site;
     const m5 = await act('bim-place', 'bim-place', Pj.cleanProject(noSite));
     ok(/first level/.test(m5) && count() === before + els.length, 'a job with no room from the model is placed on the first level at the origin, and says so');
+    // ---- fill a wall and slatted panel (a free wall 3650 long, south of the house)
+    {
+      const L2 = OPS.snapshotModel(ed).levels[1].guid;
+      ed.modelChange(OPS.drawWalls({ storey: L1, segs: [{ a: [0, -3000], b: [3650, -3000] }], typeKey: 'int-2x4', topLevel: L2 }));
+      const wall = host.fill.walls().find((x) => Math.abs(x.a[1] + 3000) < 1 && Math.abs(x.b[1] + 3000) < 1);
+      ok(wall && near(wall.length, 3650, 0.5), 'Fill wall lists the walls with their length: ' + wall?.length);
+      const form = { wall: wall.guid, whole: true, tpl: 'base-door', target: 600, min: 450, max: 650, rule: 'equal', counter: true };
+      const psets = () => api.model.read((w2) => { const out = []; for (const x of furniture(w2)) { const p = w2.readPset(x.id, 'CabinetCraft'); if (/^(wallfill|slatpanel):/.test(p.Job)) out.push(p); } return out; });
+      const c0 = count(), u0 = ed.undoStack ? ed.undoStack.length : null;
+      const msg1 = await host.fill.place(form, project);
+      const made = psets();
+      const cabs = made.filter((p) => p.Kind === 'cabinet');
+      ok(cabs.length === 6 && near(cabs.reduce((q, p) => q + p.WidthMm, 0), 3650, 0.05) && made.filter((p) => p.Kind === 'counter').length === 1, 'six cabinets adding up to 3650 and one countertop: ' + msg1);
+      if (u0 !== null) ok(ed.undoStack.length === u0 + 1, 'one undo step');
+      ed.undo();
+      ok(count() === c0, 'one Undo removes the run');
+      ed.redo();
+      const msg2 = await host.fill.slats({ ...form, other: true, slatW: 40, slatD: 20, slatGap: 20, slatH: 2400, backing: true, backT: 12, whole: false, from: 500, to: 2500 }, project);
+      const sl = psets().find((p) => /^slatpanel:/.test(p.Job));
+      ok(sl && Number(sl.SlatCount) === 34 && Number(sl.SlatLength) === 2400, 'a 2000 panel: 34 slats 2400 long in the model: ' + msg2);
+      const sets = host.fill.sets();
+      ok(sets.length === 2 && sets.some((x) => x.set === 'F1') && sets.some((x) => x.set === 'S1'), 'both are listed from the model: ' + sets.map((x) => x.label).join(' | '));
+      const csv = host.fill.csv();
+      ok(/S1,S1,Slat,34,2400,40,20/.test(csv) && /Backing board,1,2400,2000,12/.test(csv), 'the wall list gives slat count and length', csv);
+      // the wall gets longer: Fill again follows it, under the same number, in one undo step
+      const w0 = new ModelWriter(ed.W, ed.api, ed.mid);
+      const u1 = ed.undoStack ? ed.undoStack.length : null;
+      const again = await host.fill.again('wallfill:F1', project);
+      ok(/F1: 6 cabinets/.test(again) && host.fill.sets().length === 2 && (u1 === null || ed.undoStack.length === u1 + 1), 'Fill again replaces the run under its number, one undo step: ' + again);
+      void w0;
+      const msg3 = await host.fill.place({ ...form, other: true }, project);
+      ok(/F2:/.test(msg3), 'a second run gets the next number: ' + msg3);
+      ok(/taken out/.test(await host.fill.remove('wallfill:F2')) && host.fill.sets().length === 2, 'Remove takes one run out');
+      await host.fill.remove('wallfill:F1'); await host.fill.remove('slatpanel:S1');
+      ok(count() === c0, 'all removed');
+      // fillers, wall cabinets and a gap at the ends: the model must still save (every number finite)
+      const saves = () => { try { return ed.save().length > 0; } catch (e) { return e.message; } };
+      for (const [what, extra] of [['a filler run', { rule: 'filler' }], ['a filler at both ends', { rule: 'filler', fillerAt: 'both' }], ['wall cabinets', { tpl: 'wall-door', target: 500, min: 300, max: 600 }]]) {
+        const m = await host.fill.place({ ...form, ...extra }, project);
+        ok(saves() === true, what + ' saves: ' + saves() + ' · ' + m);
+      }
+      for (const x of host.fill.sets()) await host.fill.remove(x.key);
+    }
     await started.loader.setEnabled('cabinetcraft', false);
     ok(started.list().find((a2) => a2.id === 'cabinetcraft').state === 'off', 'switched off');
   };

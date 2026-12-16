@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// gpu-with: public_html/assets/apps/partcraft/dev public_html/assets/scripts public_html/assets/vendor/manifold-3d
 /**
  * browser-history-folders.mjs — 0.13 MW.20 on the page as it ships: https://getcadcraft.com/lab/partcraft (headless Chromium, mesh kernel).
  * A part of 12 boxes: Shift-click steps 3-6, Group, name it; fold (one row with 4, volume unchanged to the last digit); Ctrl-click 2 and 8
@@ -7,7 +8,8 @@
  * a step in and out, Ungroup, Undo each; save and reopen (folders and fold state back; the saved text opens in the released reader's
  * rules: version unchanged, key ignored); the Filter menu (Suppressed, Uses parameter wall, with text, Esc); delete a folder (asks), Undo.
  * 0.14 MW.257: drag a step by the pointer (drop line, one undo step, refused or failing, folder joins) and the step preview under the pointer.
- *   PC_EXACT=0 node tools/partcraft-test/browser-history-folders.mjs [--state <file>] [--out <dir>]
+ * 0.15 MW.802: the steps of one body on two bodies built by Exact Solids (the body list, the view's menu, the Filter menu, a join).
+ *   PC_EXACT=0 node tools/partcraft-test/browser-history-folders.mjs [--state <file>] [--out <dir>] [--bodies]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,6 +33,110 @@ const undo = async () => { await page.keyboard.press('Control+z'); await settle(
 const open = (obj) => pc((t) => window.partcraft.openText(t, 'T.partcraft.json'), JSON.stringify(obj));
 const mk = () => ({ format: 'partcraft', version: 2, name: 'Part1', units: 'mm', resolution: 64, seq: 13, rollback: null, features: Array.from({ length: 12 }, (_, i) => ({ id: 'f' + (i + 1), type: 'shape', kind: 'box', name: 'Box' + (i + 1), plane: { kind: 'base', name: 'top' }, at: [i * 50, 0], op: 'add', length: 10 + i, width: 10, height: 10, centred: false })) });
 const part0 = mk();
+// 0.15 MW.802: the steps of one body (Exact Solids, the add-on, as a person has it). `--bodies` runs this part alone.
+async function bodySteps() {
+  console.log('\n== MW.802 the steps of one body');
+  // the list's rows by name; an under-defined sketch's name carries a "(−) " mark in front, which is not part of the name
+  const rows = async () => (await page.$$eval('.pc-tree .pc-node[data-id], .pc-tree .pc-node[data-folder]', (b) => b.map((x) => x.dataset.id ? x.querySelector('.pc-node-name').textContent : '[' + x.querySelector('.pc-node-name').textContent + ']').join('|'))).replace(/\(−\) /g, '');
+  await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}), 'exact-solids': true }; localStorage.setItem(k, JSON.stringify(p)); });
+  await h.open(); await settle();
+  await page.waitForFunction(() => window.ccExactSolids?.on, null, { timeout: 30000 }).catch(() => {}); await settle();
+  ok(await pc(() => !!window.ccExactSolids?.on), 'the Exact Solids add-on is on');
+  // two bodies, each: sketch, extrude, hole (with its sketch), fillet; body A's first two steps in a folder, body B's too
+  const json = await pc(() => {
+    const { P, S } = window.partcraft, part = P.newPart('Two');
+    const sk = (plane, draw) => { const s = S.newSketch(); draw(s); return P.addFeature(part, 'sketch', { plane, sketch: s }); };
+    for (const [x, w] of [[0, 60], [100, 40]]) {
+      const s1 = sk({ kind: 'base', name: 'top' }, (s) => S.addRect(s, [x, 0], [x + w, 40]));
+      const ex = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10, ...(x ? { op: 'new' } : {}) });
+      const s2 = sk({ kind: 'face', feature: ex.id, face: 'end' }, (s) => S.addPoint(s, x + 20, 20));
+      P.addFeature(part, 'hole', { sketch: s2.id, kind: 'simple', d: 8, through: true });
+      (part.folders ||= []).push({ id: 'd' + (part.folders.length + 1), name: x ? 'Lug' : 'Plate', first: s1.id, last: ex.id, open: false });
+    }
+    return JSON.stringify(part);
+  });
+  await open(JSON.parse(json)); await settle();
+  // the fillets come from the built edges (as a pick gives them): the upright edge of each body farthest in x
+  await pc(() => {
+    const { P } = window.partcraft, part = window.partcraft.part;
+    for (const ex of part.features.filter((f) => f.type === 'extrude')) {
+      const e = window.partcraft.regen.edges.filter((x) => x.type === 'line' && x.faces.every((n) => n.startsWith(ex.id + '.side:')) && Math.abs(x.a[1] - x.b[1]) > 5).sort((a, b) => b.at[0] - a.at[0])[0];
+      P.addFeature(part, 'fillet', { edges: [{ faces: [...e.faces], at: e.at.map((v) => +v.toFixed(6)) }], r: 3 });
+    }
+    window.partcraft.rebuild();
+  });
+  await settle();
+  const bodies = () => pc(() => (window.partcraft.regen.bodies || []).map((b) => b.id));
+  const state = () => pc(() => JSON.stringify([window.partcraft.part.features, window.partcraft.part.folders, window.partcraft.undoDepth]));
+  const bad = await pc(() => [...window.partcraft.regen.results].filter(([, r]) => r.status !== 'ok').map(([k, r]) => k + ': ' + r.message).join('; '));
+  const ids = await bodies();
+  const F = await pc(() => window.partcraft.part.features.map((f) => ({ id: f.id, type: f.type, name: f.name })));
+  ok(ids.length === 2 && !bad && F.length === 10, `two bodies (${ids}), ten steps, all built ${bad}`);
+  const names = (list) => list.map((i) => F[i].name);
+  // A: its sketch, extrude, hole sketch, hole, fillet (steps 0-3 and 8); B: 4-7 and 9
+  const wantA = ['[Plate]', ...names([0, 1, 2, 3, 8])].join('|'), wantB = ['[Lug]', ...names([4, 5, 6, 7, 9])].join('|');
+  const all = await rows(), before = await state(), v0 = await vol();
+  const line = () => page.locator('[data-body-line]');
+  const panel = async () => { await page.keyboard.press('Escape'); await page.waitForSelector(`[data-body-row="${ids[0]}"]`, { timeout: 8000 }); };
+  await panel();
+  await page.click(`[data-body-row="${ids[0]}"] [data-body-steps]`); await page.waitForTimeout(300);
+  ok((await rows()) === wantA, `Show its steps (body A's row): ${await rows()}`);
+  ok(await line().isVisible() && /Steps of /.test(await line().textContent()) && /6 of 10|5 of 10/.test(await page.textContent('.pc-filter-count')), `the line says whose: "${(await line().textContent()).trim()}", ${await page.textContent('.pc-filter-count')}`);
+  await shot('mw802-1-body-a');
+  await page.click('[data-body-clear]'); await page.waitForTimeout(300);
+  ok((await rows()) === all && !(await line().isVisible()), `Show all steps: the whole history is back (${await rows()})`);
+  // right click on the other body's row (on its volume, not on the name box)
+  await panel();
+  await page.click(`[data-body-row="${ids[1]}"] .pc-muted`, { button: 'right' }); await page.waitForTimeout(300);
+  ok((await rows()) === wantB, `right click on body B's row: ${await rows()}`);
+  // the Filter menu: the same, and the other body from its list; Esc in the box clears
+  ok(await page.locator('[data-tree-filter] input[data-filter="body"]').isChecked(), 'the Filter menu shows it ticked');
+  await page.click('[data-tree-filter] > summary'); await page.selectOption('[data-filter-body]', ids[0]); await page.waitForTimeout(300);
+  ok((await rows()) === wantA, `Filter > Which body: ${await rows()}`);
+  await shot('mw802-2-filter-menu');
+  await page.click('[data-tree-filter] > summary');
+  await page.focus('[data-tree-search]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  ok((await rows()) === all && !(await line().isVisible()), 'Esc in the search box: the whole history');
+  // right click on a body in the view
+  await panel();
+  await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); }); await page.waitForTimeout(400);
+  const at = await pc(() => {
+    const v = window.partcraft.view, r = v.canvas.getBoundingClientRect(), R = window.partcraft.regen;
+    for (let y = r.top + 20; y < r.bottom - 20; y += 12) for (let x = r.left + 20; x < r.right - 20; x += 12) {
+      if (document.elementFromPoint(x, y) !== v.canvas) continue;
+      const hit = v.pickAt(x, y, { planes: false });
+      if (hit?.kind === 'face' && R.faceBody[hit.face] === R.bodies[1].id) return [x, y];
+    }
+    return null;
+  });
+  if (at) await page.mouse.click(at[0], at[1], { button: 'right' });
+  const item = page.locator('[data-body-menu] >> text=Show its steps');
+  await item.waitFor({ timeout: 8000 }).catch(() => {});
+  ok(!!at && await item.count() === 1, 'right click on body B in the view: its menu has Show its steps');
+  await shot('mw802-3-view-menu');
+  if (await item.count()) { await item.click(); await page.waitForTimeout(300); ok((await rows()) === wantB, `from the view: ${await rows()}`); await page.click('[data-body-clear]'); await page.waitForTimeout(300); }
+  ok((await state()) === before && (await vol()) === v0 && (await rows()) === all, 'nothing in the part changed: same steps, folders, undo depth and volume');
+  // a step that joins the two bodies: the result lists the steps of both and the join; a filtered body that is joined away lets go
+  await panel();
+  await page.click(`[data-body-row="${ids[1]}"] [data-body-steps]`); await page.waitForTimeout(300);
+  await pc(([a, b]) => { window.partcraft.commit('Move', () => { const P = window.partcraft.P, part = window.partcraft.part; P.addFeature(part, 'movebody', { bodies: [b], mode: 'translate', dx: -50, dy: 3, dz: -7 }); P.addFeature(part, 'combine', { op: 'join', target: a, tools: [b] }); }); }, ids);
+  await settle();
+  const after = await bodies();
+  ok(after.length === 1 && after[0] === ids[0], `Move body then Combine join: one body (${after})`);
+  ok(!(await line().isVisible()) && (await page.locator('.pc-tree .pc-node[data-id]').count()) >= 8, `the filter on the joined-away body let go: "${await h.statusText()}"`);
+  await page.click('[data-tree-filter] > summary'); await page.check('[data-tree-filter] input[data-filter="body"]'); await page.waitForTimeout(300); await page.click('[data-tree-filter] > summary');
+  const joined = await page.locator('.pc-tree .pc-node[data-id]').count(), count = await page.textContent('.pc-filter-count');
+  ok(/12 of 12/.test(count) && joined >= 8, `the result: every step of both bodies and the two joining steps (${count}: ${await rows()})`);
+  await shot('mw802-4-joined');
+  await undo();
+  ok((await bodies()).length === 2 && (await rows()) === wantA, `Undo: two bodies, and the filter (still on A) shows A's steps again: ${await rows()}`);
+  await page.click('[data-body-clear]'); await page.waitForTimeout(300);
+}
+const quietErrors = () => { const n = h.problems.filter((x) => /429/.test(x)).length; const errs = h.problems.filter((x) => !/429/.test(x)); ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : '') + ` (429 rate-limit lines set aside: ${n})`); };
+if (process.argv.includes('--bodies')) {
+  try { await bodySteps(); quietErrors(); } catch (e) { await h.failed(e); }
+  await h.finish();
+}
 try {
   console.log('\n== MW.20 folders');
   ok(await pc(() => !window.partcraft.useExact), 'default (mesh) kernel');
@@ -261,7 +367,7 @@ try {
   await drag('f6', 'f5', 'bottom');
   ok((await order()) === 'f1,f2,f3,f4,f5,f6' && !(await inFolder()), 'dragged out to the end: out of the folder: ' + await order());
 
-  const errs = h.problems.filter((x) => !/429/.test(x));
-  ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
+  await bodySteps();
+  quietErrors();
 } catch (e) { await h.failed(e); }
 await h.finish();

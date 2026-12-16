@@ -75,6 +75,10 @@ PNEZD and PENZD cannot be told apart from the numbers. The guess follows **Point
 
 A point's group is the first word of its description in capitals. "GRD", "grd shot" and "Grd" are all group GRD. A point without a description is in "(no description)". See [Import survey points](topic:import-points).
 
+## JobXML survey files
+
+A `.jxl` or `.xml` file that holds a JobXML job is read as survey points, not as columns of text: stored coordinates and the points worked out from total station shots. See [Open a JobXML survey file](topic:import-points#open-a-jobxml-survey-file) for what is read and what is left out. The reader has only been tried on files made for testing it.
+
 ## Writing points
 
 CivilCraft does not export a point text file yet. Points go out in LandXML (as CgPoints), in the project file, and through GIS {{ui:Export}} as a shapefile, GeoPackage or GeoJSON with P, N, E, Z and D fields ([Export as-built data for GIS](topic:gis-export)). See [Not built yet](topic:not-built-yet).

@@ -1,0 +1,11 @@
+{
+  "id": "test.workspace",
+  "name": "Test workspace",
+  "version": "1.0.0",
+  "apps": ["cadcraft"],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["commands", "panel"],
+  "description": "A test add-on for api.workspace (VX.3): its own layout with a tool column, a control bar, a menu, File entries and the Layers list on the right."
+}

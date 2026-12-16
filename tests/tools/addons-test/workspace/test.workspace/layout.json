@@ -1,0 +1,23 @@
+{
+  "format": "cadcraft-workspace",
+  "version": 2,
+  "id": "test-workspace",
+  "name": "Test workspace",
+  "description": "A test layout an add-on registers itself: a tool column, a control bar, its own menu and Layers on the right.",
+  "look": { "density": "compact", "outline": "none", "tabs": "underline" },
+  "blocks": [
+    { "block": "menubar", "place": "top", "order": 0, "shell": true,
+      "menus": [
+        { "id": "file", "name": "File", "items": ["file.new", "file.open", "file.save", "file.saveas", "file.close"] },
+        { "id": "edit", "name": "Edit", "items": ["edit.undo", "edit.redo", "edit.copy", "edit.paste", "edit.delete", "addon:WSBOX"] },
+        { "id": "view", "name": "View", "items": ["view.extents", "view.zoomin", "view.zoomout"] },
+        { "id": "help", "name": "Help", "items": ["app.about"] }
+      ] },
+    { "block": "addon", "slot": "bar", "place": "top", "order": 5, "label": "Controls" },
+    { "block": "addon", "slot": "tools", "place": "stage-left", "order": 0, "label": "Tools" },
+    { "block": "addon", "place": "left-panel", "away": true },
+    { "block": "palettes", "place": "right-panel", "lower": ["layers"] },
+    { "block": "toolbar", "place": "none" },
+    { "block": "viewtabs", "place": "view-bottom", "order": 0, "mode": "all" }
+  ]
+}

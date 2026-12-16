@@ -87,6 +87,7 @@ A program of your own can connect to CivilCraft through **CadCraft Studio** on t
 | `final` | `true` on the last `drag` notice of a drag. While a drag goes on there is at most one notice every 250 ms. |
 | `at` | When it happened (date and time, UTC). |
 
+- **What you do by hand.** Clicking or picking something sends a `selection` notice with its ids. Dragging something so that the file changes sends a `drag` notice with `final: true` when you let go. Moving or turning the view, or a box selection, sends no `drag`.
 - **Choosing what you get.** Call the tool `changes_watch` with `kinds` and/or `apps` to hear only those; call it with nothing to hear everything again.
 - **After a break.** Call `changes_since` with the last `seq` you saw. It returns the notices of the last five minutes after that number, with `missed: true` when older ones were already dropped: then read the file again with the app's read tools.
 

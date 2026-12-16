@@ -216,6 +216,47 @@ export async function clashSetsMode({ APP, WebIFC, IfcModel, quiet }) {
   let big = ''; try { S.saveOp({ result: { ...again, hits: Array.from({ length: 5000 }, (_, i) => ({ ...again.hits[0], id: 'x'.repeat(90) + i, na: 'n'.repeat(300), nb: 'n'.repeat(300), note: 'q'.repeat(1000) })) } }); } catch (e) { big = e.key; }
   ok(big === 'clash.save.toobig', 'a result too large for the file is refused before anything is written');
 
+  // ---- MW.441: the record of what a run covered
+  console.log('== the record of a run');
+  const REC = await import(path.join(APP, 'clash-record.js'));
+  const t = (k, v = {}) => k + Object.entries(v).map(([a, b]) => ' ' + a + '=' + b).join('');
+  const lv = { 1: 'Level 1', 3: 'Level 1', 2: 'Level 2', 4: 'Level 2' };
+  const mk = (over = {}) => REC.buildRecord({
+    at: '2026-12-13T10:00:00Z', who: 'EL', ms: 1234, ruleSet: '', rules: REC.rulesOf(null, { tol: 0.01, joined: true }),
+    files: [{ name: 'house.ifc', size: 100, mod: '2026-12-01T00:00:00.000Z', linked: false }],
+    checks: [{ a: { def: { value: 'cls:IfcDuctSegment' }, keys: [1, 3, 5] }, b: { def: { value: 'cls:IfcBeam' }, keys: [2, 4] } }],
+    universe: [1, 2, 3, 4, 5, 6, 7], noShape: [{ key: 8, guid: G('N'), name: 'Duct with no shape' }], drawn: new Set([1, 2, 3, 4]),
+    joined: [[1, 2], [6, 7]], dropped: [{ a: 3, b: 4, why: 'host' }, { a: 4, b: 3, why: 'host' }], levelOf: (k) => lv[k] || '', guidOf: (k) => G(String.fromCharCode(96 + k)),
+    tested: 5, found: 2, approved: 1, ...over,
+  });
+  const one = mk(), o = one.record.out;
+  ok(one.record.a === 3 && one.record.b === 2 && one.record.checks[0].a.n === 3 && one.record.tested === 5 && one.record.found === 2, 'record: set sizes, pairs tested, clashes found');
+  ok(o.neither.n === 2 && o.nogeom.n === 2 && o.nogeom.names[0] === 'Duct with no shape' && one.keys.neither.join() === '6,7' && one.keys.nogeom.join() === '5,8', 'record: left out in neither set and with no shape', o);
+  ok(o.joined.pairs === 1 && o.joined.n === 2 && o.host.pairs === 1 && o.host.n === 2 && !o.system && !o.touching, 'record: left out by a rule, one pair each way round once');
+  ok(JSON.stringify(one.record.levels) === JSON.stringify([{ name: 'Level 1', n: 2 }, { name: 'Level 2', n: 2 }]) && REC.leftOut(one.record) === 4, 'record: levels covered, and the total left out');
+  const rs = REC.rulesOf({ tolerance: 0.02, clearance: 0.05, ignore: { joined: false, sameSystem: true, sameHost: true, touching: 0.003 } });
+  ok(rs.map((r) => r.kind).join() === 'hard,clearance,system,host,touching' && rs[1].tol === 0.05, 'the rules of a rule set, each with its tolerance');
+  ok(REC.diffRecords(one.record, mk().record).length === 0 && REC.diffRecords(undefined, one.record).length === 0, 'the same run again, or no earlier record: no difference');
+  const two = mk({ checks: [{ a: { def: { value: 'pick' }, keys: [1] }, b: { def: { value: 'cls:IfcBeam' }, keys: [2, 4] } }], rules: [{ kind: 'hard', tol: 0.05 }, { kind: 'host' }], files: [{ name: 'house.ifc', size: 120, mod: '2026-12-02T00:00:00.000Z', linked: false }] });
+  const df = REC.diffRecords(one.record, two.record);
+  ok(df.some((d) => d.code === 'set' && d.side === 'a' && d.from === 3 && d.to === 1) && !df.some((d) => d.code === 'set' && d.side === 'b'), 'difference: set A fell by more than a tenth, set B did not', df);
+  ok(['def', 'rule.tol', 'rule.added', 'rule.removed', 'file.changed'].every((c) => df.some((d) => d.code === c)), 'difference: definition, tolerance, rule added and removed, model file changed', df);
+  two.record.diff = df;
+  const words = REC.describeRecord(two.record, t);
+  ok(/a=1 b=2/.test(words.summary) && words.sections.find((s) => s.id === 'out').lines.every((l) => l.reason) && words.sections.find((s) => s.id === 'diff').lines.length === df.length, 'the words: a summary, a reason on each left-out line, a line per difference');
+  ok(REC.recordCsv(mk({ who: '=cmd()' }).record, (k, v = {}) => (k === 'clash.rec.who' ? v.who : k)).includes("'=cmd()"), 'the CSV does not let a cell run as a formula');
+  const kept = R.unpackResult(R.packResult({ ...carried, record: two.record }));
+  ok(JSON.stringify(kept.record) === JSON.stringify(two.record), 'the record is kept with the result, unchanged');
+  ok(R.unpackResult(R.packResult(carried)).record === undefined && R.unpackResult('{"hits":[],"record":{"nope":1}}').record === undefined, 'a result saved by an earlier version reads with no record');
+  const issue = R.groupTopics({ ...carried, record: one.record }, { guid: () => 'g', now: 'n' })[0];
+  ok(/^Check run 2026-12-13 10:00 UTC/.test(issue.description) && !/^Check run/.test(R.groupTopics(carried, { guid: () => 'g', now: 'n' })[0].description), 'an issue made from the result names the run');
+  const E2 = [box(1, 0, 0, 0, 1, 1, 1), box(2, 0.5, 0.5, 0.5, 1, 1, 1)];
+  let total = -1; K.clashes(E2, E2, { onProgress: (d, n) => { total = n; } });
+  ok(total === 1, 'an element in both sets: a pair is compared and counted once', total);
+  const seenPairs = [], gone2 = [];
+  await RU.runRuleSet({ name: 'T', tolerance: 0.001, pairs: [{ a: 'A', b: 'B' }], ignore: { sameSystem: true } }, { ...env, checked: (c) => seenPairs.push(c), dropped: (c, why) => gone2.push(why) });
+  ok(seenPairs.length === 1 && seenPairs[0].ka.length === 4 && gone2.includes('system'), 'a rule-set run reports what it checked and what a rule left out');
+
   console.log(`clash sets: ${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
 }

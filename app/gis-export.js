@@ -31,11 +31,15 @@ import { t } from './i18n.js';
 import { zip } from './zipfile.js';
 import { mapXY, ringArea, pointInRing } from './gis-geom.js';
 import { DIA_UNIT } from './pipes.js';
+import { isDrawn } from './drawing.js';
+import { flatten } from './featureline.js';
 import { frame, transformer, prjFor, METRES_PER as CRS_METRES } from './crs.js';
 
 // [key, label key, geometry, file stem] (labels looked up when used: language files load after this module)
 const KINDS = [
   ['points', 'gexp.kind.points', 'pt', 'survey_points'],
+  ['drawing', 'gexp.kind.drawing', 'ln', 'drawn_lines'],   // FX.1212: the Drawing tab's lines and polylines (feature lines with a shape)
+  ['drawing-closed', 'gexp.kind.drawing-closed', 'pg', 'drawn_closed'],
   ['contours-eg', 'gexp.kind.contours-eg', 'ln', 'contours_existing'],
   ['contours-fg', 'gexp.kind.contours-fg', 'ln', 'contours_graded'],
   ['breaklines', 'gexp.kind.breaklines', 'ln', 'breaklines'],
@@ -83,6 +87,13 @@ function build(project, key) {
   switch (key) {
     case 'points': return { hasZ: project.points.some((q) => q.z !== null), fields: [F('P', 'text'), F('N', 'number'), F('E', 'number'), F('Z', 'number'), F('D', 'text')],
       features: project.points.map((q) => feat({ t: 'pt', c: q.z === null ? [q.x, q.y] : [q.x, q.y, q.z] }, { P: q.n, N: q.y, E: q.x, Z: q.z, D: q.d || '' })), coordFields: { N: 'y', E: 'x' } };
+    case 'drawing': case 'drawing-closed': {   // FX.1212: drawn shapes as lines (open) and polygons (closed); arcs in straight pieces within 0.01
+      const want = key === 'drawing-closed', list = (s.features || []).filter((f) => isDrawn(f) && !!f.closed === want && f.pts.length >= 2);
+      return { hasZ: true, fields: [F('NAME', 'text'), F('SHAPE', 'text')], features: list.map((f) => {
+        const fl = flatten(f).map((p) => [p.x, p.y, Number.isFinite(p.z) ? p.z : 0]);
+        return feat(want ? { t: 'pg', c: [[close(fl)]] } : { t: 'ln', c: [fl] }, { NAME: f.name, SHAPE: f.shape });
+      }) };
+    }
     case 'contours-eg': case 'contours-fg': {
       const sf = key === 'contours-eg' ? project.eg().surface : project.graded().surface;
       const list = sf ? project.contours(sf, key === 'contours-eg' ? 'eg' : 'fg') : [];

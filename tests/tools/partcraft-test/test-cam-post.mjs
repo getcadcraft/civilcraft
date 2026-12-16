@@ -59,6 +59,74 @@ export async function runCamPostTests({ ok, section, near, extra = [] }) {
     const one1 = PO.postSides(one, { post: 'grbl', name: 'Mouse' });
     ok(one1.length === 1 && one1[0].suffix === '' && one1[0].text === PO.post(one, { post: 'grbl', name: 'Mouse' }).text, 'one side: one file, byte for byte what post() gives');
   }
+  // ---- 0.15 MW.727: a pattern of the setup
+  {
+    section('Post: the same part at more places (0.15 MW.727)');
+    const PT = await import(DEV + 'cam-pattern.js');
+    const mv = () => [{ k: 'rapid', p: [1, 2, 5] }, { k: 'feed', p: [1, 2, -2], f: 300 }, { k: 'arc', p: [11, 2, -2], c: [6, 2], sw: Math.PI, f: 600 }, { k: 'rapid', p: [11, 2, 5] }];
+    const drill = [{ k: 'rapid', p: [20, 20, 5] }, { k: 'cycle', kind: 'peck', init: 5, f: 100, holes: [{ at: [20, 20], top: 0, z: -8, r: 2, q: 3, ret: 'init' }] }];
+    const src = [path1({ id: 'p', name: 'Pocket', type: 'pocket' }, tools[0], mv()), path1({ id: 'd', name: 'Holes', type: 'drill' }, tools[2], drill, 2000)];
+    const places = PT.placesOf(PT.cleanPattern({ nx: 2, ny: 2, dx: 60, dy: 45 }));
+    const copy = { id: 'mine', text: PB.postCopy('fanuc', 'mine', 'Mine') };
+    for (const kind of ['grbl', 'fanuc', 'linuxcnc', 'heidenhain', 'custom:mine']) {
+      const text = (paths) => PO.post(prog(paths), { post: kind, name: 'Part', posts: [copy] }).text;
+      const plain = text(src), out = text(PT.placeSections(src, places, 'op'));
+      const semi = kind === 'heidenhain';
+      const notes = out.split('\n').map((l) => (semi ? l.replace(/^\d+ /, '') : l)).filter((l) => /^[;(] ?Place /.test(l));
+      const want = ['1 of 4, X0 Y0', '2 of 4, X60 Y0', '3 of 4, X0 Y45', '4 of 4, X60 Y45'].map((s) => (semi ? '; Place ' + s : '(Place ' + s + ')'));
+      ok(notes.join('|') === [...want, ...want].join('|'), `${kind}: each copy under a comment naming its place (${notes.length})`);
+      ok(!/Place \d/.test(plain) && text(src) === plain && (() => { const bare = (x) => x.split('\n').filter((l) => !/Place 1 of 1/.test(l)).map((l) => (semi ? l.replace(/^\d+ /, '') : l)).join('\n'); return bare(text(PT.placeSections(src, PT.placesOf(PT.cleanPattern({})), 'op'))) === bare(plain); })(), `${kind}: without a pattern the output has no place lines, and one place is the same moves`);
+      if (kind === 'grbl') {
+        const g2 = out.split('\n').filter((l) => /^G[23]( |$)/.test(l));
+        ok(g2.length === 4 && g2.every((l) => /I5 J0/.test(l)) && g2.map((l) => l.match(/X[\d.]+/)[0]).join() === 'X11,X71,X11,X71', 'grbl: four arcs with the same I J, X shifted by 60: ' + g2[0]);
+        ok(/^X20 Y20$/m.test(out) && /^X80$/m.test(out) && /^X20 Y65$/m.test(out) && (out.match(/^X80$/gm) || []).length === 2, 'grbl: the drill points are shifted (unchanged words dropped)');
+        ok((out.match(/^M0$/gm) || []).length === 1 && (out.match(/^T\d/gm) || []).length === 2, 'grbl: one tool change for the whole plate');
+        const each = text(PT.placeSections(src, places, 'place'));
+        ok((each.match(/^M0$/gm) || []).length === 7, 'grbl, each place first: the tools are changed again at every place');
+      }
+    }
+    const absArc = PB.postCopy('grbl', 'abs', 'Abs').replace(/\{arc\.i\}/g, '{arc.cx}').replace(/\{arc\.j\}/g, '{arc.cy}');
+    if (/arc\.cx/.test(absArc)) {
+      const out = PO.post(prog(PT.placeSections(src, places, 'op')), { post: 'custom:abs', name: 'Part', posts: [{ id: 'abs', text: absArc }] }).text;
+      ok(/I66 J2/.test(out) && /I6 J47/.test(out), 'a post writing absolute arc centres gets them shifted too');
+    }
+  }
+  // ---- 0.15 MW.725: a manual G-code step between operations
+  {
+    section('Post: a manual G-code step (0.15 MW.725)');
+    const mv = (z) => [{ k: 'rapid', p: [0, 0, 5] }, { k: 'feed', p: [0, 0, z], f: 300 }, { k: 'feed', p: [10, 0, z], f: 600 }, { k: 'rapid', p: [10, 0, 5] }];
+    const opA = { id: 'oa', name: 'Rough', type: 'pocket' }, opB = { id: 'ob', name: 'Finish', type: 'contour' };
+    const step = (lines, more = {}) => ({ op: { id: 'm', name: 'Move the clamp', type: 'manual', ...more }, kind: 'manual', lines, moves: [], warnings: [] });
+    const A = path1(opA, tools[0], mv(-2)), B = path1(opB, tools[0], mv(-2)), B2 = path1(opB, tools[1], mv(-2));
+    const run = (paths, kind, posts) => PO.post(prog(paths), { post: kind, name: 'Part', posts }).text.split('\n');
+    const copy = { id: 'mine', text: PB.postCopy('fanuc', 'mine', 'Mine') };
+    for (const kind of ['grbl', 'fanuc', 'linuxcnc', 'heidenhain', 'custom:mine']) {
+      const semi = kind === 'heidenhain', fanucLike = kind === 'fanuc' || kind === 'custom:mine';
+      const lines = run([A, step(['M0', 'G4 P1.50  ; wait {name}']), B], kind, [copy]);
+      const bare = (l) => (semi ? l.replace(/^\d+ /, '') : l);
+      const at = lines.findIndex((l) => bare(l) === (semi ? '; Move the clamp' : '(Move the clamp)'));
+      ok(at > 0 && bare(lines[at + 1]) === 'M0' && bare(lines[at + 2]) === 'G4 P1.50  ; wait {name}', `${kind}: the name as a comment in the post's style, then the lines as typed`);
+      const after = lines.slice(at + 3).join('\n');
+      ok(lines.slice(0, at).join('\n').includes(semi ? '; Rough' : '(Rough') && after.includes(semi ? '; Finish' : '(Finish'), `${kind}: between the two operations`);
+      if (semi) ok(/TOOL CALL 1 Z S12000/.test(after) && /\bM3\b/.test(after) && /X\+10/.test(after) && /F300/.test(after) && /F600/.test(after) && /\bM8\b/.test(after), 'heidenhain: tool call, spindle, coolant, positions and feeds again');
+      else ok(/\bT1\b/.test(after) && /S12000 M3/.test(after) && /\bM8\b/.test(after) && /G54/.test(after) && /G90/.test(after) && /F300\.?/.test(after) && /F600\.?/.test(after) && (!fanucLike || /G43 Z5\. H1/.test(after)), `${kind}: units and work offset, tool, spindle, coolant and feeds again`);
+      ok(!/\bM0\b/.test(after), `${kind}: the same tool is still in: no second stop to change it`);
+      ok(run([A, step(['M0'], { suppressed: true }), B].map((p) => (p.op.suppressed ? { op: p.op, suppressed: true, moves: [] } : p)), kind, [copy]).join('\n') === run([A, B], kind, [copy]).join('\n'), `${kind}: a suppressed step: the file is the same as with none`);
+      // first and last in the list: inside the program
+      const first = run([step(['M0']), A], kind, [copy]), last = run([A, step(['G4 P9'])], kind, [copy]);
+      const head = first.findIndex((l) => /Move the clamp/.test(l)), tail = last.findIndex((l) => /G4 P9/.test(l));
+      const open = first.findIndex((l) => semi ? /BEGIN PGM/.test(l) : /G90/.test(l)), end = last.findIndex((l) => /\bM30\b|\bM2\b|END PGM/.test(l));
+      ok(open >= 0 && head > open && tail >= 0 && end > tail && last.slice(tail).some((l) => /\bM9\b/.test(l)), `${kind}: first comes after the program start, last before the end (coolant still switched off there)`);
+    }
+    const g = run([A, step(['M0']), B2], 'grbl');
+    const gAt = g.indexOf('(Move the clamp)');
+    ok(g.slice(gAt + 2).includes('M0') && g.slice(gAt + 2).includes('M5') && g.slice(gAt + 2).includes('T2'), 'grbl: another tool after the step still gets its stop to change it');
+    ok(/G0 X0 Y0/.test(run([A, step(['G0 X0 Y0']), B], 'grbl').join('\n')), 'a motion line is written as typed');
+    ok(run([step(['M0'])], 'grbl').includes('M0'), 'a program of a manual step alone posts');
+    const sided = PO.postSides(prog([A, step(['G4 P7'], { side: 'b' }), path1({ ...opB, side: 'b' }, tools[0], mv(-4))], { setup: { sides: { about: 'x', split: null, overlap: 0.5 } } }), { post: 'grbl', name: 'Two' });
+    ok(sided.length === 2 && !/G4 P7/.test(sided[0].text) && /\(Move the clamp\)\nG4 P7\n/.test(sided[1].text), 'two sides: the step stays in its own side\'s file');
+    ok(PO.postLegacy(prog([A, step(['M0']), B]), { post: 'grbl' }).text === PO.postLegacy(prog([A, B]), { post: 'grbl' }).text, 'the reference writer passes over it');
+  }
   const cycle = (kind, init, f, holes) => ({ k: 'cycle', kind, init, f, holes });
   const hole = (x, y, z, r, q, ret = 'init') => ({ at: [x, y], top: 0, z, r, q, ret });
   const hand = [
@@ -353,6 +421,22 @@ export async function runCamPostTests({ ok, section, near, extra = [] }) {
     ok(two.filter((l) => /CYCL DEF 203/.test(l)).length === 2, 'a hole of another depth gets its own cycle definition');
     const topped = drillProg('drill', [{ at: [5, 5], top: -5, z: -12, r: -3, q: 0, ret: 'r' }]);
     ok(/Q203=-5 ;SURFACE/.test(H(topped).text) && /Q201=-7 ;DEPTH/.test(H(topped).text) && /Q200=2 ;SET/.test(H(topped).text), 'depth and clearance are measured from the hole top, the top itself is written signed');
+    // 0.15 MW.742: the wait at the bottom, in each built-in post's own form
+    const dp = (kind, extra) => ({ setup: sample.setup, model: sample.model, paths: [{ op: { id: 'b', name: 'D', type: 'drill' }, tool: sample.paths[1].tool, speeds: { rpm: 3000 }, moves: [{ k: 'rapid', p: [15, 30, 10] }, { k: 'cycle', kind, init: 10, f: 120, holes: [hl(5, 5, kind === 'drill' ? 0 : 4), hl(15, 5, kind === 'drill' ? 0 : 4)], ...extra }] }] });
+    const posted = (post, kind, extra) => PO.post(dp(kind, extra), { post }).text;
+    const count = (text, re) => (text.match(re) || []).length;
+    for (const post of ['fanuc', 'linuxcnc', 'grbl', 'heidenhain']) for (const kind of ['drill', 'peck', 'chipbreak']) ok(posted(post, kind, { dwell: 0 }) === posted(post, kind, {}), `${post} ${kind}: a dwell of 0 changes nothing`);
+    ok(/G82 X5\. Y5\. Z-12\. R2\. P500 F120\./.test(posted('fanuc', 'drill', { dwell: 0.5 })) && !/G81|G4 /.test(posted('fanuc', 'drill', { dwell: 0.5 })), 'Fanuc-style: drill with a dwell is G82 with P in milliseconds');
+    ok(/G82 X5 Y5 Z-12 R2 P0\.5 F120/.test(posted('linuxcnc', 'drill', { dwell: 0.5 })), 'LinuxCNC: G82 with P in seconds');
+    ok(count(posted('fanuc', 'peck', { dwell: 0.5 }), /G4 P500/g) === 2 && !/G83/.test(posted('fanuc', 'peck', { dwell: 0.5 })), 'Fanuc-style peck with a dwell: written out with G4 P500 in each hole');
+    ok(count(posted('linuxcnc', 'chipbreak', { dwell: 0.5 }), /G4 P0\.5/g) === 2 && !/G73/.test(posted('linuxcnc', 'chipbreak', { dwell: 0.5 })), 'LinuxCNC chip break with a dwell: written out with G4 P0.5');
+    ok(count(posted('grbl', 'drill', { dwell: 0.5 }), /G4 P0\.5/g) === 2, 'GRBL: G4 P in seconds in each hole');
+    ok(/Q211=0\.5 ;DWELL/.test(posted('heidenhain', 'drill', { dwell: 0.5 })) && /Q211=0\.5 ;DWELL/.test(posted('heidenhain', 'peck', { dwell: 0.5 })), 'conversational: the cycle definition carries the dwell');
+    ok(count(posted('heidenhain', 'peck', { dwell: 0.5, reduce: 1, qmin: 2 }), /CYCL DEF 9\.1 DWELL 0\.5/g) === 2, 'conversational, written-out pecks: CYCL DEF 9 dwell');
+    for (const post of ['fanuc', 'linuxcnc', 'grbl', 'heidenhain']) ok(!/G83|CYCL DEF/.test(posted(post, 'peck', { reduce: 1, qmin: 2 })), `${post}: a shrinking peck is written out`);
+    const oldCopy = PB.postCopy('fanuc', 'mine', 'Mine').replace('dwell-cycles drill\n', '').replace(/on dwell\n[^\n]*\nend\n/, '');
+    let why = null; try { PO.post(dp('drill', { dwell: 0.5 }), { post: 'custom:mine', posts: [{ id: 'mine', text: oldCopy }] }); } catch (x) { why = x.message; }
+    ok(/dwell/.test(why || ''), 'a post of one\'s own with no dwell event refuses a dwell instead of dropping it: ' + why);
     // refusals: the event this post lacks
     const rot = { setup: sample.setup, model: sample.model, paths: [{ op: { id: 'r', name: 'R', type: 'five' }, tool, kind: 'multi', speeds: { rpm: 8000 }, moves: [{ k: 'rapid', p: [0, 0, 5], a: [0, 0, 1] }, { k: 'feed', p: [5, 0, 0], f: 100, a: [0.3, 0, 0.95] }] }] };
     let msg = null; try { H(rot); } catch (x) { msg = x.message; }

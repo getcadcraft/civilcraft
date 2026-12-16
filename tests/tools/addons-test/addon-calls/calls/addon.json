@@ -1,0 +1,12 @@
+{
+  "id": "test.calls",
+  "name": "Test calls",
+  "version": "1.0.0",
+  "apps": ["cadcraft"],
+  "api": "1.8",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["commands", "files", "objects"],
+  "description": "A test add-on for bin/test-cadcraft-addon-calls.mjs and tools/addons-test/browser-addon-calls.mjs: it hands its API to the test, which drives the VX.8 calls (drawing data, files, text, keys, strokes, linetypes, rulers).",
+  "lang": "./lang/"
+}

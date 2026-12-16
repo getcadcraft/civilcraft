@@ -4,3 +4,5 @@ export * as geom from './geom.js';
 export * as router from './route.js';
 export * as harness from './harness.js';
 export * as variants from './variants.js';
+export * as kinds from './kinds.js';
+export * as inline from './inline.js';

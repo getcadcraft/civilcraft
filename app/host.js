@@ -61,7 +61,9 @@
  * and host.js uses it. Paths are the OS's own. Nothing else in the apps talks to the shell.
  *
  * Recent files: IndexedDB "cadcraft-host" (store recent: {id, app, name, size, lastModified, path, handle, openedAt,
- * savedAt}), 20 per app; the same file opened again moves to the top (same path, same handle, else same name + size).
+ * savedAt, picture?, note?}), 20 per app; the same file opened again moves to the top (same path, same handle, else same name + size).
+ * picture = a small image of the file as it looked at the last save (host.recentPicture), kept in this record on this device
+ * only: nothing sends it anywhere, and taking the file off the list removes it.
  *
  * Assistants and scripts (W2.14 / X.5, session agents; docs/AGENTS-SPEC.md §6): host.control — the app registers tools
  * (host.control.tool), Settings › Assistants turns them on (host.control.configure), and Studio's requests reach them through
@@ -84,6 +86,9 @@
 export const API_VERSION = 1;
 export const RECENT_DB = 'cadcraft-host';
 export const RECENT_PER_APP = 20;
+export const PICTURE_W = 240;
+export const PICTURE_H = 180;
+export const PICTURE_MAX_BYTES = 96 * 1024;
 
 const g = globalThis;
 const isBlob = (x) => typeof Blob !== 'undefined' && x instanceof Blob;
@@ -237,6 +242,48 @@ function fromFile(f, handle = null) {
 
 // ------------------------------------------------------------------ recent files
 
+/** The app's view (a canvas, or canvases stacked as on screen) drawn small. Draws at once, before any await, so a
+ *  canvas that is not kept after the frame can be read right after the app renders it. null = nothing to draw. */
+function drawSmall(source, doc) {
+  const layers = (Array.isArray(source) ? source : [source]).filter((c) => c && c.width > 0 && c.height > 0);
+  if (!layers.length || !doc) return null;
+  const base = layers[0], k = Math.min(1, PICTURE_W / base.width, PICTURE_H / base.height);
+  const out = doc.createElement('canvas');
+  out.width = Math.max(1, Math.round(base.width * k));
+  out.height = Math.max(1, Math.round(base.height * k));
+  const c = out.getContext('2d'), at = base.getBoundingClientRect ? base.getBoundingClientRect() : null;
+  for (const layer of layers) {
+    let x = 0, y = 0, w = out.width, h = out.height;
+    if (layer !== base && at && at.width > 0 && at.height > 0 && layer.getBoundingClientRect) {
+      const r = layer.getBoundingClientRect(), sx = out.width / at.width, sy = out.height / at.height;
+      x = (r.left - at.left) * sx; y = (r.top - at.top) * sy; w = r.width * sx; h = r.height * sy;
+    }
+    c.drawImage(layer, x, y, w, h);
+  }
+  return oneColor(c, out.width, out.height) ? null : out;
+}
+
+/** An empty view (nothing open in it) is one flat color: not worth a picture, the tile keeps its icon. */
+function oneColor(c, w, h) {
+  const d = c.getImageData(0, 0, w, h).data;
+  for (let i = 4; i < d.length; i++) if (d[i] !== d[i - 4]) return false;
+  return true;
+}
+
+/** → a WebP (PNG where the browser cannot write WebP) of at most PICTURE_MAX_BYTES, or null. */
+async function encodeSmall(canvas) {
+  let c = canvas;
+  for (let i = 0; i < 3; i++) {
+    const blob = await new Promise((done) => c.toBlob(done, 'image/webp', 0.8));
+    if (blob && blob.size <= PICTURE_MAX_BYTES) return blob;
+    const half = c.ownerDocument.createElement('canvas');
+    half.width = Math.max(1, c.width >> 1); half.height = Math.max(1, c.height >> 1);
+    half.getContext('2d').drawImage(c, 0, 0, half.width, half.height);
+    c = half;
+  }
+  return null;
+}
+
 /** A recent-files store over IndexedDB (or memory when there is none, e.g. Node tests). */
 export function recentStore(factory = g.indexedDB) {
   const mem = new Map();
@@ -282,11 +329,19 @@ async function sameEntry(a, b) {
   return !a.path && !b.path && a.name === b.name && a.size === b.size;
 }
 
+/** MW.670: the longest description a person can put on a recent file, in characters. */
+export const NOTE_MAX = 200;
+/** One line of plain text, at most NOTE_MAX characters ('' = none). */
+const oneLine = (text) => Array.from(String(text ?? '').replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim()).slice(0, NOTE_MAX).join('').trimEnd();
+
 function makeRecent(self) {
   const store = self.recentStore;
+  // add, picture and note each read a record and write it back: one at a time, so none overwrites another's change
+  let chain = Promise.resolve();
+  const inTurn = (fn) => (chain = chain.then(fn, fn));
   const api = {
     /** Remember a file (opened or saved). Same file again → its entry moves up. Never throws. */
-    async add(f, how = 'open') {
+    add: (f, how = 'open') => inTurn(async () => {
       try {
         if (!f || !f.name) return null;
         self.lastFile = String(f.name);   // the file this window shows, unless the app says (host.control's document; MCP-WINDOW-IDS)
@@ -300,6 +355,8 @@ function makeRecent(self) {
             entry.openedAt = how === 'open' ? t : e.openedAt;
             entry.savedAt = how === 'save' ? t : e.savedAt;
             if (!entry.handle && e.handle) entry.handle = e.handle;
+            if (e.picture) entry.picture = e.picture;
+            if (e.note) entry.note = e.note;
             break;
           }
         }
@@ -309,7 +366,7 @@ function makeRecent(self) {
         self.emit('recent');
         return publicEntry(entry, self);
       } catch { return null; }
-    },
+    }),
     /** Newest first. {all: true} = every app's (the hub). Each entry says whether it can be reopened here. */
     async list({ all = false } = {}) {
       try {
@@ -317,6 +374,43 @@ function makeRecent(self) {
         return rows.map((e) => publicEntry(e, self));
       } catch { return []; }
     },
+    /**
+     * Keep a picture with a file's entry. Which entry: the same path, or the same handle; a name alone (a browser download)
+     * → the newest entry of that name, one that can be reopened first. → true when an entry took it. Never throws.
+     */
+    picture: (probe, blob) => inTurn(async () => {
+      try {
+        if (!probe || !isBlob(blob) || blob.size > PICTURE_MAX_BYTES) return false;
+        const mine = (await store.all()).filter((e) => e.app === self.app).sort(byWhen);
+        let hit = null;
+        if (probe.path || probe.handle) {
+          for (const e of mine) if ((probe.path ? e.path === probe.path : !!e.handle) && await sameEntry(e, { ...probe, app: self.app })) { hit = e; break; }
+        } else if (probe.name) {
+          hit = mine.find((e) => e.name === probe.name && (e.handle || e.path)) || mine.find((e) => e.name === probe.name);
+        }
+        if (!hit) return false;
+        await store.put({ ...hit, picture: blob });
+        self.emit('recent');
+        return true;
+      } catch { return false; }
+    }),
+    /**
+     * The person's own one-line description of a recent file: kept in its record on this device (never written into the
+     * file), '' takes it away. It stays through later opens and saves and goes with the entry. {quiet: true} = no 'recent'
+     * event (the start screen's own list has already drawn it). → the text kept, or null. Never throws.
+     */
+    note: (entry, text, { quiet = false } = {}) => inTurn(async () => {
+      try {
+        const id = typeof entry === 'string' ? entry : entry && entry.id;
+        const hit = (await store.all()).find((e) => e.id === id && e.app === self.app);
+        if (!hit) return null;
+        const line = oneLine(text), next = { ...hit };
+        if (line) next.note = line; else delete next.note;
+        await store.put(next);
+        if (!quiet) self.emit('recent');
+        return line;
+      } catch { return null; }
+    }),
     async remove(entry) { try { await store.del(typeof entry === 'string' ? entry : entry.id); self.emit('recent'); } catch { /* gone */ } },
     /**
      * Owner 2026-11-28: a file the app could NOT open leaves this app's list. The shell records a file when it is picked, dropped or
@@ -370,7 +464,7 @@ const when = (e) => Math.max(e.openedAt || 0, e.savedAt || 0);
 const byWhen = (a, b) => when(b) - when(a);
 function publicEntry(e, self) {
   return { id: e.id, app: e.app, name: e.name, size: e.size, lastModified: e.lastModified, path: e.path, handle: e.handle,
-    openedAt: e.openedAt, savedAt: e.savedAt, reopen: !!((e.path && self.desktop) || (e.handle && typeof e.handle.getFile === 'function')) };
+    openedAt: e.openedAt, savedAt: e.savedAt, picture: e.picture || null, note: e.note || '', reopen: !!((e.path && self.desktop) || (e.handle && typeof e.handle.getFile === 'function')) };
 }
 
 // ------------------------------------------------------------------ the host
@@ -490,6 +584,30 @@ class Host {
     for (const f of out) await this.recent.add(f, 'open');
     if (out.length === 1) this.noteFile(out[0].size, out[0].name);
     return out;
+  }
+
+  /**
+   * The start screen's small picture of a file: call it right after a save with the view as shown.
+   * what = the HostFile (or handle, desktop path, file name) the picture belongs to — a save result's target; for a browser
+   * download, the file the document was opened from. source = a canvas, canvases stacked as on screen, or an image Blob.
+   * Stays on this device (IndexedDB, beside the recent entry). → true when kept. Never throws.
+   */
+  async recentPicture(what, source) {
+    try {
+      const probe = typeof what === 'string' ? (/[\\/]/.test(what) ? { path: what } : { name: what })
+        : what && typeof what.getFile === 'function' ? { handle: what }
+        : what ? { name: what.name, path: what.path || null, handle: what.handle || null } : null;
+      if (!probe || !source) return false;
+      let small = null;
+      if (isBlob(source)) {
+        if (typeof g.createImageBitmap !== 'function') return await this.recent.picture(probe, source);
+        const bmp = await g.createImageBitmap(source);
+        small = drawSmall(bmp, this.doc);
+        bmp.close?.();
+      } else small = drawSmall(source, this.doc);
+      const blob = small ? await encodeSmall(small) : null;
+      return blob ? await this.recent.picture(probe, blob) : false;
+    } catch { return false; }
   }
 
   /** DI.1: the size of the file the person last opened or saved: window event 'cc-file-size' {bytes, name} (the Drawing details panel listens); host event 'filesize'. Nothing else reads it. */
@@ -779,7 +897,7 @@ export function publicName(app, local) {
 
 /** A failure the assistant can act on (AI-CONNECT-SPEC § 2.5): code from ERROR_CODES, one plain sentence, 1–3 things to try. */
 export class ToolError extends Error {
-  constructor(code, message, extra = {}) { super(message); this.name = 'ToolError'; this.code = ERROR_CODES.includes(code) ? code : 'failed'; this.next = extra.next || []; this.retry = extra.retry || (this.code === 'busy' ? 'later' : 'never'); if (extra.group) this.group = extra.group; if (extra.refused) this.refused = true; if (extra.elements) this.elements = extra.elements; }
+  constructor(code, message, extra = {}) { super(message); this.name = 'ToolError'; this.code = ERROR_CODES.includes(code) ? code : 'failed'; this.next = extra.next || []; this.retry = extra.retry || (this.code === 'busy' ? 'later' : 'never'); if (extra.group) this.group = extra.group; if (extra.refused) this.refused = true; if (extra.elements) this.elements = extra.elements; if (extra.fields) this.fields = extra.fields; }
 }
 
 /** A tool result with its own content list (images) and optional structured data. */
@@ -823,45 +941,97 @@ export function groupHints(group) {
 const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
 const fits = (t, v) => { const k = typeOf(v); return t === k || (t === 'number' && k === 'integer'); };
 
+/** A value that passes `schema`, for an error that has to show one (MW.684); undefined when none can be made from the schema alone. */
+export function exampleFor(schema, depth = 0) {
+  if (!schema || typeof schema !== 'object' || depth > 3) return undefined;
+  const made = (() => {
+    if (schema.default !== undefined) return JSON.parse(JSON.stringify(schema.default));
+    if (schema.const !== undefined) return schema.const;
+    if (schema.enum) return schema.enum[0];
+    if (schema.anyOf || schema.oneOf) return exampleFor((schema.anyOf || schema.oneOf)[0], depth + 1);
+    const t = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+    if (t === 'number' || t === 'integer') {
+      let n = Math.max(1, schema.minimum ?? 1);   // 1, not a minimum of 0: a size of nothing shows the wrong idea
+      if (schema.maximum !== undefined && n > schema.maximum) n = schema.maximum;
+      return t === 'integer' ? Math.ceil(n) : n;
+    }
+    if (t === 'string') return 'text'.padEnd(Math.min(schema.minLength || 0, 80), 'x').slice(0, schema.maxLength ?? 80);
+    if (t === 'boolean') return true;
+    if (t === 'null') return null;
+    if (t === 'array') {
+      const n = schema.minItems || 0, item = n ? exampleFor(schema.items || { type: 'string' }, depth + 1) : undefined;
+      return n > 8 || (n && item === undefined) ? undefined : Array.from({ length: n }, () => item);
+    }
+    if (t === 'object') {
+      const o = {};
+      for (const r of schema.required || []) { const v = exampleFor((schema.properties || {})[r], depth + 1); if (v === undefined) return undefined; o[r] = v; }
+      return o;
+    }
+    return undefined;
+  })();
+  // only what really passes is shown (a pattern, say, cannot be answered from the schema)
+  return made !== undefined && checkSchema(schema, JSON.parse(JSON.stringify(made))).length === 0 ? made : undefined;
+}
+
+/** What the schema wants there, in a few words: 'number', 'one of "a", "b"', 'at most 10'. */
+function expectedOf(schema) {
+  if (!schema || typeof schema !== 'object') return 'a value';
+  if (schema.const !== undefined) return JSON.stringify(schema.const);
+  if (schema.enum) return 'one of ' + schema.enum.map((x) => JSON.stringify(x)).join(', ');
+  if (schema.type) return [].concat(schema.type).join(' or ');
+  return 'one of the allowed shapes';
+}
+
+export const MAX_ERROR_FIELDS = 8;
+
 /**
  * Check a value against the JSON Schema subset tools use (type, enum, const, minimum, maximum, minLength, maxLength,
  * pattern, items, minItems, maxItems, properties, required, additionalProperties: false, anyOf / oneOf) and fill in
- * defaults of object properties. → list of problems ([] = fine).
+ * defaults of object properties. → list of problems ([] = fine), one sentence each.
+ * `fields` (MW.684): an array that also gets the first MAX_ERROR_FIELDS problems as { path, message, expected, example? },
+ * path without the leading "arguments." (e.g. steps[2].height).
  */
-export function checkSchema(schema, value, where = 'arguments', out = []) {
+export function checkSchema(schema, value, where = 'arguments', out = [], fields = null) {
   if (!schema || typeof schema !== 'object') return out;
+  const bad = (at, rest, expected, sch) => {
+    const message = at + rest;
+    out.push(message);
+    if (!fields || fields.length >= MAX_ERROR_FIELDS) return;
+    const example = sch ? exampleFor(sch) : undefined;
+    fields.push({ path: at.replace(/^arguments(\.|(?=\[))/, ''), message, expected, ...(example !== undefined ? { example } : {}) });
+  };
   if (schema.anyOf || schema.oneOf) {
     const alts = schema.anyOf || schema.oneOf;
-    if (!alts.some((s) => checkSchema(s, value, where).length === 0)) out.push(where + ' does not match any of the allowed shapes.');
+    if (!alts.some((s) => checkSchema(s, value, where).length === 0)) bad(where, ' does not match any of the allowed shapes.', alts.map(expectedOf).join(' or '), schema);
     return out;
   }
   if (schema.type) {
     const ts = Array.isArray(schema.type) ? schema.type : [schema.type];
-    if (!ts.some((t) => fits(t, value))) { out.push(where + ' must be ' + ts.join(' or ') + '.'); return out; }
+    if (!ts.some((t) => fits(t, value))) { bad(where, ' must be ' + ts.join(' or ') + '.', ts.join(' or '), schema); return out; }
   }
-  if (schema.const !== undefined && value !== schema.const) out.push(where + ' must be ' + JSON.stringify(schema.const) + '.');
-  if (schema.enum && !schema.enum.includes(value)) out.push(where + ' must be one of ' + schema.enum.map((x) => JSON.stringify(x)).join(', ') + '.');
+  if (schema.const !== undefined && value !== schema.const) bad(where, ' must be ' + JSON.stringify(schema.const) + '.', JSON.stringify(schema.const), schema);
+  if (schema.enum && !schema.enum.includes(value)) bad(where, ' must be one of ' + schema.enum.map((x) => JSON.stringify(x)).join(', ') + '.', expectedOf(schema), schema);
   if (typeof value === 'number') {
-    if (schema.minimum !== undefined && value < schema.minimum) out.push(where + ' must be at least ' + schema.minimum + '.');
-    if (schema.maximum !== undefined && value > schema.maximum) out.push(where + ' must be at most ' + schema.maximum + '.');
+    if (schema.minimum !== undefined && value < schema.minimum) bad(where, ' must be at least ' + schema.minimum + '.', 'at least ' + schema.minimum, schema);
+    if (schema.maximum !== undefined && value > schema.maximum) bad(where, ' must be at most ' + schema.maximum + '.', 'at most ' + schema.maximum, schema);
   }
   if (typeof value === 'string') {
-    if (schema.minLength !== undefined && value.length < schema.minLength) out.push(where + ' must have at least ' + schema.minLength + ' characters.');
-    if (schema.maxLength !== undefined && value.length > schema.maxLength) out.push(where + ' must have at most ' + schema.maxLength + ' characters.');
-    if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value)) out.push(where + ' is not in the expected form.');
+    if (schema.minLength !== undefined && value.length < schema.minLength) bad(where, ' must have at least ' + schema.minLength + ' characters.', 'at least ' + schema.minLength + ' characters', schema);
+    if (schema.maxLength !== undefined && value.length > schema.maxLength) bad(where, ' must have at most ' + schema.maxLength + ' characters.', 'at most ' + schema.maxLength + ' characters', schema);
+    if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value)) bad(where, ' is not in the expected form.', 'text matching ' + schema.pattern, schema);
   }
   if (Array.isArray(value)) {
-    if (schema.minItems !== undefined && value.length < schema.minItems) out.push(where + ' must have at least ' + schema.minItems + ' items.');
-    if (schema.maxItems !== undefined && value.length > schema.maxItems) out.push(where + ' must have at most ' + schema.maxItems + ' items.');
-    if (schema.items) value.forEach((x, i) => checkSchema(schema.items, x, where + '[' + i + ']', out));
+    if (schema.minItems !== undefined && value.length < schema.minItems) bad(where, ' must have at least ' + schema.minItems + ' items.', 'at least ' + schema.minItems + ' items', schema);
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) bad(where, ' must have at most ' + schema.maxItems + ' items.', 'at most ' + schema.maxItems + ' items', schema);
+    if (schema.items) value.forEach((x, i) => checkSchema(schema.items, x, where + '[' + i + ']', out, fields));
   }
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const props = schema.properties || {};
-    for (const r of schema.required || []) if (value[r] === undefined) out.push(where + '.' + r + ' is required.');
+    for (const r of schema.required || []) if (value[r] === undefined) bad(where + '.' + r, ' is required.', expectedOf(props[r]), props[r]);
     for (const [k, v] of Object.entries(value)) {
-      if (props[k]) checkSchema(props[k], v, where + '.' + k, out);
-      else if (schema.additionalProperties === false) out.push(where + '.' + k + ' is not a known argument.');
-      else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') checkSchema(schema.additionalProperties, v, where + '.' + k, out);
+      if (props[k]) checkSchema(props[k], v, where + '.' + k, out, fields);
+      else if (schema.additionalProperties === false) bad(where + '.' + k, ' is not a known argument.', Object.keys(props).length ? 'one of the known names: ' + Object.keys(props).slice(0, 30).join(', ') : 'no arguments here');
+      else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') checkSchema(schema.additionalProperties, v, where + '.' + k, out, fields);
     }
     for (const [k, p] of Object.entries(props)) if (value[k] === undefined && p && p.default !== undefined) value[k] = JSON.parse(JSON.stringify(p.default));
   }
@@ -955,7 +1125,7 @@ export function createDispatcher(opts = {}) {
       };
       const fail = (msg, outcome = 'error', code = 'failed', extra = {}) => {
         msg = leaving(String(msg), false);
-        const error = { code: ERROR_CODES.includes(code) ? code : 'failed', message: String(msg), next: extra.next || [], retry: extra.retry || (code === 'busy' ? 'later' : 'never'), ...(extra.group ? { group: extra.group } : {}), ...(Array.isArray(extra.elements) && extra.elements.length ? { elements: extra.elements.slice(0, 10) } : {}) };   // GH.6: the GlobalIds of the elements the failed call was about
+        const error = { code: ERROR_CODES.includes(code) ? code : 'failed', message: String(msg), next: extra.next || [], retry: extra.retry || (code === 'busy' ? 'later' : 'never'), ...(extra.group ? { group: extra.group } : {}), ...(Array.isArray(extra.elements) && extra.elements.length ? { elements: extra.elements.slice(0, 10) } : {}), ...(Array.isArray(extra.fields) && extra.fields.length ? { fields: leaving(extra.fields.slice(0, MAX_ERROR_FIELDS), false) } : {}) };   // GH.6: the GlobalIds of the elements the failed call was about; MW.684: fields = the wrong arguments by path
         const text = error.message + (error.next.length ? ' Try: ' + error.next.join(' ') : '') + (error.elements ? ' Elements: ' + error.elements.map((x) => x.guid + (x.found === false ? ' (not in the model)' : ' (' + [x.class, x.name].filter(Boolean).join(' ') + ')')).join(', ') + '.' : '');
         return finish({ content: [{ type: 'text', text }], structuredContent: { isError: true, error }, isError: true }, outcome, msg);
       };
@@ -967,8 +1137,9 @@ export function createDispatcher(opts = {}) {
       if (typeof a !== 'object' || Array.isArray(a)) return fail('arguments must be an object.', 'refused', 'invalid_argument');
       let copy = JSON.parse(JSON.stringify(a));
       if (opts.incoming) { try { copy = opts.incoming(copy, { tool: t.name }) || copy; } catch { /* the arguments as they came */ } }   // model data only: a path given out with "~" for the user's folder comes back whole
-      const problems = checkSchema(schemaOf(t), copy);
-      if (problems.length) return fail('Invalid arguments: ' + problems.slice(0, 8).join(' '), 'refused', 'invalid_argument', { next: ['Read this tool\'s inputSchema and call it again with the fields it lists.'] });
+      const fields = [];
+      const problems = checkSchema(schemaOf(t), copy, 'arguments', [], fields);
+      if (problems.length) return fail('Invalid arguments: ' + problems.slice(0, 8).join(' '), 'refused', 'invalid_argument', { fields, next: ['Read this tool\'s inputSchema and call it again with the fields it lists.'] });
       const preview = copy.preview === true && !ownPreview(t);
       if (!ownPreview(t)) delete copy.preview;
       if (preview) entry.preview = true;
@@ -1041,8 +1212,8 @@ export function createDispatcher(opts = {}) {
         return finish(res, entry.outcome === 'suggested' ? 'suggested' : 'ok');
       } catch (err) {
         if (extra.signal && extra.signal.aborted) return fail('The call was canceled.', 'error', 'failed');
-        if (err instanceof ToolError || (err && err.name === 'ToolError')) return fail(err.message, err.refused ? 'refused' : 'error', err.code, { next: err.next, retry: err.retry, group: err.group, elements: err.elements });
-        return fail(err && err.message ? err.message : String(err), err && err.refused ? 'refused' : 'error', 'failed', { elements: err && err.elements });
+        if (err instanceof ToolError || (err && err.name === 'ToolError')) return fail(err.message, err.refused ? 'refused' : 'error', err.code, { next: err.next, retry: err.retry, group: err.group, elements: err.elements, fields: err.fields });
+        return fail(err && err.message ? err.message : String(err), err && err.refused ? 'refused' : 'error', 'failed', { elements: err && err.elements, fields: err && err.fields });
       }
     },
 
@@ -1376,9 +1547,9 @@ function makeControl(host) {
   // Studio: the folders the person chose can be listed by any app's assistant (0.7 MCP-PATHS)
   if (files.available) {
     d.tool({ name: 'files_list', group: 'read', title: 'List files',
-      description: 'Files in the folders the person let assistants use (Settings › Assistants › Folders), newest first, up to 2000. Use these paths with the tools that take a path. Hidden files are skipped.',
-      inputSchema: { type: 'object', properties: { folder: { type: 'string', maxLength: 4096, description: 'One of the folders or a folder inside one; default: all of them.' }, extensions: { type: 'array', items: { type: 'string', maxLength: 12 }, maxItems: 20, description: 'e.g. ["dwg", "dxf"]' }, recursive: { type: 'boolean', default: false } }, additionalProperties: false },
-      run: async (a) => files.list(a.folder, { extensions: a.extensions, recursive: a.recursive }) });
+      description: 'Files in the folders the person let assistants use (Settings › Assistants › Folders), newest first, a page at a time (100 unless limit says otherwise). left_out says how many matching files are not in the answer: call again with offset = next_offset, or narrow with name, extensions or folder. Use these paths with the tools that take a path. Hidden files are skipped.',
+      inputSchema: { type: 'object', properties: { folder: { type: 'string', maxLength: 4096, description: 'One of the folders or a folder inside one; default: all of them.' }, name: { type: 'string', maxLength: 200, description: 'Only files whose name contains this text (not case-sensitive).' }, extensions: { type: 'array', items: { type: 'string', maxLength: 12 }, maxItems: 20, description: 'e.g. ["dwg", "dxf"]' }, recursive: { type: 'boolean', default: false }, offset: { type: 'integer', minimum: 0, default: 0, description: 'How many files to skip, for paging (default 0).' }, limit: { type: 'integer', minimum: 1, maximum: 1000, default: 100, description: 'Most files to return in one call (a long page is also cut to keep the answer small).' } }, additionalProperties: false },
+      run: async (a) => pageFiles(await files.list(a.folder, { extensions: a.extensions, recursive: a.recursive, name: a.name }), a) });
   }
 
   const api = {
@@ -1506,6 +1677,21 @@ export function pathInside(p, dir) {
   return b.parts.every((x, i) => eq(x, a.parts[i]));
 }
 
+/** One page of a file list for an assistant (files_list): offset / limit, and never more text than the result limit takes. */
+function pageFiles(r, { offset = 0, limit = 100 } = {}) {
+  const total = r.files.length, files = [];
+  let size = JSON.stringify(r.folders, null, 1).length;
+  for (let i = offset; i < total && files.length < limit; i++) {
+    size += JSON.stringify(r.files[i], null, 1).length + 8;
+    if (files.length && size > MAX_RESULT_BYTES * 0.75) break;
+    files.push(r.files[i]);
+  }
+  const next = offset + files.length, out = { folders: r.folders, files, total, offset, left_out: Math.max(0, total - next), truncated: r.truncated };
+  if (out.left_out) { out.next_offset = next; out.note = out.left_out + ' more files are not in this answer: call files_list again with offset ' + next + ', or narrow it with name, extensions or folder.'; }
+  if (r.truncated) out.note = (out.note ? out.note + ' ' : '') + 'The search stopped at ' + total + ' files, so there may be more: name a folder, name or extensions.';
+  return out;
+}
+
 function makeAssistantFiles(host, st) {
   const dk = () => host.desktop;
   const mine = new Set();
@@ -1541,8 +1727,9 @@ function makeAssistantFiles(host, st) {
     mine.add(full);
     return bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   }
-  async function list(folder, { extensions = null, recursive = false } = {}) {
+  async function list(folder, { extensions = null, recursive = false, name = null } = {}) {
     need();
+    const part = name ? String(name).toLowerCase() : '';
     const exts = extensions ? extensions.map((e) => String(e).replace(/^\./, '').toLowerCase()) : null;
     const tops = folder ? [resolve(folder)] : ruleOf(st).folders.slice();
     const out = [];
@@ -1556,6 +1743,7 @@ function makeAssistantFiles(host, st) {
         const full = dir + (pathParts(dir).win ? '\\' : '/') + e.name;
         if (e.dir) { if (recursive && depth < 6) await walk(full, depth + 1); continue; }
         if (exts && !exts.includes((e.name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase())) continue;
+        if (part && !e.name.toLowerCase().includes(part)) continue;
         let size = null, modified = null;
         if (typeof dk().stat === 'function') { try { const s = await dk().stat(full); if (s) { size = s.size ?? null; modified = s.mtime ? new Date(s.mtime).toISOString() : null; } } catch { /* fine */ } }
         out.push({ path: full, size, modified });
@@ -2341,6 +2529,13 @@ export function mountRecent(host, root) {
     return n;
   };
   root.classList.add('shell-recent');
+  const viewKey = 'cc-recent-view:' + (host.app || 'app');
+  const store = () => { try { return d.defaultView.localStorage; } catch { return null; } };
+  let view = 'tiles';
+  try { if (store()?.getItem(viewKey) === 'list') view = 'list'; } catch { /* private window */ }
+  const URLs = typeof URL !== 'undefined' && URL.createObjectURL ? URL : null;
+  let urls = [], turn = 0;
+  const dropUrls = () => { urls.forEach((u) => URLs.revokeObjectURL(u)); urls = []; };
   let busy = false;
   // FX.646 (owner 2026-11-28): the entry being opened. Opening it records it as opened, which re-renders the list; while the
   // app is still reading the file that row keeps saying "Opening…" (not "Opened now") until the app's open has finished.
@@ -2352,16 +2547,81 @@ export function mountRecent(host, root) {
     const s = T('shell.recent.opening'), word = s.replace(/\s*(…|\.{3})\s*$/, '');
     return word === s ? [s] : [word, el('span', { class: 'shell-dots', 'aria-hidden': 'true' }, el('span', {}, '.'), el('span', {}, '.'), el('span', {}, '.'))];
   };
+  // MW.670: the description line under each tile or row: a button showing the text (or "Add a description"), and while the
+  // person types, a text box. Enter or leaving the box keeps it, Escape does not. Another change redraws the list meanwhile:
+  // the box comes back with what was typed. Only that one line is redrawn when it is kept, so a click elsewhere still lands.
+  let editing = null, drawing = false;   // editing = {id, value}
+  const noteButton = (e) => {
+    const b = el('button', { type: 'button', class: 'shell-recent-note' + (e.note ? '' : ' shell-recent-note-add'), 'data-recent-note': e.id,
+      title: e.note || null, 'aria-label': e.note ? T('shell.recent.edit_note', { name: e.name, note: e.note }) : null });
+    b.textContent = e.note || T('shell.recent.add_note');
+    b.addEventListener('click', () => {
+      if (busy) return;
+      const other = root.querySelector('.shell-recent-note-input');
+      if (other) other.blur();
+      editing = { id: e.id, value: e.note };
+      const input = noteInput(e);
+      b.replaceWith(input);
+      input.focus();
+    });
+    return b;
+  };
+  const noteInput = (e) => {
+    const input = el('input', { type: 'text', class: 'field-cc shell-recent-note-input', 'data-recent-note-input': e.id, maxlength: String(NOTE_MAX),
+      autocomplete: 'off', placeholder: T('shell.recent.add_note'), 'aria-label': T('shell.recent.note_for', { name: e.name }) });
+    input.value = editing.value;
+    const done = (keep, refocus) => {
+      if (!editing || editing.id !== e.id) return;
+      if (keep) { e.note = oneLine(input.value); host.recent.note(e, e.note, { quiet: true }); }
+      editing = null;
+      const b = noteButton(e);
+      const at = root.querySelector('[data-recent-note-input="' + e.id + '"]');   // the box on screen (a redraw made a new one)
+      at?.replaceWith(b);
+      if (refocus) b.focus();
+    };
+    input.addEventListener('input', () => { if (editing) editing.value = input.value; });
+    input.addEventListener('keydown', (ev) => {
+      if (ev.isComposing || (ev.key !== 'Enter' && ev.key !== 'Escape')) return;
+      ev.preventDefault();
+      done(ev.key === 'Enter', true);
+    });
+    input.addEventListener('blur', () => { if (!drawing && input.isConnected) done(true, false); });
+    return input;
+  };
+  const viewButton = (which, icon) => {
+    const label = which === 'tiles' ? T('shell.recent.as_tiles') : T('shell.recent.as_list');
+    const b = el('button', { type: 'button', class: 'btn-icon-cc shell-recent-view', 'data-recent-view': which, 'aria-pressed': view === which ? 'true' : 'false', 'aria-label': label, title: label },
+      el('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }));
+    b.addEventListener('click', async () => {
+      if (busy || view === which) return;
+      view = which;
+      try { store()?.setItem(viewKey, which); } catch { /* private window: this visit only */ }
+      await render();
+      root.querySelector('[data-recent-view="' + which + '"]')?.focus?.();
+    });
+    return b;
+  };
   const render = async () => {
+    const mine = ++turn;
     const rows = (await host.recent.list()).filter((e) => e.reopen).slice(0, max);
+    if (mine !== turn) return;   // a later change is already drawing
+    dropUrls();
+    if (editing && !rows.some((e) => e.id === editing.id)) editing = null;
     root.hidden = !rows.length;
     if (!rows.length) { root.replaceChildren(); return; }
-    const ul = el('ul', { class: 'shell-recent-list' });
+    const tiles = view === 'tiles';
+    const ul = el('ul', { class: 'shell-recent-list' + (tiles ? ' shell-recent-tiles' : '') });
     for (const e of rows) {
       const msg = el('p', { class: 'shell-recent-msg', role: 'status' });
       const where = e.path ? e.path.slice(0, Math.max(0, e.path.length - e.name.length)).replace(/[\/]$/, '') : '';
       const isOpening = opening === e.id;
+      let thumb = null;
+      if (tiles) {
+        thumb = el('span', { class: 'shell-recent-thumb' });
+        if (e.picture && URLs) { const u = URLs.createObjectURL(e.picture); urls.push(u); thumb.append(el('img', { src: u, alt: '' })); }
+      }
       const open = el('button', { type: 'button', class: 'shell-recent-open', 'data-recent-open': e.id, title: e.path || e.name, 'aria-busy': isOpening ? 'true' : null, 'data-recent-opening': isOpening || null },
+        thumb,
         el('i', { class: isOpening ? 'bi bi-arrow-repeat shell-recent-spin' : 'bi bi-file-earmark', 'aria-hidden': 'true' }), ' ',
         el('span', { class: 'shell-recent-name' }, e.name),
         el('span', { class: 'shell-recent-when', role: isOpening ? 'status' : null }, isOpening ? openingLabel()
@@ -2392,11 +2652,16 @@ export function mountRecent(host, root) {
         if (opened) { opening = null; render(); }   // now "Opened now" (or the app took it off the list: FX.638)
       });
       rm.addEventListener('click', () => host.recent.remove(e));
-      ul.append(el('li', { class: 'shell-recent-row', 'data-recent': e.id }, open, rm, msg));
+      const note = editing && editing.id === e.id ? noteInput(e) : noteButton(e);
+      ul.append(el('li', { class: 'shell-recent-row', 'data-recent': e.id }, open, rm, note, msg));
     }
     const clear = el('button', { type: 'button', class: 'shell-recent-clear', 'data-recent-clear': true }, T('shell.recent.clear'));
     clear.addEventListener('click', () => host.recent.clear());
-    root.replaceChildren(el('h2', { class: 'shell-recent-h' }, T('shell.recent.title')), ul, clear);
+    drawing = true;   // taking a focused box out of the page sends it "blur"
+    root.replaceChildren(el('div', { class: 'shell-recent-head' }, el('h2', { class: 'shell-recent-h' }, T('shell.recent.title')),
+      el('span', { class: 'shell-recent-views' }, viewButton('tiles', 'bi-grid'), viewButton('list', 'bi-list-ul'))), ul, clear);
+    drawing = false;
+    if (editing) root.querySelector('[data-recent-note-input]')?.focus();
   };
   host.on('recent', () => { render(); });
   render();

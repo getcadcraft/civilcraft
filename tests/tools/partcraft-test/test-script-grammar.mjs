@@ -209,6 +209,22 @@ export async function runScriptGrammarTests({ ok, section, log = () => {} }) {
   ok(inject.every((x) => { try { G.scriptFromJson(x); return false; } catch { return true; } }), 'a value cannot start a line or a comment of its own; unknown kinds and an empty list are refused');
   ok(validate(schema, { statements: [{ kind: 'extrude', name: 'E' }] }).length && validate(schema, { statements: [{ kind: 'wobble' }] }).length, 'the schema refuses an extrude without a sketch and an unknown kind');
 
+  // 0.15 MW.435: the bracket on the "Coming from other code CAD" page is run from the page itself, so the page cannot drift
+  section('script grammar: the part script on the code CAD page builds the bracket');
+  {
+    const page = fs.readFileSync(path.join(DEV, 'help/coming-from-code-cad.md'), 'utf8');
+    const text = [...page.matchAll(/^```\n([\s\S]*?)^```$/gm)].map((m) => m[1]).find((b) => b.startsWith('pcscript 1'));
+    ok(!!text, 'the page holds a part script');
+    const file = path.join(REPO, 'tmp/mw435-' + process.pid + '.pcscript');
+    fs.writeFileSync(file, text);
+    const r = spawnSync(process.execPath, [path.join(REPO, 'tools/partcraft-cli/partcraft.mjs'), 'info', file, '--kernel', 'mesh', '--json'], { encoding: 'utf8', timeout: 120000 });
+    fs.rmSync(file, { force: true });
+    const d = JSON.parse(r.stdout || '{}'), want = (60 * 40 - (4 - Math.PI) * 36) * 5 - 4 * Math.PI * 6.25 * 5;
+    ok(r.status === 0 && d.solid && Math.abs(d.solid.volume - want) / want < 0.005, 'volume within 0.5 % of the hand figure: ' + d.solid?.volume + ' against ' + want.toFixed(1));
+    const size = d.solid ? d.solid.bbox.max.map((v, i) => +(v - d.solid.bbox.min[i]).toFixed(3)).join() : '';
+    ok(size === '60,5,40', 'size 60 x 5 x 40: ' + size);
+  }
+
   section('script grammar: the command line writes the same two files');
   const dir = path.join(REPO, 'tmp/partcraft-grammar-test-' + process.pid);
   fs.rmSync(dir, { recursive: true, force: true });

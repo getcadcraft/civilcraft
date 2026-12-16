@@ -9,7 +9,10 @@
  *   4. a four-bar: drag the coupler, the loop stays closed (no joint problems, loops closed);
  *   5. Move point to: pick a point, type X Y Z inside reach: the measured distance is 0 within 1e-3 mm; outside reach: the status
  *      says "Cannot be reached … off by … mm" and the nearest pose is kept;
- *   6. Undo: one step returns the pose from before the drag. No console errors. Shots: asm-drag-*.png.
+ *   6. Undo: one step returns the pose from before the drag;
+ *   7. the pin on a joint's row pins and unpins; 8. the assistant's assembly_move_point reaches or reports the nearest pose;
+ *   9. with a contact set on, the drag stops at the touch and the card says where. No console errors. Shots: asm-drag-*.png.
+ *   gpu-run: --with public_html/assets/apps/partcraft/dev
  *   node tools/partcraft-test/browser-asm-drag.mjs [--state <file>] [--out <dir>]
  */
 import fs from 'node:fs';
@@ -58,6 +61,11 @@ A.addJoint(fb, 'revolute', top(G, ig.id, 0), bottom(C, ic.id, 0), { angle: 60 })
 A.addJoint(fb, 'revolute', top(C, ic.id, 1), bottom(CP, icp.id, 0), { angle: -50 });
 A.addJoint(fb, 'revolute', top(R, ir.id, 1), bottom(CP, icp.id, 1), { angle: 0 });
 A.addJoint(fb, 'revolute', top(G, ig.id, 1), bottom(R, ir.id, 0), { angle: 90 });
+
+const CS = await import(pathToFileURL(DEV + 'asm-contactset.js').href);
+const armC = arm(wide);
+const blockC = A.insertPart(armC.asm, bar('Block', [0]).part, { place: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 55, 15, 1] });
+CS.newSet(armC.asm, 'Arm and block', [armC.links[2].id, armC.links[0].id, blockC.id]);
 
 const out = process.env.CC_OUT || path.join(REPO, 'tmp'); fs.mkdirSync(out, { recursive: true });
 let pass = 0, fail = 0;
@@ -202,6 +210,59 @@ try {
   const lp = await pc(() => { const p = window.partcraft; return { problems: p.asmPlace.problems.length, closed: p.asmPlace.loops.closed }; });
   ok(lp.problems === 0 && lp.closed && f1.some((a, i) => Math.abs(a - f0[i]) > 0.1), `4 · the four-bar: coupler dragged, the loop is still closed, no joint problems (${f0.map((a) => a.toFixed(1))} → ${f1.map((a) => a.toFixed(1))})`);
   await page.screenshot({ path: path.join(out, 'asm-drag-fourbar.png') });
+  // 7 · pin a joint from its row in the list
+  await open(armA.asm);
+  const jm = armA.joints[1].id;
+  await page.click(`[data-row-pin="${jm}"]`);
+  await pc(() => window.partcraft.asmBuilt());
+  ok((await pc((id) => !!window.partcraft.asm.pins?.includes(id), jm)) && (await page.getAttribute(`[data-row-pin="${jm}"]`, 'aria-pressed')) === 'true', '7 · the pin on the joint\'s row pins it');
+  await select(armA.links[2].id); await topView();
+  const d0 = await angles();
+  const pD = await pc(WORLDPT, { id: armA.links[2].id, local });
+  await dragFrom(await pc(SCREEN, pD), await pc(SCREEN, [pD[0] - 25, pD[1] + 20, pD[2]]));
+  const d1 = await angles();
+  ok(d1[1] === d0[1] && (Math.abs(d1[0] - d0[0]) > 0.1 || Math.abs(d1[2] - d0[2]) > 0.1), `7 · drag: the pinned joint stays at ${d1[1]}, the others move (${d0.map((a) => a.toFixed(1))} → ${d1.map((a) => a.toFixed(1))})`);
+  await page.screenshot({ path: path.join(out, 'asm-drag-rowpin.png') });
+  await page.click(`[data-row-pin="${jm}"]`);
+  await pc(() => window.partcraft.asmBuilt());
+  ok(await pc(() => !window.partcraft.asm.pins), '7 · pressing it again unpins');
+
+  // 8 · the assistant moves a point
+  const call = (name, args = {}) => pc(async ([name, args]) => {
+    const r = await window.partcraft.control.handle({ jsonrpc: '2.0', id: Math.floor(performance.now() * 1000), method: 'tools/call', params: { name, arguments: args } }, 'mw455', { name: 'Helper', version: '1' });
+    if (r.error) return { isError: true, text: r.error.message };
+    return { isError: !!r.result.isError, text: r.result.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n'), data: r.result.structuredContent };
+  }, [name, args]);
+  await pc(() => window.partcraft.control.configure({ enabled: true, groups: ['read', 'edit'] }));
+  await open(armA.asm);
+  const tipId = armA.links[2].id;
+  const base8 = await pc(WORLDPT, { id: armA.asm.instances[0].id, local: [0, 0, 5] });
+  const z8 = (await pc(WORLDPT, { id: tipId, local }))[2];
+  const want8 = [base8[0] + 30, base8[1] + 25, z8];
+  const u0 = await pc(() => window.partcraft.asmHist.undoStack.length);
+  const r8 = await call('assembly_move_point', { part: tipId, to: want8, point: local });
+  const at8 = await pc(WORLDPT, { id: tipId, local });
+  const off8 = Math.hypot(at8[0] - want8[0], at8[1] - want8[1], at8[2] - want8[2]);
+  ok(!r8.isError && r8.data.reached && off8 < 1e-2 && (await pc(() => window.partcraft.asmHist.undoStack.length)) === u0 + 1, `8 · assistant: the mechanism moved the point to the coordinates (${off8.toFixed(5)} mm off, one undo step) ${r8.isError ? r8.text : ''}`);
+  const r9 = await call('assembly_move_point', { part: tipId, to: [base8[0] + 400, base8[1], z8], point: local });
+  ok(!r9.isError && !r9.data.reached && /off by [\d.]+ mm/.test(r9.data.message), `8 · assistant, outside reach: ${r9.data?.message || r9.text}`);
+  await page.screenshot({ path: path.join(out, 'asm-drag-assistant.png') });
+
+  // 9 · a contact set stops the drag where parts touch
+  await open(armC.asm);
+  ok(await pc(() => window.partcraft.asm.instances.length === 5 && window.partcraft.asm.contactSets?.length === 1), '9 · the arm with a block and a contact set opened');
+  await select(armC.links[2].id); await topView();
+  const e0 = await angles();
+  const pE = await pc(WORLDPT, { id: armC.links[2].id, local });
+  await dragFrom(await pc(SCREEN, pE), await pc(SCREEN, [base8[0] + 5, base8[1] + 55, pE[2]]));
+  const e1 = await angles();
+  const stopTxt = await page.locator('[data-pose-stopped]').textContent().catch(() => '');
+  ok(/Stopped where .* touches /.test(stopTxt) && /Block/.test(stopTxt), `9 · the card: "${stopTxt}"`);
+  ok(e1.some((a, i) => Math.abs(a - e0[i]) > 0.5), `9 · it moved up to the touch (${e0.map((a) => a.toFixed(1))} → ${e1.map((a) => a.toFixed(1))})`);
+  const cl = await call('assembly_clashes', {});
+  console.log('    clashes after the stop: ' + JSON.stringify(cl.data).slice(0, 400));
+  ok(!cl.isError && !JSON.stringify(cl.data.overlaps ?? cl.data.clashes ?? []).includes('Block'), '9 · nothing overlaps the block at the stopped pose');
+  await page.screenshot({ path: path.join(out, 'asm-drag-contact.png') });
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join('; ') : ''));
 } catch (e) { await h.failed(e); }
 await h.finish();

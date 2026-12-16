@@ -3,18 +3,26 @@
  * parcels-ui.js — parcels in the app (0.4 V21): the Parcels block in Properties, the Parcel tool's finish, the deed calls
  * dialog (calls typed or pasted, read as you type: courses, misclosure, precision, area), a parcel's Properties (name, point
  * of beginning, courses with a radius to make any of them a curve, the legal description to copy or download), picking, the
- * selected outline, and the plan labels (scene items on V-PROP / V-PROP-TEXT, so the PDF plot and DWG/DXF get them).
- * The numbers are parcels.js's (bin/test-civilcraft-parcels.mjs). Every change is one undo step.
+ * selected outline, the Right of way panel (a strip along an alignment, outlined on the plan while typing), and the plan labels (scene items on V-PROP / V-PROP-TEXT, so the PDF plot and DWG/DXF get them).
+ * Parcel styles (0.15): a Style row per parcel in the list and in Properties, several parcels at once (the list's boxes, or
+ * Shift+click on the plan), the style a new parcel takes, and the Styles panel (parcel-styles-ui.js).
+ * The numbers are parcels.js's and parcel-styles.js's (bin/test-civilcraft-parcels.mjs, -parcel-styles.mjs). Every change is one undo step.
  *
- *   createParcels(ctx) → { block(), props(p), finish(pts), pick(w), overlay(c2d, S, C, sel), sceneItems(mm), remove(id), find(id), openCalls(),
- *                          addParcel(name, pts, pob) }
- *   ctx = { root, el, project: () => Project, units, numInput, row, say, select(sel), tool(name), refocus(), download(name, blob), fileStem() }
+ *   createParcels(ctx) → { block(), props(p), multiProps(), selectedIds(), toggle(id), finish(pts), pick(w), overlay(c2d, S, C, sel),
+ *                          sceneItems(mm, output), hatchNote(), remove(id), find(id), openCalls(), addParcel(name, pts, pob), openRow() }
+ * Lot numbers (0.15 MW.846): Renumber the ticked or all parcels (one undo step); a new parcel takes the next free number of the numbering in use.
+ *   ctx = { root, el, project: () => Project, units, numInput, row, say, select(sel), tool(name), refocus(), download(name, blob), fileStem(),
+ *           selected(), redraw(), planEl(), relayout(), armPick(label, cb) }
  */
 
 import { t } from './i18n.js';
-import { parseCalls, runCalls, courses, parcelArea, perimeter, legalDescription, parcelLabels, areaWords } from './parcels.js';
-import { bearing, dms, fixed, grouped } from './units.js';
+import { parseCalls, runCalls, courses, parcelArea, perimeter, legalDescription, parcelLabels, areaWords, rightOfWay, flattenOutline, ROW_TOL, MAX_CORNERS, splitNumber, lotLabel, prefixInUse, nextNames, namesAfter, renumberPlan } from './parcels.js';
+import { floatPanel } from './float-panel.js';
+import { readStation } from './station-box.js';
+import { bearing, dms, fixed, grouped, formatStation, readLength } from './units.js';
 import { pointInPolygon } from './geom2d.js';
+import { STD, MAX_HATCH, stylesOf, styleOf, styledParcels, setParcelStyle } from './parcel-styles.js';
+import { createStylesPanel, styleSwatch } from './parcel-styles-ui.js';
 
 export function createParcels(ctx) {
   const { el } = ctx;
@@ -26,13 +34,66 @@ export function createParcels(ctx) {
   function block() {
     const out = [el('h3', { className: 'cv-h3', 'data-pc-head': '' }, t('pc.head'))];
     const ps = list();
-    if (ps.length) out.push(el('ul', { className: 'cv-plainlist', 'data-pc-list': '' }, ...ps.map((p) => el('li', {},
-      el('button', { type: 'button', className: 'cv-linkbtn', onclick: () => ctx.select({ kind: 'parcel', id: p.id }) }, p.name), ' ', areaWords(parcelArea(p.pts), U())))));
+    const sel = new Set(selectedIds());
+    if (ps.length) out.push(el('ul', { className: 'cv-plainlist', 'data-pc-list': '' }, ...ps.map((p) => el('li', { style: 'margin-bottom:.35rem' },
+      el('input', { type: 'checkbox', checked: sel.has(p.id), 'data-pcs-pick': p.id, 'aria-label': t('pcs.pick', { name: p.name }), onchange: () => toggle(p.id), style: 'margin-right:.35rem' }),
+      el('button', { type: 'button', className: 'cv-linkbtn', onclick: (e) => (e.shiftKey ? toggle(p.id) : ctx.select({ kind: 'parcel', id: p.id })) }, p.name), ' ', areaWords(parcelArea(p.pts), U()),
+      styleRow(p, t('pcs.style.of', { name: p.name })), noteEl(p.id)))));
     else out.push(el('p', { className: 'cv-note' }, t('pc.none')));
+    const next = styleSelect(currentStyle(), (v) => { current = v; ctx.say(t('pcs.current.said', { name: styles().find((s) => s.id === v)?.name || '' })); }, { id: 'cv-pcs-current', 'data-pcs-current': '' });
+    out.push(el('div', { className: 'cv-row', style: 'flex-wrap:wrap' }, el('label', { for: 'cv-pcs-current', style: 'margin:0' }, t('pcs.current')), next, stylesButton(currentStyle())));
     out.push(el('div', { className: 'cv-actions' },
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-draw': '', onclick: () => ctx.tool('parcel') }, el('i', { className: 'bi bi-pentagon', 'aria-hidden': 'true' }), ' ', t('pc.draw')),
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-calls': '', onclick: () => openCalls() }, el('i', { className: 'bi bi-signpost-split', 'aria-hidden': 'true' }), ' ', t('pc.calls'))));
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-calls': '', onclick: () => openCalls() }, el('i', { className: 'bi bi-signpost-split', 'aria-hidden': 'true' }), ' ', t('pc.calls')),
+      rowButton(),
+      ...(ps.length ? [renumberButton()] : []),
+      ...(ps.length && ctx.tableButton ? [ctx.tableButton('parcels'), ctx.tableButton('courses')] : [])));
     return out;
+  }
+
+  // ------------------------------------------------------------------ styles
+  let current = STD;   // the style a new parcel takes (this session's choice)
+  let report = new Map(), outReport = new Map();   // hatch of each parcel as last drawn on screen / for a plot or export
+  const styles = () => stylesOf(P().state);
+  const currentStyle = () => (styles().some((s) => s.id === current) ? current : STD);
+  const panel = createStylesPanel({ root: ctx.root, el, project: P, say: ctx.say, refocus: ctx.refocus, planEl: ctx.planEl, relayout: ctx.relayout });
+  const stylesButton = (id) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pcs-open': '', onclick: () => panel.open(id) }, el('i', { className: 'bi bi-palette', 'aria-hidden': 'true' }), ' ', t('pcs.open'));
+  function styleSelect(value, onPick, attrs = {}) {
+    const s = el('select', { className: 'cv-select', style: 'width:auto;max-width:11rem', ...attrs }, ...(value === '' ? [el('option', { value: '' }, t('pcs.mixed'))] : []), ...styles().map((x) => el('option', { value: x.id }, x.name)));
+    s.value = value;
+    s.addEventListener('change', () => { if (s.value) onPick(s.value); });
+    return s;
+  }
+  const give = (ids, styleId) => P().change(t('pcs.undo.give'), (st) => setParcelStyle(st, ids, styleId));
+  function styleRow(p, label) {
+    const s = styleOf(p, styles());
+    return el('span', { style: 'display:flex;gap:.35rem;align-items:center;margin-top:.15rem' }, styleSwatch(el, s, 30, 20), styleSelect(s.id, (v) => give([p.id], v), { 'aria-label': label, 'data-pcs-of': p.id }));
+  }
+  const noteText = (r) => (r && r.factor > 1.0001 ? t('pcs.capped', { max: grouped(MAX_HATCH, 0), x: fixed(r.factor, r.factor < 10 ? 2 : 0) }) : '');
+  function noteEl(id) {
+    const text = noteText(report.get(id));
+    return el('p', { className: 'cv-note', 'data-pcs-note': id, hidden: !text }, text);
+  }
+  /** The parcels selected now (the first is the one Properties and the corner grips follow). */
+  function selectedIds() {
+    const s = ctx.selected?.();
+    return s?.kind === 'parcel' ? [s.id, ...(s.more || [])].filter((id, i, a) => find(id) && a.indexOf(id) === i) : [];
+  }
+  function toggle(id) {
+    const ids = selectedIds(), i = ids.indexOf(id);
+    if (i < 0) ids.push(id); else ids.splice(i, 1);
+    ctx.select(ids.length ? { kind: 'parcel', id: ids[0], ...(ids.length > 1 ? { more: ids.slice(1) } : {}) } : null);
+    ctx.say(t('pcs.selected', { n: ids.length }));
+  }
+  function multiProps() {
+    const ids = selectedIds(), ps = ids.map(find), all = new Set(ps.map((p) => styleOf(p, styles()).id));
+    const sel = styleSelect(all.size === 1 ? [...all][0] : '', (v) => give(ids, v), { id: 'cv-pcs-many', 'data-pcs-many': '' });
+    return [el('div', { className: 'cv-props', 'data-pc-multi': '' },
+      ...ctx.row(t('pcs.count'), String(ids.length)),
+      ...ctx.row(t('pc.area'), areaWords(ps.reduce((m, p) => m + parcelArea(p.pts), 0), U())),
+      ...ctx.row(t('pcs.style'), sel, 'cv-pcs-many')),
+    el('ul', { className: 'cv-plainlist' }, ...ps.map((p) => el('li', {}, el('button', { type: 'button', className: 'cv-linkbtn', onclick: () => ctx.select({ kind: 'parcel', id: p.id }) }, p.name), noteEl(p.id)))),
+    el('div', { className: 'cv-actions' }, renumberButton(), stylesButton(all.size === 1 ? [...all][0] : currentStyle()), el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => ctx.select(null) }, t('pcs.clear')))];
   }
 
   function props(p) {
@@ -45,7 +106,9 @@ export function createParcels(ctx) {
       ...ctx.row(t('pc.name'), nm, 'cv-pc-name'),
       ...ctx.row(t('pc.area'), areaWords(parcelArea(p.pts), U())),
       ...ctx.row(t('pc.perimeter'), fixed(perimeter(p.pts), 2) + ' ' + L()),
-      ...ctx.row(t('pc.pob'), pob, 'cv-pc-pob')));
+      ...ctx.row(t('pc.pob'), pob, 'cv-pc-pob'),
+      ...ctx.row(t('pcs.style'), styleSelect(styleOf(p, styles()).id, (v) => give([p.id], v), { id: 'cv-pcs-style', 'data-pcs-style': '' }), 'cv-pcs-style')));
+    out.push(noteEl(p.id), el('div', { className: 'cv-actions' }, styleSwatch(el, styleOf(p, styles()), 60, 36), stylesButton(styleOf(p, styles()).id)));
     // courses: bearing and distance, or a curve; a radius makes any course a curve (empty = straight)
     const cs = courses(p.pts);
     out.push(el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-pc-courses': '' },
@@ -79,17 +142,23 @@ export function createParcels(ctx) {
       el('p', { className: 'cv-note' }, t('pc.legal.note')));
     out.push(el('div', { className: 'cv-actions' },
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-draw': '', onclick: () => ctx.tool('parcel') }, el('i', { className: 'bi bi-pentagon', 'aria-hidden': 'true' }), ' ', t('pc.draw.more')),
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-calls': '', onclick: () => openCalls() }, t('pc.calls'))));
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-calls': '', onclick: () => openCalls() }, t('pc.calls')),
+      rowButton(),
+      renumberButton(),
+      ...(ctx.tableButton ? [ctx.tableButton('parcels', p.id), ctx.tableButton('courses', p.id)] : [])));
     return out;
   }
 
   function add(name, pts, label, pob = null) {
     const id = P().nextId('r');
-    P().change(label, (st) => { if (!st.parcels) st.parcels = []; st.parcels.push({ id, name, pts: pts.map((q) => (q.b ? { x: q.x, y: q.y, b: q.b } : { x: q.x, y: q.y })), ...(pob ? { pob } : {}) }); });
+    P().change(label, (st) => { if (!st.parcels) st.parcels = []; st.parcels.push({ id, name, pts: pts.map((q) => (q.b ? { x: q.x, y: q.y, b: q.b } : { x: q.x, y: q.y })), ...(pob ? { pob } : {}), ...(currentStyle() !== STD ? { style: currentStyle() } : {}) }); });
     ctx.select({ kind: 'parcel', id });
     return id;
   }
-  const nextName = () => t('pc.default') + ' ' + (list().length + 1);
+  // lot numbers (MW.846): a new parcel takes the next free number of the numbering in use
+  let numbering = null;   // the prefix of this session's last renumbering, as splitNumber gives it
+  const newNames = (count = 1) => nextNames(list(), count, t('pc.default'), numbering);
+  const nextName = () => newNames(1)[0];
   function finish(pts) {
     if (pts.length < 3) { ctx.say(t('pc.few')); return false; }
     const name = nextName();
@@ -166,6 +235,208 @@ export function createParcels(ctx) {
     calls.focus();
   }
 
+  // ------------------------------------------------------------------ renumber (MW.846)
+  const renumberButton = () => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-renumber': '', onclick: () => openRenumber() }, el('i', { className: 'bi bi-list-ol', 'aria-hidden': 'true' }), ' ', t('pc.ren.tb'));
+  let renLast = null;   // what was typed, kept while a line is picked on the plan
+  function openRenumber(kept = null) {
+    if (!list().length) { ctx.say(t('pc.none')); return; }
+    const ticked = kept ? kept.ticked.filter((id) => find(id)) : selectedIds();
+    const inUse = prefixInUse(list(), t('pc.default'), numbering).replace(/\s+$/, '');
+    const was = kept || renLast || {};
+    const id = 'cv-ren';
+    const input = (key, value, extra = {}) => el('input', { type: 'text', autocomplete: 'off', className: 'cv-input', id: id + '-' + key, ['data-ren-' + key]: '', value, ...extra });
+    const prefix = input('prefix', was.prefix ?? inUse, { maxLength: 100 }), first = input('first', was.first ?? '1', { inputMode: 'numeric' }), step = input('step', was.step ?? '1', { inputMode: 'numeric' });
+    const scope = el('select', { className: 'cv-select', id: id + '-scope', 'data-ren-scope': '' }, ...(ticked.length ? [el('option', { value: 'ticked' }, t('pc.ren.ticked', { n: ticked.length }))] : []), el('option', { value: 'all' }, t('pc.ren.all', { n: list().length })));
+    scope.value = was.scope && (was.scope !== 'ticked' || ticked.length) ? was.scope : ticked.length > 1 ? 'ticked' : 'all';
+    const order = el('select', { className: 'cv-select', id: id + '-order', 'data-ren-order': '' }, ...['list', 'lr', 'line'].map((v) => el('option', { value: v }, t('pc.ren.order.' + v))));
+    order.value = was.order || 'list';
+    let line = kept?.line || null;
+    const report = el('div', { 'aria-live': 'polite', 'data-ren-report': '' });
+    const go = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-ren-go': '' }, t('pc.ren.go'));
+    const pickLine = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ren-pick': '' }, el('i', { className: 'bi bi-crosshair', 'aria-hidden': 'true' }), ' ', t('pc.ren.pick'));
+    const x = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('pc.dlg.close') }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
+    const typed = () => ({ prefix: prefix.value, first: first.value, step: step.value, scope: scope.value, order: order.value, ticked, line });
+    let plan = [];
+    function update() {
+      const f = first.value.trim(), s = step.value.trim();
+      const good = /^\d{1,9}$/.test(f) && /^\d{1,6}$/.test(s) && Number(s) > 0;
+      pickLine.hidden = order.value !== 'line';
+      plan = good ? renumberPlan(list(), { ids: scope.value === 'ticked' ? ticked : null, prefix: prefix.value, first: Number(f), step: Number(s), order: order.value, a: line?.a, b: line?.b }) : [];
+      go.disabled = !plan.length;
+      if (!good) { report.replaceChildren(el('div', { className: 'cv-report is-error' }, el('ul', {}, el('li', {}, t('pc.ren.err.num'))))); return; }
+      if (order.value === 'line' && !line) { report.replaceChildren(el('p', { className: 'cv-note' }, t('pc.ren.noline'))); return; }
+      if (!plan.length) { report.replaceChildren(); return; }
+      const others = new Set(list().filter((p) => !plan.some((q) => q.id === p.id)).map((p) => p.name));
+      const twice = plan.filter((q) => others.has(q.name)).length;
+      report.replaceChildren(el('p', { className: 'cv-note', 'data-ren-preview': '' }, plan.length > 1 ? t('pc.ren.preview', { n: plan.length, a: plan[0].name, b: plan[plan.length - 1].name }) : t('pc.ren.preview.one', { a: plan[0].name })),
+        ...(twice ? [el('p', { className: 'cv-note', 'data-ren-twice': '' }, t('pc.ren.twice', { n: twice }))] : []));
+    }
+    const lab = (text, field) => [el('label', { for: field.id }, text), field];
+    const dlg = el('dialog', { className: 'cv-dialog cv-pcdlg', 'aria-labelledby': id + '-h', 'data-ren-dialog': '' },
+      el('div', { className: 'cv-dlg' },
+        el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: id + '-h' }, t('pc.ren.title')), x),
+        el('div', { className: 'cv-dlg-body' },
+          el('div', { className: 'cv-props' }, ...lab(t('pc.ren.scope'), scope), ...lab(t('pc.ren.prefix'), prefix), ...lab(t('pc.ren.first'), first), ...lab(t('pc.ren.step'), step), ...lab(t('pc.ren.order'), order)),
+          el('div', { className: 'cv-actions' }, pickLine),
+          report),
+        el('div', { className: 'cv-dlg-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => dlg.close() }, t('pc.dlg.cancel')), go)));
+    x.onclick = () => dlg.close();
+    for (const i of [prefix, first, step]) i.addEventListener('input', update);
+    for (const i of [scope, order]) i.addEventListener('change', update);
+    pickLine.onclick = () => {
+      const keep = typed();
+      dlg.close();
+      ctx.armPick(t('pc.ren.pick.a'), (a) => ctx.armPick(t('pc.ren.pick.b'), (b) => openRenumber({ ...keep, line: { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } } })));
+    };
+    dlg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); if (!go.disabled) go.click(); } });
+    go.onclick = () => {
+      update();
+      if (!plan.length) return;
+      const names = new Map(plan.map((q) => [q.id, q.name]));
+      P().change(t('pc.undo.renumber'), (st) => { for (const p of st.parcels) if (names.has(p.id)) p.name = names.get(p.id); });
+      numbering = splitNumber(lotLabel(prefix.value, 1)).prefix;
+      renLast = { prefix: prefix.value, order: order.value === 'line' ? 'list' : order.value, step: step.value };
+      dlg.close();
+      ctx.say(t('pc.ren.done', { n: plan.length }));
+    };
+    dlg.addEventListener('close', () => { dlg.remove(); ctx.refocus(); });
+    ctx.root.append(dlg);
+    update();
+    dlg.showModal();
+    prefix.focus();
+  }
+
+  const rowButton = () => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-row': '', onclick: () => openRow() }, el('i', { className: 'bi bi-sign-merge-right', 'aria-hidden': 'true' }), ' ', t('pc.row.tb'));
+
+  // ------------------------------------------------------------------ a right of way along an alignment
+  let rowPanel = null;   // { dlg, close(), recompute() }
+  let preview = null;    // the outline being typed: parcel corners
+  const redraw = () => ctx.redraw?.();
+  const freeName = (base) => { const used = new Set(list().map((p) => p.name)); let name = base.slice(0, 110), n = 2; while (used.has(name)) name = base.slice(0, 110) + ' ' + n++; return name; };
+  function openRow() {
+    const als = () => (P().state.alignments || []).filter((a) => P().alignment(a).ok);
+    if (rowPanel) { rowPanel.focus(); return; }
+    if (!als().length) { ctx.say(t('pc.row.noal')); return; }
+    const sel = ctx.selected?.();
+    const first = als().find((a) => sel?.kind === 'alignment' && a.id === sel.id) || als()[0];
+    const id = 'cv-row';
+    const alIn = el('select', { className: 'cv-select', id: id + '-al', 'data-row-al': '' });
+    const fill = (keep) => { alIn.replaceChildren(...[...als()].sort((x, y) => (y.id === first.id) - (x.id === first.id)).map((a) => el('option', { value: a.id }, a.name))); if (als().some((a) => a.id === keep)) alIn.value = keep; };
+    fill(first.id);
+    const box = (key, extra = {}) => el('input', { type: 'text', autocomplete: 'off', className: 'cv-input', id: id + '-' + key, ['data-row-' + key]: '', style: 'width:100%', ...extra });
+    const wl = box('left', { inputMode: 'decimal' }), wr = box('right', { inputMode: 'decimal' }), s0 = box('sta0'), s1 = box('sta1'), tol = box('tol', { inputMode: 'decimal', value: String(ROW_TOL) });
+    const report = el('div', { 'aria-live': 'polite', 'data-row-report': '' });
+    const make = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-row-make': '', disabled: true }, t('pc.row.make'));
+    const x = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('pc.dlg.close'), 'data-row-close': '' }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
+    const lab = (text, input) => el('label', { for: input.id, style: 'display:grid;gap:.2rem;margin:0' }, el('span', {}, text), input);
+    const pair = (a, b) => el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:.5rem' }, a, b);
+    const typed = { left: false, right: false };
+    const mirror = (from, to, key, other) => from.addEventListener('input', () => { typed[key] = from.value.trim() !== ''; if (!typed[other]) to.value = from.value; });
+    mirror(wl, wr, 'left', 'right');
+    mirror(wr, wl, 'right', 'left');
+    let result = null;
+    const sta = (v) => formatStation(v, U());
+    const num = (v) => fixed(v, 2) + ' ' + L();
+    const bad = (input, on) => { if (on) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); };
+    const why = (r) => {
+      if (r.code === 'radius') return t(r.side === 'left' ? 'pc.row.err.radius.left' : 'pc.row.err.radius.right', { width: num(r.width), radius: num(r.radius), sta: sta(r.sta) });
+      if (r.code === 'tight') return t(r.side === 'left' ? 'pc.row.err.tight.left' : 'pc.row.err.tight.right', { sta: sta(r.sta) });
+      if (r.code === 'kink') return t('pc.row.err.kink', { sta: sta(r.sta) });
+      if (r.code === 'range') return t('pc.row.err.range', { a: sta(r.start), b: sta(r.end) });
+      if (r.code === 'corners') return t('pc.row.err.corners', { max: grouped(MAX_CORNERS, 0) });
+      return t('pc.row.err.' + r.code);
+    };
+    /** What the boxes make → { r } (rightOfWay's answer), { wait: true } while a width is missing, or { error }. */
+    function compute() {
+      const a = als().find((q) => q.id === alIn.value);
+      if (!a) return { error: t('pc.row.err.alignment') };
+      const al = P().alignment(a);
+      s0.placeholder = sta(al.start); s1.placeholder = sta(al.end);
+      const widths = [wl, wr].map((i) => (i.value.trim() === '' ? null : readLength(i.value, U())));
+      widths.forEach((w, k) => bad([wl, wr][k], w && !(w.ok && w.value >= 0)));
+      const stas = [s0, s1].map((i) => readStation(i.value, U()));
+      stas.forEach((v, k) => bad([s0, s1][k], v === undefined));
+      const tv = tol.value.trim() === '' ? { ok: true, value: ROW_TOL } : readLength(tol.value, U());
+      bad(tol, !(tv.ok && tv.value > 0));
+      if (widths[0] === null || widths[1] === null) return { wait: true };
+      if (widths.some((w) => !(w.ok && w.value >= 0))) return { error: t('pc.row.err.width') };
+      if (stas.includes(undefined)) return { error: t('pc.row.err.sta') };
+      if (!(tv.ok && tv.value > 0)) return { error: t('pc.row.err.tol') };
+      const r = rightOfWay(al, { left: widths[0].value, right: widths[1].value, sta0: stas[0], sta1: stas[1], tol: tv.value });
+      return r.ok ? { r, a } : { error: why(r) };
+    }
+    function recompute() {
+      const c = compute();
+      result = c.r ? c : null;
+      preview = result ? result.r.pts : null;
+      make.disabled = !result;
+      if (c.wait) report.replaceChildren(el('p', { className: 'cv-note' }, t('pc.row.wait')));
+      else if (c.error) report.replaceChildren(el('div', { className: 'cv-report is-error' }, el('ul', {}, el('li', { 'data-row-error': '' }, c.error))));
+      else {
+        const r = c.r;
+        report.replaceChildren(el('div', { className: 'cv-props' },
+          el('span', { className: 'k' }, t('pc.area')), el('span', { className: 'v', 'data-row-area': '' }, areaWords(r.area, U())),
+          el('span', { className: 'k' }, t('pc.row.stations')), el('span', { className: 'v', 'data-row-stations': '' }, t('pc.row.stations.v', { a: sta(r.sta0), b: sta(r.sta1) })),
+          el('span', { className: 'k' }, t('pc.row.courses')), el('span', { className: 'v', 'data-row-courses': '' }, grouped(r.pts.length, 0))),
+        ...r.spirals.map((s) => el('p', { className: 'cv-note', 'data-row-spiral': '' }, t('pc.row.spiral', { sta: sta(s.sta), left: grouped(s.left, 0), right: grouped(s.right, 0) }))));
+      }
+      redraw();
+    }
+    const dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id + '-h', 'data-row-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(24rem,calc(100vw - 2rem));inset:7rem auto auto 19rem' },
+      el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: id + '-h' }, t('pc.row.title')), x),
+        el('div', { className: 'cv-dlg-body', style: 'display:grid;gap:.5rem' },
+          lab(t('pc.row.al'), alIn),
+          pair(lab(t('pc.row.left', { u: L() }), wl), lab(t('pc.row.right', { u: L() }), wr)),
+          pair(lab(t('pc.row.sta0'), s0), lab(t('pc.row.sta1'), s1)),
+          lab(t('pc.row.tol', { u: L() }), tol),
+          report,
+          el('p', { className: 'cv-note', 'data-row-note': '' }, t('pc.row.note')),
+          el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-row-cancel': '', onclick: () => close() }, t('pc.dlg.cancel')), make))));
+    let heard = null, off = null, fp = null;
+    const hear = () => { if (heard !== P()) listen(); const keep = alIn.value; if (!als().length) { close(); return; } fill(keep); recompute(); };
+    const listen = () => { off?.(); heard = P(); off = heard.on?.(hear) || null; };
+    function close() {
+      if (!rowPanel) return;
+      fp?.destroy(); off?.(); dlg.remove(); rowPanel = null; preview = null;
+      redraw(); ctx.refocus();
+    }
+    function accept() {
+      if (heard !== P()) listen();
+      recompute();   // what is in the boxes now, on the alignment as it is now
+      if (!result) return;
+      const { r, a } = result, name = freeName(a.name);
+      close();
+      add(name, r.pts, t('pc.row.undo'));
+      ctx.say(t('pc.row.done', { name, area: areaWords(r.area, U()) }), { untilChange: true });
+    }
+    x.onclick = () => close();
+    make.onclick = () => accept();
+    for (const i of [wl, wr, s0, s1, tol]) i.addEventListener('input', recompute);
+    alIn.addEventListener('change', recompute);
+    dlg.addEventListener('keydown', (e) => {
+      e.stopPropagation();   // the plan's own keys stay out of the boxes
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); accept(); }
+    });
+    listen();
+    ctx.root.append(dlg);
+    fp = floatPanel(dlg, { handle: dlg.querySelector('.cv-dlg-head'), key: 'cc-civil-row-panel', plan: ctx.planEl, onChange: () => ctx.relayout?.(), labels: { left: t('cp.dock.left'), right: t('cp.dock.right'), float: t('cp.dock.float') } });
+    rowPanel = { close, focus: () => wl.focus() };
+    recompute();
+    wl.focus();
+  }
+  function rowOverlay(c2d, S, C) {
+    if (!preview) return;
+    const q = flattenOutline(preview, U() === 'm' ? 0.02 : 0.05);
+    c2d.save();
+    c2d.beginPath();
+    q.forEach((p, i) => { const s = S(p.x, p.y); i ? c2d.lineTo(s.x, s.y) : c2d.moveTo(s.x, s.y); });
+    c2d.closePath();
+    c2d.fillStyle = C.action; c2d.globalAlpha = 0.12; c2d.fill();
+    c2d.globalAlpha = 1; c2d.strokeStyle = C.action; c2d.lineWidth = 2; c2d.setLineDash([8, 5]); c2d.stroke();
+    c2d.restore();
+  }
+
   function pick(w) {
     for (const p of list().slice().reverse()) if (inPoly(w.x, w.y, p.pts)) return { kind: 'parcel', id: p.id };
     return null;
@@ -173,13 +444,18 @@ export function createParcels(ctx) {
   function remove(id) {
     const p = find(id);
     if (!p) return false;
-    P().change(t('pc.undo.delete'), (st) => { st.parcels = st.parcels.filter((x) => x.id !== id); });
-    ctx.say(t('pc.deleted', { name: p.name }));
+    const many = selectedIds();
+    const gone = new Set(many.includes(id) ? many : [id]);
+    P().change(t('pc.undo.delete'), (st) => { st.parcels = st.parcels.filter((x) => !gone.has(x.id)); });
+    ctx.say(gone.size > 1 ? t('pcs.deleted.many', { n: gone.size }) : t('pc.deleted', { name: p.name }));
     return true;
   }
   function overlay(c2d, S, C, sel) {
-    const p = sel?.kind === 'parcel' ? find(sel.id) : null;
-    if (!p) return;
+    rowOverlay(c2d, S, C);
+    if (sel?.kind !== 'parcel') return;
+    for (const id of [sel.id, ...(sel.more || [])]) { const p = find(id); if (p) highlight(c2d, S, C, p); }
+  }
+  function highlight(c2d, S, C, p) {
     c2d.save();
     c2d.strokeStyle = C.action; c2d.lineWidth = 3; c2d.globalAlpha = 0.5;
     for (const it of parcelLabels(p, { units: U(), unitPerMm: 1 })) {
@@ -194,14 +470,28 @@ export function createParcels(ctx) {
     c2d.fillStyle = C.action; c2d.beginPath(); c2d.arc(s0.x, s0.y, 5, 0, Math.PI * 2); c2d.fill();   // the point of beginning
     c2d.restore();
   }
-  const sceneItems = (mm) => list().flatMap((p) => parcelLabels(p, { units: U(), unitPerMm: 1 / mm }));
+  /** The plan's items in the parcels' styles; `output` = for a plot or an export. */
+  function sceneItems(mm, output = false) {
+    const r = styledParcels(list(), styles(), { units: U(), unitPerMm: 1 / mm });
+    if (output) outReport = r.report;
+    else {
+      report = r.report;
+      for (const n of ctx.root.querySelectorAll('[data-pcs-note]')) { const text = noteText(report.get(n.dataset.pcsNote)); n.textContent = text; n.hidden = !text; }
+    }
+    return r.items;
+  }
+  /** What the last plot or export had to widen, in words ('' when nothing). */
+  function hatchNote() {
+    const n = [...outReport.values()].filter((r) => r.factor > 1.0001).length;
+    return n ? t('pcs.capped.out', { n, max: grouped(MAX_HATCH, 0) }) : '';
+  }
   /** A parcel from elsewhere (the traverse dialog): one step, selected, said. */
   function addParcel(name, pts, pob = null) {
-    const nm = name + ' ' + (list().length + 1);
+    const nm = namesAfter(list(), name + ' ', 1)[0];
     add(nm, pts, t('pc.undo.traverse'), pob);
     ctx.say(t('pc.drawn', { name: nm, area: areaWords(parcelArea(pts), U()) }));
   }
-  return { block, props, finish, pick, overlay, sceneItems, remove, find, openCalls, addParcel };
+  return { block, props, multiProps, selectedIds, toggle, finish, pick, overlay, sceneItems, hatchNote, remove, find, openCalls, addParcel, openRow, openRenumber, newNames };
 }
 
 function inPoly(x, y, pts) { return pointInPolygon(x, y, pts); }

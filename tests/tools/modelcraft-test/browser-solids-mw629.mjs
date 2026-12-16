@@ -90,6 +90,21 @@ try {
   await pg.keyboard.press('Control+z'); await pg.waitForTimeout(300);
   ok((await steps()) === n0, 'one Undo');
 
+  console.log('== 2b Subtract a sphere that does not touch the box (FX.1191): refused, both kept');
+  await pg.evaluate(() => { const m = window.modelcraft.model; m.change('rm', (mm) => { for (const [id, i] of [...mm.root.insts]) if (mm.def(i.def).name === 'Ball') mm.root.insts.delete(id); mm.purge(); }); });
+  await make([['sphere', 'Far', [7, 2, 1.13]]]);
+  await pg.evaluate(() => { const c = window.modelcraft.cam; c.eye = [3.5, -12, 8]; c.target = [3.5, 2, 0.5]; window.modelcraft.view.invalidate(); });
+  await pg.waitForTimeout(500);
+  await select(['Far']); n0 = await steps();
+  const before = await state();
+  await menu('solid-subtract');
+  await click([7, 2, 1.93]); await click([0.3, 0, 0.5]); await settled(/overlap/);
+  s = await state();
+  ok(/do not overlap: nothing was subtracted/.test(await msg()), 'the message says nothing was subtracted: ' + await msg());
+  ok(s.length === before.length && s.length === 2 && (await steps()) === n0 && s.every((x) => x.closed) && before.every((b) => s.some((x) => x.name === b.name && Math.abs(x.volume - b.volume) < 1e-9)), 'both shapes kept, no undo step');
+  await pg.keyboard.press('Escape');
+  await pg.evaluate(() => { const m = window.modelcraft.model; m.change('rm', (mm) => { for (const [id, i] of [...mm.root.insts]) if (mm.def(i.def).name === 'Far') mm.root.insts.delete(id); mm.purge(); }); });
+
   console.log('== 3 Split a box with three cylinders');
   await pg.evaluate(() => { const m = window.modelcraft.model; m.change('rm', (mm) => { for (const [id, i] of [...mm.root.insts]) if (mm.def(i.def).name === 'Ball') mm.root.insts.delete(id); mm.purge(); }); });
   await make([['cyl', 'C1', [1, 2, -1], [0.7, 3]], ['cyl', 'C2', [2, 2, -1], [0.7, 3]], ['cyl', 'C3', [3, 2, -1], [0.7, 3]]]);

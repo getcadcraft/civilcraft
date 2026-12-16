@@ -322,6 +322,7 @@ export function layoutProject(project, { depthOf = null } = {}) {
     rw.end = L.run.to - rw.blocked.end;
     const touchStart = L.run.from <= tol && L.closedStart;
     const cells = rw.cells;
+    for (const c of cells) if (c.kind === 'filler' && !(c.height >= 0)) c.height = fillerHeight(cells, R);   // a filler put in by hand has no height of its own: it takes the row's
     const filled = sumW(L, row, cells) >= rw.end - rw.start - maxFiller - tol;   // the cabinets reach the far end of the span
     const touchEnd = L.run.to >= L.len - tol && filled && L.closedEnd;
     const firstCab = cells[0]?.kind === 'cab', lastCab = cells[cells.length - 1]?.kind === 'cab';

@@ -16,6 +16,8 @@
  *     issueNotes?(issue) → [text]       lines the host adds under an issue's sheets (BimCraft: "Published 2026-12-07, one PDF, 12 pages")
  *     records?() → [record]             the host's own records in the shared shape (read only here: MarkupCraft's clouds and field records)
  *     select?(guids) · openSheet?(id) · nameOf?(guid) → text
+ *     pack? { label, note, row, build(issueId) → { error? } }   a package of an issue: a tick in Record an issue (spec.package; it also
+ *                                       lets an issue without sheets be recorded) and a button on each issue's row
  *     download(name, text, type) · today() → 'YYYY-MM-DD' · who() → name · stage?() → the project stage word
  *     kinds?                            the record kinds offered (default: all of RECORD_KINDS but 'cloud')
  *     openRecord?(record)               shows what a record points at (its `target`: a markup, a linked model)
@@ -63,7 +65,7 @@ export function mountIssuePanel(root, host) {
   const t = (k, v) => host.t(k, v);   // full keys (issues.*), so each host's language check finds them
   const C = { button: 'btn-line btn-sm-cc', input: 'form-control form-control-sm', table: 'table table-sm', muted: 'text-muted', note: 'small', ...(host.cls || {}) };
   const kinds = host.kinds || RECORD_KINDS.filter((k) => k !== 'cloud');
-  const S = { form: false, recForm: false, edit: null, changes: null, changesOf: '', busy: false, msg: '', err: false, pick: null, snapshot: true };
+  const S = { form: false, recForm: false, edit: null, changes: null, changesOf: '', busy: false, msg: '', err: false, pick: null, snapshot: true, pack: false };
   const H = () => cleanHistory(host.get());
   const say = (text, err = false) => { S.msg = text; S.err = err; };
   const btn = (label, attr, fn, extra = {}) => el('button', { type: 'button', className: C.button, [attr]: true, onClick: fn, ...extra }, label);
@@ -75,8 +77,9 @@ export function mountIssuePanel(root, host) {
   async function doIssue() {
     if (S.busy) return;
     const sheetIds = [...root.querySelectorAll('[data-il-sheet]')].filter((c) => c.checked).map((c) => c.value);
-    if (!sheetIds.length) { say(t('issues.err.nosheets'), true); render(); return; }
-    const spec = { code: q('[data-il-code]').value.trim(), purpose: q('[data-il-purpose]').value, name: q('[data-il-name]').value.trim(), date: q('[data-il-date]').value, by: q('[data-il-by]').value.trim(), note: q('[data-il-note]').value.trim(), sheetIds, snapshot: !!q('[data-il-snapshot]')?.checked };
+    const pack = !!q('[data-il-pack]')?.checked;
+    if (!sheetIds.length && !pack) { say(t('issues.err.nosheets'), true); render(); return; }
+    const spec = { code: q('[data-il-code]').value.trim(), purpose: q('[data-il-purpose]').value, name: q('[data-il-name]').value.trim(), date: q('[data-il-date]').value, by: q('[data-il-by]').value.trim(), note: q('[data-il-note]').value.trim(), sheetIds, snapshot: !!q('[data-il-snapshot]')?.checked, package: pack };
     if (H().issues.some((i) => i.code === spec.code)) { say(t('issues.err.code', { code: spec.code }), true); render(); return; }
     S.busy = true; say(t('issues.working')); render();
     try {
@@ -144,8 +147,10 @@ export function mountIssuePanel(root, host) {
             el('span', { className: C.muted, 'data-il-sheetstate': state }, t('issues.sheet.' + state, { rev: lastOf?.rev || '' })));
         }) : el('p', { className: C.muted, 'data-il-nosheets': true }, t('issues.nosheets'))),
       host.canSnapshot ? el('label', { className: 'il-check' }, el('input', { type: 'checkbox', 'data-il-snapshot': true, checked: S.snapshot, onChange: (e) => { S.snapshot = e.target.checked; } }), ' ', t('issues.f.snapshot')) : null,
+      host.pack ? [el('label', { className: 'il-check' }, el('input', { type: 'checkbox', 'data-il-pack': true, checked: S.pack, onChange: (e) => { S.pack = e.target.checked; const go = q('[data-il-issue-go]'); if (go) go.disabled = S.busy || (!sheets.length && !S.pack); } }), ' ', host.pack.label),
+        el('p', { className: C.muted + ' ' + C.note, 'data-il-pack-note': true }, host.pack.note)] : null,
       el('p', { className: C.muted + ' ' + C.note }, t('issues.f.help')),
-      el('div', { className: 'il-row' }, btn(t('issues.btn.issue.go'), 'data-il-issue-go', doIssue, { disabled: S.busy || !sheets.length }), ' ', btn(t('issues.btn.cancel'), 'data-il-cancel', () => { S.form = false; render(); })));
+      el('div', { className: 'il-row' }, btn(t('issues.btn.issue.go'), 'data-il-issue-go', doIssue, { disabled: S.busy || (!sheets.length && !(host.pack && S.pack)) }), ' ', btn(t('issues.btn.cancel'), 'data-il-cancel', () => { S.form = false; render(); })));
   }
   function changesBox(h) {
     const res = S.changes, issue = h.issues.find((i) => i.id === S.changesOf);
@@ -216,6 +221,7 @@ export function mountIssuePanel(root, host) {
             (host.issueNotes?.(h.issues.find((x) => x.id === i.id)) || []).map((n) => el('div', { className: C.muted + ' ' + C.note, 'data-il-issue-note': true }, n))),   // MW.301: the host's own lines (BimCraft: the publish receipts)
           el('td', {}, String(i.records)),
           el('td', {}, host.changes ? btn(t('issues.btn.changes'), 'data-il-changes-btn', () => showChanges(i.id)) : null, ' ',
+            host.pack ? [btn(host.pack.row, 'data-il-pack-build', async () => { try { const r = await host.pack.build(i.id); say(r?.error || '', !!r?.error); } catch (e) { say(t('issues.err.failed', { why: e?.message || String(e) }), true); } render(); }), ' '] : null,
             btn(t('issues.btn.remove'), 'data-il-issue-remove', () => { if (globalThis.confirm && !globalThis.confirm(t('issues.confirm.remove', { code: i.code }))) return; host.dropPrints?.(i.id); host.set(removeIssue(h, i.id), t('issues.undo.issue.remove', { code: i.code })); say(t('issues.removed', { code: i.code })); render(); }, { className: C.button + ' btn-danger' })))))))
         : el('p', { className: C.muted, 'data-il-none': true }, t('issues.none')),
       changesBox(h),

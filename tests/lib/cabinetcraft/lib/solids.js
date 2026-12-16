@@ -40,7 +40,10 @@ export function allSolids(build) {
     }
     for (const row of ['base', 'upper']) for (const cell of L.rows[row].cells) {
       if (cell.kind !== 'filler' && cell.kind !== 'endpanel') continue;
-      const z0 = row === 'upper' ? (L.rows.upper.cells.find((q) => q.kind === 'cab')?.cab.elev || 0) : 0;
+      if (!(cell.height > 0)) continue;   // a row of fillers alone has no height to take
+      const beside = L.rows[row].cells.find((q) => q.kind === 'cab')?.cab;
+      // a filler stands above the toe kick, so its top is level with the cabinets beside it; an end panel runs from the floor
+      const z0 = row === 'upper' ? (beside?.elev || 0) : cell.kind === 'filler' && beside ? Math.max(0, beside.h - cell.height) : 0;
       const depth = cell.kind === 'endpanel' ? cell.depth : R.frontT;
       const rd = L.rows[row].depth || depth;
       const b = { role: 'end', x0: 0, y0: cell.kind === 'endpanel' ? 0 : rd, z0, x1: cell.w, y1: cell.kind === 'endpanel' ? depth : rd + depth, z1: z0 + cell.height };

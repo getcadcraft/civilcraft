@@ -73,7 +73,7 @@ async function suite(label) {
   const full = await mk('cpattern', { count: 4, angle: 360, axis: { kind: 'world', axis: 'y' } }); await built();
   await page.click(`.pc-tree [data-id="${full}"]`).catch(() => {});
   await page.waitForTimeout(300);
-  ok(await pc(() => !window.partcraft.handles.h), `[${label}] a full circle has no arrow`);
+  ok(await pc(() => window.partcraft.handles.items.map((q) => q.h.key).join() === 'count'), `[${label}] a full circle has no angle arrow, only the count's (MW.692)`);
 }
 try {
   await open(false);

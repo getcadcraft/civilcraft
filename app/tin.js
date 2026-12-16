@@ -171,7 +171,7 @@ export function surfaceFromFaces({ pts, faces }) {
 function splitCrossings(X, Y, Z, segs, key, kOf, report) {
   const n = segs.length;
   const cuts = segs.map(() => []);   // per segment: [{t, v}]
-  // Reject Y-disjoint pairs without changing the sweep's crossing order.
+  // Reject Y-disjoint pairs without changing the sweep's crossing order. (FX.1143, contributor PR #13)
   const minX = new Float64Array(n), maxX = new Float64Array(n);
   const minY = new Float64Array(n), maxY = new Float64Array(n);
   for (let i = 0; i < n; i++) {

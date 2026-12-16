@@ -247,6 +247,38 @@ section('A flat face as DXF: round holes are true circles');
   ok(FC.loopCircles(fl2.frame, fl2.loops, r2.faces).every((c) => c === null), 'a body with no cylinder faces gets no circles: a many-sided polygon is never guessed to be round');
 }
 
+section('MW.722: material and density, written and read back');
+{
+  const part = P.newPart('plate');
+  const sk = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' } });
+  S.addRect(sk.sketch, [0, 0], [60, 40]);
+  P.addFeature(part, 'extrude', { sketch: sk.id, depth: 10, op: 'add' });
+  const regen = K.regenerate(part, M);
+  const rd = (t) => RD.readStep(new TextEncoder().encode(t));
+  for (const schema of ['AP242', 'AP214']) for (const [name, density] of [['Steel', 7.85], ['Aluminum 6061', 2.7], ['Oak', 0.75]]) {
+    const out = SE.stepExact(regen, 'plate', { schema, material: { name, density } });
+    const r = rd(out.text);
+    ok(r.material && r.material.name === name && Number(r.material.density.toPrecision(4)) === density, `${schema} ${name}: read back ${JSON.stringify(r.material)}`);
+    ok(RD.readStepMaterial(new TextEncoder().encode(out.text)).material.density === r.material.density, `${schema} ${name}: the material-only reader agrees`);
+  }
+  const text = SE.stepExact(regen, 'plate', { material: { name: 'Steel', density: 7.85 } }).text;
+  ok(rd(SE.stepExact(regen, 'plate', {}).text).material === undefined, 'a file with no material records has no material');
+  const unitless = text.replace(/(POSITIVE_RATIO_MEASURE\(7850\.\)),#\d+/, '$1,$');
+  const u = rd(unitless);
+  ok(u.material.name === 'Steel' && u.material.density === undefined && u.notes.some((n) => n.key === 'step.note.material_no_unit'), 'no unit: the name is read, the density is not, and a note says so');
+  const unknown = rd(text.replace('SI_UNIT(.KILO.,.GRAM.)', 'SI_UNIT(.KILO.,.HERTZ.)'));
+  ok(unknown.material.density === undefined && unknown.notes.some((n) => n.key === 'step.note.material_no_unit'), 'a unit that is not a density: not taken');
+  const gcc = rd(text.replace('SI_UNIT(.KILO.,.GRAM.)', 'SI_UNIT($,.GRAM.)').replace('SI_UNIT($,.METRE.))', 'SI_UNIT(.CENTI.,.METRE.))').replace('(7850.)', '(7.85)'));
+  ok(Math.abs(gcc.material.density - 7.85) < 1e-9, 'a file in g/cm3 gives 7.85 (' + gcc.material.density + ')');
+  const dangling = rd(text.replace(/MATERIAL_DESIGNATION\('Steel',\(#\d+\)\)/, "MATERIAL_DESIGNATION('Steel',(#999999))").replace(/PROPERTY_DEFINITION_REPRESENTATION\(#(\d+),#\d+\)/g, 'PROPERTY_DEFINITION_REPRESENTATION(#$1,#999999)'));
+  ok(dangling.material === undefined && dangling.solids.length === 1, 'records that do not resolve are skipped and the file opens');
+  // two product definitions with their own material: the first solid's, and the count
+  const pd = text.match(/(#\d+)=PRODUCT_DEFINITION\(/)[1];
+  const two = text.replace('DATA;\n', "DATA;\n#900001=PRODUCT_DEFINITION('other','',#999999,#999999);\n#900002=MATERIAL_DESIGNATION('Brass',(#900001));\n");
+  const w = rd(two);
+  ok(pd && w.material.name === 'Steel' && w.material.density === 7.85 && w.notes.some((n) => n.key === 'step.note.materials' && n.vars.n === 2), "two materials: the first solid's, and the count (" + JSON.stringify(w.material) + ')');
+}
+
 if (!KEEP) fs.rmSync(TMP, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed${skipped ? `, ${skipped} skipped` : ''}`);
 process.exit(fail ? 1 : 0);

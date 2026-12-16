@@ -65,6 +65,24 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
 
   try {
     // ======================================================================================
+    section('krn bodies: the Center of mass point (0.15 MW.723)');
+    {
+      // A |100000| centre (50, 25, 10), B |72000| centre (100, 25, 15), two bodies
+      const { part, A, Bx } = twoBoxes();
+      const whole = P.addFeature(part, 'point', { mode: 'mass' });
+      const one = P.addFeature(part, 'point', { mode: 'mass', body: Bx.id });
+      const at = (r, f) => r.refGeom.get(f.id)?.p;
+      let r = await xb(part);
+      ok(allOk(r) && nearV(at(r, whole), [(100000 * 50 + 72000 * 100) / 172000, 25, (100000 * 10 + 72000 * 15) / 172000], 1e-9), `whole part, both bodies by volume: ${at(r, whole)} (${why(r)})`);
+      ok(nearV(at(r, one), [100, 25, 15], 1e-9), `one body: ${at(r, one)}`);
+      BD.setBodyReference(part, [Bx.id], true);
+      r = await xb(part);
+      ok(nearV(at(r, whole), [50, 25, 10], 1e-9), `a reference body is not counted: ${at(r, whole)}`);
+      ok(P.dependsOn(one).includes(Bx.id) && !P.dependsOn(whole).length, 'the point on one body depends on the feature that made it');
+      ok(P.readPart(JSON.parse(P.toJSON(part))).features.find((f) => f.id === one.id).body === Bx.id, 'the picked body is kept in the file');
+    }
+
+    // ======================================================================================
     section('krn bodies: a New body on extrude and revolve');
     {
       const { part, A, Bx } = twoBoxes();
@@ -288,9 +306,91 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
       const curve = sketchOn(part, front, (sk) => { S.addLine(sk, [30, -10], [30, 80]); S.addLine(sk, [50, -10], [50, 80]); });
       P.moveFeature(part, curve.id, P.indexOf(part, sp2.id));
       sp2.tool = { kind: 'sketch', sketch: curve.id };
-      let fell = null;
-      try { await xb(part); } catch (e) { fell = e; }
-      ok(fell instanceof Fallback && fell.why === 'split_curve', 'a curved or multi-line sketch cutter is not cut here: the whole part falls back, saying split_curve');
+      r = await xb(part);
+      ok(!r.krn.fallback && /one chain/.test(r.results.get(sp2.id).message || ''), `two separate lines are not one chain: refused in words (${r.results.get(sp2.id).message})`);
+    }
+
+    // ======================================================================================
+    section('krn bodies: Split along a chain of sketch curves (MW.715)');
+    {
+      const cutBy = async (draw, extra = {}) => {
+        const { part, A } = slab();
+        const sk = sketchOn(part, front, draw);
+        const sp = P.addFeature(part, 'split', { body: null, tool: { kind: 'sketch', sketch: sk.id }, keep: 'both', ...extra });
+        return { part, A, sp, sk, r: await xb(part) };
+      };
+      // an L: down from the top edge to (40, 25), then right to the side edge: the corner cut off is 60 x 35
+      const L = (s) => { const a = S.addLine(s, [40, 60], [40, 25]); S.addLine(s, a.p2 ? [40, 25] : [40, 25], [100, 25]); };
+      const ell = (s) => { S.addRect; const l1 = S.addLine(s, [40, 60], [40, 25]), l2 = S.addLine(s, [40, 25], [100, 25]); };
+      let c = await cutBy(ell);
+      let v = c.r.bodies.map((b) => b.volume).sort((a, b) => a - b);
+      ok(allOk(c.r) && c.r.krn.engine === 'nurbs' && v.length === 2 && rel(v[0], 60 * 35 * 20) && rel(v[1], 120000 - 60 * 35 * 20), `an L of two lines, ends on the edges: ${v.map((x) => x.toFixed(6))} (${why(c.r)})`);
+      ok(c.r.faces.filter((f) => f.name?.startsWith(`${c.sp.id}.cut:1-`)).length === 2 && c.r.faces.filter((f) => f.name?.startsWith(`${c.sp.id}.cut:2-`)).length === 2, `each piece has two cut faces, one per line (${c.r.faces.map((f) => f.name).filter((n) => n.includes('.cut')).join(' ')})`);
+      ok(ids(c.r) === `${c.A.id}@${c.sp.id}#1,${c.A.id}@${c.sp.id}#2`, `pieces named in order (${ids(c.r)})`);
+      // the chain runs from (40, 60) to (100, 25): its left is the side of growing x above the foot, the corner piece
+      c = await cutBy(ell, { keep: 'positive' });
+      ok(allOk(c.r) && c.r.bodies.length === 1 && rel(c.r.stats.volume, 42000), `keep the left of the chain: the corner, 42000 (${c.r.stats.volume.toFixed(6)}; ${why(c.r)})`);
+      c = await cutBy(ell, { keep: 'negative' });
+      ok(allOk(c.r) && c.r.bodies.length === 1 && rel(c.r.stats.volume, 78000), `keep the right of the chain: 78000 (${c.r.stats.volume.toFixed(6)})`);
+      c = await cutBy(ell, { depth: 5 });
+      v = c.r.bodies.map((b) => b.volume).sort((a, b) => a - b);
+      ok(allOk(c.r) && v.length === 2 && rel(v[0], 60 * 35 * 5) && rel(v[1], 120000 - 60 * 35 * 5), `to a depth of 5: ${v.map((x) => x.toFixed(6))} (${why(c.r)})`);
+      ok(P.fileVersion(c.part) === 82 && BD.usesSplitDepth(c.part) && P.readPart(P.toJSON(c.part)).features.at(-1).depth === 5, 'a depth writes file version 82 and is read back');
+      // ends past the outline, a third piece: a U that leaves the far side twice
+      c = await cutBy((s) => { S.addLine(s, [20, 70], [20, -10]); });
+      ok(allOk(c.r) && c.r.bodies.length === 2, 'one straight line is still the plane');
+      c = await cutBy((s) => { S.addLine(s, [20, 70], [20, 30]); S.addLine(s, [20, 30], [80, 30]); S.addLine(s, [80, 30], [80, 70]); });
+      v = c.r.bodies.map((b) => b.volume).sort((a, b) => a - b);
+      ok(allOk(c.r) && v.length === 2 && rel(v[0], 60 * 30 * 20), `a U from the top edge: the block inside it is 36000 (${v.map((x) => x.toFixed(6))}; ${why(c.r)})`);
+      // a zigzag that leaves and re-enters: three pieces
+      c = await cutBy((s) => { S.addLine(s, [20, 70], [50, -10]); S.addLine(s, [50, -10], [80, 70]); });
+      ok(allOk(c.r) && c.r.bodies.length === 3 && rel(bodiesVol(c.r), 120000), `a V that dips below the part: three pieces (${c.r.bodies.map((b) => b.volume.toFixed(3))}; ${why(c.r)})`);
+      // an arc from the top edge to the bottom edge
+      c = await cutBy((s) => { S.addArc(s, [20, 30], [50, 0], [50, 60]); });
+      ok(allOk(c.r) && c.r.bodies.length === 2 && rel(bodiesVol(c.r), 120000, 1e-8), `an arc: two pieces (${c.r.bodies.map((b) => b.volume.toFixed(3))}; ${why(c.r)})`);
+      // a spline
+      const wave = (s) => { S.addSpline(s, [[30, 0], [55, 20], [40, 40], [60, 60]]); };
+      c = await cutBy(wave);
+      ok(allOk(c.r) && c.r.krn.engine === 'smlib' && c.r.bodies.length === 2 && rel(bodiesVol(c.r), 120000, 1e-6) && c.r.faces.some((f) => f.name?.startsWith(`${c.sp.id}.cut:1-`)), `a spline: two pieces on the smlib engine (${c.r.bodies.map((b) => b.volume.toFixed(4))}; ${why(c.r)})`);
+      const two = c.r.bodies.map((b) => b.volume);
+      c = await cutBy(wave, { keep: 'positive' });
+      ok(allOk(c.r) && c.r.bodies.length === 1 && two.some((x) => rel(c.r.stats.volume, x, 1e-6)), `a spline, one side only (${c.r.stats.volume.toFixed(4)}; ${why(c.r)})`);
+      // ends inside: refused, the body stays whole
+      for (const [draw, what] of [[(s) => { S.addLine(s, [40, 60], [40, 25]); S.addLine(s, [40, 25], [70, 25]); }, 'lines'], [(s) => { S.addSpline(s, [[30, 0], [55, 20], [40, 40]]); }, 'spline']]) {
+        c = await cutBy(draw);
+        ok(c.r.results.get(c.sp.id).status === 'error' && /from side to side/.test(c.r.results.get(c.sp.id).message) && c.r.bodies.length === 1 && rel(c.r.stats.volume, 120000), `${what} ending inside the body: refused (${c.r.results.get(c.sp.id).message})`);
+      }
+      for (const [draw, re, what] of [
+        [(s) => { S.addCircle(s, [50, 30], 10); }, /open, with two ends/, 'a circle'],
+        [(s) => { S.addLine(s, [20, 70], [20, 30]); S.addLine(s, [20, 30], [80, 30]); S.addLine(s, [20, 30], [20, -10]); }, /branches/, 'a branch'],
+        [(s) => { S.addLine(s, [20, 70], [70, 10]); S.addLine(s, [70, 10], [70, 50]); S.addLine(s, [70, 50], [20, -10]); }, /crosses itself/, 'a self-crossing chain'],
+        [(s) => { S.addLine(s, [200, 0], [200, 30]); S.addLine(s, [200, 30], [230, 30]); }, /does not cut any body/, 'a chain beside the part'],
+      ]) {
+        c = await cutBy(draw);
+        ok(c.r.results.get(c.sp.id).status === 'error' && re.test(c.r.results.get(c.sp.id).message) && rel(c.r.stats.volume, 120000), `${what}: refused (${c.r.results.get(c.sp.id).message})`);
+      }
+      // a hollow part (a 2 mm shell, top open): the cavity stays on both pieces; and a closed void the chain misses stays with its piece
+      {
+        const { part, A } = slab();
+        const base = await xb(part);
+        P.addFeature(part, 'shell', { faces: [B.faceRef(base.faces.find((f) => f.name === `${A.id}.end`))], t: 2 });
+        const v0 = (await xb(part)).stats.volume;
+        const sk = sketchOn(part, front, ell);
+        P.addFeature(part, 'split', { body: null, tool: { kind: 'sketch', sketch: sk.id }, keep: 'both' });
+        const r = await xb(part);
+        ok(allOk(r) && r.bodies.length === 2 && rel(bodiesVol(r), v0, 1e-6), `a shelled slab cut along the L: two pieces adding up to ${v0.toFixed(3)} (${r.bodies.map((b) => b.volume.toFixed(3))}; ${why(r)})`);
+      }
+      {
+        const { part, A } = slab();
+        const sv = sketchOn(part, front, (s) => S.addRect(s, [10, 10], [20, 20]));
+        P.addFeature(part, 'extrude', { sketch: sv.id, depth: 10, op: 'cut', start: { kind: 'offset', d: 5 }, reverse: true });
+        const v0 = (await xb(part)).stats.volume;
+        const sk = sketchOn(part, front, ell);
+        P.addFeature(part, 'split', { body: null, tool: { kind: 'sketch', sketch: sk.id }, keep: 'both' });
+        const r = await xb(part);
+        const vs = r.bodies.map((b) => b.volume).sort((a, b) => a - b);
+        ok(allOk(r) && r.bodies.length === 2 && rel(bodiesVol(r), v0, 1e-6) && rel(vs[0], 42000), `a closed hollow stays inside its piece, not a piece of its own (${v0}: ${vs.map((x) => x.toFixed(3))}; ${why(r)})`);
+      }
     }
 
     // ======================================================================================
@@ -525,7 +625,7 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
         ok(!allOk(r) && /turns back/.test(why(r)), `a half circle turns back across its chord: refused ("${why(r).slice(0, 70)}")`);
         ({ part } = bracket((sk) => { S.addSpline(sk, [[10, 60], [30, 25], [60, 10]]); }, {}));
         r = await xb(part);
-        ok(!allOk(r) && /spline/.test(why(r)), `a spline is named as not built: "${why(r).slice(0, 80)}"`);
+        ok(allOk(r) && r.faces.some((f) => /\.rib:/.test(f.name)), `a spline chain builds (MW.714; volumes: test-rib.mjs): "${why(r).slice(0, 80)}"`);
         // an arc and a separate line that do not meet: not one chain
         ({ part } = bracket((sk) => { S.addArc(sk, cc, [5, 60], [60, 5]); S.addLine(sk, [80, 80], [90, 90]); }, {}));
         r = await xb(part);
@@ -699,10 +799,10 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
       wb.side = 'mid'; wb.t = 30; r = await xb(part);
       ok(!allOk(r) && /radius/.test(why(r)) && /10/.test(why(r)), `thickness larger than the radius: refused, the radius named ("${why(r).slice(0, 90)}")`);
       wb.t = 4;
-      ({ part, wb } = tray((sk) => { S.addEllipse(sk, [50, 30], [70, 30], 8); }));
+      ({ part, wb } = tray((sk) => { S.addConic(sk, [2, 20], [50, 50], [98, 20], 0.5); }));
       let fell = null;
       try { await xb(part); } catch (e) { fell = e; }
-      ok(fell instanceof Fallback && fell.why === 'web_curve', 'an ellipse in the web sketch still falls back (web_curve)');
+      ok(fell instanceof Fallback && fell.why === 'web_curve', 'a conic in the web sketch still falls back (web_curve; splines and ellipses are built, MW.714)');
       ok(P.fileVersion(part) === 8 && P.readPart(P.toJSON(part)).features.at(-1).side === 'mid', 'a Web is new data: file version 8, reads back');
       const bad = JSON.parse(P.toJSON(part)); bad.features.at(-1).side = 'up';
       let thrown = false; try { P.readPart(JSON.stringify(bad)); } catch { thrown = true; }
@@ -717,6 +817,27 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
 
     // ======================================================================================
     // ======================================================================================
+    section('krn bodies: Split moved by an offset (MW.703)');
+    {
+      const { part, A } = slab();
+      const sp = P.addFeature(part, 'split', { body: A.id, tool: { kind: 'base', name: 'right' }, keep: 'both', offset: 70 });
+      let r = await xb(part);
+      const p1 = `${A.id}@${sp.id}#1`, p2 = `${A.id}@${sp.id}#2`;
+      ok(allOk(r) && rel(body(r, p1)?.volume, 30 * 60 * 20) && rel(body(r, p2)?.volume, 70 * 60 * 20), `offset 70 from the Right plane: 36000 and 84000 (${why(r)})`);
+      ok(r.results.get(sp.id).split?.o[0] === 0 && r.results.get(sp.id).split?.n[0] === 1, 'the build reports the unmoved plane for the arrow');
+      sp.offset = 120; r = await xb(part);
+      const rw = r.results.get(sp.id);
+      ok(rw.status === 'ok' && /outside Extrude1/.test(rw.warning || '') && r.bodies.length === 1 && rel(r.bodies[0].volume, 120000), `offset 120: warned, whole (${rw.warning})`);
+      sp.keep = 'positive'; sp.offset = -30; r = await xb(part);
+      ok(rw.status === 'ok' && r.bodies.length === 1 && rel(r.bodies[0].volume, 120000) && !!r.results.get(sp.id).warning, 'outside on the other side with one side kept: still whole');
+      sp.keep = 'both'; sp.body = null; sp.offset = 70;
+      const sk = sketchOn(part, front, (s) => S.addLine(s, [20, -10], [20, 70]));
+      const line = P.addFeature(part, 'split', { body: p2, tool: { kind: 'sketch', sketch: sk.id }, keep: 'both', offset: 10 });
+      r = await xb(part);
+      const v = [1, 2].map((i) => body(r, `${p2}@${line.id}#${i}`)?.volume);
+      ok(allOk(r) && rel(v[0] + v[1], 84000) && [36000, 48000].some((x) => rel(v[0], x) || rel(v[1], x)) , `a sketched line moved by 10: ${v.join(' + ')} (${why(r)})`);
+    }
+
     section('krn bodies: Split into equal pieces, with pegs or dowels (MW.640)');
     {
       const boxPart = (w, h, l) => { const part = P.newPart('Bar'); const sa = sketchOn(part, front, (sk) => S.addRect(sk, [0, 0], [w, h])); const A = P.addFeature(part, 'extrude', { sketch: sa.id, depth: l }); return { part, A }; };
@@ -780,6 +901,231 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
       let r = await xb(part);
       ok(allOk(r) && r.bodies.length === 3 && ids(r) === `${A.id},${A.id}@${lp.id}#1,${A.id}@${lp.id}#2` && rel(r.stats.volume, 360000), `a linear pattern of a body: three bodies, copies '${A.id}@${lp.id}#i' (${ids(r)}; ${why(r)})`);
       ok(nearV(boxOf(body(r, `${A.id}@${lp.id}#2`)), [300, 0, 0, 400, 60, 20], 1e-6), 'the second copy at x 300..400');
+    }
+    // ======================================================================================
+    section('a cut that keeps the removed material (MW.680)');
+    {
+      // box 100 x 60 x 20, a circle r 10 on its top (z = 20), cut 10 deep: 1000 pi taken out, 120000 - 1000 pi left
+      const { part, A } = slab();
+      const pl = P.addFeature(part, 'plane', { mode: 'offset', planes: [front], d: 20 });
+      const sc = sketchOn(part, { kind: 'ref', feature: pl.id }, (s) => S.addCircle(s, [50, 30], 10));
+      const cut = P.addFeature(part, 'extrude', { sketch: sc.id, op: 'cut', depth: 10, keepRemoved: true });
+      let r = await xb(part);
+      ok(allOk(r) && !r.krn.fallback && ids(r) === `${A.id},${cut.id}`, `Extrude cut, keep: the box and the kept body ${cut.id} (${ids(r)}; ${why(r)})`);
+      ok(rel(body(r, A.id).volume, 120000 - 1000 * PI) && rel(body(r, cut.id).volume, 1000 * PI), `box ${body(r, A.id).volume.toFixed(6)} = 120000 - 1000 pi, kept ${body(r, cut.id).volume.toFixed(6)} = 1000 pi`);
+      ok(nearV(boxOf(body(r, cut.id)), [40, 20, 10, 60, 40, 20], 1e-6), 'the kept cylinder lies where it was cut: [40,60]x[20,40]x[10,20]');
+      ok(BD.bodyLabel(part, cut.id) === `${cut.name}, removed`, `it is called "${BD.bodyLabel(part, cut.id)}"`);
+      ok(body(r, cut.id).colour === BD.REMOVED_COLOURS[0] && !body(r, A.id).colour && r.mesh.styles.some((s) => s.colour === BD.REMOVED_COLOURS[0]) && r.mesh.triStyle.length === r.mesh.triFace.length, 'it has its own colour; the box keeps the part colour');
+      const names = r.faces.map((f) => f.name);
+      ok(new Set(names).size === names.length && r.faces.every((f, i) => (r.faceBody[i] === cut.id) === f.name.endsWith('@' + cut.id + '#0')), 'no face name is in two bodies; the kept faces end in @' + cut.id + '#0');
+      cut.depth = 5; r = await xb(part);
+      ok(allOk(r) && rel(body(r, cut.id).volume, 500 * PI) && rel(body(r, A.id).volume, 120000 - 500 * PI), `depth 5: the kept body follows (${body(r, cut.id)?.volume.toFixed(6)} = 500 pi)`);
+      delete cut.keepRemoved; r = await xb(part);
+      ok(allOk(r) && ids(r) === A.id && rel(r.stats.volume, 120000 - 500 * PI) && !r.mesh.styles, 'tick off: only the box, no colours');
+      // the file
+      cut.keepRemoved = true;
+      const back = P.readPart(P.toJSON(part));
+      ok(P.fileVersion(part) === 73 && back.features.at(-1).keepRemoved === true, `the file says version ${P.fileVersion(part)} and keeps the tick`);
+      // a later cut through both bodies works on each
+      const s2 = sketchOn(part, { kind: 'ref', feature: pl.id }, (s) => S.addRect(s, [49, 0], [51, 60]));
+      P.addFeature(part, 'extrude', { sketch: s2.id, op: 'cut', end: 'through' });
+      r = await xb(part);
+      ok(allOk(r) && !r.krn.fallback && !!body(r, cut.id) && body(r, cut.id).volume < 500 * PI - 1, `a later cut cuts the kept body too (${why(r)})`);
+      // through all
+      const t2 = slab();
+      const h = sketchOn(t2.part, front, (s) => S.addCircle(s, [50, 30], 10));
+      const thru = P.addFeature(t2.part, 'extrude', { sketch: h.id, op: 'cut', end: 'through', reverse: true, keepRemoved: true });
+      let r2 = await xb(t2.part);
+      ok(allOk(r2) && rel(body(r2, thru.id)?.volume, 2000 * PI), `Through all: the whole plug, 2000 pi (${body(r2, thru.id)?.volume.toFixed(6)}; ${why(r2)})`);
+      // a cut that takes nothing out says so and makes no body
+      const t3 = slab();
+      const far = sketchOn(t3.part, front, (s) => S.addCircle(s, [500, 30], 10));
+      const miss = P.addFeature(t3.part, 'extrude', { sketch: far.id, op: 'cut', depth: 5, reverse: true, keepRemoved: true });
+      r2 = await xb(t3.part);
+      ok(ids(r2) === t3.A.id && /removed material/.test(r2.results.get(miss.id).warning || ''), `a cut beside the box: no body, and it says so (${r2.results.get(miss.id).warning})`);
+      // revolve cut: a ring groove
+      const t4 = slab();
+      const rs = sketchOn(t4.part, front, (s) => { S.addRect(s, [55, 20], [60, 40]); S.addLine(s, [50, 0], [50, 60], { construction: true }); });
+      const rv = P.addFeature(t4.part, 'revolve', { sketch: rs.id, op: 'cut', angle: 360, keepRemoved: true });
+      r2 = await xb(t4.part);
+      ok(allOk(r2) && !!body(r2, rv.id) && rel(body(r2, rv.id).volume + body(r2, t4.A.id).volume, 120000), `Revolve cut, keep: the two add up to the box (${body(r2, rv.id)?.volume.toFixed(6)}; ${why(r2)})`);
+    }
+    {
+      // one cut through two bodies: a slot x 70..80 through A (z 0..20, y 0..50) and B (z 0..30, y 10..40) keeps one piece of each
+      const { part, A, Bx } = twoBoxes();
+      const s = sketchOn(part, front, (sk) => S.addRect(sk, [70, -5], [80, 55]));
+      const cut = P.addFeature(part, 'extrude', { sketch: s.id, op: 'cut', end: 'through', reverse: true, keepRemoved: true });
+      const r = await xb(part);
+      ok(allOk(r) && ids(r) === `${A.id},${Bx.id},${cut.id},${cut.id}:2`, `a cut through two bodies keeps a piece of each (${ids(r)}; ${why(r)})`);
+      ok(rel(body(r, cut.id)?.volume, 10 * 50 * 20) && rel(body(r, `${cut.id}:2`)?.volume, 10 * 30 * 30), `pieces ${body(r, cut.id)?.volume} = 10000 and ${body(r, `${cut.id}:2`)?.volume} = 9000`);
+      ok(BD.bodyLabel(part, `${cut.id}:2`) === `${cut.name}, removed (2)`, `the second is "${BD.bodyLabel(part, `${cut.id}:2`)}"`);
+    }
+    {
+      // Combine subtract: |A∩B| = 24000 stays as a body
+      const { part, A, Bx } = twoBoxes();
+      const c = P.addFeature(part, 'combine', { op: 'cut', target: A.id, tools: [Bx.id], keepRemoved: true });
+      let r = await xb(part);
+      ok(allOk(r) && ids(r) === `${A.id},${c.id}` && rel(body(r, A.id).volume, 76000) && rel(body(r, c.id).volume, 24000), `Combine subtract, keep: 76000 and the common 24000 (${ids(r)}; ${why(r)})`);
+      c.keep = true; r = await xb(part);
+      ok(allOk(r) && r.bodies.length === 3 && rel(body(r, Bx.id).volume, 72000) && rel(body(r, c.id).volume, 24000), 'with the tool bodies kept as well: three bodies');
+      const owner = new Map();
+      ok(r.faces.every((f, i) => { const o = owner.get(f.name); owner.set(f.name, r.faceBody[i]); return o === undefined || o === r.faceBody[i]; }), 'no face name is in two bodies (tool bodies kept too)');
+      const read = P.readPart(P.toJSON(part));
+      ok(read.features.at(-1).keepRemoved === true, 'the file keeps the tick on Combine');
+    }
+    section('boundary fill: Exact Solids (0.15)');
+    const tube = (part, { r = 10, bore = 8, len = 40 } = {}) => P.addFeature(part, 'extrude', { sketch: sketchOn(part, front, (sk) => { S.addCircle(sk, [0, 0], r); S.addCircle(sk, [0, 0], bore); }).id, depth: len });
+    const planeAt = (part, d) => ({ kind: 'ref', feature: P.addFeature(part, 'plane', { mode: 'offset', planes: [front], d }).id });
+    /** A tube 40 long closed by two 2 mm plates. */
+    const closedTube = (op) => {
+      const part = P.newPart('Fill'), t = tube(part);
+      const a = P.addFeature(part, 'extrude', { sketch: sketchOn(part, front, (sk) => S.addCircle(sk, [0, 0], 10)).id, depth: 2, reverse: true, op });
+      const b = P.addFeature(part, 'extrude', { sketch: sketchOn(part, planeAt(part, 40), (sk) => S.addCircle(sk, [0, 0], 10)).id, depth: 2, op });
+      return { part, t, a, b };
+    };
+    const cells = (r, id) => r.results.get(id)?.info?.boundary?.cells ?? [];
+    {
+      const { part, t, a, b } = closedTube('new');
+      const fill = P.addFeature(part, 'boundaryfill', {});
+      let r = await xb(part);
+      const c = cells(r, fill.id);
+      ok(allOk(r) && c.length === 1 && rel(c[0].volume, PI * 64 * 40, 1e-9), `closed tube: one cell ${c[0]?.volume} (${why(r)})`);
+      fill.keep = [{ n: 1, at: c[0].at }];
+      r = await xb(part);
+      ok(allOk(r) && ids(r) === `${t.id},${a.id},${b.id},${fill.id}` && rel(body(r, fill.id)?.volume, PI * 64 * 40, 1e-9), `kept: a new body (${ids(r)}; ${why(r)})`);
+      const owner = new Map();
+      ok(r.faces.every((f, i) => { const o = owner.get(f.name); owner.set(f.name, r.faceBody[i]); return o === undefined || o === r.faceBody[i]; }), 'no face name is in two bodies');
+      part.features[0].sketch.entities.filter((e) => e.type === 'circle')[1].r = 6;
+      for (const x of part.features[0].sketch.constraints || []) if (x.value === 16) x.value = 12;
+      r = await xb(part);
+      ok(allOk(r) && rel(body(r, fill.id)?.volume, PI * 36 * 40, 1e-9), `bore 8 to 6: the body follows (${body(r, fill.id)?.volume}; ${why(r)})`);
+    }
+    {
+      const part = P.newPart('Planes'), t = tube(part), planes = [planeAt(part, 10), planeAt(part, 25)];
+      const fill = P.addFeature(part, 'boundaryfill', { planes });
+      let r = await xb(part);
+      const c = cells(r, fill.id);
+      ok(allOk(r) && c.length === 1 && rel(c[0].volume, PI * 64 * 15, 1e-9), `open tube and two planes: one cell ${c[0]?.volume} (${why(r)})`);
+      fill.keep = [{ n: 1, at: c[0].at }];
+      r = await xb(part);
+      ok(allOk(r) && ids(r) === `${t.id},${fill.id}` && rel(body(r, fill.id)?.volume, PI * 64 * 15, 1e-9), `kept (${ids(r)}; ${why(r)})`);
+    }
+    {
+      const part = P.newPart('Open'); tube(part);
+      const fill = P.addFeature(part, 'boundaryfill', {});
+      const r = await xb(part);
+      ok(r.results.get(fill.id).status === 'error' && /Nothing is enclosed/.test(r.results.get(fill.id).message), `open tube: ${r.results.get(fill.id).message}`);
+    }
+    // 0.15 MW.816: surfaces as boundaries
+    {
+      const { fillSurfaceKit } = await import('./test-bodies.mjs');
+      const { box, wall, set } = fillSurfaceKit(N);
+      const mod = await import(pathToFileURL(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js')).href);
+      const M = await mod.default(); M.setup();
+      K.manifold = async () => M;
+      {
+        const part = P.newPart('Six');
+        const fill = P.addFeature(part, 'boundaryfill', { surfaces: set(part, box()) });
+        let r = await xb(part), c = cells(r, fill.id);
+        ok(c.length === 1 && rel(c[0].volume, 64000, 1e-9), `six surfaces: one cell ${c[0]?.volume} = 64000 (${why(r)})`);
+        fill.keep = [{ n: 1, at: c[0]?.at ?? [20, 20, 20] }];
+        r = await xb(part);
+        ok(allOk(r) && ids(r) === fill.id && rel(body(r, fill.id)?.volume, 64000, 1e-9), `kept: a body (${ids(r)}; ${why(r)})`);
+        for (const row of part.studies.nurbs.items[3].surface.cvs) for (const q of row) q[1] = 30;
+        r = await xb(part);
+        ok(allOk(r) && rel(body(r, fill.id)?.volume, 48000, 1e-9), `a surface moved: the body follows (${body(r, fill.id)?.volume}; ${why(r)})`);
+      }
+      {
+        const part = P.newPart('Gap');
+        const fill = P.addFeature(part, 'boundaryfill', { surfaces: set(part, box(40, 39)) });
+        const r = await xb(part);
+        ok(r.results.get(fill.id).status === 'error' && /Nothing is enclosed/.test(r.results.get(fill.id).message), `a gap of 1 mm: ${r.results.get(fill.id).message}`);
+      }
+      {
+        const part = P.newPart('Round');
+        const flats = box(30).filter((_, k) => k >= 4);
+        for (const s of flats) for (const row of (s.surface || s).cvs) for (const q of row) { q[0] -= 20; q[1] -= 20; }
+        const fill = P.addFeature(part, 'boundaryfill', { surfaces: set(part, [wall(10, -5, 45), ...flats]) });
+        const r = await xb(part), c = cells(r, fill.id);
+        ok(c.length === 1 && rel(c[0].volume, PI * 4000, 1e-9), `a cylinder crossed by two surfaces: ${c[0]?.volume} = ${PI * 4000} (${why(r)})`);
+      }
+      {
+        const part = P.newPart('Lids'), t = tube(part);
+        const lid = (z) => N.construct.planarPatch([[-12, -12, z], [12, -12, z], [12, 12, z], [-12, 12, z]]);
+        const fill = P.addFeature(part, 'boundaryfill', { surfaces: set(part, [lid(0), lid(40)]) });
+        let r = await xb(part);
+        const c = cells(r, fill.id);
+        ok(c.length === 1 && rel(c[0].volume, PI * 64 * 40, 1e-9), `a tube with two surfaces across its ends: ${c[0]?.volume} (${why(r)})`);
+        fill.keep = [{ n: 1, at: c[0]?.at ?? [0, 0, 20] }];
+        r = await xb(part);
+        ok(allOk(r) && ids(r) === `${t.id},${fill.id}`, `kept beside the tube (${ids(r)}; ${why(r)})`);
+      }
+      {
+        // a shape the exact kernel does not cut with: it hands the whole part to the mesh kernel and says why
+        const part = P.newPart('Ball');
+        const ball = N.construct.revolve(N.curve.arc([0, 0, 0], [0, -1, 0], [1, 0, 0], 10, 0, PI), [0, 0, 0], [0, 1, 0]);
+        P.addFeature(part, 'boundaryfill', { surfaces: set(part, [ball]) });
+        let why_ = null;
+        try { await xb(part); } catch (e) { why_ = e instanceof Fallback ? e.why : e.message; }
+        ok(why_ === 'fill_surface', `a ball falls back: ${why_}`);
+        const { regenerate } = await import(DEV + 'kernel.js');
+        const rm = regenerate(part, M), f = part.features.at(-1), v = rm.results.get(f.id).info?.boundary?.cells?.[0]?.volume;
+        ok(rel(v, 4 / 3 * PI * 1000, 0.005), `and the mesh kernel finds the ball: ${v}`);
+      }
+    }
+
+    // ======================================================================================
+    section('offset body and cut with a gap (0.15)');
+    {
+      const size = (b) => [0, 1, 2].map((k) => b.bbox.max[k] - b.bbox.min[k]);
+      const cube = () => { const part = P.newPart('Cube'); const sk = sketchOn(part, front, (s) => S.addRect(s, [0, 0], [20, 20])); const A = P.addFeature(part, 'extrude', { sketch: sk.id, depth: 20 }); return { part, A }; };
+      const { part, A } = cube();
+      const off = P.addFeature(part, 'offsetbody', { d: 0.2 });
+      let r = await xb(part);
+      ok(allOk(r) && !r.krn.fallback && nearV(size(body(r, A.id)), [20.4, 20.4, 20.4], 1e-5) && rel(body(r, A.id).volume, 20.4 ** 3), `+0.2: ${size(body(r, A.id))}, ${body(r, A.id).volume} (${why(r)})`);
+      ok(ids(r) === A.id && r.faces.every((f) => f.name.startsWith(A.id + '.')), 'the body keeps its id and its face names');
+      off.d = -0.2; r = await xb(part);
+      ok(nearV(size(body(r, A.id)), [19.6, 19.6, 19.6], 1e-5) && rel(body(r, A.id).volume, 19.6 ** 3), `-0.2: ${size(body(r, A.id))}`);
+      off.d = -10; r = await xb(part);
+      ok(r.results.get(off.id).status === 'error' && /Extrude1/.test(r.results.get(off.id).message) && rel(body(r, A.id).volume, 8000) && !r.krn.fallback, `-10 refused in words, part unchanged: ${r.results.get(off.id).message}`);
+      off.d = 0; r = await xb(part);
+      ok(r.results.get(off.id).status === 'error' && rel(body(r, A.id).volume, 8000), 'a distance of 0 is refused');
+      off.d = 0.2;
+      const back = P.readPart(JSON.parse(P.toJSON(part)));
+      ok(P.fileVersion(part) === P.VERSION && back.features.find((f) => f.id === off.id).d === 0.2, `saved (version ${P.fileVersion(part)}) and read back`);
+      // a filleted block with a boss
+      const p2 = P.newPart('Boss');
+      const s1 = sketchOn(p2, front, (s) => S.addRect(s, [0, 0], [30, 30]));
+      const E1 = P.addFeature(p2, 'extrude', { sketch: s1.id, depth: 10 });
+      const s2 = sketchOn(p2, front, (s) => S.addCircle(s, [15, 15], 5));
+      P.addFeature(p2, 'extrude', { sketch: s2.id, depth: 18 });
+      const r0 = await xb(p2);
+      const e = r0.edges.find((x) => x.type === 'line' && Math.abs(x.a[0]) < 1e-9 && Math.abs(x.a[1]) < 1e-9 && Math.abs(x.b[0]) < 1e-9 && Math.abs(x.b[1]) < 1e-9);
+      P.addFeature(p2, 'fillet', { edges: [{ faces: e.faces, at: e.at }], r: 3 });
+      const r1 = await xb(p2);
+      const o2 = P.addFeature(p2, 'offsetbody', { d: 0.5 });
+      let r2 = await xb(p2);
+      ok(allOk(r2) && r2.stats.volume > r1.stats.volume && nearV(size(r2.bodies[0]), [31, 31, 19], 0.05), `fillet and boss +0.5: ${r1.stats.volume} -> ${r2.stats.volume} (${why(r2)})`);
+      o2.d = -0.5; r2 = await xb(p2);
+      ok(allOk(r2) && r2.stats.volume < r1.stats.volume, `fillet and boss -0.5: ${r2.stats.volume} (${why(r2)})`);
+      // a 10 mm pin and a block: cut with a gap of 0.15
+      const p3 = P.newPart('Pin');
+      const b1 = sketchOn(p3, front, (s) => S.addRect(s, [-15, -15], [15, 15]));
+      const Bk = P.addFeature(p3, 'extrude', { sketch: b1.id, depth: 10 });
+      const c1 = sketchOn(p3, front, (s) => S.addCircle(s, [0, 0], 5));
+      const Pin = P.addFeature(p3, 'extrude', { sketch: c1.id, depth: 20, op: 'new' });
+      const cut = P.addFeature(p3, 'combine', { op: 'cut', target: Bk.id, tools: [Pin.id], gap: 0.15 });
+      let r3 = await xb(p3);
+      const hole = r3.faces.filter((f, i) => r3.faceBody[i] === Bk.id && f.type === 'cylinder');
+      ok(allOk(r3) && !r3.krn.fallback && hole.length === 1 && near(hole[0].r, 5.15, 1e-9), `the hole is 10.3 across: r = ${hole[0]?.r} (${why(r3)})`);
+      ok(ids(r3) === `${Bk.id},${Pin.id}` && rel(body(r3, Pin.id).volume, PI * 25 * 20) && rel(body(r3, Bk.id).volume, 9000 - PI * 5.15 ** 2 * 10, 1e-8), `the pin stays 10 across: ${body(r3, Pin.id)?.volume}; block ${body(r3, Bk.id)?.volume}`);
+      ok(P.readPart(JSON.parse(P.toJSON(p3))).features.find((f) => f.id === cut.id).gap === 0.15 && P.fileVersion(p3) === P.VERSION, 'the gap is saved, and the file says the newer version');
+      delete cut.gap; r3 = await xb(p3);
+      ok(ids(r3) === Bk.id && rel(body(r3, Bk.id).volume, 9000 - PI * 250, 1e-9) && P.fileVersion(p3) < P.VERSION, `without a gap the tool is used up, as before (${ids(r3)})`);
+      const { regenerate } = await import(DEV + 'kernel.js');
+      const M = await (await import(pathToFileURL(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js')).href)).default(); M.setup();
+      const rm = regenerate(part, M);
+      ok(rm.results.get(off.id).status !== 'ok' && /exact kernel|Exact Solids/.test(rm.results.get(off.id).message || ''), `without Exact Solids it says so: ${rm.results.get(off.id).message}`);
     }
   } finally { for (const r of held) freeBuild(K, r); clearCheckpoints(); }
 }

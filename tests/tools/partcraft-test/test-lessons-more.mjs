@@ -106,5 +106,18 @@ ok(['print.check', 'print.read', 'print.export'].every((e) => src('drawing-expor
   ok(!/cc-lesson-point/.test(eng), 'the shared panel was not edited');
 }
 
+// MW.780 "Show me": every step has a button or a view rule, and the words it says are there
+{
+  const keys = lessons.flatMap((l) => l.steps.map((x) => l.id + '/' + x.id));
+  ok(keys.every((k) => D.LESSON_POINTS[k] || D.LESSON_SHOW[k]), 'Show me: every step has a target or a view rule', keys.filter((k) => !D.LESSON_POINTS[k] && !D.LESSON_SHOW[k]).join());
+  ok(Object.keys(D.LESSON_SHOW).every((k) => keys.includes(k)), 'every Show me rule is a step of a lesson');
+  ok(Object.values(D.LESSON_SHOW).every((r) => r.view === 'face' || r.view === 'edge' || (r.feature && en[r.label]) || r.buttons?.length), 'each rule is a button, a view place or a field that exists');
+  const show = src('lessons-show.js');
+  const words = [...show.matchAll(/'(pc\.lesson\.show\.[a-z]+)'/g)].map((m) => m[1]).concat(['pc.lesson.show.face', 'pc.lesson.show.edge']);
+  ok(words.every((k) => en[k]), 'the words Show me says are in en.json', words.filter((k) => !en[k]).join());
+  ok(!/\.click\(\)|dispatchEvent|\.commit\(/.test(show), 'the targets never click or change the part');
+  ok(src('shell-mount.js').includes('setShowMe?.(partShowMe(tr))'), 'the app gives the panel its targets');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

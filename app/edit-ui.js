@@ -34,6 +34,7 @@ export function mountEdit(ctx) {
     if (st) { ST.project.change(t('cv.undo.st.delete'), (s) => { s.network.structures = s.network.structures.filter((x) => x.id !== st.id); s.network.pipes = s.network.pipes.filter((p) => p.from !== st.id && p.to !== st.id); }); ST.sel = null; refresh(); say(t('cv.st.deleted', { name: st.name })); return; }
     if (ST.sel?.kind === 'feature' && ctx.flUi.remove(ST.sel.id)) { ST.sel = null; refresh(); return; }   // 0.4 V14
     if (ST.sel?.kind === 'catchment' && ctx.drUi.remove(ST.sel.id)) { ST.sel = null; refresh(); return; }   // 0.4 V19
+    if (ST.sel?.kind === 'ptable' && ctx.ptUi.remove(ST.sel.id)) { ST.sel = null; refresh(); return; }   // 0.15 MW.835
     if (ST.sel?.kind === 'parcel' && ctx.pcUi.remove(ST.sel.id)) { ST.sel = null; refresh(); return; }   // 0.4 V21
     if (ST.sel?.kind === 'mass' && ctx.msUi.remove(ST.sel.id)) { ST.sel = null; refresh(); return; }   // 0.7 LC.1
     if (ST.sel?.kind === 'swept' && ctx.swUi.remove(ST.sel.id)) { ST.sel = null; refresh(); return; }   // 0.6 WL.28

@@ -49,5 +49,39 @@ ok(h1 === h2, 'sha256Hex equals node crypto sha256');
 const gltf = G.glbToGltf(bytes);
 ok(gltf && (await R.sha256Hex(gltf)) === crypto.createHash('sha256').update(gltf).digest('hex'), 'sha256 of the .gltf bytes');
 ok(R.readGlbMesh(bytes).triangles === R.readGlbMesh(bytes.slice()).triangles, 'reading back leaves the buffer as it was');
+// MW.668: OBJ + MTL and binary STL over the same per-element batches
+const X = await import(path.join(APP, 'mesh-export-bim.js'));
+const Z = await import(path.join(APP, 'print3d.js'));
+// two closed cubes of 10 m, 1 m, one colour each; a space that must not be written
+const cube = (x, s) => [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]].flatMap(([a,b,c]) => [x + a * s, b * s, c * s]);
+const faces = [0,2,1, 0,3,2, 4,5,6, 4,6,7, 0,1,5, 0,5,4, 1,2,6, 1,6,5, 2,3,7, 2,7,6, 3,0,4, 3,4,7];
+const cubeBt = (id, x, s, color) => ({ positions: Float32Array.from(cube(x, s)), indices: Uint32Array.from(faces), color, elems: { ids: [id], t0: [0], tn: [12], v0: [0], vn: [8] } });
+const house = [{ mi: 0, visible: true, model: { keyBase: 0, batches: [cubeBt(1, 0, 10, [1, 0, 0, 1]), cubeBt(2, 20, 1, [0, 0, 1, 0.5]), cubeBt(3, 40, 1, [0, 1, 0, 1])], classOf: new Map([[1, 'IfcWallStandardCase'], [2, 'IfcDoor'], [3, 'IfcSpace']]) },
+  ifc: null }];
+const G1 = await X.gatherMesh(house, { lift: 0 });
+ok(G1.report.elements === 2 && G1.report.triangles === 24 && G1.elements.map((e) => e.group).join() === 'Wall_1,Door_2', 'mesh: two elements named by kind, the space left out', G1.elements.map((e) => e.group).join());
+const O = X.objFiles(G1.elements, { base: 'My house' });
+const lines = O.obj.split('\n');
+ok(lines.includes('mtllib My_house.mtl') && lines.filter((l) => l.startsWith('g ')).join() === 'g Wall_1,g Door_2' && lines.filter((l) => l.startsWith('f ')).length === 24 && lines.filter((l) => l.startsWith('v ')).length === 16, 'obj: mtllib, groups, 24 faces, 16 corners');
+ok(lines.includes('usemtl Colour_ff0000') && lines.includes('usemtl Colour_0000ff_a50'), 'obj: usemtl per material');
+ok(O.mtl.includes('newmtl Colour_ff0000\nKd 1 0 0\nillum 1\n') && O.mtl.includes('newmtl Colour_0000ff_a50\nKd 0 0 1\nillum 1\nd 0.5'), 'mtl: colours and opacity', O.mtl);
+const faceNums = lines.filter((l) => l.startsWith('f ')).flatMap((l) => l.slice(2).split(' ').map(Number));
+ok(Math.min(...faceNums) === 1 && Math.max(...faceNums) === 16, 'obj: face numbers run over all groups');
+ok(X.objFiles(G1.elements, { unit: 'mm', up: 'z' }).obj.includes('v 10000 -10000 10000'), 'obj: millimetres and Z up turn the corner (10, 10, 10)');
+const zip = X.objZip(G1.elements, { base: 'h' }).bytes;
+ok(zip[0] === 0x50 && zip[1] === 0x4b && new TextDecoder().decode(zip).includes('h.mtl'), 'obj: zipped with its mtl');
+const S = X.stlFile(G1.elements, { scale: 200 });
+const dv = new DataView(S.bytes.buffer);
+ok(dv.getUint32(80, true) === 24 && S.bytes.length === 84 + 24 * 50 && S.triangles === 24, 'stl: 24 triangles, exact length');
+ok(Math.abs(S.size[0] - 105) < 1e-9 && Math.abs(S.size[1] - 50) < 1e-9 && Math.abs(S.size[2] - 50) < 1e-9, 'stl: 21 m × 10 m × 10 m at 1:200 is 105 × 50 × 50 mm', S.size.join());
+let vol = 0;
+for (let t = 0; t < 24; t++) { const p = [0, 1, 2].map((v) => [0, 1, 2].map((k) => dv.getFloat32(84 + t * 50 + 12 + v * 12 + k * 4, true))); const [a, b, c] = p; vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; }
+ok(Math.abs(vol - (50 ** 3 + 5 ** 3)) < 0.5, 'stl: closed shells facing out (volume)', String(vol));
+ok(Z.stlBinary && X.stlFile(G1.elements, {}).size[0] === 21000, 'stl: no scale is 1:1');
+const only = await X.gatherMesh(house, { lift: 0, isOut: (k) => (k === 2 ? null : 'unpicked') });
+ok(only.report.elements === 1 && only.report.triangles === 12 && only.elements[0].group === 'Door_2', 'selection: only the picked element is written');
+ok(Object.keys(Object.fromEntries(R.leftOut(house, { isOut: (k) => (k === 2 ? null : 'unpicked') }).map((r) => [r.id, r.count]))).includes('unpicked:IfcWallStandardCase'), 'selection: the review names what was not picked');
+let big = null; try { await X.gatherMesh(house, { lift: 0, maxTriangles: 10 }); } catch (e) { big = e; }
+ok(big?.code === 'too_big' && big.triangles === 24, 'a choice over the cap is refused with its size');
 console.log(`\nexport-review: ${good} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

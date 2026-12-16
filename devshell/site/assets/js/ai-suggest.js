@@ -25,7 +25,7 @@
  */
 
 export const FORMAT = 'cadcraft-suggestions';
-export const LIMITS = Object.freeze({ sets: 50, items: 200, args: 4000, title: 120, error: 300, client: 80 });
+export const LIMITS = Object.freeze({ sets: 50, items: 200, args: 4000, title: 120, error: 300, client: 80, note: 500, diff: 50, value: 120 });
 const STATES = ['pending', 'accepted', 'rejected', 'failed'];
 
 export class SuggestError extends Error {
@@ -34,6 +34,11 @@ export class SuggestError extends Error {
 
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, ' ').trim().slice(0, n);
 const clone = (v) => { try { return JSON.parse(JSON.stringify(v ?? null)); } catch { return null; } };
+/** Property rows an app gave with a suggestion: [{ element, property, old, value }], cut and cleaned. */
+const diffOf = (v) => (Array.isArray(v) ? v.slice(0, LIMITS.diff).filter((d) => d && typeof d === 'object').map((d) => {
+  const val = (x) => (x === null || x === undefined ? '' : clean(x, LIMITS.value));
+  return { element: val(d.element), property: val(d.property), old: val(d.old), value: val(d.value) };
+}) : []);
 const listOf = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
 const countOf = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : Array.isArray(v) ? v.length : 0);
 
@@ -122,6 +127,9 @@ export function createSuggestions(o = {}) {
         would: clone(ctx.would), summary: summarize(tool, ctx.would), state: 'pending', error: null, result: null, undo: null, at: t, baseRev: revNow(), stale: false,
       };
       item.ghosts = ghostsOf(item);
+      const diff = diffOf(ctx.diff);
+      if (diff.length) item.diff = diff;
+      try { if (o.ghost && o.ghost.record) o.ghost.record(item, ctx); } catch { /* a drawing adapter's trouble */ }
       s.items.push(item);
       s.updatedAt = t;
       if (!s.title) s.title = item.title;
@@ -174,8 +182,9 @@ export function createSuggestions(o = {}) {
       return { applied, failed, undo: label, set: api.get(setId) };
     },
 
-    /** Reject the pending items of a set (or just `itemIds`). Nothing is run; the drawing never changed. */
-    reject(setId, itemIds = null, by = 'person') {
+    /** Reject the pending items of a set (or just `itemIds`). Nothing is run; the drawing never changed. `why` = the person's note: the item is sent back with it. */
+    reject(setId, itemIds = null, by = 'person', why = '') {
+      const sentBack = clean(why, LIMITS.note);
       const s = find(setId);
       if (!s) throw new SuggestError('not_found', 'There is no change set ' + setId + '.', 'List the pending sets first.');
       const want = itemIds ? new Set(itemIds) : null;
@@ -183,7 +192,8 @@ export function createSuggestions(o = {}) {
       for (const it of s.items) {
         if (it.state !== 'pending' || (want && !want.has(it.id))) continue;
         it.state = 'rejected'; n++;
-        note({ time: new Date(now()).toISOString(), client: s.client, tool: it.tool, group: 'edit', outcome: 'rejected', changeSet: s.id, item: it.id, by, summary: it.summary });
+        if (sentBack) it.note = sentBack;
+        note({ message: sentBack || undefined, time: new Date(now()).toISOString(), client: s.client, tool: it.tool, group: 'edit', outcome: 'rejected', changeSet: s.id, item: it.id, by, summary: it.summary });
       }
       s.updatedAt = now();
       setState(s);
@@ -208,13 +218,14 @@ export function registerTools(control, sug) {
   const offs = [];
   const T = (def) => { if (control && typeof control.tool === 'function') offs.push(control.tool(def)); };
   T({
-    name: 'suggestions_list', group: 'read', title: 'List pending suggestions',
-    description: 'Lists the change sets this assistant suggested that the person has not accepted or rejected yet, with each item\'s tool, state and what it would add, change or remove. Returns sets and counts. The person accepts or rejects in the app; an assistant cannot.',
+    name: 'suggestions_list', group: 'read', title: 'List suggestions',
+    description: 'Lists the change sets this assistant suggested, with each item\'s tool, state and what it would add, change or remove. An item the person sent back has state rejected and their note saying why; sentBack lists those together. Returns sets, sentBack and counts. The person accepts, rejects or sends back in the app; an assistant cannot.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 50, description: 'How many sets to return, newest first. Default 20.' }, offset: { type: 'integer', minimum: 0, maximum: 1000, description: 'How many sets to skip, newest first. Default 0.' } }, additionalProperties: false },
     run: async (a) => {
       const all = sug.list().reverse();
-      const sets = all.slice(a.offset || 0, (a.offset || 0) + (a.limit || 20)).map((s) => ({ id: s.id, state: s.state, title: s.title, client: s.client, items: s.items.map((i) => ({ id: i.id, tool: i.tool, state: i.state, added: i.summary.added, changed: i.summary.changed, removed: i.summary.removed, stale: i.stale, error: i.error })) }));
-      return { sets, total: all.length, returned: sets.length, counts: sug.counts() };
+      const sets = all.slice(a.offset || 0, (a.offset || 0) + (a.limit || 20)).map((s) => ({ id: s.id, state: s.state, title: s.title, client: s.client, items: s.items.map((i) => ({ id: i.id, tool: i.tool, state: i.state, added: i.summary.added, changed: i.summary.changed, removed: i.summary.removed, stale: i.stale, error: i.error, ...(i.note ? { note: i.note } : {}) })) }));
+      const sentBack = all.flatMap((s) => s.items.filter((i) => i.note).map((i) => ({ set: s.id, item: i.id, tool: i.tool, title: i.title, args: i.args, note: i.note }))).slice(0, 50);
+      return { sets, total: all.length, returned: sets.length, sentBack, counts: sug.counts() };
     },
     untrusted: true,   // client names and error sentences are data
   });

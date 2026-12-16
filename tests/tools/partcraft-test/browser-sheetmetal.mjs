@@ -580,10 +580,417 @@ export async function runTongueCollar(h) {
   ok(!h.problems?.length, 'no console errors ' + (h.problems || []).join(' | '));
 }
 
+/** MW.728: the Slit bend relief, a person's path: the panel's choice, the solid, Lay flat, Save DXF, Check sheet metal, Undo, save,
+ *  reload, a drawing's flat view. Run with --slit (both kernels, one browser after the other). */
+export async function runSlit(h, kernel) {
+  const { page, ok, pc, built, shot, nearRel } = h;
+  const menu = async (cmd) => { await page.click('[data-features-menu] > summary'); await page.click(`[data-features-menu] [data-cmd="${cmd}"]`); await built(); };
+  const vol = () => pc(() => window.partcraft.regen.stats?.volume ?? null);
+  const control = (label) => page.locator('[data-props] label', { hasText: label }).first().locator('xpath=following-sibling::*[1]/descendant-or-self::*[self::input or self::select][1]');
+  const flange = () => pc(() => window.partcraft.part.features.find((g) => g.type === 'sheetflange'));
+  const select = () => pc(() => { const p = window.partcraft; p.selectFeature(p.part.features.find((g) => g.type === 'sheetflange').id); });
+  const setNum = async (label, v) => { const c = control(label); await c.fill(String(v)); await c.press('Enter'); await built(); await select(); };
+  const relief = async (v) => { await control('Bend relief').selectOption(v); await built(); await select(); };
+  const open = async (text) => { await pc((t) => window.partcraft.openText(t, 'Slit.partcraft.json'), text); await built(); await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); }); await page.waitForTimeout(200); };
+  const flat = async () => {
+    await page.click('[data-props] [data-sheet-flat]');
+    await page.waitForSelector('[data-sheet-flat-svg]', { timeout: 30000 });
+    return { facts: (await page.textContent('[data-sheet-flat-facts]')).replace(/\s+/g, ' '), slits: await page.$$eval('[data-sheet-flat-svg] [data-slit]', (a) => a.map((l) => ['x1', 'y1', 'x2', 'y2'].map((k) => +(+l.getAttribute(k)).toFixed(4)))) };
+  };
+  const dxf = async () => {
+    const dl = page.waitForEvent('download');
+    await page.click('[data-sheet-dxf]');
+    const d = await dl, fd = path.join(h.OUT, kernel + '-' + d.suggestedFilename()); await d.saveAs(fd);
+    const e = fs.readFileSync(fd, 'utf8').split('\r\n  0\r\n').filter((x) => x.startsWith('LINE\r\n'));
+    return { out: e.filter((x) => x.includes('\r\nOUTLINE\r\n')), bend: e.filter((x) => x.includes('\r\nBEND\r\n')).length };
+  };
+  console.log(`\n== MW.728: slit bend relief (${kernel} kernel)`);
+  if ((await page.evaluate(() => document.querySelector('main').dataset.activeWorkspace)) !== 'design') { await page.selectOption('[data-workspace]', 'design'); await page.waitForTimeout(300); }
+  ok((await pc(() => window.partcraft.useExact ?? null)) !== (kernel === 'mesh'), 'kernel: ' + kernel);
+  const json = await pc(() => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Slit');
+    const a = S.newSketch(); S.addRect(a, [0, 0], [100, 60]);
+    P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: a });
+    P.addFeature(part, 'sheetbase', { sketch: 'f1', t: 2, r: 2 });
+    const top = a.entities.filter((e) => e.type === 'line')[2].id;
+    P.addFeature(part, 'sheetflange', { edge: { faces: ['f2.end', 'f2.side:' + top], at: [50, 60, 2] }, angle: 90, length: 20 });
+    return JSON.stringify(part);
+  });
+  await open(json);
+  await select();
+  await setNum('Offset at the start', 10);
+  await setNum('Offset at the end', 10);
+  const vRect = await vol();
+  const choices = await control('Bend relief').locator('option').allTextContents();
+  ok(choices.join('|') === 'Rectangular slot|Slit|None', 'Bend relief offers: ' + choices.join(', '));
+  await relief('slit');
+  const vSlit = await vol();
+  ok((await flange()).relief === 'slit' && vSlit > vRect + 1 && nearRel(vSlit - vRect, 32, 1e-3), `Slit: the two 2 × 4 × 2 slots close (volume ${vRect.toFixed(3)} → ${vSlit.toFixed(3)})`);
+  ok((await control('Relief width').count()) === 0, 'the Relief width field is hidden for Slit');
+  await shot(kernel + '-1-slit');
+  const a = await flat();
+  ok(a.slits.length === 2 && a.slits.every((s) => s[0] === s[2] && Math.abs(Math.abs(s[1] - s[3]) - 4) < 1e-6 && Math.max(s[1], s[3]) === 60) && a.slits.map((s) => s[0]).sort((x, y) => x - y).join() === '10,90', 'Lay flat: two cut lines at x 10 and 90, 4 long (r + t), square to the edge: ' + JSON.stringify(a.slits));
+  await shot(kernel + '-2-flat');
+  const d = await dxf();
+  await page.click('[data-sheet-nest]'); await page.waitForTimeout(1500);
+  const said = await h.statusText();
+  ok(/slit cut lines \(2\) are left out/.test(said), 'Nest on sheets says the slits are not in the nest: ' + said);
+  await shot(kernel + '-3-nest');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+  await select(); if (!(await page.$('[data-sheet-flat-svg]'))) await flat();
+  await relief('none');
+  const n = await flat(), dn = await dxf();
+  ok(n.slits.length === 0 && n.facts === a.facts && nearRel(await vol(), vSlit, 1e-9), `the outline, size and area are those of None: "${a.facts}"`);
+  ok(d.out.length === dn.out.length + 2 && d.bend === 1 && dn.bend === 1, `Save DXF: ${d.out.length} lines on the cut layer (None: ${dn.out.length}), the bend line on its own layer`);
+  if (kernel === 'exact') {
+    // Check sheet metal unfolds with the standard kernel's state, which an exact build does not keep: it lists "no flat" for any
+    // part, whatever its relief (not this feature's doing). Seen with a rectangular slot here; the relief rule is checked on the mesh run.
+    await relief('rect'); await menu('sheet-check');
+    await page.click('[data-sheetcheck-run]'); await page.waitForTimeout(500);
+    const got = await page.$$eval('[data-sheetcheck] [data-sheetcheck-row-item]', (x) => x.map((r) => r.dataset.sheetcheckRowItem));
+    ok(got.join() === 'no-flat', 'exact kernel, rectangular slot (as before this change): Check sheet metal lists ' + got.join());
+    await menu('sheet-check');
+    await select(); await relief('slit');
+  } else {
+  await menu('sheet-check');
+  const codes = () => page.$$eval('[data-sheetcheck] [data-sheetcheck-row-item]', (x) => x.map((r) => r.dataset.sheetcheckRowItem));
+  await page.click('[data-sheetcheck-run]'); await page.waitForTimeout(500);
+  ok((await codes()).includes('no-relief'), 'None: Check sheet metal finds "no relief": ' + (await codes()).join(', '));
+  await page.click('[data-sheetcheck] [data-sheetcheck-row-item="no-relief"] [data-sheetcheck-fix]'); await built(); await page.waitForTimeout(400);
+  ok((await flange()).relief === 'rect', 'its fix button sets Rectangular');
+  await select(); await relief('slit');   // the check panel is still open: it runs again after a rebuild
+  await page.waitForTimeout(700);
+  ok(!(await codes()).includes('no-relief'), 'Slit: no "no relief" finding (' + ((await codes()).join(', ') || 'no findings') + ')');
+  await shot(kernel + '-4-check');
+  }
+  await pc(() => document.activeElement?.blur());
+  await page.keyboard.press('Control+z'); await built();
+  ok((await flange()).relief !== 'slit', 'Undo steps back (to ' + (await flange()).relief + ')');
+  await page.keyboard.press('Control+y'); await built();
+  ok((await flange()).relief === 'slit', 'Redo: Slit');
+  const saved = page.waitForEvent('download');
+  await pc(() => document.activeElement?.blur());
+  await page.keyboard.press('Control+s');
+  const sd = await saved, sf = path.join(h.OUT, kernel + '-slit.partcraft.json'); await sd.saveAs(sf);
+  const text = fs.readFileSync(sf, 'utf8');
+  await h.open();
+  await pc(() => { const x = document.querySelector('[data-autosave-dialog]'); if (x) { x.close?.(); x.remove(); } });
+  await open(text);
+  await select();
+  ok((await flange()).relief === 'slit' && (await control('Bend relief').inputValue()) === 'slit' && JSON.parse(text).version >= 89, `saved, reloaded, opened: Slit kept (file version ${JSON.parse(text).version})`);
+  // a drawing's flat view
+  await h.tool('drawing');
+  await page.waitForFunction(() => window.partcraft.mode === 'drawing' && window.partcraft.drawing?.sheet, null, { timeout: 20000 });
+  await page.selectOption('[data-props] [data-draw="add-view"]', 'flat');
+  await page.waitForFunction(() => Object.keys(window.partcraft.drawing.sheet.maps).includes('flat') || (window.partcraft.part.drawing?.views || []).some((v) => v.type === 'flat' && window.partcraft.drawing.sheet.maps[v.id]), null, { timeout: 30000 });
+  await page.waitForTimeout(800);
+  const lines = () => pc(() => {
+    const sh = window.partcraft.drawing.sheet, id = window.partcraft.part.drawing.views.find((v) => v.type === 'flat').id, m = sh.maps[id];
+    const segs = sh.strokes.filter((k) => !k.dash).flatMap((k) => k.segs).filter((g) => Math.min(g[0], g[2]) >= m.x - 1e-6 && Math.max(g[0], g[2]) <= m.x + m.w + 1e-6 && Math.min(g[1], g[3]) >= m.y - 1e-6 && Math.max(g[1], g[3]) <= m.y + m.h + 1e-6);
+    const k = m.w / 100;   // the flat is 100 wide
+    return segs.filter((g) => Math.abs(g[0] - g[2]) < 1e-6 && Math.abs(Math.abs(g[1] - g[3]) - 4 * k) < 1e-6).map((g) => +((g[0] - m.x) / k).toFixed(3)).sort((x, y) => x - y);
+  });
+  const got = await lines();
+  ok(got.join() === '10,90', 'the drawing flat view draws the two slits as visible lines, 4 long, at x ' + got.join(' and '));
+  await shot(kernel + '-5-drawing');
+  ok(!h.problems.length, 'no console errors ' + h.problems.join(' | '));
+}
+
+/** An edge flange whose outline and holes come from a sketch: Sketch an outline, redraw it with the sketch tools as a tab with
+ *  a round end and two holes, the flat pattern and its DXF, a hole moved by dragging, refusals, the rectangle back, save and reopen. */
+export async function runOutline(h) {
+  const { page, ok, pc, built, shot } = h;
+  const PI = Math.PI, BA = (PI / 2) * (2 + 0.44 * 2);
+  const near = (a, b, t) => Math.abs(a - b) <= t;
+  const menu = async (cmd) => { await page.click('[data-features-menu] > summary'); await page.click(`[data-features-menu] [data-cmd="${cmd}"]`); await built(); };
+  const settle = async () => { await built(); await page.waitForTimeout(150); };
+  const flange = () => pc(() => { const f = window.partcraft.part.features.find((x) => x.type === 'sheetflange'); const r = window.partcraft.regen.results.get(f.id); return { ...f, status: r?.status, message: r?.message, info: r?.info }; });
+  const vol = () => pc(() => window.partcraft.regen.stats?.volume ?? null);
+  const clickEdge = async (q) => {
+    const [x, y] = await pc((q0) => { const v = window.partcraft.view; const p = v.camera.position.clone().set(...q0).project(v.camera); const r = v.canvas.getBoundingClientRect(); return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height]; }, q);
+    await page.mouse.click(x, y); await settle();
+  };
+  const sk2page = (p) => pc((p) => { const e = window.partcraft.editor; const r = e.canvas.getBoundingClientRect(); const [x, y] = e.toScreen(p); return [r.left + x, r.top + y]; }, p);
+  const move = async (p) => { const [x, y] = await sk2page(p); await page.mouse.move(x, y, { steps: 6 }); };
+  const at = async (p) => { await move(p); const [x, y] = await sk2page(p); await page.mouse.click(x, y); await page.waitForTimeout(80); };
+  const tool = (name) => pc((n) => window.partcraft.editor.setTool(n), name);
+  const finish = async () => { await page.click('[data-cmd="exit-sketch"]:visible'); await settle(); };
+  const selectFlange = async () => { const f = await flange(); await pc((id) => window.partcraft.selectFeature(id), f.id); await page.waitForTimeout(150); };
+  const editOutline = async () => { await selectFlange(); await page.click('[data-props] [data-sheet-outline-edit]'); await page.waitForTimeout(400); };
+  const entities = () => pc(() => { const p = window.partcraft.part, f = p.features.find((x) => x.type === 'sheetflange'), g = p.features.find((x) => x.id === f.profile); return g.sketch.entities; });
+  const holesInSketch = async () => { const e = await entities(), P = new Map(e.filter((x) => x.type === 'point').map((x) => [x.id, x])); return e.filter((x) => x.type === 'circle').map((c) => ({ x: P.get(c.c).x, y: P.get(c.c).y, r: c.r })).sort((a, b) => a.x - b.x); };
+  const layFlat = async () => {
+    await selectFlange();
+    await page.click('[data-props] [data-sheet-flat]');
+    await page.waitForSelector('[data-sheet-flat-facts]', { timeout: 30000 });
+    const [d] = await Promise.all([page.waitForEvent('download'), page.click('[data-sheet-dxf]')]);
+    const file = path.join(h.OUT, 'outline.dxf'); await d.saveAs(file);
+    const t = fs.readFileSync(file, 'utf8').split(/\r?\n/).map((x) => x.trim());
+    const out = []; let e = null;
+    for (let i = 0; i + 1 < t.length; i += 2) { if (t[i] === '0') { if (e) out.push(e); e = { type: t[i + 1] }; } else if (e) e[t[i]] = t[i + 1]; }
+    const bend = out.find((x) => x.type === 'LINE' && x['8'] === 'BEND');
+    return {
+      bendY: bend ? +bend['20'] : NaN, bendLen: bend ? Math.hypot(+bend['11'] - +bend['10'], +bend['21'] - +bend['20']) : NaN,
+      circles: out.filter((x) => x.type === 'CIRCLE').map((x) => ({ x: +x['10'], y: +x['20'], r: +x['40'] })).sort((a, b) => a.x - b.x),
+      arcs: out.filter((x) => x.type === 'ARC').map((x) => ({ x: +x['10'], y: +x['20'], r: +x['40'] })),
+      text: (await page.textContent('[data-sheet-flat-facts]')).replace(/\s+/g, ' '),
+    };
+  };
+  /** Each hole of the sketch is in the flat at its own X, its Y plus half the allowance past the bend line. */
+  const holesMatch = (flat, holes) => flat.circles.length === holes.length && flat.circles.every((c, i) => near(c.x, holes[i].x, 2e-3) && near(c.y - flat.bendY, holes[i].y + BA / 2, 2e-3) && near(c.r, holes[i].r, 2e-3));
+
+  console.log('\n== an edge flange with its outline and holes from a sketch');
+  if ((await page.evaluate(() => document.querySelector('main').dataset.activeWorkspace)) !== 'design') { await page.selectOption('[data-workspace]', 'design'); await page.waitForTimeout(300); }
+  const json = await pc(() => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Outline');
+    const a = S.newSketch(); S.addRect(a, [0, 0], [100, 60]);
+    P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: a });
+    return JSON.stringify(part);
+  });
+  await pc((t) => window.partcraft.openText(t, 'Outline.partcraft.json'), json);
+  await settle();
+  await pc(() => window.partcraft.selectFeature('f1'));
+  await menu('sheetbase');
+  await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); });
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await menu('sheetflange');
+  await clickEdge([50, 60, 2]);
+  let f = await flange();
+  ok(f.status === 'ok' && !f.profile, 'base plate 100 × 60 × 2 and an edge flange on its top 100 mm edge ' + (f.message || ''));
+  const plain = await vol();
+  await page.click('[data-props] [data-sheet-outline-new]');
+  await page.waitForFunction(() => window.partcraft.mode === 'sketch', null, { timeout: 20000 });
+  await page.waitForTimeout(500);
+  let ents = await entities();
+  ok(ents.filter((e) => e.type === 'line' && e.construction).length === 3 && ents.filter((e) => e.type === 'line' && !e.construction).length === 4 && /bend line/.test(await h.statusText()), 'Sketch an outline opens a sketch with the present rectangle, the bend line and the two ends of the edge as reference lines');
+  await shot('outline-1-rectangle');
+  // reshape: the rectangle goes, a tab 40 wide and 30 high with a round end and two holes is drawn with the sketch tools
+  await tool('select');
+  await pc(() => { const e = window.partcraft.editor; e.sel.clear(); for (const x of e.sk.entities) if (x.type === 'line' && !x.construction) e.sel.add(x.id); });
+  await page.locator('[data-sketch-canvas], canvas[data-tool]').first().focus().catch(() => {});
+  await page.keyboard.press('Delete');
+  await page.waitForTimeout(300);
+  ok((await entities()).filter((e) => e.type === 'line' && !e.construction).length === 0, 'the rectangle selected and deleted');
+  await pc(() => { const e = window.partcraft.editor; Object.assign(e.view, { cx: 50, cy: 14, s: 9 }); e.draw(); });
+  await tool('line');
+  for (const p of [[30, 10], [30, 0], [70, 0], [70, 10]]) await at(p);
+  await page.keyboard.press('Escape');
+  await tool('arc');
+  await at([50, 10]); await at([70, 10]); await move([64, 24]); await move([50, 30]); await move([36, 24]); await at([30, 10]);
+  await page.keyboard.press('Escape');
+  await tool('circle');
+  await at([40, 12]); await at([42.5, 12]);
+  await at([60, 12]); await at([62.5, 12]);
+  await page.keyboard.press('Escape');
+  await shot('outline-2-tab-sketch');
+  let holes = await holesInSketch();
+  ok(holes.length === 2, 'two holes drawn: ' + JSON.stringify(holes));
+  await finish();
+  f = await flange();
+  ok(f.status === 'ok' && near(f.info?.run, 40, 1e-3) && near(f.info?.lengthUsed, 30, 0.05), `finish: the flange is the tab (bend ${f.info?.run} long, ${f.info?.lengthUsed} high) ${f.message || ''}`);
+  // plate 12000, two 2 × 4 × 2 reliefs, the 40 long bend, the leg less its holes
+  const leg = 400 + 200 * PI - holes.reduce((n, c) => n + PI * c.r * c.r, 0), want = 12000 - 32 + 40 * 3 * PI + 2 * leg;
+  ok(near(await vol(), want, 3e-3 * want) && (await vol()) !== plain, `volume ${(await vol()).toFixed(2)} ≈ ${want.toFixed(2)} (plain flange ${plain.toFixed(2)}): reliefs at both ends of the bend`);
+  await selectFlange();
+  ok((await page.locator('[data-props] [data-sheet-outline]').inputValue()) === f.profile && (await page.locator('[data-props] label', { hasText: 'Offset at the start' }).count()) === 0, 'the panel names the outline sketch; the offsets are gone');
+  await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); });
+  await page.waitForTimeout(500);
+  await shot('outline-3-tab-solid');
+  let flat = await layFlat();
+  ok(holesMatch(flat, holes) && near(flat.bendLen, 40, 2e-3), `flat: ${flat.text}; bend line ${flat.bendLen}, holes ${flat.circles.map((c) => `(${c.x.toFixed(3)}, ${(c.y - flat.bendY).toFixed(3)} past the bend line)`).join(' ')}`);
+  ok(flat.arcs.some((a) => near(a.r, 20, 0.05)), 'the round end is an arc of radius 20 in the DXF');
+  await shot('outline-4-flat');
+  // change a hole: drag the centre of the left one
+  await editOutline();
+  await tool('select');
+  await pc(() => { const e = window.partcraft.editor; Object.assign(e.view, { cx: 50, cy: 14, s: 9 }); e.draw(); });
+  let [x, y] = await sk2page([holes[0].x, holes[0].y]);
+  await page.mouse.move(x, y); await page.mouse.down();
+  [x, y] = await sk2page([holes[0].x + 5, holes[0].y + 6]);
+  await page.mouse.move(x, y, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(300);
+  const moved = await holesInSketch();
+  ok(moved[0].x > holes[0].x + 3 && moved[0].y > holes[0].y + 3, `the left hole dragged to (${moved[0].x.toFixed(2)}, ${moved[0].y.toFixed(2)})`);
+  await finish();
+  holes = moved;
+  f = await flange();
+  flat = await layFlat();
+  ok(f.status === 'ok' && holesMatch(flat, holes), `the flange and the flat pattern follow: holes ${flat.circles.map((c) => `(${c.x.toFixed(2)}, ${(c.y - flat.bendY).toFixed(2)})`).join(' ')}`);
+  // a hole across the bend line, then an open outline: refused with the reason
+  await editOutline();
+  await tool('select');
+  await pc(() => { const e = window.partcraft.editor; Object.assign(e.view, { cx: 50, cy: 14, s: 9 }); e.draw(); });
+  [x, y] = await sk2page([holes[0].x, holes[0].y]);
+  await page.mouse.move(x, y); await page.mouse.down();
+  [x, y] = await sk2page([holes[0].x, 1]);
+  await page.mouse.move(x, y, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(300);
+  await finish();
+  f = await flange();
+  ok(f.status === 'error' && /hole touches or crosses/.test(f.message), 'a hole across the bend line is refused: ' + f.message);
+  await selectFlange();
+  ok((await page.textContent('[data-props]')).includes('hole touches or crosses'), 'the panel says why');
+  await shot('outline-5-refused');
+  await page.keyboard.press('Control+z'); await settle();
+  f = await flange();
+  ok(f.status === 'ok', 'one Undo puts the hole back ' + (f.message || ''));
+  await editOutline();
+  await tool('select');
+  await pc(() => { const e = window.partcraft.editor; e.sel.clear(); e.sel.add(e.sk.entities.find((q) => q.type === 'arc').id); });
+  await page.keyboard.press('Delete'); await page.waitForTimeout(300);
+  await finish();
+  f = await flange();
+  ok(f.status === 'error' && /not closed/.test(f.message), 'an open outline is refused: ' + f.message);
+  await page.keyboard.press('Control+z'); await settle();
+  ok((await flange()).status === 'ok', 'Undo: closed again');
+  // clear the outline: the rectangle returns; one Undo brings the tab back
+  const shaped = await vol();
+  await selectFlange();
+  await page.locator('[data-props] [data-sheet-outline]').selectOption(''); await settle();
+  f = await flange();
+  ok(!f.profile && f.status === 'ok' && near(await vol(), plain, 1e-6 * plain), `Outline: Rectangle gives the plain flange again (${await vol()})`);
+  await page.keyboard.press('Control+z'); await settle();
+  ok((await flange()).profile && near(await vol(), shaped, 1e-6 * shaped), 'one Undo: the tab is back');
+  // save, reload, open
+  await pc(() => document.activeElement?.blur());
+  const [d] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+  const file = path.join(h.OUT, 'outline.partcraft.json'); await d.saveAs(file);
+  const text = fs.readFileSync(file, 'utf8');
+  await h.open();
+  await pc(() => { document.querySelectorAll('[data-autosave-dialog]').forEach((q) => q.setAttribute('hidden', '')); });
+  await pc((t) => window.partcraft.openText(t, 'Outline.partcraft.json'), text);
+  await settle();
+  f = await flange();
+  ok(f.status === 'ok' && f.profile && near(await vol(), shaped, 1e-6 * shaped) && JSON.parse(text).version >= 111, `saved, page reloaded, opened: the same tab (file version ${JSON.parse(text).version})`);
+  await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); });
+  await page.waitForTimeout(500);
+  await shot('outline-6-reopened');
+}
+
+/** MW.754: an edge flange in three segments, two flanges trimmed to the bend, Lay flat, Save DXF, save and reopen. */
+export async function runSegments(h) {
+  const { page, ok, pc, built, shot, nearRel } = h;
+  const menu = async (cmd) => { await page.click('[data-features-menu] > summary'); await page.click(`[data-features-menu] [data-cmd="${cmd}"]`); await built(); };
+  const last = () => pc(() => window.partcraft.part.features.at(-1));
+  const vol = () => pc(() => window.partcraft.regen.stats?.volume ?? null);
+  const results = () => pc(() => [...window.partcraft.regen.results].filter(([, r]) => r.status !== 'ok').map(([k, r]) => k + ': ' + r.message).join('; '));
+  const typeIn = async (sel, v) => { const c = page.locator(sel).first(); await c.fill(String(v)); await c.press('Enter'); await built(); await page.waitForTimeout(150); };
+  const control = (label) => page.locator('[data-props] label', { hasText: label }).first().locator('xpath=following-sibling::*[1]/descendant-or-self::*[self::input or self::select][1]');
+  const clickEdge = async (p) => {
+    const [x, y] = await pc((q0) => { const v = window.partcraft.view; const q = v.camera.position.clone().set(...q0).project(v.camera); const r = v.canvas.getBoundingClientRect(); return [r.left + (q.x + 1) / 2 * r.width, r.top + (1 - q.y) / 2 * r.height]; }, p);
+    await page.mouse.click(x, y); await built(); await page.waitForTimeout(150);
+  };
+  const openJson = async (t) => { await pc((x) => window.partcraft.openText(x, 'Seg.partcraft.json'), t); await built(); await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); }); await page.waitForTimeout(400); };
+  const plate = async () => {
+    await openJson(await pc(() => {
+      const { P, S } = window.partcraft;
+      const part = P.newPart('Segments');
+      const a = S.newSketch(); S.addRect(a, [0, 0], [200, 100]);
+      P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: a });
+      return JSON.stringify(part);
+    }));
+    await pc(() => window.partcraft.selectFeature('f1'));
+    await menu('sheetbase');
+  };
+  const flange = async (mid) => { await page.keyboard.press('Escape'); await menu('sheetflange'); await clickEdge(mid); };
+  const layFlat = async () => { await page.click('[data-props] [data-sheet-flat]'); await page.waitForSelector('[data-sheet-flat-facts]', { timeout: 30000 }); return (await page.textContent('[data-sheet-flat-facts]')).replace(/\s+/g, ' '); };
+  /** Save DXF → the lengths of the lines on a layer, shortest first. */
+  const dxf = async (name) => {
+    const [d] = await Promise.all([page.waitForEvent('download'), page.click('[data-sheet-dxf]')]);
+    const f = path.join(h.OUT, name + '.dxf'); await d.saveAs(f);
+    const t = fs.readFileSync(f, 'utf8').split(/\r?\n/).map((x) => x.trim());
+    const out = [];
+    let e = null;
+    for (let i = 0; i + 1 < t.length; i += 2) {
+      if (t[i] === '0') { if (e) out.push(e); e = { type: t[i + 1] }; } else if (e) e[t[i]] = t[i + 1];
+    }
+    const lines = (layer) => out.filter((x) => x.type === 'LINE' && x['8'] === layer).map((x) => +Math.hypot(+x['11'] - +x['10'], +x['21'] - +x['20']).toFixed(3)).sort((a, b) => a - b);
+    return { lines };
+  };
+  const saveReopen = async (name) => {
+    const before = await vol();
+    await pc(() => document.activeElement?.blur());
+    const [d] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+    const f = path.join(h.OUT, name + '.partcraft.json'); await d.saveAs(f);
+    const text = fs.readFileSync(f, 'utf8');
+    await h.open();
+    await pc(() => { document.querySelectorAll('[data-autosave-dialog]').forEach((x) => x.setAttribute('hidden', '')); });
+    await openJson(text);
+    ok(nearRel(await vol(), before, 1e-9) && !(await results()), `${name}: saved, page reloaded, opened: same volume ${before} (file version ${JSON.parse(text).version})`);
+    return JSON.parse(text);
+  };
+  console.log('\n== MW.754: a flange in segments');
+  if ((await page.evaluate(() => document.querySelector('main').dataset.activeWorkspace)) !== 'design') { await page.selectOption('[data-workspace]', 'design'); await page.waitForTimeout(300); }
+  await plate();
+  await flange([100, 0, 2]);
+  let f = await last();
+  ok(f.type === 'sheetflange' && !!f.edge && !(await results()), 'base 200 x 100 and an edge flange on the edge clicked');
+  await page.click('[data-props] label:has-text("Split into segments")'); await built();
+  await page.click('[data-props] [data-seg-add]'); await built();
+  await page.click('[data-props] [data-seg-add]'); await built();
+  f = await last();
+  ok(f.segments?.length === 3 && !(await results()), `Split into segments, then Add segment twice: three segments, all build ${JSON.stringify(f.segments)} ${await results()}`);
+  const want = [{ start: 10, width: 40, length: 20 }, { start: 70, width: 60, length: 30 }, { start: 150, width: 40, length: 15 }];
+  for (const i of [2, 1, 0]) for (const k of ['width', 'start', 'length']) await typeIn(`[data-props] [data-seg="${i + 1}.${k}"]`, want[i][k]);
+  f = await last();
+  const area = (Math.PI / 2) * (16 - 4) / 2, V = 200 * 100 * 2 - 6 * 2 * 4 * 2 + want.reduce((n, g) => n + g.width * (area + g.length * 2), 0);
+  ok(want.every((g, i) => ['start', 'width', 'length'].every((k) => f.segments[i][k] === g[k])) && nearRel(await vol(), V, 2e-3) && !(await results()), `typed 40 / 60 / 40 wide, 20 / 30 / 15 long: three tabs with six reliefs, volume ${await vol()} ~ ${V.toFixed(1)} ${await results()}`);
+  await shot('mw754-1-segments');
+  await typeIn('[data-props] [data-seg="2.start"]', 30);
+  const msg = await results();
+  ok(/Segments 1 and 2 overlap/.test(msg), 'an overlap is refused with the reason: ' + msg);
+  await shot('mw754-2-overlap');
+  await typeIn('[data-props] [data-seg="2.start"]', 70);
+  ok(!(await results()), 'put back: builds again');
+  let text = await layFlat();
+  await shot('mw754-3-flat-segments');
+  let d = await dxf('mw754-segments');
+  ok(d.lines('BEND').join() === '40,40,60' && (await page.$$('[data-sheet-flat-svg] .pc-flat-bend')).length === 3, `flat: ${text}; three bend lines in the preview and in the DXF (${d.lines('BEND').join(', ')})`);
+  let saved = await saveReopen('mw754-segments');
+  ok(saved.features.at(-1).segments.length === 3 && saved.version >= 98, 'the file holds the three segments');
+
+  console.log('\n== MW.754: Trim to bend');
+  await plate();
+  await flange([100, 0, 2]);
+  await flange([0, 50, 2]);
+  ok((await pc(() => window.partcraft.part.features.filter((x) => x.type === 'sheetflange' && x.edge).length)) === 2 && !(await results()), 'two edge flanges on adjacent edges ' + await results());
+  await page.keyboard.press('Escape');
+  await menu('sheetcorner');
+  await page.locator('[data-props] select:has(option[value="trim"])').selectOption('trim'); await built();
+  const gapBox = control('Gap'); await gapBox.fill('3'); await gapBox.press('Enter'); await built();
+  f = await last();
+  const [ax, by] = await pc(() => { const Q = window.partcraft.regen.mesh.positions; let x = 1e9, y = 1e9; for (let i = 0; i < Q.length; i += 3) { if (Q[i + 1] < -0.01) x = Math.min(x, Q[i]); if (Q[i] < -0.01) y = Math.min(y, Q[i + 1]); } return [x, y]; });
+  const c = 3 / Math.SQRT2;
+  ok(f.type === 'sheetcorner' && f.corner === 'trim' && f.gap === 3 && !(await results()) && Math.abs(ax - c) < 2e-3 && Math.abs(by - c) < 2e-3, `Corner: Trim to bend, gap 3: the walls end at x ${ax} and y ${by}, ${Math.hypot(ax, by).toFixed(4)} apart ${await results()}`);
+  await pc(() => { const v = window.partcraft.view; v.view('top'); v.fit(); }); await page.waitForTimeout(500);
+  await shot('mw754-4-trim-top');
+  await pc(() => { const v = window.partcraft.view; v.view('iso'); v.fit(); }); await page.waitForTimeout(500);
+  await shot('mw754-5-trim');
+  text = await layFlat();
+  await shot('mw754-6-flat-trim');
+  d = await dxf('mw754-trim');
+  ok(d.lines('BEND').join() === [+(100 - c).toFixed(3), +(200 - c).toFixed(3)].join(), `flat: ${text}; DXF bend lines ${d.lines('BEND').join(' and ')}`);
+  saved = await saveReopen('mw754-trim');
+  ok(saved.features.at(-1).corner === 'trim' && saved.features.at(-1).gap === 3, 'the file holds Trim to bend and the gap');
+  ok(!h.problems.length, 'no console errors ' + h.problems.join(' | '));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { startHarness, cliArgs } = await import('./browser-harness.mjs');
   const args = cliArgs();
   if (!process.argv.includes('--out')) args.out = path.join(HERE, '../../tmp/shots/partcraft-sheet');
+  if (process.argv.includes('--slit')) {   // MW.728: the exact kernel unless --mesh
+    const mesh = process.argv.includes('--mesh');
+    const h = await startHarness({ ...args, exact: !mesh });
+    try { await runSlit(h, mesh ? 'mesh' : 'exact'); } catch (err) { await h.failed(err); }
+    await h.finish();
+  }
+  if (process.argv.includes('--segments')) {   // MW.754: the mesh kernel, as PartCraft ships
+    const h = await startHarness({ ...args, exact: false });
+    try { await runSegments(h); } catch (err) { await h.failed(err); }
+    await h.finish();
+  }
   const h = await startHarness(args);
   try { if (process.argv.includes('--tongue-collar')) await runTongueCollar(h); else if (process.argv.includes('--bend-order')) { await runBendOrder(h, 'exact'); await page_reopenMesh(h); await runBendOrder(h, 'mesh'); ok0(h); } else await run(h); } catch (err) { await h.failed(err); }
   await h.finish();

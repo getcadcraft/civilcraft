@@ -13,6 +13,7 @@ import { openWin, field, table, csv, saved, save } from './eg-win.js';
 import { cellsInside, balanceLevel, bestPlane, planeOf, haulPlan, volumes } from './earthwork.js';
 import { findRoute, routeProfile } from './route.js';
 import { siteAt, siteRows, guessKind, KINDS, SOURCES, contextItems } from './site-sources.js';
+import { cleanSymbology } from './gis-symbology.js';
 import { buildContext, buildSite, siteContext } from './site-context.js';   // 0.8 EG.63 (civil_PART_4): the file BimCraft and ModelCraft take as suggestions
 import { sendHandoff } from './handoff.js';
 import { sources as siteSources, onChange as onSiteSources, runSource } from './site-fetch.js';
@@ -251,10 +252,34 @@ export function createEg(ctx) {
         const layers = roadLayers(layer, { origin: { lat: Number(S.lat), lon: Number(S.lon) }, units: U(), names, frame, ground: sf ? (x, y) => { const z = sf.elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null });
         for (const old of GL.gisOf(P).layers.filter((l) => Object.values(names).includes(l.name) && l.source?.format === 'OpenStreetMap')) GL.removeLayer(P, old.id);
         const ids = GL.addLayers(P, layers, { label: t('eg.st.roads.undo') });
-        layers.forEach((l, i) => { if (l.label && ids[i]) GL.setLayer(P, ids[i], { label: l.label }); });
+        layers.forEach((l, i) => { if (l.label && ids[i]) GL.setLayer(P, ids[i], { label: l.label }); if (l.geom === 'pg' && ids[i]) GL.setLayer(P, ids[i], { symbology: { mode: 'single', fill: true, legend: false } }); });   // road surfaces are filled, under the lines
         ctx.refresh?.(); ctx.redraw?.();
         const lines = layers.filter((l) => l.geom === 'ln').flatMap((l) => l.features);
         return t('eg.st.roads.placed', { name, n: lines.length, est: lines.filter((f) => f.p.ESTIMATED === 'yes').length });
+      };
+      // 0.15 MW.799: water and green as filled layers, under the roads; a second press replaces them, all in one undo step
+      const placeAreas = async (layer, name) => {
+        if (!layer || !layer.features.length) return t('eg.st.areas.none', { name });
+        try { await ctx.gisLoad?.(); } catch { /* the layers are in the project anyway */ }
+        const [{ areaLayers, isAreaLayer }, GL, crs] = await Promise.all([import('./site-areas-place.js'), import('./gis-layers.js'), import('./crs.js')]);
+        let frame = null; try { frame = P.state.crs ? crs.frame(P.state.crs) : null; } catch { frame = null; }
+        const sf = ctx.ground();
+        const names = { green: t('eg.st.areas.l.green'), water: t('eg.st.areas.l.water') };
+        const layers = areaLayers(layer, { origin: { lat: Number(S.lat), lon: Number(S.lon) }, units: U(), names, frame, ground: sf ? (x, y) => { const z = sf.elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null });
+        if (!layers.length) return t('eg.st.areas.none', { name });
+        const old = GL.gisOf(P).layers.filter(isAreaLayer).map((l) => l.id);
+        const added = GL.addLayers(P, layers, { label: t('eg.st.areas.undo'), also: (st, ids, map) => {
+          const mine = st.gis.layers.filter((l) => ids.includes(l.id)), rest = st.gis.layers.filter((l) => !ids.includes(l.id) && !old.includes(l.id));
+          for (const id of old) map.delete(id);
+          mine.forEach((l, i) => { l.color = layers[i].color; l.symbology = cleanSymbology({ mode: 'single', fill: true, legend: false }, l.fields); });
+          const road = rest.findIndex((l) => l.source?.format === 'OpenStreetMap' && l.fields.some((f) => f.name === 'HIGHWAY'));
+          rest.splice(road < 0 ? rest.length : road, 0, ...mine);
+          st.gis.layers = rest;
+        } });
+        if (!added.length) return t('eg.st.areas.none', { name });
+        ctx.refresh?.(); ctx.redraw?.();
+        const feats = layers.flatMap((l) => l.features), count = (k) => feats.filter((f) => f.p.AREA_KIND === k).length;
+        return t('eg.st.areas.placed', { name, water: count('water'), green: count('green'), est: feats.filter((f) => f.p.ESTIMATED === 'yes').length });
       };
       let geoRunId = '';
       let geoCredit = '';   // 0.11 FX.368: the credit of the geocoder that actually answered (it was always OpenStreetMap's, whatever answered)
@@ -278,6 +303,7 @@ export function createEg(ctx) {
           if (layer) siteLayers.push({ name: res.name, kind: res.kind, layer });
           noteRun({ id: x.id, name: x.name, licence: x.licence, where: x.where, via: 'fetch', kinds: x.kinds });
           if (res.kind === 'roads') { drawList(); status.textContent = await placeRoads(layer, res.name) + tail; return; }   // 0.14 MW.585: streets and paths go straight onto the drawing
+          if (res.kind === 'areas') { drawList(); status.textContent = await placeAreas(layer, res.name) + tail; return; }   // 0.15 MW.799: so do water and green
           drawList(); status.textContent = t('eg.st.got', { name: res.name, n: layer ? layer.features.length : 0 }) + tail; return;
         }
         siteInfo = siteInfo.filter((i) => i.src !== x.id).concat((res.info || []).map((i) => ({ ...i, src: x.id })));

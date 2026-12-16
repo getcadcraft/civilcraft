@@ -106,5 +106,52 @@ const r2 = KR.regenerate(part, M);
 ok(Math.abs((r2.stats.volume - r.stats.volume) - 7 * 4.6 * 10) < 1, 'editing h_U1 to 12 mm grows the volume by its box', (r2.stats.volume - r.stats.volume).toFixed(2));
 ok(made.report.length >= 2 && /placeholders/.test(made.report[1]) && made.report.some((l) => /3-D models/.test(l)), 'the report says heights are placeholders and models were not loaded');
 
+
+// ---- part models (MW.879): the model block, the file-name match, the placing, both sides, the part built from them
+const KM = await import(DEV + 'kicad-models.js');
+const { boxStep, MODEL_BOARD } = await import('./kicad-step-fixture.mjs');
+const board2 = MODEL_BOARD;
+const b2 = K.readBoard(board2);
+const m1 = b2.parts[0].models[0];
+ok(b2.parts.length === 4 && m1.path.endsWith('R_0805.wrl') && m1.offset[0] === 0.5 && m1.scale.join() === '1,1,1' && b2.parts[1].models[0].rotate[2] === 90 && !b2.parts[3].models.length, 'the model block: path, offset, scale, rotate; a footprint with none has none');
+ok(KM.modelKey('${KICAD6_3DMODEL_DIR}/a/R_0805.wrl') === 'r_0805' && KM.modelKey('C:\\x\\Jack.STEP') === 'jack' && KM.modelKey('dir/soic8.stp') === 'soic8', 'the match key: file name only, no folder or variable, no extension, any case');
+const names = ['models/r_0805.step', 'models/JACK.stp', 'models/soic8.wrl', 'models/readme.txt'];
+const mm = KM.matchModels(b2, names);
+ok(mm.rows[0].status === 'match' && mm.rows[0].name === 'models/r_0805.step' && mm.rows[1].name === 'models/JACK.stp' && mm.rows[2].status === 'none' && mm.rows[2].why.key === 'kicad.models.why.wrl_only' && mm.rows[3].why.key === 'kicad.models.why.none', 'a .wrl entry matches a .step of the same name; a .wrl alone, and a footprint without a model, are said apart');
+ok(KM.matchModels(b2, ['x.step']).rows[0].why.key === 'kicad.models.why.missing', 'no file of that name: "missing"');
+const enc = (s) => new TextEncoder().encode(s);
+const file = (name, bytes) => ({ name, size: bytes.length, bytes: async () => bytes });
+const files = [file('models/r_0805.step', enc(boxStep('r', [-1, -0.5, 0], [1, 0.5, 0.6]))), file('models/JACK.stp', enc(boxStep('jack', [0, -1, 0], [4, 1, 3]))), file('models/soic8.wrl', enc('#VRML')), file('models/readme.txt', enc('hi'))];
+const ld = await KM.loadModels(b2, files);
+ok(ld.placed.join() === 'R1,J1' && ld.boxes.map((x) => x.ref).join() === 'U1,X1' && ld.files === 2, 'two parts get models (one STEP read each), the other two stay boxes and are listed', JSON.stringify(ld.boxes));
+const bounds = (mdl) => { const d = MI.decodeMesh(mdl.mesh); const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < d.positions.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], d.positions[i + k]); hi[k] = Math.max(hi[k], d.positions[i + k]); } return { lo, hi }; };
+const MI = await import(DEV + 'meshimport.js');
+const r1 = bounds(ld.models.get('R1')), j1 = bounds(ld.models.get('J1'));
+const closeTo = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-4);
+ok(closeTo(r1.lo, [19.5, -10.5, 0]) && closeTo(r1.hi, [20.5, -8.5, 0.6]), 'R1 (top, turned 90°, offset 0.5): the box 2 × 1 stands at 19.5..20.5, −10.5..−8.5, 0..0.6', JSON.stringify(r1));
+ok(closeTo(j1.lo, [39, -5, -4.6]) && closeTo(j1.hi, [41, -1, -1.6]), 'J1 (back side, model turned 90°): hangs under the board, 39..41, −5..−1, −4.6..−1.6', JSON.stringify(j1));
+// scale and the old inch spelling, a mirroring scale turns the triangles over
+const scaled = K.readModel(K.parseSexp('(model "a.wrl" (scale (xyz 2 1 -1)) (at (xyz 1 0 0)))')[0]);
+ok(scaled.offset[0] === 25.4 && scaled.scale[2] === -1, 'the old (at (xyz …)) is inches; scale is read');
+ok(near(K.modelPoint({ at: [0, 0], rot: 0, side: 'F' }, scaled, 1.6, [1, 1, 1])[2], -1) && near(K.modelPoint({ at: [0, 0], rot: 0, side: 'F' }, scaled, 1.6, [1, 1, 1])[0], 2 + 25.4), 'modelPoint: scale then offset');
+const hid = K.readModel(K.parseSexp('(model "a.wrl" (hide yes))')[0]);
+ok(hid.hidden && KM.matchModels({ parts: [{ ref: 'A', models: [hid] }] }, ['a.step']).rows[0].why.key === 'kicad.models.why.none', 'a hidden model is not placed');
+// refusals: not STEP, open shell, too big, caps
+const bad = await KM.loadModels(b2, [file('r_0805.step', enc('hello, not step')), file('jack.step', { length: 30 * 1024 * 1024, subarray: () => new Uint8Array(0) })].map((f, i) => (i ? { ...f, size: 30 * 1024 * 1024 } : f)));
+ok(bad.boxes.length === 4 && bad.boxes[0].why.key === 'kicad.models.why.not_step' && bad.boxes[1].why.key === 'kicad.models.why.big', 'a file that is not STEP, and one over the size limit, leave boxes with their reasons', JSON.stringify(bad.boxes.map((x) => x.why.key)));
+
+// the part: models replace the boxes; the others stay boxes
+const mpart = K.boardPart(b2, { name: 'm', models: ld.models });
+const pj = P.readPart(P.toJSON(mpart));
+const imp = pj.features.filter((f) => f.type === 'import');
+ok(imp.length === 2 && imp[0].name === 'R1' && imp[1].name === 'J1' && !pj.params.vars.some((v) => v.name === 'h_R1' || v.name === 'h_J1') && pj.params.vars.some((v) => v.name === 'h_U1' && v.name !== 'h_J1'), 'the saved part has an import feature per model, no height parameter for them, and the boxes of the others');
+PP.applyPartParams(pj);
+const rm = KR.regenerate(pj, M);
+const badf = [...rm.results.values()].filter((x) => x.status !== 'ok');
+ok(!badf.length, 'every feature rebuilds with the models in', JSON.stringify(badf.map((f) => f.message || f.status)).slice(0, 300));
+const want2 = 50 * 30 * 1.6 + 1.2 + 24 + 6 * 4 * 2 + 2 * 2 * 2.5;
+ok(Math.abs(rm.stats.volume / want2 - 1) < 0.003, 'volume = board + two models + two boxes', rm.stats.volume.toFixed(2) + ' vs ' + want2.toFixed(2));
+ok(near(rm.stats.bbox.min[1], -4.6, 1e-3) && near(rm.stats.bbox.max[1], 2.5, 1e-3), 'the back model reaches 4.6 mm under the top face; the X1 box (2.5 mm guess) stands above', JSON.stringify(rm.stats.bbox));
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

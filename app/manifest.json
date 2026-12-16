@@ -48,7 +48,7 @@
     "layouts": [
       "docked",
       "toolbox",
-      "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "drafting", "simple"
+      "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "simple", "rail", "focus"
     ],
     "adapter": "workspace-civilcraft.js"
   },

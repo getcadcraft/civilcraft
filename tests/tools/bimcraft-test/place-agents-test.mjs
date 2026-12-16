@@ -68,6 +68,8 @@ export async function placeAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       user: (ed) => ST.placeStair({ level: g0(ed), start: [7000, 1000], angle: 90, kind: 'l', turn: 'left', width: 914, railings: 'both' }), check: (r) => !!r.stair && r.kind === 'l' },
     { what: 'roof_add (gables on the short sides) = the Roof tool\'s placeRoof', tool: () => call('roof_add', { style: 'gable-short', pitch: 30, overhang: 400 }),
       user: (ed) => { const o = OPS.loopsOf(ed, L(ed)[0].id).outlines[0], s = seedOf(ed); const m = RF.presetEdges(o.poly, OPS.snapshotModel(ed).walls.filter((x) => x.storey === L(ed)[0].id), 'gable-short', s); return OPS.placeRoof({ storey: g0(ed), seed: s, pitch: 30, overhang: 400, edges: RF.formatEdges(m), thickness: RF.ROOF_DEFAULTS.thickness, fascia: RF.ROOF_DEFAULTS.fascia, soffit: true, typeKey: '' }); }, check: (r) => !!r.roof },
+    { what: 'roof_add with gutters (MW.613) = the Roof tool\'s placeRoof with the panel\'s gutter setting', tool: () => call('roof_add', { pitch: 30, overhang: 400, gutters: { shape: 'box', width: 150, fall_percent: 1, downpipe_shape: 'square', downpipe_size: 100, downpipe_end: 'ground' } }),
+      user: (ed) => { const o = OPS.loopsOf(ed, L(ed)[0].id).outlines[0], s = seedOf(ed); const m = RF.presetEdges(o.poly, OPS.snapshotModel(ed).walls.filter((x) => x.storey === L(ed)[0].id), 'hip', s); return OPS.placeRoof({ storey: g0(ed), seed: s, pitch: 30, overhang: 400, edges: RF.formatEdges(m), thickness: RF.ROOF_DEFAULTS.thickness, fascia: RF.ROOF_DEFAULTS.fascia, soffit: true, typeKey: '', gutters: { on: true, profile: 'box', width: 150, fall: 0.01, pipe: 'square', pipeSize: 100, to: 'ground' } }); }, check: (r) => !!r.roof && r.downpipes === 4 && r.gutter_length > 1000 },
     { what: 'roof_plane_add = Roof plane\'s placeRoofPlane', tool: () => call('roof_plane_add', { points: [[0, -2000], [4000, -2000], [4000, 0], [0, 0]], pitch: 15, base: 2400 }),
       user: (ed) => RP.placeRoofPlane({ level: g0(ed), points: [[0, -2000], [4000, -2000], [4000, 0], [0, 0]], pitch: 15, base: 2400 }), check: (r) => !!r.roofPlane },
     { what: 'foundation_add (stem walls and slab) = the Foundation tool\'s placeFoundation', tool: () => call('foundation_add', { kind: 'stemslab' }),
@@ -110,7 +112,7 @@ export async function placeAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   console.log('== the read tools');
   const list = await call('building_elements_list', {});
   const counts = Object.fromEntries(Object.entries(list).map(([k, v]) => [k, v.length]));
-  ok(counts.columns === 3 && counts.beams === 2 && counts.footings === 1 && counts.piles === 6 && counts.stairs === 1 && counts.roofs === 1 && counts.roofPlanes === 1 && counts.foundations === 1 && counts.curtainWalls === 1 && counts.ramps === 1 && counts.railings === 1 && counts.runs === 2 && counts.equipment === 2,
+  ok(counts.columns === 3 && counts.beams === 2 && counts.footings === 1 && counts.piles === 6 && counts.stairs === 1 && counts.roofs === 2 && counts.roofPlanes === 1 && counts.foundations === 1 && counts.curtainWalls === 1 && counts.ramps === 1 && counts.railings === 1 && counts.runs === 2 && counts.equipment === 2,
     'building_elements_list has every placed element', JSON.stringify(counts));
   ok(list.columns.every((c) => /^[0-9A-Za-z_$]{22}$/.test(c.guid) && c.level === 'Level 1'), '  … with GlobalIds and level names');
   const only = await call('building_elements_list', { kinds: ['runs'] });
@@ -134,6 +136,9 @@ export async function placeAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     ['mep_run_add', { kind: 'duct', system: 'tray', points: [[0, 0, 0], [1000, 0, 0]] }, /not a duct system|must be one of/],
     ['ramp_add', { level: 'Level 2', start: [0, 0] }, /no level above/],
     ['roof_add', { level: 'Level 2' }, /no closed walls/],
+    ['roof_add', { gutters: { width: 20 } }, /gutter width|width|minimum|50/],
+    ['roof_add', { gutters: { fall_percent: 9 } }, /fall|maximum|5/],
+    ['roof_add', { gutters: { downpipe_end: 'Nowhere' } }, /No level "Nowhere"/],
     ['foundation_add', { at: [50000, 50000] }, /not inside a building outline/],
     ['room_set', { guid: 'nope' }, /Say what changes/],
     ['room_set', { guid: 'nope', name: 'x' }, /No room/],

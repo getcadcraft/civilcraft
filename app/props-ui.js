@@ -26,10 +26,13 @@ import { polyArea, pointInPoly } from './tin.js';
 import { cleanSides } from './sides.js';
 import { autoInverts } from './pipes.js';
 import { editPoint } from './point-edit.js';
+import * as AD from './apply-draft.js';   // 0.15 FX.1088: pads and corridors wait for Apply
+import { applyBar } from './apply-draft-ui.js';
+import { editPad, applyPad, discardPad, editCorridor, applyCorridor, discardCorridor } from './apply-pc.js';
 import { cornerZ, hasCornerZ, setCornerZ, levelPad, edgeGrades, insertCorner, removeCorner, nearestSide } from './pad-edit.js';   // 0.10.1 #1970
 
 export function mountProps(ctx) {
-  const { ui, secUi, flUi, drUi, seUi, pcUi, msUi, tvUi, skUi, stUi, swUi, rvUi, wmUi, tpUi, codesUi, ppUi, pprUi, fileStem, download, units, u, eg, graded, findAl, findPad, net, findStruct, findPipe, diaU, refresh, renderProps, numInput, row, gridRow, roRow, propGrid, numberSpan, showProfile, renderProfile, pviPickBtn, slopeCell, command, armPick, say } = ctx;   // ctx.hot(pt | null) rings a vertex on the plan (0.10.1 #1970)
+  const { ui, secUi, flUi, drUi, seUi, pcUi, msUi, tvUi, skUi, abUi, stUi, swUi, rvUi, wmUi, tpUi, codesUi, ppUi, pprUi, fileStem, download, units, u, eg, graded, findAl, findPad, net, findStruct, findPipe, diaU, refresh, renderProps, numInput, row, gridRow, roRow, propGrid, numberSpan, showProfile, renderProfile, pviPickBtn, slopeCell, command, armPick, say } = ctx;   // ctx.hot(pt | null) rings a vertex on the plan (0.10.1 #1970)
 
   function projectProps() {
     ui.propsH.textContent = t('cv.props.project');
@@ -216,6 +219,7 @@ export function mountProps(ctx) {
     out.splice(firstH3 < 0 ? out.length : firstH3, 0, el('div', { className: 'cv-actions', 'data-al-actions': '' },
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => showProfile(true, a.id) }, el('i', { className: 'bi bi-graph-up', 'aria-hidden': 'true' }), ' ', t('cv.prof.view')),
       al.ok ? skUi.button(a) : null,   // 0.4 V23
+      al.ok ? abUi.button(a) : null,   // MW.866
       al.ok ? swUi.button('alignment', a.id) : null,   // 0.6 WL.28
       al.ok ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pp-open': '', onclick: () => ppUi.open(a.id) }, el('i', { className: 'bi bi-file-earmark-pdf', 'aria-hidden': 'true' }), ' ', t('pp.ui.open')) : null,   // 0.4 V15
       el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => command('delete') }, t('fl.props.delete'))));
@@ -336,14 +340,19 @@ export function mountProps(ctx) {
       el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sl-open': a.id, onclick: () => ctx.slUi.start(a.id) }, el('i', { className: 'bi bi-distribute-vertical', 'aria-hidden': 'true' }), ' ', t('sl.props.open')))];
   }
 
-  function corridorProps(a) {
+  function corridorProps(a0) {
+    const a = a0.corridor?.pend ? { ...a0, corridor: AD.working(a0.corridor) } : a0;   // 0.15 FX.1088: the corridor as it is being edited (changes waiting for Apply over the applied one)
+    const auto = () => !!ctx.autoApply?.();
     const out = [el('h3', { className: 'cv-h3', 'data-co-type': 'offset' }, t('co.type.offset')), el('p', { className: 'cv-note', 'data-co-type-note': 'offset' }, t('co.type.offset.note'))], U = u();   // 0.13 WB.9: named for what it is
     const c = { ...defaultAssembly(units()), ...(a.corridor || {}) };
     const on = el('input', { type: 'checkbox', id: 'cv-co-on', checked: !!a.corridor?.on });
     on.addEventListener('change', () => ctx.project.change(on.checked ? t('cv.undo.co.on') : t('cv.undo.co.off'), () => { const x = findAl(a.id); x.corridor = { ...defaultAssembly(units()), ...(x.corridor || {}), on: on.checked }; }, { keys: ctx.project.keysOf('alignments', a.id) }));
     out.push(el('label', { className: 'cv-check', for: 'cv-co-on' }, on, ' ', t('cv.co.on')));
     if (!a.corridor?.on) { out.push(el('p', { className: 'cv-note' }, t('cv.co.off.note'))); return out; }
-    const field = (k, label, undo, scale, unit, id) => [el('label', { for: id }, label), el('div', { className: 'cv-row' }, numInput(fixed(c[k] * scale, 2), (v) => { const x = Number(v); if (!(x >= 0) || v === '' || ((k === 'cut' || k === 'fill' || k === 'step') && !(x > 0))) return false; ctx.project.change(undo, () => { findAl(a.id).corridor[k] = x / scale; }, { keys: ctx.project.keysOf('alignments', a.id) }); }, { id, min: 0 }), el('span', { className: 'cv-unit' }, unit))];
+    const field = (k, label, undo, scale, unit, id) => [el('label', { for: id }, label), el('div', { className: 'cv-row' }, numInput(fixed(c[k] * scale, 2), (v) => { const x = Number(v); if (!(x >= 0) || v === '' || ((k === 'cut' || k === 'fill' || k === 'step') && !(x > 0))) return false; editCorridor(ctx.project, a.id, undo, (cc) => { cc[k] = x / scale; }, { auto: auto() }); }, { id, min: 0 }), el('span', { className: 'cv-unit' }, unit))];
+    out.push(...applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: [{ ...a0.corridor, id: a.id }], key: 'co-' + a.id, missing: () => [],   // 0.15 FX.1088: one rebuild, one undo step, for everything waiting on this corridor
+      apply: () => { applyCorridor(ctx.project, a.id, t('ap.undo.corridor')); say(t('ap.applied', { names: a0.name })); },
+      discard: () => { discardCorridor(ctx.project, a.id, t('ap.undo.discard')); say(t('ap.discarded')); } }));
     const railTrack = !!a.rail?.on;   // 0.7.1 71.26: a track (Railway block above): only the side slopes and the section step here
     const tplMode = !railTrack && !!a.corridor?.regions;   // 0.9 SU.1110: built from templates by station (the side slopes = the daylight when no end condition meets the ground)
     const custom = !!a.corridor?.parts || railTrack || tplMode;   // 0.7 D7.35: built from parts, left and right
@@ -543,20 +552,22 @@ export function mountProps(ctx) {
       el('p', { className: 'cv-note' }, t('cv.pad.lines.note')));
   }
 
-  function padProps(d) {
+  function padProps(d0) {
+    const d = AD.working(d0);   // 0.15 FX.1088: the pad as it is being edited (changes waiting for Apply over the applied pad)
+    const auto = () => !!ctx.autoApply?.();
     ui.propsH.textContent = t('cv.pad');
     const out = [], U = u();
     const padName = (v) => { ctx.project.change(t('cv.undo.pad.rename'), () => { findPad(d.id).name = v.trim().slice(0, 120) || t('cv.pad'); }, { keys: ctx.project.keysOf('pads', d.id) }); };
-    const padZ = (v) => { const x = Number(v); if (!Number.isFinite(x) || v === '') return false; ctx.project.change(t('cv.undo.pad.z'), () => {
+    const padZ = (v) => { const x = Number(v); if (!Number.isFinite(x) || v === '') return false; editPad(ctx.project, d.id, t('cv.undo.pad.z'), (p) => {
       // 0.12 FX.483 (#2116): the whole pad moves. Corners that carry their own elevation (the corner table, a ramp) rise or fall by the
       // same amount; before, only the pad's single elevation changed, so a ramp did not move and its 3D outline left the surface
-      const p = findPad(d.id), dz = x - Number(p.z);
+      const dz = x - Number(p.z);
       p.z = x;
       if (Number.isFinite(dz) && dz !== 0) for (const q of p.pts) if (Number.isFinite(q.z)) q.z += dz;
-    }, { keys: ctx.project.keysOf('pads', d.id) }); };
+    }, { auto: auto() }); };   // 0.15 FX.1088: waits for Apply
     // 0.7.1 71.22: slopes typed as 3, 3:1, 33% or 18.4° (sides-ui.js slopeInput)
-    const cut = slopeInput(numInput, d.cut, (x) => { ctx.project.change(t('fl.props.cut'), () => { findPad(d.id).cut = x; }, { keys: ctx.project.keysOf('pads', d.id) }); }, { id: 'cv-pad-cut', label: t('fl.props.cut') });
-    const fill = slopeInput(numInput, d.fill, (x) => { ctx.project.change(t('fl.props.fill'), () => { findPad(d.id).fill = x; }, { keys: ctx.project.keysOf('pads', d.id) }); }, { id: 'cv-pad-fill', label: t('fl.props.fill') });
+    const cut = slopeInput(numInput, d.cut, (x) => { editPad(ctx.project, d.id, t('fl.props.cut'), (p) => { p.cut = x; }, { auto: auto() }); }, { id: 'cv-pad-cut', label: t('fl.props.cut') });
+    const fill = slopeInput(numInput, d.fill, (x) => { editPad(ctx.project, d.id, t('fl.props.fill'), (p) => { p.fill = x; }, { auto: auto() }); }, { id: 'cv-pad-fill', label: t('fl.props.fill') });
     if (window.ccPropGrid) {
       const C = t('cv.pad');
       out.push(propGrid('pad', C, [gridRow('name', C, t('fl.props.name'), d.name, { maxLength: 120 }), gridRow('z', C, t('pt.props.elev') + ' (' + U.short + ')', fixed(Number(d.z), 2)),
@@ -577,6 +588,9 @@ export function mountProps(ctx) {
         ...row(t('cv.pad.area'), areaText(Math.abs(polyArea(d.pts)), units())),
         ...row(t('dr.c.corners'), String(d.pts.length))));
     }
+    out.push(...applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: [d0], key: 'pad-' + d.id, missing: () => [],   // 0.15 FX.1088: one re-grade, one undo step, for everything waiting on this pad
+      apply: () => { applyPad(ctx.project, d.id, t('ap.undo.pad')); say(t('ap.applied', { names: d.name })); },
+      discard: () => { discardPad(ctx.project, d.id, t('ap.undo.discard')); say(t('ap.discarded')); } }));
     const gp = graded().items?.find((x) => x.id === d.id);
     if (gp && !gp.problems.length) {
       const cutN = gp.rays.filter((r) => r.kind === 'cut').length, fillN = gp.rays.filter((r) => r.kind === 'fill').length;
@@ -584,7 +598,7 @@ export function mountProps(ctx) {
     }
     // 0.7.1 71.22: each side its own slopes or a retaining wall, the walls' quantities and warnings
     out.push(...sidesBlock({ el, numInput: (...x) => numInput(...x), units: units(), n: d.pts.length, sides: d.sides, cut: Number(d.cut), fill: Number(d.fill), info: gp,
-      change: (label, sides) => ctx.project.change(label, () => { const p = findPad(d.id); const c = cleanSides(sides, units(), p.pts.length); if (c) p.sides = c; else delete p.sides; }, { keys: ctx.project.keysOf('pads', d.id) }), idp: 'cv-pad-sd' }));
+      change: (label, sides) => editPad(ctx.project, d.id, label, (p) => { const c = cleanSides(sides, units(), p.pts.length); if (c) p.sides = c; else delete p.sides; }, { auto: auto() }), idp: 'cv-pad-sd' }));
     out.push(...ctx.mgUi.objectBlock(d.id));   // 0.12 #2167: its merge order and clip boundaries
     out.push(cornersBlock('pad', d.id), padLinesBlock(d), transformBlock('pad', d.id));   // 0.9 WB.10 / WB.15 · 0.10.1 #1970
     out.push(volumeBlock());
@@ -609,7 +623,7 @@ export function mountProps(ctx) {
     out.push(el('p', { className: 'cv-note' }, t('cv.net.count', { structures: t('cv.net.structures', { n: n.structures.length }), pipes: t('cv.net.pipes', { n: n.pipes.length }) })));
     const probs = chk?.problems || [];
     out.push(probs.length ? el('div', { className: 'cv-report is-error', 'data-net-problems': '' }, el('ul', {}, ...probs.slice(0, 40).map((p) => el('li', {}, p.id ? el('button', { type: 'button', className: 'cv-linkbtn', onclick: () => { ctx.sel = { kind: p.kind === 'pipe' ? 'pipe' : 'structure', id: p.id }; refresh(); } }, p.msg) : p.msg)))) : el('p', { className: 'cv-note', 'data-net-ok': '' }, t('cv.net.ok')));
-    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-auto-inverts': '', onclick: () => setInverts(null) }, t('cv.net.auto'))));
+    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-auto-inverts': '', onclick: () => setInverts(null) }, t('cv.net.auto')), ...(n.pipes.length ? [' ', abUi.netButton()] : [])));   // MW.866: the check against the pipes
     out.push(...(n.type === 'sanitary' ? seUi.block() : drUi.block()));   // 0.4 V19/V20 storm; 0.6 LC.16 S1 sanitary design flows
     out.push(...stUi.block());   // 0.6 WL.27: structure types
     return out;
@@ -737,6 +751,23 @@ export function mountProps(ctx) {
     put(); new MutationObserver(put).observe(host, { childList: true, subtree: true });
   }
 
+  // FX.1212: the latitude and longitude of a survey point, read-only, while the project has a coordinate system (loaded when first needed:
+  // nothing GIS loads at start)
+  let LL = null;
+  function latLonOfPoint(p) {
+    const c = ctx.project.state.crs;
+    if (!c) return null;
+    if (!LL) { LL = 'loading'; Promise.all([import('./crs.js'), import('./crs-pick.js')]).then(([C, K]) => { LL = { C, K, key: null, fr: null }; ctx.renderProps?.(true); }).catch(() => { LL = 'off'; }); return null; }
+    if (LL === 'loading' || LL === 'off') return null;
+    try {
+      const k = JSON.stringify(c) + ctx.project.state.units;
+      if (LL.key !== k) { LL.key = k; LL.fr = LL.C.crsProblem(c, ctx.project.state.units) ? null : LL.C.frame(c); }
+      if (!LL.fr) return null;
+      const [lon, lat] = LL.fr.toLonLat(p.x, p.y);
+      return Number.isFinite(lon) ? { lat: lat.toFixed(7), lon: lon.toFixed(7) } : null;   // decimal degrees, as a map program shows them (the status bar has the settings' form); two rows, so a narrow panel cuts neither
+    } catch { return null; }
+  }
+
   /** 0.4 V2: one point, every field editable (point-edit.js); each change is one undo step. */
   function pointProps(p) {
     ui.propsH.textContent = t('cv.pt.head', { n: p.n });
@@ -754,6 +785,7 @@ export function mountProps(ctx) {
         gridRow('z', C, t('pt.props.elev'), p.z === null ? '' : fixed(p.z, 3).replace(/,/g, ''), { hint: t('pt.props.elev.none') }), gridRow('d', C, t('pt.props.desc'), p.d || ''),
         gridRow('v', C, t('pt.props.second'), Number.isFinite(p.blk?.v) ? String(p.blk.v) : '', { hint: t('pt.props.second.none') }),
         roRow('group', C, t('pt.props.group'), ctx.project.keyOf()(p))];
+      { const ll = latLonOfPoint(p); if (ll) rows.push(roRow('lat', C, t('pt.props.lat'), ll.lat), roRow('lon', C, t('pt.props.lon'), ll.lon)); }   // FX.1212
       if (codesUi.keyFor(p)?.label) rows.push(roRow('key', C, t('pt.props.key'), codesUi.keyFor(p).label));
       if (p.blk && p.blk.name !== undefined) rows.push(roRow('block', C, t('pt.props.block'), t('pt.props.block.v', { block: p.blk.name, layer: p.blk.layer, handle: p.blk.handle })));
       const host = propGrid('point', C, rows, hs, { 'data-point-edit': '' });
@@ -770,7 +802,7 @@ export function mountProps(ctx) {
       ...row(t('pt.props.elev'), el('span', { className: 'cv-pt-pickrow' }, f('z', p.z === null ? '' : fixed(p.z, 3).replace(/,/g, ''), { key: 'elev' }), pointPick(p, 'z')), 'cv-pt-z'),
       ...row(t('pt.props.desc'), f('d', p.d || '', { key: 'desc' }), 'cv-pt-d'),
       ...row(t('pt.props.second'), f('v', Number.isFinite(p.blk?.v) ? String(p.blk.v) : '', { key: 'second' }), 'cv-pt-v'),
-      ...row(t('pt.props.group'), ctx.project.keyOf()(p)), ...(codesUi.keyFor(p)?.label ? row(t('pt.props.key'), codesUi.keyFor(p).label) : []),
+      ...row(t('pt.props.group'), ctx.project.keyOf()(p)), ...((latLonOfPoint(p)) ? [...row(t('pt.props.lat'), latLonOfPoint(p).lat), ...row(t('pt.props.lon'), latLonOfPoint(p).lon)] : []), ...(codesUi.keyFor(p)?.label ? row(t('pt.props.key'), codesUi.keyFor(p).label) : []),
       // 0.5 WL.19: a point made from a block reference remembers it
       ...(p.blk && p.blk.name !== undefined ? row(t('pt.props.block'), el('span', { 'data-pt-block': '' }, t('pt.props.block.v', { block: p.blk.name, layer: p.blk.layer, handle: p.blk.handle }))) : []));
     for (const inp of grid.querySelectorAll('#cv-pt-z')) inp.placeholder = t('pt.props.elev.none');

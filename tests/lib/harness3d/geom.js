@@ -71,7 +71,7 @@ export function readStl(data) {
 }
 
 // Triangle against axis-aligned box: the separating-axis test (13 axes: the box's three, the triangle's normal, nine edge crosses).
-function triBox(tri, c, h) {
+export function triBox(tri, c, h) {
   const v = tri.map((p) => [p[0] - c[0], p[1] - c[1], p[2] - c[2]]);
   const e = [[v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]], [v[2][0] - v[1][0], v[2][1] - v[1][1], v[2][2] - v[1][2]], [v[0][0] - v[2][0], v[0][1] - v[2][1], v[0][2] - v[2][2]]];
   const sep = (ax) => { const p = v.map((q) => q[0] * ax[0] + q[1] * ax[1] + q[2] * ax[2]); const r = h[0] * Math.abs(ax[0]) + h[1] * Math.abs(ax[1]) + h[2] * Math.abs(ax[2]); return Math.min(...p) > r + 1e-12 || Math.max(...p) < -r - 1e-12; };

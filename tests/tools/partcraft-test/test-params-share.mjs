@@ -159,5 +159,55 @@ section('0.14 MW.556: one Update for the parts of an assembly that link one file
   ok(!AP.planUpdate(asm, 'sizes.csv', 'nothing,here\r\n').ok, 'a file with no header is refused whole');
 }
 
+section('0.15 MW.556 lane 2: a file linked to the assembly itself, formulas in joints and patterns');
+{
+  const AP = await import(DEV + 'asm-params.js'), A = await import(DEV + 'assembly.js'), PAT = await import(DEV + 'asm-pattern.js');
+  const csv = (gap, n) => `name,value or formula\r\ngap,${gap}\r\nn,${n}\r\n`;
+  const block = () => { const pt = P.newPart('Block'); const sk = P.addFeature(pt, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: F.blockSketch(20, 20).sk }); P.addFeature(pt, 'extrude', { sketch: sk.id, depth: 5 }); return pt; };
+  const asm = A.newAssembly('Gaps');
+  const i1 = A.insertPart(asm, block()), i2 = A.insertPart(asm, block()), i3 = A.insertPart(asm, block());
+  const end = (i) => ({ inst: i.id, plane: { kind: 'base', name: 'top' } });
+  const j = A.addJoint(asm, 'slider', end(i1), end(i2));
+  const pat = PAT.addPattern(asm, i3.id, { kind: 'linear', count: 3, spacing: 30 });
+  const plainVersion = A.fileVersion(asm);
+  ok(!AP.evalFormula(asm, '=gap', 'offset').ok, 'with no link a name is refused');
+  ok(AP.linkAsm(asm, csv(2, 4), 'sizes.csv', 'asmlink001').ok, 'the file is linked to the assembly');
+  const bad = AP.setFormula(asm, j, 'offset', '=gapp');
+  ok(!bad.ok && /gapp/.test(bad.error) && !j.expr, `a bad name is refused in words: ${bad.error}`);
+  ok(!AP.evalFormula(asm, '=gap / 4', 'count').ok, 'a count that is not a whole number is refused');
+  AP.setFormula(asm, j, 'offset', '=gap'); AP.setFormula(asm, pat, 'count', '=n'); AP.setFormula(asm, pat, 'spacing', '=gap * 15');
+  const first = AP.applyFormulas(asm);
+  ok(!first.errors.length && j.offset === 2 && pat.count === 4 && pat.copies.length === 3 && pat.spacing === 30, `the formulas are applied: ${JSON.stringify(first)}`);
+  ok(A.fileVersion(asm) > plainVersion && A.fileVersion(asm) === 25 && A.VERSION >= 25, 'a file with a link or a formula raises the version');
+  const back = A.readAssembly(A.toJSON(asm));
+  ok(back.shared.name === 'sizes.csv' && back.joints[0].expr.offset === 'gap' && back.patterns[0].expr.count === 'n' && back.patterns[0].expr.spacing === 'gap * 15', 'save and reopen keep the link and the formulas');
+  const files = AP.sharedFiles(asm);
+  ok(files.length === 1 && files[0].asm === true && files[0].count === 0, 'the own link is listed');
+  const plan = AP.planUpdate(asm, 'sizes.csv', csv(5, 2));
+  ok(plan.own && plan.changes.map((c) => c.name).join() === 'gap,n', 'the plan names what changed');
+  const done = AP.applyUpdate(asm, plan);
+  ok(!done.errors.length && j.offset === 5 && pat.count === 2 && pat.copies.length === 1 && pat.spacing === 75, 'Update moves the joint and the pattern follows');
+  const gone = AP.applyUpdate(asm, AP.planUpdate(asm, 'sizes.csv', 'name,value or formula\r\nn,3\r\n'));
+  ok(gone.errors.length === 2 && j.offset === 5 && pat.count === 3, 'a name taken out of the file: listed, the last number kept');
+  AP.dropFormula(j, 'offset');
+  ok(!j.expr, 'a typed number drops the formula');
+  AP.unlinkAsm(asm);
+  ok(!asm.shared && !asm.patterns[0].expr && A.fileVersion(asm) === plainVersion, 'Unlink keeps the numbers; the file goes back to its old version');
+}
+
+section('MW.556: the Follow tick of a part\'s own link');
+{
+  const shared = PS.readSharedText('name,value\r\nwidth,100\r\n', 'sizes.csv', 'partlink01').shared;
+  const raw = { vars: [], links: [], shared: { ...shared, follow: true } };
+  ok(PR.cleanShared(raw.shared).follow === true, 'the tick is read back from the part');
+  ok(!('follow' in PR.cleanShared(shared)) && !('follow' in PR.cleanShared({ ...shared, follow: 'yes' })), 'no tick, or something else than true: none');
+  ok(PR.cloneParams(raw).shared.follow === true, 'an edit\'s copy keeps it');
+  const AP = await import(DEV + 'asm-params.js');
+  const asm = { instances: [{ part: 'one' }], parts: { one: { part: { params: raw, features: [] } } } };
+  const plan = AP.planUpdate(asm, 'sizes.csv', 'name,value\r\nwidth,120\r\n');
+  ok(plan.ok && plan.shared.get('one').follow === true && plan.shared.get('one').vars[0].expr === '120', 'Update from an assembly keeps the part\'s tick');
+  ok(AP.changeWords(plan.changes) === 'width 100 → 120', 'the changed values in words: ' + AP.changeWords(plan.changes));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

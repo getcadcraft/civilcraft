@@ -91,7 +91,7 @@ export const POLICIES = [
   { id: 'bimcraft.tool.afterCreate', app: 'bimcraft', group: 'tool', kind: 'choice', options: ['select', 'wall'] },
 
   // ---- CadCraft: a new drawing
-  { id: 'cadcraft.units', app: 'cadcraft', group: 'project', kind: 'choice', options: ['none', 'mm', 'cm', 'm', 'in', 'ft'] },
+  { id: 'cadcraft.units', app: 'cadcraft', group: 'project', kind: 'choice', options: ['none', 'mm', 'cm', 'm', 'in', 'ft', 'usft'] },
   { id: 'cadcraft.length.format', app: 'cadcraft', group: 'project', kind: 'choice', options: ['decimal', 'architectural', 'engineering', 'fractional', 'scientific'], perSystem: true },
   { id: 'cadcraft.length.precision', app: 'cadcraft', group: 'project', kind: 'int', min: 0, max: 8, perSystem: true },
   { id: 'cadcraft.text.height', app: 'cadcraft', group: 'styles', kind: 'number', min: 0.001, max: 100000, perSystem: true },

@@ -13,12 +13,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const APPS = path.join(ROOT, 'public_html/assets/apps');
-const SRC = path.join(APPS, 'modelcraft/dev/print3d.js');
-const COPIES = ['partcraft/dev', 'bimcraft/dev'].map((d) => path.join(APPS, d, 'print3d.js'));
+// 0.14 MW.319: the Colors choice of a 3MF (print-colors-ui.js) is PartCraft's too
+const FILES = [['print3d.js', ['partcraft/dev', 'bimcraft/dev']], ['print-colors-ui.js', ['partcraft/dev']], ['filament-keep.js', ['partcraft/dev']]];
 const check = process.argv.includes('--check');
-const want = fs.readFileSync(SRC);
 let bad = 0;
-for (const f of COPIES) {
+for (const [file, dirs] of FILES) for (const f of dirs.map((d) => path.join(APPS, d, file))) {
+  const want = fs.readFileSync(path.join(APPS, 'modelcraft/dev', file));
   const same = fs.existsSync(f) && fs.readFileSync(f).equals(want);
   if (same) { console.log('same     ' + path.relative(ROOT, f)); continue; }
   if (check) { console.log('differs  ' + path.relative(ROOT, f)); bad++; continue; }

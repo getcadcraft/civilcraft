@@ -14,6 +14,9 @@ import { MCB_TYPES, RELAY_CURVES, parsePoints, curves } from './devices.js';
 import { diagram, extent } from './diagram.js';
 import { reportCsv, reportMd, reportHtml, fmtVars, offerBinderPage, tableRows, COLUMNS } from './report.js';
 import { sections as extraSections, createLiveLink } from './panel2.js';
+import { settingsSections, useSupplySystem } from './panel3.js';
+import { systemName, allowedSize } from './systems.js';
+import { sizeMm2 } from '../elecx/sizes.js';
 import { analyzeHarmonics } from './harmonics.js';
 import { toExchange, fromExchange, LOWVOLT_FIELDS } from './exchange.js';
 import { diff, merge, toText, fromText, newId } from '../elecx/exchange.js';
@@ -160,6 +163,7 @@ export function mountPanel(root, host) {
     const s = project.source, three = s.phases === 3;
     return fold('source', false, t('lowvolt.sec.source'),
       el('div', { className: 'lv-grid' },
+        field(t('lowvolt.es.supplySystem'), supplySelect(), '', true),
         field(t('lowvolt.f.project'), input(project, 'name', 'text', { 'data-lv': 'name' })),
         field(t('lowvolt.f.sourceName'), input(s, 'name', 'text')),
         field(t('lowvolt.f.phases'), input(s, 'phases', [['3', t('lowvolt.opt.phases.3')], ['1', t('lowvolt.opt.phases.1')]], { 'data-lv': 'phases' }, { num: true })),
@@ -172,6 +176,25 @@ export function mountPanel(root, host) {
       el('h4', {}, t('lowvolt.f.mainDevice')),
       el('p', { className: 'lv-note' }, t('lowvolt.f.mainDevice.help')),
       s.device ? el('div', {}, deviceFields(s.device, 'src'), el('div', { className: 'lv-row' }, btn(t('lowvolt.act.noMain'), 'x-lg', () => { s.device = null; commit(); }))) : el('div', { className: 'lv-row' }, btn(t('lowvolt.act.addMain'), 'plus-lg', () => { s.device = { kind: 'relay', ratingA: 1000, curve: 'NI', tms: 0.3 }; commit(); })));
+  }
+  const systemOptions = () => project.systems.map((x) => [x.id, systemName(x, t)]);
+  function supplySelect() {
+    const n = el('select', { 'data-lv': 'system' }, systemOptions().map(([v, label]) => el('option', { value: v }, label)));
+    n.value = project.source.system;
+    n.onchange = () => { useSupplySystem(project, n.value); commit(); };
+    return n;
+  }
+  /** The size of a circuit's cable: any figure, or with a wire type one of its allowed sizes. */
+  function sizeInput(c, attrs) {
+    const w = project.wireTypes.find((x) => x.id === c.cable.wireType);
+    if (!w) return input(c.cable, 'sizeMm2', 'num', attrs);
+    const cur = c.cable.sizeMm2, hit = cur ? allowedSize(w, cur) : null;
+    const options = [['', t('lowvolt.c.pick')], ...w.sizes.map((label) => [String(sizeMm2(label)), label])];
+    if (cur && !hit) options.push([String(cur), t('lowvolt.es.notAllowed', { size: Math.round(cur * 100) / 100 })]);
+    const n = el('select', attrs, options.map(([v, label]) => el('option', { value: v }, label)));
+    n.value = cur ? String(hit ? hit.mm2 : cur) : '';
+    n.onchange = () => { c.cable.sizeMm2 = n.value === '' ? null : Number(n.value); commit(); };
+    return n;
   }
   function deviceFields(d, tag) {
     const kinds = [['mcb', t('lowvolt.opt.device.mcb')], ['relay', t('lowvolt.opt.device.relay')], ['table', t('lowvolt.opt.device.table')]];
@@ -190,11 +213,11 @@ export function mountPanel(root, host) {
   function secBoards() {
     const feeds = (b) => [[project.source.id, project.source.name], ...project.circuits.filter((c) => c.board !== b.id).map((c) => [c.id, (project.boards.find((x) => x.id === c.board)?.tag || '') + ' ' + (c.number || '') + ' ' + c.name])];
     return fold('boards', false, t('lowvolt.sec.boards'),
-      table([t('lowvolt.b.tag'), t('lowvolt.b.name'), t('lowvolt.b.fedFrom'), t('lowvolt.b.diversity'), t('lowvolt.b.equipment'), ''], project.boards.map((b) => el('tr', { 'data-lv-board': b.id },
-        el('td', {}, input(b, 'tag', 'text', { size: 5 })), el('td', {}, input(b, 'name', 'text')), el('td', {}, input(b, 'fedFrom', feeds(b))), el('td', {}, input(b, 'diversity', 'num', { min: 0, max: 1 })),
+      table([t('lowvolt.b.tag'), t('lowvolt.b.name'), t('lowvolt.es.system'), t('lowvolt.b.fedFrom'), t('lowvolt.b.diversity'), t('lowvolt.b.equipment'), ''], project.boards.map((b) => el('tr', { 'data-lv-board': b.id },
+        el('td', {}, input(b, 'tag', 'text', { size: 5 })), el('td', {}, input(b, 'name', 'text')), el('td', {}, input(b, 'system', systemOptions(), { 'data-lv-board-system': b.id })), el('td', {}, input(b, 'fedFrom', feeds(b))), el('td', {}, input(b, 'diversity', 'num', { min: 0, max: 1 })),
         el('td', {}, input(b, 'equipment', [['', t('lowvolt.opt.equipment.default')], ...['panel', 'switchgear', 'open', 'cable'].map((k) => [k, t('lowvolt.opt.equipment.' + k)])])),
         el('td', {}, xBtn(t('lowvolt.act.removeBoard'), () => { project.circuits = project.circuits.filter((c) => c.board !== b.id); project.boards = project.boards.filter((x) => x.id !== b.id); commit(); }))))),
-      el('div', { className: 'lv-row' }, btn(t('lowvolt.act.addBoard'), 'plus-lg', () => { project.boards.push({ id: newId('lv'), name: t('lowvolt.new.board'), tag: 'DB' + (project.boards.length + 1), fedFrom: project.source.id }); commit(); }, { 'data-lv-act': 'addBoard' })),
+      el('div', { className: 'lv-row' }, btn(t('lowvolt.act.addBoard'), 'plus-lg', () => { project.boards.push({ id: newId('lv'), name: t('lowvolt.new.board'), tag: 'DB' + (project.boards.length + 1), fedFrom: project.source.id, system: project.source.system }); commit(); }, { 'data-lv-act': 'addBoard' })),
       el('p', { className: 'lv-note' }, t('lowvolt.b.help')));
   }
   function secCircuits() {
@@ -207,7 +230,7 @@ export function mountPanel(root, host) {
       el('td', {}, input(c, 'board', boardsOpt)), el('td', {}, input(c, 'number', 'text', { size: 3 })), el('td', {}, input(c, 'name', 'text', { size: 16 })),
       el('td', {}, input(c, 'poles', ['1', '2', '3'], {}, { num: true })),
       el('td', {}, input(c.device, 'ratingA', 'num', { 'data-lv-c': 'ratingA' })),
-      el('td', {}, input(c.cable, 'sizeMm2', 'num', { placeholder: t('lowvolt.c.pick'), 'data-lv-c': 'sizeMm2' })),
+      el('td', {}, sizeInput(c, { placeholder: t('lowvolt.c.pick'), 'data-lv-c': 'sizeMm2' })),
       el('td', {}, input(c.cable, 'lengthM', 'num', { 'data-lv-c': 'lengthM' })),
       el('td', {}, fx(c.loads.reduce((s, l) => s + l.watts * l.qty, 0) / 1000, 2)),
       el('td', {}, el('button', { type: 'button', className: 'lv-x', onclick: () => { pick = pick === c.id ? '' : c.id; draw(); }, ...tip(t('lowvolt.act.editCircuit')), 'data-lv-edit': c.id }, icon('pencil')),
@@ -225,8 +248,11 @@ export function mountPanel(root, host) {
   }
   function circuitDetail(c) {
     const k = c.cable, tables = [['', t('lowvolt.c.noTable')], ...project.tables.map((x) => [x.id, x.name])];
+    const wired = k.wireType ? { disabled: true } : {};
+    const sys = project.systems.find((x) => x.id === project.boards.find((b) => b.id === c.board)?.system);
     return el('div', { 'data-lv-detail': c.id },
       el('h4', {}, t('lowvolt.c.detail', { name: c.name || c.number })),
+      sys ? el('p', { className: 'lv-note', 'data-lv-csys': '' }, t('lowvolt.es.circuitSystem', { system: systemName(sys, t), v: fx(c.poles === 1 ? sys.voltsLN : (sys.voltsLL || sys.voltsLN), 0) })) : null,
       el('h4', {}, t('lowvolt.c.device')), deviceFields(c.device, 'c'),
       el('div', { className: 'lv-grid lv-grid3' },
         field(t('lowvolt.f.rcdMa'), input(c, 'rcdMa', 'num', { 'data-lv-c': 'rcdMa' }), 'mA'),
@@ -235,8 +261,9 @@ export function mountPanel(root, host) {
         field(t('lowvolt.f.phase'), input(c, 'phase', 'text', { maxlength: 3 }))),
       el('h4', {}, t('lowvolt.c.cable')),
       el('div', { className: 'lv-grid lv-grid3' },
-        field(t('lowvolt.f.material'), input(k, 'material', [['cu', t('lowvolt.opt.material.cu')], ['al', t('lowvolt.opt.material.al')]])),
-        field(t('lowvolt.f.insulation'), input(k, 'insulation', [['pvc', t('lowvolt.opt.insulation.pvc')], ['xlpe', t('lowvolt.opt.insulation.xlpe')]])),
+        field(t('lowvolt.es.wireType'), input(k, 'wireType', [['', t('lowvolt.es.anyWire')], ...project.wireTypes.map((w) => [w.id, w.name])], { 'data-lv-c': 'wireType' }), '', true),
+        field(t('lowvolt.f.material'), input(k, 'material', [['cu', t('lowvolt.opt.material.cu')], ['al', t('lowvolt.opt.material.al')]], wired)),
+        field(t('lowvolt.f.insulation'), input(k, 'insulation', [['pvc', t('lowvolt.opt.insulation.pvc')], ['xlpe', t('lowvolt.opt.insulation.xlpe')]], wired)),
         field(t('lowvolt.f.peMm2'), input(k, 'peMm2', 'num', { placeholder: t('lowvolt.ph.pe') }), 'mm²'),
         field(t('lowvolt.f.table'), input(k, 'table', tables, { 'data-lv-c': 'table' })),
         field(t('lowvolt.f.ambientC'), input(k, 'ambientC', 'num', { placeholder: String(project.settings.ambientC) }), '°C'),
@@ -337,7 +364,7 @@ export function mountPanel(root, host) {
 
   /** What the EC.5.2 / EC.12.2 sections use (panel2.js): the same small builders and the live project. */
   const extra = { own, state: { routePick: '', harmPick: '', packPick: '', curvePick: '', curveCircuit: '' }, t, el, icon, fold, input, field, btn, xBtn, table, tip, unread, host, storage: host.storage, download: host.download, project: () => project, commit: () => commit(), draw: () => draw(), say, current: () => current,
-    set: (p) => api.set(p), exchange: () => mineDoc(new Date().toISOString()), offer: (doc, only, from) => api.offer(doc, only, from), applyLive: (doc, from) => applyLive(doc, from) };
+    set: (p) => api.set(p), openSection: (id) => api.openSection(id), exchange: () => mineDoc(new Date().toISOString()), offer: (doc, only, from) => api.offer(doc, only, from), applyLive: (doc, from) => applyLive(doc, from) };
   /** A live document from the other window, taken at once: everything it carries and I do not have the same; what it removed stays until the person says. */
   function applyLive(doc, from) {
     const only = doc && doc.origin && doc.origin.tool === 'lowvolt' ? null : LOWVOLT_FIELDS;
@@ -369,7 +396,8 @@ export function mountPanel(root, host) {
     const scroll = root.parentElement ? root.parentElement.scrollTop : 0;
     current = calculate(project);
     if (!liveLink) liveLink = createLiveLink(extra);
-    const secs = [secSource(), secBoards(), secCircuits(), secTables(), secSettings(), ...extraSections(extra, liveLink), secResult(current), secExchange()];
+    const es = settingsSections(extra);
+    const secs = [es.electrical(), secSource(), secBoards(), secCircuits(), secTables(), secSettings(), ...extraSections(extra, liveLink), secResult(current), es.demand(), secExchange()];
     for (const d of secs) { const id = d.getAttribute('data-lv-sec'); if (!first && id !== 'exchange') d.open = was.has(id); if (id === 'circuits' && pick) d.open = true; if (id === 'exchange' && (pending || was.has('exchange'))) d.open = true; }
     root.replaceChildren(el('div', { className: 'lv-panel' },
       el('p', { className: 'lv-note lv-warn', 'data-lv-notice': '' }, icon('exclamation-triangle'), ' ', t('lowvolt.notice')),
@@ -387,6 +415,8 @@ export function mountPanel(root, host) {
   }
   const api = {
     result: () => current, project: () => cleanProject(project), refresh: draw,
+    /** Open a section and bring it into view (the app's Building demand command). */
+    openSection(id) { const d = root.querySelector('[data-lv-sec="' + id + '"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } return !!d; },
     set(p) { project = cleanProject(p); pick = ''; pending = null; save(); return draw(); },
     exchange: () => mineDoc(new Date().toISOString()), reportHtml: () => reportPage(), live: () => liveLink, applyLive,
     /** Show what a file or a host's model has that this project does not; nothing is taken until the person says so. */

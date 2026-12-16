@@ -168,6 +168,22 @@ export async function runFilletWidthTests({ ok, section, M = null, oc = null }) 
     ok(near(a.stats.volume, c.stats.volume, 1e-6), `the script builds the same part (${c.stats.volume.toFixed(4)})`);
   }
   ok(TV.treeValue(g) === 'W 2.5' && TV.treeValue(ob) === 'R2', `history row: ${TV.treeValue(g)} / ${TV.treeValue(ob)}`);
+
+  section('MW.653: the edges of a face, and their total length');
+  const FE = await import(DEV + 'face-edges.js'), ME = await import(DEV + 'measure.js');
+  const cube = prism([[0, 0], [40, 0], [40, 30], [0, 30]]);
+  const built = K.regenerate(cube, M);
+  const top = built.faces.findIndex((f) => f.type === 'plane' && near(f.n[1], 1, 1e-9));
+  const got = FE.faceEdges(built, top);
+  ok(got.edges.length === 4 && got.left === 0, `top face of a box: ${got.edges.length} edges, ${got.left} left out`);
+  const all = P.addFeature(cube, 'fillet', { edges: got.edges.map((i) => ref(built.edges[i])), r: 2 });
+  ok(K.regenerate(cube, M).results.get(all.id).status === 'ok', 'the fillet of those edges builds');
+  const fake = { faces: [{ name: 'a', type: 'plane' }, { name: 'b', type: 'plane' }, { name: 'h', type: 'cylinder' }], edges: [{ faces: ['a', 'b'], type: 'line' }, { faces: ['a', 'h'], type: 'circle' }, { faces: ['b', 'h'], type: 'circle' }] };
+  const holed = FE.faceEdges(fake, 0);
+  ok(holed.edges.join() === '0' && holed.left === 1, 'a face with a hole: the round edge is counted as left out');
+  ok(FE.faceEdges({ ...fake, exact: true }, 0).edges.join() === '0,1', 'the exact kernel takes the round one too');
+  const total = ME.totalRows([10, 20, 30]);
+  ok(total[0][0] === 'Total length (3 edges)' && total[0][1] === '60 mm', 'total length: ' + total[0].join(' = '));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

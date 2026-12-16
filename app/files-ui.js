@@ -21,11 +21,12 @@ import { cleanType } from './structs.js';
 import { cleanFeature } from './featureline.js';
 import { num, el } from './ui-util.js';
 import { parsePoints } from './points.js';
+import { isJobXml, importJobXml } from './jobxml-import.js';   // 0.15 MW.852
 import { cleanText } from './project-rows.js';
 import { fixed } from './units.js';
 import { fitScale, paperBy, PAPERS, scalesFor, sheetWindow, planSheet, toPdf } from './plot.js';
 import { writeDxf } from './dxf.js';
-import { LAYERS, toDxfEntities } from './scene.js';
+import { toDxfEntities } from './scene.js';
 
 export function mountFiles(ctx) {
   const { ui, view, gisLoad, buildScene, refresh, rebind, say, nativeUi, ifcUi, refocus, busy, confirmDiscard } = ctx;
@@ -69,6 +70,7 @@ export function mountFiles(ctx) {
     const ext = (name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
     const head = (typeof text === 'string' ? text : partsOf(text)[0] || '').slice(0, 400).trimStart();
     if (ext === 'json' || ext === 'civilcraft' || head.startsWith('{')) return openProject(text, name);   // DC.130: by name or by content (an older or renamed file starts with {)
+    if ((ext === 'xml' || ext === 'jxl' || head.startsWith('<')) && (ext === 'jxl' || isJobXml((typeof text === 'string' ? text : partsOf(text)[0] || '').slice(0, 4000)))) return importJobXml(ctx, text, name, { refused: refuseHanded, fitAll });   // 0.15 MW.852
     if (ext === 'xml' || ext === 'landxml' || head.startsWith('<')) return openLandXml(text, name);
     return importPoints(typeof text === 'string' ? text : (text.string ? text.string() : partsOf(text).join('')), name, ownUnit);   // a points file is read as one string; over the string limit it says so
   }
@@ -111,7 +113,7 @@ export function mountFiles(ctx) {
   async function primeWithStatus(project, nPts) {
     const t0 = performance.now(), say0 = () => busy(t('cv.open.surface', { n: nPts.toLocaleString('en-US'), s: Math.round((performance.now() - t0) / 1000) })), tick = setInterval(say0, 1000);
     say0();
-    try { await primeSurface(project); } catch { /* p.eg() builds it as before */ } finally { clearInterval(tick); }
+    try { await primeSurface(project); } catch { /* p.eg() builds it as before */ } finally { clearInterval(tick); busy(null); }   // MW.835: the card stayed over the plan after a project under 2 MB
   }
 
   async function openLandXml(text, name, cut = null) {
@@ -228,12 +230,12 @@ export function mountFiles(ctx) {
     $d('[data-imp-ok]').onclick = async () => {
       dlg.close('ok');
       // GIS: latitude/longitude → project coordinates through the project's system, or one picked now (gis-vector-ui.js)
-      let pts = res.points, llNote = '', llCrs = null;
+      let pts = res.points, llNote = '', llCrs = null, llUnits = null;
       if (res.latlon) {
         try { await gisLoad(); } catch { return; }
         const r = ctx.gisReg.pointsLatLon ? await ctx.gisReg.pointsLatLon(res.points, name) : null;
         if (!r) { say(t('cv.imp.latlon.need', { file: name })); return; }
-        pts = r.points; llNote = ' ' + r.note; llCrs = r.crs;
+        pts = r.points; llNote = ' ' + r.note; llCrs = r.crs; llUnits = r.units || null;   // FX.1212: an empty project changes units with the system
       }
       // 0.10 BK.8 (units on import): a point list that states its unit in its first lines is converted and that is said; one that states
       // none is asked about before the points go in (the shell's one dialog, remembered per file). It was read in project units, unasked.
@@ -250,7 +252,7 @@ export function mountFiles(ctx) {
       ctx.project.state.surface.tin = null;
       if (!ctx.project.points.length && !ctx.project.state.alignments.length && ctx.project.state.name === t('project.untitled')) ctx.project.state.name = name.replace(/\.[^.]+$/, '').slice(0, 120);
       ctx.lastReport = null;
-      if (llCrs) { const before = ctx.project.state.crs; ctx.project.state.crs = llCrs; for (const f of ctx.gisReg.crsChange) f(before, llCrs); }   // GIS
+      if (llCrs) { const before = ctx.project.state.crs; if (llUnits) ctx.project.state.units = llUnits; ctx.project.state.crs = llCrs; for (const f of ctx.gisReg.crsChange) f(before, llCrs); }   // GIS
       ctx.project.setPoints(pts, name);
       ctx.sel = null; ctx.selPvi = -1; ctx.picked.clear();
       refresh(); fitAll();
@@ -277,7 +279,7 @@ export function mountFiles(ctx) {
     const n = await nativeUi();
     if (!n) return false;
     const ok = await n.save();
-    if (ok) ctx.asDoc?.clean();
+    if (ok) { ctx.asDoc?.clean(); ctx.startPicture?.(); }
     return ok;
   }
 
@@ -326,6 +328,21 @@ export function mountFiles(ctx) {
     for (const d of ctx.project.state.pads) for (const p of d.pts) g(p.x, p.y);
     for (const d of [...(ctx.project.state.parcels || []), ...(ctx.project.state.masses || []), ...(ctx.project.state.network?.catchments || []), ...(ctx.project.state.features || [])]) for (const p of d.pts) g(p.x, p.y);   // 0.4 V14/V19/V21
     for (const f of ctx.gisReg.extents) { const e = f(); if (e && Number.isFinite(e.minX)) { g(e.minX, e.minY); g(e.maxX, e.maxY); } }
+    // 0.15 MW.835: tables are sized in mm on paper, so their size on the ground follows the scale that fits: a few rounds settle it.
+    // A table larger than the sheet keeps only its corner (it would otherwise shrink the whole plan).
+    const tables = ctx.project.state.planTables || [];
+    if (tables.length) {
+      for (const tb of tables) g(tb.x, tb.y);
+      const paper = paperBy(ctx.units() === 'm' ? 'a3' : 'tabloid'), base = { ...b };
+      let mm = fitScale(ctx.units(), base, paper).mmPerUnit;
+      for (let i = 0; i < 6; i++) {
+        Object.assign(b, base);
+        for (const x of ctx.tableBoxes(mm)) if (x.w <= Math.max(paper.w, paper.h) && x.h <= Math.min(paper.w, paper.h)) { g(x.box.minX, x.box.minY); g(x.box.maxX, x.box.maxY); }
+        const next = fitScale(ctx.units(), b, paper).mmPerUnit;
+        if (next === mm) break;
+        mm = next;
+      }
+    }
     return Number.isFinite(b.minX) ? b : null;
   }
   function fitAll() {
@@ -339,9 +356,9 @@ export function mountFiles(ctx) {
     if (!ext) { say(t('cv.export.none')); return; }
     const scale = fitScale(ctx.units(), ext, paperBy(ctx.units() === 'm' ? 'a3' : 'tabloid'));
     const sc = buildScene(scale.mmPerUnit, { output: true });
-    const { text, report } = writeDxf({ units: ctx.units(), layers: LAYERS.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit) });
+    const { text, report } = writeDxf({ units: ctx.units(), layers: sc.layers.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit) });
     download(text, fileStem() + '.dxf', 'application/dxf');
-    say(t('cv.dxf.done', { n: sc.items.length, count: num(sc.items.length), scale: scale.label }) + (report.notes.length ? ' ' + report.notes.join(' ') : '') + ' ' + t('cv.bands.no'));
+    say(t('cv.dxf.done', { n: sc.items.length, count: num(sc.items.length), scale: scale.label }) + (report.notes.length ? ' ' + report.notes.join(' ') : '') + ' ' + t('cv.bands.no') + (sc.hatchNote ? ' ' + sc.hatchNote : ''));
   }
 
   /**
@@ -370,7 +387,7 @@ export function mountFiles(ctx) {
     let pic = null;
     if (visibleMaps() && ui.dwg.querySelector('[data-dwg-map]').checked) { busy(t('map.out.busy')); pic = await mapPicture(ext, 4096, 'image/png').finally(() => busy(null)); }
     const picName = fileStem() + '-map.png';
-    const { bytes, report } = writeDwg({ units: ctx.units(), layers: LAYERS.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit), version,
+    const { bytes, report } = writeDwg({ units: ctx.units(), layers: sc.layers.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit), version,
       images: pic ? [{ fileName: picName, pxW: pic.pxW, pxH: pic.pxH, box: pic.box, layer: 'G-MAP-IMAG' }] : [] });
     if (pic) {
       const { zip } = await import('./zipfile.js');
@@ -381,7 +398,7 @@ export function mountFiles(ctx) {
     const c = report.counts;
     const parts = [[c.lwpolyline, 'cv.dwg.n.poly'], [c.polyline3d, 'cv.dwg.n.poly3d'], [c.arc, 'cv.dwg.n.arc'], [c.text, 'cv.dwg.n.label'], [c.point, 'cv.pts.n']]
       .filter(([n]) => n).map(([n, key]) => t(key, { n, count: num(n) }));
-    say(t('cv.dwg.done', { year: DWG_YEAR[version], list: parts.join(', '), n: report.layers.length, scale: scale.label }) + (report.notes.length ? ' ' + report.notes.join(' ') : '') + ' ' + t('cv.bands.no') + (pic ? ' ' + t('map.out.dwg.done', { png: picName }) + (pic.complete ? '' : ' ' + t('map.out.partial')) : ''));
+    say(t('cv.dwg.done', { year: DWG_YEAR[version], list: parts.join(', '), n: report.layers.length, scale: scale.label }) + (report.notes.length ? ' ' + report.notes.join(' ') : '') + ' ' + t('cv.bands.no') + (pic ? ' ' + t('map.out.dwg.done', { png: picName }) + (pic.complete ? '' : ' ' + t('map.out.partial')) : '') + (sc.hatchNote ? ' ' + sc.hatchNote : ''));
   }
 
   // ------------------------------------------------------------------ map layers in the PDF and the DWG (0.4 V8)
@@ -423,6 +440,7 @@ export function mountFiles(ctx) {
     const title = tb ? (tb.use ? tb.project || ctx.project.state.name : ctx.project.state.name || tb.project) : ctx.project.state.name;   // with `use` the project's name; else it only fills an empty one
     const sheet = planSheet(sc, { extents: area, paper: pk, scale: s, title, units: ctx.units(), notes, images });
     const { bytes, report } = await toPdf(sheet, { mono });
+    if (sc.hatchNote) extra.push(sc.hatchNote);
     download(bytes, fileStem() + '.pdf', 'application/pdf');
     say(t('cv.plot.done', { file: fileStem() + '.pdf', scale: s.label }) + (report.missing ? ' ' + t('pp.ui.missing', { n: report.missing }) : '') + (images.length ? ' ' + t('map.out.pdf.done') : '') + (extra.length ? ' ' + extra.join(' ') : ''));
     return { paper: pk, scale: s.label };

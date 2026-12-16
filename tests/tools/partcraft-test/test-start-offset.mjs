@@ -198,5 +198,103 @@ section('file: save, open, version');
   ok(/start/i.test(err), 'a revolve cannot start from a face: refused on open');
 }
 
+section('revolve end: up to a face, a plane or a point (0.15 MW.652)');
+{
+  const ring = Math.PI * (64 - 25) * 10;   // the full turn of the 10 x 3 half profile about the X axis, r 5..8
+  const halfDir = (deg) => [0, Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180)];   // from the profile side (+Y) towards +Z
+  const planeAt = (deg) => ({ kind: 'fixed', o: [0, 0, 0], n: [0, -Math.sin(deg * Math.PI / 180), Math.cos(deg * Math.PI / 180)] });
+  const profileSketch = (part) => sketchOn(part, front, (sk) => {
+    const a = S.addPoint(sk, 0, 0), b = S.addPoint(sk, 10, 0);
+    sk.entities.push({ id: 'cl', type: 'line', p1: a.id ?? a, p2: b.id ?? b, construction: true });
+    S.addRect(sk, [0, 5], [10, 8]);
+  });
+  const rev = (props, part = P.newPart('Rev')) => { const sk = profileSketch(part); const f = P.addFeature(part, 'revolve', { sketch: sk.id, op: 'add', angle: 360, axis: null, ...props }); return { part, f }; };
+  const run = (part, f) => { const r = rm(part); return { r, x: r.results.get(f.id) }; };
+  const isAngle = (x, a) => x.status === 'ok' && near(x.spinAngle, a, 1e-9);
+
+  let { part, f } = rev({ end: 'plane', upto: planeAt(120) });
+  let { r, x } = run(part, f);
+  ok(isAngle(x, 120) && near(r.stats.volume, ring / 3, 5e-3), `up to a plane at 120°: ${x.spinAngle}° volume ${r.stats?.volume} (${x.message || ''})`);
+  f.upto = planeAt(90); ({ r, x } = run(part, f));
+  ok(isAngle(x, 90) && near(r.stats.volume, ring / 4, 5e-3) && r.stats.bbox.min[2] > -1e-6, `the plane turned to 90°: ${x.spinAngle}°, ${bb(r)}`);
+  f.upto = planeAt(120); f.reverse = true; ({ r, x } = run(part, f));
+  ok(isAngle(x, 60) && near(r.stats.volume, ring / 6, 5e-3) && r.stats.bbox.max[2] < 1e-6, `reversed to the 120° plane: ${x.spinAngle}°, ${bb(r)}`);
+  f.upto = planeAt(0); delete f.reverse; ({ r, x } = run(part, f));
+  ok(isAngle(x, 180), `a plane that is the sketch plane: half a turn (${x.spinAngle}°)`);
+  f.upto = { kind: 'fixed', o: [0, 0, 3], n: [0, 0, 1] }; ({ x } = run(part, f));
+  ok(x.status !== 'ok' && /through the axis/.test(x.message), `a plane off the axis is refused: "${x.message}"`);
+  delete f.end; delete f.upto; f.angle = 90; f.reverse = true; ({ r, x } = run(part, f));
+  ok(x.status === 'ok' && x.spinAngle === undefined && r.stats.bbox.max[2] < 1e-6 && near(r.stats.volume, ring / 4, 5e-3), `a typed 90° reversed spins the other way: ${bb(r)}`);
+
+  // a point
+  const withPoint = (p3, extra = {}) => { const part = P.newPart('Pt'); const pt = P.addFeature(part, 'point', { mode: 'xyz', p: p3 }); return rev({ end: 'point', vertex: { kind: 'ref', feature: pt.id }, ...extra }, part); };
+  const at = (deg, rad = 2) => [3, rad * halfDir(deg)[1], rad * halfDir(deg)[2]];
+  ({ part, f } = withPoint(at(200))); ({ x } = run(part, f));
+  ok(isAngle(x, 200), `up to a point at 200°: ${x.spinAngle} ${x.message || ''}`);
+  ({ part, f } = withPoint(at(200), { reverse: true })); ({ x } = run(part, f));
+  ok(isAngle(x, 160), `reversed to the same point: ${x.spinAngle}`);
+  ({ part, f } = withPoint([4, 0, 0])); ({ x } = run(part, f));
+  ok(x.status !== 'ok' && /on the axis/.test(x.message), `a point on the axis is refused: "${x.message}"`);
+  {
+    const part = P.newPart('SkPt');
+    let pid;
+    const other = sketchOn(part, { kind: 'base', name: 'right' }, (sk) => { const q = S.addPoint(sk, 3, 3); pid = q.id ?? q; });
+    const { f } = rev({ end: 'point', vertex: { kind: 'sketch', sketch: other.id, entity: pid } }, part);
+    const { r, x } = run(part, f);
+    ok(x.status === 'ok' && x.spinAngle > 0 && x.spinAngle <= 360, `up to a sketch point: ${x.spinAngle}° ${x.message || ''}`);
+  }
+
+  // a face of a body: y = 0, z 0..20 is a side of the block
+  const faceOf = (part, id, ny, y) => { const c = rm(part).candidates.get(id).find((k) => Math.abs(Math.abs(k.frame.n[1]) - 1) < 1e-9 && Math.abs(k.frame.o[1] - y) < 1e-9); return c && { kind: 'face', feature: id, ...c.ref }; };
+  const blockWith = (x0) => { const part = P.newPart('Face'); const s = rectOn(part, front, [x0, -20], [15, 0]); const e = P.addFeature(part, 'extrude', { sketch: s.id, op: 'add', end: 'blind', depth: 20 }); return { part, e, face: faceOf(part, e.id, 1, 0) }; };
+  let b = blockWith(-5);
+  ({ f } = rev({ end: 'face', upto: b.face }, b.part)); ({ r, x } = run(b.part, f));
+  ok(isAngle(x, 90) && near(r.stats.volume, 20 * 20 * 20 + ring / 4, 5e-3), `up to a face: ${x.spinAngle}° volume ${r.stats?.volume} ${x.message || ''}`);
+  f.upto = { kind: 'face', feature: b.e.id, face: 'end' }; ({ x } = run(b.part, f));
+  ok(x.status !== 'ok' && /does not meet the whole profile/.test(x.message), `a face the spin never meets is refused: "${x.message}"`);
+  b = blockWith(2);
+  ({ f } = rev({ end: 'face', upto: b.face }, b.part)); ({ x } = run(b.part, f));
+  ok(x.status !== 'ok' && /does not meet the whole profile/.test(x.message), `a face that covers only part of the profile is refused: "${x.message}"`);
+  {   // a cut up to a face: a block with a quarter taken out, then a revolved groove from +Y up to the face that was left
+    const part = P.newPart('Cut');
+    const s = rectOn(part, front, [-5, -20], [15, 20]); P.addFeature(part, 'extrude', { sketch: s.id, op: 'add', end: 'mid', depth: 40 });
+    const s2 = rectOn(part, front, [-5, -20], [15, 0]); const c = P.addFeature(part, 'extrude', { sketch: s2.id, op: 'cut', end: 'blind', depth: 20, reverse: true });
+    const before = rm(part).stats.volume;
+    const { f } = rev({ op: 'cut', end: 'face', upto: faceOf(part, c.id, 1, 0) }, part);
+    const { r, x } = run(part, f);
+    ok(isAngle(x, 90) && near(before - r.stats.volume, ring / 4, 5e-3), `a revolved cut up to a face: ${x.spinAngle}°, took ${before - r.stats?.volume} ${x.message || ''}`);
+  }
+  ({ part, f } = rev({ end: 'plane', upto: planeAt(90), thin: { t: 0.5, side: 'mid' } })); ({ r, x } = run(part, f));
+  ok(isAngle(x, 90) && r.stats.volume > 0 && r.stats.volume < ring / 4, `Thin wall up to a plane: ${x.spinAngle}° volume ${r.stats?.volume} ${x.message || ''}`);
+
+  // the file
+  ({ part, f } = rev({ end: 'plane', upto: planeAt(90), reverse: true }));
+  const j = JSON.parse(P.toJSON(part)), back = P.readPart(JSON.stringify(j)), g = back.features.find((k) => k.type === 'revolve');
+  ok(j.version === 62 && g.end === 'plane' && g.reverse === true && g.upto.kind === 'fixed', `saved as version ${j.version}, read back`);
+  ({ part, f } = rev({}));
+  ok(JSON.parse(P.toJSON(part)).version < 62, 'a plain revolve keeps its old file version');
+  const bad = JSON.parse(P.toJSON(part)); bad.features.find((k) => k.type === 'revolve').end = 'sideways';
+  let err = ''; try { P.readPart(JSON.stringify(bad)); } catch (e) { err = e.message; }
+  ok(/end condition/.test(err), `a damaged end is refused: "${err}"`);
+}
+
+section('revolve end on the exact kernel (own engine)');
+{
+  const { buildExact } = await import(DEV + 'krn-build.js');
+  const N = await import(DEV + 'nurbs/index.js'), KRN = await import(DEV + 'kernel/index.js');
+  const { createNurbsEngine } = await import(DEV + 'kernel/engine-nurbs.js');
+  const reg = KRN.createRegistry(); reg.register(createNurbsEngine(N));
+  const KK = { N, reg, async smlib() { throw new Error('not needed'); } };
+  const part = P.newPart('Exact');
+  const sk = sketchOn(part, front, (s) => { S.addLine(s, [0, 0], [10, 0], { construction: true }); S.addRect(s, [0, 5], [10, 8]); });
+  const f = P.addFeature(part, 'revolve', { sketch: sk.id, op: 'add', angle: 360, axis: null, end: 'plane', upto: { kind: 'fixed', o: [0, 0, 0], n: [0, -Math.sin(2 * Math.PI / 3), Math.cos(2 * Math.PI / 3)] } });
+  for (const [reverse, angle, sign] of [[false, 120, 1], [true, 60, -1]]) {
+    if (reverse) f.reverse = true;
+    const r = await buildExact(part, KK, { checkpoints: false });
+    const x = r.results.get(f.id), mid = (r.stats.bbox.min[2] + r.stats.bbox.max[2]) / 2;
+    ok(x.status === 'ok' && near(x.spinAngle, angle, 1e-9) && near(r.stats.volume, Math.PI * 390 * angle / 360, 0.01) && mid * sign > 0, `exact, ${reverse ? 'reversed' : 'forward'}: ${x.spinAngle}°, volume ${r.stats.volume}, z ${r.stats.bbox.min[2]}..${r.stats.bbox.max[2]} ${x.message || ''}`);
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

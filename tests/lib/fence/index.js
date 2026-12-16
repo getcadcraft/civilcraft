@@ -95,6 +95,25 @@ export function pathSegs(r) {
   return out;
 }
 
+/** MW.377: the gates of a record that is being reshaped. Each gate keeps its distance from the start of the segment it stands on: `next.gates` is
+ *  `old.gates` with s worked out on the new path (both records in the same units). how: { insert: k } = a point was added as point k; { remove: k } =
+ *  point k was taken out (a gate on the segment that began there keeps its place along the run). Whether it still fits is build()'s check. */
+export function carryGates(old, next, how = {}) {
+  const starts = (r) => { let s = 0; return pathSegs({ ...r, bulges: r.bulges || [] }).map((g) => { const a = { s, l: g.l }; s += g.l; return a; }); };
+  const was = starts(old), now = starts(next);
+  return (old.gates || []).map((g) => {
+    let j = 0; while (j + 1 < was.length && g.s >= was[j + 1].s - 1e-7) j++;
+    if (!was[j] || !now.length) return { ...g };
+    let d = g.s - was[j].s, k = j;
+    if (how.insert != null && j >= how.insert) k = j + 1;
+    if (how.remove != null) {
+      if (how.remove === 0) k = Math.max(0, j - 1);
+      else if (j >= how.remove) { k = j - 1; if (j === how.remove) d += was[j - 1].l; }
+    }
+    return { ...g, s: now[Math.min(k, now.length - 1)].s + d };
+  });
+}
+
 /** The fence of one record on the ground (see the header). Never throws on a clean record. */
 export function build(rec, { zAt = null, units = 'ft' } = {}) {
   const r = clean(rec, units), out = { posts: [], panels: [], rails: [], gates: [], stats: null, problems: [] };

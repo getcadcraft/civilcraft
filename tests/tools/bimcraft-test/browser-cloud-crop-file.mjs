@@ -68,7 +68,7 @@ try {
     return out;
   });
   const crop = async () => (await st()).crop;
-  const filebox = () => page.evaluate(async () => { const CC = await import('/assets/apps/bimcraft/dev/cloud-crop.js'), { ModelWriter } = await import('/assets/apps/bimcraft/dev/model-write.js'); const ed = window.bimcraftLive.editor; return CC.readCloudCrop(new ModelWriter(ed.W, ed.api, ed.mid), 'room.xyz'); });
+  const filebox = () => page.evaluate(async () => { const CC = await import('/assets/apps/bimcraft/dev/cloud-crop.js'), { ModelWriter } = await import('/assets/apps/bimcraft/dev/model-write.js'); const ed = window.bimcraftLive.editor; const w = new ModelWriter(ed.W, ed.api, ed.mid), pj = w.api.GetLineIDsWithType(w.mid, w.api.GetTypeCodeFromName('IFCPROJECT')).get(0), ps = w.readPset(pj, 'CadCraft_CloudCrop') || {}, k = Object.keys(ps).find((n) => /^Crop: room#[0-9a-f]{8}$/.test(n)); if (!k) return undefined; return ps[k] === 'none' ? null : CC.decodeCrop(ps[k]); });   // 0.15: the row is per scan id (name#id)
   const same = (a, b) => !!a && !!b && a.size.every((x, k) => Math.abs(x - b.size[k]) < 1e-5) && a.center.every((x, k) => Math.abs(x - b.center[k]) < 1e-5) && a.angle === b.angle && a.on === b.on;
   console.log('== 1. the box is in the project file, not the browser');
   ok((await filebox()) === undefined, 'before any box the file has no row for the scan');

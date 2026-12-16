@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A JobXML job written by us for the tests: one station, an off-axis backsight, three raw shots, two stored points. Values in metres and degrees.
+     Hand calculation: azimuth to BS1 = atan2(400, 300) = 53.130102354...° (a 3-4-5 triangle), circle on it 10°, so the circle's zero is at 43.130102354...°. -->
+<JOBFile jobName="test" version="5.6">
+ <Environment><DisplaySettings><DistanceUnits>Metres</DistanceUnits></DisplaySettings></Environment>
+ <FieldBook>
+  <PointRecord ID="1"><Name>STN1</Name><Code>CTL</Code><Grid><North>5000.000</North><East>2000.000</East><Elevation>100.000</Elevation></Grid></PointRecord>
+  <PointRecord ID="2"><Name>BS1</Name><Code>CTL</Code><Grid><North>5300.000</North><East>2400.000</East><Elevation>102.000</Elevation></Grid></PointRecord>
+  <TargetRecord ID="7"><TargetHeight>1.800</TargetHeight></TargetRecord>
+  <StationRecord ID="3"><StationName>STN1</StationName><TheodoliteHeight>1.500</TheodoliteHeight></StationRecord>
+  <BackBearingRecord ID="4"><Station>STN1</Station><BackSight>BS1</BackSight><Circle>10.00000000</Circle></BackBearingRecord>
+  <PointRecord ID="5"><Name>T1</Name><Code>GRD</Code><Circle><HorizontalCircle>10</HorizontalCircle><VerticalCircle>90</VerticalCircle><EDMDistance>100.000</EDMDistance></Circle><TargetHeight>1.500</TargetHeight></PointRecord>
+  <PointRecord ID="6"><Name>T2</Name><Code>TREE</Code><Circle><HorizontalCircle>100</HorizontalCircle><VerticalCircle>60</VerticalCircle><EDMDistance>50.000</EDMDistance></Circle><TargetHeight>2.000</TargetHeight></PointRecord>
+  <PointRecord ID="8"><Name>T3</Name><Code>POLE</Code><Circle><HorizontalCircle>280</HorizontalCircle><VerticalCircle>90</VerticalCircle><EDMDistance>200.000</EDMDistance></Circle><TargetID>7</TargetID></PointRecord>
+  <PointRecord ID="9"><Name>BAD1</Name><Grid><North>5O00</North><East>2000</East><Elevation>100</Elevation></Grid></PointRecord>
+  <PointRecord ID="10"><Name>BAD2</Name><Circle><HorizontalCircle>45</HorizontalCircle><VerticalCircle>90</VerticalCircle></Circle></PointRecord>
+ </FieldBook>
+</JOBFile>

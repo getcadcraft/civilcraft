@@ -64,14 +64,16 @@ import { buildObjects3D } from './site3d-objects.js';
 import { buildBodies3D } from './site3d-bodies.js';
 import { buildLines3D } from './site3d-lines.js';
 import { terrainTplInput, templateMesh } from './site3d-templates.js';
+import { designSplit } from './site3d-design.js';   // 0.15 FX.1021: the proposed surface alone and the existing ground clipped
 import { visibleRuns, edgesNoWalls } from './surface-merge.js';   // 0.12 #2167: a pad's outline is not drawn under an object on top of it   // 0.12 #2116: terrain templates as a tinted area with an edge band
 
 export const SHOW_DEFAULTS = {
-  eg: true, fg: true, triangles: false, contours: true, breaklines: true, boundary: true,
+  eg: true, fg: true, proposed: false, egclip: false, triangles: false, contours: true, breaklines: true, boundary: true,
   alignments: true, corridors: true, pads: true, pipes: true, points: false, gis: true,   // gis: 0.4 V4
   labels: true,   // 0.5 WL.22
   terrains: true,   // 0.12 CV.10: terrains shown on their own
   masses: true,   // 0.7 LC.1
+  mapeg: true, mapclip: true,   // 0.15 FX.1021: with Surface color > Map layers, the aerial image on each ground (a ground left off keeps the elevation bands)
   cbodies: false,   // 0.14 FX.1020: corridor courses, side slopes and end faces as bodies (off: heavy)
   roads: true, plants: true, hardscape: true, walls: true,   // walls: 0.7.1 71.22 retaining walls of pads and platforms
   track: true,   // 0.7.1 71.26: rails, sleepers and the ballast bed of a railway track
@@ -199,12 +201,21 @@ export function buildSite3D(input, opts = {}) {
   const surfs = [];
   if (show.eg && input.eg) surfs.push({ key: 'eg', name: t('surface.eg'), s: input.eg, color: C.surface });
   if (show.fg && input.fg) surfs.push({ key: 'fg', name: t('surface.fg'), s: input.fg, color: C.graded });
+  if ((show.proposed || show.egclip) && input.eg && input.fg) {   // 0.15 FX.1021
+    const d = designSplit(input.eg, input.fg);
+    if (!d.ok) notes.push(t('s3.design.large'));
+    else {
+      if (show.proposed && d.proposed) surfs.push({ key: 'proposed', name: t('v3d.show.proposed'), s: d.proposed, color: C.graded });
+      if (show.egclip && d.clipped) surfs.push({ key: 'egclip', name: t('v3d.show.egclip'), s: d.clipped, color: C.surface });
+      if (show.proposed && !d.proposed) notes.push(t('s3.design.none'));
+    }
+  }
   if (show.terrains !== false) for (const tn of input.terrains || []) surfs.push({ key: 'tn:' + tn.id, name: tn.name, s: tn.surface, color: C.graded, list: tn.contours });   // 0.12 CV.10
   if (show.terrains !== false) for (const x of input.extraSurfaces || []) surfs.push({ key: 'xs:' + x.id, name: x.name, s: x.surface, color: C.graded, list: x.contours });   // civilcraft#6
   for (const it of surfs) {
     const st = it.s.stats();
     const n = Math.max(2, Math.min(64, Number(opts.bandCount ?? input.bandCount) || 8));
-    const map = opts.color === 'map' && opts.drape && !opts.cutfillMeshes;   // 0.4 V3: map layers draped on the surface (white, so the picture shows true)
+    const map = opts.color === 'map' && opts.drape && !opts.cutfillMeshes && !(it.key === 'eg' && !show.mapeg) && !(it.key === 'egclip' && !show.mapclip);   // 0.4 V3: map layers draped on the surface (white, so the picture shows true)
     const bands = opts.color !== 'single' && !map ? { levels: bandLevels(st, n), colors: Array.from({ length: n }, (_, i) => rgb(bandColor(i / Math.max(1, n - 1), !!opts.dark))) } : null;
     const exact = opts.cutfillMeshes && (it.key === 'eg' || it.key === 'fg') ? opts.cutfillMeshes.meshes[it.key] : null;   // FX.1092: depth per vertex, color per pixel
     const m = exact || surfaceMesh(it.s, origin, exag, bands, map ? [1, 1, 1] : rgb(it.color));

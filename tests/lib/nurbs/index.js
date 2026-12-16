@@ -28,6 +28,7 @@ export * as blend from './blend.js';
 export * as nodesSolid from './nodes-solid.js';
 export * as loftends from './loftends.js';   // 0.14 MW.408: loft end conditions
 export * as project from './project.js';   // 0.14 MW.409: project / pull a curve onto a surface
+export * as onSurface from './onsurface.js';   // MW.755: curves drawn on a surface
 export * as unroll from './unroll.js';
 export * as unrollOut from './unroll-out.js';   // 0.14 MW.285: developable surfaces laid flat at true size
 export * as formula from './formula.js';   // MW.424: x(t), y(t), z(t)

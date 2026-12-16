@@ -116,6 +116,72 @@ export async function cuttersMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     ok(r.length === 1 && r[0].shape === 'outline' && r[0].points.length === 6 && r[0].openings.length === 1 && Math.abs(r[0].angles[0] + 90) < 1e-6, 'saved and loaded again: the same cutter, its outline, its angles and its cut');
   } else ok(false, 'the editor has no save() to reload from');
   void g3;
+
+  console.log('== The wall\'s stated quantity is reduced, and given back');
+  const CD = () => CM.cutVolumes(mw(), [wall.id]).get(wall.id);
+  ed.modelChange(SO.removeCuttersOp(cutters().map((x) => x.guid)));
+  ok(!CD(), 'no cutter: nothing taken off');
+  const net = () => { const w = mw(), d = w.defNamed(wall.id, 'Qto_WallBaseQuantities'); for (const h of d.line.Quantities) { const q = w.api.GetLine(w.mid, h.value, false); if (q.Name.value === 'NetVolume') return Number(q.VolumeValue.value ?? q.VolumeValue); } return null; };
+  const n0 = net();
+  ed.modelChange(SO.placeCutterOp({ shape: 'box', width: 600, depth: 300, height: 260, storey: L1, origin: [2000, -200, 1000], angles: [-90, 0, 0] }));
+  ok(rel(CD()?.cut, 0.0243, 0.01) && rel(n0 - net(), 0.0243, 0.02), 'recess: NetVolume down by 0.0243 m³ (' + n0 + ' → ' + net() + ')');
+  ok(rel(cutters()[0].openings[0].volume, 0.0243, 0.01), 'the cutter states what it takes out of the wall');
+  const out = ed.save(), text2 = new TextDecoder().decode(out);
+  ok(/IFCOPENINGELEMENT/.test(text2) && /IFCRELVOIDSELEMENT/.test(text2) && /CadCraft_Cutter/.test(text2), 'IFC out: an opening element, its void relation and our property set');
+  ed.modelChange(SO.removeCuttersOp([cutters()[0].guid]));
+  ok(!CD() && rel(net(), n0, 1e-6), 'deleted: the stated volume is back (' + net() + ')');
+
+  console.log('== Areas: a through cut takes area off, a recess none');
+  const side = () => { const w = mw(), d = w.defNamed(wall.id, 'Qto_WallBaseQuantities'); for (const h of d.line.Quantities) { const q = w.api.GetLine(w.mid, h.value, false); if (q.Name.value === 'NetSideArea') return Number(q.AreaValue.value ?? q.AreaValue); } return null; };
+  const a0 = side();
+  ed.modelChange(SO.placeCutterOp({ shape: 'box', width: 600, depth: 300, height: 260, storey: L1, origin: [2000, -200, 1000], angles: [-90, 0, 0] }));
+  ok(rel(side(), a0, 1e-6) && !(CD()?.area > 0), 'recess: NetSideArea unchanged (' + side() + ')');
+  ed.modelChange(SO.changeCutterOp(cutters()[0].guid, { height: 400 }));
+  ok(rel(a0 - side(), 0.18, 0.01) && rel(CD().area, 0.18, 0.01), 'through: NetSideArea down by 0.6 × 0.3 = 0.18 m² (' + a0 + ' → ' + side() + ')');
+  ed.modelChange(SO.removeCuttersOp([cutters()[0].guid]));
+  ok(rel(side(), a0, 1e-6), 'deleted: the area is back (' + side() + ')');
+
+  console.log('== The Sleeve preset sizes');
+  ok(CM.sleeveSize({ shape: 'cylinder', diameter: 100 }).diameter === 150, 'a 100 pipe + 25 round it = 150');
+  const sr = CM.sleeveSize({ shape: 'box', width: 350, depth: 250 }, 25);
+  ok(sr.width === 400 && sr.depth === 300, 'a 350 × 250 duct + 25 = 400 × 300');
+
+  console.log('== A roof plane');
+  const RP = await import(path.join(APP, 'res-roofplane.js'));
+  ed.modelChange(RP.placeRoofPlane({ level: L1, points: [[8000, -2000], [12000, -2000], [12000, 2000], [8000, 2000]], pitch: 0, base: 3000, thickness: 200 }));
+  const roof = CM.candidatesOf(mw()).filter((x) => x.kind === 'roof');
+  ok(roof.length >= 1, 'the roof is something a cutter can cut', roof.length);
+  const RV = () => CM.candidatesOf(mw()).filter((x) => x.kind === 'roof').reduce((a, x) => a + CM.volumeOf(mw(), x.id), 0);
+  const R0 = RV();
+  ed.modelChange(SO.placeCutterOp({ shape: 'box', width: 500, depth: 500, height: 4000, storey: L1, origin: [10000, 0, 2000], angles: [0, 0, 0] }));
+  ok(rel(R0 - RV(), 0.5 * 0.5 * 0.2, 0.02), 'a 500 square hole through the 200 roof: 0.05 m³ (' + (R0 - RV()) + ')');
+  ed.modelChange(SO.removeCuttersOp(cutters().map((x) => x.guid)));
+  ok(rel(RV(), R0, 1e-6), 'deleted: the roof is whole');
+
+  console.log('== A mass: Cut, Keep inside, Add');
+  const MO = await import(path.join(APP, 'mass-options.js'));
+  ed.modelChange(MO.addMassOption({ name: 'M', pts: [[20000, 0], [30000, 0], [30000, 10000], [20000, 10000]], floors: 2, floorHeight: 3000 }));
+  const mass = CM.massesOf(mw())[0], MV = () => CM.volumeOf(mw(), mass.id);
+  ok(rel(MV(), 600, 0.001), 'the mass is 10 × 10 × 6 = 600 m³ (' + MV() + ')');
+  // a 4 × 4 × 8 box centred on the corner (20000, 0): 2 × 2 × 6 = 24 m³ of it lies in the mass, 128 − 24 = 104 outside
+  const z = 0 - (await import(path.join(APP, 'model-levels.js'))).readLevels(mw())[0].elevation;
+  ed.modelChange(SO.placeCutterOp({ shape: 'box', width: 4000, depth: 4000, height: 8000, storey: L1, origin: [20000, 0, z - 1000], angles: [0, 0, 0] }));
+  const gm = cutters()[0].guid;
+  ok(rel(MV(), 576, 0.001), 'Cut: 600 − 24 = 576 m³ (' + MV() + ')');
+  ed.modelChange(SO.changeCutterOp(gm, { mode: 'keep' }));
+  ok(rel(MV(), 24, 0.001), 'Keep inside: 24 m³ (' + MV() + ')');
+  ok(rel(cutters()[0].massChanges[0]?.delta, -576, 0.001), 'and the cutter says −576 m³', cutters()[0].massChanges);
+  ed.modelChange(SO.changeCutterOp(gm, { mode: 'add' }));
+  ok(rel(MV(), 704, 0.001), 'Add: 600 + 104 = 704 m³ (' + MV() + ')');
+  {
+    const e2 = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => e2.load(b))(ed.save());
+    const ed2 = new IfcEditor(WebIFC, e2), w2 = new ModelWriter(ed2.W, ed2.api, ed2.mid), r = CM.readCutters(w2);
+    ok(r.length === 1 && r[0].mode === 'add' && rel(CM.volumeOf(w2, CM.massesOf(w2)[0].id), 704, 0.001), 'saved and opened again: Add mode and 704 m³');
+  }
+  ed.modelChange(SO.removeCuttersOp([gm]));
+  ok(rel(MV(), 600, 0.001), 'deleted: 600 m³ again (' + MV() + ')');
+  ed.undo(); ok(rel(MV(), 704, 0.001), 'undo: joined again (' + MV() + ')');
+  ed.redo(); ok(rel(MV(), 600, 0.001), 'redo: whole (' + MV() + ')');
   console.log(good + ' ok, ' + bad + ' failed');
   return bad ? 1 : 0;
 }

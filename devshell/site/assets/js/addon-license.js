@@ -10,13 +10,18 @@
 //   await lic.ready;            // verified once
 //   lic.has('export-dxf')       // a paid feature: true only when the token lists it, or lists none (the whole item was bought)
 //   lic.active()                // is the item itself licensed right now
-//   lic.state()                 // { ok, reason: 'ok'|'none'|'bad-signature'|'expired'|'other-item'|'unsupported', expires, days_left, major }
+//   lic.state()                 // { ok, reason: 'ok'|'none'|'bad-signature'|'expired'|'other-item'|'unsupported', expires, permanent, days_left, major }
+//                               // `permanent`: a permanent unlock token (exp year 9999, perm true); it never expires, `expires` is null
 //
 // Fail closed: no token, a bad signature, another item's token or a missing Ed25519 in the browser all answer false. The free part of a
 // "free + paid features" listing never calls this, so it works without paying.
 
 const PREFIX = 'cc-entitlement-v1\n';
 const DAY = 86400000;
+
+/** A permanent unlock (MK.8): `exp` 9999-12-31 and `perm` true, both signed. It is bound to the account, the item and the major version. */
+export const PERM_EXP = 253402300799;   // 9999-12-31 23:59:59 UTC: older builds, which know no `perm`, accept it as a far date
+export function isPermanent(p) { return !!p && p.perm === true && Number.isFinite(p.exp) && p.exp >= PERM_EXP; }
 
 function unb64u(s) {
   const b = atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4));
@@ -48,6 +53,7 @@ export async function verifyEntitlement(token, publicKeyB64, now = Date.now(), s
   let payload;
   try { payload = JSON.parse(new TextDecoder().decode(payloadBytes)); } catch (e) { return { ok: false, reason: 'bad-signature' }; }
   if (!payload || payload.v !== 1 || !Number.isFinite(payload.exp)) return { ok: false, reason: 'bad-signature' };
+  if (isPermanent(payload)) return { ok: true, reason: 'ok', payload };   // a permanent unlock: no end, inside the signature
   if (payload.exp * 1000 <= now) return { ok: false, reason: 'expired', payload };
   return { ok: true, reason: 'ok', payload };
 }
@@ -61,7 +67,7 @@ export function makeLicense({ item, token, publicKey, now = () => Date.now(), su
     return res;
   })();
   // The signature was checked once; the clock is read on every call, so a token that runs out while the app is open stops working.
-  const live = () => res.ok && res.payload.exp * 1000 > now();
+  const live = () => res.ok && (isPermanent(res.payload) || res.payload.exp * 1000 > now());
   return {
     ready,
     active: () => live(),
@@ -71,9 +77,10 @@ export function makeLicense({ item, token, publicKey, now = () => Date.now(), su
       return !Array.isArray(f) || f.length === 0 || f.includes(String(feature));
     },
     state() {
-      const exp = res.payload ? res.payload.exp * 1000 : null;
+      const perm = !!res.payload && isPermanent(res.payload);
+      const exp = res.payload && !perm ? res.payload.exp * 1000 : null;   // a permanent unlock has none
       const reason = res.ok && !live() ? 'expired' : res.reason;
-      return { ok: live(), reason, expires: exp, days_left: exp ? Math.max(0, Math.floor((exp - now()) / DAY)) : 0,
+      return { ok: live(), reason, expires: exp, permanent: perm, days_left: exp ? Math.max(0, Math.floor((exp - now()) / DAY)) : 0,
                major: res.payload ? res.payload.major : null, source: res.payload ? res.payload.src : null };
     },
   };

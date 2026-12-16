@@ -265,8 +265,23 @@ export async function runDwgSaveChecks({ ok, root = path.resolve(HERE, '../..'),
         v + ': reopened with every Properties field (thickness, transparency, hyperlink, material, text style + oblique + annotative, hatch island / background / origin, dimension style and its settings, the style tables, a locked viewport)',
         JSON.stringify({ ln, tx, ht: ht && { island: ht.island, bg: ht.bg, ox: ht.ox }, dm: dm && { dimstyle: dm.dimstyle, trot: dm.trot, st: dm.st } }));
     }
+    ok(back.textStyles.get('Notes')?.ann === true && back.dimStyles.get('Arch')?.ann === true && !back.current.dim.ann,   // MW.710
+      v + ': reopened with the Annotative tick of the text style and the dimension style', JSON.stringify([back.textStyles.get('Notes'), back.dimStyles.get('Arch')?.ann]));
     ok(back.vports?.layout === '3r' && back.vports.active === 2 && back.vports.list[2].cx === 600 && back.vports.list[1].h === 50 && Math.abs(back.vports.fy - 0.25) < 1e-12, v + ': reopened with its split screen (3 panes, the third active)', JSON.stringify(back.vports));
     ok(back.views.length === 1 && back.views[0].name === 'Kitchen' && back.views[0].cx === 250 && back.views[0].w === 500 && !back.views[0].layout, v + ': reopened with its named view', JSON.stringify(back.views));
+  }
+
+  // ---- MW.710: the same two ticks through DXF (the R12 form has no place for them and says so)
+  {
+    const { readDxf, writeDxf } = await load('dxf.js');
+    const { writeDxf2000 } = await load('dxf2000.js');
+    for (const version of ['2000', '2018']) {
+      const d = new Doc(); d.load(readDxf(writeDxf2000(fx, { version }).text));
+      ok(d.textStyles.get('Notes')?.ann === true && d.dimStyles.get('Arch')?.ann === true,
+        'DXF ' + version + ': reopened with the Annotative tick of the text style and the dimension style', JSON.stringify([d.textStyles.get('Notes'), d.dimStyles.get('Arch')?.ann]));
+    }
+    const r12 = writeDxf(fx);
+    ok(!/ACADANNOTATIVE[\s\S]*AcDbTextStyle/i.test(r12.text) && r12.report.notes.some((n) => /Annotative mark for styles: the tick of 2 /.test(n)), 'DXF R12: the save report says the styles\' Annotative tick is left out', r12.report.notes.join(' | '));
   }
 
   // ---- the report and the time it took
@@ -347,8 +362,8 @@ export function fixture(Doc, attdef) {
   });
   d.meta.lunits = 4; d.meta.luprec = 3;
   d.views = [{ name: 'Kitchen', cx: 250, cy: 350, w: 500, h: 300 }];
-  d.textStyles = new Map([['Notes', { font: 'romans.shx', h: 0, wf: 0.9, obl: 0 }]]);
-  d.dimStyles = new Map([['Arch', { txt: 3.5, asz: 2.5, exe: 1.25, exo: 0.625, gap: 0.625, dli: 3.75, dec: 3, adec: 0, scale: 1, tad: 1, zin: 8, lunit: 4 }]]);
+  d.textStyles = new Map([['Notes', { font: 'romans.shx', h: 0, wf: 0.9, obl: 0, ann: true }]]);
+  d.dimStyles = new Map([['Arch', { ann: true, txt: 3.5, asz: 2.5, exe: 1.25, exo: 0.625, gap: 0.625, dli: 3.75, dec: 3, adec: 0, scale: 1, tad: 1, zin: 8, lunit: 4 }]]);
   d.vports = { layout: '3r', fx: 0.6, fy: 0.25, active: 2, list: [{ cx: 250, cy: 350, h: 300 }, { cx: 100, cy: 100, h: 50 }, { cx: 600, cy: 25, h: 120, tw: Math.PI / 6 }] };
   d.ucs = { x: 10, y: 20, ang: Math.PI / 6 }; d.ucsNamed = [{ name: 'Tilted', x: 5, y: 5, ang: Math.PI / 4 }];   // DR.8: the active pane turned 30°, a UCS   // split screen (part 2 Q.1)
   d.layouts.push({ name: 'A3 sheet', paper: { w: 420, h: 297, unit: 'mm', x0: 0, y0: 0, key: 'iso-a3' }, entities: new Map([

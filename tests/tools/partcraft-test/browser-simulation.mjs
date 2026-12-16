@@ -10,11 +10,11 @@
  *   node tools/partcraft-test/browser-simulation.mjs [--state /tmp/claude-0/pc-browser-state.json] [--out dir]
  */
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
-const DEV = path.join(REPO, 'public_html/assets/apps/partcraft/dev/');
+const DEV = pathToFileURL(path.join(REPO, 'public_html/assets/apps/partcraft/dev/')).href;   // a URL: Windows Node refuses a bare path
 
 /** The cantilever as a part (front-plane rectangle 100 × 10, extruded 10). */
 export async function cantileverPart(L = 100, H = 10, W = 10) {
@@ -111,7 +111,7 @@ export async function run(h) {
   // the same study in Node on the same exact-kernel mesh
   const FE = await import(DEV + 'fea.js'), SIM = await import(DEV + 'sim.js'), B = await import(DEV + 'brep.js'), P = await import(DEV + 'part.js');
   await import(DEV + 'ws-simulation.js');   // registers the study reader
-  const { default: init } = await import(path.join(REPO, 'public_html/assets/vendor/replicad-opencascadejs/current/replicad_single.js'));
+  const { default: init } = await import(pathToFileURL(path.join(REPO, 'public_html/assets/vendor/replicad-opencascadejs/current/replicad_single.js')).href);
   const oc = await init({ print: () => {}, printErr: () => {} });
   const saved = P.readPart(await pc(() => window.partcraft.host.P.toJSON(window.partcraft.part)));
   const rg = B.regenerateBrep(saved, oc);

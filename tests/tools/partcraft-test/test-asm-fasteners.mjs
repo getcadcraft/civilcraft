@@ -253,6 +253,93 @@ export async function runHoleSetTests({ ok, section, M }) {
   ok(m2 && m2.holes.length === 3 && m2.holes.every((h) => Math.abs(h.r - 4.5) < 1e-3), 'three holes of one size are found, the smaller one is not' + (m2 ? ' (' + m2.by + ' ' + m2.holes.length + ')' : ''));
 }
 
+/** 0.15 MW.747: Find hole stacks (asm-stacks.js). Two plates with four matching holes; fasten one; move one plate; a mesh part. */
+export async function runHoleStackTests({ ok, section, M }) {
+  const I18N = await import(DEV + 'i18n.js');
+  I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
+  const A = await import(DEV + 'assembly.js'), P = await import(DEV + 'part.js'), S = await import(DEV + 'sketch.js'), K = await import(DEV + 'kernel.js');
+  const F = await import(DEV + 'fastener-stack.js'), ST = await import(DEV + 'asm-stacks.js'), MI = await import(DEV + 'meshimport.js'), V = await import(DEV + 'vec.js');
+  const AF = await import(DEV + 'asm-fasteners.js');
+
+  section('MW.747: Find hole stacks (asm-stacks.js)');
+  const TOP = { kind: 'base', name: 'top' };
+  const slab = (name, depth, holes, extra) => {
+    const p = P.newPart(name), sk = S.newSketch(); S.addRect(sk, [-40, -30], [40, 30]);
+    for (const [x, z, r] of holes) S.addCircle(sk, [x, z], r);
+    extra?.(sk);
+    const s = P.addFeature(p, 'sketch', { plane: TOP, sketch: sk });
+    P.addFeature(p, 'extrude', { sketch: s.id, op: 'add', end: 'blind', depth });
+    return p;
+  };
+  const four = (r) => [[-25, -15, r], [25, -15, r], [-25, 15, r], [25, 15, r]];
+  const buildsOf = (asm) => new Map(Object.entries(asm.parts).map(([pid, p]) => [pid, K.regenerate(P.readPart(p.part), M, { checkpoints: false })]));
+  const asm = A.newAssembly('Stacks');
+  const low = A.insertPart(asm, slab('Plate A', 6, four(4.5)));
+  const high = A.insertPart(asm, slab('Plate B', 4, four(4.5)));
+  high.place = V.translation([0, 6, 0]);
+  const find = () => { const B = buildsOf(asm), W = A.placeAll(asm, B).world; return { B, W, ...ST.findStacks(asm, B, W) }; };
+
+  let r = find();
+  ok(r.stacks.length === 4 && r.stacks.every((s) => s.state === 'open' && s.off === 0 && s.parts.length === 2 && Math.abs(s.grip - 10) < 1e-3 && Math.abs(s.parts[0].d - 9) < 1e-6) && !r.unchecked.length,
+    'two plates with four matching holes: four stacks, grip 10, none fastened: ' + JSON.stringify(r.stacks.map((s) => [s.state, s.off, s.grip, s.parts.map((p) => p.name)])));
+  const plan = F.planStack(asm, r.B, r.W, r.stacks[0].hole, F.DEFAULTS);
+  ok(plan.ok && Math.abs(plan.grip - 10) < 1e-3, 'Fasten takes the stack it is opened on: ' + JSON.stringify(plan.blocks));
+  F.placeStack(asm, r.B, r.W, plan);
+  r = find();
+  ok(r.stacks.length === 4 && r.stacks.filter((s) => s.state === 'fastened').length === 1 && r.stacks.filter((s) => s.state === 'open').length === 3,
+    'fasten one: it reads as fastened, the other three do not: ' + r.stacks.map((s) => s.state + '/' + s.parts.length));
+  ok(r.stacks.find((s) => s.state === 'fastened').fasteners.length === 4, 'the screw, both washers and the nut behind its washer are named');
+  ok(r.stacks.every((s) => s.parts.length === 2), 'the washers and the nut are not parts of a stack');
+
+  // a plate moved 0.3 mm
+  const lone = A.newAssembly('Off');
+  A.insertPart(lone, slab('Plate A', 6, four(4.5))); A.insertPart(lone, slab('Plate B', 4, four(4.5))).place = V.translation([0.3, 6, 0]);
+  const BL = buildsOf(lone), WL = A.placeAll(lone, BL).world, off = ST.findStacks(lone, BL, WL);
+  ok(off.stacks.length === 4 && off.stacks.every((s) => Math.abs(s.off - 0.3) < 1e-4), 'a plate 0.3 mm over: four stacks off by 0.3 mm: ' + off.stacks.map((s) => s.off));
+  lone.instances[1].place = V.translation([1.4, 6, 0]);
+  const far = ST.findStacks(lone, BL, A.placeAll(lone, BL).world);
+  ok(!far.stacks.length, 'more than 1 mm off is not the same hole');
+  lone.instances[1].place = V.translation([0, 9, 0]);
+  ok(!ST.findStacks(lone, BL, A.placeAll(lone, BL).world).stacks.length, 'a 3 mm gap ends the run');
+
+  // counterbore-free three parts and two separate runs on one line
+  const three = A.newAssembly('Three');
+  A.insertPart(three, slab('Base', 5, [[0, 0, 4.5]])); A.insertPart(three, slab('Mid', 3, [[0, 0, 4.5]])).place = V.translation([0, 5, 0]);
+  A.insertPart(three, slab('Cap', 2, [[0, 0, 4.5]])).place = V.translation([0, 8, 0]);
+  A.insertPart(three, slab('Far', 2, [[0, 0, 4.5]])).place = V.translation([0, 40, 0]);
+  const B3 = buildsOf(three), t3 = ST.findStacks(three, B3, A.placeAll(three, B3).world);
+  ok(t3.stacks.length === 1 && t3.stacks[0].parts.length === 3 && Math.abs(t3.stacks[0].grip - 10) < 1e-3 && t3.stacks[0].parts.map((p) => p.name.replace(/<.*/, '')).join() === 'Cap,Mid,Base', 'three plates make one stack, head side first; a part far along the line does not join: ' + JSON.stringify(t3.stacks.map((s) => s.parts.map((p) => p.name))));
+
+  // a counterbore seats the head on its floor: that end is the head's, and the grip is shorter by its depth
+  const bored = slab('Bored', 6, [[0, 0, 4.5]]);
+  const ring = S.newSketch(); S.addCircle(ring, [0, 0], 8);
+  const sk2 = P.addFeature(bored, 'sketch', { plane: TOP, sketch: ring });
+  P.addFeature(bored, 'extrude', { sketch: sk2.id, op: 'cut', end: 'blind', depth: 3, reverse: true });
+  const cb = A.newAssembly('Bored');
+  A.insertPart(cb, bored); A.insertPart(cb, slab('Top', 4, [[0, 0, 4.5]])).place = V.translation([0, 6, 0]);
+  const BC = buildsOf(cb), WC = A.placeAll(cb, BC).world, c = ST.findStacks(cb, BC, WC).stacks;
+  const planned = c.length === 1 ? F.planStack(cb, BC, WC, c[0].hole, F.DEFAULTS) : null;
+  ok(c.length === 1 && Math.abs(c[0].grip - 7) < 1e-3 && c[0].parts[0].name.startsWith('Bored') && c[0].parts[0].cbore === 16 && c[0].hole.n[1] < -0.999 && planned.ok && Math.abs(planned.grip - 7) < 1e-3,
+    'a counterbored stack: head on the counterbored side, grip 7, and Fasten agrees: ' + JSON.stringify(c.map((s) => [s.grip, s.parts, s.hole.n])) + ' ' + JSON.stringify(planned?.blocks));
+
+  // a marked part is a fastener, not a holed part
+  const pid = three.instances[2].part;
+  AF.setFastener(three, pid, 'washer', 'hand');
+  const t4 = ST.findStacks(three, B3, A.placeAll(three, B3).world);
+  ok(t4.stacks.length === 1 && t4.stacks[0].parts.length === 2 && t4.stacks[0].state === 'hardware', 'a part marked as a washer counts as hardware on the stack, not as a clamped part');
+
+  // a mesh-only part (a triangle mesh with no round surfaces) is said to be not checked
+  const boxes = A.newAssembly('Mesh');
+  A.insertPart(boxes, slab('Plate A', 6, four(4.5)));
+  const src = K.regenerate(slab('tmp', 4, four(4.5)), M, { checkpoints: false });
+  const imp = P.newPart('Scan');
+  const fixed = MI.repairMesh({ positions: Float64Array.from(src.mesh.positions), indices: Uint32Array.from(src.mesh.indices) });
+  P.addFeature(imp, 'import', { file: 'scan.stl', mesh: MI.encodeMesh(fixed), units: 'mm', up: 'z', op: 'add', report: fixed.report });
+  A.insertPart(boxes, imp).place = V.translation([0, 6, 0]);
+  const BM = buildsOf(boxes), tm = ST.findStacks(boxes, BM, A.placeAll(boxes, BM).world);
+  ok(!tm.stacks.length && tm.unchecked.length === 1 && tm.unchecked[0].name.startsWith('Scan') && tm.unchecked[0].why === 'mesh', 'a mesh-only part is listed as not checked: ' + JSON.stringify(tm));
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));
   const M = await Module(); M.setup();
@@ -261,6 +348,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const ok = (c, m) => { if (c) { pass++; if (verbose) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
   await runAsmFastenerTests({ ok, section: (s) => console.log('\n== ' + s), M });
   await runHoleSetTests({ ok, section: (s) => console.log('\n== ' + s), M });
+  await runHoleStackTests({ ok, section: (s) => console.log('\n== ' + s), M });
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }

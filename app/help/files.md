@@ -16,9 +16,10 @@ Click {{ui:Open}} (or press {{key:Mod+O}}) and choose a file, or drag the file f
 |---|---|---|
 | Point file | `.csv`, `.txt`, `.pnt`, `.xyz` (any text file) | The **Import points** dialog opens. The points replace the project's points; alignments, pads and pipes stay. |
 | LandXML | `.xml`, `.landxml` | A **new project** is made from the file (you are asked first if the current one has unsaved changes). |
+| JobXML survey file (in the lab, 0.15) | `.jxl`, or `.xml` holding a JobXML job | The **Import points** dialog opens with the stored points and those worked out from total station shots. The points replace the project's points, and one **Undo** brings the earlier ones back. See [Open a JobXML survey file](topic:import-points#open-a-jobxml-survey-file). |
 | CivilCraft project | `.civilcraft` (an older `.civilcraft.json`, or any `.json` project, opens too) | The project opens as it was saved (you are asked first if the current one has unsaved changes). |
 
-CivilCraft decides by the file's ending, then by its first characters: text starting with `{` is read as a project, text starting with `<` as LandXML, anything else as a point file. A file the open box grays out can still be dropped on the plan.
+CivilCraft decides by the file's ending, then by its first characters: text starting with `{` is read as a project, a `.jxl` file or XML holding a JobXML job as a survey file, other text starting with `<` as LandXML, anything else as a point file. A file the open box grays out can still be dropped on the plan.
 
 :::note
 Importing a point file into a project that already has points replaces them without asking, and it clears the undo history (opening any file is a fresh start for undo). If the surface came from LandXML, importing points switches it back to a surface built from the points. Save first if you might want the old points back.

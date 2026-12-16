@@ -437,7 +437,7 @@ section('import: the coordinate system decision, reprojection');
   const want = pyproj('EPSG:4326', 'EPSG:2277', src);
   ok(pl.every((f, i) => Math.abs(f.g.c[0] - want[i][0]) < 0.003 && Math.abs(f.g.c[1] - want[i][1]) < 0.003), 'GeoJSON points placed in EPSG:2277 as PROJ places them (3 mm): ' + pl.slice(0, 2).map((f) => f.g.c.slice(0, 2).map((v) => v.toFixed(3)).join(' ')).join(' · '));
   near(pl[0].g.c[2], 150.5 / (1200 / 3937), 1e-9, 'GeoJSON z 150.5 m → US survey feet');
-  ok(g.notes.some((n) => /elevations converted from metres/.test(n)) && g.notes.some((n) => /converted from WGS 84/.test(n)), 'notes say what was converted');
+  ok(g.notes.some((n) => /elevations converted from meters/.test(n)) && g.notes.some((n) => /converted from WGS 84/.test(n)), 'notes say what was converted');
   // ground project: GeoJSON placed in ground coordinates (toGrid of the result = PROJ's grid)
   const gq = new PJ.Project(); gq.change('crs', (s) => { s.crs = { ...crs2277, local: CRS.groundLocal(0.9998, [3100000, 10060000]) }; });
   const gg = GR.importInto(gq, gj.sources, {});

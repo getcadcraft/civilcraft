@@ -64,6 +64,58 @@ export async function massFacesMode({ APP, WebIFC, IfcModel, quiet }) {
   ok(!b.solid && near(b.height, 9000) && near(b.footprint_m2, 200) && near(b.volume_m3, 1800) && b.floors === 3 && b.spaces === 3, 'three undos: 9000 high, 200 m2, 1800 m3, 3 floors', [b.height, b.footprint_m2, b.volume_m3, b.floors]);
   ok(/IFCEXTRUDEDAREASOLID/i.test(new TextDecoder().decode(ed.save())), 'back to a swept solid');
 
+  console.log('== 5. walls, floors and roof on the faces, following the mass (MW.694)');
+  const ML = await import(path.join(APP, 'mass-link.js'));
+  const WM = await import(path.join(APP, 'model-walls.js'));
+  const FM = await import(path.join(APP, 'model-floors.js'));
+  const made = ML.makeOnFaces(guid, { sides: [0, 1, 2, 3], floors: true, roof: true });
+  ed.modelChange(made);
+  ok(made.info.walls === 4 && made.info.floors === 3 && made.info.roofs === 1 && made.info.levels === 1, '4 walls, 3 floors, 1 roof slab; the missing third level added', made.info);
+  const plan = () => ML.planFollow(W(), guid);
+  const walls = () => WM.readWalls(W()), slabs = (use) => FM.readDrawnFloors(W()).filter((f) => f.use === use);
+  const linkBy = (face, i) => ML.readLinks(W()).find((l) => l.face === face && (i === undefined || l.index === i));
+  const maxX = (pts) => Math.max(...pts.map((p) => p[0]));
+  const east = () => { const x = linkBy('side', 1).el; return (x.a[0] + x.b[0]) / 2 + x.t / 2; };
+  const world = (f) => f.points.map((p) => { const M = W().storeyWorld(f.storey); return [M[0] * p[0] + M[4] * p[1] + M[12], M[1] * p[0] + M[5] * p[1] + M[13]]; });
+  ok(plan().length === 8 && plan().every((r) => r.status === 'same'), 'all eight match the mass', plan().map((r) => r.status));
+  ok(walls().length === 4 && walls().every((x) => near(x.height, 9000, 1)) && near(east(), 25000, 1), 'walls 9 m high, outer face on the mass face', [walls().map((x) => x.height), east()]);
+  let again = false; try { ed.modelChange(ML.makeOnFaces(guid, { sides: [1], roof: true })); } catch (e) { again = e.key === 'model.err.masslink.had'; }
+  ok(again, 'the same faces again are refused (they have their element)');
+  ed.modelChange(MO.reshapeOption(guid, F.moveFace(MO.solidOf(bar()), 1, 2000)));
+  ok(near(east(), 25000, 1) && plan().filter((r) => r.status === 'update').length === 7, 'pushed out, tick off: nothing moves yet; 7 to move (the opposite wall is as it was)', plan().map((r) => r.face + r.index + ':' + r.status));
+  const up = ML.followMass(guid);
+  ed.modelChange(up);
+  ok(near(east(), 27000, 1) && slabs('floor').every((f) => near(maxX(world(f)), 27000, 1)) && near(maxX(world(slabs('roof')[0])), 27000, 1), 'Update from mass: the wall, the floors and the roof reach x 27000', [east(), up.info]);
+  ok(plan().every((r) => r.status === 'same'), 'nothing left to move');
+  ed.modelChange(MO.reshapeOption(guid, F.moveFace(MO.solidOf(bar()), 'top', 3000)));
+  ed.modelChange(ML.followMass(guid));
+  ok(walls().every((x) => near(x.height, 12000, 1)) && near(slabs('roof')[0].offset - slabs('roof')[0].thickness + W().storeyWorld(slabs('roof')[0].storey)[14], 12000, 1), 'top up 3 m: walls 12 m, the roof slab sits on the new top');
+  console.log('== 6. an edit by hand is asked about; the link survives save and reopen; automatic update; a face gone');
+  const hand = linkBy('floor');
+  ed.modelChange(FM.changeDrawnFloor(hand.guid, { points: hand.el.points.map((p) => [p[0] * 0.9, p[1]]) }));
+  ok(plan().every((r) => r.status === 'same'), 'an edit by hand alone is not an update');
+  ed.modelChange(MO.reshapeOption(guid, F.moveFace(MO.solidOf(bar()), 1, 1000)));
+  ok(plan().find((r) => r.guid === hand.guid).status === 'edited', 'the mass moved: that floor is marked changed by hand');
+  const file = ed.save();
+  ed = await boot(file);
+  ok(ML.readLinks(W()).length === 8 && plan().find((r) => r.guid === hand.guid).status === 'edited', 'reopened: eight links, the same statuses', plan().map((r) => r.status));
+  const handX = maxX(world(FM.readDrawnFloors(W()).find((f) => f.guid === hand.guid)));
+  ed.modelChange(ML.followMass(guid, { overwrite: false }));
+  ok(near(east(), 28000, 1) && near(maxX(world(FM.readDrawnFloors(W()).find((f) => f.guid === hand.guid))), handX, 0.1), 'update keeping my change: the rest moved, that floor did not');
+  ed.modelChange(ML.followMass(guid, { overwrite: true }));
+  ok(plan().every((r) => r.status === 'same'), 'overwrite: all match again', plan().map((r) => r.status));
+  ed.modelChange(ML.setFollow(guid, true));
+  ed.modelChange(MO.reshapeOption(guid, F.moveFace(MO.solidOf(bar()), 1, 1000)));
+  ok(near(east(), 29000, 1) && plan().every((r) => r.status === 'same'), 'automatic: the push moves them in the same step', [east(), plan().map((r) => r.status)]);
+  ed.undo();
+  ok(near(east(), 28000, 1) && near(bar().footprint_m2, 230), 'one undo puts the mass and the elements back', [east(), bar().footprint_m2]);
+  ed.modelChange(MO.reshapeOption(guid, F.moveFace(MO.solidOf(bar()), 'top', -3000)));
+  ok(plan().filter((r) => r.status === 'gone').length === 0, 'top down 3 m: the three floors still cut the mass');
+  ed.modelChange(MO.reshapeOption(guid, F.moveFace(MO.solidOf(bar()), 'top', -3000)));
+  ok(plan().filter((r) => r.status === 'gone').length === 1 && FM.readDrawnFloors(W()).length === 4, 'down to 6 m: the third floor is listed as gone, and not deleted', plan().map((r) => r.face + ':' + r.status));
+  ed.modelChange(MO.removeMassOption(guid));
+  ok(ML.orphanLinks(W()).length === 8 && walls().length === 4, 'mass removed: the eight are listed as orphans and stay');
+
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

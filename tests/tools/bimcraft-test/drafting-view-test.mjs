@@ -210,6 +210,165 @@ export async function draftingViewMode({ APP, WebIFC, IfcModel, quiet }) {
   ok(refusal(A.ed, PC.placePiece({ piece: 'piece-99', view: pv, level: L, at: [0, 0] })) === 'model.err.dr.pgone', 'a piece that is not there cannot be placed');
   ok(JSON.stringify(DV.packViews(A.w(), [view])).includes('"piece"') === false, 'views packed for another file carry no placed piece');
 
+  // MW.562 lane 3: the stretch line and the length of a place
+  console.log('== MW.562 stretch');
+  {
+    const X = (p) => PC.readPieces(A.w()).find((x) => x.id === p);
+    const post = [rect(0, 0, 45, 90), { kind: 'lines', pts: [[0, 0], [45, 90]] }, { kind: 'lines', pts: [[0, 90], [45, 0]] }, { kind: 'hatch', pts: [[0, 0], [45, 0], [45, 90], [0, 90]], pattern: 'diagonal', scale: 1 }];
+    ok(refusal(A.ed, PC.savePiece({ name: 'Post', base: [0, 0], items: post, stretch: { line: [[-10, 200], [60, 200]] } })) === 'model.err.dr.pstretch', 'a stretch line that does not cross the piece is refused');
+    const id = A.ed.modelChange(PC.savePiece({ name: 'Post', base: [0, 0], items: post, stretch: { line: [[-10, 45], [60, 45]] } })).piece;
+    const s0 = PC.stretchOf(X(id));
+    ok(near(s0.length, 90) && near(s0.n[1], 1) && s0.min <= 1.001, 'saved length 90, the direction away from the base', JSON.stringify(s0));
+    const nU = A.ed.changes.length;
+    const made = [90, 140, 190].map((plen, i) => A.ed.modelChange(PC.placePiece({ piece: id, view: pv, level: L, at: [5000 + i * 100, 0], angle: 0, mirror: false, plen })).guid);
+    ok(A.ed.changes.length === nU + 3, 'each place is one undo step');
+    const rd = (g) => DR.readDrafting(A.w()).find((d) => d.guid === g);
+    const top = (g) => PC.expandPiece(X(id), rd(g));
+    ok([90, 140, 190].every((len, i) => { const it = top(made[i]); return near(it[0].pts[2][1], len) && near(it[1].pts[1][1], len) && near(it[1].pts[1][0], 5000 + i * 100 + 45) && near(it[2].pts[0][1], len); }), 'at 90, 140, 190 the crosses reach the corners');
+    ok(top(made[2])[3].pts.length === 4 && near(top(made[2])[3].pts[2][1], 190) && near(top(made[2])[3].pts[1][1], 0), 'a hatch across the line keeps its closed boundary');
+    A.ed.modelChange(PC.setPieceLength([made[1]], 60));
+    ok(near(rd(made[1]).plen, 60) && near(top(made[1])[0].pts[2][1], 60) && near(top(made[1])[0].pts[0][1], 0) && near(top(made[2])[0].pts[2][1], 190), 'shorter: that place only');
+    ok(refusal(A.ed, PC.setPieceLength([made[1]], 0.1)) === 'model.err.dr.plen' && refusal(A.ed, PC.placePiece({ piece: id, view: pv, level: L, at: [0, 0], plen: -5 })) === 'model.err.dr.plen', 'too short is refused');
+    A.ed.modelChange(DR.changeDrafting([made[2]], { angle: 90 }));
+    A.ed.modelChange(DR.moveDrafting([made[2]], 10, 0));
+    ok(near(rd(made[2]).plen, 190) && near(top(made[2])[0].pts[2][0], 5210 - 190), 'turned and moved, it keeps its length', JSON.stringify(top(made[2])[0].pts[2]));
+    ok(near(PC.lengthTo(X(id), { x: 100, y: 100, angle: 90, mirror: false }, [-40, 100]), 140), 'a second click gives the length, also turned');
+    A.ed.modelChange(PC.savePiece({ name: 'post', base: [0, 0], items: [...post, { kind: 'lines', pts: [[0, 45], [45, 45]] }] }));
+    ok(!!X(id).stretch && near(rd(made[2]).plen, 190) && near(top(made[2])[0].pts[2][0], 5210 - 190), 'saved again without a line: the stretch line and the lengths stay');
+    const re3 = await open(new TextEncoder().encode(dec(A.ed.save())));
+    const back = PC.readPieces(re3.w()).find((x) => x.id === id), lens = DR.readDrafting(re3.w()).filter((d) => d.piece === id).map((d) => d.plen).sort((a, b) => a - b);
+    ok(!!back?.stretch && lens.join() === '60,90,190', 'saved and opened again: the line and each length', lens.join());
+    A.ed.modelChange(PC.explodePiece([made[2]]));
+    ok(DR.readDrafting(A.w()).some((d) => d.kind === 'hatch' && near(Math.min(...d.pts.map((q) => q[0])), 5210 - 190)), 'Explode keeps the stretched length');
+  }
+
+  // MW.657: insulation along a path, a repeating detail, a drawing exploded
+  console.log('== MW.657 insulation, repeating detail, explode');
+  {
+  const DP = await load('drafting-path.js'), EX = await load('drafting-explode.js'), UL = await load('model-underlay.js'), MT = await load('model-trace.js'), DXF = await load('dxf-model.js');
+  { // loops on a quarter circle: every point stays in the band round the arc, and the loops reach both faces all the way along
+    const path = DR.arcPoints([0, 0], 500, 0, 90), line = DP.insulationLoops(path, false, { width: 100, ratio: 0.4 });
+    const rr = line.map((p) => Math.hypot(p[0], p[1]));
+    ok(rr.every((r) => r > 449.5 && r < 550.5), 'loops on an arc stay within half the width of it', Math.min(...rr).toFixed(2) + ' ' + Math.max(...rr).toFixed(2));
+    let both = true;
+    for (let d = 0; d < 90; d += 15) { const here = line.filter((p) => { const g = Math.atan2(p[1], p[0]) * 180 / Math.PI; return g >= d && g < d + 15; }).map((p) => Math.hypot(p[0], p[1])); if (!(Math.min(...here) < 453 && Math.max(...here) > 547)) both = false; }
+    ok(both, 'they touch both faces in every part of the arc');
+    const el = DP.insulationLoops([[0, 0], [1000, 0], [1000, 800]], false, { width: 100 });
+    ok(el.every((p) => Math.min(Math.abs(p[1]) + Math.max(0, p[0] - 1000), Math.abs(p[0] - 1000) + Math.max(0, -p[1])) <= 50.5 || Math.hypot(p[0] - 950, p[1] - 50) <= 100.5), 'round an L the loops follow the bend');
+    ok(DP.insulationLoops([[0, 0], [1000, 0]], false, { width: 50 }).every((p) => Math.abs(p[1]) <= 25.001), 'at width 50 they are 50 wide');
+    ok(DP.insulationLoops([[0, 0], [1e7, 0]], false, { width: 1 }).length < DP.MAX_LOOPS * 14, 'a very long path is capped');
+    ok(DP.repeatPlaces([[0, 0], [2000, 0]], false, { spacing: 225 }).length === 9, '2 m at 225 mm: 9 copies');
+    const fit = DP.repeatPlaces([[0, 0], [2000, 0]], false, { spacing: 225, fit: true });
+    ok(fit.length === 10 && near(fit[9].x, 2000), 'fit: the last stands on the end');
+    ok(DP.repeatPlaces([[0, 0], [1000, 0], [1000, 1000], [0, 1000]], true, { spacing: 1000 }).length === 4, 'a closed path does not double its start');
+  }
+  const M7 = await fresh('M7'), BL = M7.levels[0].guid, bv = 'plan:' + BL;
+  const read = () => DR.readDrafting(M7.w());
+  const n1 = M7.ed.changes.length;
+  const ins = M7.ed.modelChange(DR.addDrafting({ level: BL, view: bv, kind: 'insul', path: [[0, 0], [1000, 0], [1000, 800]], width: 100, ratio: 0.4 }));
+  let d = read().find((x) => x.guid === ins.guid);
+  ok(M7.ed.changes.length === n1 + 1 && d.kind === 'insul' && d.width === 100 && d.path.length === 3 && d.pts.length > 100, 'an insulation line: one undo step, its path and width kept');
+  M7.ed.modelChange(DR.changeDrafting([ins.guid], { width: 50 }));
+  d = read().find((x) => x.guid === ins.guid);
+  ok(d.width === 50 && d.pts.every((p) => p[1] >= -25.01) && d.pts.filter((p) => p[0] < 900).every((p) => Math.abs(p[1]) <= 25.01), 'width 100 to 50: drawn again');
+  M7.ed.modelChange(PC.savePiece({ name: 'Brick', base: [0, 0], items: [rect(0, 0, 215, 65)] }));
+  const rp = M7.ed.modelChange(DR.addDrafting({ level: BL, view: bv, kind: 'repeat', path: [[0, 2000], [2000, 2000]], piece: 'piece-1', spacing: 225 }));
+  const copies = () => { const r = read().find((x) => x.guid === rp.guid); return PC.expandPiece(PC.readPieces(M7.w())[0], r).length; };
+  ok(copies() === 9, 'repeating detail: 9 bricks', String(copies()));
+  M7.ed.modelChange(DR.changeDrafting([rp.guid], { length: 2500 }));
+  ok(copies() === 12, 'a longer path: more copies', String(copies()));
+  M7.ed.modelChange(DR.changeDrafting([rp.guid], { end: [0, 3000] }));
+  { const r = read().find((x) => x.guid === rp.guid); ok(r.path[1][0] === 0 && r.path[1][1] === 3000 && copies() === 5, 'the end moved: the copies follow the path', String(copies())); }
+  M7.ed.modelChange(DR.moveDrafting([rp.guid, ins.guid], 10, 0));
+  ok(read().find((x) => x.guid === rp.guid).path[0][0] === 10 && read().find((x) => x.guid === ins.guid).path[0][0] === 10, 'move carries the paths');
+  const re3 = await open(new TextEncoder().encode(dec(M7.ed.save())));
+  ok(DR.readDrafting(re3.w()).map((x) => x.kind).join() === 'insul,repeat', 'saved and opened again: both are what they were');
+  // a drawing, placed under the plan and exploded
+  const g = (...p) => p.join('\n') + '\n';
+  const dxfText = g(0, 'SECTION', 2, 'HEADER', 9, '$INSUNITS', 70, 4, 0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS',
+    0, 'BLOCK', 8, '0', 2, 'POST', 70, 0, 10, 0, 20, 0, 0, 'CIRCLE', 8, '0', 10, 0, 20, 0, 40, 50, 0, 'ENDBLK', 8, '0', 0, 'ENDSEC',
+    0, 'SECTION', 2, 'ENTITIES',
+    0, 'LINE', 8, 'WALLS', 10, 0, 20, 0, 11, 3000, 21, 0,
+    0, 'LWPOLYLINE', 8, 'WALLS', 90, 3, 70, 1, 10, 0, 20, 500, 10, 1000, 20, 500, 10, 1000, 20, 1500,
+    0, 'ARC', 8, 'DOORS', 10, 2000, 20, 1000, 40, 900, 50, 0, 51, 90,
+    0, 'INSERT', 8, 'POSTS', 2, 'POST', 10, 4000, 20, 0,
+    0, 'TEXT', 8, 'NOTES', 10, 100, 20, 2000, 40, 200, 1, 'KITCHEN',
+    0, 'HATCH', 8, 'FILL', 10, 0, 20, 0, 30, 0, 2, 'SOLID', 70, 1, 71, 0, 91, 1, 92, 7, 72, 0, 73, 1, 93, 4, 10, 5000, 20, 0, 10, 5500, 20, 0, 10, 5500, 20, 500, 10, 5000, 20, 500, 97, 0, 75, 0, 76, 1, 98, 0,
+    0, 'ENDSEC', 0, 'EOF');
+  const under = UL.underlayParts(DXF.readDxfModel(dxfText), { unitMm: 1 });
+  ok(under.detail.texts.length === 1 && under.detail.hatches.length === 1 && under.detail.circular.length === 2 && under.detail.lineLayers[0] === 'WALLS', 'the drawing read: words, a hatch, two true curves, layers', JSON.stringify([under.detail.texts.length, under.detail.hatches.length, under.detail.circular.length]));
+  const same = (q) => q, flatSame = (f) => f;
+  M7.ed.modelChange(MT.traceDrawing({ storey: BL, walls: [], underlay: { name: 'plan.dxf', units: 'mm', lines: under.lines, curves: under.curves, points: under.points, detail: EX.packDetail(under, same, flatSame) } }));
+  const u = MT.readUnderlays(M7.w())[0];
+  ok(/"v":1/.test(u.detail), 'what Explode needs is kept on the drawing');
+  const before3 = read().length, n2 = M7.ed.changes.length;
+  const res = M7.ed.modelChange(EX.explodeUnderlay({ guid: u.guid, view: bv, level: BL }));
+  const made2 = read().slice(before3);
+  const by = (k) => made2.filter((x) => x.kind === k);
+  ok(M7.ed.changes.length === n2 + 1 && res.items === made2.length && res.texts === 1, 'explode is one undo step', JSON.stringify([res.items, res.texts, made2.length]));
+  ok(by('lines').length === 2 && by('arc').length === 1 && by('circle').length === 1 && by('hatch').length === 1, 'plain lines, an arc, the block\'s circle, a hatch', made2.map((x) => x.kind).join());
+  ok(by('arc')[0].style === 'DOORS' && by('circle')[0].style === 'POSTS' && by('lines').every((x) => x.style === 'WALLS') && by('hatch')[0].pattern === 'solid', 'each carries its layer as its line style (a block\'s 0 takes the insert\'s layer)', made2.map((x) => x.style).join());
+  ok(near(by('arc')[0].radius, 900, 0.5) && near(by('circle')[0].center[0], 4000, 0.5), 'the arc and circle are true ones', String(by('arc')[0].radius));
+  ok(PA.readPlanAnnos(M7.w()).some((x) => x.kind === 'text' && x.text === 'KITCHEN'), 'the words are a text note');
+  ok(MT.readUnderlays(M7.w()).length === 1, 'the placed drawing stays');
+  M7.ed.undo();
+  ok(read().length === before3 && !PA.readPlanAnnos(M7.w()).some((x) => x.text === 'KITCHEN'), 'Undo takes it all away');
+  ok(EX.explodeItems({ lines: [[0, 0, 100, 0]], place: { x: 0, y: 0, angle: 0 }, detail: '' }).specs.length === 1, 'a drawing placed by an earlier version: its lines');
+  { const t0 = Date.now(), many = EX.explodeItems({ lines: Array.from({ length: 5000 }, (_, i) => [0, i * 20, 100, i * 20]), place: { x: 0, y: 0, angle: 0 }, detail: '' }); ok(many.specs.length === EX.MAX_ITEMS && many.cut === 2000, 'at most 3,000 objects, the rest counted'); }
+  { M7.ed.modelChange(MT.traceDrawing({ storey: BL, walls: [], underlay: { name: 'big.dxf', units: 'mm', lines: Array.from({ length: 3000 }, (_, i) => [0, -100 - i * 20, 100, -100 - i * 20]), curves: [], points: [] } }));
+    const big = MT.readUnderlays(M7.w()).find((x) => x.name === 'big.dxf'), t0 = Date.now(), r = M7.ed.modelChange(EX.explodeUnderlay({ guid: big.guid, view: bv, level: BL }));
+    console.log('       3,000 objects exploded in ' + (Date.now() - t0) + ' ms');
+    ok(r.items === 3000, '3,000 lines explode'); }
+  }
+
+  console.log('== MW.562 (0.15): an arc as an edge of a hatch or masking region');
+  {
+    const R = await fresh('R'), RL = R.levels[0].guid;
+    const rkey = DV.draftingKey(R.ed.modelChange(DV.saveDraftingView({ name: 'Round', scale: 5, level: RL })).view);
+    // known answers: the edge (400,0) -> (400,300) with a bulge point 70.3 mm to its right: bulge = sagitta / half chord = 70.3 / 150 = 0.4687, counter-clockwise (positive)
+    const b = DR.bulgeThrough([400, 0], [400 + 70.30, 150], [400, 300]);
+    ok(b !== null && Math.abs(b - 0.4687) < 0.001, 'bulgeThrough: an arc from (400,0) through (470.3,150) to (400,300) has bulge 70.3 / 150 = 0.4687: ' + (b && b.toFixed(4)));
+    ok(Math.abs(DR.bulgeThrough([400, 300], [400 + 70.30, 150], [400, 0]) + 0.4687) < 0.001 && DR.bulgeThrough([0, 0], [1, 1], [2, 2]) === null, 'run the other way it is negative; three points in a line have none');
+    const sag = (bulge, L) => bulge * L / 2;
+    const ring = DR.bulgePoints([[0, 0], [400, 0], [400, 300], [0, 300]], [0, 0.5, 0, 0]);
+    const far = Math.max(...ring.map((q) => q[0]));
+    ok(Math.abs(far - (400 + sag(0.5, 300))) < 0.2, 'bulgePoints: a bulge of 0.5 on a 300 mm edge bulges out by 0.5 x 150 = 75 mm (' + far.toFixed(2) + ')');
+    ok(ring.length > 8 && ring[0][0] === 0 && ring.every((q) => Number.isFinite(q[0]) && Number.isFinite(q[1])), 'the ring is the corners with the chords of the arc between them (' + ring.length + ' points)');
+    const ccw = DR.bulgePoints([[0, 0], [400, 0], [400, 300], [0, 300]], [0.5, 0, 0, 0]), cw = DR.bulgePoints([[0, 0], [400, 0], [400, 300], [0, 300]], [-0.5, 0, 0, 0]);
+    ok(Math.abs(Math.min(...ccw.map((q) => q[1])) + 100) < 0.2 && Math.abs(Math.max(...cw.filter((q) => q[1] < 250 && q[0] > 0 && q[0] < 400).map((q) => q[1])) - 100) < 0.2, 'a positive bulge bulges to the right of the edge (down on an edge that runs east: -100 mm), a negative one to the left (into the square: +100 mm)');
+    ok(DR.cleanBulges([[0, 0], [1, 0], [1, 1]], [0, 0, 0]) === null && DR.cleanBulges([[0, 0], [1, 0], [1, 1]], [0, 99, 0]) === null && DR.cleanBulges([[0, 0], [1, 0], [1, 1]], [0, 2, 0])[1] === 2 && DR.cleanBulges([[0, 0], [1, 0], [1, 1]], [0, 1]) === null, 'read data: no arc, too big a bulge and a wrong length are not kept');
+    const h = R.ed.modelChange(DR.addDrafting({ level: RL, view: rkey, kind: 'hatch', pts: [[0, 0], [400, 0], [400, 300], [0, 300]], bulges: [0, 0.5, 0, 0], pattern: 'diagonal', scale: 0.1 }));
+    const m = R.ed.modelChange(DR.addDrafting({ level: RL, view: rkey, kind: 'mask', pts: [[1000, 0], [1400, 0], [1400, 300], [1000, 300]], bulges: [0, 0, 0.4, 0] }));
+    const get = (g) => DR.readDrafting(R.w()).find((d) => d.guid === g);
+    ok(get(h.guid).bulges?.join() === '0,0.5,0,0' && get(h.guid).corners.length === 4 && get(h.guid).pts.length > 8, 'a hatch region with an arc edge reads back with its corners and bulges, and the ring');
+    ok(get(m.guid).bulges?.[2] === 0.4, 'a masking region too');
+    ok(R.ed.changes.length > 0 && /Bulges/.test(dec(R.ed.save())), 'the bulges are in the property set (the shape is the polygon for other programs)');
+    const area = (pts) => Math.abs(pts.reduce((a, q, i) => a + (q[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * q[1]), 0) / 2);
+    ok(Math.abs(area(get(h.guid).pts) - (400 * 300 + 15725)) < 150, 'the region holds the arc: its area is the rectangle plus the segment r2/2 (theta - sin theta) = 15725 mm2 (' + Math.round(area(get(h.guid).pts)) + ')');
+    // the file as saved and opened again
+    const back = await open(new TextEncoder().encode(dec(R.ed.save())));
+    const g2 = DR.readDrafting(back.w()).find((d) => d.guid === h.guid);
+    ok(g2?.bulges?.[1] === 0.5 && g2.corners[2][0] === 400, 'Save as IFC and open again: the arc edge is still an arc');
+    // move: the corners follow
+    R.ed.modelChange(DR.moveDrafting([h.guid], 100, 50));
+    const mv = get(h.guid);
+    ok(mv.corners[0][0] === 100 && mv.corners[0][1] === 50 && mv.bulges[1] === 0.5, 'Move: the corners move with the region and keep their bulges');
+    ok(Math.abs(Math.max(...mv.pts.map((q) => q[0])) - (500 + 75)) < 0.3, 'and the ring moved with them');
+    // an older reader / a change that does not know the bulges: the polygon is still right
+    const stale = dec(R.ed.save()).replace(/IFCTEXT\('\{"c":\[\[100,50\]/, "IFCTEXT('{\"c\":[[101,50]");
+    const old = await open(new TextEncoder().encode(stale));
+    ok(!DR.readDrafting(old.w()).find((d) => d.guid === h.guid).bulges, 'bulges that no longer describe the ring (edited elsewhere) are dropped: the polygon stays');
+    // refused
+    ok(refusal(R.ed, DR.addDrafting({ level: RL, view: rkey, kind: 'hatch', pts: [[0, 0], [400, 0], [400, 300]], bulges: [0, 0.5], pattern: 'diagonal', scale: 1 })) === '' && !DR.readDrafting(R.w()).find((d) => d.kind === 'hatch' && d.pts.length === 3 && d.bulges), 'a list of bulges of the wrong length is ignored, not an error');
+    // the item for the plan, PDF and DXF
+    const it = DR.draftingItem(get(m.guid), 'k');
+    ok(it.arcEdge?.bulges[2] === 0.4 && it.rings[0].length > 4, 'the plan item carries the true arc edge and the chorded ring');
+    const cad = CAD.planCad({ drafting: [DR.draftingItem(get(h.guid), 'a')], scale: 5 }, { units: 'mm', ratio: 5 });
+    const ents = cad.blocks.flatMap((x) => x.entities);
+    ok(ents.some((e) => e.type === 'LWPOLYLINE' && e.vertices.length === 4 && e.vertices.some((v) => v.bulge && Math.abs(v.bulge - 0.5) < 1e-6)), 'DWG / DXF: the region edge is a polyline of four corners with a true arc bulge (not a hundred chords)');
+    ok(ents.filter((e) => e.layer === 'A-DETL-PATT' && e.type === 'LINE').length > 5, 'the hatching lines inside the arc edge are still written');
+  }
+
   console.log(`\n${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
 }

@@ -62,7 +62,7 @@ import { buildProfile, sampleSurface } from './profile.js';
 import { gradedSurface, gridVolume } from './grading.js';
 import { sectionBands, bandSegments } from './model-cut.js';
 import { ttShapes, cleanShapes, makeRegion, regionHas } from './terrain-regions.js';   // 0.13 FX.779   // 0.12 #2116: terrain template layers in the cross sections
-import { applied as appliedDrafts, splitDrafts } from './apply-draft.js';   // 0.15 FX.1070: drafts and pending changes are not computed
+import { applied as appliedDrafts, splitDrafts, snapBody, rebase as rebasePend } from './apply-draft.js';   // 0.15 FX.1070: drafts and pending changes are not computed
 import { cleanMerge, cleanMergeDrafts, cleanClipLoose, sortItems, clipsFor, clipPatch, clipBreaklines, owned, visibleRuns } from './surface-merge.js';   // 0.12 #2167: merge order, clip boundaries, who owns which ground
 import { cleanTerrain, installTerrains } from './terrains.js';
 import { installTerrainObjects } from './terrain-objects.js';   // 0.13 FX.778
@@ -94,6 +94,8 @@ import { cleanSwept, simulate, envelope, alignmentPath } from './swept.js';   //
 import { alignmentLine, offsetLine, targetIds } from './target-lines.js';   // 0.13.2 #2598
 import { cleanFeature, featureBreaklines, featureItem, breaklineItem, flatten as flattenFeature } from './featureline.js';   // 0.4 V14: feature lines
 import { cleanParcel } from './parcels.js';   // 0.4 V21
+import { cleanStyles } from './parcel-styles.js';   // 0.15 MW.840
+import { cleanPlanTables } from './plan-tables.js';   // 0.15 MW.835: parcel, course and point tables on the plan
 import { cleanBook as cleanLandBook, bookEmpty as landBookEmpty } from './landbook.js';   // 0.11 LR.3: the land book (a copy of lib/landrecords/clean.js; the Land records add-on)
 import { cleanZone } from './zoning.js';   // 0.7 LC.1 M3: the zoning limits a person typed
 import { cleanMass, MAX_MASSES } from './massing.js';   // 0.7 LC.1: building masses (session massing)
@@ -154,7 +156,7 @@ export function blocksFromColumns(c, pts) {
 }
 /** How the state is cut into chunks (lib/history): display settings and the TIN stay out of the history (they are not undo steps); the lists of objects with an id are one chunk per object. */
 export const HISTORY_SPEC = Object.freeze({
-  arrays: { surfaces: 'id', volSurfaces: 'id', terrains: 'id', featureGroups: 'id', featureTemplates: 'id', offsetAlignments: 'id', alignments: 'id', pads: 'id', features: 'id',parcels: 'id', masses: 'id', zoning: 'id', ponds: 'id', rivers: 'id', swept: 'id', templates: 'id', terrainTemplates: 'id', issues: 'id', parking: 'id', fences: 'id', erosion: 'id', erosionKinds: 'id', siteRefs: 'id', sectionLines: 'id', progress: 'id', labels: 'id' },
+  arrays: { surfaces: 'id', volSurfaces: 'id', terrains: 'id', featureGroups: 'id', featureTemplates: 'id', offsetAlignments: 'id', alignments: 'id', pads: 'id', features: 'id',parcels: 'id', masses: 'id', zoning: 'id', ponds: 'id', rivers: 'id', swept: 'id', templates: 'id', terrainTemplates: 'id', issues: 'id', parking: 'id', fences: 'id', erosion: 'id', erosionKinds: 'id', siteRefs: 'id', sectionLines: 'id', progress: 'id', labels: 'id', planTables: 'id' },
   view: (s) => { const { display, ...rest } = s; const { tin, ...surf } = s.surface; return { ...rest, surface: surf }; },
   revive: (key, v, state) => (key === 'k:surface' ? { ...v, tin: state.surface ? state.surface.tin : null } : v),
 });
@@ -184,7 +186,7 @@ export function emptyState() {
     name: t('project.untitled'), units: 'ft',
     surface: { name: t('surface.eg'), groups: {}, breaklines: [], boundary: null, maxEdge: 0, tin: null, descKeys: [], lineCodes: cleanLineCodes() },   // 0.4 V16: descKeys, lineCodes
     display: { ...DISPLAY_DEFAULTS },
-    alignments: [], pads: [], network: null, seq: 1, crs: null, features: [], parcels: [], masses: [], zoning: [],
+    alignments: [], pads: [], network: null, seq: 1, crs: null, features: [], parcels: [], planTables: [], masses: [], zoning: [],
     gis: { layers: [], maps: [] },   // GIS: vector layers (builder A) and map layers (builder C)
   };
 }
@@ -401,8 +403,10 @@ export class Project {
   }
   change(label, fn, opts = {}) {
     let keys = this.hint(opts.keys);
+    const pends = opts.settle ? null : this.pendSnap();   // 0.15 FX.1088: pads and corridors with changes waiting for Apply
     const refs = opts.refOk ? null : refSnapshot(this.state);   // 0.13 FX.780: an alignment copied from another file is read-only
     try { fn(this.state); } catch (e) { this.h.rollback(this.state); throw e; }   // 0.10: a throw half-way leaves no half edit behind
+    if (pends) this.pendRebase(pends);
     if (refs?.size) { const back = refRestore(this.state, refs); this.refBlocked = back.length ? back : null; if (back.length) this.onRefBlocked?.(back); }
     if (keys) keys = this.grow(keys);
     if (keys && Project.verifyHints) this.verifyHint(keys, label);
@@ -416,6 +420,25 @@ export class Project {
     if (!keys || this.version !== v + 1) this.joinStep(st);   // a listener that changed the state says so with touch(): then the full look
     else if (Project.verifyHints) this.verifyHint([], 'listeners of ' + label);   // tests: nobody changed the state without saying so   // i18n-ignore: test hint label, never shown
     return true;
+  }
+  /** 0.15 FX.1088: the pads and corridors that have changes waiting for Apply, as they are before an edit: [{ pad|corridor, pend, before }] (null when none). */
+  pendSnap() {
+    const out = [], s = this.state;
+    for (const p of s.pads || []) if (p.pend) out.push({ pad: p.id, pend: JSON.parse(JSON.stringify(p.pend)), before: snapBody(p) });
+    for (const a of s.alignments || []) for (const c of [a.corridor, ...(a.corridors || [])]) if (c?.pend) out.push({ corridor: c.id || a.id, pend: JSON.parse(JSON.stringify(c.pend)), before: snapBody(c) });
+    return out.length ? out : null;
+  }
+  /** 0.15 FX.1088: after an edit made straight on such an object (name, a corner moved on the plan, a switch): carry it into the pending copy, so Apply keeps it. */
+  pendRebase(list) {
+    const s = this.state;
+    for (const r of list) {
+      let x = null;
+      if (r.pad) x = (s.pads || []).find((p) => p.id === r.pad);
+      else for (const a of s.alignments || []) { x = a.id === r.corridor && a.corridor ? a.corridor : (a.corridors || []).find((c) => c.id === r.corridor); if (x) break; }
+      if (!x) continue;
+      if (!x.pend) x.pend = r.pend;   // the edit replaced the object: the waiting changes stay
+      rebasePend(x, r.before, r.pad ? (k, v, o) => (k === 'pts' && Number.isFinite(o.pend.z) && Number.isFinite(o.z) && o.pend.z !== o.z ? v.map((q) => (Number.isFinite(q.z) ? { ...q, z: q.z + (o.pend.z - o.z) } : q)) : v) : null);   // a pad: its corners that carry their own elevation keep the waiting rise or fall
+    }
   }
   /**
    * 0.11 PERF.21: the chunk keys an edit of objects `ids` of the by-id list `list` changes IN PLACE (the objects keep their ids and the
@@ -541,6 +564,22 @@ export class Project {
     this.gisFeatures = next;
     this.gisVersion++;
     this.pushStep(this.stepOf(label, this.h.capture(this.state), { gis: was }));
+    this.touch('change');
+    return true;
+  }
+  /** FX.1212: ONE undo step that changes GIS layers and survey points together (an import that also puts its points in the drawing).
+   *  fn(map, state, ed) → the new Map of GIS features; `ed` is editPointTable's editor; the callback may change the state too. */
+  editGisPoints(label, fn) {
+    const was = this.gisFeatures, ed = new PointEditor(this._pts);
+    let next;
+    const undo = () => { ed.revert(); this.h.rollback(this.state); if (ed.ops.length) this.pointsVersion++; };
+    try { next = fn(new Map(was), this.state, ed); } catch (e) { undo(); throw e; }
+    if (!(next instanceof Map)) { undo(); return false; }
+    this.gisFeatures = next;
+    this.gisVersion++;
+    this.addGroups();
+    this.pointsVersion++;
+    this.pushStep(this.stepOf(label, this.h.capture(this.state), { gis: was, prec: { ops: ed.ops, bytes: ed.bytes() } }));
     this.touch('change');
     return true;
   }
@@ -787,7 +826,7 @@ export class Project {
     const tf = new Set(this.corridorEntries().flatMap((e) => allTargets(e.c)).filter((g) => g.from.kind === 'feature').map((g) => g.from.id));
     const tpl = on.some((a) => [a.corridor, ...(a.corridors || [])].some((c) => c?.regions)) ? this.state.templates || [] : [];   // 0.9 SU.1110
     const pcd = this.pointControlDeps(on) + this.targetLineDeps();   // 0.13 WB.10 + 0.13.2 #2598
-    return JSON.stringify([this.state.pads, on, (this.state.features || []).filter((f) => f.use === 'design' || tf.has(f.id)), tpl, this.state.geo?.junctions?.map((g) => [g.centre, g.radius])]) + lsGradeDeps(this.state.landscape) + this.mergeDeps() + this.terrainDeps() + this.groupDeps() + this.featureTemplateDeps() + (this.state.proposedFrom || '') + pcd;   // 0.7 LD.3
+    return JSON.stringify([appliedDrafts(this.state.pads), on.map(corrApplied), (this.state.features || []).filter((f) => f.use === 'design' || tf.has(f.id)), tpl, this.state.geo?.junctions?.map((g) => [g.centre, g.radius])]) + lsGradeDeps(this.state.landscape) + this.mergeDeps() + this.terrainDeps() + this.groupDeps() + this.featureTemplateDeps() + (this.state.proposedFrom || '') + pcd;   // 0.7 LD.3
   }
   /** 0.13 WB.10: what the graded surface depends on through point controls: the offset alignments and the alignments a control names (empty when no corridor uses a control). */
   pointControlDeps(on) {
@@ -817,8 +856,8 @@ export class Project {
   corridorEntries() {
     const out = [];
     for (const a of this.state.alignments) {
-      if (a.corridor?.on) out.push({ id: a.id, key: a.id, a, c: a.corridor, main: true });
-      for (const c of a.corridors || []) if (c.on) out.push({ id: c.id, key: c.id, a, c, main: false });
+      if (a.corridor?.on) out.push({ id: a.id, key: a.id, a, c: appliedCorr(a.corridor), main: true });   // 0.15 FX.1088: changes waiting for Apply are not worked out
+      for (const c of a.corridors || []) if (c.on) out.push({ id: c.id, key: c.id, a, c: appliedCorr(c), main: false });
     }
     return out;
   }
@@ -958,7 +997,7 @@ export class Project {
     }
     items.push(...this.featureTemplateItems());   // 0.13 FX.779: a template along a feature line, swept like a corridor
     for (const f of this.state.features || []) { const it = featureItem(f); if (it) items.push(it); }   // 0.4 V14: closed design feature lines
-    for (const p of this.state.pads) if (p.pts.length >= 3) items.push({ ...p, kind: 'pad', z: Number(p.z), cut: Number(p.cut), fill: Number(p.fill), about: { kind: 'pad', id: p.id } });
+    for (const p of appliedDrafts(this.state.pads)) if (p.pts.length >= 3) items.push({ ...p, kind: 'pad', z: Number(p.z), cut: Number(p.cut), fill: Number(p.fill), about: { kind: 'pad', id: p.id } });
     items.push(...lsGradeItems(this.state.landscape, this.state.units, { roads: () => [...done.values()].map((info) => bodyOf(info)).filter(Boolean) }));   // 0.7 LD.3: the Landscape workspace's grading, last (0.10.1 #1977: a path stops at the roads built by then)
     return items;
   }
@@ -1331,7 +1370,7 @@ export class Project {
         if (x.terrain && surf === undefined) return { ...x, problem: 'nobasis', q: null };
         if (clip === undefined) return { ...x, problem: 'noshape', q: null };
         if (!surf) return { ...x, problem: 'noground', q: null };
-        const q = terrainQuantities(surf, clip, tpl, x.params || {});
+        const q = terrainQuantities(surf, clip, tpl, x.params || {}, x.surface === 'fg' && !x.terrain ? { ground: this.eg().surface } : {});   // 0.15 FX.1300: on the finished grade: cut and fill to the bottom of the lowest component too
         return { ...x, problem: q.ok ? '' : q.why, q };
       });
     });
@@ -1388,6 +1427,7 @@ export class Project {
       alignments: this.state.alignments, pads: this.state.pads, network: this.state.network, seq: savedCounter(this, this.state.seq),
       features: this.state.features || [],   // 0.4 V14
       parcels: this.state.parcels || [],   // 0.4 V21
+      ...((this.state.parcelStyles || []).length ? { parcelStyles: this.state.parcelStyles } : {}),   // 0.15 MW.840: only once a style was added or changed (older builds ignore the key)
       ...((this.state.masses || []).length ? { masses: this.state.masses } : {}),   // 0.7 LC.1: building masses
       ...((this.state.rivers || []).length ? { rivers: this.state.rivers } : {}),   // 0.8 SU.957: rivers (models only; results are computed again)
       ...((this.state.zoning || []).length ? { zoning: this.state.zoning } : {}),
@@ -1419,6 +1459,7 @@ export class Project {
       ...(this.state.site ? { site: this.state.site } : {}),   // 0.8 EG.63: address to site (an optional key with its own v: no new file version)
       ...((this.state.progress || []).length ? { progress: this.state.progress } : {}),   // 0.8 EG.39: progress from surveys
       ...((this.state.sectionLines || []).length ? { sectionLines: this.state.sectionLines } : {}),   // 0.8 SU.914 rest: saved free-section lines
+      ...((this.state.planTables || []).length ? { planTables: this.state.planTables } : {}),   // 0.15 MW.835: tables on the plan (older builds ignore the key)
       ...((this.state.labels || []).length ? { labels: this.state.labels } : {}),   // 0.12 SU.2032: plan labels (older builds ignore the key)
       ...(this.state.solar ? { solar: this.state.solar } : {}),   // 0.8 EG.15: ground PV arrays (inputs; the tables are worked out again)
       ...(this.state.geo ? { geo: this.state.geo } : {}),   // 0.8 EG.9/10/11/27/28 CV.1
@@ -1581,15 +1622,24 @@ export class Project {
       const profName = typeof a.profName === 'string' ? str(a.profName, 120).trim() : '';   // civilcraft#8: the first LandXML design profile's name
       return { id: id(a.id, 'a'), name: str(a.name, 120) || t('scene.al.default'), start: fin(a.start) ? a.start : 0, pis, pvis, corridor, sampling: cleanSampling(a.sampling, s.units), ...(more.length ? { corridors: more } : {}), ...(minR ? { minR } : {}), ...(design ? { design } : {}), ...(roadStd ? { roadStd } : {}), ...(rail ? { rail } : {}), ...(profName ? { profName } : {}), ...profKeys, ...(a.construction === true ? { construction: true } : {}), ...(typeof a.roadway === 'boolean' ? { roadway: a.roadway } : {}), ...(cleanRef(a.ref) ? { ref: cleanRef(a.ref) } : {}) };   // 0.13 FX.780: ref = copied from another project file
     }, 1000);
-    s.pads = list(obj.pads, (d) => {
+    const cleanPad = (d) => {
       // 0.10.1 #1970: a corner may carry its own elevation (a sloped pad, a ramp); it was dropped on open before
       const q = list(d?.pts, (c) => { const o = xy(c); if (o && fin(c.z) && Math.abs(c.z) < 1e6) o.z = c.z; return o; }, 1e4);
       if (q.length < 3 || !fin(d.z)) return null;
       const sides = cleanPadSides(d.sides, s.units, q.length);   // 0.7.1 71.22: slopes per side, retaining walls
-      return { id: id(d.id, 'p'), name: str(d.name, 120) || t('scene.pad.default'), pts: q, z: d.z, cut: fin(d.cut) && d.cut > 0 ? d.cut : 2, fill: fin(d.fill) && d.fill > 0 ? d.fill : 2, ...(sides ? { sides } : {}) };
+      return { name: str(d.name, 120) || t('scene.pad.default'), pts: q, z: d.z, cut: fin(d.cut) && d.cut > 0 ? d.cut : 2, fill: fin(d.fill) && d.fill > 0 ? d.fill : 2, ...(sides ? { sides } : {}) };
+    };
+    s.pads = list(obj.pads, (d) => {
+      const b = cleanPad(d);
+      if (!b) return null;
+      const o = { id: id(d.id, 'p'), ...b };
+      if (d.pend && typeof d.pend === 'object') { const q = cleanPad(d.pend); if (q) o.pend = q; }   // 0.15 FX.1088: changes waiting for Apply ride in the pad (an older build ignores the key)
+      return o;
     }, 1000);
     s.features = list(obj.features, (f) => { const c = cleanFeature(f, s.units); if (c) c.id = id(f?.id, 'f'); return c; }, 1000);   // 0.4 V14
     s.parcels = list(obj.parcels, (f) => { const c = cleanParcel(f); if (c) c.id = id(f?.id, 'r'); return c; }, 2000);   // 0.4 V21
+    if (Array.isArray(obj.parcelStyles) && obj.parcelStyles.length) s.parcelStyles = cleanStyles(obj.parcelStyles);   // 0.15 MW.840 (untrusted)
+    s.planTables = cleanPlanTables(obj.planTables);   // 0.15 MW.835 (untrusted)
     s.masses = list(obj.masses, (f) => { const c = cleanMass(f, s.units); if (c) c.id = id(f?.id, 'm'); return c; }, MAX_MASSES);   // 0.7 LC.1 (untrusted)
     s.rivers = list(obj.rivers, (r) => cleanRiver(r), 50).filter((r, i, a) => a.findIndex((y) => y.id === r.id) === i);   // 0.8 SU.957 (untrusted; ids rv<n>, own counter in river-ui.js)
     s.zoning = list(obj.zoning, (z) => cleanZone(z, s.units), 2000).filter((z, i, a) => a.findIndex((y) => y.parcel === z.parcel) === i);   // 0.7 LC.1 M3 (untrusted; one per parcel)
@@ -1669,7 +1719,7 @@ export class Project {
     }
     p.gisImages = readGisImages(obj.gisImages, s.gis.maps, notes);   // GIS: map layer pictures (builder C; gis-map-ui.js reads the layers)
     p._setTable(pts); p.pointsFile = str(obj.pointsFile, 200); p.pointsVersion++;
-    for (const a of [...(s.surfaces || []), ...(s.volSurfaces || []), ...(s.terrains || []), ...(s.featureGroups || []), ...(s.featureTemplates || []), ...(s.erosion || []), ...(s.erosionKinds || []), ...(s.offsetAlignments || []), ...(s.terrainFilters || []), ...(s.merge?.clips || []),...(s.templates || []), ...(s.terrainTemplates || []), ...s.alignments.flatMap((x) => x.corridors || []), ...s.alignments, ...s.pads, ...(s.network ? [...s.network.structures, ...s.network.pipes, ...(s.network.catchments || []), ...(s.network.types || [])] : []), ...s.gis.layers, ...(s.features || []), ...(s.parcels || []), ...(s.issues || []), ...(s.utilities ? [...s.utilities.runs, ...s.utilities.nodes] : []), ...(s.masses || []), ...(s.swept || []), ...(s.ponds || []), ...Object.values(s.geo || {}).flat(), ...(s.landscape ? [...s.landscape.plants, ...s.landscape.beds, ...s.landscape.hedges, ...s.landscape.grading, ...s.landscape.hardscape, ...(s.landscape.areas || []), ...(s.landscape.levels || []), ...(s.landscape.sections || []), ...(s.landscape.irrigation ? ['heads', 'pipes', 'valves', 'drips'].flatMap((w) => s.landscape.irrigation[w]) : []), ...(s.landscape.freeform || [])] : []), ...(s.water ? [...s.water.nodes, ...s.water.pipes] : []), ...(s.powerlines ? [...s.powerlines.lines, ...s.powerlines.lines.flatMap((l) => l.supports), ...s.powerlines.routes, ...s.powerlines.equipment, ...s.powerlines.obstacles] : [])]) { const n = Number(String(a.id).replace(/^\D+/, '')); if (n >= s.seq) s.seq = n + 1; }
+    for (const a of [...(s.surfaces || []), ...(s.volSurfaces || []), ...(s.terrains || []), ...(s.featureGroups || []), ...(s.featureTemplates || []), ...(s.erosion || []), ...(s.erosionKinds || []), ...(s.offsetAlignments || []), ...(s.terrainFilters || []), ...(s.merge?.clips || []),...(s.templates || []), ...(s.terrainTemplates || []), ...s.alignments.flatMap((x) => x.corridors || []), ...s.alignments, ...s.pads, ...(s.network ? [...s.network.structures, ...s.network.pipes, ...(s.network.catchments || []), ...(s.network.types || [])] : []), ...s.gis.layers, ...(s.features || []), ...(s.parcels || []), ...(s.parcelStyles || []), ...(s.planTables || []), ...(s.issues || []), ...(s.utilities ? [...s.utilities.runs, ...s.utilities.nodes] : []), ...(s.masses || []), ...(s.swept || []), ...(s.ponds || []), ...Object.values(s.geo || {}).flat(), ...(s.landscape ? [...s.landscape.plants, ...s.landscape.beds, ...s.landscape.hedges, ...s.landscape.grading, ...s.landscape.hardscape, ...(s.landscape.areas || []), ...(s.landscape.levels || []), ...(s.landscape.sections || []), ...(s.landscape.irrigation ? ['heads', 'pipes', 'valves', 'drips'].flatMap((w) => s.landscape.irrigation[w]) : []), ...(s.landscape.freeform || [])] : []), ...(s.water ? [...s.water.nodes, ...s.water.pipes] : []), ...(s.powerlines ? [...s.powerlines.lines, ...s.powerlines.lines.flatMap((l) => l.supports), ...s.powerlines.routes, ...s.powerlines.equipment, ...s.powerlines.obstacles] : [])]) { const n = Number(String(a.id).replace(/^\D+/, '')); if (n >= s.seq) s.seq = n + 1; }
     p.h.reset(p.state);   // the state was filled in place: the chunk table starts from it
     return { project: p, notes };
   }
@@ -1681,12 +1731,17 @@ installFeatureTemplates(Project);   // 0.13 FX.779: p.featureTemplateRig(ft), p.
 installFeatureGroups(Project);   // 0.13 FX.777: p.groupBuilt(g), p.groupItems(), p.groupDeps(), p.groupOutline(id) (feature-groups.js)
 installTerrainObjects(Project);   // 0.13 FX.778: terrains made of design objects (terrain-objects.js)
 installTerrains(Project);   // 0.12 SU.2115: p.terrainBuilt(tn), p.terrainItems(), p.terrainDeps() (terrains.js)
+/** 0.15 FX.1088: a corridor as the model works from it: changes waiting for Apply (`pend`) are not in it (the same object when there are none). */
+function appliedCorr(c) { if (!c?.pend) return c; const { pend, ...r } = c; return r; }
+/** The alignment with its corridors as the model works from them (for the dependency strings). */
+function corrApplied(a) { return a.corridor?.pend || (a.corridors || []).some((c) => c.pend) ? { ...a, corridor: appliedCorr(a.corridor), ...(a.corridors ? { corridors: a.corridors.map(appliedCorr) } : {}) } : a; }
+
 /** 0.11 PERF.21: tests set this (or HISTORY_VERIFY=1 in Node) and every hinted edit is checked against the full look; a miss throws. */
 Project.verifyHints = typeof process !== 'undefined' && process?.env?.HISTORY_VERIFY === '1';
 
 /** A corridor from the project file (untrusted): the simple assembly, superelevation, parts, targets, and (0.9) its station
  *  range and templates by station (regions naming templates that exist). */
-export function cleanCorridor(c, units, tplIds = new Set()) {
+export function cleanCorridor(c, units, tplIds = new Set(), inner = false) {
   const fin = (v) => typeof v === 'number' && Number.isFinite(v);
   const d = defaultAssembly(units), pos = (v, k) => (fin(v) && v >= 0 ? v : d[k]);
   const corridor = { on: c.on === true, lane: pos(c.lane, 'lane'), laneSlope: pos(c.laneSlope, 'laneSlope'), shoulder: pos(c.shoulder, 'shoulder'), shoulderSlope: pos(c.shoulderSlope, 'shoulderSlope'), cut: pos(c.cut, 'cut') || d.cut, fill: pos(c.fill, 'fill') || d.fill, step: pos(c.step, 'step') || d.step };
@@ -1711,6 +1766,7 @@ export function cleanCorridor(c, units, tplIds = new Set()) {
   if (nv && rg) corridor.named = nv;
   const pc = cleanPc(c.pc);   // 0.13 WB.10: the super elevation table of the point controls
   if (pc && rg) corridor.pc = pc;
+  if (!inner && c.pend && typeof c.pend === 'object') corridor.pend = cleanCorridor(c.pend, units, tplIds, true);   // 0.15 FX.1088: changes waiting for Apply ride in the corridor (an older build ignores the key)
   return corridor;
 }
 /** 0.9: a corridor's WL.25 targets and its templates' point targets, as { from } records (corridorOrder, gradeDeps). */

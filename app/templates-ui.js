@@ -36,6 +36,7 @@ import { ttShapes, regionOutlines, regionHas, regionBounds, makeRegion } from '.
 import { createPointControlsUi } from './point-controls-ui.js';   // 0.13 WB.10
 import * as AD from './apply-draft.js';   // 0.15 FX.1070: a new terrain template is a draft until Apply; a change to an applied one waits
 import { applyBar } from './apply-draft-ui.js';
+import { editCorridor, applyCorridor, discardCorridor } from './apply-pc.js';   // 0.15 FX.1088: a corridor's stations, widths and templates wait for Apply
 import { shapeField } from './shape-pick-ui.js';   // 0.15 FX.1071
 import { stationBox } from './station-box.js';   // 0.13.2 #2564: 10+00 or 1000 in every station box, and a Pick button on the alignment
 
@@ -262,7 +263,7 @@ export function createTemplates(ctx) {
       const th = (keys) => el('thead', {}, el('tr', {}, ...keys.map((k) => el('th', { scope: 'col' }, k ? t(k) : ''))));
       body.replaceChildren(
         el('p', { className: 'cv-note' }, t('tpl.ed.lede')),
-        head, el('div', { className: 'cv-tpl-draw' }, canvas, el('p', { className: 'cv-note' }, t('tpl.ed.drawnote'))), probs,
+        head, ...(d.kind === 'site' ? [el('p', { className: 'cv-note', 'data-tpl-site-note': '' }, t('tpl.kind.site.hint'))] : []), el('div', { className: 'cv-tpl-draw' }, canvas, el('p', { className: 'cv-note' }, t('tpl.ed.drawnote'))), probs,
         el('h3', { className: 'cv-h3' }, t('tpl.ed.params')), el('p', { className: 'cv-note' }, t('tpl.ed.params.note')),
         el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-tpl-params': '' }, th(['tpl.ed.p.k', 'tpl.ed.p.v', 'tpl.ed.p.kd', '']), el('tbody', {}, ...prow))),
         el('div', { className: 'cv-actions' }, btn(t('tpl.ed.p.add'), () => { let n = d.params.length + 1; while (d.params.some((p) => p.key === 'p' + n)) n++; d.params.push({ key: 'p' + n, value: 1, kind: 'len' }); draw(); }, { 'tpl-padd': '' }, { disabled: d.params.length >= MAX_PARAMS })),
@@ -339,8 +340,8 @@ export function createTemplates(ctx) {
   /** The corridor's "Build from templates by station" block. `key` = the alignment's id (its own corridor) or a cr<n> id. */
   function corridorBlock(a, c, key, item) {
     const out = [];
-    const find = (s) => { const x = s.alignments.find((y) => y.id === a.id); return key === a.id ? x.corridor : (x.corridors || []).find((y) => y.id === key); };
-    const edit = (label, fn) => P().change(label, (s) => { const cc = find(s); if (cc) fn(cc, s); });
+    c = AD.working(c);   // 0.15 FX.1088: the corridor as it is being edited (changes waiting for Apply over the applied one)
+    const edit = (label, fn) => editCorridor(P(), key, label, fn, { auto: !!ctx.autoApply?.() });   // a station or template change waits as the corridor's pending copy until Apply
     const al = P().alignment(a);
     const on = el('input', { type: 'checkbox', id: 'cv-tpl-on-' + key, checked: !!c.regions, 'data-tpl-on': key });
     on.addEventListener('change', () => {
@@ -467,6 +468,9 @@ export function createTemplates(ctx) {
       if (it?.problems?.length) box.append(el('div', { className: 'cv-report is-error' }, el('ul', {}, ...it.problems.map((p) => el('li', {}, p)))));
       else if (it?.sections) box.append(el('p', { className: 'cv-note', 'data-more-facts': c.id }, t('tpl.more.facts', { n: it.sections.length, from: fixed(it.from, 2), to: fixed(it.to, 2) })));
       box.append(...corridorBlock(a, c, c.id, it));
+      box.append(...applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: [c], key: 'co-' + c.id, missing: () => [],   // 0.15 FX.1088
+        apply: () => { applyCorridor(P(), c.id, t('ap.undo.corridor')); ctx.say(t('ap.applied', { names: c.name })); },
+        discard: () => { discardCorridor(P(), c.id, t('ap.undo.discard')); ctx.say(t('ap.discarded')); } }));
       out.push(box);
     });
     out.push(el('div', { className: 'cv-actions' }, btn(t('tpl.more.add'), () => {
@@ -521,7 +525,7 @@ export function createTemplates(ctx) {
   function featureBlock(f) {
     if (!f?.pts || f.pts.length < 2) return [];
     const mine = (P().state.featureTemplates || []).filter((x) => x.line === f.id);
-    const tpls = projectTpls(['pavement', 'end']);
+    const tpls = projectTpls(['pavement', 'site', 'end']);
     const out = [el('h3', { className: 'cv-h3', 'data-ft-head': f.id }, t('ft.head')), el('p', { className: 'cv-note' }, t('ft.lede'))];
     const auto = () => !!ctx.autoApply?.();
     const edit = (id, fn) => P().change(t('ft.undo'), (st) => { const x = (st.featureTemplates || []).find((q) => q.id === id); if (x) AD.edit(x, fn, { auto: auto(), st }); });   // 0.15 FX.1088: a draft in place, an applied one on its pending copy
@@ -547,7 +551,7 @@ export function createTemplates(ctx) {
       discard: () => { P().change(t('ap.undo.discard'), (st) => { for (const z of st.featureTemplates || []) if (mine.some((q) => q.id === z.id)) { AD.drop(z); } }); ctx.say(t('ap.discarded')); } }));   // 0.15 FX.1088: Apply under the templates
     out.push(el('div', { className: 'cv-actions' },
       btn(t('ft.apply'), () => {
-        P().change(t('ft.undo'), (st) => { const tid = (st.templates || []).find((y) => ['pavement', 'end'].includes(y.kind))?.id || exampleIn(st, 'curb'); const n = st.seq || 1; st.seq = n + 1; (st.featureTemplates ||= []).push({ id: 'ft' + n, name: t('ft.named', { name: f.name, n: mine.length + 1 }), line: f.id, side: 'both', on: true, ...(auto() ? { tpl: tid } : { draft: true }) }); });   // 0.15 FX.1088: a new one is a draft with no template chosen, nothing worked out, until Apply
+        P().change(t('ft.undo'), (st) => { const tid = (st.templates || []).find((y) => ['pavement', 'site', 'end'].includes(y.kind))?.id || exampleIn(st, 'curb'); const n = st.seq || 1; st.seq = n + 1; (st.featureTemplates ||= []).push({ id: 'ft' + n, name: t('ft.named', { name: f.name, n: mine.length + 1 }), line: f.id, side: 'both', on: true, ...(auto() ? { tpl: tid } : { draft: true }) }); });   // 0.15 FX.1088: a new one is a draft with no template chosen, nothing worked out, until Apply
       }, { 'ft-apply': f.id })));
     if (mine.some((x) => !x.draft) && groups.length) {
       const g = el('select', { className: 'cv-select', 'aria-label': t('ft.group.pick'), 'data-ft-group': f.id }, ...groups.map((q) => el('option', { value: q.id }, q.name)));
@@ -642,6 +646,11 @@ export function createTemplates(ctx) {
           el('thead', {}, el('tr', {}, ...['tpl.tt.layer', 'tpl.tt.place', 'tpl.tt.t', 'tpl.tt.area', 'tpl.q.volume'].map((k) => el('th', { scope: 'col' }, t(k, { u: uShort(), a: area() }))))),
           el('tbody', {}, ...r.q.layers.map((L) => el('tr', {}, el('td', {}, (label(L.name) || t('tpl.ck.' + L.kind)) + (L.material ? ' (' + label(L.material) + ')' : '')), el('td', {}, t('tpl.tt.where.' + L.where)),
             el('td', { className: 'num' }, fixed(L.t, 3)), el('td', { className: 'num' }, fixed(L.planArea, 1)), el('td', { className: 'num', 'data-tt-vol': '' }, vol(L.volume))))))),
+        ...(r.q.grade ? [el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-tt-grade': x.id },   // 0.15 FX.1300: cut and fill to the finished grade and to the bottom of the lowest component
+          el('thead', {}, el('tr', {}, ...['tpl.tt.g.to', 'tpl.tt.g.cut', 'tpl.tt.g.fill'].map((k) => el('th', { scope: 'col' }, t(k))))),
+          el('tbody', {},
+            el('tr', { 'data-tt-grade-row': 'fg' }, el('td', {}, t('tpl.tt.g.fg')), el('td', { className: 'num' }, vol(r.q.grade.cutFG)), el('td', { className: 'num' }, vol(r.q.grade.fillFG))),
+            el('tr', { 'data-tt-grade-row': 'sub' }, el('td', {}, t('tpl.tt.g.sub', { d: fixed(r.q.grade.depth, 3), u: uShort() })), el('td', { className: 'num' }, vol(r.q.grade.cutSub)), el('td', { className: 'num' }, vol(r.q.grade.fillSub))))))] : []),
         el('p', { className: 'cv-note' }, t('tpl.tt.note', { n: r.q.cells, cell: fixed(r.q.cell, 3), u: uShort(), sloped: fixed(r.q.slopedArea, 1), a: area() })));
       }
       out.push(box);

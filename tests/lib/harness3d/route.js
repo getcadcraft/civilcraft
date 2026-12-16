@@ -272,6 +272,45 @@ export function bends(points, minRadius) {
 }
 
 /**
+ * widen — turns tighter than the bend radius are given more straight run where there is room: only the corners are moved (the ends and the `fixed` points,
+ * such as the points and clips a bundle is led through, stay), one at a time, along the runs beside them, outward from the turn or along an axis, and a move is
+ * kept only when the shortfall of straight run gets smaller. No moved run may enter an enlarged box that it did not already enter. → the new points when every
+ * turn then has its run, else null (the caller keeps the route and reports the turn).
+ */
+export function widen(points, E, minRadius, fixed = []) {
+  if (!(minRadius > 0) || points.length < 3) return null;
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const unit = (v) => { const l = Math.hypot(...v); return l > 1e-12 ? [v[0] / l, v[1] / l, v[2] / l] : [0, 0, 0]; };
+  const p = points.map((q) => q.slice()), held = new Set(fixed);
+  const allowed = p.slice(1).map((q, i) => new Set(E.map((b, j) => (segmentHitsBox(p[i], q, b, 1e-6) ? j : -1)).filter((j) => j >= 0)));
+  const clearSeg = (i) => E.every((b, j) => allowed[i].has(j) || !segmentHitsBox(p[i], p[i + 1], b, 1e-6));
+  const shortfall = () => {
+    const need = new Array(p.length).fill(0);
+    for (const b of bends(p, minRadius)) need[b.index] = Math.min(b.need, 1e9);
+    let s = 0;
+    for (let i = 0; i + 1 < p.length; i++) s += Math.max(0, need[i] + need[i + 1] - dist(p[i], p[i + 1]));
+    return s;
+  };
+  let best = shortfall(), step = minRadius, work = 0;
+  while (best > 1e-9 && step > minRadius / 256 && work < 20000) {
+    let moved = false;
+    for (let i = 1; i < p.length - 1; i++) {
+      if (held.has(i)) continue;
+      const e1 = unit(sub(p[i], p[i - 1])), e2 = unit(sub(p[i + 1], p[i])), out = unit(sub(e1, e2));
+      for (const d of [out, e1, e2, [1, 0, 0], [0, 1, 0], [0, 0, 1]]) for (const s of [1, -1]) {
+        const was = p[i];
+        p[i] = [was[0] + d[0] * s * step, was[1] + d[1] * s * step, was[2] + d[2] * s * step];
+        work++;
+        const now = clearSeg(i - 1) && clearSeg(i) ? shortfall() : Infinity;
+        if (now < best - 1e-9) { best = now; moved = true; } else p[i] = was;
+      }
+    }
+    if (!moved) step /= 2;
+  }
+  return bends(p, minRadius).every((b) => b.ok) ? p : null;
+}
+
+/**
  * Clip sizes of our own: the inner diameter (mm) a clip holds. A person can add to the list (options.clipSizes in harness.js).
  */
 export const CLIP_SIZES = [5, 8, 10, 13, 16, 20, 25, 32];

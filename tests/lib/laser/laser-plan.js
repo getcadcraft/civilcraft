@@ -106,6 +106,7 @@ export function plan(job, input = {}) {
     grow({ x0: p.x, y0: p.y, x1: p.x + p.w, y1: p.y + p.h });
     pics.push({ layer: l, pic: p });
   }
+  if (input.frame && box) grow(input.frame);           // MW.383: the whole copies grid, so every bed has the same zero
   if (!box) return { ops: [], bounds: null, origin: { x: 0, y: 0 }, stats: { burn: 0, travel: 0, time: 0, paths: 0, moves: 0, passes: 0 }, warnings: [...warnings, { code: 'no-geometry' }] };
 
   const fit = lineUp(job, input, warnings);             // MW.104: with a fit the drawing's own points are mapped, so no origin is taken off first

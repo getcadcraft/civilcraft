@@ -149,6 +149,46 @@ export async function runPuTests({ ok, section, M = null }) {
     ok(HM.dragRevolve(rh, 90, ...down(10, 0.5), 350) === 360 && HM.dragRevolve(rh, 90, ...down(10, -0.5), 10) === 1 && HM.dragRevolve(rh, 90, ...down(10, -0.5), 350) === 357, 'past 360° it stops at 360, below 0° at 1 (unwrapped from the last value)');
     ok(HM.dragRevolve(rh, 90, [5, 5, 0], [1, 0, 0], 90) === 90, 'looking along the plane it turns in: the angle stays');
   }
+
+  section('MW.692 handles for the other sizes (0.15)');
+  {
+    const HM = await import(DEV + 'handle-math.js');
+    const near3 = (a, b, e = 1e-9) => a && b && a.every((v, i) => Math.abs(v - b[i]) <= e);
+    const q = Math.SQRT1_2;
+    // a fillet of the edge along x at y = 10, z = 10: the round's axis is 2 inside both faces
+    const fil = { id: 'f3', type: 'fillet', r: 2, edges: [{ faces: ['a', 'b'], at: [5, 10, 10] }] };
+    const [fh] = HM.sizeHandles(fil, { faces: [{ name: 'f3.blend:0', type: 'cylinder', axis: { o: [0, 8, 8], d: [1, 0, 0] }, r: 2, at: [5, 9, 9] }] });
+    ok(fh && fh.key === 'r' && near3(fh.base, [5, 8 + 2 * q, 8 + 2 * q]) && near3(fh.dir, [0, -q, -q]) && near3(HM.handleTip(fh), fh.base), 'a Fillet: the arrow stands in the middle of the round and points into it, the way the radius grows');
+    ok(HM.dragSize(fh, 2, 0, 3) === 5 && HM.dragSize(fh, 2, 0, -9) === fh.min && fh.min === 0.1, 'dragged 3 along it: 2 becomes 5; never below one step');
+    ok(HM.sizeHandles({ ...fil, by: 'width', w: 3 }, { faces: [{ name: 'f3.blend:0', axis: { o: [0, 8, 8], d: [1, 0, 0] }, r: 2, at: [5, 9, 9] }] })[0].key === 'w' && HM.sizeHandles(fil, { faces: [{ name: 'f3.blend:0#1', at: [0, 0, 0] }] }).length === 0, 'a fillet by width drags the width; a pattern copy\'s round gets no arrow');
+    // with the flat faces beside the edge, the arrow lies on one of them, where the round meets it
+    const beside = [{ name: 'a', type: 'plane', n: [0, 1, 0], o: [0, 10, 0], at: [0, 10, 0] }, { name: 'b', type: 'plane', n: [0, 0, 1], o: [0, 0, 10], at: [0, 0, 10] }];
+    const [ff] = HM.sizeHandles(fil, { faces: [...beside, { name: 'f3.blend:0', type: 'cylinder', axis: { o: [0, 8, 8], d: [1, 0, 0] }, r: 2, at: [5, 9, 9] }] });
+    ok(ff && near3(ff.dir, [0, 0, -1]) && near3(ff.base, [5, 10, 8]) && Math.abs(ff.gain - 1) < 1e-9 && HM.dragSize(ff, 2, 0, 3) === 5, 'with flat faces beside it: on the line where the round meets the face, 1 mm of drag = 1 mm of radius');
+    const [ch] = HM.sizeHandles({ id: 'f4', type: 'chamfer', d: 2, edges: [{ faces: ['a', 'b'], at: [5, 10, 10] }] }, { faces: [...beside, { name: 'f4.bevel:0', type: 'plane', n: [0, q, q], o: [0, 8, 10], at: [5, 9, 9] }] });
+    ok(ch && ch.key === 'd' && near3(ch.base, [5, 10, 8]) && near3(ch.dir, [0, 0, -1]) && Math.abs(ch.gain - 1) < 1e-9, 'a Chamfer: on the line where the bevel meets the face, the distance from the old edge');
+    const [c2] = HM.sizeHandles({ id: 'f4', type: 'chamfer', d: 2, edges: [{ faces: ['x', 'y'], at: [5, 10, 10] }] }, { faces: [{ name: 'f4.bevel:0', type: 'plane', n: [0, q, q], o: [0, 8, 10], at: [5, 9, 9] }] });
+    ok(c2 && near3(c2.base, [5, 9, 9]) && near3(c2.dir, [0, -q, -q]), 'no flat face beside it: on the bevel itself');
+    const frame = { o: [0, 0, 10], x: [1, 0, 0], y: [0, 1, 0], n: [0, 0, 1] };
+    const hole = { id: 'f5', type: 'hole', kind: 'simple', d: 6, depth: 8 };
+    const hs = HM.sizeHandles(hole, { holeAxes: [{ o: [2, 3, 10], d: [0, 0, 1] }], frame });
+    ok(hs.map((h) => h.key).join() === 'd,depth' && near3(hs[0].base, [5, 3, 10]) && near3(hs[1].base, [2, 3, 2]) && near3(hs[1].dir, [0, 0, -1]) && HM.dragSize(hs[0], 6, 0, 1) === 8, 'a Hole: diameter on the rim (1 mm of drag = 2 mm), depth on the floor, into the part');
+    ok(HM.sizeHandles({ ...hole, through: true }, { holeAxes: [{ o: [0, 0, 10] }], frame }).map((h) => h.key).join() === 'd' && HM.sizeHandles({ ...hole, kind: 'tapped' }, { holeAxes: [{ o: [0, 0, 10] }], frame }).map((h) => h.key).join() === 'depth', 'a through hole has no depth arrow, a tapped hole no diameter arrow');
+    const [sh] = HM.sizeHandles({ id: 'f6', type: 'shell', t: 2, faces: [{ name: 'top', at: [10, 10, 10] }] }, { faces: [{ name: 'side~f6', n: [1, 0, 0], at: [2, 10, 5], area: 100 }, { name: 'floor~f6', n: [0, 0, 1], at: [10, 10, 2], area: 50 }] });
+    ok(sh && sh.key === 't' && near3(sh.base, [10, 10, 2]) && near3(sh.dir, [0, 0, 1]) && HM.dragSize(sh, 2, 0, 1) === 3, 'a Shell: the arrow is on the floor seen through the opening and points out of the wall');
+    const faces = [{ name: 'f2.side:0@f8#1', at: [20, 0, 0] }];
+    const [cn] = HM.sizeHandles({ id: 'f8', type: 'lpattern', count: 4, spacing: 20 }, { faces, pattern: { dir: [1, 0, 0] } });
+    ok(cn && cn.key === 'count' && cn.integer && near3(cn.base, [70, 0, 0]) && HM.dragSize(cn, 4, 0, 40) === 6 && HM.dragSize(cn, 4, 0, -200) === 2 && HM.dragSize(cn, 4, 0, 9) === 4, 'a Linear pattern: one spacing of drag is one copy, whole, at least 2');
+    const [cc] = HM.sizeHandles({ id: 'f9', type: 'cpattern', count: 4, angle: 360 }, { faces: [{ name: 'x@f9#1', at: [0, 10, 0] }], pattern: { axis: { o: [0, 0, 0], d: [0, 0, 1] }, step: 90 } });
+    ok(cc && near3(cc.base, [0, 10, 0]) && near3(cc.dir, [-1, 0, 0]) && HM.dragSize(cc, 4, 0, 10 * Math.PI / 2) === 5, 'a Circular pattern: one step of arc is one copy');
+    const quad = (z) => ({ positions: new Float32Array([0, 0, z, 10, 0, z, 10, 10, z, 0, 10, z]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+    const sheets = [{ feature: 'f1', ...quad(0) }, { feature: 'f2', ...quad(5) }];
+    const [os] = HM.sizeHandles({ id: 'f2', type: 'offsetsurf', sheet: 'f1', d: 5 }, { sheets });
+    ok(os && os.key === 'd' && near3(os.base, [5, 5, 5]) && near3(os.dir, [0, 0, 1]) && HM.dragSize(os, 5, 0, 3) === 8 && HM.dragSize(os, 5, 0, -50) === 0.01, 'an Offset surface: the arrow at the middle of the new surface, along the way a positive distance goes, never to 0');
+    const [on] = HM.sizeHandles({ id: 'f2', type: 'offsetsurf', sheet: 'f1', d: -5 }, { sheets: [sheets[0], { feature: 'f2', ...quad(-5) }] });
+    ok(on && near3(on.dir, [0, 0, 1]) && HM.dragSize(on, -5, 0, 3) === -2 && HM.dragSize(on, -5, 0, 50) === -0.01, 'a negative distance: the same way, stopping short of 0');
+    ok(HM.sizeHandles({ id: 'f2', type: 'offsetsurf', sheet: 'f1', d: 5 }, { sheets: [sheets[0]] }).length === 0, 'no new surface built: no arrow');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

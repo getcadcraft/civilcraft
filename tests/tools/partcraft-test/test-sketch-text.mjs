@@ -33,7 +33,9 @@ const { default: Module } = await import(path.join(REPO, 'public_html/assets/ven
 const M = await Module(); M.setup();
 
 const fonts = {};
-const font = (family = 'sans', bold = false, italic = false) => (fonts[`${family}${bold}${italic}`] ||= TF.parseFont(fs.readFileSync(FONTS + TF.fontFile(family, bold, italic))));
+const fontPath = (family, bold, italic) => path.join(REPO, 'public_html', TF.BUNDLED[family].base, TF.fontFile(family, bold, italic));
+const font = (family = 'sans', bold = false, italic = false) => (fonts[`${family}${bold}${italic}`] ||= TF.parseFont(fs.readFileSync(fontPath(family, bold, italic)), { overlaps: TF.BUNDLED[family].base !== TF.FONT_BASE }));
+TF.setOutlineMerge(M);
 const area = (flat) => { let s = 0; const n = flat.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) s += flat[2 * j] * flat[2 * i + 1] - flat[2 * i] * flat[2 * j + 1]; return s / 2; };
 const total = (loops) => loops.reduce((a, l) => a + area(l), 0);
 const box = (loops) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const l of loops) for (let i = 0; i < l.length; i += 2) { x0 = Math.min(x0, l[i]); x1 = Math.max(x1, l[i]); y0 = Math.min(y0, l[i + 1]); y1 = Math.max(y1, l[i + 1]); } return { x0, y0, x1, y1 }; };
@@ -217,16 +219,17 @@ section('stencil bridges (MW.37)');
   // every hole of every glyph in all three fonts
   for (const fam of TX.FAMILIES) {
     const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('');
-    let holes = 0, bridged = 0, skipped = 0, crossing = 0, wrong = 0;
+    let holes = 0, bridged = 0, skipped = 0, crossing = 0, wrong = 0, left = 0;
     for (const ch of chars) for (const [count, angle] of [[1, 0], [2, 0], [1, 90]]) {
       const loops = TF.layoutText(font(fam), { text: ch, size: 20 });
       const h = loops.filter((l) => area(l) < 0).length;
       const r = ST.stencilLoops(loops, { width: 1.5, count, angle });
       holes += h; bridged += r.bridged; skipped += r.skipped;
       if (r.bridged + r.skipped !== h) wrong++;
-      for (const l of r.loops) { const q = []; for (let i = 0; i < l.length; i += 2) q.push([l[i], l[i + 1]]); if (ST.selfCrossing(q)) crossing++; if (area(l) <= 0) wrong++; }
+      if (r.loops.filter((l) => area(l) < 0).length !== r.skipped) wrong++;   // only the insides left as they are stay holes
+      for (const l of r.loops) { const q = []; for (let i = 0; i < l.length; i += 2) q.push([l[i], l[i + 1]]); if (ST.selfCrossing(q)) crossing++; if (area(l) === 0) wrong++; if (VERBOSE && (ST.selfCrossing(q) || area(l) <= 0)) console.log('  dbg', fam, ch, count, angle, ST.selfCrossing(q), area(l)); }
     }
-    ok(wrong === 0 && crossing === 0 && bridged + skipped === holes, `${fam}: a-z A-Z 0-9 x 3 settings: ${holes} insides, ${bridged} bridged, ${skipped} left, no crossing, every loop counter-clockwise`);
+    ok(wrong === 0 && crossing === 0 && bridged + skipped === holes, `${fam}: a-z A-Z 0-9 x 3 settings: ${holes} insides, ${bridged} bridged, ${skipped} left, no crossing, no hole but the ones left`);
   }
   // the record: textLoops follows the stencil; old records read unchanged
   const sk = S.newSketch();
@@ -335,6 +338,118 @@ section('MW.550: kerning, letter spacing, equal-width figures');
   const sk3 = S.newSketch(), st = TF.addText(sk3, { text: 'OB8', font: 'sans', size: 20, tracking: 20 }, font());
   TF.changeText(sk3, st.id, { stencil: { width: 1.5, count: 1, angle: 0 } }, font());
   ok(TX.stencilOf(st).bridged > 0, `stencil bridges with spacing: ${TX.stencilOf(st).bridged} bridged`);
+}
+
+
+section('MW.655: four more fonts, computer fonts, the fallback');
+{
+  const plateWith = (rec, op) => {
+    const part = P.newPart('F');
+    const base = S.newSketch(); S.addRect(base, [-10, -20], [150, 30]);
+    const bs = P.addFeature(part, 'sketch', { plane: front, sketch: base });
+    P.addFeature(part, 'extrude', { sketch: bs.id, op: 'add', end: 'blind', depth: 3 });
+    const sk = S.newSketch(); (sk.texts = [structuredClone(rec)]);
+    const ts = P.addFeature(part, 'sketch', { plane: { kind: 'fixed', o: [0, 0, 3], n: [0, 0, 1] }, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: ts.id, op, end: 'blind', depth: 1 });
+    return part;
+  };
+  for (const fam of ['rounded', 'condensed', 'stencil', 'script']) {
+    const sk = S.newSketch(), rec = TF.addText(sk, { text: 'Boa8 fjord', font: fam, size: 15, x: 0, y: 0 }, font(fam));
+    const ink = total(rec.loops);
+    for (const [op, sign] of [['add', 1], ['cut', -1]]) {
+      const part = plateWith(rec, op), r = rm(part);
+      ok(good(r) && near(r.stats.volume, 160 * 50 * 3 + sign * ink, 1e-4), `${fam} ${op}: volume ${r.stats?.volume.toFixed(2)} = plate ${sign > 0 ? '+' : '-'} letters ${ink.toFixed(2)}`);
+    }
+    ok(P.fileVersion(plateWith(rec, 'add')) === 65, `${fam}: the file says version 65`);
+  }
+  ok(!TF.hasStyle('script', true, false) && TF.fitStyle('script', true, true).bold === false && TF.fitStyle('stencil', true, true).bold === true && TF.fitStyle('stencil', true, true).italic === false, 'a style a bundled font lacks is given up (italic first)');
+  // the computer's fonts: a list with one family, faces by style words
+  const bytes = fs.readFileSync(fontPath('serif', false, false));
+  const face = (family, style, b = bytes) => ({ family, style, fullName: family + ' ' + style, blob: async () => new Blob([b]) });
+  const list = [face('Mine Serif', 'Regular'), face('Mine Serif', 'Bold'), face('Mine Light', 'Light'), face('Broken', 'Regular', new TextEncoder().encode('OTTOnot a font'))];
+  ok(TF.pickFace(list, 'mine serif', true, true).bold && !TF.pickFace(list, 'Mine Serif', true, true).italic && TF.pickFace(list, 'Mine Serif', false, false).face.style === 'Regular' && TF.pickFace(list, 'Mine Light', false, false).face.style === 'Light' && TF.pickFace(list, 'Nope', false, false) === null, 'pickFace: bold without italic, regular, a light-only family, a missing one');
+  ok(TF.fontRule('', 'ok', list) === 'bundled' && TF.fontRule('Mine Serif', 'ok', list) === 'local' && TF.fontRule('Nope', 'ok', list) === 'fallback' && TF.fontRule('Nope', 'refused', []) === 'fallback' && TF.fontRule('Nope', 'unsupported', []) === 'fallback' && TF.fontRule('Nope', 'ask', []) === 'ask', 'the fallback rule: local when it is there, bundled when not, ask before anything is allowed');
+  TF.setLocalFontSource(async () => list);
+  const got = await TF.resolveText({ font: 'sans', family: 'Mine Serif' });
+  ok(!got.missing && got.fields.family === 'Mine Serif' && got.fields.font === 'sans' && near(total(TF.layoutText(got.font, { text: 'Ab', size: 10 })), total(TF.layoutText(font('serif'), { text: 'Ab', size: 10 })), 0.01), 'a computer font sets the letters');
+  let err = ''; try { await TF.resolveText({ font: 'sans', family: 'Broken' }); } catch (e) { err = e.message; }
+  ok(/Broken/.test(err) && /TrueType/.test(err), 'a font of another kind is refused by name: ' + err);
+  const sk = S.newSketch(), rec = TF.addText(sk, { text: 'Ab', font: 'sans', family: 'Gone', size: 10 }, font('sans'));
+  globalThis.fetch = async (u) => ({ ok: true, arrayBuffer: async () => { const b = fs.readFileSync(path.join(REPO, 'public_html', u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } });
+  const miss = await TF.resolveText({ font: rec.font, family: rec.family });
+  ok(miss.missing === 'Gone' && miss.fields.family === '' && miss.fields.font === 'sans', 'a missing font is named and the bundled one used');
+  TF.changeText(sk, rec.id, { text: 'Abc', ...miss.fields }, miss.font);
+  ok(!rec.family, 'set again in the bundled font, the name is dropped');
+  const part = P.newPart('L'); const sk2 = S.newSketch(); TF.addText(sk2, { text: 'Ab', font: 'serif', family: 'Gone', size: 10 }, font('serif'));
+  P.addFeature(part, 'sketch', { plane: front, sketch: sk2 });
+  const re = P.readPart(P.toJSON(part)), used = TX.partFontFamilies(re);
+  ok(P.fileVersion(part) === 65 && used.length === 1 && used[0].family === 'Gone' && used[0].font === 'serif' && re.features[0].sketch.texts[0].loops.join() === sk2.texts[0].loops.join(), 'save and reopen keeps the family name, its stand-in and the letters');
+  const bad = JSON.parse(P.toJSON(part)); bad.features[0].sketch.texts[0].family = 'x"y';
+  let rej = false; try { P.readPart(JSON.stringify(bad)); } catch { rej = true; }
+  ok(rej, 'a damaged family name is refused');
+  TF.setLocalFontSource(null);
+}
+
+section('MW.708: CFF outlines, a font file kept in the part, twelve more fonts');
+{
+  const F = await import(DEV + 'text-font-file.js');
+  const read = (fam, b = false, i = false) => new Uint8Array(fs.readFileSync(fontPath(fam, b, i)));
+  const otf = read('humanist');
+  const src = TF.parseFont(otf, { overlaps: true, file: true });
+  ok(src.cff === true && src.unitsPerEm === 1000 && src.capHeight === 656, `Source Sans 3 .otf is read as CFF: em ${src.unitsPerEm}, capital ${src.capHeight}`);
+  // known outlines in font units: the TrueType build of the same design (SourceSans3-Regular.ttf, same release) gives these boxes and areas
+  const ar = (ls) => ls.reduce((n, l) => n + area(l.flat()), 0);
+  const bx = (ls) => box(ls.map((l) => l.flat())), near1 = (a, b) => Math.abs(a - b) <= 0.005 * Math.abs(b);
+  for (const [ch, n, a, x0, y0, x1, y1] of [['H', 1, -131512, 90, 0, 562, 656], ['O', 2, -140314, 52, -12, 613, 668], ['a', 2, -99291, 51, -12, 433, 498], ['g', 3, -142650, 45, -224, 492, 498], ['&', 3, -147232, 32, -12, 594, 668]]) {
+    const g = src.outline(ch.codePointAt(0)).loops, b = bx(g);
+    ok(g.length === n && near1(ar(g), a) && [b.x0 - x0, b.y0 - y0, b.x1 - x1, b.y1 - y1].every((d) => Math.abs(d) < 1), `CFF "${ch}": ${g.length} loops, area ${ar(g).toFixed(0)} (TrueType ${a}), box ${[b.x0, b.y0, b.x1, b.y1].map((v) => v.toFixed(0)).join(' ')}`);
+  }
+  const O = TF.layoutText(src, { text: 'O', size: 10 });
+  ok(O.length === 2 && area(O[0]) > 0 && area(O[1]) < 0, 'CFF letters come out like TrueType ones: outer counter-clockwise, hole clockwise');
+  // refusals
+  const why = (bytes) => { try { TF.parseFontFile(bytes, 'x.otf'); return ''; } catch (e) { return e.message; } };
+  const retag = (bytes, from, to) => { const c = bytes.slice(), at = Buffer.from(c).indexOf(from); c.set(Buffer.from(to), at); return c; };
+  ok(/CFF2/.test(why(retag(otf, 'CFF ', 'CFF2'))), 'CFF2 outlines are refused with the reason: ' + why(retag(otf, 'CFF ', 'CFF2')));
+  ok(/variable font/.test(why(retag(otf, 'GDEF', 'fvar'))), 'a variable font is refused with the reason');
+  ok(/not a font/.test(why(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]))), 'something else is refused as not a font');
+  ok(/not a font/.test(why(otf.slice(0, 5000))), 'a cut-off file is refused');
+  // every letter of every bundled face reads
+  let faces = 0, broken = [];
+  for (const [key, def] of Object.entries(TF.BUNDLED)) for (const st of def.styles) {
+    try { const f = TF.parseFont(read(key, st.includes('Bold'), st.includes('Italic'))); for (const ch of 'ABCabcgop0123&@') if (!f.outline(ch.codePointAt(0)).loops.length) broken.push(key + st + ch); faces++; } catch (e) { broken.push(key + st + ' ' + e.message); }
+  }
+  ok(!broken.length && TX.FAMILIES.length === 19, `${TX.FAMILIES.length} fonts come with the app, ${faces} faces read ${broken.slice(0, 5).join(', ')}`);
+  // the joining script: one word, one shape
+  const outers = (fam, text) => TF.layoutText(font(fam), { text, size: 10, kern: true }).filter((l) => area(l) > 0).length;
+  for (const w of ['hello', 'mum', 'canoe', 'welcome']) ok(outers('joined', w) === 1, `joined script "${w}" is one shape (${outers('joined', w)})`);
+  // a picked file travels in the part
+  for (const [fam, name] of [['humanist', 'My Face.otf'], ['geometric', 'My Face.ttf']]) {
+    const entry = F.fontFileEntry(name, read(fam));
+    const got = await TF.resolveText({ font: 'sans', file: entry.id, fileName: name, bold: true });
+    ok(got.fontFile === entry && got.fields.bold === false && got.fields.file === entry.id, `${name}: the picked file sets the letters, one style`);
+    const part = P.newPart('F'), sk = S.newSketch();
+    const rec = TF.addText(sk, { text: 'Disk', size: 10, ...got.fields }, got.font);
+    F.keepFontFile(part, entry);
+    F.keepFontFile(part, F.fontFileEntry('unused.ttf', read('hand')));
+    const s0 = P.addFeature(part, 'sketch', { plane: front, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: s0.id, op: 'add', end: 'blind', depth: 2 });
+    const json = JSON.parse(P.toJSON(part));
+    ok(json.version === 80 && json.fontFiles.length === 1 && json.fontFiles[0].id === entry.id && json.fontFiles[0].size === entry.size, `${name}: version ${json.version}, only the used file is written`);
+    const re = P.readPart(JSON.stringify(json));
+    ok(re.fontFiles.length === 1 && re.features[0].sketch.texts[0].fileName === name && re.features[0].sketch.texts[0].loops.join() === rec.loops.join(), `${name}: reopened with the file and the same letters`);
+    ok(Buffer.from(F.fromB64(re.fontFiles[0].data)).equals(Buffer.from(read(fam))), `${name}: the bytes are the file's`);
+    ok(good(rm(re)), `${name}: the reopened part builds`);
+    const lost = await TF.resolveText({ font: 'serif', file: 'f0000000000000000', fileName: 'gone.ttf' });
+    ok(lost.missing === 'gone.ttf' && lost.fields.file === '' && lost.fields.font === 'serif', 'a file that is not there falls back and is named');
+    TF.changeText(re.features[0].sketch, rec.id, lost.fields, lost.font);
+    ok(!re.features[0].sketch.texts[0].file && !re.features[0].sketch.texts[0].fileName, 'set in a bundled font again, the file is let go');
+    ok(!JSON.parse(P.toJSON(re)).fontFiles, 'and its bytes are no longer written');
+    const bad = structuredClone(json); bad.fontFiles[0].data = 'not base64!';
+    ok(!P.readPart(JSON.stringify(bad)).fontFiles && P.lastFolderNotes().some((n) => n.key === 'model.sketch.text.file_dropped'), 'a damaged kept file is left out with a line');
+  }
+  ok(F.overTotal({ features: [] }, { id: 'f1111111111111111', size: F.MAX_FONT_TOTAL + 1 }) === true, 'the ceiling for one part is kept');
+  const nk = P.newPart('N'), skn = S.newSketch(); TF.addText(skn, { text: 'x', font: 'joined', size: 5 }, font('joined')); P.addFeature(nk, 'sketch', { plane: front, sketch: skn });
+  ok(P.fileVersion(nk) === 80, `one of the twelve new fonts says version ${P.fileVersion(nk)}`);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

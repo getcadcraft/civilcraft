@@ -17,7 +17,8 @@ import { AREA_UNITS, STATUSES, TENURES, KINDS, recordOf, addRecord, setRecord, r
 import { reconcile, checkLots, toProblems, reconcileCsv } from './reconcile.js';
 import { subdivide, consolidate, moveBoundary, designate, schedule, onLine } from './proposal.js';
 import { lineage, descendants, lineageRows, lineageText } from './lineage.js';
-import { snapRing } from './geo.js';
+import { snapRing, flatten, flattenOpen } from './geo.js';
+import { curvedArea, curvedLength } from './frontage.js';
 import { makeFieldLink, pointNote } from './fieldlink.js';
 import { cleanPack, fill, toMarkdown, toHtml, dataFor, BUILT_IN, UNIT_WORDS } from './documents.js';
 import { area as ringArea, centroid, pointInRing } from './geo.js';
@@ -439,7 +440,7 @@ export function mountPanel(root, ctx) {
   const placeLots = () => { const b = book(), um = host.unitM(), kk = k2(); return parcels().map((p) => { const r = recordOf(b, p.id), f = frontOf(p.id, p.ring); return { name: p.name, zone: r?.zone || '', areaM2: p.area * kk, widthM: f ? f.m : null, depthM: f ? depthFrom(p.ring, f.line[0], f.line[1]) * um : null }; }); };
   /** The lots a proposal would make, measured the same way: the street line is the parents' (a lot that has none of it has no width to compare). */
   const placeDraftLots = (p) => { const um = host.unitM(), kk = k2(), fronts = (p.parents || []).map((id) => host.frontLine(id)).filter(Boolean);
-    return p.children.map((c) => ({ name: c.name, zone: c.zone, areaM2: ringArea(c.pts) * kk, widthM: fronts.length ? fronts.reduce((m, f) => m + onLine(c.pts, f[0], f[1], 1e-6), 0) * um : null, depthM: fronts.length === 1 ? depthFrom(c.pts, fronts[0][0], fronts[0][1]) * um : null })); };
+    return p.children.map((c) => ({ name: c.name, zone: c.zone, areaM2: curvedArea(c.pts) * kk, widthM: c.front !== undefined ? c.front * um : fronts.length ? fronts.reduce((m, f) => m + onLine(c.pts, f[0], f[1], 1e-6), 0) * um : null, depthM: fronts.length === 1 ? depthFrom(c.pts, fronts[0][0], fronts[0][1]) * um : null })); };
   function placeCheck() {
     const pack = placeNow(); if (!pack) { say(t('lr.place.pick'), true); return null; }
     lastPlace = checkPlace(placeLots(), pack, { yardM: book().settings.yardM }); drawPlace(); return lastPlace;
@@ -478,14 +479,58 @@ export function mountPanel(root, ctx) {
     btn(t('lr.place.open'), () => pickFile('.json,application/json', (text) => openRules(text))), field(t('lr.place.yard'), yardIn), placeBox);
 
   // ================================================================ Change parcels
-  const kindSel = sel([['equal', t('lr.ch.equal')], ['areas', t('lr.ch.areas')], ['line', t('lr.ch.line')], ['path', t('lr.ch.path')], ['arc', t('lr.ch.arc')], ['arcarea', t('lr.ch.arcarea')], ['consolidate', t('lr.ch.consolidate')], ['boundary', t('lr.ch.boundary')], ['designate', t('lr.ch.designate')]], 'equal', { 'data-lr-kind': '' });
+  const kindSel = sel([['equal', t('lr.ch.equal')], ['areas', t('lr.ch.areas')], ['line', t('lr.ch.line')], ['path', t('lr.ch.path')], ['arc', t('lr.ch.arc')], ['arcarea', t('lr.ch.arcarea')], ['slide', t('lr.ch.slide')], ['swing', t('lr.ch.swing')], ['consolidate', t('lr.ch.consolidate')], ['boundary', t('lr.ch.boundary')], ['designate', t('lr.ch.designate')]], 'equal', { 'data-lr-kind': '' });
   const pickBox = el('div', { className: 'lr-scroll' }), paramBox = el('div'), outBox = el('div'), rulesBox = el('div'), propBox = el('div');
   const X = { n: el('input', { type: 'number', min: '2', max: '200', step: '1', value: '2' }), az: el('input', { type: 'number', min: '0', max: '360', step: 'any', value: '0' }), areas: el('input', { type: 'text', placeholder: '500, 700' }),
     x1: el('input', { type: 'number', step: 'any' }), y1: el('input', { type: 'number', step: 'any' }), x2: el('input', { type: 'number', step: 'any' }), y2: el('input', { type: 'number', step: 'any' }),
     path: el('textarea', { rows: '3', placeholder: '0,50; 40,50,0.3; 90,80', 'data-lr-path': '' }), bulge: el('input', { type: 'number', step: 'any', value: '0.5' }), tarea: el('input', { type: 'number', min: '0', step: 'any' }), fill: el('input', { type: 'checkbox', 'data-lr-fill': '' }),
+    angle: el('input', { type: 'number', min: '5', max: '175', step: 'any', value: '90', 'data-lr-angle': '' }), fromEnd: el('input', { type: 'checkbox', 'data-lr-fromend': '' }),
+    px: el('input', { type: 'number', step: 'any', 'data-lr-px': '' }), py: el('input', { type: 'number', step: 'any', 'data-lr-py': '' }), naming: sel([['next', t('lr.ch.names.next')], ['letters', t('lr.ch.names.letters')]], 'next', { 'data-lr-naming': '' }),
     use: el('input', { type: 'text', maxlength: '80' }), zone: el('input', { type: 'text', maxlength: '80' }), reason: el('textarea', { rows: '2', maxlength: '4000' }), title: el('input', { type: 'text', maxlength: '160' }) };
   const picked = new Set();
-  const lotOf = (p, b) => { const r = recordOf(b, p.id); return { id: p.id, name: p.name, ring: p.ring, area: p.area, use: r?.use || '', zone: r?.zone || '', ref: r?.ref || '' }; };
+  // 0.15 MW.846: the sides of the one ticked parcel that are its street frontage (by number from 0, the parcel's own courses)
+  const front = { id: null, sides: new Set() };
+  const frontLot = () => (picked.size === 1 ? parcels().find((p) => picked.has(p.id) && p.pts) || null : null);
+  function frontPicker(swing) {
+    const p = frontLot();
+    if (!p) return el('p', { className: 'lr-note', 'data-lr-frontnone': '' }, t('lr.fr.pickone'));
+    const n = p.pts.length, um = host.unitM();
+    if (front.id !== p.id) {
+      front.id = p.id; front.sides = new Set(); X.px.value = ''; X.py.value = '';
+      const f = host.frontLine(p.id), i = f ? p.pts.findIndex((v, k) => v.x === f[0].x && v.y === f[0].y && p.pts[(k + 1) % n].x === f[1].x && p.pts[(k + 1) % n].y === f[1].y) : -1;
+      if (i >= 0) front.sides.add(i);   // the street line its zoning names, to start with
+    }
+    for (const i of [...front.sides]) if (i >= n) front.sides.delete(i);
+    const toggle = (i) => { if (front.sides.has(i)) front.sides.delete(i); else front.sides.add(i); drawParams(); };
+    const sides = p.pts.map((a, i) => flattenOpen([a, { x: p.pts[(i + 1) % n].x, y: p.pts[(i + 1) % n].y }], curvedLength(p.pts, i) / 2000));
+    const all = sides.flat(); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of all) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+    const span = Math.max(x1 - x0, y1 - y0, 1e-6), pad = span * 0.12, o = p.pts[0];
+    const at = (q) => (q.x - o.x).toFixed(4) + ',' + (o.y - q.y).toFixed(4);   // drawn about the first corner: survey coordinates are large
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'lr-pic'); svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', t('lr.fr.picture')); svg.setAttribute('data-lr-frontpic', '');
+    svg.setAttribute('viewBox', `${x0 - o.x - pad} ${o.y - y1 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
+    const node = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); if (text !== undefined) e.textContent = text; return e; };
+    sides.forEach((q, i) => {
+      const pts = q.map(at).join(' '), on = front.sides.has(i);
+      svg.append(node('polyline', { points: pts, fill: 'none', stroke: on ? '#d9480f' : 'currentColor', 'stroke-width': span / (on ? 60 : 200) }));
+      const hit = node('polyline', { points: pts, fill: 'none', stroke: 'transparent', 'stroke-width': span / 14, 'data-lr-side': i, style: 'cursor:pointer' }); hit.addEventListener('click', () => toggle(i)); svg.append(hit);
+      const m = q.length > 2 ? q[Math.floor(q.length / 2)] : { x: (q[0].x + q[1].x) / 2, y: (q[0].y + q[1].y) / 2 };
+      svg.append(node('text', { x: m.x - o.x, y: o.y - m.y, 'font-size': span / 18, 'text-anchor': 'middle', 'dominant-baseline': 'middle', fill: 'currentColor', 'pointer-events': 'none' }, String(i + 1)));
+    });
+    if (swing) p.pts.forEach((v, i) => {
+      const chosen = X.px.value !== '' && Number(X.px.value) === v.x && Number(X.py.value) === v.y;
+      const c = node('circle', { cx: v.x - o.x, cy: o.y - v.y, r: span / (chosen ? 28 : 45), fill: chosen ? '#d9480f' : 'currentColor', 'data-lr-corner': i, style: 'cursor:pointer' });
+      c.append(node('title', {}, t('lr.fr.corner', { n: i + 1 })));
+      c.addEventListener('click', () => { X.px.value = String(v.x); X.py.value = String(v.y); drawParams(); }); svg.append(c);
+    });
+    const corner = sel([['', t('lr.fr.pivot.point')], ...p.pts.map((v, i) => [String(i), t('lr.fr.corner', { n: i + 1 })])], String(p.pts.findIndex((v) => X.px.value !== '' && Number(X.px.value) === v.x && Number(X.py.value) === v.y)).replace('-1', ''), { 'data-lr-pivot': '' });
+    corner.onchange = () => { const v = p.pts[Number(corner.value)]; if (corner.value !== '' && v) { X.px.value = String(v.x); X.py.value = String(v.y); drawParams(); } };
+    return el('div', {}, el('p', { className: 'lr-note' }, t('lr.fr.help')), svg,
+      el('div', { className: 'lr-scroll', role: 'group', 'aria-label': t('lr.fr.sides') }, ...p.pts.map((v, i) => { const c = el('input', { type: 'checkbox', 'data-lr-front': i }); c.checked = front.sides.has(i); c.onchange = () => toggle(i); return el('label', { className: 'lr-row' }, c, el('span', {}, t(v.b ? 'lr.fr.side.curve' : 'lr.fr.side', { n: i + 1, len: Lg(curvedLength(p.pts, i) * um) }))); })),
+      swing ? el('div', {}, field(t('lr.fr.pivot'), corner), el('div', { className: 'lr-two' }, field('X (E)', X.px), field('Y (N)', X.py))) : field(t('lr.fr.angle'), X.angle),
+      el('label', { className: 'lr-row' }, X.fromEnd, el('span', {}, t('lr.fr.fromend'))));
+  }
+  const lotOf = (p, b) => { const r = recordOf(b, p.id); return { id: p.id, name: p.name, ring: p.ring, pts: p.pts, area: p.area, use: r?.use || '', zone: r?.zone || '', ref: r?.ref || '' }; };
   function drawParams() {
     const k = kindSel.value, line = el('div', { className: 'lr-two' }, field('X1 (E)', X.x1), field('Y1 (N)', X.y1), field('X2 (E)', X.x2), field('Y2 (N)', X.y2));
     paramBox.replaceChildren(
@@ -493,6 +538,8 @@ export function mountPanel(root, ctx) {
       k === 'equal' || k === 'areas' ? field(t('lr.ch.az'), X.az) : '', k === 'line' || k === 'boundary' ? el('div', {}, el('p', { className: 'lr-note' }, t('lr.ch.line.help')), line) : '',
       k === 'path' ? el('div', {}, el('p', { className: 'lr-note' }, t('lr.ch.path.help')), field(t('lr.ch.path.points'), X.path)) : '',
       k === 'arc' || k === 'arcarea' ? el('div', {}, el('p', { className: 'lr-note' }, t(k === 'arc' ? 'lr.ch.arc.help' : 'lr.ch.arcarea.help')), line, k === 'arc' ? field(t('lr.ch.bulge'), X.bulge) : field(t('lr.ch.leftarea', { unit: UNIT_WORDS[unit] }), X.tarea)) : '',
+      k === 'slide' || k === 'swing' ? el('div', {}, frontPicker(k === 'swing'), field(t('lr.ch.areas.list', { unit: UNIT_WORDS[unit] }), X.areas)) : '',
+      host.lotNames && ['equal', 'areas', 'line', 'path', 'arc', 'arcarea', 'slide', 'swing'].includes(k) ? field(t('lr.ch.names'), X.naming) : '',
       k === 'consolidate' ? el('label', { className: 'lr-row' }, X.fill, el('span', {}, t('lr.ch.fill'))) : '',
       k === 'designate' ? el('div', { className: 'lr-two' }, field(t('lr.ch.touse'), X.use), field(t('lr.ch.tozone'), X.zone)) : '',
       field(t('lr.ch.title'), X.title), field(t('lr.ch.reason'), X.reason));
@@ -502,7 +549,7 @@ export function mountPanel(root, ctx) {
   function propose(spec) {
     const b = book(), all = parcels(), lots = spec.parcels.map((id) => all.find((p) => p.id === id)).filter(Boolean).map((p) => lotOf(p, b));
     const need = spec.kind === 'consolidate' ? 2 : spec.kind === 'boundary' ? 2 : 1;
-    if (lots.length < need || ((spec.kind === 'boundary') && lots.length !== 2) || (['equal', 'areas', 'line', 'path', 'arc', 'arcarea'].includes(spec.kind) && lots.length !== 1)) { say(t('lr.ch.err.pick.' + spec.kind), true); return null; }
+    if (lots.length < need || ((spec.kind === 'boundary') && lots.length !== 2) || (['equal', 'areas', 'line', 'path', 'arc', 'arcarea', 'slide', 'swing'].includes(spec.kind) && lots.length !== 1)) { say(t('lr.ch.err.pick.' + spec.kind), true); return null; }
     const dir = (90 - (Number(spec.az) || 0)) * Math.PI / 180, tol = Math.max(1e-6, b.settings.gapTol / host.unitM() / 100);
     let r;
     if (spec.kind === 'equal') r = subdivide(lots[0], { mode: 'equal', dir, n: spec.n });
@@ -514,29 +561,34 @@ export function mountPanel(root, ctx) {
       else if (spec.kind === 'arc') r = subdivide(lots[0], { mode: 'arc', p: spec.p, q: spec.q, bulge: spec.bulge, tol: ctol });
       else r = subdivide(lots[0], { mode: 'arcarea', p: spec.p, q: spec.q, area: spec.area / k2(), tol: ctol });
     }
+    else if (spec.kind === 'slide' || spec.kind === 'swing') {   // 0.15 MW.846: along the frontage, curves kept
+      r = subdivide(lots[0], { mode: spec.kind, pts: lots[0].pts, courses: spec.courses, angle: spec.angle, pivot: spec.pivot, fromEnd: !!spec.fromEnd, areas: (spec.areas || []).map((a) => a / k2()) });
+    }
     else if (spec.kind === 'consolidate') r = consolidate(lots, tol, { fill: !!spec.fill });
     else if (spec.kind === 'boundary') r = moveBoundary(lots[0], lots[1], spec.p, spec.q, tol);
     else r = designate(lots, { use: spec.use, zone: spec.zone });
-    if (!r.ok) { draft = null; say(r.holes ? t('lr.ch.err.holegap', { area: A(r.holes.reduce((m, h) => m + h.area, 0) * k2()) }) : t('lr.ch.err.' + r.why, { n: r.n ?? r.pieces ?? '' }), true); drawDraft(); return null; }
-    draft = r.proposal; if (r.filled) draft._filled = r.filled * k2(); if (r.pinched) draft._pinched = r.pinched.length; draft.made = Date.now(); draft.reason = String(spec.reason || ''); if (spec.title) draft.title = String(spec.title).slice(0, 160);
+    if (!r.ok) { draft = null; say(r.holes ? t('lr.ch.err.holegap', { area: A(r.holes.reduce((m, h) => m + h.area, 0) * k2()) }) : t((spec.kind === 'slide' || spec.kind === 'swing' ? 'lr.fr.err.' : 'lr.ch.err.') + r.why, { n: r.n ?? r.pieces ?? '' }), true); drawDraft(); return null; }
+    draft = r.proposal;
+    if (draft.kind === 'subdivision' && spec.naming === 'next' && host.lotNames) { const names = host.lotNames(draft.children.length); if (names) draft.children.forEach((c, i) => { c.name = names[i]; }); }
+    if (r.filled) draft._filled = r.filled * k2(); if (r.pinched) draft._pinched = r.pinched.length; draft.made = Date.now(); draft.reason = String(spec.reason || ''); if (spec.title) draft.title = String(spec.title).slice(0, 160);
     draft._lots = lots; say(t('lr.ch.worked', { n: draft.children.length })); drawDraft(); return draft;
   }
   const lotChecksOf = (p) => {
     const b = book(), fronts = (p.parents || []).map((id) => host.frontLine(id)).filter(Boolean);
-    return checkLots(p.children.map((c) => ({ name: c.name, use: c.use, areaM2: ringArea(c.pts) * k2(), frontageM: fronts.length ? fronts.reduce((m, f) => m + onLine(c.pts, f[0], f[1], 1e-6), 0) * host.unitM() : null })), b.rules);
+    return checkLots(p.children.map((c) => ({ name: c.name, use: c.use, areaM2: curvedArea(c.pts) * k2(), frontageM: c.front !== undefined ? c.front * host.unitM() : fronts.length ? fronts.reduce((m, f) => m + onLine(c.pts, f[0], f[1], 1e-6), 0) * host.unitM() : null })), b.rules);
   };
   const schedOf = (p) => schedule(p, { unitM: host.unitM(), parents: p._lots || null });
   function picture(p) {
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'lr-pic'); svg.setAttribute('role', 'img'); svg.setAttribute('data-lr-pic', '');
-    const all = p.children.flatMap((c) => c.pts); if (!all.length) return svg;
+    const rings = p.children.map((c) => flatten(c.pts, Math.sqrt(curvedArea(c.pts)) / 2000)), all = rings.flat(); if (!all.length) return svg;
     let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
     for (const q of all) { a = Math.min(a, q.x); b = Math.min(b, q.y); c = Math.max(c, q.x); d = Math.max(d, q.y); }
     const span = Math.max(c - a, d - b, 1e-6), pad = span * 0.06;
     svg.setAttribute('viewBox', `${a - pad} ${-(d + pad)} ${c - a + 2 * pad} ${d - b + 2 * pad}`);
     p.children.forEach((ch, i) => {
-      const g = document.createElementNS(NS, 'polygon'); g.setAttribute('points', ch.pts.map((q) => q.x.toFixed(3) + ',' + (-q.y).toFixed(3)).join(' '));
+      const g = document.createElementNS(NS, 'polygon'); g.setAttribute('points', rings[i].map((q) => q.x.toFixed(3) + ',' + (-q.y).toFixed(3)).join(' '));
       g.setAttribute('fill', HUES[i % HUES.length]); g.setAttribute('fill-opacity', '0.25'); g.setAttribute('stroke', HUES[i % HUES.length]); g.setAttribute('stroke-width', String(span / 250)); svg.append(g);
-      const cx = ch.pts.reduce((m, q) => m + q.x, 0) / ch.pts.length, cy = ch.pts.reduce((m, q) => m + q.y, 0) / ch.pts.length;
+      const cx = rings[i].reduce((m, q) => m + q.x, 0) / rings[i].length, cy = rings[i].reduce((m, q) => m + q.y, 0) / rings[i].length;
       const tx = document.createElementNS(NS, 'text'); tx.setAttribute('x', String(cx)); tx.setAttribute('y', String(-cy)); tx.setAttribute('font-size', String(span / 22)); tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('fill', 'currentColor'); tx.textContent = ch.name; svg.append(tx);
     });
     return svg;
@@ -546,7 +598,7 @@ export function mountPanel(root, ctx) {
     const s = schedOf(draft), ck = lotChecksOf(draft), bal = Math.abs(s.balanceM2) < 0.005;
     outBox.replaceChildren(picture(draft),
       table([t('lr.col.before'), t('lr.col.area'), t('lr.f.use'), t('lr.f.zone')], s.before.map((r) => ({ cells: [r.name, A(r.areaM2), r.use, r.zone] }))),
-      table([t('lr.col.after'), t('lr.col.area'), t('lr.f.use'), t('lr.f.zone')], s.after.map((r) => ({ cells: [r.name, A(r.areaM2), r.use, r.zone] })), { 'data-lr-after': '' }),
+      table([t('lr.col.after'), t('lr.col.area'), ...(draft.children.some((c) => c.front !== undefined) ? [t('lr.site.frontage')] : []), t('lr.f.use'), t('lr.f.zone')], s.after.map((r, i) => ({ cells: [r.name, A(r.areaM2), ...(draft.children[i].front !== undefined ? [Lg(draft.children[i].front * host.unitM())] : []), r.use, r.zone] })), { 'data-lr-after': '' }),
       el('p', { className: bal ? 'lr-ok' : 'lr-warn', 'data-lr-balance': '' }, bal ? t('lr.ch.balanced', { area: A(s.afterM2) }) : t('lr.ch.unbalanced', { area: A(s.balanceM2) })),
       ck.length ? el('ul', { 'data-lr-lotchecks': '' }, ...ck.map((c) => el('li', { className: 'lr-warn' }, t('lr.rulemsg.' + c.code, { lot: c.lot, value: fx(c.value, 1), limit: fx(c.limit, 1) })))) : (book().rules.length ? el('p', { className: 'lr-ok' }, t('lr.rule.pass')) : ''),
       placeNow() ? (() => { const pk = placeNow(), r = checkPlace(placeDraftLots(draft), pk, { yardM: book().settings.yardM }); return el('div', { 'data-lr-draftplace': '' }, el('p', { className: r.findings.length ? 'lr-warn' : 'lr-ok' }, t('lr.place.summary', { judged: r.judged, below: r.findings.length, un: r.unjudged.length }) + ' ' + pk.name), el('ul', {}, ...placeLines(r, pk))); })() : '',
@@ -599,12 +651,12 @@ export function mountPanel(root, ctx) {
   }
   function drawPick() {
     const ps = parcels(); for (const id of [...picked]) if (!ps.some((p) => p.id === id)) picked.delete(id);
-    pickBox.replaceChildren(ps.length ? el('div', {}, ...ps.map((p) => { const c = el('input', { type: 'checkbox', 'data-lr-pick': p.id }); c.checked = picked.has(p.id); c.onchange = () => { if (c.checked) picked.add(p.id); else picked.delete(p.id); }; return el('label', { className: 'lr-row' }, c, el('span', {}, p.name + ' — ' + A(p.area * k2()))); })) : el('p', { className: 'lr-note' }, t('lr.rec.noparcels')));
+    pickBox.replaceChildren(ps.length ? el('div', {}, ...ps.map((p) => { const c = el('input', { type: 'checkbox', 'data-lr-pick': p.id }); c.checked = picked.has(p.id); c.onchange = () => { if (c.checked) picked.add(p.id); else picked.delete(p.id); drawParams(); }; return el('label', { className: 'lr-row' }, c, el('span', {}, p.name + ' — ' + A(p.area * k2()))); })) : el('p', { className: 'lr-note' }, t('lr.rec.noparcels')));
   }
   /** "x,y; x,y,b; x,y" → [{ x, y, b? }] | null: each point an easting and northing; a bulge after them bends the piece that starts there. */
   const parsePath = (text) => { const out = String(text || '').split(/[;\n]+/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(/[,\s]+/).map(Number)); return out.length >= 2 && out.every((v) => v.length >= 2 && v.every(Number.isFinite)) ? out.slice(0, 200).map(([x, y, b]) => (b ? { x, y, b } : { x, y })) : null; };
   const specFromForm = () => ({ kind: kindSel.value, parcels: [...picked], n: Number(X.n.value), az: Number(X.az.value), areas: X.areas.value.split(/[,;\s]+/).map(Number).filter((v) => v > 0).map((v) => toM2(v, unit)),
-    p: { x: Number(X.x1.value), y: Number(X.y1.value) }, q: { x: Number(X.x2.value), y: Number(X.y2.value) }, path: parsePath(X.path.value), bulge: Number(X.bulge.value), area: toM2(Number(X.tarea.value), unit), fill: X.fill.checked, use: X.use.value, zone: X.zone.value, title: X.title.value, reason: X.reason.value });
+    p: { x: Number(X.x1.value), y: Number(X.y1.value) }, q: { x: Number(X.x2.value), y: Number(X.y2.value) }, courses: front.id && picked.has(front.id) ? [...front.sides] : [], angle: Number(X.angle.value), pivot: X.px.value === '' || X.py.value === '' ? null : { x: Number(X.px.value), y: Number(X.py.value) }, fromEnd: X.fromEnd.checked, naming: X.naming.value, path: parsePath(X.path.value), bulge: Number(X.bulge.value), area: toM2(Number(X.tarea.value), unit), fill: X.fill.checked, use: X.use.value, zone: X.zone.value, title: X.title.value, reason: X.reason.value });
   const changeFold = fold('change', t('lr.sec.change'), el('p', { className: 'lr-note' }, t('lr.ch.help')), field(t('lr.ch.kind'), kindSel), pickBox, paramBox,
     btn(t('lr.ch.work'), () => propose(specFromForm()), { 'data-lr-work': '' }), outBox, el('h4', {}, t('lr.rule.title')), rulesBox, el('h4', {}, t('lr.ch.kepttitle')), propBox);
 

@@ -88,6 +88,10 @@
 .cc-in-menu > .cc-in-splitarrow:hover, .cc-in-menu[open] > .cc-in-splitarrow, .cc-in-menu > .cc-in-moresum:hover, .cc-in-menu[open] > .cc-in-moresum { background: var(--ink); color: var(--sheet); }
 .cc-in-splitarrow:focus-visible, .cc-in-moresum:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: -3px; }
 .cc-in-splitmenu > .cc-in-list { left: 0; min-width: 12rem; }
+/* owner 2026-12-13: a menu split's face is its summary (one button that only opens the list) */
+.cc-in-split-menu > summary.cc-in-tool { list-style: none; cursor: pointer; }
+.cc-in-split-menu > summary.cc-in-tool::-webkit-details-marker { display: none; }
+.cc-in-split-menu > summary.cc-in-tool i.cc-in-split-caret { font-size: .5rem; margin-inline-start: .2rem; vertical-align: .1em; }
 /* group name along the bottom, with its arrow for the group's extra tools */
 .cc-in-plabel { display: flex; align-items: center; justify-content: center; gap: .15rem; }
 .cc-in-pname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

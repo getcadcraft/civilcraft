@@ -6,6 +6,9 @@
  * the same code. No server: a shared or synced folder is enough (cloud mode with server-side locks is a later step).
  * Canonical here (lib/vault); CadCraft's copy is written by `node tools/vault/sync.mjs`.
  *
+ * Archive (MW.733) puts a file away: `archived` is set, the state and every file on disk stay as they are. An archived file takes
+ * no change but `unarchive`. A build older than this one reports the two events as `bad_event` and shows the file as not archived.
+ *
  * On disk, inside the project folder:
  *   .ccvault/vault.json         { format 'cc-vault-1', name, created, seq, logSize, settings, files: { <id>: FileRec } }
  *                               a snapshot: rebuilt from the log whenever the log is ahead of it (or it is missing/broken)
@@ -16,7 +19,7 @@
  *
  * FileRec = { id, path, kind, number?, state: 'wip'|'review'|'released'|'obsolete', rev ('A.1' … 'A', see vault-rev.js),
  *             next? (the letter a new revision is heading to, while it has no check-in yet), sha, size, created, updated,
- *             approver?, uses: [Link] (vault-links.js), revs: [{ rev, sha, size, at, by, note, approver?, released? }],
+ *             approver?, archived?: { by, at, reason }, uses: [Link] (vault-links.js), revs: [{ rev, sha, size, at, by, note, approver?, released? }],
  *             lock: { user, machine, at, note } | null   (a mirror of the lock file; the lock file decides) }
  *
  * States and rules:
@@ -34,17 +37,22 @@
  *   Vault: state() · files() (with the live lock and `stale`) · file(id) · byPath(path) · scan() (untracked / missing / modified)
  *          add(path, { kind, note, uses, number }) · checkOut(id, { note, newRevision }) · checkIn(id, { note, uses, keep })
  *          undoCheckOut(id, { revert }) · submit(id, { note }) · reject(id, { reason }) · approve(id, { approver, note })
- *          obsolete(id, { reason }) · rename(id, newPath) · breakLock(id, { reason }) · restore(id, rev) · setSettings(patch)
+ *          obsolete(id, { reason }) · archive(id, { reason }) · unarchive(id) · rename(id, newPath) · breakLock(id, { reason }) · restore(id, rev) · setSettings(patch)
+ *          copyTo(otherFs, [{ id } | { path }], { sub, withUses, from, onProgress }) → { ok, inVault, folder, copied, skipped, failed }
+ *          folders() → every folder a file may be moved into · moveFiles([{ id } | { path }], folder, { onProgress }) → { ok, folder, moved, skipped, left, broken }
+ *   A file that changes place (rename, moveFiles) keeps its id, so its history, lock and revision copies stay with it. The copy is
+ *   written and read back before the original is removed; any error leaves the original. The `rename` event's `relink` makes
+ *   the links recorded on other files follow.
  *          revBytes(id, rev) · history(id) · events() · verify() → [problems]
  *   Every change returns { ok: true, … } or { ok: false, code, … } (codes: no_user, not_found, exists, missing_file, outside,
  *   locked, not_locked, not_holder, released, in_review, obsolete, state, checked_out, nothing_to_submit, no_approver,
- *   not_approver, approver_is_author, no_reason, not_admin, no_rev, busy).
+ *   not_approver, approver_is_author, no_reason, not_admin, no_rev, busy, archived, not_archived, copy_failed, bad_folder, same_folder).
  *
  *   replay(text) → { state, problems }   the log alone → the vault's files (what vault.json must equal)
  */
 import { VAULT_DIR, cleanRel, toU8 } from './vault-fs.js';
 import { firstWip, nextWip, released, isWip, parseRev, letterAt, indexOf } from './vault-rev.js';
-import { indexLinks } from './vault-links.js';
+import { indexLinks, resolveRef, linkTarget } from './vault-links.js';
 
 export const FORMAT = 'cc-vault-1';
 export const STATES = ['wip', 'review', 'released', 'obsolete'];
@@ -78,6 +86,22 @@ export function kindOf(path) {
     png: 'image', jpg: 'image', jpeg: 'image', csv: 'table', xlsx: 'table', txt: 'text', md: 'text', docx: 'document' }[ext] || 'other';
 }
 
+/**
+ * A destination folder as typed → its clean project-relative form ('' = the top of the project), or null when a folder of that
+ * name cannot be used: the vault's own and other dot folders (scan() does not look in them), characters Windows or a browser
+ * refuses, or deeper than scan() looks.
+ */
+export function cleanFolder(name) {
+  const s = String(name ?? '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  if (!s) return '';
+  const parts = s.split('/').map((p) => p.trim());
+  if (parts.length > 8 || parts.some((p) => !p || p.length > 120 || p.startsWith('.') || p.startsWith('~$') || /[<>:"|?*\u0000-\u001f]/.test(p) || /[. ]$/.test(p))) return null;
+  return parts.join('/');
+}
+const parentOf = (path) => path.split('/').slice(0, -1).join('/');
+const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1);
+const sameBytes = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
+
 /** A settings object with every key, each value checked (vault.json is untrusted). */
 export function cleanSettings(raw = {}) {
   const s = { ...DEFAULT_SETTINGS };
@@ -93,7 +117,9 @@ export function cleanSettings(raw = {}) {
 
 // ---------------------------------------------------------------------------- the reducer (live changes and replay share it)
 
-function emptyState() { return { format: FORMAT, name: '', created: null, seq: 0, settings: { ...DEFAULT_SETTINGS }, files: {} }; }
+const READS = 3;   // the events this reducer knows: 2 = archive / unarchive, 3 = rename with relink (an older snapshot is rebuilt from the log)
+
+function emptyState() { return { format: FORMAT, reads: READS, name: '', created: null, seq: 0, settings: { ...DEFAULT_SETTINGS }, files: {} }; }
 
 /** Apply one event to the state (in place). Throws on an event that cannot apply (replay reports it). */
 export function applyEvent(st, ev) {
@@ -107,7 +133,7 @@ export function applyEvent(st, ev) {
       st.files[ev.id] = { id: ev.id, path: ev.path, kind: ev.kind, ...(ev.number ? { number: ev.number } : {}), state: 'wip', rev: ev.rev,
         sha: ev.sha, size: ev.size, created: ev.at, updated: ev.at, uses: ev.uses || [],
         revs: [{ rev: ev.rev, sha: ev.sha, size: ev.size, at: ev.at, by: ev.by, note: ev.note || '' }], lock: null };
-      break;
+      break;   // ev.from (a file copied from another project, see copyTo) is read from the log by the History list only
     case 'checkout': need().lock = { user: ev.by, machine: ev.machine, at: ev.at, note: ev.note || '' }; if (ev.next) { f.next = ev.next; f.state = 'wip'; } break;
     case 'checkin':
       need();
@@ -134,7 +160,16 @@ export function applyEvent(st, ev) {
       break;
     }
     case 'obsolete': need().state = 'obsolete'; break;
-    case 'rename': need().path = ev.to; break;
+    case 'archive': need().archived = { by: ev.by, at: ev.at, reason: String(ev.reason || '') }; break;
+    case 'unarchive': delete need().archived; break;
+    case 'rename': {
+      need().path = ev.to;
+      if (ev.relink) {   // the links recorded on other files follow it
+        const hit = (l) => l && l.kind !== 'part' && l.path && same(l.path, ev.from);
+        for (const x of Object.values(st.files)) if (x.uses?.some(hit)) x.uses = x.uses.map((l) => (hit(l) ? { ...l, path: ev.to } : l));
+      }
+      break;
+    }
     case 'restore': need(); break;
     case 'mutex-broken': break;
     default: throw new Error('event ' + ev.seq + ': unknown type ' + ev.type);
@@ -167,6 +202,8 @@ function readSnapshot(bytes) {
   if (!j || j.format !== FORMAT || !j.files || typeof j.files !== 'object' || !Number.isInteger(j.seq)) return null;
   for (const [id, f] of Object.entries(j.files)) {
     if (!ID_RE.test(id) || !f || f.id !== id || typeof f.path !== 'string' || !STATES.includes(f.state) || !parseRev(f.rev) || !SHA_RE.test(f.sha) || !Array.isArray(f.revs)) return null;
+    const a = f.archived;
+    if (a !== undefined && !(a && typeof a === 'object' && typeof a.by === 'string' && typeof a.reason === 'string')) return null;
   }
   j.settings = cleanSettings(j.settings || {});
   return j;
@@ -214,9 +251,10 @@ export class Vault {
     const snap = readSnapshot(await this.fs.read(PATHS.json));
     let logSize = null;
     if (this.fs.stat) logSize = (await this.fs.stat(PATHS.log))?.size ?? 0;
-    if (snap && logSize !== null && snap.logSize === logSize) return { st: snap, logSize, rebuilt: false };
+    const current = snap && snap.reads >= READS;
+    if (current && logSize !== null && snap.logSize === logSize) return { st: snap, logSize, rebuilt: false };
     const logBytes = (await this.fs.read(PATHS.log)) || new Uint8Array(0);
-    if (snap && snap.logSize === logBytes.length) return { st: snap, logSize: logBytes.length, rebuilt: false };
+    if (current && snap.logSize === logBytes.length) return { st: snap, logSize: logBytes.length, rebuilt: false };
     const { state, problems } = replay(dec(logBytes));
     // the lock files decide who holds what; the replayed mirror follows them
     for (const f of Object.values(state.files)) f.lock = (await this.readLock(f.id)) ? f.lock : null;
@@ -394,6 +432,7 @@ export class Vault {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
       const held = await this.readLock(id);
       if (held) return fail('locked', { lock: this.lockInfo(held, st) });
       if (f.state === 'review') return fail('in_review');
@@ -411,6 +450,7 @@ export class Vault {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
       const lock = await this.readLock(id);
       if (!lock) return fail('not_locked');
       if (!this.holder(lock)) return fail('not_holder', { lock: this.lockInfo(lock, st) });
@@ -432,6 +472,7 @@ export class Vault {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
       const lock = await this.readLock(id);
       if (!lock) return fail('not_locked');
       if (!this.holder(lock)) return fail('not_holder', { lock: this.lockInfo(lock, st) });
@@ -446,6 +487,7 @@ export class Vault {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
       if (f.state !== 'wip') return fail('state', { state: f.state });
       if (await this.readLock(id)) return fail('checked_out');
       if (!isWip(f.rev)) return fail('nothing_to_submit');
@@ -458,6 +500,7 @@ export class Vault {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
       if (f.state !== 'review') return fail('state', { state: f.state });
       emit({ type: 'reject', id, reason: String(reason).slice(0, 500) });
       return { ok: true };
@@ -468,6 +511,7 @@ export class Vault {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
       if (f.state !== 'review') return fail('state', { state: f.state });
       const who = String(approver).trim().slice(0, 80);
       if (!who) return fail('no_approver');
@@ -482,6 +526,7 @@ export class Vault {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
       if (f.state !== 'released') return fail('state', { state: f.state });
       if (await this.readLock(id)) return fail('checked_out');
       emit({ type: 'obsolete', id, reason: String(reason).slice(0, 500) });
@@ -489,31 +534,358 @@ export class Vault {
     });
   }
 
-  rename(id, newPath) {
+  /** Put a file away. Nothing moves or goes on disk; the state and revision stay. */
+  archive(id, { reason = '' } = {}) {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
-      try { newPath = cleanRel(newPath); } catch { return fail('outside'); }
-      if (newPath.split('/')[0].toLowerCase() === VAULT_DIR) return fail('outside');
-      const lock = await this.readLock(id);
-      if (lock && !this.holder(lock)) return fail('locked', { lock: this.lockInfo(lock, st) });
-      if (f.state === 'released' || f.state === 'review') return fail(f.state === 'released' ? 'released' : 'in_review');
-      if (Object.values(st.files).some((x) => x.id !== id && same(x.path, newPath))) return fail('exists');
-      const bytes = await this.fs.read(f.path);
-      if (!bytes) return fail('missing_file');
-      if (!same(newPath, f.path)) {
-        if (!(await this.fs.create(newPath, bytes))) return fail('exists');
-        await this.fs.remove(f.path);
-      } else await this.fs.write(newPath, bytes);
-      emit({ type: 'rename', id, from: f.path, to: newPath });
-      return { ok: true, path: newPath };
+      if (f.archived) return fail('archived');
+      if (await this.readLock(id)) return fail('checked_out');
+      if (f.state === 'review') return fail('in_review');
+      const why = String(reason).trim().slice(0, 500);
+      if (!why) return fail('no_reason');
+      emit({ type: 'archive', id, reason: why });
+      return { ok: true };
     });
+  }
+
+  unarchive(id) {
+    return this.mutate(async (st, emit) => {
+      const f = st.files[id];
+      if (!f) return fail('not_found');
+      if (!f.archived) return fail('not_archived');
+      emit({ type: 'unarchive', id });
+      return { ok: true, state: f.state, rev: f.rev };
+    });
+  }
+
+  // ---- changing a file's place: copy, read back, write the log, and only then remove the original
+  /** What is at a path, the case of its letters aside: 'file', 'dir' (both also: a file where a folder is needed → 'file') or null. */
+  async at(path) {
+    const parts = path.split('/');
+    let dir = '';
+    for (let i = 0; i < parts.length; i++) {
+      const hits = (await this.fs.list(dir)).filter((e) => same(e.name, parts[i]));
+      const e = hits.find((x) => x.name === parts[i]) || hits[0];
+      if (!e) return null;
+      dir = dir ? dir + '/' + e.name : e.name;
+      if (i === parts.length - 1) return e.dir ? 'dir' : (await this.fs.read(dir)) ? 'file' : null;   // (null: a removed file's leftover)
+      if (!e.dir) return 'file';
+    }
+    return null;
+  }
+  /** Write a copy at `to` (nothing there may be replaced) and read it back. false = no good copy; whatever this wrote is taken away. */
+  async copyChecked(to, bytes) {
+    if (await this.at(to)) return false;
+    try {
+      // a strict exclusive create keeps the bytes as they are; the best-effort one is for the vault's own JSON, so plain write there
+      if (this.fs.exclusive) { if (!(await this.fs.create(to, bytes))) return false; } else await this.fs.write(to, bytes);
+      const back = await this.fs.read(to);
+      if (sameBytes(back, bytes) || (!back && !bytes.length)) return true;
+    } catch (e) { console.warn('vault: copy to ' + to + ' failed', e); }
+    try { await this.fs.remove(to); } catch { /* the original is still where it was */ }
+    return false;
+  }
+  /** After the change is on record: remove the original, unless it changed since it was copied. → true when it is gone. */
+  async dropOriginal(from, bytes) {
+    try {
+      const now = await this.fs.read(from);
+      if (now && !sameBytes(now, bytes)) return false;
+      await this.fs.remove(from);
+      return true;
+    } catch { return false; }
+  }
+
+  async rename(id, newPath) {
+    let copy = null, r;
+    try {
+      r = await this.mutate(async (st, emit) => {
+        const f = st.files[id];
+        if (!f) return fail('not_found');
+        if (f.archived) return fail('archived');
+        try { newPath = cleanRel(newPath); } catch { return fail('outside'); }
+        if (newPath.split('/')[0].toLowerCase() === VAULT_DIR) return fail('outside');
+        const lock = await this.readLock(id);
+        if (lock && !this.holder(lock)) return fail('locked', { lock: this.lockInfo(lock, st) });
+        if (f.state === 'released' || f.state === 'review') return fail(f.state === 'released' ? 'released' : 'in_review');
+        if (Object.values(st.files).some((x) => x.id !== id && same(x.path, newPath))) return fail('exists');
+        const bytes = await this.fs.read(f.path);
+        if (!bytes) return fail('missing_file');
+        const from = f.path;
+        if (!same(newPath, from)) {
+          if (await this.at(newPath)) return fail('exists');
+          if (!(await this.copyChecked(newPath, bytes))) return fail('copy_failed');
+          copy = { from, to: newPath, bytes };
+        } else await this.fs.write(newPath, bytes);
+        emit({ type: 'rename', id, from, to: newPath, relink: true });
+        return { ok: true, path: newPath, from };
+      });
+    } catch (e) {
+      // the record could not be written: keep whichever file the record names now; when it cannot be read, keep both
+      let now = null;
+      try { now = (await this.state()).files[id]?.path; } catch { now = null; }
+      if (copy && now === copy.from) { try { await this.fs.remove(copy.to); } catch { /* a spare copy stays */ } }
+      if (!copy || now !== copy.to) throw e;
+      r = { ok: true, path: copy.to, from: copy.from };
+    }
+    if (r.ok && copy && !(await this.dropOriginal(copy.from, copy.bytes))) r.left = copy.from;
+    return r;
+  }
+
+  /** The same for a file that is not in the vault: there is nothing to record, the copy and the removal are all. */
+  async moveLoose(from, to) {
+    let copy = null;
+    const r = await this.mutate(async (st) => {
+      try { from = cleanRel(from); to = cleanRel(to); } catch { return fail('outside'); }
+      if ([from, to].some((p) => p.split('/')[0].toLowerCase() === VAULT_DIR)) return fail('outside');
+      if (Object.values(st.files).some((x) => same(x.path, to))) return fail('exists');
+      if (Object.values(st.files).some((x) => same(x.path, from))) return fail('state');
+      const bytes = await this.fs.read(from);
+      if (!bytes) return fail('missing_file');
+      if (await this.at(to)) return fail('exists');
+      if (!(await this.copyChecked(to, bytes))) return fail('copy_failed');
+      copy = { from, to, bytes };
+      return { ok: true, path: to, from };
+    });
+    if (r.ok && !(await this.dropOriginal(copy.from, copy.bytes))) r.left = copy.from;
+    return r;
+  }
+
+  /** Every folder of the project a file may be moved into, empty ones too. */
+  async folders({ depth = 8, max = 500 } = {}) {
+    const out = [];
+    const walk = async (dir, level) => {
+      for (const e of await this.fs.list(dir)) {
+        if (!e.dir || e.name.startsWith('.') || e.name.startsWith('~$') || out.length >= max) continue;
+        const rel = dir ? dir + '/' + e.name : e.name;
+        out.push(rel);
+        if (level < depth) await walk(rel, level + 1);
+      }
+    };
+    await walk('', 1);
+    return out.sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1));
+  }
+
+  /**
+   * Move several files into one folder, one change at a time, so a stop part way leaves every file whole in one place.
+   * items: { id } (in the vault) or { path } (not in it). Nothing is overwritten: a name the folder already has is skipped.
+   * → { ok, folder, moved: [{ from, to }], skipped: [{ path, code, lock? }], left: [original paths that could not be removed],
+   *     broken: [{ path (a moved file or one that links to it), uses (where the linked file is now) }] }
+   */
+  async moveFiles(items, folder, { onProgress } = {}) {
+    if (!this.ctx.user) return fail('no_user');
+    const wanted = cleanFolder(folder);
+    if (wanted === null) return fail('bad_folder');
+    // an existing folder keeps its own spelling; a file where a folder is needed stops everything before anything moves
+    let dest = '';
+    for (const part of wanted ? wanted.split('/') : []) {
+      const hits = (await this.fs.list(dest)).filter((e) => same(e.name, part));
+      const e = hits.find((x) => x.dir && x.name === part) || hits.find((x) => x.dir);
+      if (!e && hits.length && (await this.fs.read(dest ? dest + '/' + hits[0].name : hits[0].name))) return fail('bad_folder');
+      dest = dest ? dest + '/' + (e ? e.name : part) : (e ? e.name : part);
+    }
+    const moved = [], skipped = [], left = [];
+    let n = 0;
+    for (const item of items) {
+      onProgress?.(++n, items.length);
+      const f = item.id ? (await this.state()).files[item.id] : null;
+      const from = f ? f.path : item.path;
+      if (!from) { skipped.push({ path: String(item.id), code: 'not_found' }); continue; }
+      if (same(parentOf(from), dest)) { skipped.push({ path: from, code: 'here' }); continue; }
+      const to = dest ? dest + '/' + nameOf(from) : nameOf(from);
+      let r;
+      try { r = f ? await this.rename(item.id, to) : await this.moveLoose(from, to); } catch (e) { console.warn('vault: move of ' + from + ' failed', e); r = fail('copy_failed'); }
+      if (!r.ok) { skipped.push({ path: from, code: r.code, ...(r.lock ? { lock: r.lock } : {}) }); continue; }
+      moved.push({ from, to, ...(f ? { id: item.id } : {}) });
+      if (r.left) left.push(r.left);
+    }
+    let broken = [];
+    try { broken = await this.brokenLinks(moved); } catch (e) { console.warn('vault: links could not be checked', e); }
+    return { ok: true, folder: dest, moved, skipped, left, broken };
+  }
+
+  /** The links, as the files themselves write them, that reached a file before this move and do not now. */
+  async brokenLinks(moved) {
+    if (!moved.length) return [];
+    const low = (p) => p.toLowerCase();
+    const toNew = new Map(moved.map((m) => [low(m.from), m.to])), toOld = new Map(moved.map((m) => [low(m.to), m.from]));
+    const files = Object.values((await this.state()).files);
+    const sources = files.map((f) => ({ path: f.path, uses: f.uses || [] }));
+    for (const m of moved) {
+      if (m.id) continue;
+      const bytes = await this.fs.read(m.to);
+      if (bytes) sources.push({ path: m.to, uses: (await this.index(m.from, bytes)).uses || [] });
+    }
+    const out = [], seen = new Set();
+    for (const s of sources) {
+      const oldPath = toOld.get(low(s.path)) || s.path;
+      for (const link of s.uses) {
+        if (link.kind === 'part' || !link.ref) continue;
+        const before = resolveRef(oldPath, link.ref);
+        // the record already follows a moved file, also when the written link stopped reaching it at an earlier move
+        const onRecord = link.path && toOld.has(low(link.path)) && before ? link.path : null;
+        if (!before) continue;
+        const goneTo = toNew.get(low(before));
+        if (oldPath === s.path && !goneTo && !onRecord) continue;
+        const target = onRecord || goneTo || before;
+        if (!onRecord && !goneTo && !files.some((f) => same(f.path, target)) && !(await this.at(target))) continue;   // it led nowhere before too
+        const now = resolveRef(s.path, link.ref);
+        if (now && same(now, target)) continue;
+        if (!seen.has(s.path + '\n' + target)) { seen.add(s.path + '\n' + target); out.push({ path: s.path, uses: target }); }
+      }
+    }
+    return out;
+  }
+
+  // ---- copy files into another project folder (MW.887). This project is only read.
+
+  /** The bytes a copy of one vault file takes: your own check-out = the file in the folder, else the newest check-in. */
+  async copySource(f) {
+    const lock = await this.readLock(f.id);
+    if (lock && this.holder(lock)) {
+      const b = await this.fs.read(f.path);
+      if (b) return { bytes: b, source: 'working' };
+    }
+    const bytes = await this.revBytes(f.id);
+    if (!bytes) return null;
+    const onDisk = lock && !this.holder(lock) ? null : await this.fs.read(f.path);
+    return { bytes, source: 'checkin', ...(lock && !this.holder(lock) ? { lockedBy: lock.user } : onDisk && !sameBytes(onDisk, bytes) ? { changed: true } : {}) };
+  }
+
+  /** The items and, with withUses, every file they use (links of vault-links.js, parts by number), each once. */
+  async copyList(items, st, withUses) {
+    const files = Object.values(st.files);
+    const out = [], seen = new Set();
+    const push = (f, path) => {
+      const p = f ? f.path : path;
+      if (!p || seen.has(p.toLowerCase())) return;
+      seen.add(p.toLowerCase());
+      out.push(f ? { f, path: p } : { f: null, path: p });
+    };
+    for (const item of items) {
+      if (!item.id) { push(files.find((x) => same(x.path, item.path)), item.path); continue; }
+      const f = st.files[item.id];
+      if (f) push(f); else out.push({ f: null, path: null, id: item.id });
+    }
+    for (let i = 0; i < out.length; i++) {   // the list grows while it is walked
+      const x = out[i];
+      if (!x.path) continue;
+      let uses = x.f?.uses || [];
+      if (!x.f) { const b = await this.fs.read(x.path); uses = b ? (x.uses = (await this.index(x.path, b)).uses || []) : []; }
+      if (!withUses) continue;
+      for (const link of uses) {
+        const t = linkTarget(st.files, link);
+        if (t) push(t);
+        else if (link.kind !== 'part' && link.path && (await this.at(link.path)) === 'file') push(null, link.path);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Copy files into another project folder. Nothing there is replaced and nothing here changes. When that folder has a vault,
+   * each copy is a new file in it (its own id, the first revision, `from` = this project's name on the `add` event); history,
+   * revisions and check-outs stay here. A file keeps the folder it is in, under `sub`, so relative links still reach.
+   * → { ok, inVault, folder, copied: [{ from, to, source: 'checkin'|'working'|'file', lockedBy?, changed? }],
+   *     skipped: [{ path, code: 'exists' }], failed: [{ path, code }] } | { ok: false, code: 'no_user'|'bad_folder'|'same_folder' }
+   */
+  async copyTo(otherFs, items, { sub = '', withUses = false, from = '', onProgress } = {}) {
+    if (otherFs === this.fs) return fail('same_folder');
+    const other = new Vault(otherFs, this.ctx);
+    const inVault = !!(await otherFs.read(PATHS.json)) || !!(await otherFs.read(PATHS.log));
+    if (inVault && !this.ctx.user) return fail('no_user');
+    const wanted = cleanFolder(sub);
+    if (wanted === null) return fail('bad_folder');
+    // folders already there keep their own spelling; a file where a folder is needed gives null
+    const placed = async (path) => {
+      let dir = '';
+      const parts = path.split('/');
+      for (const part of parts.slice(0, -1)) {
+        const hits = (await otherFs.list(dir)).filter((e) => same(e.name, part));
+        const e = hits.find((x) => x.dir && x.name === part) || hits.find((x) => x.dir);
+        if (!e && hits.length && (await otherFs.read(dir ? dir + '/' + hits[0].name : hits[0].name))) return null;
+        dir = dir ? dir + '/' + (e ? e.name : part) : (e ? e.name : part);
+      }
+      return dir ? dir + '/' + parts[parts.length - 1] : parts[parts.length - 1];
+    };
+    let folder = '';
+    if (wanted) {
+      const probe = await placed(wanted + '/x');
+      if (probe === null) return fail('bad_folder');
+      folder = probe.slice(0, -2);
+    }
+    const st = await this.state();
+    const list = await this.copyList(items, st, withUses);
+    const dest = new Map();   // source path (lower case) → where its copy goes; a skipped one is at that name already
+    for (const x of list) if (x.path) dest.set(x.path.toLowerCase(), folder ? folder + '/' + x.path : x.path);
+    const copied = [], skipped = [], failed = [];
+    let n = 0;
+    for (const x of list) {
+      onProgress?.(++n, list.length);
+      if (!x.path) { failed.push({ path: String(x.id), code: 'not_found' }); continue; }
+      try {
+        const to = await placed(dest.get(x.path.toLowerCase()));
+        if (to === null) { failed.push({ path: x.path, code: 'bad_folder' }); continue; }
+        let src;
+        if (x.f) src = await this.copySource(x.f);
+        else { const b = await this.fs.read(x.path); src = b ? { bytes: b, source: 'file' } : null; }
+        if (!src) { failed.push({ path: x.path, code: x.f ? 'no_rev' : 'missing_file' }); continue; }
+        const { bytes, ...how } = src;
+        let r;
+        if (!inVault) r = (await other.at(to)) ? fail('exists') : (await other.copyChecked(to, bytes)) ? { ok: true } : fail('copy_failed');
+        else r = await other.addCopy(to, bytes, await this.copyRecord(x, src, to, st, dest), from);
+        if (r.ok) copied.push({ from: x.path, to, ...how });
+        else if (r.code === 'exists') skipped.push({ path: x.path, code: 'exists' });
+        else failed.push({ path: x.path, code: r.code });
+      } catch (e) { console.warn('vault: copy of ' + x.path + ' failed', e); failed.push({ path: x.path, code: 'copy_failed' }); }
+    }
+    return { ok: true, inVault, folder, copied, skipped, failed };
+  }
+
+  /** What the other vault records about a copy: its kind, number and links, the links pointed at where the copies are. */
+  async copyRecord(x, src, to, st, dest) {
+    let uses = x.f ? x.f.uses || [] : x.uses || [], number = x.f?.number;
+    if (x.f && src.source === 'working') {   // the links and number as the working file has them, when they can be read from it
+      const ix = await this.index(x.path, src.bytes);
+      if (ix.uses?.length) uses = ix.uses;
+      if (ix.number) number = ix.number;
+    } else if (!x.f) number = (await this.index(x.path, src.bytes)).number;
+    uses = uses.map((l) => {
+      if (l.kind === 'part' || !l.ref) return l;
+      const t = linkTarget(st.files, l)?.path || l.path;
+      return { ...l, path: (t && dest.get(t.toLowerCase())) || resolveRef(to, l.ref) };
+    });
+    return { kind: x.f ? x.f.kind : kindOf(x.path), uses, number };
+  }
+
+  /** Write bytes at `path` and record them as a new file, in one change; no good record = the written file is taken away. */
+  async addCopy(path, bytes, { kind, uses, number }, from) {
+    let wrote = false, id;
+    try {
+      return await this.mutate(async (st, emit) => {
+        if (Object.values(st.files).some((f) => same(f.path, path)) || (await this.at(path))) return fail('exists');
+        if (!(await this.copyChecked(path, bytes))) return fail('copy_failed');
+        wrote = true;
+        do id = this.newId(); while (st.files[id]);
+        const sha = await this.storeBlob(id, bytes);
+        const ev = emit({ type: 'add', id, path, kind, rev: firstWip(st.settings.revSkip), sha, size: bytes.length, uses,
+          ...(number ? { number: String(number).slice(0, 60) } : {}), note: '', ...(from ? { from: String(from).slice(0, 120) } : {}) });
+        return { ok: true, id, rev: ev.rev };
+      });
+    } catch (e) {
+      let recorded = true;
+      try { recorded = !!(await this.state()).files[id]; } catch { recorded = true; }   // unreadable record: keep the file
+      if (wrote && !recorded) { try { await this.fs.remove(path); } catch { /* a spare copy stays */ } }
+      if (recorded && id && wrote) return { ok: true, id };
+      throw e;
+    }
   }
 
   breakLock(id, { reason = '' } = {}) {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
       const why = String(reason).trim().slice(0, 500);
       if (!why) return fail('no_reason');
       if (st.settings.admins.length && !st.settings.admins.some((a) => same(a, this.ctx.user))) return fail('not_admin');
@@ -529,6 +901,7 @@ export class Vault {
     return this.mutate(async (st, emit) => {
       const f = st.files[id];
       if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
       const lock = await this.readLock(id);
       if (!lock) return fail('not_locked');
       if (!this.holder(lock)) return fail('not_holder', { lock: this.lockInfo(lock, st) });

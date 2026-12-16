@@ -4,13 +4,16 @@
  * repo.mjs — build the public repo getcadcraft/mcp in a local folder (0.7 AS.2; session assistants). It never pushes and never
  * publishes: the owner creates the GitHub repo, pushes and publishes (docs/0.7-sessions/assistants.md § For the owner).
  *
- *   node tools/mcp/repo.mjs [--out tmp/public-repos/mcp] [--commit] [--tgz]
+ *   node tools/mcp/repo.mjs [--out tmp/public-repos/mcp] [--build 0.14.2] [--version 0.14.2-test.1] [--commit] [--tgz]
+ *
+ * --build <release key>: pack that frozen release (pack.mjs --build), so the repo holds no lab code; default dev.
+ * --version <v>: write this version into the repo's package.json instead of tools/mcp/package.json's (a trial publish, e.g. 0.14.2-test.1).
  *
  * The repo root IS the npm package (pack.mjs's output) plus what only the repo carries, all left out of the package by
  * package.json "files": test/smoke.mjs (the package's own check: the stdio server and the CLI on the fixtures, no dev
  * dependencies), fixtures/ (public samples; the site and part files made once here with CivilCraft's and PartCraft's own code),
- * CONTRIBUTING.md, .github/workflows/{test,publish}.yml (tests on Linux, Windows, macOS × Node 20/22/24; publish with npm
- * provenance from a GitHub release), .gitignore. A .git folder already in --out is kept once it has a remote; until then --commit starts it again as one commit by
+ * CONTRIBUTING.md, .github/workflows/{test,publish}.yml (tests on Linux, Windows, macOS × Node 20/22/24; publish to npm
+ * from a GitHub release by trusted publishing, no token), .gitignore. A .git folder already in --out is kept once it has a remote; until then --commit starts it again as one commit by
  * CadCraft.
  * --tgz runs `npm pack` → <out>/../getcadcraft-mcp-<version>.tgz.
  */
@@ -28,7 +31,9 @@ const AUTHOR = ['-c', 'user.name=CadCraft', '-c', 'user.email=ddgconsultant@getc
 
 // ---- the package, into a fresh folder, then over OUT (keeping OUT/.git)
 const STAGE = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-mcp-repo-'));
-execFileSync(process.execPath, [path.join(ROOT, 'tools/mcp/pack.mjs'), '--out', path.join(STAGE, 'pkg')], { stdio: 'inherit' });
+const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ''; };
+const BUILD = opt('--build'), VERSION = opt('--version');
+execFileSync(process.execPath, [path.join(ROOT, 'tools/mcp/pack.mjs'), '--out', path.join(STAGE, 'pkg'), ...(BUILD ? ['--build', BUILD] : [])], { stdio: 'inherit' });
 fs.mkdirSync(OUT, { recursive: true });
 for (const e of fs.readdirSync(OUT)) if (e !== '.git') fs.rmSync(path.join(OUT, e), { recursive: true, force: true });
 fs.cpSync(path.join(STAGE, 'pkg'), OUT, { recursive: true });
@@ -38,6 +43,7 @@ const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(OUT, rel)), { r
 // ---- package.json: publishable from this repo
 const pkg = JSON.parse(fs.readFileSync(path.join(OUT, 'package.json'), 'utf8'));
 delete pkg.private;
+if (VERSION) pkg.version = VERSION;
 pkg.repository = { type: 'git', url: 'git+https://github.com/getcadcraft/mcp.git' };
 pkg.bugs = { url: 'https://github.com/getcadcraft/mcp/issues' };
 pkg.scripts = { test: 'node test/smoke.mjs' };
@@ -243,8 +249,13 @@ jobs:
           npm install "$RUNNER_TEMP"/getcadcraft-mcp-*.tgz
           node "$GITHUB_WORKSPACE/test/smoke.mjs" --bin node_modules/@getcadcraft/mcp
 `);
-put('.github/workflows/publish.yml', `# Publishes to npm when a GitHub release is published (tag v<version> = package.json's version), with provenance: npm shows
-# which commit and workflow built it. Needs the repo secret NPM_TOKEN (an automation token of the getcadcraft npm org).
+put('.github/workflows/publish.yml', `# Publishes to npm when a GitHub release is published (tag v<version> = package.json's version). No npm token and no sign-in: npm
+# trusts this workflow of this repository (trusted publishing, OpenID Connect), set once in the package's settings on npmjs.com
+# (publisher: GitHub Actions, organization getcadcraft, repository mcp, workflow publish.yml, environment npm, npm publish allowed).
+# npm adds the provenance itself: the package's page shows the commit and the workflow that built it.
+# The job runs in the environment "npm": give that environment a required reviewer in this repository's settings and every publish
+# waits for that person's approval; leave it without one and a release publishes by itself.
+# A version with a hyphen (0.14.2-test.1) goes out under the tag "test", so "latest" does not move.
 name: Publish
 
 on:
@@ -258,18 +269,27 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: npm
+    timeout-minutes: 20
+    env:
+      RELEASE_TAG: \${{ github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
       - name: Tag matches the version
-        run: test "v$(node -p "require('./package.json').version")" = "\${{ github.event.release.tag_name }}"
+        run: test "v$(node -p "require('./package.json').version")" = "$RELEASE_TAG"
+      - name: npm is new enough for trusted publishing (11.5.1)
+        run: node -e "const [a,b,c]=process.argv[1].split('.').map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error('npm '+process.argv[1]+' is too old'); process.exit(1); }" "$(npm --version)"
       - run: npm test
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: \${{ secrets.NPM_TOKEN }}
+      - name: Publish
+        run: |
+          case "$RELEASE_TAG" in
+            *-*) npm publish --access public --tag test ;;
+            *)   npm publish --access public ;;
+          esac
 `);
 put('CONTRIBUTING.md', `# Contributing
 

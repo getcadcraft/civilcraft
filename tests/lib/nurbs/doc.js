@@ -27,6 +27,7 @@ import * as G from './continuity.js';
 import * as T from './trim.js';
 import * as B from './solid.js';
 import * as FM from './formula.js';   // MW.424
+import * as OS from './onsurface.js';   // MW.755
 
 const { fail } = C;
 export const FORMAT = 'cadcraft-nurbs';
@@ -61,14 +62,17 @@ export function cleanDoc(x, caps = CAPS) {
       const c = C.cleanCurve(it.curve, { maxCvs: Math.max(0, left) });
       total += c.cvs.length;
       const fm = FM.cleanFormula(it.formula);   // MW.424
-      out.items.push({ id, name, kind: 'curve', curve: c, ...(fm ? { formula: fm } : {}), ...(it.hidden === true ? { hidden: true } : {}) });
+      const on = OS.cleanOn(it.on);   // MW.755: a curve drawn on a surface keeps where its points are
+      const key = typeof it.key === 'string' && /^[A-Za-z0-9]{1,40}$/.test(it.key) ? it.key : null;   // 0.15: the mark a host keeps on a curve it refers to (PartCraft's Path pattern)
+      out.items.push({ id, name, kind: 'curve', curve: c, ...(key ? { key } : {}), ...(fm ? { formula: fm } : {}), ...(on ? { on } : {}), ...(it.hidden === true ? { hidden: true } : {}) });
     } else if (it.kind === 'surface') {
       const s = S.cleanSurface(it.surface, { maxCvs: Math.max(0, left) });
       total += s.cvs.length * s.cvs[0].length;
       const trim = it.trim == null ? null : T.cleanTrim(it.trim, s);   // 0.8 DC.54 S2: the part of the patch that is shown
+      const key = typeof it.key === 'string' && /^[A-Za-z0-9]{1,40}$/.test(it.key) ? it.key : null;   // 0.15: the mark a host keeps on a surface it refers to (PartCraft's Boundary fill)
       // aka (0.12 KRN.1 phase 3c): the other names a face of a solid answers to (faces that merged into it in a Boolean)
       const aka = Array.isArray(it.aka) ? [...new Set(it.aka.slice(0, 64).map((n) => cleanName(n, caps.name)).filter((n) => n && n !== name))] : [];
-      out.items.push({ id, name, kind: 'surface', surface: s, ...(trim ? { trim } : {}), ...(aka.length ? { aka } : {}), ...(it.hidden === true ? { hidden: true } : {}) });
+      out.items.push({ id, name, kind: 'surface', surface: s, ...(key ? { key } : {}), ...(trim ? { trim } : {}), ...(aka.length ? { aka } : {}), ...(it.hidden === true ? { hidden: true } : {}) });
     } else fail('nurbs.err.item', { index: k });
     if (total > caps.cvs) fail('nurbs.err.too_many', { max: caps.cvs });
   });
@@ -116,7 +120,15 @@ export function replace(doc, id, geom) {
   if (!it) fail('nurbs.err.no_item');
   const g = it.kind === 'curve' ? C.cleanCurve(geom) : S.cleanSurface(geom);
   // MW.424: a curve edited by hand no longer is the formula it was made from
-  return { ...doc, items: doc.items.map((i) => { if (i.id !== id) return i; const c = { ...i, [i.kind]: g }; delete c.formula; return c; }) };
+  return { ...doc, items: doc.items.map((i) => { if (i.id !== id) return i; const c = { ...i, [i.kind]: g }; delete c.formula; delete c.on; return c; }) };
+}
+
+/** MW.755: keep on a curve which surface it was drawn on, and the places clicked (onsurface.cleanOn). */
+export function setOn(doc, id, on) {
+  const it = item(doc, id);
+  if (!it || it.kind !== 'curve') fail('nurbs.err.no_item');
+  const x = OS.cleanOn(on);
+  return { ...doc, items: doc.items.map((i) => { if (i.id !== id) return i; const c = { ...i }; if (x) c.on = x; else delete c.on; return c; }) };
 }
 
 /** Set (or with null clear) a surface's trim: { outer, holes } of [u, v] loops (trim.js). */

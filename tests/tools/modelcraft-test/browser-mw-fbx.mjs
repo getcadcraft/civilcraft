@@ -9,10 +9,12 @@
  *   part   PartCraft: a part (20 x 10 x 5 mm block) and an assembly (two placements of one part, one turned) → Export › FBX; opened in
  *          ModelCraft: millimetres and Y up come back as the right size in metres, Z up; the assembly keeps its names and placements.
  *   bim    BimCraft: the showcase house is opened and exported with the FBX button; opened in ModelCraft: element count, storeys, triangles.
- *   flock /var/lock/cmp-browser.lock nice -n 10 node tools/modelcraft-test/browser-mw-fbx.mjs [--row model|part|bim] [--shots dir]
+ *   baked  MW.633: normal and occlusion maps baked from a bumpy mesh onto a flat quad show in the 3D view and in the fast render.
+ *   flock /var/lock/cmp-browser.lock nice -n 10 node tools/modelcraft-test/browser-mw-fbx.mjs [--row model|part|bim|baked] [--shots dir]
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 
@@ -244,6 +246,104 @@ try {
     ok(bs.tris === last.report.triangles, 'opened in ModelCraft: ' + bs.tris + ' triangles = the exporter\'s ' + last.report.triangles);
     ok(bs.names.length >= last.report.elements * 0.9, 'opened in ModelCraft: ' + bs.names.length + ' named objects (' + last.report.elements + ' elements written)');
     await mc.close();
+  }
+
+  // ------------------------------------------------------------------------------------------ MW.633 baked maps
+  if (want('baked')) {
+    console.log('== MW.633: baked normal and occlusion maps in the 3D view and the fast render');
+    const page = await openModelCraft();
+    const IMPORTS = `const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+      const find = (re) => import(Object.entries(map).find(([k]) => re.test(k))[1]);`;
+    const low = await page.evaluate(`(async () => {
+      ${IMPORTS}
+      const { Mesh } = await find(/\\/modelcraft\\/dev\\/mesh\\.js$/), B = await find(/\\/modelcraft\\/dev\\/mesh\\/bake-maps\\.js$/);
+      const mc = window.modelcraft, m = mc.model;
+      const hi = new Mesh(), n = 60;
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i / n * 4, y = j / n * 4; hi.addVertex(x, y, 0.14 * Math.sin(x * Math.PI * 2) * Math.cos(y * Math.PI * 2)); }
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) hi.addFace([j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i]);
+      const lo = new Mesh(), vs = [lo.addVertex(0, 0, 0), lo.addVertex(4, 0, 0), lo.addVertex(4, 4, 0), lo.addVertex(0, 4, 0)];
+      const f = lo.addFace(vs); lo.addAttr('uv', 'corner', 2);
+      const a = lo.attrArray('uv'), uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      lo.faceCorners(f, []).forEach((h, i) => { a[h * 2] = uv[i][0]; a[h * 2 + 1] = uv[i][1]; });
+      const r = await B.bakeMaps(lo, hi, { size: 512, rays: 16, maps: { normal: true, ao: true, color: false } });
+      const png = async (rgba) => { const c = document.createElement('canvas'); c.width = c.height = r.size; const g = c.getContext('2d'), im = g.createImageData(r.size, r.size); im.data.set(rgba); g.putImageData(im, 0, 0); return c.toDataURL('image/png').split(',')[1]; };
+      const nd = await png(r.normal), od = await png(r.ao);
+      return m.change('low', (mm) => {
+        const d = mm.newMeshDef(lo, 'Low');
+        mm.place(mm.root, d.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+        d.maps = { normal: mm.addImage({ name: 'Low normal', mime: 'image/png', data: nd }), occlusion: mm.addImage({ name: 'Low occlusion', mime: 'image/png', data: od }) };
+        return { def: d.id, maps: { ...d.maps } };
+      });
+    })()`);
+    const setMaps = async (maps) => { await page.evaluate(([id, mp]) => { const mc = window.modelcraft; mc.model.meshEdit(id, 'maps', (me, d) => { d.maps = mp; }); mc.host.changed(); mc.view.invalidate(); }, [low.def, maps]); await page.waitForTimeout(900); };
+    await page.evaluate(() => { const mc = window.modelcraft; mc.host.setSel([]); mc.cam.fit(mc.model.bbox(), [-0.3, -0.5, 1]); mc.host.changed(); mc.view.invalidate(); });
+    await page.waitForTimeout(1500);
+    /** Luminance statistics of the middle of a picture (base64 PNG): mean and standard deviation. */
+    const lum = (b64) => page.evaluate(async (d) => { const bmp = await createImageBitmap(await (await fetch('data:image/png;base64,' + d)).blob()), c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d'); g.drawImage(bmp, 0, 0); const w = Math.round(bmp.width * 0.16), h = Math.round(bmp.height * 0.16), px = g.getImageData((bmp.width - w) >> 1, (bmp.height - h) >> 1, w, h).data; let s = 0, q = 0, n = 0; for (let i = 0; i < px.length; i += 4) { const v = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]; s += v; q += v * v; n++; } return { mean: s / n, sd: Math.sqrt(Math.max(0, q / n - (s / n) ** 2)) }; }, b64);
+    const box = await page.evaluate(() => { const r = window.modelcraft.view.renderer.domElement.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+    await page.click('[data-hint-close]', { timeout: 3000 }).catch(() => {});   // the start card lies over the drawing
+    const viewShot = async (name) => { const b = await page.screenshot({ clip: box }); if (SHOTS) fs.writeFileSync(path.join(SHOTS, name), b); return lum(b.toString('base64')); };
+    const vOn = await viewShot('view-maps.png');
+    await setMaps(null);
+    const vOff = await viewShot('view-plain.png');
+    await setMaps(low.maps);
+    ok(vOn.sd > vOff.sd * 2 + 4, '3D view: the flat quad shows the baked detail', JSON.stringify({ on: vOn, off: vOff }));
+    const render = async (name) => {
+      await page.evaluate(() => { document.querySelector('[data-export-menu]').open = true; });
+      await page.click('[data-export="render"]');
+      await page.waitForSelector('[data-render-dialog][open]');
+      await page.selectOption('[data-render-size]', 'view'); await page.selectOption('[data-render-quality]', 'draft');
+      const prev = await page.evaluate(() => document.querySelector('[data-render-image]')?.src || '');
+      await page.click('[data-render-go]');
+      await page.waitForFunction((p) => { const i = document.querySelector('[data-render-image]'); return i && i.src && i.src !== p && /^(Done|Stopped)/.test(document.querySelector('[data-render-status]')?.textContent || ''); }, prev, { timeout: 240000 });
+      const d = await page.evaluate(async () => { const b = await (await fetch(document.querySelector('[data-render-image]').src)).blob(); return await new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result.split(',')[1]); f.readAsDataURL(b); }); });
+      if (SHOTS) fs.writeFileSync(path.join(SHOTS, name), Buffer.from(d, 'base64'));
+      const st = await lum(d);
+      await page.evaluate(() => document.querySelector('[data-render-dialog]')?.close?.());
+      await page.waitForTimeout(300);
+      return st;
+    };
+    const rOn = await render('render-maps.png');
+    await setMaps(null);
+    const rOff = await render('render-plain.png');
+    await setMaps({ occlusion: low.maps.occlusion });
+    const rAo = await render('render-ao.png');
+    ok(rOn.sd > rOff.sd * 2 + 4, 'Fast render: the flat quad shows the baked detail', JSON.stringify({ on: rOn, off: rOff }));
+    ok(rAo.mean < rOff.mean - 0.3 && rAo.mean > rOff.mean * 0.6, 'Fast render: the occlusion map alone darkens a little (the light from all round, not the sun)', JSON.stringify({ ao: rAo, off: rOff }));
+    // FBX: the flat quad wears a color picture too; File > Export > FBX gives a .zip with the .fbx and the three pictures
+    await setMaps(low.maps);
+    await page.evaluate(`(async (id) => {
+      ${IMPORTS}
+      const M = await find(/\\/modelcraft\\/dev\\/model\\.js$/), mc = window.modelcraft;
+      const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.fillStyle = '#2c6fbb'; g.fillRect(0, 0, 8, 8);
+      const data = c.toDataURL('image/png').split(',')[1];
+      mc.model.meshEdit(id, 'color', (m) => { const img = mc.model.addImage({ name: 'Low color', mime: 'image/png', data, avg: '#2c6fbb' }); const pi = m.paintIndex(M.imagePaint(img, [1, 0, 0, 0], [0, 1, 0, 0], '#2c6fbb')); for (let f = 0; f < m.nf; f++) m.setFaceMat(f, pi); });
+      mc.host.changed();
+    })(${JSON.stringify(low.def)})`);
+    await page.evaluate(() => { document.querySelector('[data-export-menu]').open = true; });
+    const zipped = await download(page, () => page.click('[data-export="fbx"]'), 'baked.zip');
+    const entries = {};
+    for (let i = 0; i + 30 < zipped.bytes.length && zipped.bytes.readUInt32LE(i) === 0x04034b50;) {
+      const method = zipped.bytes.readUInt16LE(i + 8), size = zipped.bytes.readUInt32LE(i + 18), nl = zipped.bytes.readUInt16LE(i + 26), xl = zipped.bytes.readUInt16LE(i + 28), at = i + 30 + nl + xl;
+      const data = zipped.bytes.subarray(at, at + size);
+      entries[zipped.bytes.subarray(i + 30, i + 30 + nl).toString()] = method === 8 ? zlib.inflateRawSync(data) : data;
+      i = at + size;
+    }
+    const names = Object.keys(entries), fbxName = names.find((x) => x.endsWith('.fbx'));
+    ok(/\.zip$/.test(zipped.name) && !!fbxName && ['Low color.png', 'Low normal.png', 'Low occlusion.png'].every((x) => names.includes(x)), 'FBX export of a baked mesh: a .zip with the .fbx and the three pictures', zipped.name + ': ' + names.join(', '));
+    await page.waitForTimeout(300);
+    const msg = await statusText(page, '[data-msg]');
+    ok(/3 pictures/.test(msg), 'the status line names the pictures', msg);
+    const fbxFile = path.join(TMP, 'baked.fbx');
+    fs.writeFileSync(fbxFile, entries[fbxName] || Buffer.alloc(0));
+    const had = await page.evaluate(() => window.modelcraft.model.defs.size);
+    await page.setInputFiles('[data-file-import]', fbxFile);
+    await page.waitForFunction((n) => window.modelcraft.model.defs.size > n, had, { timeout: 60000 });
+    await page.waitForTimeout(1200);
+    const back = await page.evaluate((id) => { const m = window.modelcraft.model, d = [...m.defs.values()].filter((x) => x.mesh && x.id !== id && x.maps).pop(); if (!d) return null; const nm = (k) => m.images.get(d.maps[k])?.name; const p = d.mesh.facePaint(0) || ''; return { normal: nm('normal'), occlusion: nm('occlusion'), color: m.images.get(p.slice(4).split('|')[0])?.name }; }, low.def);
+    ok(back && /normal/.test(back.normal) && /occlusion/.test(back.occlusion) && /color/.test(back.color), 'the .fbx opened again: normal and occlusion maps on the mesh, the color picture as its paint', JSON.stringify(back));
+    await page.close();
+    await settle(page, 1200);
   }
 } catch (err) {
   fail++;

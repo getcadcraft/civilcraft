@@ -48,7 +48,10 @@ try {
   const state = (fn) => E((src) => (0, eval)('(' + src + ')')(window.civilcraft.project), fn.toString());
   const runs = (k) => E((key) => window.civilcraft.project.__runs?.[key] || 0, k);
   const steps = () => state((p) => p.undoStack.length);
-  const showProject = async () => { await E(() => { document.activeElement?.blur?.(); window.civilcraft.select(null); window.civilcraft.refresh?.(); }); await page.waitForTimeout(300); };
+  const showProject = async () => { await E(() => { document.activeElement?.blur?.(); window.civilcraft.select(null); window.civilcraft.refresh?.(); }); await page.waitForTimeout(300);
+    // PRO-cad1: the app's own panel (surface settings, pads, corridors) is the side palette's Site tab
+    if (PRO && !(await page.isVisible('[data-maxedge]'))) { await page.locator('[data-ws-palette] [role=tab], .ws-palette [role=tab]', { hasText: /^Site$/ }).first().click(); await page.waitForTimeout(400); }
+  };
   const sel = async (kind, id) => { await E(([k, i]) => window.civilcraft.select(k ? { kind: k, id: i } : null), [kind, id]); await page.waitForTimeout(350); };
 
   await open(FILE, 'apply1088.civilcraft.json');
@@ -107,6 +110,84 @@ try {
   await page.click('[data-ap-apply^="ft-"]'); await page.waitForTimeout(800);
   ok(await state((p) => p.state.featureTemplates[0].side === 'L' && !p.state.featureTemplates[0].pend), 'Apply takes the side');
   await shot('03-ft-applied.png');
+
+  // ------------------------------------------------------------------ pads and corridors (the second half of FX.1088)
+  const FILE2 = JSON.stringify({ format: 'civilcraft-project', version: 1, name: 'apply1088b', units: 'ft', points, seq: 900,
+    pads: [{ id: 'p1', name: 'Pad A', pts: sq(40, 40, 80, 80), z: 102, cut: 2, fill: 2 }],
+    alignments: [{ id: 'a1', name: 'Road', start: 0, pis: [{ x: 10, y: 120, r: 0 }, { x: 190, y: 120, r: 0 }], pvis: [{ sta: 0, z: 101, L: 0 }, { sta: 180, z: 103, L: 0 }],
+      corridor: { on: true, lane: 12, laneSlope: 0.02, shoulder: 4, shoulderSlope: 0.04, cut: 2, fill: 3, step: 20, from: 0, to: 150 } }] });
+  await open(FILE2, 'apply1088b.civilcraft.json');
+  await page.waitForFunction(() => window.civilcraft.project.state.pads.length === 1 && window.civilcraft.project.state.alignments.length === 1);
+  await E(() => window.civilcraft.project.eg().surface);
+  const grads = () => state((p) => p.graded());   // (read through the project: the same object back means nothing was re-graded)
+  const sameGraded = async (fn) => { const a = await E(() => { window.__g0 = window.civilcraft.project.graded(); return 1; }); await fn(); return E(() => window.__g0 === window.civilcraft.project.graded()); };
+  console.log('\nPad');
+  await sel('pad', 'p1');
+  const cutIn = page.locator('#cv-pad-cut'); await cutIn.scrollIntoViewIfNeeded();
+  const u0 = await steps();
+  ok(await page.locator('[data-ap="pad-p1"]').count() === 1, 'the pad properties have an Apply bar');
+  ok(await page.locator('[data-ap-apply="pad-p1"]').isDisabled(), 'Apply is off while nothing waits');
+  const kept = await sameGraded(async () => { await cutIn.fill('4'); await cutIn.dispatchEvent('change'); await page.waitForTimeout(500); });
+  ok(await state((p) => p.state.pads[0].cut === 2 && p.state.pads[0].pend?.cut === 4), 'a slope change waits: the pad keeps 2, the pending copy has 4');
+  ok(kept, 'the plan was not re-graded');
+  ok(await page.locator('[data-ap="pad-p1"] [data-ap-note][data-ap-state="pending"]').count() === 1, 'the properties say changes are waiting');
+  ok(await page.locator('#cv-pad-cut').inputValue() !== '' , 'and the box keeps what was typed');
+  const zIn = page.locator('[data-props] [data-pg-id="z"] input').first();
+  const zOk = await zIn.count();
+  if (zOk) { await zIn.fill('105'); await zIn.press('Enter'); await page.waitForTimeout(600); }
+  ok(zOk > 0 && await state((p) => p.state.pads[0].z === 102 && p.state.pads[0].pend?.z === 105 && p.state.pads[0].pend?.cut === 4), 'an elevation change waits too', await state((p) => p.state.pads[0]));
+  await page.waitForTimeout(300);
+  await shot('04-pad-waiting.png');
+  ok((await steps()) >= u0, 'edits are undo steps of their own');
+  const s1 = await steps();
+  await page.click('[data-ap-apply="pad-p1"]'); await page.waitForTimeout(900);
+  ok(await state((p) => p.state.pads[0].cut === 4 && !p.state.pads[0].pend && p.state.pads[0].z === 105), 'Apply takes the waiting changes', await state((p) => p.state.pads[0]));
+  ok((await steps()) === s1 + 1, 'in ONE undo step', [await steps(), s1]);
+  ok(await page.locator('[data-ap="pad-p1"] [data-ap-note]').count() === 0, 'the note is gone');
+  await page.locator('#cv-pad-fill').fill('5'); await page.locator('#cv-pad-fill').dispatchEvent('change'); await page.waitForTimeout(400);
+  ok(await state((p) => p.state.pads[0].pend?.fill === 5), 'a new change waits');
+  await page.click('[data-ap-discard="pad-p1"]'); await page.waitForTimeout(400);
+  ok(await state((p) => !p.state.pads[0].pend && p.state.pads[0].fill === 2), 'Discard drops it');
+  await E(() => { document.querySelector('[data-ap-auto="pad-p1"]').click(); }); await page.waitForTimeout(300);
+  await page.locator('#cv-pad-fill').fill('3'); await page.locator('#cv-pad-fill').dispatchEvent('change'); await page.waitForTimeout(500);
+  ok(await state((p) => p.state.pads[0].fill === 3 && !p.state.pads[0].pend), '"Apply each change at once": re-graded as before');
+  await E(() => { document.querySelector('[data-ap-auto="pad-p1"]').click(); }); await page.waitForTimeout(300);
+  await page.locator('#cv-pad-fill').fill('6'); await page.locator('#cv-pad-fill').dispatchEvent('change'); await page.waitForTimeout(400);
+  const saved = await E(() => JSON.parse(JSON.stringify(window.civilcraft.project.toJSON())).pads[0].pend);
+  ok(saved?.fill === 6, 'the file would keep what is waiting', saved);
+  await page.click('[data-ap-discard="pad-p1"]'); await page.waitForTimeout(300);
+
+  console.log('\nCorridor');
+  await sel('alignment', 'a1');
+  await E(() => window.civilcraft.command('corridors')); await page.waitForTimeout(800);
+  await page.waitForSelector('[data-co-explorer]');
+  if (await page.locator('[data-co-settings-open="a1"]').count()) { await page.click('[data-co-settings-open="a1"]'); await page.waitForTimeout(500); }
+  await E(() => { const d = document.querySelector('[data-co-explorer] [data-co-fold]'); if (d) d.open = true; }); await page.waitForTimeout(300);
+  const lane = page.locator('[data-co-explorer] #cv-co-lane');
+  await lane.scrollIntoViewIfNeeded();
+  ok(await page.locator('[data-ap="co-a1"]').count() === 1, 'the corridor settings have an Apply bar');
+  const c0 = await steps();
+  const keptC = await sameGraded(async () => { await lane.fill('14'); await lane.dispatchEvent('change'); await page.waitForTimeout(600); });
+  ok(await state((p) => p.state.alignments[0].corridor.lane === 12 && p.state.alignments[0].corridor.pend?.lane === 14), 'a width change waits: the corridor keeps 12, the pending copy has 14');
+  ok(keptC, 'the corridor was not rebuilt');
+  ok(await page.locator('[data-ap="co-a1"] [data-ap-note][data-ap-state="pending"]').count() === 1, 'the properties say changes are waiting');
+  ok(await page.locator('#cv-co-lane').inputValue() === '14.00', 'and the box shows what was typed', await page.locator('#cv-co-lane').inputValue());
+  await shot('05-corridor-waiting.png');
+  // stations, in the Corridors panel
+  const to = page.locator('[data-co-to="a1"]');
+  await to.fill('120'); await to.press('Enter'); await page.waitForTimeout(600);
+  ok(await state((p) => p.state.alignments[0].corridor.to === 150 && p.state.alignments[0].corridor.pend?.to === 120), 'a station change waits too', await state((p) => p.state.alignments[0].corridor));
+  await shot('06-corridor-panel-waiting.png');
+  const c1 = await steps();
+  await page.locator('[data-ap-apply="co-a1"]').first().click(); await page.waitForTimeout(1000);
+  ok(await state((p) => { const c = p.state.alignments[0].corridor; return c.lane === 14 && c.to === 120 && !c.pend; }), 'Apply takes the width and the station together', await state((p) => p.state.alignments[0].corridor));
+  ok((await steps()) === c1 + 1, 'in ONE undo step', [await steps(), c1]);
+  ok(await state((p) => { const it = p.graded().items.find((i) => i.id === 'a1'); return it && it.to <= 120.01; }), 'the corridor was rebuilt once, ending at the new station');
+  await E(() => window.civilcraft.project.undo()); await page.waitForTimeout(500);
+  ok(await state((p) => { const c = p.state.alignments[0].corridor; return c.lane === 12 && c.pend?.lane === 14 && c.pend?.to === 120; }), 'undo takes the Apply back in one step: the changes wait again');
+  await page.locator('[data-ap-discard="co-a1"]').first().click(); await page.waitForTimeout(500);
+  ok(await state((p) => !p.state.alignments[0].corridor.pend), 'Discard drops it');
+  await shot('07-corridor-discarded.png');
 } finally { await browser.close(); }
 ok(problems.length === 0, 'no page or console errors', problems.slice(0, 3));
 console.log(`\n${pass} passed, ${fail} failed (${Math.round((Date.now() - T0) / 1000)} s)`);

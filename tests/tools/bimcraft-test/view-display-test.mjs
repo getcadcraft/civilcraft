@@ -70,6 +70,31 @@ export async function viewDisplayMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(o.symbols[1] === sc.symbols[1] && o.rooms === sc.rooms && sc.walls[0].ht === undefined, 'marks and rooms untouched; the given scene unchanged');
     ok(D.applyDisplayToScene(sc, null, who) === sc, 'no display: the same scene');
   }
+  console.log('== MW.486 sections and elevations');
+  {
+    const view = { lines: [[0, 0, 1, 0, 11], [0, 1, 1, 1, 12, 0.5], [0, 2, 1, 2, 13]], cuts: [{ key: 11, loops: [] }, { key: 12, loops: [] }], faces: [{ key: 11 }, { key: 13 }] };
+    const who = (k) => ({ guid: 'g' + k, category: k === 12 ? 'IfcDoor' : 'IfcWall' });
+    let dd = D.setElements(D.setCategory(null, 'IfcDoor', { seeThrough: 40 }), ['g11'], { halftone: true });
+    const o = D.applyDisplayToView(view, dd, who);
+    const L = (k) => o.lines.find((l) => l[4] === k);
+    ok(L(11)[6] === 1 && L(11)[5] === 1 && o.cuts[0].ht === true, 'a halftone wall: line marked, cut halftone');
+    ok(Math.abs(L(12)[5] - 0.3) < 1e-12 && !L(12)[6] && o.cuts[1].seeAlpha === 0.6, 'see-through doors: shade times 0.6 (on a cued line too), cut 0.6');
+    ok(L(13) === view.lines[2] && o.lines[o.lines.length - 1] === view.lines[2], 'another wall is the same line, drawn last');
+    ok(o.faces.length === 1 && o.faces[0].key === 13 && view.lines.length === 3 && !view.cuts[0].ht, 'no look colour on a set element; the given view unchanged');
+    ok(D.applyDisplayToView(view, D.setElements(null, ['g13'], { seeThrough: 100 }), who).lines.length === 2, 'see-through 100 leaves the line out');
+    ok(D.applyDisplayToView(view, null, who) === view, 'no display: the same view');
+    ok(D.paleItem({ t: 'fill', g: 1 }, true, 0.5).g === 1 && D.paleItem({ t: 'line', g: 0 }, true, 1).color === '#c9cdd2' && D.paleItem({ t: 'fill', g: 0.6 }, false, 0.5).g === 0.8, 'cut items: masks stay white, lines gray, fills fainter');
+    const PV = await import(path.join(APP, 'projected-views.js'));
+    const rec = D.setElements(D.setCategory(null, 'IfcDoor', { seeThrough: 40 }), ['w1'], { halftone: true });
+    ed.modelChange(PV.setProjectedView('elevation:south', { display: rec }));
+    let p = PV.readProjectedView(w(), 'elevation:south');
+    ok(p.display?.byCategory.IfcDoor.seeThrough === 40 && p.display.byElement.w1.halftone && !PV.readProjectedView(w(), 'elevation:north').display, 'an elevation keeps its own display; the others have none');
+    ed.modelChange(PV.setProjectedView('elevation:south', { detail: 'fine' }));
+    p = PV.readProjectedView(w(), 'elevation:south');
+    ok(p.detail === 'fine' && p.display?.byCategory.IfcDoor.seeThrough === 40, 'another setting keeps the display');
+    ed.modelChange(PV.setProjectedView('elevation:south', { display: D.cleanDisplay(null) }));
+    ok(!PV.readProjectedView(w(), 'elevation:south').display, 'an empty display is not stored');
+  }
   console.log(`\nview-display: ${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
 }

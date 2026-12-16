@@ -1,8 +1,8 @@
 {
     "app": "civilcraft",
-    "version": "0.14.2",
-    "released_at": "2026-12-12 22:39 UTC",
-    "git": "8c89fe75d (dev had uncommitted changes)",
+    "version": "0.15",
+    "released_at": "2026-12-16 00:50 UTC",
+    "git": "9c00ba58c (dev had uncommitted changes)",
     "libs": {
         "coolprop": "6.6.0",
         "cpython-wasi": "3.14.7",
@@ -21,5 +21,5 @@
         "wasmoon": "1.16.0",
         "web-e57": "1.2.0"
     },
-    "notes": "CadCraft 0.14.2"
+    "notes": "CadCraft 0.15.0"
 }

@@ -3,7 +3,7 @@ title: Edit a survey point
 summary: Change one point's number, coordinates, elevation or description, or drag it to a new place on the plan.
 section: tasks
 order: 14
-keywords: edit point, move point, change elevation, renumber, point number, description, drag, northing, easting, fix a point, bust
+keywords: point marker, symbol, point style, triangle, circle, marker size, edit point, move point, change elevation, renumber, point number, description, drag, northing, easting, fix a point, bust, point table, coordinate table, schedule, northing easting table
 ---
 
 A busted shot, a wrong rod height, a description typed wrong: fix the one point, and the surface follows.
@@ -45,6 +45,21 @@ To place design points by a bearing and distance, at a crossing, by station and 
 ## Point groups
 
 **Surface**, **More**, **Point groups...** keeps named groups of points for reports, exports and bulk edits. A group is made by rules (the description code with `*` and `?`, the whole description, point numbers such as `1-100, 205`, survey or design, an elevation range) plus lists of points to include or exclude. Groups follow the points as they change. From a group you can show or hide its points on the plan, select its members, edit them together (set, add to or replace text in the description, raise or lower the elevation), open a report table, download it as CSV, export the points as PNEZD, or add them to a terrain. The automatic groups by description key work as before.
+
+### A marker for a group's points
+
+Every point is drawn as a small cross until a group gives it a marker. Open a group in **Point groups...** and choose under **Marker**: an upright or diagonal cross, a circle (plain or with a cross), a solid dot, a square, a triangle or a diamond. Set its size in millimetres on paper (0.5 to 20) and its color. The preview shows it, and each change is one **Undo** step. **Plain cross (standard)** takes the marker away.
+
+- A point in several groups takes the first group in the list that has a marker.
+- The plan, the PDF plot and plan sheets draw the marker at its paper size.
+- DXF and DWG files keep each point as a point and add the marker as lines and circles around it on the point layer (V-NODE), sized for the export scale, in the nearest standard drawing color. A dot is written there as rings.
+- The marker is saved in the project.
+
+## A point table on the plan
+
+**Add a point table** (under **Points** in the left panel, or **Surface**, **More**) lists points with their number, northing, easting, elevation and description. Choose all points, a point group or the selected points, and after how many rows the table goes on in a new block of columns to the right (40 to start with). Click where the top left corner goes.
+
+A table holds at most 2,000 rows; a line under it says how many points are not shown. It follows the points and the group as you edit them. A table of **selected points** keeps the points you had selected when you placed it, found by their numbers: one you renumber afterwards leaves the table. Click a table to select it, drag it to move it, and change the text height, the rows per block or the columns in the right panel. {{key:Delete}} removes it, and each change is one undo step. Switching off **Text and labels** hides it. The tables are saved in the project file and go into the PDF plot and the DWG and DXF exports on the layer `V-NODE-TABL`. A table much larger than the sheet is cut off at the edge of a plot.
 
 ## Geometry tab, Pick buttons and the point buttons
 

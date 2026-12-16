@@ -57,7 +57,7 @@ $__tools = [
     ],
     'GIS' => [   // i18n-ignore: the group's key (also its aria-label and data-group-menu); the visible name is ui.tb.group.*
         ['crs', 'globe-americas', Lang::t('ui.tb.crs'), Lang::t('ui.tb.crs.title')],
-        ['gis-import', 'box-arrow-in-down', Lang::t('ui.tb.gis-import'), Lang::t('ui.tb.gis-import.title')],
+        ['gis-import', 'box-arrow-in-down', Lang::t('ui.tb.gis-import'), Lang::t('ui.tb.gis-import.title2')],
         ['gis-export', 'box-arrow-up', Lang::t('ui.tb.gis-export'), Lang::t('ui.tb.gis-export.title')],
         ['basemap', 'map', Lang::t('ui.tb.basemap'), Lang::t('ui.tb.basemap.title')],
     ],
@@ -108,6 +108,10 @@ $__more = [
         ['fl-long', Lang::t('flt.cmd.fl-long'), Lang::t('flt.tip.fl-long'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
         ['fl-team', Lang::t('flt.cmd.fl-team'), Lang::t('flt.tip.fl-team'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
         ['design-point', Lang::t('dp.tb'), Lang::t('dp.tb.title'), '', 'menuitemcheckbox'],   // 0.12 CV.7: the Design point tool (design-points-ui.js)
+        ['parcel-row', Lang::t('pc.row.tb'), Lang::t('pc.row.tb.title'), '', 'menuitem'],   // MW.836: a right of way parcel along an alignment (parcels-ui.js)
+        ['table-parcels', Lang::t('ptb.tb.parcels'), Lang::t('ptb.tb.parcels.title'), '', 'menuitem'],   // 0.15 MW.835: tables on the plan (plan-tables-ui.js)
+        ['table-courses', Lang::t('ptb.tb.courses'), Lang::t('ptb.tb.courses.title'), '', 'menuitem'],
+        ['table-points', Lang::t('ptb.tb.points'), Lang::t('ptb.tb.points.title'), '', 'menuitem'],
         ['point-groups', Lang::t('pg.tb'), Lang::t('pg.tb.title'), '', 'menuitem'],   // 0.12 CV.8: the Point groups dialog (point-groups-ui.js)
         ['sections', Lang::t('toolbar.sections'), Lang::t('toolbar.sections.title'), 'X', 'menuitemcheckbox'],
         ['mass', Lang::t('ms.tb'), Lang::t('ms.tb.title'), '', 'menuitemcheckbox'],   // 0.7 LC.1: the Mass tool (massing-ui.js)
@@ -152,6 +156,7 @@ $__more = [
         ['eg-pond', Lang::t('eg.tb.pond'), Lang::t('eg.tb.pond.title'), '', 'menuitem'],   // 0.8 round 2 (EG.12 detention ponds; eg-ui.js)
         ['eg-site', Lang::t('eg.tb.site'), Lang::t('eg.tb.site.title'), '', 'menuitem'],   // 0.8 round 2 (EG.63 address to site; eg-ui.js)
         ['eg-progress', Lang::t('eg.tb.progress'), Lang::t('eg.tb.progress.title'), '', 'menuitem'],   // 0.8 round 2 (EG.39 progress from surveys; eg-ui.js)
+        ['asbuilt', Lang::t('ab.tb'), Lang::t('ab.tb.title'), '', 'menuitem'],   // MW.866: surveyed points against design (asbuilt-ui.js)
         ['geo-soil', Lang::t('geo.tb.soil'), Lang::t('geo.tb.soil.title'), '', 'menuitem'],   // 0.8 round 2 (civil-geo_PART_2: geo-ui.js)
         ['geo-road', Lang::t('geo.tb.road'), Lang::t('geo.tb.road.title'), '', 'menuitem'],   // 0.8 round 2 (civil-geo_PART_2: geo-ui.js)
         ['geo-survey', Lang::t('geo.tb.survey'), Lang::t('geo.tb.survey.title'), '', 'menuitem'],   // 0.8 round 2 (civil-geo_PART_2: geo-ui.js)
@@ -219,7 +224,7 @@ $__more = [
         </div>
       </div>
     <?php endforeach; ?>
-    <input type="file" class="visually-hidden" accept=".csv,.txt,.ifc,.ccbundle,.pnt,.xyz,.xml,.landxml,.civilcraft,.json,.dwg,.dxf,.geojson,.kml,.kmz,.shp,.shx,.dbf,.prj,.cpg,.zip,.gpkg,.tif,.tiff,.asc,.dem,.las,.laz,.png,.jpg,.jpeg,.pgw,.pngw,.jgw,.jpgw,.wld,.pdf" multiple tabindex="-1" aria-hidden="true" data-file>
+    <input type="file" class="visually-hidden" accept=".csv,.txt,.ifc,.ccbundle,.pnt,.xyz,.xml,.jxl,.landxml,.civilcraft,.json,.dwg,.dxf,.geojson,.kml,.kmz,.shp,.shx,.dbf,.prj,.cpg,.zip,.gpkg,.tif,.tiff,.asc,.dem,.las,.laz,.png,.jpg,.jpeg,.pgw,.pngw,.jgw,.jpgw,.wld,.pdf" multiple tabindex="-1" aria-hidden="true" data-file>
   </div>
 
   <aside class="cv-panel cv-left" aria-label="<?= Lang::e('ui.left') ?>">
@@ -246,6 +251,7 @@ $__more = [
         <tbody></tbody>
       </table>
       <button type="button" class="btn-line btn-sm-cc cv-codes-open" data-codes-open><?= Lang::e('codes.open') ?></button>
+      <button type="button" class="btn-line btn-sm-cc" data-cmd="table-points"><?= Lang::e('ptb.add.points') ?></button>
     </section>
     <?php /* Super 0.1: Scans — each scan is a workflow item until the drafter keeps or removes it (scan-start-ui.js + lib/scanstart/scans-ui.js; hidden until there is one) */ ?>
     <section class="cv-sec cv-scans" data-scans hidden>
@@ -365,7 +371,7 @@ $__more = [
         <?php /* recent files (host.js 1.4): the shell fills it with files it can reopen; empty = hidden */ ?>
         <div data-recent-files data-max="5"></div>
       </div>
-      <div class="cv-drop" data-drop hidden><span><i class="bi bi-box-arrow-in-down-right" aria-hidden="true"></i> <?= Lang::e('ui.drop') ?></span></div>
+      <div class="cv-drop" data-drop hidden><span><i class="bi bi-box-arrow-in-down-right" aria-hidden="true"></i> <?= Lang::e('ui.drop.gis') ?></span></div>
       <div class="cv-busy" data-busy hidden><span data-busy-text><?= Lang::e('ui.busy') ?></span></div>
       <div class="cv-toolhint" data-toolhint hidden></div>
       <div class="cv3" data-view3d role="region" aria-label="<?= Lang::e('ui.view3d') ?>" hidden></div>
@@ -460,6 +466,12 @@ $__more = [
           </select>
           <label for="cv-imp-second" data-imp-second-label hidden><?= Lang::e('ui.imp.second') ?></label>
           <select id="cv-imp-second" class="cv-select" data-imp-second hidden aria-describedby="cv-imp-second-note"></select>
+          <label for="cv-imp-unit" data-imp-unit-label hidden><?= Lang::e('ui.imp.unit') ?></label>
+          <select id="cv-imp-unit" class="cv-select" data-imp-unit hidden>
+            <option value="m"><?= Lang::e('ui.imp.unit.m') ?></option>
+            <option value="usft"><?= Lang::e('ui.imp.unit.usft') ?></option>
+            <option value="ft"><?= Lang::e('ui.imp.unit.ft') ?></option>
+          </select>
         </div>
         <p class="cv-note" id="cv-imp-second-note" data-imp-second-note hidden><?= Lang::e('ui.imp.second.note') ?></p>
         <p class="cv-note" data-imp-summary></p>

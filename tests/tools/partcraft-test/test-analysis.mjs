@@ -191,6 +191,76 @@ export async function runAnalysisTests({ ok, section, M, oc }) {
     }
   }
 
+  section('symmetry check of faces (analysis-symmetry.js, 0.15 MW.729)');
+  {
+    const SY = await import(DEV + 'analysis-symmetry.js');
+    const yz = { o: [0, 0, 0], n: [1, 0, 0] };
+    const names = (r) => r.over || `${r.count.twin} twin, ${r.count.self} itself, ${r.count.none} nothing`;
+    const is = (r, twin, self, none) => !r.over && r.count.twin === twin && r.count.self === self && r.count.none === none;
+    const kernels = [['mesh kernel', (p) => K.regenerate(p, M)]];
+    if (oc) kernels.push(['exact kernel', (p) => B.regenerateBrep(p, oc)]);
+    // a 60 × 40 plate, 20 deep, centered on the YZ plane; holes and corner radii differ per case
+    const plate = (holes = []) => solid((sk) => { S.addRect(sk, [-30, -20], [30, 20]); for (const [c, r] of holes) S.addCircle(sk, c, r); }, 20);
+    const rounded = (rl, rr) => solid((sk) => {
+      S.addLine(sk, [-30, -20], [30, -20]); S.addLine(sk, [30, -20], [30, 20 - rr]); S.addArc(sk, [30 - rr, 20 - rr], [30, 20 - rr], [30 - rr, 20]);
+      S.addLine(sk, [30 - rr, 20], [-30 + rl, 20]); S.addArc(sk, [-30 + rl, 20 - rl], [-30 + rl, 20], [-30, 20 - rl]); S.addLine(sk, [-30, 20 - rl], [-30, -20]);
+    }, 20);
+    for (const [label, build] of kernels) {
+      const run = (part, plane = yz, tol = 0.01, opt) => { const g = build(part); return { g, r: SY.symmetryAnalysis(g.mesh, plane, tol, opt) }; };
+      let a = run(plate());
+      ok(is(a.r, 2, 4, 0), `${label}: a box, plane YZ: ${names(a.r)} (the two ends are twins)`);
+      ok([...a.r.twinOf].length === 2 && Math.abs(a.r.area.twin - 1600) < 0.01 && Math.abs(a.r.area.total - 8800) < 0.01, `${label}: twins name each other, areas ${a.r.area.twin.toFixed(2)} of ${a.r.area.total.toFixed(2)} mm²`);
+      a = run(plate([[[15, 0], 4]]));
+      ok(is(a.r, 2, 2, 3), `${label}: a hole on one side: ${names(a.r)} (its wall and the two faces it is cut in are nothing)`);
+      a = run(plate([[[15, 0], 4], [[-15, 0], 4]]));
+      ok(is(a.r, 4, 4, 0), `${label}: the hole mirrored: ${names(a.r)}`);
+      a = run(plate([[[15, 0], 4], [[-15, 0.5], 4]]));
+      ok(a.r.count.none === 4, `${label}: the second hole 0.5 mm off: ${names(a.r)} (same areas, the shapes differ)`);
+      a = run(rounded(2, 2));
+      ok(a.r.count.none === 0, `${label}: equal corner radii 2 and 2: ${names(a.r)}`);
+      a = run(rounded(2, 3));
+      const bad = [...a.r.classes].filter(([, c]) => c === 'none').length;
+      ok(bad === 7 && a.r.count.self === 1, `${label}: radii 2 and 3: ${names(a.r)} (both rounds and their neighbors are nothing, the bottom is itself)`);
+      a = run(solid((sk) => S.addCircle(sk, [0, 0], 10), 30));
+      ok(is(a.r, 0, 3, 0), `${label}: a cylinder across the plane: ${names(a.r)}`);
+      a = run(solid((sk) => { S.addCircle(sk, [-20, 0], 6); S.addCircle(sk, [20, 0], 6); }, 10));
+      ok(is(a.r, 6, 0, 0), `${label}: two equal bosses left and right: ${names(a.r)}`);
+      a = run(solid((sk) => S.addRect(sk, [0, -10], [30, 10]), 20));
+      ok(is(a.r, 0, 1, 5), `${label}: a box beside the plane: ${names(a.r)} (only the face in the plane is itself)`);
+      const near = solid((sk) => S.addRect(sk, [-30, -20], [30.004, 20]), 20);
+      const loose = run(near, yz, 0.01).r, tight = run(near, yz, 0.001).r;
+      ok(loose.count.none === 0 && tight.count.none > 0, `${label}: one end 0.004 mm further out: at 0.01 mm ${names(loose)}; at 0.001 mm ${names(tight)}`);
+      const g = build(plate());
+      ok(SY.symmetryAnalysis(g.mesh, yz, 0.01, { maxFaces: 3 }).over === 'faces', `${label}: past the face limit it says so`);
+      const f = [...a.r.classes.keys()].find((id) => { const p = SY.flatPlaneOfFace(g.mesh, id); return p && Math.abs(p.n[0]) > 0.99; });
+      ok(f !== undefined && !SY.flatPlaneOfFace(g.mesh, 999), `${label}: the plane of a flat face is read from its triangles`);
+      const col = SY.symmetryColors(g.mesh, SY.symmetryAnalysis(g.mesh, yz, 0.01), { twin: [1, 0, 0], self: [0, 1, 0], none: [0, 0, 1] });
+      ok(col.length === g.mesh.indices.length * 3 && col.some((v, i) => i % 3 === 0 && v === 1), `${label}: one color per triangle corner`);
+    }
+    // two bosses meshed with different densities (40 and 56 pieces round)
+    {
+      const P0 = [], I = [], F = [];
+      const boss = (cx, n, face) => {
+        const base = P0.length / 3, r = 6;
+        for (const z of [0, 10]) for (let k = 0; k < n; k++) P0.push(cx + r * Math.cos(2 * Math.PI * k / n), r * Math.sin(2 * Math.PI * k / n), z);
+        for (const z of [0, 10]) P0.push(cx, 0, z);
+        for (let k = 0; k < n; k++) {
+          const a = base + k, b = base + (k + 1) % n, c = a + n, d = b + n;
+          I.push(a, b, d, a, d, c); F.push(face, face);
+          I.push(base + 2 * n, b, a); F.push(face + 1);
+          I.push(base + 2 * n + 1, c, d); F.push(face + 2);
+        }
+      };
+      boss(-20, 40, 0); boss(20, 56, 3);
+      const mesh = { positions: Float64Array.from(P0), indices: Uint32Array.from(I), triFace: Int32Array.from(F) };
+      const r = SY.symmetryAnalysis(mesh, yz, 0.01);
+      ok(is(r, 6, 0, 0), `two bosses with 40 and 56 pieces round: ${names(r)} (the chord allowance is ${r.chord.toFixed(4)} mm)`);
+    }
+    ok(JSON.stringify(SY.cleanSymmetry({ plane: 'yz', tol: 0.05 })) === '{"plane":"yz","tol":0.05}' && SY.cleanSymmetry({ plane: 'ab' }) === null && SY.cleanSymmetry({ plane: { face: 'f1.end' }, tol: 9 }).tol === 0.01, 'the kept setting is checked when a file is read');
+    const kept = P.newPart('A'); kept.symmetryCheck = { plane: { face: 'f2.end' }, tol: 0.2 };
+    ok(JSON.stringify(P.readPart(JSON.parse(P.toJSON(kept))).symmetryCheck) === JSON.stringify(kept.symmetryCheck), 'plane and tolerance are saved in the part and read again');
+  }
+
   section('curvature hairs (analysis.js, 0.14 MW.528)');
   {
     // a tube r 10, 40 long along Y, 8 rows × 64 around: outward (or flipped inward) facets

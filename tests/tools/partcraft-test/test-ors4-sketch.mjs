@@ -500,6 +500,163 @@ export async function runSketchCurveTests({ ok, section, M, oc = null }) {
     dd.value = 30;
     ok(solveSketch(rc).ok && near(m2.value, 5) && near(S.byId(rc, c.id).r, 10) && near(S.byId(rc, oc2.made[0]).r, 15), 'a circle: the copy\'s diameter sets the reference offset (5); the source keeps its radius');
   }
+  // ---------------------------------------------------------------- 0.15 MW.719: dimensions to a circle's near or far edge
+  section('dimensions to the edge of a circle or arc (MW.719)');
+  {
+    const made = () => {   // a plate's left side (held) and a circle of diameter 20 to its right
+      const sk = S.newSketch();
+      const l = S.addLine(sk, [0, 0], [0, 60]); S.addConstraint(sk, 'fix', [l.id]);
+      const c = S.addCircle(sk, [30, 30], 10); const d = S.addConstraint(sk, 'diameter', [c.id]);
+      return { sk, l: l.id, c, d };
+    };
+    const at = (sk, c) => S.pointXY(sk, S.byId(sk, c).c);
+    {
+      const { sk, l, c, d } = made();
+      ok(S.applicable(sk, [c.id, l]).join().includes('distance'), 'a line and a circle offer Distance');
+      const k = S.addConstraint(sk, 'distance', [c.id, l], undefined, { side: ['near', 'center'] });
+      ok(k.refs[0] === l && k.side.join() === 'center,near' && near(k.value, 20), 'line to the near edge: refs line first, the side follows its circle, measured 20');
+      k.value = 5; ok(solved(sk) && near(at(sk, c.id)[0], 15, 1e-6) && near(S.byId(sk, c.id).r, 10, 1e-6), 'near edge 5: the centre at 15');
+      d.value = 30; ok(solved(sk) && near(at(sk, c.id)[0], 20, 1e-6), 'diameter 30: the rim stays 5 from the line, the centre at 20');
+      const before = JSON.stringify(sk.entities);
+      S.setSides(sk, k, ['center', 'far']); ok(near(k.value, 35, 1e-6) && JSON.stringify(sk.entities) === before && solved(sk), 'Far edge: 35 and nothing moves');
+      ok(S.describe(k, (v) => String(+v.toFixed(4))) === 'Distance to the far edge 35', 'described: ' + S.describe(k, (v) => String(+v.toFixed(4))));
+      S.setSides(sk, k, ['center', 'center']); ok(near(k.value, 20, 1e-6) && !k.side, 'Center: 20, and no side is stored');
+      S.setSides(sk, k, ['center', 'far']); d.value = 20; ok(solved(sk) && near(at(sk, c.id)[0], 25, 1e-6), 'far edge 35 held after a smaller radius');
+    }
+    {   // point to circle, every side
+      for (const [side, want] of [['near', 20], ['far', 40], ['center', 30]]) {
+        const sk = S.newSketch(); const p = S.addPoint(sk, 0, 0); S.addConstraint(sk, 'fix', [p]);
+        const c = S.addCircle(sk, [30, 0], 10); const d = S.addConstraint(sk, 'diameter', [c.id]);
+        const k = S.addConstraint(sk, 'distance', [p, c.id], undefined, { side: ['center', side] });
+        ok(near(k.value, want), 'point to ' + side + ' measures ' + want);
+        k.value = 50; ok(solved(sk) && near(at(sk, c.id)[0], side === 'near' ? 60 : side === 'far' ? 40 : 50, 1e-6), 'point to ' + side + ' 50 drives');
+        d.value = 30; ok(solved(sk) && near(at(sk, c.id)[0], side === 'near' ? 65 : side === 'far' ? 35 : 50, 1e-6), 'and holds after diameter 30');
+      }
+    }
+    {   // a point inside the circle: a near edge made there stays that way round
+      const sk = S.newSketch(); const p = S.addPoint(sk, 5, 0); S.addConstraint(sk, 'fix', [p]);
+      const c = S.addCircle(sk, [0, 0], 10); S.addConstraint(sk, 'fix', [S.byId(sk, c.id).c]);
+      const k = S.addConstraint(sk, 'distance', [p, c.id], undefined, { side: ['center', 'near'] });
+      ok(near(k.value, 5) && k.over === -1, 'inside the circle: 5 to the rim, marked as made there');
+      k.value = 2; ok(solved(sk) && near(S.byId(sk, c.id).r, 7, 1e-6), 'typed 2: the radius becomes 7, the point stays inside');
+      ok(/more than zero/.test(throws(() => S.addConstraint(sk, 'distance', [p, c.id], 0, { side: ['center', 'far'] })) || ''), 'zero to an edge is refused in words');
+      ok(!S.applicable(sk, [S.byId(sk, c.id).c, c.id]).includes('distance'), 'a circle against its own centre is not offered');
+    }
+    for (const [type, k] of [['hdistance', 0], ['vdistance', 1]]) {
+      for (const side of ['near', 'far']) {
+        const sk = S.newSketch(); const p = S.addPoint(sk, 0, 0); S.addConstraint(sk, 'fix', [p]);
+        const c = S.addCircle(sk, [-30, -20], 4); const d = S.addConstraint(sk, 'diameter', [c.id]);
+        const h = S.addConstraint(sk, type, [p, c.id], undefined, { side: ['center', side] });
+        const base = k === 0 ? 30 : 20, s = side === 'far' ? 1 : -1;
+        ok(h.sign === -1 && near(h.value, base + s * 4), type + ' ' + side + ' measures ' + (base + s * 4) + ', the circle on the minus side');
+        h.value = 50; d.value = 20; ok(solved(sk) && near(at(sk, c.id)[k], -(50 - s * 10), 1e-6), type + ' ' + side + ' 50 after a radius change keeps its side: ' + at(sk, c.id)[k]);
+        const [a, b] = S.edgeEnds(sk, h); ok(near(Math.abs(b[k] - a[k]), 50, 1e-6), type + ' ' + side + ': drawn between places 50 apart');
+      }
+    }
+    {   // two circles, far to far = the length over both
+      const sk = S.newSketch(); const a = S.addCircle(sk, [0, 0], 5), b = S.addCircle(sk, [40, 0], 8);
+      S.addConstraint(sk, 'fix', [S.byId(sk, a.id).c]); const da = S.addConstraint(sk, 'diameter', [a.id]); S.addConstraint(sk, 'diameter', [b.id]);
+      const k = S.addConstraint(sk, 'distance', [a.id, b.id], undefined, { side: ['far', 'far'] });
+      ok(near(k.value, 53), 'two circles far and far measure 53');
+      k.value = 70; ok(solved(sk) && near(at(sk, b.id)[0], 57, 1e-6), 'over both 70');
+      da.value = 30; ok(solved(sk) && near(at(sk, b.id)[0], 47, 1e-6), 'one radius changed: still 70 over both');
+      const [p, q] = S.edgeEnds(sk, k); ok(near(p[0], -15) && near(q[0], 55), 'drawn from the outer rim to the outer rim');
+      S.setSides(sk, k, ['near', 'near']); ok(near(k.value, 47 - 23), 'near and near is the gap');
+      ok(/near edge to near edge/.test(S.describe(k)), 'described: ' + S.describe(k));
+      for (const t of ['hdistance', 'vdistance']) ok(S.applicable(sk, [a.id, b.id]).includes(t), 'two circles offer ' + t);
+    }
+    {   // over-defining: the surplus one is a reference (the Dimension tool's own rule)
+      const { sk, l, c } = made();
+      S.addConstraint(sk, 'distance', [l, c.id], 5, { side: ['center', 'near'] });
+      const x = S.addConstraint(sk, 'distance', [l, c.id]);
+      ok(analyze(sk).redundant.includes(x.id), 'centre and near edge and Diameter together: the last is surplus');
+    }
+    {   // an arc is measured as its full circle
+      const sk = S.newSketch(); const p = S.addPoint(sk, 0, 0); const a = S.addArc(sk, [20, 0], [25, 0], [20, 5]);
+      const k = S.addConstraint(sk, 'distance', [p, a.id], undefined, { side: ['center', 'near'] });
+      ok(near(k.value, 15), 'an arc: the near edge of its full circle, 15');
+    }
+    {   // file, script, reference
+      const { sk, l, c, d } = made();
+      const k = S.addConstraint(sk, 'distance', [l, c.id], undefined, { side: ['center', 'near'] }); k.value = 5; solveSketch(sk);
+      const part = P.newPart('t'); P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk });
+      const text = P.toJSON(part), j = JSON.parse(text), back = P.readPart(text).features[0].sketch;
+      const b = back.constraints.find((x) => x.id === k.id);
+      ok(j.version === P.VERSION && b.side.join() === 'center,near' && near(b.value, 5) && solved(back), 'file round trip: the newest version, the side is kept and drives');
+      sk.constraints.splice(sk.constraints.indexOf(k), 1);
+      ok(JSON.parse(P.toJSON(part)).version < P.VERSION, 'without it the file keeps its older version');
+      sk.constraints.push(k);
+      const out = SCR.partToScript(part), script = typeof out === 'string' ? out : out.text, again = SCR.scriptToPart(script);
+      const sb = again.part.features[0].sketch.constraints.find((x) => x.type === 'distance');
+      ok(/ends center, near/.test(script) && sb?.side?.join() === 'center,near' && near(sb.value, 5), 'script round trip keeps the ends');
+      k.driven = true; d.value = 30; solveSketch(sk); ok(near(k.value, S.pointXY(sk, c.c)[0] - 15, 1e-6), 'a reference edge dimension follows the geometry: ' + k.value);
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------ MW.642
+  section('MW.642: a U or V line of a surface in a sketch');
+  {
+    const I = await import(DEV + 'sketch-iso.js');
+    const N = await import(DEV + 'nurbs/index.js');
+    const top = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1], n: [0, 1, 0] };   // the Top plane: y up in the world
+    const onSpline = (sk, id) => S.tessSpline(sk, S.byId(sk, id), 96);
+    const away = (p, poly) => { let best = Infinity; for (let i = 1; i < poly.length; i++) { const a = poly[i - 1], b = poly[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy; const f = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0; best = Math.min(best, Math.hypot(p[0] - a[0] - dx * f, p[1] - a[1] - dy * f)); } return best; };
+    // a bilinear patch: its lines are straight, and known
+    const flat = { trim: null, surface: N.construct.planarPatch([[0, 30, 0], [80, 30, 0], [80, 50, -40], [0, 50, -40]]), id: 's1', name: 'Flat', kind: 'surface' };
+    for (const dir of ['u', 'v']) {
+      const line = I.isoLine(flat.surface, dir, 0.25), ends = [N.curve.point(line, N.curve.domain(line)[0]), N.curve.point(line, N.curve.domain(line)[1])].map((p) => [p[0], -p[2]]);
+      const sk = S.newSketch(), made = I.projectIsocurve(sk, top, flat, dir, 0.25), e = S.byId(sk, made.made[0]);
+      const P0 = S.pointXY(sk, e.pts[0]), P1 = S.pointXY(sk, e.pts.at(-1));
+      ok(e.type === 'spline' && !e.proj && made.err < 1e-6 && dist(P0, ends[0]) < 1e-9 && dist(P1, ends[1]) < 1e-9 && e.pts.every((p) => away(S.pointXY(sk, p), ends) < 1e-9), `the ${dir} line at 0.25 of a flat patch is that straight line, a fixed spline that follows nothing`);
+      ok(sk.constraints.length === 1 && sk.constraints[0].type === 'fix' && solved(sk), 'fixed by one Fix relation');
+    }
+    const uv = I.isoLine(flat.surface, 'u', 0.25), vv = I.isoLine(flat.surface, 'v', 0.25);
+    const span = (c) => [0, 1, 2].map((k) => Math.abs(N.curve.point(c, N.curve.domain(c)[1])[k] - N.curve.point(c, N.curve.domain(c)[0])[k]));
+    ok(span(uv)[0] !== span(vv)[0], 'u and v are two different lines');
+    // a curved patch: a loft through three arched sections
+    const sec = (z, h) => N.fit.interpolate([[0, 20, z], [25, 20 + h, z], [55, 20 + h / 2, z + 6], [80, 20, z]], 3);
+    const lofted = { surface: N.construct.loft([sec(0, 10), sec(-30, 25), sec(-60, 8)]).surface, id: 's2', name: 'Skin', kind: 'surface', trim: null };
+    for (const dir of ['u', 'v']) for (const share of [0, 0.5, 1]) {
+      const g = I.isoShape(top, lofted.surface, dir, share), sk = S.newSketch(), made = I.projectIsocurve(sk, top, lofted, dir, share), poly = onSpline(sk, made.made[0]);
+      const size = Math.max(...g.dense.map((q) => dist(q, g.dense[0])));
+      const worst = Math.max(...g.dense.map((q) => away(q, poly)));
+      ok(made.err <= 1e-3 * size && worst <= 1.2e-3 * size, `curved patch, along ${dir} at ${share}: the spline stays within a thousandth of the size (${worst.toFixed(4)} mm on ${size.toFixed(1)} mm)`);
+    }
+    // exact check of one point of the line against the surface itself
+    {
+      const g = I.isoShape(top, lofted.surface, 'u', 0.5), [a, b] = N.surface.domainV(lofted.surface), [ua] = N.surface.domainU(lofted.surface);
+      const p = N.surface.point(lofted.surface, ua, (a + b) / 2);
+      ok(dist(g.dense[0], [p[0], -p[2]]) < 1e-9, 'the line starts at the surface point (u0, v = 0.5)');
+    }
+    // saved and opened as an ordinary spline; a closed profile with it extrudes
+    {
+      const part = P.newPart(), f = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' } });
+      const made = I.projectIsocurve(f.sketch, top, lofted, 'u', 0.5), e = S.byId(f.sketch, made.made[0]);
+      const A = S.pointXY(f.sketch, e.pts[0]), B = S.pointXY(f.sketch, e.pts.at(-1));
+      const l1 = S.addLine(f.sketch, e.pts.at(-1), [B[0], B[1] - 20]), l2 = S.addLine(f.sketch, l1.p2, [A[0], A[1] - 20]);
+      S.addLine(f.sketch, l2.p2, e.pts[0]);
+      const back = S.readSketch(JSON.parse(JSON.stringify(f.sketch)));
+      ok(back.entities.some((x) => x.type === 'spline' && !x.proj) && solved(back), 'saved and read as an ordinary spline');
+      P.addFeature(part, 'extrude', { sketch: f.id, depth: 5 });
+      const r = K.regenerate(P.readPart(P.toJSON(part)), M, { checkpoints: false });
+      ok([...r.results.values()].every((x) => x.status === 'ok') && r.stats?.volume > 100, `a closed profile that uses the line extrudes (${r.stats?.volume?.toFixed(1)} mm³)`);
+    }
+    // refusals, in words
+    const front = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], n: [0, 0, 1] };
+    const sq = { surface: N.construct.planarPatch([[0, 0, 0], [40, 0, 0], [40, 0, -30], [0, 0, -30]]), id: 's3', kind: 'surface' };
+    const said = ['u', 'v'].map((d) => throws(() => I.isoShape(front, sq.surface, d, 0.5)));
+    ok(said.filter(Boolean).length === 1 && /straight out of the sketch plane/.test(said.find(Boolean)), 'a line square to the sketch plane is refused in words');
+    ok(/0 to 1/.test(throws(() => I.isoShape(top, lofted.surface, 'u', 1.2)) || '') && /0 to 1/.test(throws(() => I.isoShape(top, lofted.surface, 'u', NaN)) || ''), 'a place outside 0 to 1 is refused');
+    const made0 = N.construct.revolve(N.curve.arc([0, 0, 0], [1, 0, 0], [0, 1, 0], 10, -Math.PI / 2, Math.PI / 2), [0, 0, 0], [0, 1, 0], 2 * Math.PI), cyl = made0.surface || made0;
+    const pole = [['u', 0], ['v', 0]].map(([d, t]) => throws(() => I.isoShape(top, cyl, d, t))).filter((m) => m && /single point/.test(m));
+    ok(pole.length === 1, 'the line at a pole of a sphere is refused as a single point');
+    ok(/folds back/.test(throws(() => I.isoShape(top, cyl, 'u', 0)) || ''), 'a half circle seen edge-on, which would cover itself, is refused');
+    // a click on a surface in the sketch view
+    const hit = I.surfaceAt(top, [flat], [20, 10]);
+    ok(hit && hit.item === flat && near(hit.shareU, 0.25, 1e-6) && near(hit.shareV, 0.25, 1e-6), 'a sketch point over the surface names the surface and the place');
+    ok(I.surfaceAt(top, [flat], [500, 500]) === null, 'and off it, nothing');
+    ok(I.surfacesOf({ studies: { nurbs: { items: [flat, { kind: 'curve', curve: {} }] } } }).length === 1 && I.surfacesOf(P.newPart()).length === 0, 'the surfaces of the Surfaces study are listed');
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

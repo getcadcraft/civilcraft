@@ -5,6 +5,8 @@
  * [--shots <dir>]. Built on the shared harness bk-page.mjs; the model is THE small house (fixtures/bimcraft/small-house.ifc), so the
  * numbers are the ones worked by hand in checks10-test.mjs. The PDF with a text layer is made here from fixtures/raster/plan-truth.json
  * (plan A's faces and swing arcs, its three room names as real text).
+ * 0.15 MW.688: the last section is the ground along the outside walls (Design checks). `--ground` runs only that section, also on the
+ * workstation: tools/gpu-remote/run.sh --session <name> --lab -- tools/bimcraft-test/browser-checks10.mjs --ground --shots tmp/shots
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,7 +16,9 @@ import { openLab, REPO } from './bk-page.mjs';
 
 const FIXTURE = path.join(REPO, 'fixtures/bimcraft/small-house.ifc');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'bim-checks10-'));
-const L = await openLab({ tag: 'bimchecks10', units: 'mm', viewport: { width: 1600, height: 1400 } });
+const GROUND_ONLY = process.argv.includes('--ground');
+const launcher = process.env.CC_GPU_REMOTE === '1' ? await import('../gpu-remote/browser.mjs') : null;
+const L = await openLab({ tag: 'bimchecks10', units: 'mm', viewport: { width: 1600, height: 1400 }, launcher });
 const { page, ok } = L;
 if (process.argv.includes('--stacks')) page.on('pageerror', (e) => console.log('  STACK ' + String(e.stack).slice(0, 1200)));
 const status = () => page.textContent('[data-status]');
@@ -27,7 +31,105 @@ const verifyOpen = async () => { await page.waitForSelector('[data-verify]'); aw
 const stateAttr = () => page.evaluate(() => document.querySelector('[data-verify-state]')?.dataset.verifyState || '');
 const marks = () => page.evaluate(() => (window.bimcraftPlan.view.overlay?.symbols || []).filter((s) => s.verify).map((s) => s.verify + ':' + (s.texts?.[0]?.text || '') + ':' + (s.dashed?.length || 0)));
 
+/** 0.15 MW.688: a 9 x 6 m house on ground that climbs east of the middle; then the ground along the west wall is lowered by brush. */
+async function groundSection() {
+  console.log('== MW.688 ground along the outside walls');
+  await L.newBuilding({ name: 'Ground MW688', levels: 1, height: '3000 mm' });
+  await page.click('[data-mtool="wall"]');
+  await page.selectOption('[data-model-walltype]', 'ext-2x6');
+  await page.click('[data-model-fit]'); await page.waitForTimeout(700);
+  for (const [x, y] of [[0, 0], [9000, 0], [9000, 6000], [0, 6000], [0, 0]]) { await L.mouseClick(x, y); await page.waitForTimeout(300); }
+  await L.settled();
+  await page.keyboard.press('Escape');
+  const openDesign = async () => { await page.click('[data-rtab="design"]'); await page.waitForSelector('[data-design-group="ground"]', { timeout: 30000 }); };
+  await openDesign();
+  ok(await page.locator('[data-ground-none]').count() === 1 && /Terrain/.test(await page.textContent('[data-ground-none]')), 'no ground yet: the group says how to bring it in');
+  await page.click('[data-rtab="props"]');
+  await page.click('[data-res-tools] > summary');
+  await page.click('[data-mtool="terrain"]');
+  const xs = [-16, -14, -12, -10, -8, -6, -4, -2, 0, 2, 4, 4.5, 6, 8, 9, 10, 12, 14, 16, 18, 20], rows = [];
+  for (const x of xs) for (let y = -17; y <= 23; y += 2) rows.push([x, y, (Math.max(0, x - 4.5) * 0.112).toFixed(3)].join(' '));
+  const survey = path.join(TMP, 'slope.xyz'); fs.writeFileSync(survey, rows.join('\n'));
+  await page.selectOption('[data-res-trunit]', 'm');
+  await page.setInputFiles('[data-res-trfile]', survey);
+  await page.waitForSelector('dialog[open] button:has-text("Use these units")', { timeout: 20000 }).then(() => page.click('dialog[open] button:has-text("Use these units")')).catch(() => {});
+  await L.settled();
+  await page.waitForFunction(() => !!window.bimcraftRes.state.terrain && window.bimcraftRes.state.tr.fin, null, { timeout: 60000 });
+  await page.keyboard.press('Escape');
+  await openDesign();
+  await page.waitForSelector('[data-ground-wall]', { timeout: 60000 });
+  const read = () => page.evaluate(() => [...document.querySelectorAll('[data-ground-wall]')].map((li) => ({ side: li.dataset.groundSide, status: li.dataset.groundStatus, flags: li.querySelector('[data-ground-flags]').textContent, summary: li.querySelector('[data-ground-summary]')?.textContent || '', n: li.querySelectorAll('[data-ground-sample]').length, profile: !!li.querySelector('svg[data-ground-profile] polyline.bc-gw-ground'), name: li.querySelector('strong').textContent })));
+  let w = await read();
+  console.log('  ' + w.map((x) => x.name + ' | ' + x.flags + ' | ' + x.summary).join('\n  '));
+  const by = (side) => w.find((x) => x.side === side);
+  ok(w.length === 4 && ['top', 'bottom', 'left', 'right'].every((s) => by(s)), 'each of the four outside walls is listed', w.map((x) => x.side));
+  ok(w.every((x) => x.n >= 13 && x.profile && /Ground at the ends/.test(x.summary)), 'each with its heights and a profile drawing', w.map((x) => x.n));
+  ok(by('right').status.split(' ').includes('buried'), 'the east wall, where the ground is about 0.3 m above the floor, is flagged buried: ' + by('right').summary);
+  ok(!by('left').status.includes('buried') && !by('left').status.includes('hang'), 'the west wall is neither buried nor hanging');
+  const findings = () => page.evaluate(() => [...document.querySelectorAll('[data-design-group="ground"] [data-design-finding]')].map((li) => li.dataset.designFinding.split(':')[0] + '|' + li.textContent));
+  let f = await findings();
+  ok(f.some((x) => x.startsWith('groundburied|') && /buried/.test(x) && /Ground above the floor: 3\d\d/.test(x)), 'a "buried" finding says how far above the floor', f.slice(0, 3));
+  const slope = await page.evaluate(() => { const p = document.querySelector('[data-ground-side="bottom"] polyline.bc-gw-ground').getAttribute('points').split(' ').map((q) => q.split(',').map(Number)); return { first: p[0], last: p[p.length - 1] }; });
+  ok(Math.abs(slope.first[1] - slope.last[1]) > 20, 'the profile of the south wall shows the slope (its ends are ' + Math.round(Math.abs(slope.first[1] - slope.last[1])) + ' units apart in height)', slope);
+  await page.waitForFunction(() => window.ccProblems.store.list({}).some((p) => /(^|:)groundburied:/.test(p.id)), null, { timeout: 15000 }).catch(() => {});
+  ok((await page.evaluate(() => window.ccProblems.store.list({}).filter((p) => /(^|:)groundburied:/.test(p.id)).length)) >= 1, 'the finding is in the Problems list too', await page.evaluate(() => window.ccProblems.store.list({}).map((p) => p.id).slice(0, 8).join()));
+  await page.locator('[data-design-group="ground"]').scrollIntoViewIfNeeded();
+  await L.shot('mw688-01-buried');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-ground-csv]')]);
+  const csv = fs.readFileSync(await dl.path(), 'utf8');
+  ok(dl.suggestedFilename() === 'ground-along-walls.csv' && /Ground above floor \(mm\)/.test(csv) && csv.trim().split('\r\n').length === 1 + w.reduce((n, x) => n + x.n, 0), 'the CSV has one line for each height', csv.slice(0, 300));
+  // the limit is the person's to type
+  await page.evaluate(() => { document.querySelector('[data-design-limits]').open = true; });
+  await page.fill('[data-design-limit="groundBuried"]', '1000 mm'); await page.press('[data-design-limit="groundBuried"]', 'Enter');
+  await page.waitForTimeout(500);
+  ok((await read()).every((x) => !x.status.includes('buried')), 'with 1000 mm typed for how high the ground may stand, nothing is buried');
+  await page.fill('[data-design-limit="groundBuried"]', ''); await page.press('[data-design-limit="groundBuried"]', 'Enter');
+  await page.waitForTimeout(500);
+  ok((await read()).some((x) => x.status.includes('buried')), 'cleared: the starting figure again');
+  console.log('== MW.688 lower the ground along the west wall by brush');
+  await page.click('[data-rtab="props"]');
+  await page.click('[data-model-layout="plan"]'); await page.waitForTimeout(500);   // the plan alone: room to click beside the house
+  if (!(await page.evaluate(() => document.querySelector('[data-res-tools]').open))) await page.click('[data-res-tools] > summary');
+  await page.click('[data-mtool="brush"]');
+  await page.waitForSelector('[data-mopts="brush"]:not([hidden]) [data-res-brmode]', { timeout: 30000 });
+  await page.selectOption('[data-res-brmode]', 'lower');
+  for (const [sel, v] of [['[data-res-brsize]', '4500'], ['[data-res-bramount]', '900']]) { await page.fill(sel, v); await page.press(sel, 'Enter'); await page.waitForTimeout(100); }
+  const key = await page.evaluate(() => window.bimcraftRes.state.terrain.key);
+  await page.mouse.move(5, 5);
+  // the point beside the west wall in the middle of the plan's canvas
+  await page.evaluate(() => { const pv = window.bimcraftPlan.view, r = pv.canvas.getBoundingClientRect(); pv.scale = Math.min(r.width, r.height) / 16000; pv.cx = -900; pv.cy = 3000; pv.userMoved = true; pv.render(); });
+  const [sx, sy] = await L.at(-900, 3000);
+  const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [sx, sy]);
+  ok(under === 'CANVAS', 'the spot to brush is clear on the plan (' + under + ')');
+  await page.mouse.click(sx, sy);
+  await page.waitForFunction((k) => window.bimcraftRes.state.terrain.key !== k, key, { timeout: 30000 });
+  await L.settled();
+  await page.keyboard.press('Escape');
+  await openDesign();
+  await page.waitForFunction(() => document.querySelector('[data-ground-side="left"]')?.dataset.groundStatus.includes('hang'), null, { timeout: 30000 });
+  w = await read();
+  console.log('  ' + w.map((x) => x.name + ' | ' + x.flags + ' | ' + x.summary).join('\n  '));
+  ok(by('left').status.includes('hang') && !by('right').status.includes('hang'), 're-run: the west wall is flagged hanging, the east wall is not: ' + by('left').summary);
+  f = await findings();
+  ok(f.some((x) => x.startsWith('groundhang|') && /Gap under the base: \d{3}/.test(x)), 'the hanging finding gives the gap');
+  await page.locator('[data-ground-side="left"]').scrollIntoViewIfNeeded();
+  await L.shot('mw688-02-hanging');
+  // only a picked wall
+  await page.click('[data-ground-side="left"] [data-ground-show]');
+  await page.waitForTimeout(500);
+  await page.check('[data-ground-picked]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-ground-wall]').length === 1, null, { timeout: 30000 });
+  ok((await read())[0].side === 'left', 'Only the selected walls: the one picked wall is listed');
+  await page.uncheck('[data-ground-picked]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-ground-wall]').length === 4, null, { timeout: 30000 });
+  ok(true, 'unticked: every outside wall again');
+  await page.click('[data-design-help]');
+  await page.waitForFunction(() => document.body.innerText.includes('Ground along outside walls\n') && document.body.innerText.includes('left to right as you see the wall from outside'), null, { timeout: 30000 }).then(() => ok(true, 'the Design checks help topic has the ground section'), () => ok(false, 'the Design checks help topic has the ground section'));
+  await L.shot('mw688-03-help');
+}
+
 try {
+  if (GROUND_ONLY) await groundSection(); else {
   console.log('== BK.65 the Audit section on the small house');
   await page.setInputFiles('[data-file]', FIXTURE);
   await L.waitStatus(/^Opened /, 120000);
@@ -210,7 +312,11 @@ try {
   const scanned = await page.evaluate(() => window.bimcraftVerify.records().filter((x) => x.record.state === 'field-verified').map((x) => x.record.method + '|' + x.record.note + '|' + x.record.source));
   ok(viaScan === true && scanned.length === 2 && scanned.every((x) => x === 'scan|Matched a scan within 50 mm|pdf'), 'elements a scan matched become field-verified with the method scan and the tolerance in the note (two walls)', scanned);
   await page.mouse.move(10, 10); await page.keyboard.press('Escape');
+  await page.reload({ waitUntil: 'networkidle' });
+  await groundSection();
+  }
 } catch (e) { ok(false, 'the run stopped: ' + String(e.message || e).slice(0, 400)); await L.shot('checks10-stopped').catch(() => {}); }
+for (let i = L.problems.length - 1; i >= 0; i--) if (/status of 429/.test(L.problems[i])) console.log('  note (not counted): ' + L.problems.splice(i, 1)[0]);   // the server's rate limit on the account calls, not the page
 const code = L.done();
 await L.close();
 fs.rmSync(TMP, { recursive: true, force: true });

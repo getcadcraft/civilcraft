@@ -9,9 +9,13 @@
  *                                         Align + padlock is a line hold with off 0
  *   { id, kind: 'end', wall, end: 'a'|'b', to: { grid } }               that end of the wall stays on the grid line (WT.7)
  *   { id, kind: 'dim', dim, value }                                     the dimension (its id) keeps its value (Lock dimension)
+ *   { id, kind: 'dim', dim, value, pair: true, follow: 0|1 }            MW.542: a dimension with a grid line, column, door, window or wall
+ *                                         end on it; refs[follow] is the element that follows (pairFollow, pairCheck; the host moves it)
  *   { id, kind: 'eq', dims: [id…], walls: [guid…] }                     MW.542 equal dimensions: the dimensions of one chain (walls in
  *                                         order, dims[i] between walls[i] and walls[i+1]) keep one value, their mean; the walls between
  *                                         the two ends follow when an end moves (chainOf builds the record's lists)
+ *   { id, kind: 'eq', mixed: true, dims, walls: [element key…], refs, dir, show, pos }   MW.323: the same rule on a chain whose elements are walls, openings,
+ *                                         columns or grid lines; the host keeps it (this module skips it)
  *
  * The host gives the geometry it alone knows (ctx):
  *   lineOf(wall, ref) → { p, u }           a point on the wall's line `ref` and its direction (its location offsets, assemblies)
@@ -111,6 +115,7 @@ function check(h, W, ctx, driven) {
     return { follow, dim: r, err, fromSide: follow === g0 };
   }
   if (h.kind === 'eq') {
+    if (h.mixed) return null;   // MW.323: a chain through openings, columns or grid lines is kept by BimCraft's wall-dim-holds.js (keepEqChains), not by walls
     const rs = h.dims.map((id) => ctx.dim(id, [...W.values()]));
     if (rs.some((r) => !r)) return null;
     const mean = rs.reduce((n, r) => n + r.value, 0) / rs.length;
@@ -199,3 +204,27 @@ export function drop(holds, gone) {
   return holds.filter((h) => !s.has(h.wall) && !s.has(h.to?.wall) && !s.has(h.dim) && !(h.walls || []).some((g) => s.has(g)) && !(h.dims || []).some((g) => s.has(g)) && !(h.to?.grid !== undefined && s.has('grid:' + h.to.grid)));
 }
 export const renameGrid = (holds, from, to) => holds.map((h) => (h.to?.grid === from ? { ...h, to: { ...h.to, grid: to } } : h));
+
+/** MW.542: which side of a locked pair follows. kinds[i] 'wall' | 'end' | 'grid' | 'column' | 'opening', pinned[i] true when that element
+ *  is pinned. Grid and grid: the second line. → { follow } | { err } */
+export function pairFollow(kinds, pinned = [false, false]) {
+  const i = (k) => kinds.indexOf(k), has = (a, b) => (kinds[0] === a && kinds[1] === b) || (kinds[0] === b && kinds[1] === a);
+  const one = (f) => (pinned[f] ? { err: 'walls.err.dimpinned' } : { follow: f });
+  if (kinds[0] === 'grid' && kinds[1] === 'grid') return one(1);
+  if (has('grid', 'wall')) return one(i('wall'));
+  if (has('grid', 'column')) return one(i('column'));
+  if (has('wall', 'column')) { const c = i('column'); return one(pinned[c] ? 1 - c : c); }
+  if (has('end', 'opening')) return one(i('opening'));
+  return { err: 'walls.err.dimpair' };
+}
+/** MW.542: is a locked pair still at its value? now / was = the two points now and before the change, dir = the unit direction it measures
+ *  in. → null (kept) | { shift: [x, y] } (move the follower by this) | { err } (the change cannot keep it) */
+export function pairCheck({ now, was = null, dir, value, follow, fixed = false }) {
+  const o = 1 - follow, ref = sub((was || now)[follow], (was || now)[o]), L = Math.hypot(ref[0], ref[1]);
+  if (L > 1 && Math.abs(dot(ref, dir)) / L < 0.2) return { err: 'walls.err.gridturn' };
+  const e = dot(ref, dir) < 0 ? [-dir[0], -dir[1]] : dir, delta = dot(sub(now[follow], now[o]), e);
+  if (Math.abs(delta - value) <= TOL) return null;
+  const moved = (i) => !!was && Math.abs(dot(sub(now[i], was[i]), e)) > TOL;
+  if (fixed || (moved(follow) && !moved(o))) return { err: 'walls.err.held' };   // the person moved the follower itself, or two locks fight
+  return { shift: [e[0] * (value - delta), e[1] * (value - delta)] };
+}

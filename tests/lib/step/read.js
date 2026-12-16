@@ -14,6 +14,8 @@
  *               positions): { type: 'plane', n, o } | { type: 'cylinder', o, d, r } | { type: 'cone', o (apex), d (towards the wide
  *               end), k (radius per unit along d) } | { type: 'sphere', c, r } | { type: 'torus', c, d, R, r }
  *     notes: [{ key, vars }], counts: { entities, solids, instances, faces, failedFaces, triangles },
+ *     material: only when the file has one: { name, density? (g/cm³; absent when the file gives no usable unit) } — the first
+ *               solid's (notes step.note.materials says how many differ, step.note.material_no_unit why no density),
  *     wires: only with { wires: true }: [{ points: Float64Array (mm, x y z …) }], one polyline per edge of an edge-based wireframe model }
  *   Colours (0.14): each solid may carry colour [r,g,b] 0…1 (+ alpha, kept as a number, not shown) and faceColours (per face index, null where the
  *   face has the solid's own colour); counts.coloured = placed solids with any. A mapped item's colour is handed down to the solids in it.
@@ -36,6 +38,174 @@ class StepReadError extends Error { constructor(code, vars = {}) { super(code); 
 const fail = (code, vars) => { throw new StepReadError(code, vars); };
 
 const { sub, add, mul, dot, cross, len, norm } = G.V3;
+
+// ---------------------------------------------------------------- material and density (ISO 10303-41 material_designation,
+// property_definition with a measure_representation_item in a derived unit). A record that does not resolve is skipped.
+const PREFIX = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 1e2, DECA: 10, DECI: 0.1, CENTI: 0.01, MILLI: 1e-3, MICRO: 1e-6, NANO: 1e-9, PICO: 1e-12, FEMTO: 1e-15, ATTO: 1e-18 };
+
+/** A reader of entity records: { get(id) → { type, params } | { type: '', parts }, ref(x), part(e, type), num(x) }. */
+function records(bytes, ix) {
+  const rec = new Map();
+  for (let i = 0; i < ix.count; i++) rec.set(ix.ids[i], i);
+  const cache = new Map();
+  /** { type, params } for a simple instance, { type: '', parts: [{ type, params }] } for a complex one, or null. */
+  const get = (id) => {
+    if (typeof id !== 'number') return null;
+    let v = cache.get(id);
+    if (v !== undefined) return v;
+    const i = rec.get(id);
+    if (i === undefined) { cache.set(id, null); return null; }
+    const type = ix.names[ix.types[i]];
+    try { v = type ? { type, params: parseParams(bytes, ix.starts[i], ix.ends[i]) } : { type: '', parts: parseComplex(bytes, ix.starts[i], ix.ends[i]) }; }
+    catch { v = null; }
+    cache.set(id, v);
+    return v;
+  };
+  const ref = (x) => (x && typeof x === 'object' && typeof x.ref === 'number' ? x.ref : null);
+  const part = (e, type) => (e && e.parts ? e.parts.find((p) => p.type === type) : e && e.type === type ? e : null);
+  const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : (x && typeof x === 'object' && 'value' in x && typeof x.value === 'number' ? x.value : NaN));
+  return { get, ref, part, num };
+}
+
+/** A mass or length unit as { kind: 'mass' | 'length', k } (k = the unit in kg or m), or null. */
+function massOrLength(R, id, depth = 0) {
+  const e = R.get(id);
+  if (!e || depth > 3) return null;
+  const si = R.part(e, 'SI_UNIT');
+  if (si) {
+    const [prefix, name] = si.params;
+    const f = prefix && prefix.enum ? PREFIX[prefix.enum] : 1;
+    if (!f || !name) return null;
+    if (name.enum === 'GRAM') return { kind: 'mass', k: f * 1e-3 };
+    if (name.enum === 'METRE') return { kind: 'length', k: f };
+    return null;
+  }
+  const cb = R.part(e, 'CONVERSION_BASED_UNIT');
+  if (!cb) return null;
+  const m = R.get(R.ref(cb.params[1]));
+  if (!m) return null;
+  const mwu = m.parts ? R.part(m, 'MEASURE_WITH_UNIT') : m;
+  const value = R.num(mwu?.params?.[0]), base = massOrLength(R, R.ref(mwu?.params?.[1]), depth + 1);
+  return value > 0 && base ? { kind: base.kind, k: value * base.k } : null;
+}
+
+/** kg/m³ per 1 of a derived density unit (mass¹ · length⁻³), or null when the unit is missing or is not a density. */
+function densityUnit(R, id) {
+  const e = R.get(id);
+  const du = e && R.part(e, 'DERIVED_UNIT');
+  if (!du) return null;
+  let factor = 1, mass = 0, length = 0;
+  for (const x of Array.isArray(du.params[0]) ? du.params[0].slice(0, 8) : []) {
+    const el = R.get(R.ref(x));
+    if (!el || el.type !== 'DERIVED_UNIT_ELEMENT') return null;
+    const u = massOrLength(R, R.ref(el.params[0])), exp = R.num(el.params[1]);
+    if (!u || !Number.isFinite(exp)) return null;
+    if (u.kind === 'mass') mass += exp; else length += exp;
+    factor *= u.k ** exp;
+  }
+  return mass === 1 && length === -3 && factor > 0 ? factor : null;
+}
+
+/**
+ * The file's materials from the ids of its MATERIAL_DESIGNATION and PROPERTY_DEFINITION_REPRESENTATION records:
+ * Map product_definition id → { name, density? (g/cm³), noUnit? } in file order.
+ */
+function materialsByProduct(R, designations, propertyReps) {
+  const out = new Map();
+  const text = (x) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) : '');
+  const of = (id) => {   // the product definition a record is about
+    const d = R.get(id);
+    if (d && d.type === 'PRODUCT_DEFINITION_SHAPE') return R.ref(d.params[2]);
+    return d && /^PRODUCT_DEFINITION(_WITH_ASSOCIATED_DOCUMENTS)?$/.test(d.type) ? id : null;
+  };
+  const entry = (pd) => { let m = out.get(pd); if (!m) { m = { name: '' }; out.set(pd, m); } return m; };
+  for (const id of designations) {
+    const e = R.get(id), name = text(e?.params?.[0]);
+    if (!name) continue;
+    for (const x of Array.isArray(e.params[1]) ? e.params[1] : []) { const pd = of(R.ref(x)); if (pd !== null) entry(pd).name = name; }
+  }
+  for (const id of propertyReps) {
+    const e = R.get(id);
+    const def = R.get(R.ref(e?.params?.[0])), rep = R.get(R.ref(e?.params?.[1]));
+    if (!def || def.type !== 'PROPERTY_DEFINITION' || !rep || !Array.isArray(rep.params?.[1])) continue;
+    const pd = of(R.ref(def.params[2]));
+    if (pd === null) continue;
+    const about = [def.params[0], def.params[1], rep.params[0]].map(text).join(' ');
+    for (const x of rep.params[1].slice(0, 16)) {
+      const item = R.get(R.ref(x));
+      if (!item) continue;
+      const label = text((R.part(item, 'REPRESENTATION_ITEM') || item).params?.[0]) + ' ' + about;
+      const measure = R.part(item, 'MEASURE_WITH_UNIT') || (item.type === 'MEASURE_REPRESENTATION_ITEM' ? { params: item.params.slice(1) } : null);
+      if (measure) {
+        const value = R.num(measure.params[0]);
+        if (!/density/i.test(label) || !(value > 0)) continue;
+        const k = densityUnit(R, R.ref(measure.params[1]));
+        const m = entry(pd);
+        if (k === null) { if (m.density === undefined) m.noUnit = true; }
+        else { m.density = Number((value * k / 1000).toPrecision(12)); delete m.noUnit; }
+      } else if (item.type === 'DESCRIPTIVE_REPRESENTATION_ITEM' && /material name/i.test(label)) {
+        const m = entry(pd), name = text(item.params[1]) || text(item.params[0]);
+        if (!m.name && name) m.name = name;
+      }
+    }
+  }
+  return out;
+}
+
+/** The product definition that holds a solid: its representation (or one related to it) → shape definition → product definition. */
+function productOfSolid(R, ix, solid) {
+  const holds = new Set(), rels = [], sdrs = [];
+  for (let i = 0; i < ix.count; i++) {
+    const t = ix.names[ix.types[i]];
+    if (t === 'SHAPE_DEFINITION_REPRESENTATION') sdrs.push(ix.ids[i]);
+    else if (t === 'SHAPE_REPRESENTATION_RELATIONSHIP' || t === 'REPRESENTATION_RELATIONSHIP') rels.push(ix.ids[i]);
+    else if (t.endsWith('SHAPE_REPRESENTATION')) { const items = R.get(ix.ids[i])?.params?.[1]; if (Array.isArray(items) && items.some((x) => R.ref(x) === solid)) holds.add(ix.ids[i]); }
+  }
+  for (const id of rels) {
+    const p = R.get(id)?.params;
+    const a = R.ref(p?.[2]), b = R.ref(p?.[3]);
+    if (holds.has(a)) holds.add(b); else if (holds.has(b)) holds.add(a);
+  }
+  for (const id of sdrs) {
+    const p = R.get(id)?.params;
+    if (!holds.has(R.ref(p?.[1]))) continue;
+    const pds = R.get(R.ref(p?.[0]));
+    if (pds && pds.type === 'PRODUCT_DEFINITION_SHAPE') return R.ref(pds.params[2]);
+  }
+  return null;
+}
+
+/** → { material: { name, density? } | null, noUnit, count } — the first solid's material (else the file's first), and how many differ. */
+function pickMaterial(R, ix, designations, propertyReps, solid) {
+  if (!designations.length && !propertyReps.length) return { material: null, noUnit: false, count: 0 };
+  const byPd = materialsByProduct(R, designations, propertyReps);
+  const all = [...byPd.values()].filter((m) => m.name || m.density !== undefined || m.noUnit);
+  const count = new Set(all.map((m) => m.name + '|' + (m.density ?? ''))).size;
+  let m = all[0];
+  if (count > 1 && typeof solid === 'number') { const own = byPd.get(productOfSolid(R, ix, solid)); if (own && all.includes(own)) m = own; }
+  if (!m) return { material: null, noUnit: false, count: 0 };
+  return { material: { name: m.name, ...(m.density !== undefined ? { density: m.density } : {}) }, noUnit: !!m.noUnit, count };
+}
+
+/** Just the material of a STEP file (for the readers that do not take the triangles from readStep): as readStep's `material`. */
+export function readStepMaterial(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const none = { material: null, noUnit: false, count: 0 };
+  if (bytes.length > MAX_BYTES) return none;
+  try {
+    const ix = scanStep(bytes);
+    if (ix.count > MAX_ENTITIES) return none;
+    const designations = [], propertyReps = [];
+    let solid = null;
+    for (let i = 0; i < ix.count; i++) {
+      const t = ix.names[ix.types[i]];
+      if (t === 'MATERIAL_DESIGNATION') designations.push(ix.ids[i]);
+      else if (t === 'PROPERTY_DEFINITION_REPRESENTATION') propertyReps.push(ix.ids[i]);
+      else if (solid === null && /^(MANIFOLD_SOLID_BREP|BREP_WITH_VOIDS|FACETED_BREP|TESSELLATED_SOLID)$/.test(t)) solid = ix.ids[i];
+    }
+    return pickMaterial(records(bytes, ix), ix, designations, propertyReps, solid);
+  } catch { return none; }
+}
 
 /** Schema family from FILE_SCHEMA. */
 export function schemaOf(name) {
@@ -60,26 +230,9 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
   if (schema === 'other') note('step.note.schema', { schema: schemaName.slice(0, 80) });
 
   // ---- the instances, read on demand
-  const rec = new Map();
-  for (let i = 0; i < ix.count; i++) rec.set(ix.ids[i], i);
-  const cache = new Map();
-  /** { type, params } for a simple instance, { type: '', parts: [{ type, params }] } for a complex one, or null. */
-  const get = (id) => {
-    if (typeof id !== 'number') return null;
-    let v = cache.get(id);
-    if (v !== undefined) return v;
-    const i = rec.get(id);
-    if (i === undefined) { cache.set(id, null); return null; }
-    const type = ix.names[ix.types[i]];
-    try { v = type ? { type, params: parseParams(bytes, ix.starts[i], ix.ends[i]) } : { type: '', parts: parseComplex(bytes, ix.starts[i], ix.ends[i]) }; }
-    catch { v = null; }
-    cache.set(id, v);
-    return v;
-  };
-  const ref = (x) => (x && typeof x === 'object' && typeof x.ref === 'number' ? x.ref : null);
-  const part = (e, type) => (e && e.parts ? e.parts.find((p) => p.type === type) : e && e.type === type ? e : null);
+  const R = records(bytes, ix);
+  const { get, ref, part, num } = R;
   const has = (e, type) => !!part(e, type);
-  const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : (x && typeof x === 'object' && 'value' in x && typeof x.value === 'number' ? x.value : NaN));
   const byType = (want) => { const out = []; for (let i = 0; i < ix.count; i++) { const t = ix.names[ix.types[i]]; if (want.has(t)) out.push(ix.ids[i]); } return out; };
 
   // ---- units (GLOBAL_UNIT_ASSIGNED_CONTEXT: a length unit and a plane-angle unit)
@@ -290,8 +443,11 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
     }
   };
   const styleOf = new Map();   // item id (solid, shell, face, mapped item) → { rgb, alpha }
+  const designations = [], propertyReps = [];   // the material records, indexed in the same pass
   for (let i = 0; i < ix.count; i++) {
     const t = ix.names[ix.types[i]];
+    if (t === 'MATERIAL_DESIGNATION') { designations.push(ix.ids[i]); continue; }
+    if (t === 'PROPERTY_DEFINITION_REPRESENTATION') { propertyReps.push(ix.ids[i]); continue; }
     if (t !== 'STYLED_ITEM' && t !== 'OVER_RIDING_STYLED_ITEM') continue;
     const e = get(ix.ids[i]);
     if (!e) continue;
@@ -625,7 +781,14 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
     counts.wires = wires.length;
   }
   if (!solids.length && !wires.length) fail(counts.faces ? 'step.err.no_faces_built' : 'step.err.no_solids');
-  return { schema, schemaName, unitMm, angle, tol, size, solids, notes, counts, ...(wantWires ? { wires } : {}) };
+  let material = null;
+  try {
+    const got = pickMaterial(R, ix, designations, propertyReps, solids[0]?.solid);
+    material = got.material;
+    if (got.noUnit) note('step.note.material_no_unit');
+    if (got.count > 1) note('step.note.materials', { n: got.count });
+  } catch { material = null; }   // the material never stops a file from opening
+  return { schema, schemaName, unitMm, angle, tol, size, solids, notes, counts, ...(material ? { material } : {}), ...(wantWires ? { wires } : {}) };
 }
 
 export { StepReadError };

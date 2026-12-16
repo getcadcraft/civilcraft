@@ -154,5 +154,86 @@ section('Lasso selection of survey points (0.4 W2.7, lasso-core.js)');
   ok(PTS.lassoPoints(P, [{ x: 0, y: 0 }, { x: 1, y: 1 }], 'window', 0.1).length === 0, 'a two-point lasso has no inside');
 }
 
+section('Points from a JobXML survey file are one undo step (0.15 MW.852)');
+{
+  const J = await import(pathToFileURL(path.join(APP, 'jobxml-import.js')).href), C = await import(pathToFileURL(path.join(APP, 'collector.js')).href);
+  const got = C.jobPoints(C.readCollector(fs.readFileSync(path.join(REPO, 'tools/civilcraft-test/fixtures/jobxml-sample.jxl'), 'utf8'), {}));
+  const p = fresh(), before = JSON.stringify(p.points), n0 = p.points.length, tin = { faces: [], pts: [] };
+  p.state.surface.tin = tin;
+  ok(J.putPoints(p, got.points, 'job.jxl') && p.points.length === 5 && p.state.surface.tin === null, 'five points in, in place of ' + n0);
+  p.undo();
+  ok(p.points.length === n0 && JSON.stringify(p.points) === before && p.state.surface.tin === tin, 'one Undo takes them out again, the old points and TIN are back');
+  p.redo(); ok(p.points.length === 5 && p.points.some((q) => q.n === 'T2'), 'Redo puts them back');
+  const e = new PJ.Project(); J.putPoints(e, got.points, 'job.jxl'); ok(e.points.length === 5 && e.state.name === 'job', 'an untitled project takes the file name');
+  e.undo(); ok(e.points.length === 0, 'Undo empties an empty project again');
+}
+
+section('Point group markers: cleaning, shapes, plan, PDF, DXF and DWG (0.15)');
+{
+  const M = await mod('point-markers.js'), G = await mod('point-groups.js'), SC = await mod('scene.js'), PL = await mod('plot.js'), DXF = await mod('dxf.js'), DWG = await mod('dwg-write.js');
+  ok(M.cleanMarker(null) === null && M.cleanMarker({ kind: 'star', size: 3 }) === null && M.cleanMarker('circle') === null, 'no marker from junk or an unknown kind');
+  const c = M.cleanMarker({ kind: 'triangle', size: '3,5', color: '#FF0000', extra: 1 });
+  ok(JSON.stringify(c) === '{"kind":"triangle","size":3.5,"color":"#ff0000"}', 'kind, size and color cleaned ' + JSON.stringify(c));
+  ok(M.cleanMarker({ kind: 'x', size: 1e9 }).size === M.MAX_SIZE && M.cleanMarker({ kind: 'x', size: -4 }).size === M.MIN_SIZE && M.cleanMarker({ kind: 'x', size: NaN, color: 'red' }).size === M.DEF_SIZE && M.cleanMarker({ kind: 'x', color: 'url(x)' }).color === M.DEF_COLOR, 'size kept in range, a bad color replaced');
+  const want = { cross: [2, 0], x: [2, 0], circle: [0, 1], 'circle-cross': [2, 1], dot: [0, 0], square: [4, 0], triangle: [3, 0], diamond: [4, 0] };
+  ok(M.KINDS.join() === Object.keys(want).join(), 'every kind has its expectation');
+  for (const k of M.KINDS) {
+    const sh = M.markerShape(k, 4), xs = [...sh.segs.flatMap((g) => [g[0], g[2]]), ...[...sh.circles, ...(sh.disc ? [sh.disc] : [])].flatMap((r) => [-r, r])], ys = [...sh.segs.flatMap((g) => [g[1], g[3]]), ...[...sh.circles, ...(sh.disc ? [sh.disc] : [])].flatMap((r) => [-r, r])];
+    const W = Math.max(...xs) - Math.min(...xs), H = Math.max(...ys) - Math.min(...ys);
+    ok(sh.segs.length === want[k][0] && sh.circles.length === want[k][1] && Math.abs(W - 4) < 1e-12 && Math.abs(H - (k === 'triangle' ? 2 * Math.sqrt(3) : 4)) < 1e-12, k + ': ' + sh.segs.length + ' lines, ' + sh.circles.length + ' circles, ' + W + ' × ' + H);
+  }
+  const tri = M.markerShape('triangle', 6).segs;
+  ok(Math.abs(tri.reduce((a, g) => a + g[1], 0)) < 1e-12 && tri.every((g) => Math.abs(Math.hypot(g[2] - g[0], g[3] - g[1]) - 6) < 1e-12), 'the triangle has equal sides of its size and sits on the point by its centroid');
+  ok(G.cleanGroup({ id: 'pg1', name: 'a' }).marker === undefined && !('marker' in G.cleanGroup({ id: 'pg1', marker: { kind: 'no' } })), 'a group without a marker has no marker key');
+
+  const p = new PJ.Project();
+  p.setPoints([{ n: '1', x: 100.125, y: 200, z: 5, d: 'TREE' }, { n: '2', x: 110, y: 200, z: null, d: 'TREE oak' }, { n: '3', x: 120, y: 200, z: 1, d: 'EP' }, { n: '4', x: 130, y: 200, z: 2, d: 'MH' }], 'm.csv');
+  const scene = (o = {}) => SC.planScene({ units: 'm', points: p.points, pointTable: p.pointTable, pointGroups: p.state.pointGroups }, { mmPerUnit: 2, ...o });
+  const plain = JSON.stringify(scene().items);
+  const trees = G.addGroup(p, { name: 'Trees', rules: { code: 'TREE' } }), all = G.addGroup(p, { name: 'All', rules: { numbers: '1-3' } });
+  ok(JSON.stringify(scene().items) === plain, 'groups without markers leave the plan as it was');
+  G.updateGroup(p, trees.id, { marker: { kind: 'triangle', size: 3, color: '#ff0000' } });
+  let sc = scene(), mk = sc.items.filter((i) => i.kind === 'markers'), pts = sc.items.filter((i) => i.kind === 'point');
+  ok(mk.length === 1 && [...mk[0].x].join() === '100.125,110' && mk[0].unit === 0.5 && mk[0].color === '#ff0000' && pts.map((q) => q.x).join() === '120,130', 'the group\'s two points are one marker item, the others stay crosses');
+  G.updateGroup(p, all.id, { marker: { kind: 'circle', size: 2, color: '#0000ff' } });
+  mk = scene().items.filter((i) => i.kind === 'markers');
+  ok(mk.length === 2 && mk[0].marker.kind === 'triangle' && mk[0].x.length === 2 && mk[1].marker.kind === 'circle' && [...mk[1].x].join() === '120', 'a point in two groups takes the first one in the list');
+  const lab = scene({ show: { pointLabels: true } });
+  ok(lab.items.filter((i) => i.kind === 'markers').length === 2 && lab.items.filter((i) => i.kind === 'point').length === 1 && lab.items.filter((i) => i.kind === 'text').length === 4, 'with point labels on: the same markers, every label');
+  const big = { layer: 'V-NODE', kind: 'points', table: p.pointTable, skip: M.splitByMarker(p.pointTable, p.state.pointGroups).skip }, left = [];
+  SC.eachPoint(big, (x) => left.push(x));
+  ok(left.join() === '130', 'the one item of a very large set leaves the marked points to their markers');
+
+  sc = scene();
+  const ents = SC.toDxfEntities(sc, 2), lines = ents.filter((e) => e.type === 'line'), circles = ents.filter((e) => e.type === 'circle');
+  ok(ents.filter((e) => e.type === 'point').length === 4 && lines.length === 6 && circles.length === 1 && lines.every((e) => e.color === 1 && e.layer === 'V-NODE') && circles[0].color === 5 && circles[0].r === 0.5, 'DXF list: every POINT kept, the triangles as red lines, the circle blue, 2 mm at 2 mm a metre = 0.5 m radius');
+  ok(Math.abs(Math.max(...lines.map((e) => e.a.x)) - (110 + 0.75)) < 1e-9, 'a 3 mm marker is 1.5 m wide at that scale');
+  const dxf = DXF.writeDxf({ units: 'm', layers: [{ name: 'V-NODE', color: 3 }], entities: ents }).text.split('\r\n');
+  const at = dxf.indexOf('CIRCLE');
+  ok(at > 0 && dxf.slice(at, at + 14).map((q) => q.trim()).join(' ').includes('62 5 10 120 20 200'), 'the DXF holds the CIRCLE with its color');
+  const dwg = DWG.writeDwg({ units: 'm', layers: [{ name: 'V-NODE', color: 3 }], entities: ents });
+  ok(dwg.report.counts.line === 6 && dwg.report.counts.circle === 1 && dwg.report.counts.point === 4, 'the DWG too ' + JSON.stringify(dwg.report.counts));
+  const sheet = PL.planSheet(sc, { extents: { minX: 100, minY: 190, maxX: 130, maxY: 210 }, scale: { label: '1:500', mmPerUnit: 2 } });
+  const red = sheet.strokes.find((q) => q.color === '#ff0000'), blue = sheet.strokes.find((q) => q.color === '#0000ff');
+  const w = red && Math.max(...red.segs.flat().slice(0, 6).map((q) => q.x)) - Math.min(...red.segs.flat().slice(0, 6).map((q) => q.x));
+  ok(red?.segs.length === 6 && blue?.circles.length === 1 && blue.circles[0].r === 1 && Math.abs(w - 3) < 1e-9 && sheet.points.length === 1, 'the sheet: one stroke a style, 3 mm wide on paper whatever the scale (' + w + ')');
+  const pdf = await PL.toPdf(sheet);
+  ok(pdf.bytes.length > 500, 'PDF written');
+
+  G.updateGroup(p, all.id, { marker: { kind: 'dot', size: 2, color: '#0000ff' } });
+  const dots = scene().items.filter((i) => i.kind === 'markers'), de = SC.toDxfEntities({ items: [dots[1]] }, 2);
+  const ds = PL.markerStroke(dots[1], (q) => q);
+  ok(de.filter((e) => e.type === 'circle').length === 4 && ds.discs.length === 1 && ds.discs[0].r === 1 && !ds.circles.length, 'a dot: filled on the sheet, four rings in DXF');
+  p.undo();
+  p.undo();
+  ok(p.state.pointGroups[1].marker === undefined && p.state.pointGroups[0].marker.kind === 'triangle', 'one Undo takes one marker change back');
+  G.updateGroup(p, trees.id, { marker: { kind: 'square', size: 5, color: '#ff0000' } }); p.undo();
+  ok(p.state.pointGroups[0].marker.kind === 'triangle' && p.state.pointGroups[0].marker.size === 3, 'and a change of kind and size');
+  const back = PJ.Project.fromJSON(JSON.parse(JSON.stringify(p.toJSON()))).project;
+  ok(JSON.stringify(back.state.pointGroups[0].marker) === '{"kind":"triangle","size":3,"color":"#ff0000"}', 'saved and reopened');
+  G.updateGroup(p, trees.id, { marker: null });
+  ok(!('marker' in p.state.pointGroups[0]) && JSON.stringify(scene().items) === plain, 'marker taken off: the plan as it was');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

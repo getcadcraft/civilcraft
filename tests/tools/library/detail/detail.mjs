@@ -18,6 +18,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { figure2 as figure } from './figure.mjs';
 import { furnitureDetail } from './furniture.mjs';
 import { commercialDetail } from './commercial.mjs';
+import { bikeRackDetail } from './bikerack.mjs';
+import { fixDetail } from './fixes.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../..');
@@ -96,12 +98,25 @@ function planShapes(p, shapes) {
 
 function detail(base) {
   // The commercial blocks (*-3.csv and later) are drawn by commercial.mjs: parametric cabinets, tables and one builder per type.
+  const fx = fixDetail(base);
+  if (fx) {
+    const p2 = plan(), m2 = mesh();
+    for (const t of fx.tris) m2.tri(t[0], t[1], t[2]);
+    planShapes(p2, fx.plan);
+    return { ents: p2.ents, body: m2.body(), clear: fx.clear, changelog: fx.changelog };
+  }
   const cd = commercialDetail(base);
   if (cd) {
     const p0 = plan(), m0 = mesh();
     for (const t of cd.tris) m0.tri(t[0], t[1], t[2]);
     planShapes(p0, cd.plan);
     return { ents: p0.ents, body: m0.body(), clear: cd.clear, changelog: cd.changelog };
+  }
+  if (base.category === 'site/landscape' && /bike rack/i.test(base.name)) {
+    const bd = bikeRackDetail(base), p1 = plan(), m1 = mesh();
+    for (const t of bd.tris) m1.tri(t[0], t[1], t[2]);
+    planShapes(p1, bd.plan);
+    return { ents: p1.ents, body: m1.body(), clear: bd.clear, changelog: bd.changelog };
   }
   // Furniture (seating, tables, beds, desks) gets the finer 3D and plan detail from furniture.mjs.
   if (base.category.startsWith('furniture/')) {

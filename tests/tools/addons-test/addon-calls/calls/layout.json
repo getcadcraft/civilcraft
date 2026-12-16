@@ -1,0 +1,21 @@
+{
+  "format": "cadcraft-workspace",
+  "version": 2,
+  "id": "calls-tools",
+  "name": "Test calls tools",
+  "description": "A test layout for browser-addon-calls.mjs: a tool column with a nested group, and bare-letter keys.",
+  "look": { "density": "compact", "outline": "none", "tabs": "underline" },
+  "blocks": [
+    { "block": "menubar", "place": "top", "order": 0, "shell": true,
+      "menus": [
+        { "id": "file", "name": "File", "items": ["file.new", "file.open", "file.save", "file.saveas", "file.close"] },
+        { "id": "edit", "name": "Edit", "items": ["edit.undo", "edit.redo", "edit.copy", "edit.paste", "edit.delete"] },
+        { "id": "view", "name": "View", "items": ["view.extents", "view.zoomin", "view.zoomout"] },
+        { "id": "help", "name": "Help", "items": ["app.about"] }
+      ] },
+    { "block": "addon", "slot": "tools", "place": "stage-left", "order": 0, "label": "Tools" },
+    { "block": "palettes", "place": "right-panel", "lower": ["layers"] },
+    { "block": "toolbar", "place": "none" },
+    { "block": "viewtabs", "place": "view-bottom", "order": 0, "mode": "all" }
+  ]
+}

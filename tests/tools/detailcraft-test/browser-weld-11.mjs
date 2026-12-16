@@ -5,28 +5,23 @@
  * the groups of the end plates, shear tabs and base plates are listed with a utilisation or a stated reason, the fillet leg and weld metal fields clear the result, an edit makes it stale,
  * the Design code switch to EN changes the words and the fields; no console errors. An aid until an engineer has reviewed it: the page says so.
  *
- *   node tools/detailcraft-test/browser-weld-11.mjs [--shots <dir>]
+ * MW.659 (the Welds tab, `--only list` runs just this): execution class and treatment, the weld list as CSV and JSON, spot welds from a CSV file.
+ *
+ *   node tools/detailcraft-test/browser-weld-11.mjs [--shots <dir>] [--only list]
+ *   tools/gpu-remote/run.sh --session ws659 --lab -- tools/detailcraft-test/browser-weld-11.mjs
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const BASE = 'https://getcadcraft.com';
 const si = process.argv.indexOf('--shots');
 const SHOTS = si > 0 ? process.argv[si + 1] : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
 
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const lab = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/shell-test/admin.php'), 'session'], { encoding: 'utf8' })).cookie.split('=');   // a signed-in lab session: no password login (the sign-in is throttled for everyone at once)
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
-const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+const browser = await launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })).newPage();
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) problems.push('console: ' + m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
@@ -35,11 +30,16 @@ const dc = (fn, arg) => page.evaluate(fn, arg);
 const row = (id) => page.locator(`[data-props] [data-pg-row="${id}"]`);
 const footing = () => dc(() => { const f = window.detailcraft.model.state.footings[0]; return JSON.parse(JSON.stringify(f)); });
 
-try {
-  await page.context().addCookies([{ name: lab[0], value: lab.slice(1).join('='), domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
-  await page.addInitScript(() => { try { localStorage.setItem('cadcraft.assistants.detailcraft', JSON.stringify({ enabled: true, groups: ['read'] })); } catch (e) { /* none */ } });   // Settings › Assistants: reading allowed
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : '';
+
+async function open() {
+  await page.context().addCookies(labCookie());
+  await page.addInitScript(() => { window.showOpenFilePicker = undefined; try {   /* the plain file input, so the test can answer it */ localStorage.setItem('cadcraft.assistants.detailcraft', JSON.stringify({ enabled: true, groups: ['read'] })); } catch (e) { /* none */ } });   // Settings › Assistants: reading allowed
   await page.goto(`${BASE}/lab/detailcraft?space=paper`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.detailcraft, null, { timeout: 15000 });
+}
+
+async function weldChecks() {
   await dc(() => window.detailcraft.act('sample'));
   await page.waitForFunction(() => window.detailcraft.model.state.members.length > 5);
   // a gravity load on every beam, a design code, the combinations
@@ -92,6 +92,75 @@ try {
   await page.waitForSelector('[data-fa-weld-table] tbody tr', { timeout: 60000 });
   const en = await page.$$eval('[data-fa-weld-row]', (r) => r.map((x) => x.textContent).join(' '));
   ok(/EN 1993-1-8|4\.5|4\.7/.test(en), 'the governing checks cite EN 1993-1-8 clauses');
+}
+
+async function weldList() {
+  // not awaited: with unsaved changes the app asks first, and the call only returns once that dialog is answered
+  await dc(() => { window.detailcraft.act('sample'); });
+  await page.waitForTimeout(800);
+  if (await page.locator('dialog[open]').count()) await page.locator('dialog[open] button', { hasText: /discard/i }).click();
+  await page.waitForFunction(() => window.detailcraft.model.state.members.length > 5 && window.detailcraft.built.welds.length > 4);
+  const welds = await dc(() => window.detailcraft.built.welds.length);
+  // 1. project class EXC2, one connection EXC3
+  await page.click('[data-tab="welds"]');
+  await page.selectOption('[data-weld-project-class]', 'EXC2');
+  const conn = await dc(() => { const d = window.detailcraft; const id = d.built.welds.find((w) => w.conn).conn; d.select({ kind: 'conn', id }); return { id, n: d.built.welds.filter((w) => w.conn === id).length }; });
+  await page.selectOption('[data-props] [data-weld-class="conn"]', 'EXC3');
+  // 2. treatment on the connection
+  await page.selectOption('[data-props] [data-weld-treatment="conn"]', 'Ground flush');
+  const cells = () => page.$$eval('[data-weld-table] tbody tr', (tr) => tr.map((r) => [...r.cells].map((c) => c.textContent)));
+  let t = await cells();
+  ok(t.length === welds, 'the tab lists every weld: ' + t.length + ' of ' + welds);
+  ok(t.filter((r) => r[5] === 'EXC3').length === conn.n && t.filter((r) => r[5] === 'EXC2').length === welds - conn.n, `class: ${conn.n} EXC3, the rest EXC2`);
+  ok(t.filter((r) => r[6] === 'Ground flush').length === conn.n, 'Ground flush on that connection');
+  // an assembly's own class, from its main member
+  const mem = await dc(() => { const d = window.detailcraft; const w = d.built.welds.filter((x) => x.conn && x.conn !== d.selection.id); const main = d.marks.asmOf.get(w[0].between[1]); d.select({ kind: 'member', id: main }); return { id: main, mark: d.marks.asmMark.get(main) }; });
+  await page.selectOption('[data-props] [data-weld-class="asm"]', 'EXC4');
+  t = await cells();
+  ok(t.some((r) => r[0] === mem.mark && r[5] === 'EXC4'), 'assembly ' + mem.mark + ' takes EXC4');
+  // the treatment list can be edited
+  await page.fill('[data-weld-treat-new]', 'Blasted');
+  await page.click('[data-weld-treat-add]');
+  ok(await dc(() => window.detailcraft.model.state.weldQc.treatments.includes('Blasted')), 'a treatment added to the project list');
+  // 4. five points, one off any plate
+  const pts = await dc(() => window.detailcraft.built.parts.filter((p) => p.type === 'plate').slice(0, 4).map((p) => { const f = p.frame, v = p.profile.depth / 2 + 1 + p.voff; return [0, 1, 2].map((k) => f.o[k] + f.x[k] * p.length / 2 + f.v[k] * v); }));
+  const csv = 'x,y,z,diameter,name\n' + pts.map((p, i) => p.join(',') + ',6,SW' + (i + 1)).join('\n') + '\n500000,500000,500000,6,FAR\n';
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-weld-spots]')]);
+  await chooser.setFiles({ name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.waitForSelector('[data-weld-refused] li');
+  ok(await dc(() => window.detailcraft.model.state.spotWelds.length) === 4, '4 spot welds stored');
+  ok(await dc(() => window.detailcraft.view.spotWelds.length) === 4, '4 marks in the view');
+  ok(await page.locator('[data-weld-spot-list] li').count() === 4, '4 listed');
+  const refused = await page.$$eval('[data-weld-refused] li', (l) => l.map((x) => x.textContent));
+  ok(refused.length === 1 && /FAR/.test(refused[0]) && /not on any plate/.test(refused[0]) && /Line 6/.test(refused[0]), 'one refused and named: ' + refused.join(' | '));
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'weld-list.png') });
+  // 3. CSV and JSON
+  const grab = async (sel) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8') }; };
+  const c = await grab('[data-weld-csv]');
+  const lines = c.text.replace(/^\uFEFF/, '').trim().split('\r\n');
+  ok(/\.csv$/.test(c.name) && lines.length === welds + 4 + 1, `${c.name}: a header and ${lines.length - 1} lines`);
+  ok(lines[0] === 'Mark,Parts,Kind,Size (mm),Length (mm),Class,Treatment,x,y,z,Name', 'columns: ' + lines[0]);
+  console.log('  sample: ' + lines[1] + '  ||  ' + lines.at(-1));
+  const j = await grab('[data-weld-json]');
+  const doc = JSON.parse(j.text);
+  ok(/\.json$/.test(j.name) && doc.welds.length === welds + 4 && doc.welds.filter((w) => w.kind === 'spot').length === 4 && doc.welds.some((w) => w.class === 'EXC3' && w.treatment === 'Ground flush'), j.name + ': ' + doc.welds.length + ' welds with class and treatment');
+  // saved in the model; one undo step takes the file's spot welds away
+  ok(await dc(() => /"spotWelds"/.test(window.detailcraft.model.toJSON()) && /"EXC3"/.test(window.detailcraft.model.toJSON())), 'the model file holds classes and spot welds');
+  await dc(() => window.detailcraft.act('undo'));
+  ok(await dc(() => !window.detailcraft.model.state.spotWelds && window.detailcraft.view.spotWelds.length === 0), 'one undo removes the spot welds');
+  await dc(() => window.detailcraft.act('redo'));
+  // the Output menu entry and the help topic
+  await page.click('[data-tab="bom"]');
+  await dc(() => window.detailcraft.act('weldlist'));
+  ok(await page.getAttribute('[data-tab="welds"]', 'aria-selected') === 'true', 'Output > More > Weld list opens the tab');
+  const help = await dc(async () => (await (await fetch('/assets/apps/detailcraft/dev/help/help.js', { cache: 'no-store' })).text()).includes('weld-list'));
+  ok(help, 'the help topic is in the built help');
+}
+
+try {
+  await open();
+  if (only !== 'list') await weldChecks();
+  await weldList();
 } finally {
   await browser.close();
 }

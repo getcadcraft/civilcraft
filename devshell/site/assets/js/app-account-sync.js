@@ -133,7 +133,7 @@ const local = {
 const uid = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'a' + Date.now().toString(16) + Math.random().toString(16).slice(2, 10)).toLowerCase();
 
 // ---------------------------------------------------------------- the account: sign-in and the one call
-export function createAccountSync({ app = 'cadcraft', fetchFn = null, session = null, store = null } = {}) {
+export function createAccountSync({ app = 'cadcraft', fetchFn = null, session = null, store = null, desktop } = {}) {
   const slug = String(app).replace(/[^a-z0-9-]/g, '') || 'cadcraft';
   const KEY = slug + '.library.token';
   const ss = () => { try { return session || window.sessionStorage; } catch { return null; } };
@@ -145,7 +145,21 @@ export function createAccountSync({ app = 'cadcraft', fetchFn = null, session = 
       return TOKEN.test(raw) ? raw : null;
     } catch { return null; }
   };
-  const signedIn = () => !!token();
+  // FX.1291: in the desktop shell (Studio and its app windows) the one sign-in is the shell's own device sign-in (the token stays in the system credential store, the
+  // page never holds it, and a pop-up to /library/connect has no site to open there). So there the account is read from `cadcraftDesktop.account`, a press of Sign in starts the
+  // shell's sign-in (the person approves it in their browser), and every call goes through `cadcraftDesktop.cloud.request`. On the web nothing changes.
+  const deskOf = () => { try { const d = desktop !== undefined ? desktop : (typeof window !== 'undefined' ? window.cadcraftDesktop : null); return d && d.account && d.cloud && typeof d.cloud.request === 'function' ? d : null; } catch { return null; } };
+  let dState = null, dWatch = 0;
+  const signedIn = () => (deskOf() ? !!(dState && dState.state === 'signed_in') : !!token());
+  /** Ask the shell who is signed in; tell the listeners when that changed. → true when signed in. */
+  async function refreshDesk() {
+    const d = deskOf();
+    if (!d) return false;
+    const was = signedIn();
+    try { dState = await d.account.status(); } catch { dState = null; }
+    if (was !== signedIn()) { meCache = null; emit(); }
+    return signedIn();
+  }
   const OUT_KEY = slug + '.library.signedout';
   const flagged = () => { try { const s = ss(); return !!(s && s.getItem(OUT_KEY)); } catch { return false; } };
   const L = store || local;
@@ -154,6 +168,22 @@ export function createAccountSync({ app = 'cadcraft', fetchFn = null, session = 
   const emit = () => { for (const f of listeners) { try { f(); } catch { /* a listener's own */ } } try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('cc-account-sync')); } catch { /* no window */ } };
 
   async function call(path, { method = 'GET', body = null } = {}) {
+    const d = deskOf();
+    if (d) {
+      let r;
+      try { r = await d.cloud.request({ method, path: API + path, ...(body ? { body: JSON.stringify(body), contentType: 'application/json' } : {}) }); }
+      catch (e) {
+        const m = String((e && e.message) || e);
+        if (/^signed_out/.test(m)) { dState = { state: 'signed_out' }; emit(); throw fail('signin'); }
+        if (/^not_allowed|^off:/.test(m)) throw fail('closed');
+        throw fail('network');
+      }
+      let j = null; try { j = r.json(); } catch { /* not JSON */ }
+      if (r.status === 401) { dState = { state: 'signed_out' }; emit(); throw fail('signin'); }
+      if (r.status === 404 && (!j || j.code === 'not_found')) throw fail('closed');
+      if (r.status < 200 || r.status > 299 || !j || j.status === 'error') throw fail(r.status === 413 ? 'size' : (j && j.code) || 'server', j && j.error);
+      return j.data || {};
+    }
     const tk = token();
     if (!tk) throw fail('signin');
     let res;
@@ -172,6 +202,7 @@ export function createAccountSync({ app = 'cadcraft', fetchFn = null, session = 
    */
   let autoTried = 0;
   async function autoConnect(explicit = false) {
+    if (deskOf()) return refreshDesk();   // the shell's sign-in is the only one there
     if (token()) return true;
     if (!explicit && flagged()) return false;   // the person signed out in this tab: stay signed out until they sign in
     if (typeof location === 'undefined' || !/(^|\.)getcadcraft\.com$/.test(location.hostname) || (!explicit && Date.now() - autoTried < 60000)) return false;   // by itself at most once a minute; a press of Sign in always asks
@@ -187,7 +218,22 @@ export function createAccountSync({ app = 'cadcraft', fetchFn = null, session = 
       return true;
     } catch { return false; }
   }
+  /** The desktop shell's sign-in: it shows a code and opens getcadcraft.com/device in the browser; look every two seconds until the person has approved it (or it ended). */
+  function deskSignIn(done) {
+    const d = deskOf();
+    clearInterval(dWatch);
+    const stop = () => { clearInterval(dWatch); dWatch = 0; };
+    d.account.signIn().then((st) => { dState = st || null; emit(); }, () => { /* the shell says why in its own sign-in window */ });
+    let n = 0;
+    dWatch = setInterval(async () => {
+      if (++n > 330) { stop(); return; }
+      await refreshDesk();
+      if (dState && dState.state === 'signed_in') { stop(); if (done) done(); }
+      else if (dState && dState.state === 'signed_out' && n > 2) { stop(); }
+    }, 2000);
+  }
   function signIn(done) {
+    if (deskOf()) { deskSignIn(done); return; }
     autoConnect(true).then((ok) => { if (ok) { if (done) done(); } else popupSignIn(done); });
   }
   function popupSignIn(done) {
@@ -300,6 +346,15 @@ export function createAccountSync({ app = 'cadcraft', fetchFn = null, session = 
   // ---- who is signed in, and signing out (the library sign-in of this tab) ----
   async function me(force = false) {
     if (meCache && !force) return meCache;
+    if (deskOf()) {
+      let r;
+      try { r = await deskOf().cloud.request({ method: 'GET', path: '/api/v1/me' }); } catch { throw fail('network'); }
+      let j = null; try { j = r.json(); } catch { /* not JSON */ }
+      if (r.status === 401) { dState = { state: 'signed_out' }; emit(); throw fail('signin'); }
+      if (r.status < 200 || r.status > 299 || !j || !j.data || !j.data.user) throw fail('server');
+      meCache = j.data.user;
+      return meCache;
+    }
     const tk = token();
     if (!tk) throw fail('signin');
     let res;
@@ -312,6 +367,7 @@ export function createAccountSync({ app = 'cadcraft', fetchFn = null, session = 
   }
   /** Revoke this tab's library token and forget it. Everything kept on this device stays; it just stops syncing until the next sign-in. */
   async function signOut() {
+    if (deskOf()) { try { dState = await deskOf().account.signOut(); } catch { dState = { state: 'signed_out' }; } meCache = null; emit(); return; }
     const tk = token();
     if (tk) { try { await (fetchFn || fetch)('/api/v1/logout', { method: 'POST', headers: { Accept: 'application/json', Authorization: 'Bearer ' + tk }, credentials: 'omit' }); } catch { /* offline: the token is forgotten here anyway */ } }
     try { const s = ss(); if (s) { s.removeItem(KEY); s.setItem(OUT_KEY, '1'); } } catch { /* blocked */ }
@@ -333,7 +389,8 @@ export function createAccountSync({ app = 'cadcraft', fetchFn = null, session = 
     async remove(id) { const r = await L.get(kind, id); if (!r) return; if (r.rev) { r.deleted = true; r.dirty = true; await L.put(r); } else await L.del(kind, id); emit(); if (signedIn()) syncAll(); },
   });
 
-  return { slug, register, touch, sets, syncAll, status, signedIn, signIn, autoConnect, signOut, me, backup, restoreFile, history, restore, keysFor, collect, providers, store: L, call, onChange: (f) => { listeners.add(f); return () => listeners.delete(f); }, appliedNote: () => appliedNote, clearApplied: () => { appliedNote = false; emit(); } };
+  if (deskOf()) { refreshDesk(); if (typeof addEventListener === 'function') addEventListener('focus', () => { refreshDesk(); }); }   // read the shell's sign-in now and whenever the window comes back
+  return { bearer: token, slug, register, touch, sets, syncAll, status, signedIn, signIn, autoConnect, signOut, me, backup, restoreFile, history, restore, keysFor, collect, providers, store: L, call, onChange: (f) => { listeners.add(f); return () => listeners.delete(f); }, appliedNote: () => appliedNote, clearApplied: () => { appliedNote = false; emit(); } };
 }
 
 function saveFile(name, text) {

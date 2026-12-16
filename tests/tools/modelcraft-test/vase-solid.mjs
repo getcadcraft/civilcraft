@@ -131,6 +131,178 @@ export async function run({ ok, close, section, APP }) {
   const cap = V.maxRows(96, true);
   ok(cap > 100 && throws(() => V.vaseSolid({ ...base, rows: 20 * Math.ceil((cap + 1) / 20) }), 'size'), 'more levels than the triangle limit allows refused (limit ' + cap + ' levels at 96 points)');
   ok(V.vaseSolid({ ...base, rows: 100, n: 96 }).tris.length <= V.MAX_TRIS, 'the largest offered level count stays within the limit');
+
+  // ---- 0.15: straight pieces at the foot and at the mouth ----
+  section('Vase and pot: straight pieces at the ends (0.15)');
+  // the zero case: the figures taken before the pieces were added, bit for bit
+  const zeros = { footStraight: 0, mouthStraight: 0 };
+  for (const [name, o, tri, vol] of [
+    ['belly', base, 15552, 65.67634402302441],
+    ['cone', { ...base, body: 'cone', width: 80, footW: 40 }, 15552, 46.370025252284606],
+    ['twisted star with diamonds and a foot', { ...base, section: 'star', sectionOpt: { points: 8, depth: 0.3 }, top: 'round', twist: 90, pattern: 'diamond', patDepth: 1.5, foot: { height: 5, inset: 3 } }, 16128, 64.8099983467347],
+    ['solid with ribs', { ...base, hollow: false, pattern: 'ribs' }, 7872, 613.6453475240362],
+  ]) for (const q of [o, { ...o, ...zeros }]) {
+    const r = V.vaseSolid(q);
+    ok(r.tris.length === tri && r.stats.volume === vol, 'no pieces, ' + name + (q === o ? ' (not given)' : ' (0 and 0)') + ': ' + r.tris.length + ' triangles, ' + r.stats.volume + ' cm³, as before');
+  }
+  // the radius of the points at a height on the outer skin (the largest = the outside)
+  const at = (r, z) => { let m = 0; for (const t of r.tris) for (let i = 0; i < 3; i++) { const p = t[i], q = t[(i + 1) % 3]; if (Math.abs(q[2] - p[2]) > 1e-9 && (p[2] - z) * (q[2] - z) <= 0) { const w = (z - p[2]) / (q[2] - p[2]); m = Math.max(m, Math.hypot(p[0] + w * (q[0] - p[0]), p[1] + w * (q[1] - p[1]))); } } return m; };
+  const cone2 = { ...base, body: 'cone', width: 80, footW: 40, footStraight: 15, mouthStraight: 20 };
+  const c2v = V.vaseSolid(cone2);
+  ok([5, 14].every((z) => close(2 * at(c2v, z), 40, 1e-6)) && [101, 119].every((z) => close(2 * at(c2v, z), 80, 1e-6)), 'cone 40 to 80, pieces 15 and 20: 40 wide at 5 and 14, 80 wide at 101 and 119 (' + [5, 14, 101, 119].map((z) => (2 * at(c2v, z)).toFixed(4)).join(', ') + ')');
+  ok(2 * at(c2v, 17) > 40.3 && 2 * at(c2v, 98) < 79.7 && close(2 * at(c2v, 57.5), 60, 0.01), 'the cone runs between them: ' + (2 * at(c2v, 57.5)).toFixed(3) + ' wide half way');
+  const zsOf = (r) => new Set(r.tris.flat().map((p) => Math.round(p[2] * 1e6) / 1e6));
+  ok(zsOf(c2v).has(15) && zsOf(c2v).has(100), 'a ring of corners exactly at 15 and at 100');
+  const tall = V.vaseSolid({ ...cone2, height: 200 });
+  ok(zsOf(tall).has(15) && zsOf(tall).has(180) && close(2 * at(tall, 179), 2 * at(tall, 179)) && 2 * at(tall, 178) < 79.9 && close(2 * at(tall, 181), 80, 1e-6), 'height 200: the pieces are still 15 and 20, the cone grew');
+  // inside too: every corner of the inner skin over a piece is at one radius, turn by turn
+  const radii = (r, lo, hi) => { const m = new Map(); for (const p of r.tris.flat()) if (p[2] >= lo - 1e-9 && p[2] <= hi + 1e-9 && Math.hypot(p[0], p[1]) > 1) { const k = Math.round(p[2] * 1e6); m.set(k, [...(m.get(k) || []), [Math.atan2(p[1], p[0]), Math.hypot(p[0], p[1])]]); } return m; };
+  const starred = { ...base, body: 'belly', top: 'star', topOpt: { points: 5, depth: 0.3 }, section: 'round', twist: 90, pattern: 'ribs', patCount: 24, patDepth: 2, footStraight: 15, mouthStraight: 20 };
+  const stv = V.vaseSolid(starred);
+  // every height of a piece uses the same 96 outer and 96 inner corners in plan: upright walls, outside and in
+  const corners = (lo, hi) => new Set([...radii(stv, lo, hi).values()].flat().map(([a, r]) => a.toFixed(5) + ':' + r.toFixed(5))).size;
+  ok(corners(2.001, 15) === 192, 'star, twist, ribs: the foot piece is upright outside and inside (' + corners(2.001, 15) + ' corners in plan over all its rings)');
+  ok(corners(100, 119.999) === 192 && radii(stv, 100, 119.999).size >= 3, 'and so is the mouth piece (' + corners(100, 119.999) + ')');
+  ok(close(at(stv, 8), 30, 1e-6) && [...radii(stv, 8, 14).values()].length > 0, 'the foot piece is round at the foot width, no ribs');
+  const Vt = V.straightFacts(starred);
+  const mouthRing = V.makeRing(starred, 96, V.profileFn(starred, 2), V.section('round', 96), V.section('star', 96, { points: 5, depth: 0.3 })).ring(1);
+  const starS = V.section('star', 96, { points: 5, depth: 0.3 });
+  ok(mouthRing.every(([x, y], j) => close(Math.hypot(x, y), 35 * starS[j], 1e-9) && close(Math.atan2(y, x), Math.atan2(Math.sin((2 * Math.PI * j) / 96 + Math.PI / 2), Math.cos((2 * Math.PI * j) / 96 + Math.PI / 2)), 1e-9)), 'the mouth piece is the full star turned 90 degrees');
+  const footRing = V.makeRing(starred, 96, V.profileFn(starred, 2), V.section('round', 96), starS).ring(15 / 120);
+  ok(footRing.every(([x, y], j) => close(x, 30 * Math.cos((2 * Math.PI * j) / 96), 1e-9) && close(y, 30 * Math.sin((2 * Math.PI * j) / 96), 1e-9)), 'the foot piece is round and not turned, right up to its end');
+  ok(close(Vt.foot.inside, 56, 1e-9) && close(Vt.mouth.inside, 66, 1e-9) && close(Vt.foot.fits, 56, 1e-9) && Vt.mouth.fits < 52, 'facts: 56 and 66 inside (outside less two walls); a round part up to ' + Vt.mouth.fits.toFixed(2) + ' goes into the star mouth');
+  const cf = V.straightFacts(cone2);
+  ok(close(cf.foot.inside, 36) && close(cf.mouth.inside, 76) && V.straightFacts(base).foot === null && V.straightFacts({ ...cone2, hollow: false }).foot.inside === null, 'facts: 36 and 76; none without pieces; no inside width on a solid');
+  const drawn = { ...base, body: 'drawn', points: [[0, 0.6], [0.3, 1], [0.55, 0.4], [1, 0.8]], footStraight: 10, mouthStraight: 25 };
+  const df = V.straightFacts(drawn);
+  ok(close(df.foot.outside, 54, 1e-9) && close(df.mouth.outside, 72, 1e-9), 'drawn: the piece widths are the profile\'s own end values (54 and 72)');
+  // closed with every body and pattern, and with holes, foot ring, saucer, lid
+  let worst = 0, count = 0;
+  for (const body of V.BODIES) for (const pattern of V.PATTERNS) {
+    const o = { ...base, body, pattern, patDepth: 1.5, footStraight: 15, mouthStraight: 20, points: [[0, 0.6], [0.3, 1], [0.55, 0.4], [1, 0.8]] };
+    for (const q of [o, { ...o, hollow: false }, { ...o, foot: { height: 5, inset: 3 }, holes: { count: 3, dia: 8 }, cut }]) { const c = check(V.vaseSolid(q).tris); worst += c.bad + (c.vol > 0 ? 0 : 1); count++; }
+  }
+  ok(worst === 0, count + ' vases with pieces (every body and pattern; hollow, solid, foot ring with holes): all closed');
+  // ribs fade over exactly one row, on both skins, and pieces bring no part through itself
+  const rib = { ...cone2, pattern: 'ribs', patCount: 12, patDepth: 1.5, rows: 40 }, lvR = V.bodyProfile(rib).f;
+  const iF = lvR.findIndex((f) => close(f, 15 / 120)), iM = lvR.findIndex((f) => close(f, 100 / 120));
+  ok(iF > 0 && iM > 0 && close(lvR[iF + 1] - lvR[iF], 1 / 40, 1e-9) && close(lvR[iM] - lvR[iM - 1], 1 / 40, 1e-9), 'the pattern depth runs to zero over one row next to each piece');
+  ok(V.vaseSolid(rib).stats.thinnest > 1.5, 'the wall stays ' + V.vaseSolid(rib).stats.thinnest.toFixed(3) + ' mm or more where the ribs end');
+  const PC0 = await imp('print3d.js'), crossings = (q) => PC0.printCheck(PC0.meshFromTriangles(V.vaseSolid(q).tris.map((p) => ({ p })))).selfIntersections;
+  for (const pattern of ['ribs', 'rings', 'diamond']) {
+    const x = crossings({ ...rib, pattern, patDepth: 1, top: 'star', topOpt: { points: 5, depth: 0.3 }, twist: 90, n: 96 });
+    ok(x === 0, pattern + ' with a star mouth and both pieces: no part through itself (' + x + ')');
+  }
+  const foot3 = V.vaseSolid({ ...cone2, foot: { height: 5, inset: 3 } });
+  ok(close(foot3.stats.height, 120, 1e-9) && zsOf(foot3).has(20) && zsOf(foot3).has(100), 'with a foot ring of 5 the foot piece starts above it (5 to 20), the mouth piece from 100');
+  const lid2 = V.lidSolid(c2v, { lipDepth: 8 }), lc = check(lid2.tris);
+  const lipR = Math.max(...lid2.tris.flat().filter((p) => p[2] < 1e-9).map((p) => Math.hypot(p[0], p[1])));
+  ok(lc.bad === 0 && close(lipR, 40 - 2 - 0.4, 0.01) && close(2 * at(V.vaseSolid({ ...cone2, hollow: false }), 112), 80, 1e-6), 'the lid: closed, its lip ' + (2 * lipR).toFixed(3) + ' across goes down the straight mouth');
+  ok(check(V.saucerSolid(foot3, {}).tris).bad === 0, 'saucer under it: closed');
+  // the refusal
+  let ref = null; try { V.vaseSolid({ ...base, footStraight: 70, mouthStraight: 60 }); } catch (e) { ref = e; }
+  ok(ref && ref.code === 'straight' && close(ref.max, 96, 1e-9), 'height 120 with 70 and 60: refused, at most ' + ref?.max + ' mm together');
+  ok(!throws(() => V.vaseSolid({ ...base, footStraight: 40, mouthStraight: 56 }), 'straight') && throws(() => V.vaseSolid({ ...base, footStraight: 40, mouthStraight: 56.01 }), 'straight'), '96 mm together is taken, 96.01 is not');
+  ok(throws(() => V.vaseSolid({ ...base, footStraight: 92, foot: { height: 5, inset: 3 } }), 'straight') && !throws(() => V.vaseSolid({ ...base, footStraight: 91, foot: { height: 5, inset: 3 } }), 'straight'), 'the foot ring counts: 91 is taken with a ring of 5, 92 is not');
+  ok(throws(() => V.vaseSolid({ ...base, height: 20, footStraight: 15.5 }), 'straight') && !throws(() => V.vaseSolid({ ...base, height: 20, footStraight: 15 }), 'straight'), 'at 20 high the shaped part keeps 5 mm');
+  const capP = V.maxRows(96, true);
+  ok(V.vaseSolid({ ...cone2, n: 96, rows: 100 }).tris.length <= V.MAX_TRIS && capP >= 100, 'the extra rings fit the triangle budget');
+
+  // ---- 0.15 MW.806: lamp shade and night light (lamp-solid.js) ----
+  const L = await imp('lamp-solid.js');
+  section('Lamp shade and night light (0.15 MW.806)');
+  const union = (list) => PS.booleanTris(MF, list, [], 'union');
+  const bits = (tris) => {   // connected pieces
+    const par = new Map(), find = (x) => { while (par.get(x) !== x) { par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
+    for (const t of tris) { const k = t.map(key); for (const x of k) if (!par.has(x)) par.set(x, x); par.set(find(k[1]), find(k[0])); par.set(find(k[2]), find(k[0])); }
+    return new Set([...par.keys()].map(find)).size;
+  };
+  const down = (tris, x, y) => tris.filter(([a, b, c]) => { const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(d) < 1e-12) return false; const l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d; return l1 >= 0 && l2 >= 0 && 1 - l1 - l2 >= 0; }).length;
+  const lamp = { body: 'cone', height: 150, width: 90, footW: 60, mouthW: 70, wall: 2, ring: { at: 'top', hole: 40, width: 6, thick: 3 }, spokes: { count: 4, width: 4 }, union };
+  for (const [name, o] of Object.entries({
+    cone: lamp, 'ring at the bottom': { ...lamp, ring: { ...lamp.ring, at: 'bottom' } },
+    'twisted star': { ...lamp, section: 'star', sectionOpt: { points: 8, depth: 0.3 }, twist: 90 },
+    'rings, 8 spokes': { ...lamp, pattern: 'rings', patCount: 8, patDepth: 2, spokes: { count: 8, width: 3 } },
+  })) {
+    const r = L.shadeSolid(o), c = check(r.tris);
+    ok(c.bad === 0 && c.vol > 0 && bits(r.tris) === 1, 'shade ' + name + ': one closed solid (' + r.tris.length + ' triangles)');
+    ok(down(r.tris, 3, 2) === 0, 'shade ' + name + ': open at both ends (a line down the middle meets nothing)');
+  }
+  // the app's own print check finds nothing: no part passing through itself after the union
+  const PC = await imp('print3d.js'), printOk = (t) => PC.printCheck(PC.meshFromTriangles(t.map((p) => ({ p }))));
+  for (const [name, o] of Object.entries({ cone: lamp, 'cone, ring at the bottom': { ...lamp, ring: { ...lamp.ring, at: 'bottom' } }, straight: { ...lamp, body: 'straight' }, 'octagon, 8 spokes': { ...lamp, section: 'polygon', sectionOpt: { sides: 8 }, spokes: { count: 8, width: 3 } } })) {
+    const r = printOk(L.shadeSolid(o).tris);
+    ok(r.ok && r.shells === 1, 'shade ' + name + ': print check ready (' + r.selfIntersections + ' crossings)');
+  }
+  const cone = L.shadeSolid(lamp);
+  const atTop = cone.tris.flat().filter((p) => Math.abs(p[2] - 150) < 1e-4).map((p) => Math.hypot(p[0], p[1]));
+  ok(close(Math.min(...atTop), 20, 1e-4), 'the hole in the ring measures ' + (2 * Math.min(...atTop)).toFixed(3) + ' mm across');
+  for (const count of [3, 4, 8]) {
+    const r = L.shadeSolid({ ...lamp, spokes: { count, width: 4 } });
+    let runs = 0, was = down(r.tris, 27 * Math.cos(-Math.PI / 360), 27 * Math.sin(-Math.PI / 360)) > 0;
+    for (let d = 0; d < 360; d++) { const a = ((d + 0.5) * Math.PI) / 180, is = down(r.tris, 27 * Math.cos(a), 27 * Math.sin(a)) > 0; if (is && !was) runs++; was = is; }
+    ok(runs === count, count + ' spokes: ' + runs + ' found on a circle between the ring and the wall');
+  }
+  // volume of a straight round shade: tube + ring, and each spoke from the ring to the wall
+  const st2 = { ...lamp, body: 'straight', height: 150, wall: 2 };
+  const sh = L.shadeSolid(st2);
+  const poly = (r) => 48 * r * r * Math.sin(Math.PI / 48);
+  const rin = 45 - 2 / Math.cos(Math.PI / 96), tube = (poly(45) - poly(rin)) * 150, ringV = (poly(26) - poly(20)) * 3;
+  ok(close(V.volume(sh.parts.wall), tube, tube * 1e-9), 'straight shade wall: ' + V.volume(sh.parts.wall).toFixed(3) + ' mm³ = the closed form');
+  ok(close(V.volume(sh.parts.ring), ringV, ringV * 1e-9), 'ring: ' + V.volume(sh.parts.ring).toFixed(3) + ' mm³ = the closed form');
+  const spokeV = 4 * (rin * Math.cos(Math.PI / 96) - 26) * 4 * 3;   // four spokes, ring edge to inner wall
+  ok(close(sh.stats.volume * 1000, tube + ringV + spokeV, 25), 'whole shade ' + (sh.stats.volume * 1000).toFixed(0) + ' mm³ = wall + ring + spokes ' + (tube + ringV + spokeV).toFixed(0));
+  // the smallest gap against a hand sum: straight shade inside radius (flat) 45·cos(π/96) − 2, bulb radius 30
+  const hand = 45 * Math.cos(Math.PI / 96) - 2 - 30;
+  const g = L.bulbGap(sh.inside, { dia: 60, length: 110, z0: 147 - 10, dir: -1 });
+  ok(close(g, hand, 0.002), 'gap ' + g.toFixed(4) + ' = hand sum ' + hand.toFixed(4));
+  const g2 = L.bulbGap(sh.inside, { dia: 100, length: 110, z0: 137, dir: -1 });
+  ok(close(g2, hand - 20, 0.002), 'a bulb 100 wide in it: ' + g2.toFixed(3) + ' (overlap)');
+  ok(close(L.bulbGap([[[40, 0, 5], [40, 1, 5], [40, 0, 6]]], { dia: 20, length: 10, z0: 0, dir: 1 }), 30, 1e-3), 'a squat bulb is measured too');
+  // refusals in words
+  ok(throws(() => L.shadeSolid({ ...st2, ring: { ...lamp.ring, hole: 90 } }), 'bighole'), 'a hole wider than the shade at the ring refused');
+  ok(throws(() => L.shadeSolid({ ...lamp, ring: { ...lamp.ring, at: 'bottom', hole: 60 } }), 'bighole'), 'ring at the bottom of a cone: hole 60 refused there');
+  ok(throws(() => L.shadeSolid({ ...st2, ring: { ...lamp.ring, hole: 80 } }), 'bigring'), 'a ring that does not fit refused');
+  ok(throws(() => L.shadeSolid({ ...st2, ring: { ...lamp.ring, hole: 2 }, spokes: { count: 8, width: 6 } }), 'spokes'), 'spokes wider than fit round the ring refused');
+  ok(throws(() => L.shadeSolid({ ...st2, spokes: { count: 9, width: 4 } }), 'spokecount'), '9 spokes refused');
+  ok(throws(() => L.shadeSolid({ ...st2, wall: 0.3 }), 'wall'), 'a wall under 0.4 refused');
+  // the night light
+  const nb = { body: 'straight', height: 100, width: 80, wall: 2, cut, base: { height: 12, lip: 4, gap: 0.3, pocket: 30, depth: 8, notchW: 5, notchH: 6 } };
+  const nl = L.nightSolids(nb), bc = check(nl.base.tris), sc = check(nl.shade.tris);
+  ok(printOk(nl.base.tris).ok && printOk(nl.shade.tris).ok, 'night light: both pass the print check');
+  ok(bc.bad === 0 && bc.vol > 0 && sc.bad === 0 && sc.vol > 0 && bits(nl.base.tris) === 1, 'night light: base and shade each closed');
+  const bp = nl.base.tris.flat(), floorPts = bp.filter((p) => Math.abs(p[2] - 8) < 1e-4).map((p) => Math.hypot(p[0], p[1]));
+  ok(close(Math.max(...floorPts), 15, 1e-4) && close(nl.base.stats.height, 16, 1e-4), 'pocket 30 across, its floor 8 under the top of the 16 high base');
+  ok(down(nl.base.tris, 0, -25) === 2 && nl.base.tris.flat().some((p) => Math.abs(p[2] - 10) < 1e-4 && Math.abs(Math.abs(p[0]) - 2.5) < 1e-4 && p[1] < -30), 'notch 5 wide, 6 down from the top, out through the front');
+  ok(close(nl.base.stats.gap, 0.3, 0.002), 'gap at the lip ' + nl.base.stats.gap.toFixed(4) + ' = the typed 0.3');
+  ok(down(nl.shade.tris, 3, 2) === 2, 'night shade: closed at the top (a ceiling and a top face), open below');
+  const raised = nl.shade.tris.map((t) => t.map((p) => [p[0], p[1], p[2] + 12])), both = union([raised, nl.base.tris]);
+  ok(V.volume(raised) + V.volume(nl.base.tris) - V.volume(both) < 0.05, 'the shade moved onto the base does not clash');
+  for (const [name, o] of [['twisted star', { section: 'star', sectionOpt: { points: 6, depth: 0.2 }, twist: 120, body: 'belly', width: 90, footW: 70, mouthW: 60 }], ['barrel', { body: 'barrel', width: 90, footW: 70, mouthW: 60 }]]) {
+    const r = L.nightSolids({ ...nb, ...o }), up = r.shade.tris.map((t) => t.map((p) => [p[0], p[1], p[2] + 12]));
+    ok(check(r.base.tris).bad === 0 && close(r.base.stats.gap, 0.3, 0.05) && V.volume(up) + V.volume(r.base.tris) - V.volume(union([up, r.base.tris])) < 0.05, 'night ' + name + ': closed, gap ' + r.base.stats.gap.toFixed(3) + ', no clash');
+  }
+  const nref = (b, code, what) => ok(throws(() => L.nightSolids({ ...nb, base: { ...nb.base, ...b } }), code), what);
+  nref({ pocket: 75 }, 'pocket', 'a pocket wider than the base less the walls refused');
+  nref({ notchH: 20 }, 'notch', 'a notch taller than the base refused');
+  nref({ notchH: 4 }, 'notchlip', 'a notch the shade would close refused');
+  nref({ depth: 17 }, 'depth', 'a pocket deeper than the base refused');
+  nref({ notchW: 40 }, 'notchwide', 'a notch wider than the pocket refused');
+  // straight pieces in the shade and the night light: closed, print check ready, upright inside and out
+  const pieces = { footStraight: 15, mouthStraight: 20 };
+  for (const [name, o] of Object.entries({ cone: { ...lamp, ...pieces }, 'ring at the bottom': { ...lamp, ...pieces, ring: { ...lamp.ring, at: 'bottom' } }, 'twisted star, diamonds': { ...lamp, ...pieces, section: 'star', sectionOpt: { points: 8, depth: 0.3 }, twist: 90, pattern: 'diamond', patDepth: 1.5 } })) {
+    const r = L.shadeSolid(o), c = check(r.tris), p = printOk(r.tris);
+    ok(c.bad === 0 && c.vol > 0 && bits(r.tris) === 1 && p.ok, 'shade with pieces, ' + name + ': one closed solid, print check ready (' + p.selfIntersections + ' crossings)');
+  }
+  const ls = L.shadeSolid({ ...lamp, ...pieces });
+  const inAt = (lo, hi) => ls.inside.flat().filter((p) => p[2] >= lo && p[2] <= hi && Math.hypot(p[0], p[1]) > 27).map((p) => Math.hypot(p[0], p[1]));
+  ok(Math.max(...inAt(0, 15)) - Math.min(...inAt(0, 15)) < 0.03 && Math.max(...inAt(130, 146)) - Math.min(...inAt(130, 146)) < 0.03, 'the shade is upright inside over both pieces');
+  const np = L.nightSolids({ ...nb, body: 'barrel', width: 90, footW: 70, mouthW: 60, footStraight: 15, mouthStraight: 20 }), npUp = np.shade.tris.map((t) => t.map((p) => [p[0], p[1], p[2] + 12]));
+  ok(check(np.shade.tris).bad === 0 && check(np.base.tris).bad === 0 && printOk(np.shade.tris).ok && printOk(np.base.tris).ok && close(np.base.stats.gap, 0.3, 0.01) && V.volume(npUp) + V.volume(np.base.tris) - V.volume(union([npUp, np.base.tris])) < 0.05, 'night light with pieces: both closed and print ready, gap ' + np.base.stats.gap.toFixed(3) + ', no clash');
+  ok(throws(() => L.shadeSolid({ ...lamp, footStraight: 80, mouthStraight: 60 }), 'straight'), 'shade: pieces too long refused');
+  // the vase itself is as it was (triangles and volume of the default belly)
+  const dflt = V.vaseSolid({ ...base, n: 96, rows: 40 });
+  ok(dflt.tris.length === res['belly round hollow'].tris.length, 'the vase is unchanged: ' + dflt.tris.length + ' triangles, ' + dflt.stats.volume.toFixed(3) + ' cm³');
 }
 const close = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

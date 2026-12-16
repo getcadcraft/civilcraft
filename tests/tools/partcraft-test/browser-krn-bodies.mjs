@@ -10,6 +10,7 @@
  *     (no flag)          the add-on ON: chip text, bodies, Split (mid plane, angled plane, flat face, line), Combine, Move, Scale,
  *                        Remove body, hide, undo/redo, suppress, save and open again, one body exported alone, the part's own export
  *     --default-kernel   the add-on OFF: the honest words ("needs Exact Solids"), the part still builds
+ *   (Split's offset and the drag arrow on the cut, MW.703, are checked by browser-split-offset.mjs, which also runs on the GPU workstation.)
  */
 import path from 'node:path';
 import fs from 'node:fs';

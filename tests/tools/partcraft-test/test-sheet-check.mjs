@@ -70,6 +70,8 @@ export async function runSheetCheckTests({ ok, section, M }) {
     ok(it && it.featureId === f.id && it.fix.key === 'relief', 'offsets with relief none: no-relief with a fix');
     C.applyFix(part, it);
     ok(f.relief === 'rect' && codes(run(part)) === '', 'the fix switches the relief on: clean');
+    f.offsets = [10, 10]; f.relief = 'slit';
+    ok(!run(part).items.some((i) => i.code === 'no-relief'), 'a slit relief is a relief: no finding');
     f.offsets = [0, 0]; f.relief = 'none';
     ok(codes(run(part)) === '', 'no offsets: the bend runs edge to edge, no relief needed');
   });

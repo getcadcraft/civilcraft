@@ -3,31 +3,25 @@
 // lane: browser
 /* i18n-ignore-file — developer test. */
 /**
- * browser-portalframe.mjs (0.14 MW.393): Structure > Portal frame building in BimCraft at https://getcadcraft.com/lab/bimcraft, headless, run as root:
- *   flock /var/lock/cmp-browser.lock node tools/bimcraft-test/browser-portalframe.mjs [--shots <dir>]
+ * browser-portalframe.mjs (0.14 MW.393): Structure > Portal frame building in BimCraft at https://getcadcraft.com/lab/bimcraft, headless:
+ *   flock /var/lock/cmp-browser.lock tools/gpu-remote/run.sh --session mw393 --lab -- tools/bimcraft-test/browser-portalframe.mjs
  * A new model; span 12 m, eave 4 m, 10 degrees, 4 bays at 5 m, steel: 5 frames (10 IfcColumn), purlins, girts, bracing, footings, grids, two levels; edit to 5 bays (12 columns, one undo);
- * the analysis runs without a mechanism message; trusses replace the rafters; Release leaves loose pieces. Fails on any console error.
+ * the analysis runs without a mechanism message; trusses replace the rafters; Release leaves loose pieces; the 3D outline while placing, the Columns and Beams schedules, Save as IFC and reopen. Fails on any console error.
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { launch, labCookie, machine, BASE } from '../gpu-remote/browser.mjs';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const BASE = 'https://getcadcraft.com';
 const si = process.argv.indexOf('--shots');
 const SHOTS = si > 0 ? process.argv[si + 1] : path.join(REPO, 'tmp/shots/bim-portalframe');
 fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimportal'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launch({ webgl: true });
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 950 } });
-await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+await ctx.addCookies(labCookie());
 await ctx.addInitScript(() => { try { if (!localStorage.getItem('cc-newhere')) localStorage.setItem('cc-newhere', 'skipped'); } catch (e) { /* none */ } });
 await ctx.addInitScript(() => { try { localStorage.setItem('cadcraft.assistants.bimcraft', JSON.stringify({ enabled: true, groups: ['read', 'edit'] })); const st = JSON.parse(localStorage.getItem('bimcraft.settings') || '{}'); st.assistants = { ...(st.assistants || {}), enabled: true, groups: ['read', 'edit'] }; localStorage.setItem('bimcraft.settings', JSON.stringify(st)); } catch { /* */ } });
 const page = await ctx.newPage();
@@ -58,7 +52,7 @@ const revealBuild = async () => { if (!(await page.isVisible('[data-portal-frame
 const sel = (n) => '[data-pf-field="' + n + '"]';
 const setf = async (n, v) => { await page.fill(sel(n), v); await page.press(sel(n), 'Tab'); };
 try {
-  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/lab/bimcraft?space=paper&workspace=standard', { waitUntil: 'networkidle' });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.setItem('cc-autofocus', 'off'); } catch (e) { /* none */ } });
   await page.reload({ waitUntil: 'networkidle' });
   await page.click('[data-empty] [data-new]');
@@ -183,7 +177,73 @@ try {
   ok(await page.evaluate(() => !window.bimcraftPortal.picking), 'Esc cancels the placing');
   S = await state();
   ok(S.assemblies === S0.assemblies, 'nothing was placed after Esc', S.assemblies);
-  // NOT covered: the Structure Columns / Beams schedules read pieces drawn with the Structure tools (CadCraft_Column / CadCraft_Beam sets) and do not list the building's pieces: still missing.
+  // MW.393 (2026-12-13): a fresh model, plan and 3D side by side: two clicks, the outline in 3D, the Columns and Beams schedules, Save as IFC and reopen
+  const freshPage = async () => { await page.goto(BASE + '/lab/bimcraft?space=paper&workspace=standard', { waitUntil: 'networkidle' }); };
+  await freshPage();
+  await page.click('[data-empty] [data-new]');
+  await page.waitForSelector('dialog.bc-new');
+  await page.fill('[data-new-name]', 'Barn'); await page.fill('[data-new-levels]', '1'); await page.fill('[data-new-height]', '4000 mm');
+  await page.click('[data-new-ok]');
+  await page.waitForSelector('[data-plan-wrap]:not([hidden])'); await settled();
+  await page.click('[data-model-layout="split"]'); await page.waitForTimeout(800);
+  await revealBuild();
+  await page.click('[data-portal-frame]'); await page.waitForSelector('[data-pf-dlg][open]');
+  await page.click('[data-pf-new]'); await setf('bays', '5'); await page.click('[data-pf-click]');   // five bays; Alt keeps the count while the pointer sets the length
+  await page.waitForSelector('[data-pf-dlg]', { state: 'detached' });
+  await page.evaluate(() => { for (const d of document.querySelectorAll('details[open]')) if (d.closest('[data-toolbar], [data-res-tools], .bc-stage')) d.open = false; });   // the Structure menu stays open and would sit over the plan
+  // the part of the plan canvas that is in the window and clear of the hint bar along its foot (a click there lands on the plan)
+  const vis = await page.evaluate(() => {
+    const c = document.querySelector('[data-plan-canvas]'); c.scrollIntoView({ block: 'nearest' });
+    const r = c.getBoundingClientRect(), w = r.width, x = r.left + w * 0.12, x2 = r.left + w * 0.62;
+    // bars float over the plan: take the lowest row in the window where both points are over the bare canvas
+    for (let y = Math.min(r.bottom, innerHeight) - 150; y > Math.max(r.top, 0) + 20; y -= 12) if (document.elementFromPoint(x, y) === c && document.elementFromPoint(x2, y) === c) return { x, y, w, found: true };
+    return { x, y: 0, w, found: false };
+  });
+  const x0 = vis.x, y0 = vis.y, box = { width: vis.w };
+  ok(vis.found, 'a row of the plan canvas in the window is clear of the bars at both click points', vis);
+  await page.mouse.move(x0, y0, { steps: 3 }); await page.mouse.click(x0, y0);
+  const picked = () => page.evaluate(() => { const k = window.bimcraftPortal.picking; return k ? { bays: k.rec.bays, outline: k.outline || 0 } : null; });
+  let dx = Math.round(box.width * 0.5), now = null;
+  await page.keyboard.down('Alt');   // Alt keeps the five bays and lets the spacing follow the length
+  await page.mouse.move(x0 + dx - 40, y0, { steps: 3 }); await page.mouse.move(x0 + dx, y0, { steps: 3 }); now = await picked();
+  ok(now?.bays === 5 && now.outline === 6 * 2 * 2 + 5 * 3, 'while the pointer moves the 3D view holds the outline of 6 frames, eaves and ridge', now);
+  await page.waitForTimeout(500); await shot('08-outline-3d');
+  await page.mouse.click(x0 + dx, y0); await page.keyboard.up('Alt'); await settled();
+  console.log('   after the second click: status=' + JSON.stringify(await page.textContent('[data-status]')) + ' picking=' + JSON.stringify(await page.evaluate(() => { const k = window.bimcraftPortal.picking; return k ? { a: k.a, b: k.b, bays: k.rec && k.rec.bays } : null; })));
+  await shot('08b-after-second-click');
+  S = await state();
+  ok(S.assemblies === 1 && S.columns === 12, 'two clicks give a 5-bay frame with 12 columns', { a: S.assemblies, c: S.columns });
+  const schedule = async (kind) => {
+    await page.evaluate(() => { document.querySelector('[data-msched-kind]')?.closest('details')?.setAttribute('open', ''); });
+    await page.waitForSelector('[data-msched-kind] option[value="' + kind + '"]', { state: 'attached' });
+    await page.selectOption('[data-msched-kind]', kind); await page.waitForTimeout(500);
+    return page.evaluate(() => [...document.querySelector('[data-msched]').querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent.trim())));
+  };
+  const cols = await schedule('columns');
+  const colTotal = cols[cols.length - 1] || [];
+  ok(colTotal[2] === '12' && /\d/.test(colTotal[3] || '') && cols.some((r) => /IPE/.test(r[0]) && r[2] === '12'), 'the Columns schedule lists 12 columns with their length', cols);
+  await page.locator('[data-msched]').scrollIntoViewIfNeeded().catch(() => {}); await shot('09-columns-schedule');
+  const beams = await schedule('beams');
+  const beamTotal = beams[beams.length - 1] || [];
+  ok(Number(beamTotal[2]) === S.types.beam && beams.length >= 4 && beams.some((r) => /IPE/.test(r[0]) && r[2] === '12') && beams.some((r) => /UPN/.test(r[0])), 'the Beams schedule lists the 12 rafters and the purlins (with girts and eave struts)', beams);
+  await shot('10-beams-schedule');
+  const placed = S;
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-save]')]);
+  const saved = path.join(SHOTS, 'barn.ifc'); await dl.saveAs(saved);
+  await freshPage();
+  await page.setInputFiles('[data-file]', saved);
+  await page.waitForFunction(() => window.bimcraftPicture?.ext?.ed()?.mid != null, null, { timeout: 90000 });   // the model is open
+  await page.waitForFunction(() => window.bimcraftPlan?.state?.on || (document.querySelector('[data-model-toggle]')?.click(), false), null, { timeout: 90000 });   // a file opened in a fresh page starts without its plan
+  await page.waitForFunction(() => window.bimcraftStructure?.api.ed()?.mid != null && window.bimcraftStructure.api.S.data, null, { timeout: 90000 });
+  await page.waitForTimeout(1500); await settled();
+  S = await state();
+  const sig = (v) => Object.keys(v.byName).sort().map((k) => k + ' ' + v.byName[k].gid).join('|');
+  ok(S.columns === placed.columns && S.beams === placed.beams && S.members === placed.members && S.n === placed.n && sig(S) === sig(placed), 'Save as IFC, opened again: the same members with the same names and GlobalIds', { c: S.columns, b: S.beams, m: S.members, n: S.n });
+  await page.click('[data-model-layout="split"]').catch(() => {}); await page.waitForTimeout(800);
+  const again = await schedule('columns');
+  ok((again[again.length - 1] || [])[2] === '12', 'the reopened file still schedules 12 columns', again);
+  await shot('11-reopened');
+  console.log('  machine: ' + await machine(page));
 } catch (e) {
   fail++; console.log('  FAIL exception: ' + (e.stack || e));
   await shot('failure').catch(() => {});

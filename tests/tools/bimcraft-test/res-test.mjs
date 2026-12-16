@@ -461,6 +461,30 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
     ok(wPolys.length === 3 && near(wPolys.reduce((x, y) => x + y, 0), (36 * IN) ** 2, 1), 'three winders fanned from the inside corner fill the corner square');
     ok(ST.stairLayout({ kind: 'straight', start: [0, 0], height: H, riserMax: 8.25 * IN }).checks.riser === false, 'risers allowed up to 8¼": the check says they are over the 7¾" default');
     ok(ST.stairLayout({ kind: 'u', start: [0, 0], height: 350 }).error === 'res.err.stairshort', 'two risers are too few steps for a U: refused');
+    { // MW.877: stringers and a U turned by winders
+      const ar = (poly) => Math.abs(poly.reduce((a2, q, i, arr) => a2 + q[0] * arr[(i + 1) % arr.length][1] - q[1] * arr[(i + 1) % arr.length][0], 0) / 2);
+      const vol = (Lx) => Lx.pieces.flatMap((p) => p.kind === 'landing' ? [p] : p.treads).flatMap((t) => t.solids || []).reduce((v, b) => v + ar(b.poly) * b.h, 0);
+      for (const kind of ['straight', 'l', 'u']) {
+        const c = ST.stairLayout({ kind, start: [0, 0], height: H, built: 'stringers' }), o = ST.stairLayout({ kind, start: [0, 0], height: H, built: 'stringers', open: true }), th = ST.stairLayout({ kind, start: [0, 0], height: H, built: 'stringers', plate: 80 });
+        ok(c.built?.mode === 'stringers' && c.built.plate === 50 && c.built.depth === 250 && vol(c) > 0 && vol(o) < vol(c) && vol(th) > vol(c), kind + ' on stringers (50 x 250): closed risers ' + (vol(c) / 1e9).toFixed(3) + ' m³, open ' + (vol(o) / 1e9).toFixed(3) + ', 80 thick ' + (vol(th) / 1e9).toFixed(3));
+      }
+      // a hand sum for the straight flight: 15 treads of 40 under a 36" x 10" top; two boards 50 x 250 x 254 each; a riser board 20 x (36" - 100) x (187.5 - 40)
+      const S1 = ST.stairLayout({ kind: 'straight', start: [0, 0], height: H, built: 'stringers' }), wi = 36 * IN, dd = 10 * IN;
+      const hand = 15 * (wi * dd * 40 + 2 * 50 * dd * 250 + 20 * (wi - 100) * (7.5 * IN - 40));
+      ok(near(vol(S1), hand, 1e-6 * hand), 'straight stringer stair: volume is the hand sum ' + (hand / 1e9).toFixed(4) + ' m³', vol(S1));
+      const U6 = ST.stairLayout({ kind: 'u', uturn: 'winders', turn: 'left', start: [0, 0], angle: 0, height: H, width: 36 * IN });
+      const wp = U6.pieces.filter((p) => p.kind === 'winders');
+      ok(!U6.error && wp.length === 2 && wp.every((p) => p.treads.length === 3) && U6.pieces.every((p) => p.kind !== 'landing') && tot(U6) === 15, 'a U with winders: two quarter turns of three winders, no landing, 15 steps');
+      const zz = U6.pieces.flatMap((p) => p.treads).map((t) => t.z);
+      ok(zz.every((z, i) => near(z, (i + 1) * U6.riser, 1e-6)) && near(zz[zz.length - 1] + U6.riser, H, 1e-6), 'every tread a riser above the last; the top riser lands on the floor above (' + H.toFixed(1) + ')');
+      ok(U6.outline.length === 1 && U6.winders.treads === 6 && near(U6.winders.narrow, 6 * IN, 0.01) && U6.winders.going >= 10 * IN && U6.checks.winderGoing && U6.checks.winderNarrow, 'narrow end ' + (U6.winders.narrow / IN).toFixed(2) + '", going on the walk line ' + (U6.winders.going / IN).toFixed(2) + '" at 36" wide: both met', U6.winders);
+      const Un = ST.stairLayout({ kind: 'u', uturn: 'winders', start: [0, 0], height: H, width: 24 * IN });
+      ok(Un.checks.winderGoing === false && Un.checks.winderNarrow === false, 'at 24" wide the core shrinks: going ' + (Un.winders.going / IN).toFixed(2) + '" and narrow end ' + (Un.winders.narrow / IN).toFixed(2) + '" are under the limits: the check says so', Un.winders);
+      const Ur = ST.stairLayout({ kind: 'u', uturn: 'winders', turn: 'right', start: [0, 0], angle: 90, height: H });
+      ok(!Ur.error && Ur.pieces.flatMap((p) => p.treads || []).length === 15 && Ur.outline.length === 1, 'the same turning right, going north: lays out');
+      ok(ST.stairLayout({ kind: 'u', uturn: 'winders', start: [0, 0], height: 1200 }).error === 'res.err.stairshort', 'too few risers for two quarter turns: refused in words');
+      ok(ST.stairLayout({ kind: 'u', uturn: 'landing', start: [0, 0], height: H }).pieces.some((p) => p.kind === 'landing'), 'Landing stays the default U turn');
+    }
     const rp = RL.railingParts([[0, 0, 0], [3000, 0, 0]], { height: 36 * IN });
     const xs = [3.5 * IN / 2 - 0, ...rp.balusters.map((b) => b[0]), 3000 - 3.5 * IN / 2];
     const gaps = xs.slice(1).map((x2, i) => x2 - xs[i] - (i === 0 ? 0.75 * IN : 1.5 * IN) - (i === xs.length - 2 ? -0.75 * IN : 0));
@@ -502,6 +526,41 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
     ok(/\.QUARTER_WINDING_STAIR\./.test(txt) && /\.WINDER\.\)/.test(txt), 'with winders: an IfcStairFlight .WINDER. in place of the landing');
     ed.undo();
     ok(/\.QUARTER_TURN_STAIR\./.test(txtOf(ed)), 'undo: the landing again');
+    { // MW.877: U with winders and stringers in the model
+      ed.modelChange(ST.changeStair(S[0].guid, { kind: 'u', uturn: 'winders' }));
+      txt = txtOf(ed);
+      ok(/IFCSTAIR\([^;]*\.HALF_WINDING_STAIR\.\)/.test(txt) && (txt.match(/IFCSTAIRFLIGHT\([^;]*\.WINDER\.\);/g) || []).length === 2 && !/IFCSLAB\([^;]*\.LANDING\./.test(txt) && wellOpen(txt) === 1, 'U with winders: HALF_WINDING_STAIR, two WINDER flights, no landing, the stairwell cut');
+      ok(ST.readStairs(wr())[0].uturn === 'winders' && /'UTurn',\$,IFCLABEL\('winders'\)/.test(txt), 'UTurn is written to the file and read back');
+      const wide = ST.readStairs(wr())[0].width;
+      ed.modelChange(ST.changeStair(S[0].guid, { width: 1000 }));
+      ok(ST.readStairs(wr())[0].uturn === 'winders' && near(ST.readStairs(wr())[0].width, 1000, 0.01), 'edit the width: still winders');
+      ed.undo(); ok(near(ST.readStairs(wr())[0].width, wide, 0.01), 'one undo: width back');
+      { // reopened from a saved file: edit the width, one undo puts it back (the browser run reads the same)
+        const e6 = await quiet(IfcModel.create)(WebIFC, null); await quiet((bb) => e6.load(bb))(ed.save());
+        const ed6 = new IfcEditor(WebIFC, e6), w6 = () => new ModelWriter(ed6.W, ed6.api, ed6.mid);
+        const g6 = ST.readStairs(w6())[0].guid, w0 = ST.readStairs(w6())[0].width;
+        ed6.modelChange(ST.changeStair(g6, { width: 1100 }));
+        ok(near(ST.readStairs(w6())[0].width, 1100, 0.01), 'reopened: width 1100 written');
+        ed6.undo();
+        ok(near(ST.readStairs(w6())[0].width, w0, 0.01), 'reopened: one undo puts the width back (' + ST.readStairs(w6())[0].width + ' against ' + w0 + ')');
+      }
+      let k2 = ''; try { ed.modelChange(ST.changeStair(S[0].guid, { built: 'stringers' })); } catch (e) { k2 = e.key; }
+      ok(k2 === 'res.err.stringers.kind', 'stringers on winders: refused in words (res.err.stringers.kind)');
+      ed.undo();
+      ok(/\.QUARTER_TURN_STAIR\./.test(txtOf(ed)), 'one undo: the L again');
+      ed.modelChange(ST.changeStair(S[0].guid, { built: 'stringers', plate: 60, sdepth: 220, open: true }));
+      txt = txtOf(ed);
+      const st1 = ST.readStairs(wr())[0];
+      ok(st1.built === 'stringers' && st1.plate === 60 && st1.sdepth === 220 && st1.open === true && /'Built',\$,IFCLABEL\('stringers'\)/.test(txt) && /'SDepth'/.test(txt) && /'Open'/.test(txt), 'L on stringers 60 x 220, open risers: written and read back');
+      ok(/IFCQUANTITYVOLUME\('GrossVolume'/.test(txt), 'the flights carry a volume for the schedule');
+      ed.modelChange(ST.changeStair(S[0].guid, { width: 1100 }));
+      ok(ST.readStairs(wr())[0].built === 'stringers' && ST.readStairs(wr())[0].width > 1099, 'edit the width on stringers: still stringers');
+      ed.undo();
+      let k3 = ''; try { ed.modelChange(ST.changeStair(S[0].guid, { kind: 'winder' })); } catch (e) { k3 = e.key; }
+      ok(k3 === 'res.err.stringers.kind', 'L with winders on stringers: refused');
+      ed.undo();
+      ok(ST.readStairs(wr())[0].built === 'solid' && /\.QUARTER_TURN_STAIR\./.test(txtOf(ed)), 'one undo: the L is solid again');
+    }
     let kk = ''; try { ed.modelChange(ST.changeStair(S[0].guid, { width: 5 })); } catch (e) { kk = e.key; }
     ok(kk === 'res.err.stairwidth', 'a 5 mm wide stair: refused (it cannot be built)');
     { // 0.10 BK.73: a stair outside the usual sizes is made as asked, with advice, and undo puts the old one back
@@ -1499,6 +1558,68 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
     await quiet((b) => eng3.load(b))(saved.glazedplane);
     const rp3 = RP.readRoofPlanes(new (await import(path.join(APP, 'model-write.js'))).ModelWriter(new IfcEditor(WebIFC, eng3).W, eng3.api, eng3.mid ?? 0))[0];
     ok(true, 'glazed roof plane saved');
+  }
+
+  // ================================================================================================== MW.683 railing types
+  if (want('mw683')) {
+    console.log('== MW.683 railing types (rail-types.js)');
+    const RT = await import(path.join(APP, 'rail-types.js'));
+    const RL = await import(path.join(APP, 'res-railing.js'));
+    const { validateItem } = await import(path.join(APP, 'libitem.js'));
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    const starters = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/library/barriers/starter-types.json'), 'utf8')).types;
+    const item = (key) => { const x = starters.find((q) => q.key === key); return { format: 'cadcraft-library-item', format_version: 1, name: x.name, kind: 'type', category: 'types/barriers', ifc: { class: 'IfcRailingType', predefined: RT.SUBS[x.barrier.subtype] || 'FENCE' }, type: { element: 'barrier', lod: 200, barrier: x.barrier }, plan: { layers: [], entities: [] }, body: null, params: {} }; };
+    const glass = RT.railingTypeFromItem(item('guard-glass-1070')), bal = RT.railingTypeFromItem(item('guard-baluster-1070')), hand = RT.railingTypeFromItem(item('handrail-round-40'));
+    ok(glass?.infill === 'panel' && glass.postSpacing === 1500 && glass.fill === 'glass' && bal?.infill === 'balusters' && bal.bottomRail && hand?.kind === 'handrail' && RT.railingTypeFromItem(item('fence-panel-1800')) === null, 'starter items read: glass guard, baluster guard, round handrail; a fence is not a railing type');
+    // 6 m: posts every <= 1500 = 4 bays, 5 posts, one panel a bay; balusters 90 mm gaps, 20 mm: bay 1500 - 90 post = 1410 clear, ceil((1410-90)/110)=12 a bay (post 90, spacing 1800: 4 bays of 1500)
+    const P = [[0, 0, 0], [6000, 0, 0]];
+    const g = RT.typedRailingParts(P, glass), b = RT.typedRailingParts(P, bal), h = RT.typedRailingParts(P, hand);
+    ok(g.counts.posts === 5 && g.counts.panels === 4 && g.counts.balusters === 0 && near(g.counts.panelArea, 4 * (1500 - 50 - 20) * glass_h(), 1), 'glass 6 m: 5 posts, 4 panels, their area');
+    function glass_h() { return 1070 - 25 - 80 - 80; }
+    ok(b.counts.posts === 5 && b.counts.balusters === 4 * 12 && b.counts.panels === 0 && h.counts.posts === 0 && h.counts.brackets === 6, 'baluster 6 m: 5 posts, 48 balusters; handrail: no posts, 6 brackets (got ' + b.counts.balusters + ', ' + h.counts.brackets + ')');
+    const gaps = b.balusters.slice(0, 12).map((q, i, a) => (i ? q.p[0] - a[i - 1].p[0] - 20 : q.p[0] - 10 - 45));
+    ok(gaps.every((x) => x <= 90 + 1e-6 && x > 0), 'no baluster gap over the type’s 90 mm');
+    ok(RT.typedRailingParts(P, { ...glass, postSpacing: 0 }).counts.posts === 2 && RT.typedRailingParts(P, { ...bal, infill: 'cable', infillSize: 5, infillGap: 100 }).counts.infillRails > 30, 'spacing 0: end posts only; cables are lines in every bay');
+    const back = RT.railingTypeItem({ ...glass, frame: 'timber' }, 'Deck rail');
+    const v = validateItem(back, { partial: true });
+    const again = RT.railingTypeFromItem(back);
+    ok(v.ok && again.name === 'Deck rail' && again.frame === 'timber' && again.fill === 'glass' && again.infill === 'panel' && again.postSpacing === 1500, 'Save as type item passes the item format and reads back' + (v.ok ? '' : ' ' + JSON.stringify(v.errors.slice(0, 3))));
+    for (const schema of ['IFC4', 'IFC2X3']) {
+      const { ed, levels, eng } = await building({ schema });
+      const wr = () => new ModelWriter(ed.W, ed.api, ed.mid);
+      const n0 = ed.changes.length;
+      ed.modelChange(RL.placeRailing({ level: levels[0].guid, points: [[0, 0], [6000, 0]], type: glass }));
+      let R = RL.readRailings(wr())[0], T = RT.readRailingTypes(wr()), txt = txtOf(ed);
+      ok(ed.changes.length === n0 + 1 && R.spec?.infill === 'panel' && R.height === 1070 && T.length === 1 && R.typeId === T[0].id && (txt.match(/IFCRAILINGTYPE\(/g) || []).length === 1 && /'CadCraft_RailingType'/.test(txt) && /'Panels',\$,IFCINTEGER\(4\)/.test(txt), schema + ': a glass guard: one undo step, an IfcRailingType with its set, related to the railing, 4 panels');
+      ed.modelChange(RL.changeRailing(R.guid, { type: bal }));
+      R = RL.readRailings(wr())[0]; txt = txtOf(ed);
+      ok(ed.changes.length === n0 + 2 && R.spec.infill === 'balusters' && /'Panels',\$,IFCINTEGER\(0\)/.test(txt) && /'Balusters',\$,IFCINTEGER\(48\)/.test(txt), schema + ': changed to the baluster type: balusters replace panels, one undo step');
+      ed.undo();
+      ok(RL.readRailings(wr())[0].spec.infill === 'panel' && /'Panels',\$,IFCINTEGER\(4\)/.test(txtOf(ed)), schema + ': undo: the panels are back');
+      ed.redo();
+      R = RL.readRailings(wr())[0];
+      ed.modelChange(RL.changeRailing(R.guid, { spec: { postSpacing: 1000 } }));
+      R = RL.readRailings(wr())[0];
+      ok(R.spec.postSpacing === 1000 && RT.readRailingTypes(wr()).find((x) => x.id === R.typeId)?.spec.postSpacing === 1800, schema + ': this railing’s own spacing; the type keeps its own');
+      ed.modelChange(RL.changeRailing(R.guid, { saveAs: 'Deck rail' }));
+      R = RL.readRailings(wr())[0];
+      ok(R.spec.name === 'Deck rail' && RT.readRailingTypes(wr()).find((x) => x.id === R.typeId)?.spec.name === 'Deck rail', schema + ': Save as type: the file has the type and the railing is of it');
+      const bytes = ed.save();
+      const e2 = await quiet(IfcModel.create)(WebIFC, null);
+      await quiet((x) => e2.load(x))(bytes);
+      const ed2 = new IfcEditor(WebIFC, e2);
+      const R2 = RL.readRailings(new ModelWriter(ed2.W, ed2.api, ed2.mid))[0], T2 = RT.readRailingTypes(new ModelWriter(ed2.W, ed2.api, ed2.mid)).find((x) => x.id === R2.typeId);
+      ok(R2.spec?.name === 'Deck rail' && R2.spec.postSpacing === 1000 && T2?.spec.name === 'Deck rail', schema + ': saved and opened again: the railing keeps its type and settings');
+      saved['railtype-' + schema] = bytes;
+      // untyped railing: saved as a type it keeps its look (balusters, posts at ends and corners only)
+      ed.modelChange(RL.placeRailing({ level: levels[0].guid, points: [[0, 3000], [3000, 3000]], kind: 'handrail' }));
+      const plain = RL.readRailings(wr()).find((x) => !x.spec), spec = RL.specOfRailing(plain, 'Plain');
+      const pc = RT.typedRailingParts([[0, 0, 0], [3000, 0, 0]], spec).counts;
+      ok(spec.sub === 'balustrade' && spec.kind === 'handrail' && pc.posts === 2 && pc.balusters === RL.railingParts([[0, 0, 0], [3000, 0, 0]]).balusters.length, schema + ': the square railing saved as a type keeps its balusters and end posts');
+      ed.modelChange(RL.removeRailings(RL.readRailings(wr()).map((x) => x.guid)));
+      ok(!RL.readRailings(wr()).length && !danglingRefs(txtOf(ed)).length, schema + ': railings deleted, no dangling references');
+      void eng;
+    }
   }
 
   // ======================================================================================== IfcOpenShell validation

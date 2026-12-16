@@ -15,6 +15,11 @@
  * follows the zoom without rebuilding on every wheel step. Colours come from the page's theme tokens.
  */
 
+import { isStyled, paintStyled } from './parcel-styles.js';
+import { markerShape } from './point-markers.js';   // 0.15: point groups' markers
+import { strokeCrosses } from './points-paint.js';   // PERF.81
+import { createPointsPainter, WORKER_FROM } from './points-painter.js';   // PERF.81: big surveys' points drawn off the page's thread
+
 export const PX_PER_MM = 96 / 25.4;
 export const LABEL_FONT = 'Helvetica, Arial, "Liberation Sans", sans-serif';
 
@@ -23,6 +28,7 @@ const WIDTHS = { 'C-TOPO-MAJR': 1.5, 'C-TOPO-MINR': 0.75, 'C-TOPO-TINN': 0.6, 'C
 export class PlanView {
   constructor(base, over, src) {
     this.base = base; this.over = over; this.src = src;
+    this.mainBase = base;   // PERF.81: the split panes swap `base` while they paint; the points worker draws for this one only
     this.bctx = base.getContext('2d'); this.octx = over.getContext('2d');
     this.cx = 0; this.cy = 0; this.zoom = 1; this.w = 1; this.h = 1; this.dpr = 1;
     this.origin = { x: 0, y: 0 };
@@ -102,10 +108,13 @@ export class PlanView {
   buildPaths(sc) {
     const ox = this.origin.x, oy = this.origin.y;
     const byLayer = new Map(), texts = [], points = [], dashed = [];
-    let table = null;
+    let table = null, skip = null;
+    const markers = [];   // 0.15: the points a group's marker draws, one item a marker style
+    const under = [], over = [];   // 0.15 MW.840: fills and hatches under the linework, outlines in their style's color or weight over it
     const P = (layer) => { let p = byLayer.get(layer); if (!p) byLayer.set(layer, (p = new Path2D())); return p; };
     for (const it of sc.items) {
-      if (it.kind === 'poly') {
+      if (isStyled(it)) (it.kind === 'fill' || it.kind === 'segs' ? under : over).push(it);
+      else if (it.kind === 'poly') {
         const p = it.dashed ? (dashed.push({ layer: it.layer, pts: it.pts, closed: !!it.closed }), null) : P(it.layer);
         if (!p) continue;
         // 0.11 PERF.33: a closed line is made as a path of its own and added: closePath() on the layer's big path costs what the path already
@@ -119,27 +128,31 @@ export class PlanView {
         p.arc(it.c.x - ox, it.c.y - oy, it.r, it.a0, it.a1, false);
       } else if (it.kind === 'text') texts.push(it);
       else if (it.kind === 'point') points.push(it);
-      else if (it.kind === 'points') table = it.table;   // 0.11: millions of survey points as one item
+      else if (it.kind === 'points') { table = it.table; skip = it.skip || null; }   // 0.11: millions of survey points as one item
+      else if (it.kind === 'markers') markers.push(it);
     }
     // 0.10 PERF.32: the survey points as two typed arrays (500,000 point objects were walked, projected and stroked on every paint)
     let pts;
     if (table) {   // 0.11: copied out of the point table's blocks once per version of it (a zoom step rebuilds the scene, not the points)
       const c = this.ptsCache;
-      if (c && c.table === table && c.version === table.version && c.ox === ox && c.oy === oy && c.extra === points.length) pts = c.pts;
+      if (c && c.table === table && c.skip === skip && c.version === table.version && c.ox === ox && c.oy === oy && c.extra === points.length) pts = c.pts;
       else {
-        const n = table.length + points.length, x = new Float64Array(n), y = new Float64Array(n);
+        let n = table.length + points.length;
+        if (skip) for (let i = 0; i < skip.length; i++) n -= skip[i];
+        const x = new Float64Array(n), y = new Float64Array(n);
         let i = 0;
-        for (const b of table.blocks) for (let k = 0; k < b.n; k++, i++) { const o = b.irr && b.irr.get(k); x[i] = o ? o.x : b.x[k]; y[i] = o ? o.y : b.y[k]; }
+        let row = 0;
+        for (const b of table.blocks) for (let k = 0; k < b.n; k++, row++) { if (skip && skip[row]) continue; const o = b.irr && b.irr.get(k); x[i] = o ? o.x : b.x[k]; y[i] = o ? o.y : b.y[k]; i++; }
         for (const p of points) { x[i] = p.x; y[i] = p.y; i++; }
         pts = { n, x, y };
-        this.ptsCache = { table, version: table.version, ox, oy, extra: points.length, pts };
+        this.ptsCache = { table, skip, version: table.version, ox, oy, extra: points.length, pts };
       }
     } else {
       pts = { n: points.length, x: new Float64Array(points.length), y: new Float64Array(points.length) };
       for (let i = 0; i < points.length; i++) { pts.x[i] = points[i].x; pts.y[i] = points[i].y; }
     }
     const layerToken = new Map(sc.layers.map((l) => [l.name, l.token]));
-    return { byLayer, texts, points: pts, dashed, layerToken, order: sc.layers.map((l) => l.name) };
+    return { byLayer, texts, points: pts, markers, dashed, under, over, layerToken, order: sc.layers.map((l) => l.name) };
   }
 
   paint() {
@@ -150,6 +163,31 @@ export class PlanView {
     ctx.clearRect(0, 0, this.w, this.h);
     if (this.drawOverlay) this.drawOverlay(ctx, this);
     if (baseDrawn) this.panes?.draw();   // 0.12 FX.306: the other panes of a split plan (viewports-civilcraft.js)
+  }
+
+  /** One marker style's points as one path, in screen space: the size in mm on paper, as the labels are. */
+  paintMarkers(ctx, it, vb) {
+    const px = it.marker.size * PX_PER_MM, shape = markerShape(it.marker.kind, px), m = px / this.zoom;
+    const lox = vb.minX - m, hix = vb.maxX + m, loy = vb.minY - m, hiy = vb.maxY + m;
+    const z = this.zoom, hw = this.w / 2, hh = this.h / 2;
+    const inView = (i) => it.x[i] >= lox && it.x[i] <= hix && it.y[i] >= loy && it.y[i] <= hiy;
+    let nIn = 0;
+    for (let i = 0; i < it.x.length; i++) if (inView(i)) nIn++;
+    if (!nIn) return;
+    // past 20,000 in view: one marker per cell of the screen, as the plain crosses are thinned
+    const cell = 6, cw = Math.ceil(this.w / cell) + 12, seen = nIn > 20000 ? new Set() : null;
+    ctx.strokeStyle = it.color; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < it.x.length; i++) {
+      if (!inView(i)) continue;
+      const sx = (it.x[i] - this.cx) * z + hw, sy = hh - (it.y[i] - this.cy) * z;
+      if (seen) { const c = Math.floor(sy / cell) * cw + Math.floor(sx / cell); if (seen.has(c)) continue; seen.add(c); }
+      for (const g of shape.segs) { ctx.moveTo(sx + g[0], sy - g[1]); ctx.lineTo(sx + g[2], sy - g[3]); }
+      for (const r of shape.circles) { ctx.moveTo(sx + r, sy); ctx.arc(sx, sy, r, 0, Math.PI * 2); }
+      if (shape.disc) { ctx.moveTo(sx + shape.disc, sy); ctx.arc(sx, sy, shape.disc, 0, Math.PI * 2); }
+    }
+    if (shape.disc) { ctx.fillStyle = it.color; ctx.fill(); }
+    ctx.stroke();
   }
 
   /** World (relative to origin) → CSS px, as a canvas transform scaled by dpr. */
@@ -181,6 +219,8 @@ export class PlanView {
     if (!P) return;
     this.worldTransform(ctx);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const style = { ox: this.origin.x, oy: this.origin.y, px: 1 / this.zoom, pxPerMm: PX_PER_MM, ink: this.colorOf('ink2') };
+    if (P.under.length) paintStyled(ctx, P.under, style);
     for (const name of P.order) {
       const p = P.byLayer.get(name);
       if (!p) continue;
@@ -188,6 +228,7 @@ export class PlanView {
       ctx.lineWidth = (WIDTHS[name] || 1) / this.zoom;
       ctx.stroke(p);
     }
+    if (P.over.length) paintStyled(ctx, P.over, style);
     for (const d of P.dashed) {
       ctx.strokeStyle = this.colorOf(P.layerToken.get(d.layer));
       ctx.lineWidth = 1.4 / this.zoom;
@@ -200,24 +241,19 @@ export class PlanView {
     const vb = this.viewBounds(), m = 40 / this.zoom;
     const inView = (x, y) => x >= vb.minX - m && x <= vb.maxX + m && y >= vb.minY - m && y <= vb.maxY + m;
     if (P.points.n) {
-      ctx.strokeStyle = this.colorOf('green'); ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      const pp = P.points, k = pp.n > 5000 && this.zoom < 0.5 ? 1.5 : 2.5;
-      const z = this.zoom, hw = this.w / 2, hh = this.h / 2, cx = this.cx, cy = this.cy;
-      const lox = vb.minX - m, hix = vb.maxX + m, loy = vb.minY - m, hiy = vb.maxY + m;
-      let nIn = 0;
-      for (let i = 0; i < pp.n; i++) { const x = pp.x[i], y = pp.y[i]; if (x >= lox && x <= hix && y >= loy && y <= hiy) nIn++; }
-      // past 20,000 points in view they are a texture, not crosses: one cross per 4 px cell, only on the screen (a cross is 5 px wide)
-      const thin = nIn > 20000, cw = Math.ceil(this.w / 4) + 6, seen = thin ? new Uint8Array(cw * (Math.ceil(this.h / 4) + 6)) : null;
-      for (let i = 0; i < pp.n; i++) {
-        const x = pp.x[i], y = pp.y[i];
-        if (x < lox || x > hix || y < loy || y > hiy) continue;
-        const sx = (x - cx) * z + hw, sy = hh - (y - cy) * z;
-        if (thin) { if (sx < -10 || sy < -10 || sx > this.w + 10 || sy > this.h + 10) continue; const c = ((sy + 10) >> 2) * cw + ((sx + 10) >> 2); if (seen[c]) continue; seen[c] = 1; }
-        ctx.moveTo(sx - k, sy - k); ctx.lineTo(sx + k, sy + k); ctx.moveTo(sx - k, sy + k); ctx.lineTo(sx + k, sy - k);
+      // PERF.81 (s-2887): a big survey's crosses are drawn by a worker (points-painter.js) on the main plan; the split panes
+      // and small surveys draw them here. The same strokeCrosses either way.
+      const color = this.colorOf('green');
+      let done = false;
+      if (this.base === this.mainBase && P.points.n >= WORKER_FROM) {
+        this.pointsPainter ||= createPointsPainter({ onPainted: () => this.invalidate(true) });
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        done = this.pointsPainter.paint(ctx, this, P.points, color);
+        ctx.restore();
       }
-      ctx.stroke();
+      if (!done) strokeCrosses(ctx, P.points, { zoom: this.zoom, cx: this.cx, cy: this.cy, w: this.w, h: this.h, color });
     }
+    for (const m of P.markers) this.paintMarkers(ctx, m, vb);
     ctx.textBaseline = 'alphabetic';
     // 0.10 PERF.32: point labels only while fewer than 4,000 are in view (past that they are an unreadable smear and cost a text draw each)
     let nodeText = 0;
@@ -237,7 +273,7 @@ export class PlanView {
         const x0 = t.align === 'center' ? -w / 2 : t.align === 'right' ? -w : 0;
         ctx.fillStyle = this.colors.bg; ctx.fillRect(x0 - 2, y - fs * 0.8, w + 4, fs * 0.95);
       }
-      ctx.fillStyle = this.colorOf(P.layerToken.get(t.layer));
+      ctx.fillStyle = t.color || this.colorOf(P.layerToken.get(t.layer));
       ctx.fillText(t.text, 0, y);
       ctx.restore();
     }

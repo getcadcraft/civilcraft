@@ -45,7 +45,7 @@ ok(PU.read(PU.show(38.1, 'length', frac), 'length', frac).value === 38.1 && PU.r
 // the choices
 ok(PU.unitsFor('cm').unit === 'cm' && PU.unitsFor('m').unit === 'm' && PU.unitsFor('mm') === null, 'unitsFor');
 ok(PU.choiceOf(cm) === 'cm' && PU.choiceOf(m) === 'm' && PU.choiceOf(null) === 'mm' && PU.choiceOf(frac) === 'infrac', 'choiceOf');
-ok(DU.choiceOf(cm) === 'cm' && DU.readUnits(cm) === null && DU.readUnits(cm, true).unit === 'cm', 'a drawing never reads cm; the part and Measure do');
+ok(DU.choiceOf(cm) === 'cm' && DU.readUnits(cm).unit === 'cm' && DU.readUnits({ unit: 'ft' }).unit === 'ft' && DU.readUnits(cm, true).unit === 'cm', 'a drawing, the part and Measure read cm, and ft (MW.745: a drawing too)');
 ok(DU.readUnits({ unit: 'm', style: 'fraction', step: 8 }, true).style === undefined, 'a meter has no fractions');
 PU.useUnits(cm); ok(PU.current().unit === 'cm' && PU.isMetric() && !PU.isInches(), 'use(cm)'); PU.useUnits(null);
 // the file
@@ -109,7 +109,7 @@ const used = GR.draw(ctx, { cx: 0, cy: 0, s: 1 }, { w: 400, h: 200 }, cm); ok(us
   PU.useUnits({ unit: 'mm', places: 2 }); ok(PU.current() === null && PU.places() === 2 && PU.show(12.3456, 'length') === '12.35', 'mm part with places: unit stays mm, 12.35');
   PU.useUnits({ unit: 'cm', places: 0 }); ok(PU.places() === 0 && PU.show(123, 'length') === '12', 'cm 0 places'); PU.useUnits(null); ok(PU.places() === null && PU.show(12.3456, 'length') === '12.3456', 'cleared: back to as before');
   ok(PU.read(PU.show(25.4, 'length', c3), 'length', c3).value === 25.4, 'places: read back what is shown');
-  ok(DU.readUnits({ unit: 'cm', places: 9 }, true).places === undefined && DU.readUnits({ unit: 'cm', places: 2 }, true).places === 2 && DU.readUnits({ unit: 'cm', places: 2 }) === null, 'places 0 to 4 only; drawings never read cm');
+  ok(DU.readUnits({ unit: 'cm', places: 9 }, true).places === undefined && DU.readUnits({ unit: 'cm', places: 2 }, true).places === 2 && DU.readUnits({ unit: 'cm', places: 2 }).places === undefined, 'places 0 to 4 only; a drawing keeps none');
   ok(PU.unitsFor('cm', 16, 3).places === 3 && PU.unitsFor('mm', 16, 1).unit === 'mm' && PU.unitsFor('mm') === null && PU.unitsFor('cm').places === undefined, 'unitsFor with places');
   for (const u of [c3, { unit: 'mm', places: 2 }]) { const p = P.newPart(); p.sizeUnits = u; const j = P.toJSON(p), b = P.readPart(j); ok(b.sizeUnits?.places === u.places && b.sizeUnits.unit === u.unit, 'file round trip places ' + u.unit); ok(JSON.parse(j).version === JSON.parse(P.toJSON(P.newPart())).version, 'no version bump'); }
   const old = P.readPart(P.toJSON(P.newPart())); ok(old.sizeUnits === undefined, 'old file: no unit, as before');
@@ -119,6 +119,59 @@ const used = GR.draw(ctx, { cx: 0, cy: 0, s: 1 }, { w: 400, h: 200 }, cm); ok(us
   const ex = { type: 'extrude', depth: 25.4 };
   // no language file in node: the key comes back, so check which string the unit picks
   ok(TV.treeValue(ex, (v) => String(v), { show: (v) => PU.show(v, 'length', c1), mark: 'cm' }) === 'tree.val.len' && TV.treeValue(ex, (v) => String(v), { show: () => "1'-0\"", mark: '' }) === "1'-0\"" && TV.treeValue(ex, (v) => String(v)) === 'tree.val.mm', 'history value: unit string with a unit, bare with feet-inches, mm as before');
+}
+// decimal feet, a named unit, drawings in cm and m, a grid spacing of one's own (0.15 MW.620, batch 10)
+{
+  const ft = { unit: 'ft' }, hand = { unit: 'own', name: 'hand', mark: 'hand', mm: 101.6 };
+  ok(PU.show(304.8, 'length', ft) === '1' && PU.label(304.8, ft) === '1 ft' && PU.read('1', 'length', ft).value === 304.8, 'ft: 304.8 mm is 1 ft both ways');
+  ok(PU.show(100, 'length', ft) === '0.328084' && Math.abs(PU.read(PU.show(100, 'length', ft), 'length', ft).value - 100) < 1e-3, 'ft: decimal, within 0.001 mm');
+  ok(PU.show(203.2, 'length', hand) === '2' && PU.label(203.2, hand) === '2 hand' && PU.read('2', 'length', hand).value === 203.2, 'own unit: 203.2 mm is 2 hand');
+  ok(PU.read('2 hand', 'length', hand).value === 203.2 && PU.read('10mm', 'length', hand).value === 10, 'own unit: the mark may be typed; mm stays mm');
+  ok(ME.lengthWords(203.2, hand) === '2 hand' && ME.lengthWords(304.8, ft) === '1 ft' && ME.areaWords(304.8 * 304.8, ft) === '1 ft²', 'Measure words: ft and own');
+  for (const u of [ft, hand, { ...hand, places: 2 }]) { const p = P.newPart(); p.sizeUnits = u; const b = P.readPart(P.toJSON(p)); ok(JSON.stringify(b.sizeUnits) === JSON.stringify(u), 'file round trip ' + JSON.stringify(u)); }
+  ok(DU.readUnits({ unit: 'own', name: '', mark: 'x', mm: 1 }, true) === null && DU.readUnits({ unit: 'own', name: 'a', mark: 'a', mm: 0 }, true) === null && DU.readUnits(hand).unit === 'own' && DU.readUnits(ft).unit === 'ft', 'bad own units refused; a drawing takes ft and own (MW.745)');
+  ok(PU.unmark('2 hand', 'length', hand) === '2' && PU.unmark('wall * hand', 'length', hand) === 'wall * hand' && PU.unmark('2 hand', 'count', hand) === '2 hand', 'only a number with the mark is unmarked');
+  ok(PU.measureWords(8000, 3, String, null) === '8000 mm³' && PU.measureWords(8000, 3, String, cm) === '8 cm³' && PU.measureWords(8000, 3, String, m) === '0.000008 m³' && PU.measureWords([10, 20], 1, String, cm) === '1 × 2 cm' && PU.measureWords(645.16, 2, String, { unit: 'in' }) === '1 in²', 'facts panel words: ' + PU.measureWords(8000, 3, String, m));
+  // drawings
+  const dcm = { unit: 'cm' }, dm = { unit: 'm' };
+  ok(DU.readUnits(dcm)?.unit === 'cm' && DU.readUnits(dm)?.unit === 'm' && DU.CHOICES.includes('cm') && DU.CHOICES.includes('m'), 'a drawing takes cm and m');
+  ok(DU.figure(25.4, dcm) === '2.54' && DU.figure(25.4, dm) === '0.0254' && DU.figure(25.4, dcm, { dec: 1, sym: 'Ø' }) === 'Ø2.5', 'drawing figures in cm and m');
+  ok(DU.figure(25.4, dcm, { mark: true }) === '2.54 cm' && DU.figure(25.4, { unit: 'cm', dual: true }) === '2.54 [1.000]', 'mark and dual: ' + DU.figure(25.4, { unit: 'cm', dual: true }));
+  ok(DU.tolWords(0.1, dcm)[0] === '0.01' && DU.limitWords(25.5, 25.3, dcm)[0] === '2.55', 'tolerances and limits in cm');
+  ok(DU.unitsOfDim({ units: null }, { units: dcm }).mark === true && DU.unitsOfDim({ units: dcm }, {}).mark === false && DU.unitsOfDim({ units: dcm }, { units: dm }).mark === true, 'a dimension of another unit names it');
+  const VER = JSON.parse(P.toJSON(P.newPart())).version;
+  ok(P.fileVersion({ ...P.newPart(), drawing: { units: dcm, views: [], dims: [] } }) === 79 && P.VERSION >= 79 && VER < 79, 'a drawing in cm is written as the newer version');
+  // grid
+  const own = GR.readGrid({ step: 25.4 / 16, every: 16 });
+  ok(own.step === 1.5875 && GR.readGrid({ step: 0 }) === null && GR.readGrid({ step: 1, every: 0 }) === null && GR.readGrid({ step: 1 }).every === 5, 'own grid spacing checked');
+  ok(GR.snapTo(4.8, own.step) === 4.7625 && GR.drawStep(own, 10) === 1.5875 && GR.drawStep(own, 1) === 25.4, 'snap keeps the sixteenth; dense lines are grouped: ' + GR.drawStep(own, 1));
+  ok(GR.stepsFor(ft).includes(304.8) && GR.stepFor(ft, 0.05) === 304.8 && GR.stepWords(304.8, ft) === '1 ft' && GR.stepWords(203.2, hand) === '2 hand', 'grid in decimal feet and own unit');
+  const p = P.newPart(); p.sketchGrid = own; p.ownUnit = { name: 'hand', mark: 'hand', mm: 101.6 };
+  const b = P.readPart(P.toJSON(p)); ok(b.sketchGrid?.step === 1.5875 && b.sketchGrid.every === 16 && b.ownUnit?.mm === 101.6, 'the spacing and the named unit are kept');
+  ok(P.readPart(P.toJSON(P.newPart())).sketchGrid === undefined, 'old file: no spacing, as before');
+}
+// 0.15 MW.745: equations read mixed numbers, fractions and feet-inches; say/box words; drawings in decimal feet and a named unit
+{
+  const E = await import(path.join(DEV, 'expr.js'));
+  const val = (s) => { const r = E.compute(s, { w: 100, width: 100 }); return r.ok === false ? 'ERR' : r.value; };
+  const near = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b));
+  for (const [s, mm] of [['1 1/2in', 38.1], ['w + 1/2in', 112.7], ['1/2in', 12.7], ['3\' 6"', 1066.8], ['3ft 6in', 1066.8], ['3\'6"', 1066.8], ['3\' 6 1/2"', 1079.5], ['2 3/8"', 60.325], ['3 1/2mm', 3.5]]) ok(near(val(s), mm), `equation ${s} = ${val(s)}, want ${mm}`);
+  ok(val('1 1/2') === 'ERR' && val('1 3/2in') === 'ERR' && val('3 4') === 'ERR', 'still refused: a mixed number with no unit, an improper mixed number, two numbers');
+  // every form the earlier reader accepted (other than a fraction written before a length unit) gives the value it gave before
+  const before = [['1', 1], ['2.5', 2.5], ['.5', 0.5], ['1e3', 1000], ['2in', 50.8], ['1.5cm', 15], ['3ft', 914.4000000000001], ['2"', 50.8], ["3'", 914.4000000000001], ['3\' - 6"', 762.0000000000001], ['3\'-6"', 762.0000000000001],
+    ['6mm', 6], ['1m', 1000], ['45deg', 45], ['1rad', 57.29577951308232], ['30°', 30], ['w', 100], ['w + 2in', 150.8], ['(1/2)*1in', 12.7], ['width + (1/2)*1in', 112.7], ['1/2', 0.5], ['100/4', 25], ['100/4mm', 25],
+    ['w/1/2in', 1.968503937007874], ['2^1/2', 1], ['1/2^2', 0.25], ['1/2mm^2', 0.25], ['-3+4', 1], ['2*(3+4)', 14], ['pi*2', 6.283185307179586], ['sin(30)', 0.5], ['sqrt(16)', 4], ['min(1,2)', 1], ['max(w, 3in)', 100],
+    ['abs(-2)', 2], ['round(2.5)', 3], ['floor(1.9)', 1], ['ceil(1.1)', 2], ['2 "', 50.8], ['1 + 1/4', 1.25], ['w - 3/8', 99.625], ['3/4*w', 75], ['10mm/2', 5], ['1.5"+0.5"', 50.8], ['if(w>50, 1, 2)', 1], ['w % 7', 2], ['2^3', 8], ['1in*2', 50.8], ['atan(1)', 45]];
+  for (const [s, v] of before) ok(val(s) === v, `as before: ${s} = ${val(s)}, was ${v}`);
+  // words and boxes of the panels
+  const inch = { unit: 'in' }, t = (k, p) => ({ a: 'Depth {d} mm of {name}', b: 'Feed (mm/min)' })[k].replace(/\{(\w+)\}/g, (_, n) => p?.[n] ?? '');
+  ok(PU.words('Feed (mm/min)', inch) === 'Feed (in/min)' && PU.words('Feed (mm/min)', cm) === 'Feed (mm/min)' && PU.words('Depth (mm)', cm) === 'Depth (cm)' && PU.words('Depth (mm)', { unit: 'mm' }) === 'Depth (mm)', 'labels name the unit');
+  ok(PU.say(t, 'a', { d: 25.4, name: '6 mm end mill' }, { d: 'len' }, inch) === 'Depth 1 in of 6 mm end mill', 'a sentence converts its figures and leaves a name alone: ' + PU.say(t, 'a', { d: 25.4, name: '6 mm end mill' }, { d: 'len' }, inch));
+  ok(PU.boxText(25.4, 'len', inch) === '1' && PU.boxMm('1/4', 'len', inch) === 6.35 && PU.boxMm('6mm', 'len', inch) === 6 && PU.boxMm('1', 'len', cm) === 10 && PU.boxMm('12.5', 'len', { unit: 'mm' }) === 12.5, 'boxes show and take the unit');
+  const DOC = { unit: 'own' }, own = { name: 'hand', mark: 'hand', mm: 101.6 };
+  const du = DU.unitsFor('own', 16, false, own);
+  ok(DU.CHOICES.includes('ft') && DU.readUnits({ unit: 'ft' })?.unit === 'ft' && DU.figure(304.8, { unit: 'ft' }) === '1' && du?.unit === DOC.unit && DU.figure(101.6, du) === '1', 'drawings take decimal feet and a named unit');
+  for (const u of [{ unit: 'ft' }, du]) ok(P.fileVersion({ ...P.newPart(), drawing: { units: u, views: [], dims: [] } }) === 99 && P.VERSION >= 99, `a drawing in ${u?.unit} is written as version 99`);
 }
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

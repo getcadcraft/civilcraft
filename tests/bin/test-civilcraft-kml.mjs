@@ -121,7 +121,7 @@ section('KMZ and the import into a project');
   const back = CRS.transformer(tx, null)(mh[0], mh[1]);
   near(back[0], -97.7431, 1e-8, 'longitude back'); near(back[1], 30.2672, 1e-8, 'latitude back');
   near(mh[2], 151.25 * 3937 / 1200, 1e-6, 'height 151.25 m → US survey feet');
-  ok(imp.notes.join(' ').includes('elevations converted from metres to feet'), 'said: elevations converted from metres to feet');
+  ok(imp.notes.join(' ').includes('elevations converted from meters to feet'), 'said: elevations converted from meters to feet');
 }
 
 section('writing KML and KMZ');

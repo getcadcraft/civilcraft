@@ -10,6 +10,9 @@
 #              A test can name its own in a header line `// gpu-with: <path> <path>` (read here, so nobody has to remember them: 2026-12-10, ui-styles-test).
 #   --wsl      run with the workstation's Linux Node instead (CPU-heavy work: field grids, NURBS sweeps, benchmarks); no browser GPU there
 #   --timeout  seconds (default 1800)
+#   --no-detach  the old way: one ssh connection carries the whole run (a dropped link then loses the run). DEFAULT (owner 2026-12-15, after dropped connections
+#              cost the 0.15 pictures hours): the job is copied over and started DETACHED on the workstation (nohup, its own log and exit file), and this script
+#              polls it with short, retried ssh calls. A dropped link no longer kills a run: the job keeps going and the next poll picks it up.
 #
 # Browser tests run with the Windows Node + Windows Chrome (the real GPU); WSL has only SwiftShader. Use
 # tools/gpu-remote/browser.mjs for the launch so the same test still runs here.
@@ -23,13 +26,14 @@
 set -euo pipefail
 HOST=${CC_GPU_HOST:-ws11a}
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-SESSION='' LAB=0 WSL=0 TIMEOUT=1800 WITH=()
+SESSION='' LAB=0 WSL=0 TIMEOUT=1800 WITH=() DETACH=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --session) SESSION=$2; shift 2 ;;
     --lab) LAB=1; shift ;;
     --with) WITH+=("$2"); shift 2 ;;
     --wsl) WSL=1; shift ;;
+    --no-detach) DETACH=0; shift ;;
     --timeout) TIMEOUT=$2; shift 2 ;;
     --) shift; break ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
@@ -40,6 +44,10 @@ done
 TEST=$1; shift
 [ -f "$REPO/$TEST" ] || { echo "no such test: $TEST" >&2; exit 2; }
 
+# a command that may hit a dropped link is tried again (10 times, 15 s apart)
+retry() { local n=0; until "$@"; do n=$((n+1)); [ $n -ge 10 ] && return 255; echo "(link trouble, retry $n of 10)" >&2; sleep 15; done; }
+SSHO=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+
 T_QUEUED=$(date +%s)
 STAMP=$(date -u +%Y%m%d-%H%M%S)
 OUT="$REPO/tmp/gpu-runs/$SESSION/$STAMP"; mkdir -p "$OUT"
@@ -47,14 +55,15 @@ if [ $WSL = 1 ]; then RUNDIR="cc-runs/$SESSION"; RHOME='~'; else RUNDIR="cc-runs
 R="$RHOME/$RUNDIR"
 
 COOKIE=''
-if [ $LAB = 1 ]; then COOKIE=$(sudo -u www-data php "$REPO/tools/shell-test/admin.php" session | sed -E 's/.*"cookie": ?"([^"]+)".*/\1/'); fi
+if [ $LAB = 1 ] && [ -n "${CC_LAB_COOKIE_FIXED:-}" ]; then COOKIE=$CC_LAB_COOKIE_FIXED   # a session of its own account (churn lanes: minting the shell admin's one signs out every other run)
+elif [ $LAB = 1 ]; then COOKIE=$(sudo -u www-data php "$REPO/tools/shell-test/admin.php" session | sed -E 's/.*"cookie": ?"([^"]+)".*/\1/'); fi
 
 # the files: the test's folder (no node_modules, no outputs), this folder, and --with paths, at their repo-relative places
 while IFS= read -r w; do [ -n "$w" ] && WITH+=("$w"); done < <(sed -n 's#^// gpu-with: *##p' "$REPO/$TEST" | tr ' ' '\n')
 PATHS=("$(dirname "$TEST")" tools/gpu-remote "${WITH[@]+"${WITH[@]}"}")
-ssh -o BatchMode=yes "$HOST" "mkdir -p $R/repo && rm -rf $R/repo/tmp && mkdir -p $R/repo/tmp"
+retry ssh "${SSHO[@]}" "$HOST" "mkdir -p $R/repo && rm -rf $R/repo/tmp && mkdir -p $R/repo/tmp"
 T_COPY0=$(date +%s)
-(cd "$REPO" && rsync -rtRL --no-perms --exclude node_modules --exclude venv --exclude .venv --exclude __pycache__ --exclude 'tmp/' --exclude '*.log' "${PATHS[@]}" "$HOST:$R/repo/")
+(cd "$REPO" && retry rsync -rtRL --no-perms --exclude node_modules --exclude venv --exclude .venv --exclude __pycache__ --exclude 'tmp/' --exclude '*.log' "${PATHS[@]}" "$HOST:$R/repo/")
 T_COPY1=$(date +%s)
 
 REMOTE=$(cat <<EOF
@@ -86,9 +95,33 @@ else
 fi
 EOF
 )
+FILTER='UNC paths are not supported|CMD.EXE was started'
 set +e
-ssh -o BatchMode=yes "$HOST" "bash -s" <<<"$REMOTE" 2>&1 | grep -v -E 'UNC paths are not supported|CMD.EXE was started' | tee "$OUT/run.log"
-RC=${PIPESTATUS[0]}
+if [ $DETACH = 1 ]; then
+  # copy the job over, start it detached, then poll with short calls: a dropped link costs one poll, not the run
+  printf '%s\n' "$REMOTE" > "$OUT/job.sh"
+  retry ssh "${SSHO[@]}" "$HOST" "mkdir -p $R && rm -f $R/rc $R/rc.tmp $R/run.log"
+  retry rsync -t --no-perms "$OUT/job.sh" "$HOST:$R/job.sh"
+  retry ssh "${SSHO[@]}" "$HOST" "cd $R && (nohup setsid bash -c 'bash job.sh > run.log 2>&1; echo \$? > rc.tmp; mv rc.tmp rc' > /dev/null 2>&1 < /dev/null &) ; echo started detached in $R"
+  fails=0 polls=0; RC=255
+  while true; do
+    out=$(ssh "${SSHO[@]}" "$HOST" "if [ -f $R/rc ]; then echo DONE \$(cat $R/rc); else echo RUNNING; fi" 2>/dev/null)
+    if [ $? = 0 ]; then
+      fails=0
+      case "$out" in DONE*) RC=${out#DONE }; break ;; esac
+    else
+      fails=$((fails+1))
+      if [ $fails -ge 120 ]; then echo "the workstation has not answered for 30 minutes; the job keeps running there ($R), results are NOT fetched" >&2; RC=255; break; fi
+    fi
+    polls=$((polls+1)); [ $((polls % 20)) = 0 ] && echo "(still running on the workstation, $((polls * 15 / 60)) min)"
+    sleep 15
+  done
+  retry rsync -t --no-perms "$HOST:$R/run.log" "$OUT/run.raw" 2>/dev/null
+  grep -v -E "$FILTER" "$OUT/run.raw" 2>/dev/null | tee "$OUT/run.log"; rm -f "$OUT/run.raw"
+else
+  ssh -o BatchMode=yes "$HOST" "bash -s" <<<"$REMOTE" 2>&1 | grep -v -E "$FILTER" | tee "$OUT/run.log"
+  RC=${PIPESTATUS[0]}
+fi
 T_END=$(date +%s)
 set -e
 # timings: the remote clock gives lock + start (both machines keep NTP time); a run that never got the lock has no lock/start
@@ -104,7 +137,7 @@ row = {"session": sess, "stamp": stamp, "test": test, "args": args, "exit": int(
 open(f, "a").write(json.dumps(row) + "\n")
 print(f"== timing: lock wait {row['lock_wait_s']} s, display-GPU wait {row['gpu_wait_s']} s, run {row['run_s']} s, total {row['total_s']} s" + (" (hit --timeout)" if row["timed_out"] else ""))
 PYEOF
-rsync -rt --no-perms "$HOST:$R/repo/tmp/" "$OUT/" 2>/dev/null || true
-ssh -o BatchMode=yes "$HOST" "rm -rf $R/repo/tmp" || true
+retry rsync -rt --no-perms "$HOST:$R/repo/tmp/" "$OUT/" 2>/dev/null || true
+ssh "${SSHO[@]}" "$HOST" "rm -rf $R/repo/tmp $R/rc $R/job.sh" || true
 echo "== exit $RC; results in ${OUT#$REPO/}"
 exit $RC

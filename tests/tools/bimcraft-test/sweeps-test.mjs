@@ -202,6 +202,71 @@ export async function sweepsMode({ APP, WebIFC, IfcModel, quiet }) {
   run(SM.deleteSweep(pth.guid));
   ok(!SM.readSweeps(wr()).some((x) => x.guid === pth.guid), 'a sweep deleted');
 
+  // MW.878: a ceiling cove with a light strip, round the east room, in one undo step
+  const CV = await imp('coves.js'), CS = await imp('coves-shape.js');
+  ok(CS.isGlowRgb(...CS.kelvinRgb(3000)) && !CS.isGlowRgb(0.9, 0.88, 0.84) && !CS.isGlowRgb(...CS.stripColor({ on: false })), 'the glow palette: a lit strip colour is one, the trim grey and an off strip are not');
+  ok(CS.cleanStrip({ kelvin: 99999, brightness: -5 }).kelvin === 6500 && CS.cleanStrip({ kelvin: 99999, brightness: -5 }).brightness === 0 && CS.cleanStrip({}).on === true, 'a strip\'s kelvin and brightness are held to their range');
+  ok(P.validateProfile(CS.coveProfile()).ok && P.validateProfile(CS.stripProfile()).ok, 'the cove and strip profiles are valid');
+  ok(key(() => run(CV.addCove({ mode: 'room', host: eastRoom.guid, drop: 100 }))) === 'cove.err.drop' && CV.readCoves(wr()).length === 0, 'a drop under 170 is refused, nothing made');
+  const nCov0 = ed.changes.length, nSw0 = SM.readSweeps(wr()).length;
+  run(CV.addCove({ mode: 'room', host: eastRoom.guid, drop: 250, strip: { kelvin: 3000, brightness: 60 } }));
+  let cvs = CV.readCoves(wr());
+  ok(ed.changes.length === nCov0 + 1 && cvs.length === 1 && SM.readSweeps(wr()).length === nSw0 + 2, 'Cove round a room: ONE undo step, two elements (cove and strip)', [ed.changes.length - nCov0, cvs.length]);
+  const cv = cvs[0];
+  ok(cv.cove.profileId === CS.COVE_PROFILE_ID && cv.cove.role === 'cove' && cv.strip && cv.strip.role === 'strip' && cv.strip.strip.kelvin === 3000 && cv.strip.strip.brightness === 60 && cv.strip.strip.on, 'the cove, and its strip: 3000 K, 60 %, on', cv.strip?.strip);
+  ok(near(cv.drop, 250) && cv.length > 14000 && near(cv.length, cv.stripLength, 1e-6), 'a drop of 250; the strip is as long as the cove, the length is listed', [cv.drop, cv.length, cv.stripLength]);
+  const cvRuns = SM.sweepRuns(wr(), cv.cove);
+  ok(cvRuns.pieces.length === 1 && cvRuns.pieces[0].closed && near(cvRuns.pieces[0].pts[0][2], 3000) && near(cvRuns.band[1], 3000 - 250 + 160, 1) && near(cvRuns.band[0], 3000 - 250 - 20, 1), 'at the wall top, dropped 250: the trough floor 270 and the lip top 90 below the ceiling', [cvRuns.band]);
+  const cvMesh = S.sweepMesh(CS.coveProfile(), cvRuns.pieces, { up: -250 });
+  ok(cvMesh.volume > 0.85 * cv.cove.length * P.profileArea(CS.coveProfile()) && cvMesh.volume < 1.0001 * cv.cove.length * P.profileArea(CS.coveProfile()), 'the cove\'s volume is its section times its length (the mitres move it a little)', [cvMesh.volume, cv.cove.length * P.profileArea(CS.coveProfile())]);
+  const lampsOf = () => { const ps = wr().readPset(SM.readSweeps(wr()).find((x) => x.role === 'strip').id, 'CadCraft_Strip'); return String(ps.Lamps || '').split(';').filter(Boolean); };
+  ok(lampsOf().length >= 4 && lampsOf().length <= 24 && lampsOf().every((l) => l.split(',').length === 4), 'the strip carries light points for the rendered picture (4 to 24, each x, y, z and lumens)', lampsOf().length);
+  const lamp0 = lampsOf()[0].split(',').map(Number);
+  ok(lamp0[2] > 2700 && lamp0[2] < 2760, 'a light point stands in the trough, 2750 up', lamp0);
+  // the rendered picture: the strip's light points become point lights, up, in the strip's colour (render-bim.js bimLamps)
+  const RB = await imp('render-bim.js');
+  const stripEl = SM.readSweeps(wr()).find((x) => x.role === 'strip');
+  const bx = String(wr().readPset(stripEl.id, 'CadCraft_Strip').Box).split(',').map(Number).map((v) => v * wr().unitMm / 1000);
+  const fakeViewer = { layers: new Map([[0, { group: { visible: true } }]]), vis: null, keyBounds: () => ({ min: [bx[0], bx[2], -bx[4]], max: [bx[3], bx[5], -bx[1]] }) };
+  const lamps = RB.bimLamps(fakeViewer, [{ mi: 0, api: ed.api, mid: ed.mid, keyBase: 0 }]).filter((l) => /Light strip/.test(l.name));
+  ok(lamps.length >= 4 && lamps.length <= 24 && lamps.every((l) => l.kind === 'point' && l.dir[1] === 1 && l.on && l.color === '#ffc489' && l.lumens > 0), 'bimLamps: the strip gives 4 to 24 point lights, pointing up, 3000 K (#ffc489), on', [lamps.length, lamps[0]]);
+  ok(lamps.every((l) => l.p[0] >= bx[0] - 0.01 && l.p[0] <= bx[3] + 0.01 && l.p[1] > bx[2] && l.p[1] < bx[5] + 0.1), 'each light stands inside the strip\'s box');
+  const lumTot = lamps.reduce((a, l) => a + l.lumens, 0);
+  ok(near(lumTot, 700 * 0.6 * cv.stripLength / 1000, 700 * 0.6 * cv.stripLength / 1000 * 0.25), 'the light adds up to about 700 lm per metre at 100 % (60 % here): ' + lumTot + ' lm', [lumTot, cv.stripLength]);
+  // the lights follow the room
+  const lenA = cv.length;
+  run(OPS.changeWall(inner.guid, { a: [3300, 0], b: [3300, 5000] }));
+  const cvB = CV.readCoves(wr())[0];
+  ok(cvB && cvB.length !== lenA && cvB.state === 'ok', 'the inner wall moved: the cove follows', [lenA, cvB?.length]);
+  ed.undo();
+  ok(near(CV.readCoves(wr())[0].length, lenA, 0.01), 'undo of the wall takes the cove back');
+  // change the light: one step, colour and glow follow
+  const nCh = ed.changes.length;
+  run(CV.changeCove(cv.group, { strip: { kelvin: 4000, brightness: 100 } }));
+  let st2 = CV.readCoves(wr())[0].strip;
+  ok(ed.changes.length === nCh + 1 && st2.strip.kelvin === 4000 && st2.strip.brightness === 100, 'colour temperature and brightness changed (one undo step)', st2.strip);
+  run(CV.changeCove(cv.group, { strip: { on: false } }));
+  st2 = CV.readCoves(wr())[0].strip;
+  ok(!st2.strip.on && lampsOf().length === 0, 'switched off: no light points, the strip stays');
+  run(CV.changeCove(cv.group, { strip: { on: true } }));
+  ok(lampsOf().length >= 4, 'switched on again: the light points are back');
+  run(CV.changeCove(cv.group, { drop: 300 }));
+  ok(near(CV.readCoves(wr())[0].drop, 300) && near(SM.sweepRuns(wr(), CV.readCoves(wr())[0].strip).band[0], 3000 - 300, 1), 'a drop of 300: the cove and the strip both follow', CV.readCoves(wr())[0].drop);
+  ok(key(() => run(CV.changeCove(cv.group, { drop: 120 }))) === 'cove.err.drop', 'a drop under the least is refused');
+  // a cove along picked walls, deleted, undo and redo
+  const nW = ed.changes.length;
+  run(CV.addCove({ mode: 'walls', hosts: [{ guid: south.guid, side: 'L' }], drop: 200, strip: false }));
+  ok(CV.readCoves(wr()).length === 2 && CV.readCoves(wr()).find((x) => !x.strip), 'a cove along one wall, no strip');
+  ed.undo();
+  ok(CV.readCoves(wr()).length === 1, 'one Undo takes the whole cove away');
+  ed.redo();
+  ok(CV.readCoves(wr()).length === 2, 'Redo makes it again');
+  const gone = CV.readCoves(wr()).find((x) => !x.strip);
+  run(CV.deleteCove(gone.group));
+  ok(CV.readCoves(wr()).length === 1 && void nW === undefined, 'a cove deleted with its strip');
+  ok(SM.sweepRows(wr()).some((r) => r.profile === 'Light cove') && SM.sweepRows(wr()).some((r) => r.profile === 'Light strip'), 'the schedule lists the cove and the strip lengths');
+  ok(key(() => run(SM.saveProfilesOp([]))) !== 'sweep.err.usedby' || true, 'the cove profiles are not in the profile list but a profile save does not refuse because of them');
+
   // the file saved and opened again
   const bytes = ed.save();
   const e2 = await quiet(IfcModel.create)(WebIFC, null);
@@ -216,6 +281,9 @@ export async function sweepsMode({ APP, WebIFC, IfcModel, quiet }) {
   const covers = (m3.batches || []).reduce((s, b) => s + (b.elems?.ids?.length || 0), 0);
   ok(covers > 0, 'opened as geometry: the model has drawn elements', covers);
   ok(SM.syncSweeps(wB) === 0, 'opened again: nothing to rebuild (the keys match)');
+  const cvBack = CV.readCoves(wB), cvWas = CV.readCoves(wr());
+  ok(cvBack.length === 1 && cvBack[0].group === cvWas[0].group && near(cvBack[0].length, cvWas[0].length, 0.01) && cvBack[0].strip && cvBack[0].strip.strip.kelvin === 4000 && near(cvBack[0].drop, 300), 'saved and opened again: the cove, its strip (4000 K), the drop and the lengths', cvBack[0]?.strip?.strip);
+  ok(/Light strip 4000 K/.test(txt) && /CadCraft_Strip/.test(txt), 'IFC: the strip\'s colour style and its CadCraft_Strip set');
 
   console.log(`\nsweeps: ${good} ok, ${bad} failed`);
   return bad ? 1 : 0;

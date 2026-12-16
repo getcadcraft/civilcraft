@@ -54,7 +54,7 @@ export async function runHoleFollowTests({ ok, section, M = null }) {
   try { const j = JSON.parse(text); j.features.find((f) => f.id === a.h.id).holeGap = 'wide'; P.readPart(JSON.stringify(j)); } catch { threw = true; }
   ok(threw, 'a bad holeGap in a file is refused');
   let newer = false;
-  try { const j = JSON.parse(text); j.version = 51; P.readPart(JSON.stringify(j)); } catch { newer = true; }
+  try { const j = JSON.parse(text); j.version = P.VERSION + 1; P.readPart(JSON.stringify(j)); } catch { newer = true; }
   ok(newer, 'a file newer than this PartCraft is refused with words');
   // an equation on the diameter keeps its equation: the clearance is added after
   const e = block(0.2, { d: 6 });

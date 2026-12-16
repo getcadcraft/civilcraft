@@ -7,6 +7,7 @@
  *                           device: { kind: 'mcb' | 'relay' | 'table', ratingA, curve, tms, pickupX, instX, instS, points, i2x, icuKA, i2t (the maker's let-through energy, A²s) },
  *                           cable:  { material, insulation, sizeMm2 (null = pick one), peMm2 (null = as the phase conductor), lengthM, table (a table id | ''), ambientC, kGroup, kOther, parallel, xMohmPerM },
  *                           loads:  [{ id, name, kind: 'general' | 'lighting' | 'socket' | 'motor' | 'ev', watts (each), pf, qty, factor, managedW }] }] }
+ *   project also: systems, wireTypes (systems.js), demand (demand.js); source.system and each board's system name one of the systems; cable.wireType one of the wire types or ''
  *   source   { id, name, kind: 'transformer' | 'grid', volts (line to line; line to neutral for a single-phase supply), phases (3 | 1), hz, earthing: 'TN' | 'TT',
  *              kva, ukPct, pkW, upstreamMVA (the fault level in front of the transformer; null = stiff), ikMaxA, ikMinA, ik1A (earth-fault current at the origin), xr, ra, rb, device }
  *
@@ -15,6 +16,8 @@
 import { newId } from '../elecx/exchange.js';
 import { cleanRoutes } from './trayfill.js';
 import { msg } from './words.js';
+import { cleanSystem, cleanWireType, supplyVolts, systemFits } from './systems.js';
+import { cleanDemand } from './demand.js';
 
 export const REQUIREMENTS = {
   // i18n-ignore: citation, as written
@@ -41,7 +44,7 @@ export const REQUIREMENTS = {
 };
 export const DEFAULT_SETTINGS = { cMax: 1.05, cMin: 0.95, maxDropPct: 5, tableRefC: 30, ambientC: 30, tFinalS: 0.4, tDistS: 5, finalMaxA: 32, marginS: 0, rcdS: 0.3, ttFinalS: 0.2, ttDistS: 1,
   arcEquipment: 'panel', arcDistanceMm: 455, arcMaxS: 2, arcGrounded: true, loadFactor: 1, thdVLimitPct: 8 };
-export const LOAD_KINDS = ['general', 'lighting', 'socket', 'motor', 'ev'];
+export const LOAD_KINDS = ['general', 'lighting', 'socket', 'motor', 'ev', 'heating', 'cooling', 'kitchen', 'appliance'];
 export const DEVICE_KINDS = ['mcb', 'relay', 'table'];
 
 const num = (v, d) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? d : Number(v));
@@ -58,11 +61,34 @@ export function cleanCable(k0) {
   const k = k0 && typeof k0 === 'object' ? k0 : {};
   return { id: str(k.id) || null, material: k.material === 'al' ? 'al' : 'cu', insulation: k.insulation === 'xlpe' ? 'xlpe' : 'pvc', sizeMm2: pos(k.sizeMm2, null), peMm2: pos(k.peMm2, null), lengthM: Math.max(0, num(k.lengthM, 0)), table: str(k.table, 60),
     ambientC: num(k.ambientC, null), kGroup: pos(k.kGroup, 1), kOther: pos(k.kOther, 1), parallel: Math.max(1, Math.round(pos(k.parallel, 1))), xMohmPerM: num(k.xMohmPerM, null), method: str(k.method, 20),
-    route: (Array.isArray(k.route) ? k.route : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 60), odMm: pos(k.odMm, null), cores: pos(k.cores, null) ? Math.round(pos(k.cores, null)) : null, extraM: Math.max(0, num(k.extraM, 0)), kFromRoute: k.kFromRoute === true };
+    route: (Array.isArray(k.route) ? k.route : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 60), odMm: pos(k.odMm, null), cores: pos(k.cores, null) ? Math.round(pos(k.cores, null)) : null, extraM: Math.max(0, num(k.extraM, 0)), kFromRoute: k.kFromRoute === true, wireType: str(k.wireType, 60) };
 }
 export function cleanLoad(l0) {
   const l = l0 && typeof l0 === 'object' ? l0 : {};
   return { id: str(l.id) || newId('lv'), name: str(l.name), kind: LOAD_KINDS.includes(l.kind) ? l.kind : 'general', watts: Math.max(0, num(l.watts, 0)), pf: Math.min(1, pos(l.pf, 1)), qty: Math.max(0, num(l.qty, 1)), factor: Math.min(1, pos(l.factor, 1)), managedW: pos(l.managedW, null), tag: str(l.tag, 60), harm: str(l.harm, 800) };
+}
+const unique = (list) => list.filter((x, i) => list.findIndex((y) => y.id === x.id) === i);
+/**
+ * The supply's voltage, phases and earthing are those of one system of the list. When they were typed or read from a file and no longer match
+ * the system the supply names, a matching system is taken (or made), and the boards that were on the old one go with the supply.
+ */
+function placeSystems(systems, source, boards) {
+  const old = systems.find((x) => x.id === source.system);
+  if (!systemFits(old, source)) {
+    let next = systems.find((x) => systemFits(x, source));
+    if (!next) {
+      let n = 1; while (systems.some((x) => x.id === 'sys-' + n)) n++;
+      next = cleanSystem({ id: 'sys-' + n, phases: source.phases, earthing: source.earthing, [source.phases === 3 ? 'voltsLL' : 'voltsLN']: source.volts, from: 'supply' });
+      systems.push(next);
+    }
+    if (old) {
+      for (const b of boards) if (b.system === old.id) b.system = next.id;
+      if (old.from === 'supply' && !boards.some((b) => b.system === old.id)) systems.splice(systems.indexOf(old), 1);
+    }
+    source.system = next.id;
+  }
+  source.volts = supplyVolts(systems.find((x) => x.id === source.system));
+  for (const b of boards) if (!systems.some((x) => x.id === b.system)) b.system = source.system;
 }
 export function cleanProject(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -74,11 +100,20 @@ export function cleanProject(raw) {
     device: s.device ? cleanDevice(s.device) : null };
   if (source.phases === 1) source.kind = 'grid';
   const tables = (Array.isArray(r.tables) ? r.tables : []).map((t) => ({ id: str(t.id) || newId('lv'), name: str(t.name) || 'Table', cite: str(t.cite, 300), refC: num(t.refC, settings.tableRefC), text: str(t.text, 8000) }));
-  const boards = (Array.isArray(r.boards) ? r.boards : []).map((b) => ({ id: str(b.id) || newId('lv'), name: str(b.name) || 'Board', tag: str(b.tag, 60), fedFrom: b.fedFrom ? String(b.fedFrom) : source.id, diversity: Math.min(1, pos(b.diversity, 1)), equipment: str(b.equipment, 20) }));
+  const boards = (Array.isArray(r.boards) ? r.boards : []).map((b) => ({ id: str(b.id) || newId('lv'), name: str(b.name) || 'Board', tag: str(b.tag, 60), fedFrom: b.fedFrom ? String(b.fedFrom) : source.id, diversity: Math.min(1, pos(b.diversity, 1)), equipment: str(b.equipment, 20), system: str(b.system, 60) }));
   const circuits = (Array.isArray(r.circuits) ? r.circuits : []).map((c) => ({ id: str(c.id) || newId('lv'), board: str(c.board), number: str(c.number, 20), name: str(c.name), poles: [1, 2, 3].includes(Number(c.poles)) ? Number(c.poles) : 1, phase: str(c.phase, 3).toUpperCase(),
     feeds: c.feeds ? String(c.feeds) : null, final: c.final === true || c.final === false ? c.final : null, maxDropPct: pos(c.maxDropPct, null), rcdMa: pos(c.rcdMa, null), device: cleanDevice(c.device), cable: cleanCable(c.cable), loads: (Array.isArray(c.loads) ? c.loads : []).map(cleanLoad) }));
   for (const c of circuits) if (!c.cable.id) c.cable.id = c.id + ':cable';
-  return { name: str(r.name) || msg('lowvolt.lib.project'), settings, source, tables, boards, circuits, routes: cleanRoutes(r.routes) };
+  // every board takes its system from the list; an older project's one voltage is read as the first system
+  const systems = unique((Array.isArray(r.systems) ? r.systems : []).slice(0, 40).map(cleanSystem));
+  source.system = str(s.system, 60);
+  placeSystems(systems, source, boards);
+  const wireTypes = unique((Array.isArray(r.wireTypes) ? r.wireTypes : []).slice(0, 40).map(cleanWireType));
+  for (const c of circuits) {
+    const w = wireTypes.find((x) => x.id === c.cable.wireType);
+    if (w) { c.cable.material = w.material; c.cable.insulation = w.insulation; } else c.cable.wireType = '';
+  }
+  return { name: str(r.name) || msg('lowvolt.lib.project'), settings, source, tables, boards, circuits, routes: cleanRoutes(r.routes), systems, wireTypes, demand: cleanDemand(r.demand) };
 }
 
 /** A small plant to start from: a transformer, a main board, a sub-board, a motor, sockets, lighting and four vehicle charging points. Sizes are typed; no capacity table is included. */

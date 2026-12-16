@@ -15,7 +15,8 @@
  */
 
 import { t } from './i18n.js';
-import { PadDetector } from './wheel-pad.js';   // D7.56: a trackpad's two-finger swipe pans
+import { PadDetector } from './wheel-pad.js';
+import { wheelAlwaysZoom } from './input-mouse.js';   // 0.15 FX.1298   // D7.56: a trackpad's two-finger swipe pans
 import { SectionView } from './section-view.js';
 import { snapSection } from './section-measure.js';   // CV.3 (#1534)
 import { SAMPLE_DEFAULTS, cleanSampling, sectionsCsv } from './sections.js';
@@ -104,7 +105,7 @@ export function createSections(ctx) {
   ui.cv.addEventListener('wheel', (e) => {
     if (!sv.data?.section) return;
     e.preventDefault();
-    if (!e.shiftKey && !e.altKey && pad.isSwipe(e)) { sv.panBy(-e.deltaX, -e.deltaY); redraw(); return; }   // D7.56: two fingers pan; a pinch and a mouse wheel zoom (Shift / Alt keep their one-axis zoom)
+    if (!e.shiftKey && !e.altKey && !wheelAlwaysZoom() && pad.isSwipe(e)) { sv.panBy(-e.deltaX, -e.deltaY); redraw(); return; }   // D7.56: two fingers pan; a pinch and a mouse wheel zoom (Shift / Alt keep their one-axis zoom)
     const p = cvPos(e);
     sv.zoomAt(p.x, p.y, Math.pow(1.0015, -e.deltaY * (e.deltaMode === 1 ? 16 : 1)), e.shiftKey ? 'x' : e.altKey ? 'y' : 'xy'); redraw();
   }, { passive: false });

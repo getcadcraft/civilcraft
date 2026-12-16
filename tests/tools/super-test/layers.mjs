@@ -46,6 +46,17 @@ try {
   await page.click(row('building') + ' [data-sclayer-eye]'); await settle();
   ok(await page.evaluate(() => window.bimcraftLayerSets.offKeys().length) === 0, 'Building on again: nothing hidden');
 
+  /* ---- BK.128 (0.15): BimCraft's 2D plan follows the layer too ---- */
+  const planWallsNow = () => page.evaluate(() => (window.bimcraftPlan?.view?.scene?.walls || []).length);
+  await page.evaluate(() => { if (!(window.bimcraftPlan?.view && window.bimcraftPlan.state.on)) document.querySelector('[data-model-draw], [data-model-toggle]')?.click(); });
+  await page.waitForFunction(() => window.bimcraftPlan?.state?.data && window.bimcraftPlan.view, null, { timeout: 60000 }).catch(() => {}); await settle(1500);
+  const planOn = await planWallsNow();
+  ok(planOn > 0, `the 2D plan shows the house's walls (${planOn})`);
+  await page.click(row('building') + ' [data-sclayer-eye]'); await settle(1200);
+  ok(await planWallsNow() === 0, `Building off: the 2D plan has no walls (${await planWallsNow()})`);
+  await page.click(row('building') + ' [data-sclayer-eye]'); await settle(1200);
+  ok(await planWallsNow() === planOn, `Building on again: the 2D plan has its ${planOn} walls back (${await planWallsNow()})`);
+
   /* ---- BK.128: locked = a change is refused, with a plain message ---- */
   const phaseSum = () => page.evaluate(() => document.querySelector('[data-eg59-sum]')?.textContent || '');
   await page.evaluate(() => { const d = document.querySelector('[data-eg59-details]'); if (d) d.open = true; window.bimcraftPhases.render(); });

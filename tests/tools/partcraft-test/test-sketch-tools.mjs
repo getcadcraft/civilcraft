@@ -521,6 +521,134 @@ export async function runSketchToolTests({ ok, section, near, oc, skip = (m) => 
     ok(throws(() => T.projectEdge(S.newSketch(), front, { type: 'curve', a: [0, 0, 0], b: [1, 1, 0] }), /free-form/), 'a free-form edge is refused');
   }
   await runCurveFilletTests({ ok, section, near });
+  await runGuideFillTests({ ok, section, near });
+}
+
+// ---------------------------------------------------------------- 0.15 MW.738: guides from rested points, fill a length (no kernel needed)
+export async function runGuideFillTests({ ok, section, near }) {
+  const S = await import(DEV + 'sketch.js');
+  const G = await import(DEV + 'sketch-guides.js');
+  const LK = await import(DEV + 'sketch-link.js');
+  const { solveSketch, analyze } = await import(DEV + 'solver.js');
+
+  section('sketch guides: hit, relation, never over-defining');
+  {
+    let list = [];
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'b']) list = G.remember(list, id);
+    ok(list.join('') === 'cdeb' && list.length === G.MAX_GUIDES, 'the last four rested points are kept, the newest last');
+    const refs = [{ id: 'p1', xy: [10, 20], at: [100, 200] }, { id: 'p2', xy: [50, 60], at: [500, 90] }];
+    const h = G.hit(refs, [300, 204], 7, [30, 19.6]);
+    ok(h && h.guide.length === 1 && h.guide[0].type === 'horizontal' && h.guide[0].ref === 'p1' && h.xy[0] === 30 && h.xy[1] === 20, 'level with a point: the pointer takes its height exactly, its side position stays');
+    const both = G.hit(refs, [497, 203], 7, [49.7, 19.7]);
+    ok(both && both.guide.length === 2 && both.xy[0] === 50 && both.xy[1] === 20, 'level with one and plumb with another: the corner of the two');
+    ok(G.hit(refs, [300, 150], 7, [30, 30]) === null, 'away from both: no guide');
+    const on = G.hit([refs[0]], [101, 201], 7, [10.1, 19.9]);
+    ok(on && on.guide.length === 1, 'on the point itself only one of the two is taken');
+
+    const sk = S.newSketch(), circle = S.addCircle(sk, [10, 20], 4);
+    const before = new Set(sk.entities.map((e) => e.id));
+    const pt = S.addPoint(sk, 40, 20);
+    const made = G.relateNew(sk, before, [{ xy: [40, 20], links: [{ ref: circle.c, type: 'horizontal' }] }]);
+    ok(made.length === 1 && made[0].type === 'horizontal' && made[0].refs.includes(pt) && made[0].refs.includes(circle.c), 'the point placed on a guide gets the Horizontal relation');
+    ok(G.relate(sk, pt, [{ ref: circle.c, type: 'horizontal' }]).length === 0 && sk.constraints.length === 1 && !analyze(sk).redundant.length, 'saying it again would over-define: not added');
+    // drag the circle: the point stays level with its centre
+    const c = S.byId(sk, circle.c); c.x = 3; c.y = 35;
+    solveSketch(sk, { pin: { [circle.c]: [3, 35] } });
+    ok(near(S.pointXY(sk, pt)[1], S.pointXY(sk, circle.c)[1], 1e-9), 'after the circle moves the point is still level with its centre');
+    const fixed = S.newSketch(), a = S.addPoint(fixed, 0, 5), b = S.addPoint(fixed, 9, 5);
+    S.addConstraint(fixed, 'fix', [a]); S.addConstraint(fixed, 'fix', [b]);
+    ok(G.relate(fixed, b, [{ ref: a, type: 'horizontal' }]).length === 0 && fixed.constraints.length === 2, 'between two fixed points nothing is added');
+  }
+
+  section('fill a length: the count and step, the size of a selection');
+  {
+    const r = LK.fillLength(100, 10, 8);
+    ok(r.count === 6 && near(r.step, 18.4, 1e-12) && near((r.count - 1) * r.step + 8, 100, 1e-12) && r.gap >= 10, '8 mm in 100 mm, gap at least 10: floor(110/18) = 6 copies, step 18.4, ends at 100');
+    ok(LK.fillLength(44, 10, 8).count === 3 && near(LK.fillLength(44, 10, 8).step, 18, 1e-12), 'a length that fits exactly counts: 3 × 8 + 2 × 10 = 44');
+    ok(LK.fillLength(25.999, 10, 8).bad === 'short' && LK.fillLength(25.999, 10, 8).need === 26 && LK.fillLength(26, 10, 8).count === 2, 'too short for two is refused and says the least length');
+    ok(LK.fillLength(0, 1, 1).bad === 'length' && LK.fillLength(10, -1, 1).bad === 'gap' && LK.fillLength(10, 0, 0).bad === 'gap' && LK.fillLength(1e9, 0, 1).bad === 'many', 'bad numbers and too many copies are refused');
+    ok(LK.unitAt(90)[0] === 0 && LK.unitAt(-90)[1] === -1 && LK.unitAt(180)[0] === -1, 'square directions are exact');
+    const sk = S.newSketch();
+    const cs = [0, 12, 24].map((x) => S.addCircle(sk, [x, 0], 4));
+    ok(near(LK.extentAlong(sk, [cs[0].id, cs[0].c], [1, 0]), 8, 1e-12), 'one 8 mm circle is 8 long');
+    ok(near(LK.extentAlong(sk, cs.flatMap((c) => [c.id, c.c]), [1, 0]), 32, 1e-12) && near(LK.extentAlong(sk, cs.map((c) => c.id), [0, 1]), 8, 1e-12), 'three circles 12 apart: 32 along, 8 across');
+    const arc = S.addArc(sk, [100, 0], [105, 0], [100, 5]);
+    ok(near(LK.extentAlong(sk, [arc.id], [1, 0]), 5, 1e-9), 'a quarter arc is its radius long, not its diameter');
+    const el = S.newSketch(), e = S.addEllipse(el, [0, 0], [6, 0], 2);
+    ok(near(LK.extentAlong(el, [e.id], [1, 0]), 12, 1e-9) && near(LK.extentAlong(el, [e.id], [0, 1]), 4, 1e-9), 'an ellipse measures its own axes (spline form)');
+    const fill = LK.fillLength(100, 10, LK.extentAlong(sk, [cs[0].id], [1, 0]));
+    const made = LK.addPattern(sk, [cs[0].id], { kind: 'linear', count: fill.count, step: [fill.step, 0] });
+    const last = sk.patterns[0].rows.at(-1).map((id) => S.byId(sk, id)).find((q) => q.type === 'circle');
+    ok(made.made.length && sk.patterns[0].kind === 'linear' && sk.patterns[0].count === 6 && near(S.pointXY(sk, last.c)[0] + 4, -4 + 100, 1e-9), 'the result is an ordinary linked linear pattern whose last copy ends 100 from the first one\'s start');
+  }
+
+  section('fill a rectangle: a second direction in one linked pattern');
+  {
+    const P = await import(DEV + 'part.js'), I18N = await import(DEV + 'i18n.js');
+    I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8')) });
+    const sk = S.newSketch(), c = S.addCircle(sk, [0, 0], 5);
+    const w = LK.extentAlong(sk, [c.id], [1, 0]), a = LK.fillLength(100, 5, w), b = LK.fillLength(60, 5, LK.extentAlong(sk, [c.id], [0, 1]));
+    ok(a.count === 7 && near(a.step, 15, 1e-12) && b.count === 4 && near(b.step, 50 / 3, 1e-12), '10 mm circle: 7 along 100 (step 15), 4 along 60 (step 16.667)');
+    const made = LK.addPattern(sk, [c.id], { kind: 'linear', count: a.count, step: [a.step, 0], count2: b.count, step2: [0, b.step] });
+    const pat = sk.patterns[0];
+    const centres = () => [S.pointXY(sk, c.c), ...pat.rows.map((row) => S.pointXY(sk, S.byId(sk, row.find((id) => S.byId(sk, id).type === 'circle')).c))];
+    const span = () => { const p = centres(); return [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))]; };
+    ok(sk.patterns.length === 1 && pat.rows.length === 27 && made.made.length && new Set(centres().map((q) => q[0].toFixed(6) + ',' + q[1].toFixed(6))).size === 28, 'one pattern, 28 different places');
+    let [x0, x1, y0, y1] = span();
+    ok(near(x0 - 5, -5, 1e-9) && near(x1 + 5, -5 + 100, 1e-9) && near(y1 + 5, -5 + 60, 1e-9) && y0 === 0, 'the outer copies end on 100 and on 60');
+    S.byId(sk, c.id).r = 3; LK.applyPatterns(sk);
+    ok(sk.entities.filter((e) => e.type === 'circle').every((e) => e.r === 3), 'every copy follows the source radius');
+    const at = (col, row) => pat.rows[row * pat.count + col - 1].join();
+    const keep = at(2, 1);
+    LK.setPattern(sk, pat.id, { count: 4 });
+    ok(pat.rows.length === 15 && at(2, 1) === keep && sk.entities.filter((e) => e.type === 'circle').length === 16, 'fewer columns: the copies keep their column and row');
+    LK.setPattern(sk, pat.id, { count: 7, count2: 2 });
+    ok(pat.rows.length === 13 && at(2, 1) === keep && sk.entities.filter((e) => e.type === 'circle').length === 14, 'more columns, fewer rows');
+    let said = '';
+    try { LK.setPattern(sk, pat.id, { count: 50, count2: 5 }); } catch (e) { said = e.message; }
+    ok(/250/.test(said) && pat.count === 7, 'columns × rows over the limit is refused with the number: ' + said);
+    const part = P.newPart('Grid');
+    P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk });
+    const text = P.toJSON(part), back = P.readPart(text).features[0].sketch.patterns[0];
+    ok(JSON.parse(text).version >= 107 && back.count2 === 2 && back.rows.length === 13 && back.step2[1] === pat.step2[1], 'saved with the new file version and read back: ' + JSON.parse(text).version);
+    const one = S.newSketch(), c1 = S.addCircle(one, [0, 0], 5);
+    LK.addPattern(one, [c1.id], { kind: 'linear', count: 3, step: [15, 0] });
+    const p1 = P.newPart('Row'); P.addFeature(p1, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: one });
+    ok(!/count2|step2/.test(P.toJSON(p1)) && JSON.parse(P.toJSON(p1)).version === 3, 'without the second direction the file is as before');
+  }
+
+  section('a Surfaces curve as a path: arc length, nearest point, the file, a deleted curve');
+  {
+    const P = await import(DEV + 'part.js'), PJ = await import(DEV + 'path-joined.js'), C = await import(DEV + 'nurbs/curve.js'), D = await import(DEV + 'nurbs/doc.js');
+    const joined = C.join([C.line([0, 0, 0], [30, 0, 0]), C.arc([30, 10, 0], [0, -1, 0], [1, 0, 0], 10, 0, Math.PI / 2), C.line([40, 10, 0], [40, 10, 25])], 1e-6);
+    const L = 30 + 5 * Math.PI + 25, m = PJ.measure(joined);
+    ok(near(m.L, L, 1e-9) && !m.closed, 'line, quarter arc and rising line: length ' + m.L);
+    const q = m.at(30 + 2.5 * Math.PI).p;
+    ok(near(q[0], 30 + 10 * Math.SQRT1_2, 1e-9) && near(q[1], 10 - 10 * Math.SQRT1_2, 1e-9), 'the point half way round the arc');
+    ok(near(m.at(m.L).p[2], 25, 1e-9) && near(m.nearestS([10, -3, 0]), 10, 1e-9) && near(m.nearestS([45, 10, 12]), 30 + 5 * Math.PI + 12, 1e-9), 'the end, and the nearest points on the first and last pieces');
+    ok(PJ.measure(C.circle([0, 0, 0], [0, 0, 1], 10)).closed, 'a circle is closed');
+    let doc = D.add(D.newDoc(), 'curve', joined, { name: 'Joined curve' }).doc;
+    doc.items[0].key = 'kABC';
+    const part = P.newPart('Path');
+    P.registerStudyReader('nurbs', (raw) => JSON.parse(D.toJSON(D.fromJSON(JSON.stringify(raw)))));   // the page's reader is in surfaces-pc.js
+    part.studies = { nurbs: JSON.parse(D.toJSON(doc)) };
+    ok(part.studies.nurbs.items[0].key === 'kABC' && D.fromJSON(D.toJSON(doc)).items[0].key === 'kABC', 'the mark on the curve is kept by the Surfaces reader');
+    const items = [{ curve: doc.items[0].id, key: 'kABC', name: 'Joined curve' }];
+    const box = S.newSketch(); S.addRect(box, [0, 0], [2, 2]);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: box });
+    const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, op: 'add', end: 'blind', depth: 2 });
+    P.addFeature(part, 'pathpattern', { seeds: [e1.id], bodies: [], path: items, count: 4, spacing: 'equal', d: 20, orient: 'path', reverse: false });
+    const text = P.toJSON(part), back = P.readPart(text);
+    ok(JSON.parse(text).version >= 107 && JSON.stringify(back.features.at(-1).path) === JSON.stringify(items), 'the part file keeps the curve path, with the new version');
+    ok(!PJ.joinedPath(back, back.features.at(-1).path).error && PJ.usesJoinedPath(back), 'found again after reading');
+    const k1 = PJ.curvesKey(back, items);
+    back.studies.nurbs.items = [{ ...back.studies.nurbs.items[0], key: 'other' }];
+    ok(/Joined curve/.test(PJ.joinedPath(back, items).error) && PJ.curvesKey(back, items) !== k1, 'a new curve with the deleted one\'s id is not taken for it: ' + PJ.joinedPath(back, items).error);
+    delete back.studies;
+    ok(/missing/.test(PJ.joinedPath(back, items).error), 'no Surfaces set at all: said, not a crash');
+    ok(/whole path/.test(PJ.joinedPath(part, [...items, { sketch: s1.id }]).error), 'mixed with other pieces is refused');
+    (await import(DEV + 'i18n.js')).init({ locale: 'en', strings: {} });   // the sections after these read message keys, as before
+  }
 }
 
 // ---------------------------------------------------------------- 0.14 MW.197: fillets on arcs, circles and elliptical arcs (no kernel needed)

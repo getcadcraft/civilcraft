@@ -37,6 +37,7 @@ import { rPerM, tempFactor, parseCapacity, capacityInUse, dropVolts, pickSize, w
 import { curves } from './devices.js';
 import { arcFlash } from './arcflash.js';
 import { applyRoutes } from './trayfill.js';
+import { supplyVolts, allowedSize } from './systems.js';
 
 const SQ3 = Math.sqrt(3);
 const cadd = (a, b) => [a[0] + b[0], a[1] + b[1]], cmag = (a) => Math.hypot(a[0], a[1]), cmulk = (a, k) => [a[0] * k, a[1] * k];
@@ -108,29 +109,36 @@ export function calculate(input) {
 
   // ---- design current, cable, voltage drop, from the source down
   const hot = (k) => INSULATION[k.insulation].maxC;
+  const systems = new Map(p.systems.map((x) => [x.id, x])), wires = new Map(p.wireTypes.map((x) => [x.id, x]));
   for (const b of order) {
     b.dropPct = b.feeder ? rows.get(b.feeder.id).dropTotalPct : 0;
+    // the board's own system gives its circuits their voltages; the fault currents below stay those of the one supply
+    const sys = systems.get(b.system), bU = sys ? (sys.voltsLL || sys.voltsLN) : U, bU0 = sys ? sys.voltsLN : U0, bThree = sys ? sys.phases === 3 : three;
+    if (sys && (sys.phases !== src.phases || Math.abs(supplyVolts(sys) - src.volts) >= 0.5)) prob('systemsupply', 'warning', b.id, { name: b.name, volts: supplyVolts(sys), supply: src.volts });
     for (const c of b.circuits) {
       const r = rows.get(c.id), k = c.cable, cv = curves(c.device);
       r.phases = c.poles === 3 ? 3 : 1;
-      if (c.poles === 3 && !three) flag(r, 'poles', 'error');
-      r.volts = c.poles === 1 ? U0 : U;
+      if (c.poles === 3 && !bThree) flag(r, 'poles', 'error');
+      r.volts = c.poles === 1 ? bU0 : bU;
       r.ib = r.S / (r.phases === 3 ? SQ3 * r.volts : r.volts);
       r.ibDesign = r.ib * S.loadFactor;
       r.in = c.device.kind === 'table' ? (c.device.ratingA || (cv.ok ? cv.pickup : null)) : c.device.ratingA;
       r.i2 = cv.ok ? (c.device.i2x && r.in ? c.device.i2x * r.in : cv.i2) : null;
       r.device = cv;
-      const tb = tables.get(k.table), tRows = tb && tb.parsed.rows.length ? tb.parsed.rows : null;
+      const tb = tables.get(k.table), tRows = tb && tb.parsed.rows.length ? tb.parsed.rows : null, wire = wires.get(k.wireType) || null, sizes = wire && wire.sizes.length ? wire : null;
+      r.wireType = wire ? wire.name : ''; r.system = b.system;
       const ambient = k.ambientC ?? S.ambientC, kTemp = tempFactor(k.insulation, ambient, tb ? tb.refC : S.tableRefC);
       r.kTemp = kTemp; r.kTotal = kTemp * k.kGroup * k.kOther * k.parallel; r.table = tb ? tb.name : ''; r.tableCite = tb ? tb.cite : '';
       const x = k.xMohmPerM !== null ? k.xMohmPerM / 1000 : X_DEFAULT, limit = c.maxDropPct || S.maxDropPct;
       r.x = x; r.dropLimitPct = limit; r.lengthM = k.lengthM; r.material = k.material; r.insulation = k.insulation; r.parallel = k.parallel;
       let mm2 = k.sizeMm2; r.picked = false;
       if (!mm2) {
-        const pick = pickSize({ rows: tRows, need: r.in || r.ibDesign, i2: r.i2 || 0, amps: r.ib, lengthM: k.lengthM, volts: r.volts, phases: r.phases, pf: r.pf, material: k.material, tempC: hot(k), x, kTemp, kGroup: k.kGroup, kOther: k.kOther, parallel: k.parallel, maxDropPct: limit, roomPct: S.maxDropPct - b.dropPct });
+        const pick = pickSize({ allowed: sizes ? (a) => allowedSize(sizes, a) : null, sizes: sizes ? sizes.sizes : null, rows: tRows, need: r.in || r.ibDesign, i2: r.i2 || 0, amps: r.ib, lengthM: k.lengthM, volts: r.volts, phases: r.phases, pf: r.pf, material: k.material, tempC: hot(k), x, kTemp, kGroup: k.kGroup, kOther: k.kOther, parallel: k.parallel, maxDropPct: limit, roomPct: S.maxDropPct - b.dropPct });
         if (pick) { mm2 = pick.mm2; r.picked = true; } else flag(r, 'nosize', 'error');
       }
       r.mm2 = mm2 || null; r.peMm2 = mm2 ? (k.peMm2 || mm2) : null;
+      const inList = sizes && mm2 ? allowedSize(sizes, mm2) : null; r.sizeLabel = inList ? inList.label : '';
+      if (sizes && mm2 && !inList) flag(r, 'wiresize', 'warning', { size: Math.round(mm2 * 100) / 100, wire: wire.name });
       if (mm2) {
         const cap = capacityInUse({ rows: tRows, mm2, kTemp, kGroup: k.kGroup, kOther: k.kOther, parallel: k.parallel });
         r.it = cap.it; r.iz = cap.iz; r.capacityChecked = cap.iz !== null;

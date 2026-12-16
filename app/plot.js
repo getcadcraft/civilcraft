@@ -24,6 +24,20 @@
 import { t } from "./i18n.js";
 import { CP1252, SUBST, charAdvance, advance } from './font.js';
 import { eachPoint } from './scene.js';
+import { markerShape } from './point-markers.js';
+
+/** A 'markers' item as one stroke: every marker's lines and circles in one path, sized in mm on the sheet (upright). keep(x, y): which points. */
+export function markerStroke(it, tx, keep = null) {
+  const shape = markerShape(it.marker.kind, it.marker.size), segs = [], circles = [], discs = [];
+  for (let i = 0; i < it.x.length; i++) {
+    if (keep && !keep(it.x[i], it.y[i])) continue;
+    const p = tx({ x: it.x[i], y: it.y[i] });
+    for (const g of shape.segs) segs.push([{ x: p.x + g[0], y: p.y + g[1] }, { x: p.x + g[2], y: p.y + g[3] }]);
+    for (const r of shape.circles) circles.push({ x: p.x, y: p.y, r });
+    if (shape.disc) discs.push({ x: p.x, y: p.y, r: shape.disc });
+  }
+  return { color: it.color, width: 0.18, segs, circles, discs };
+}
 
 export const PAPERS = [
   { key: 'letter', get name() { return t('plot.paper.letter'); }, w: 279.4, h: 215.9 },
@@ -74,16 +88,20 @@ export function planSheet(scene, { extents, paper = 'tabloid', landscape = true,
   const ox = (frame.x0 + frame.x1) / 2 - cx * s, oy = (frame.y0 + frame.y1) / 2 - cy * s;
   const tx = (p) => ({ x: p.x * s + ox, y: p.y * s + oy });
   const layerAci = new Map(scene.layers.map((l) => [l.name, l.aci]));
-  const strokes = [], texts = [], points = [];
+  const strokes = [], texts = [], points = [], fills = [], markers = [];
   for (const it of scene.items) {
     if (hidden.has(it.layer)) continue;
-    const color = RGB[layerAci.get(it.layer)] || '#000000', width = WIDTH[it.layer] || 0.18;
-    if (it.kind === 'poly') strokes.push({ color, width, pts: it.pts.map(tx), closed: !!it.closed });
+    const color = it.color || RGB[layerAci.get(it.layer)] || '#000000', width = it.width || WIDTH[it.layer] || 0.18;
+    if (it.kind === 'fill') fills.push({ color: tint(it.color, it.strength), pts: it.pts.map(tx) });   // 0.15 MW.840: a parcel style's solid tint
+    else if (it.kind === 'segs') strokes.unshift({ color, width, segs: it.segs.map((g) => [tx({ x: g[0], y: g[1] }), tx({ x: g[2], y: g[3] })]) });   // hatch lines, under the linework
+    else if (it.kind === 'poly') strokes.push({ color, width, pts: it.pts.map(tx), closed: !!it.closed });
     else if (it.kind === 'arc') strokes.push({ color, width, arc: { ...tx(it.c), r: it.r * s, a0: it.a0, a1: it.a1 } });
     else if (it.kind === 'point') points.push({ color, ...tx(it) });
     else if (it.kind === 'points') eachPoint(it, (x, y) => points.push({ color, ...tx({ x, y }) }));   // 0.11: the survey points as one item
+    else if (it.kind === 'markers') markers.push(markerStroke(it, tx));
     else if (it.kind === 'text') texts.push({ color, ...tx(it), h: it.mm, rot: it.rot || 0, text: it.text, align: it.align, middle: it.middle });
   }
+  strokes.push(...markers);   // over the linework
   // title strip and frame
   const ink = '#000000', chrome = [];
   chrome.push({ color: ink, width: 0.5, pts: [{ x: frame.x0, y: MARGIN }, { x: frame.x1, y: MARGIN }, { x: frame.x1, y: frame.y1 }, { x: frame.x0, y: frame.y1 }], closed: true });
@@ -105,7 +123,7 @@ export function planSheet(scene, { extents, paper = 'tabloid', landscape = true,
   tt.push({ color: ink, x: sb.x, y: sb.y + 2.2, h: 2, rot: 0, text: '0', align: 'center' }, { color: ink, x: sb.x + len * s, y: sb.y + 2.2, h: 2, rot: 0, text: len + (units === 'm' ? ' m' : ' ft'), align: 'center' });
   // 0.4 V8: map pictures, placed by their box (project coordinates) on the sheet
   const imgs = images.filter((im) => im && im.jpeg && im.pxW > 0 && im.pxH > 0 && im.box).map((im) => { const a = tx({ x: im.box.minX, y: im.box.minY }), b = tx({ x: im.box.maxX, y: im.box.maxY }); return { jpeg: im.jpeg, pxW: im.pxW, pxH: im.pxH, x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }; });
-  return { w: P.w, h: P.h, name: title, clip: frame, strokes, points, texts, chrome, chromeTexts: tt, images: imgs };
+  return { w: P.w, h: P.h, name: title, clip: frame, fills, strokes, points, texts, chrome, chromeTexts: tt, images: imgs };
 }
 
 // ---------------------------------------------------------------------------
@@ -121,7 +139,10 @@ function pageContent(sheet, mono, imageNames = []) {
   const drawStroke = (st) => {
     out.push(rgb(col(st.color)) + ' RG ' + num(st.width) + ' w');
     if (st.dash) out.push('[' + st.dash.map(num).join(' ') + '] 0 d');
-    if (st.arc) {
+    if (st.segs) {
+      for (const [p, q] of st.segs) out.push(num(p.x) + ' ' + num(p.y) + ' m ' + num(q.x) + ' ' + num(q.y) + ' l');
+      for (const a of st.circles || []) { out.push(num(a.x + a.r) + ' ' + num(a.y) + ' m'); for (const c of arcBeziers(a.x, a.y, a.r, 0, Math.PI * 2)) out.push(c.map(num).join(' ') + ' c'); }
+    } else if (st.arc) {
       const a = st.arc;
       out.push(num(a.x + a.r * Math.cos(a.a0)) + ' ' + num(a.y + a.r * Math.sin(a.a0)) + ' m');
       for (const c of arcBeziers(a.x, a.y, a.r, a.a0, a.a1 < a.a0 ? a.a1 + Math.PI * 2 : a.a1)) out.push(c.map(num).join(' ') + ' c');
@@ -130,6 +151,11 @@ function pageContent(sheet, mono, imageNames = []) {
       if (st.closed) out.push('h');
     }
     out.push('S');
+    if (st.discs?.length) {   // 0.15: dot markers, filled
+      out.push(rgb(col(st.color)) + ' rg');
+      for (const a of st.discs) { out.push(num(a.x + a.r) + ' ' + num(a.y) + ' m'); for (const c of arcBeziers(a.x, a.y, a.r, 0, Math.PI * 2)) out.push(c.map(num).join(' ') + ' c'); }
+      out.push('f');
+    }
     if (st.dash) out.push('[] 0 d');
   };
   const drawText = (t) => {
@@ -203,6 +229,12 @@ function num(v) {
 function rgb(hex) {
   const h = hex.length === 4 ? hex.slice(1).split('').map((x) => x + x).join('') : hex.slice(1, 7);
   return [0, 2, 4].map((i) => num(parseInt(h.slice(i, i + 2), 16) / 255)).join(' ');
+}
+
+/** A color at `strength` percent over white paper. */
+export function tint(color, strength) {
+  const k = Math.min(100, Math.max(0, strength)) / 100;
+  return '#' + [1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(color.slice(i, i + 2), 16)) * k).toString(16).padStart(2, '0')).join('');
 }
 
 /** A string as an escaped PDF literal in WinAnsiEncoding, its width, and how many characters had no glyph. */

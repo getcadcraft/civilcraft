@@ -88,6 +88,71 @@ export async function runHoleTableTests({ ok, section, oc, skip = (m) => console
   Object.assign(hole, { through: false, depth: 5 });
   const blind = D.partHoles(plate, K.regenerate(plate, M, { checkpoints: false }));
   ok(blind.every((h) => h.callout === 'Ø6.6 DEEP 5' || !h.callout.includes('far side')), `a blind hole's callout has no far side: ${blind[0]?.callout}`);
+  await inspectChecks({ ok, P, B, D, K, S, M, oc });
+}
+
+/** A 120 × 60 × 12 plate, x from 5: a plain hole, a counterbore, an M8 tapped hole and a hole patterned to four (seven holes). */
+export function inspectPlate({ P, S }, tapped = {}) {
+  const part = P.newPart('Plate');
+  const sk = S.newSketch(); S.addRect(sk, [5, 0], [125, 60]);
+  const e = P.addFeature(part, 'extrude', { sketch: P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk }).id, depth: 12 });
+  const hole = (x, y, o) => { const s = S.newSketch(); S.addPoint(s, x, y); return P.addFeature(part, 'hole', { sketch: P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e.id, face: 'end' }, sketch: s }).id, ...o }); };
+  const plain = hole(20, 45, { d: 6, through: false, depth: 7 });
+  const cbore = hole(45, 45, { d: 6.6, through: true, kind: 'cbore', cboreD: 11, cboreDepth: 6 });
+  const tap = hole(70, 45, { d: 6.8, through: true, kind: 'tapped', size: 'M8', ...tapped });
+  const seed = hole(20, 15, { d: 5, through: true });
+  P.addFeature(part, 'lpattern', { seeds: [seed.id], dir: { kind: 'world', axis: 'x' }, spacing: 20, count: 4 });
+  return { part, extrude: e, plain, cbore, tap, seed };
+}
+
+/** Inspect holes (hole-inspect.js): the model's list, mirrored copies and the hand of their threads, the CSV. */
+async function inspectChecks({ ok, P, B, D, K, S, M, oc }) {
+  const HI = await import(DEV + 'hole-inspect.js');
+  const mesh = (part) => K.regenerate(part, M, { checkpoints: false });
+  const short = (r) => `${r.kind} Ø${+r.dia.toFixed(3)} ${r.depth ?? 'thru'} ${r.thread || '-'} ${r.hand || '-'}`;
+  const a = inspectPlate({ P, S });
+  const want = ['plain Ø6 7 - -', 'cbore Ø6.6 thru - -', 'tapped Ø6.8 thru M8×1.25 right', 'plain Ø5 thru - -', 'plain Ø5 thru - -', 'plain Ø5 thru - -', 'plain Ø5 thru - -'];
+  for (const [name, regen] of [['mesh', mesh(a.part)], ['exact', B.regenerateBrep(a.part, oc)]]) {
+    const rows = HI.inspectHoles(a.part, regen);
+    ok(rows.map(short).join('; ') === want.join('; ') && rows.every((r, i) => r.n === i + 1 && r.tris.length > 0), `Inspect holes, ${name} kernel: seven rows with their sizes, depths and thread (${rows.map(short).join('; ')})`);
+    ok(rows[1].cbore?.d === 11 && rows[1].cbore?.depth === 6 && Math.abs(rows[0].hi - rows[0].lo - 7) < 1e-4 && rows[3].center[0] < rows[6].center[0], `${name}: the counterbore's size, the blind hole's 7 mm of wall, the pattern left to right`);
+  }
+  // the body mirrored about the YZ plane: the copy of every hole, with the thread the model has
+  const withMirror = (part) => { const p = JSON.parse(JSON.stringify(part)); P.addFeature(p, 'mirror', { plane: { kind: 'base', name: 'right' }, seeds: 'body' }); return p; };
+  for (const [name, part, regen] of [['mesh', withMirror(a.part)], ['exact', withMirror(a.part)]].map(([n, p]) => [n, p, n === 'mesh' ? mesh(p) : B.regenerateBrep(p, oc)])) {
+    const rows = HI.inspectHoles(part, regen), taps = rows.filter((r) => r.kind === 'tapped');
+    ok(rows.length === 14 && taps.length === 2 && taps.every((r) => r.thread === 'M8×1.25' && r.hand === 'right' && r.notes.join() === 'callout') && Math.abs(taps[0].center[0] + taps[1].center[0]) < 1e-6,
+      `${name}: mirrored body, 14 holes; both M8 listed, hand from the callout since no thread is modeled (${rows.length})`);
+  }
+  const mod = inspectPlate({ P, S }, { modelled: true, clearance: 0.1, through: false, depth: 9 });
+  const one = HI.inspectHoles(mod.part, mesh(mod.part)).filter((r) => r.kind === 'tapped');
+  ok(one.length === 1 && one[0].hand === 'right' && !one[0].notes.length && Math.abs(one[0].dia - 6.8) < 1e-9 && one[0].depth === 9, `a modeled M8 thread is read right-hand from the mesh (${one[0]?.hand} ${one[0]?.notes})`);
+  ok(D.partHoles(mod.part, mesh(mod.part)).length === 7, "the drawing's hole table counts the modeled tapped hole too");
+  const m2 = withMirror(mod.part), two = HI.inspectHoles(m2, mesh(m2)).filter((r) => r.kind === 'tapped').sort((p, q) => q.center[0] - p.center[0]);
+  ok(two.length === 2 && two[0].hand === 'right' && !two[0].notes.length && two[1].hand === 'left' && two[1].notes.join() === 'left_callout_right' && two[1].center[0] < 0,
+    `mirrored body: the copy's thread is left-hand in the model and says its callout reads right-hand (${two.map((r) => r.hand + ' ' + r.notes).join(' / ')})`);
+  const opp = JSON.parse(JSON.stringify(mod.part)); opp.mirrored = true;
+  const flip = HI.inspectHoles(opp, mesh(opp)).filter((r) => r.kind === 'tapped');
+  ok(flip.length === 1 && flip[0].hand === 'left' && flip[0].center[0] < 0, `the opposite hand of the part: left-hand (${flip[0]?.hand})`);
+  // a feature mirror of a hole on the same axis, from the far face: two holes, not one
+  const fm = inspectPlate({ P, S });
+  P.addFeature(fm.part, 'mirror', { plane: { kind: 'base', name: 'right' }, seeds: [fm.plain.id] });
+  // (the copy lands off the plate, so it cuts nothing: still seven)
+  ok(HI.inspectHoles(fm.part, mesh(fm.part)).length === 7, 'a mirrored copy that cuts nothing is not listed');
+  // a Thread on a bore made by a sketch cut, left-hand
+  const tb = inspectPlate({ P, S });
+  const c = S.newSketch(); S.addCircle(c, [100, 45], 6.6 / 2);
+  const cut = P.addFeature(tb.part, 'extrude', { sketch: P.addFeature(tb.part, 'sketch', { plane: { kind: 'face', feature: tb.extrude.id, face: 'end' }, sketch: c }).id, depth: 12, op: 'cut', through: true });
+  const r0 = mesh(tb.part);
+  ok(HI.inspectHoles(tb.part, r0).length === 7, 'a sketch cut alone is not listed');
+  const face = r0.faces.find((f) => f.type === 'cylinder' && f.name.startsWith(cut.id + '.'));
+  if (face) {
+    const th = P.addFeature(tb.part, 'thread', { faces: [{ name: face.name, at: [...face.at] }], form: 'iso', size: 'auto', hand: 'left', modelled: true });
+    const rows = HI.inspectHoles(tb.part, mesh(tb.part)), x = rows.find((r) => r.feature === th.name);
+    ok(rows.length === 8 && x && x.kind === 'tapped' && x.hand === 'left' && /^M8/.test(x.thread) && x.depth === null, `a modeled left-hand Thread on a cut bore is listed, left (${x && short(x)})`);
+  } else ok(false, 'the cut bore has a named face: ' + r0.faces.map((f) => f.name).join(' '));
+  const csv = HI.holeCsv(['No.', 'Thread', 'Depth'], [['1', 'M8, "fine"', '-'], ['2', '=1+1', '-3.5']]);
+  ok(csv === '\uFEFFNo.,Thread,Depth\r\n1,"M8, ""fine""",\'-\r\n2,\'=1+1,-3.5\r\n', `CSV quoting, and no cell read as a formula (${JSON.stringify(csv)})`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -143,6 +143,103 @@ export async function matchCopyMode({ APP, WebIFC, IfcModel, quiet }) {
   r = change(C.copyToLevels({ floors: [fa.guid], columns: [col.guid], levels: [L4] }));
   ok(r.perLevel[0].floors === 0 && r.skipped.some((x) => x.why === 'noroom') && r.perLevel[0].columns === 1, 'no room there: the floor is skipped, the column is copied', r.skipped);
 
+  await crossModel({ imp, WebIFC, IfcModel, IfcEditor, quiet, ok, near, N, OPS, ModelWriter, C, COL, BEAM });
+
   console.log(`match-copy: ${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
+}
+
+/** MW.813: drawn elements copied out of one model and pasted into others (drawn-clip.js, clipboard.js). */
+async function crossModel({ imp, WebIFC, IfcModel, IfcEditor, quiet, ok, near, N, OPS, ModelWriter, COL, BEAM }) {
+  const D = await imp('drawn-clip.js'), CB = await imp('clipboard.js'), WA = await imp('wall-assemblies.js');
+  const model = async (names, spacing = 3000) => {
+    const text = N.newBuilding({ name: 'Paste', levels: N.stackLevels(names.length, spacing, (i) => names[i]), fileName: 'p.ifc', now: new Date('2026-12-14T12:00:00Z') });
+    const engine = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => engine.load(b))(new TextEncoder().encode(text));
+    const ed = new IfcEditor(WebIFC, engine);
+    const writer = () => new ModelWriter(ed.W, ed.api, ed.mid);
+    return { ed, engine, writer, snap: () => OPS.snapshotModel(ed), change: (o) => ed.modelChange(o) };
+  };
+  const recipe = (name, t) => ({ version: 1, key: 'wall-mine', name, exterior: true, layers: [
+    { mat: 'brick', t: 102, function: 'finish', core: false }, { mat: 'insulation', t, function: 'insulation', core: false }, { mat: 'block', t: 140, function: 'structure', core: true }] });
+  const A = await model(['Ground', 'First']);
+  A.change((ed) => { const w = new ModelWriter(ed.W, ed.api, ed.mid); return w.run((x) => { WA.writeAssembly(x, recipe('Cavity wall', 80)); return { id: null, ids: [] }; }); });
+  const G = A.snap().levels[0].guid, G1 = A.snap().levels[1].guid;
+  const P = [[0, 0], [6000, 0], [6000, 4000], [0, 4000]];
+  A.change(OPS.drawWalls({ storey: G, segs: P.map((p, i) => ({ a: p, b: P[(i + 1) % 4] })), typeKey: 'wall-mine', topLevel: G1 }));
+  const front = () => A.snap().walls.find((w) => near(w.a[1], 0, 1) && near(w.b[1], 0, 1));
+  A.change(OPS.placeOpening({ wall: front().guid, typeKey: 'door-single', offset: 500, width: 900, height: 2100 }));
+  A.change(OPS.placeOpening({ wall: front().guid, typeKey: 'win-double-hung', offset: 3000, width: 1200, height: 1000, sill: 900 }));
+  A.change(OPS.placeFloor({ storey: G, seed: [3000, 2000], mode: 'room', kind: 'concrete', thickness: 200 }));
+  A.change(COL.placeColumns({ storey: G, points: [[2000, 2000]], shape: 'rect', width: 300, depth: 300, topLevel: G1 }));
+  A.change(BEAM.placeBeams({ storey: G, segs: [{ a: [0, 2000], b: [6000, 2000] }], width: 200, depth: 400, topLevel: G1 }));
+  const picks = { walls: A.snap().walls.map((w) => w.guid), openings: A.snap().openings.map((o) => o.guid), floors: A.snap().derived.floors.map((f) => f.guid),
+    columns: COL.readColumns(A.writer()).map((c) => c.guid), beams: BEAM.readBeams(A.writer()).map((b) => b.guid), ceilings: [] };
+
+  console.log('== Drawn clip: collect, keep and check');
+  const data = D.collectDrawn(A.writer(), picks);
+  const clip = CB.drawnClip(data, { model: 'tab-a', file: 'a.ifc', now: '2026-12-14T12:00:00.000Z' });
+  const back = CB.validateClip(JSON.parse(JSON.stringify(clip)));
+  ok(back.ok && back.clip.kind === 'drawn' && back.clip.count === 9 && clip.count === 9, 'four walls, a door, a window, a floor, a column, a beam survive the check', back.errors);
+  ok(back.ok && JSON.stringify(back.clip.data) === JSON.stringify(data), 'nothing is lost or changed by it');
+  ok(data.pack?.types.length === 1 && data.pack.types[0].recipe.layers.length === 3, 'the wall type goes with its layers');
+  const broken = (f) => { const c = JSON.parse(JSON.stringify(clip)); f(c.data); return CB.validateClip(c).ok; };
+  ok(!broken((d) => { d.walls[0].a = [1e12, 0]; }) && !broken((d) => { d.walls[0].lv = 7; }) && !broken((d) => { d.hosted[0].width = -1; }) && !broken((d) => { d.columns = {}; })
+    && !broken((d) => { d.levels = []; }) && !broken((d) => { d.walls = Array(6000).fill(d.walls[0]); }) && !broken((d) => { d.walls[0].typeKey = 'x'.repeat(9000); })
+    && !CB.validateClip({ ...clip, data: null }).ok, 'bad shapes, sizes, counts and level numbers are refused');
+
+  console.log('== Paste in place into another model');
+  const B = await model(['Ground', 'First']);
+  let r = B.change(D.pasteDrawn(back.clip.data, { mode: 'place' }));
+  let s = B.snap();
+  const samePlace = (w) => picks.walls.length === 4 && A.snap().walls.some((x) => near(x.a[0], w.a[0]) && near(x.a[1], w.a[1]) && near(x.b[0], w.b[0]) && near(x.b[1], w.b[1]));
+  ok(s.walls.length === 4 && s.walls.every(samePlace) && s.walls.every((w) => w.typeKey === 'wall-mine' && near(w.t, 322) && w.topLevel), 'four walls at the same positions, with the type', s.walls.map((w) => [w.a, w.b, w.typeKey, w.t]));
+  ok(WA.readAssemblies(B.writer()).find((x) => x.key === 'wall-mine')?.layers.length === 3, 'the type is there with its three layers');
+  const host = s.walls.find((w) => near(w.a[1], 0, 1) && near(w.b[1], 0, 1));
+  ok(s.openings.length === 2 && s.openings.every((o) => o.wallGuid === host.guid) && s.openings.some((o) => o.kind === 'door' && near(o.offset, 500) && near(o.width, 900)) && s.openings.some((o) => o.kind === 'window' && near(o.sill, 900) && near(o.offset, 3000)), 'the door and window are in their wall', s.openings.map((o) => [o.kind, o.offset, o.sill]));
+  ok(s.derived.floors.length === 1 && near(s.derived.floors[0].thickness, 200) && COL.readColumns(B.writer()).length === 1 && BEAM.readBeams(B.writer()).length === 1 && !r.used.length && !r.kept.length && !r.skipped.length && !r.beside, 'the floor, column and beam too; nothing to say', r);
+  B.ed.undo();
+  ok(!B.snap().walls.length && !B.snap().openings.length && !COL.readColumns(B.writer()).length && !WA.readAssemblies(B.writer()).length, 'one undo removes the whole paste, its type too');
+  B.ed.redo();
+  ok(B.snap().walls.length === 4 && B.snap().openings.length === 2, 'redo makes it again');
+
+  console.log('== Saved as IFC, opened again');
+  const bytes = B.ed.save();
+  const engine = await quiet(IfcModel.create)(WebIFC, null);
+  await quiet((b) => engine.load(b))(bytes instanceof Uint8Array ? bytes : new TextEncoder().encode(bytes));
+  const ed2 = new IfcEditor(WebIFC, engine), s2 = OPS.snapshotModel(ed2);
+  ok(s2.walls.length === 4 && s2.openings.length === 2 && s2.walls.every((w) => w.typeKey === 'wall-mine'), 'the walls, doors and windows read back as drawn walls', s2.walls.length);
+  const w0 = s2.walls[0];
+  ed2.modelChange(OPS.changeWall(w0.guid, { height: 2500 }));
+  ok(near(OPS.snapshotModel(ed2).walls.find((w) => w.guid === w0.guid).height, 2500), 'and take the wall tool');
+
+  console.log('== Paste to two chosen levels');
+  const C2 = await model(['Basement', 'Ground', 'First', 'Second']);
+  const lv = C2.snap().levels;
+  r = C2.change(D.pasteDrawn(back.clip.data, { mode: 'levels', levels: [lv[0].guid, lv[2].guid] }));
+  s = C2.snap();
+  ok(s.walls.filter((w) => w.storey === lv[0].id).length === 4 && s.walls.filter((w) => w.storey === lv[2].id).length === 4 && s.walls.length === 8 && s.openings.length === 4 && r.perLevel.length === 2 && r.perLevel.every((p) => p.walls === 4 && p.openings === 2 && p.floors === 1 && p.columns === 1 && p.beams === 1), 'made on both', r.perLevel);
+  C2.ed.undo();
+  ok(!C2.snap().walls.length && !C2.snap().openings.length, 'one undo removes both levels');
+
+  console.log('== A level without that name, a type that differs');
+  const E = await model(['Level A', 'Level B']);
+  E.change((ed) => { const w = new ModelWriter(ed.W, ed.api, ed.mid); return w.run((x) => { WA.writeAssembly(x, { ...recipe('Cavity wall', 150), key: 'wall-theirs' }); return { id: null, ids: [] }; }); });
+  r = E.change(D.pasteDrawn(back.clip.data, { mode: 'place' }));
+  s = E.snap();
+  ok(r.used.length === 1 && r.used[0].from === 'Ground' && r.used[0].to === 'Level A', 'the level used is named', r.used);
+  const types = WA.readAssemblies(E.writer());
+  ok(r.kept.join() === 'Cavity wall' && types.length === 1 && near(types[0].layers[1].t, 150) && s.walls.every((w) => w.typeKey === 'wall-theirs'), 'the model\'s own type of that name is kept and used, and said', { kept: r.kept, types: types.map((t) => t.key) });
+  const F = await model(['Ground', 'First']);
+  F.change((ed) => { const w = new ModelWriter(ed.W, ed.api, ed.mid); return w.run((x) => { WA.writeAssembly(x, recipe('Another wall', 60)); return { id: null, ids: [] }; }); });
+  r = F.change(D.pasteDrawn(back.clip.data, { mode: 'place' }));
+  const ft = WA.readAssemblies(F.writer());
+  ok(ft.length === 2 && ft.some((t) => t.name === 'Another wall' && near(t.layers[1].t, 60)) && F.snap().walls.every((w) => w.typeKey !== 'wall-mine' && near(w.t, 322)) && !r.kept.length, 'another type under the same key is left alone; the copied one comes in beside it', ft.map((t) => [t.key, t.name]));
+
+  console.log('== In the model it came from');
+  r = A.change(D.pasteDrawn(back.clip.data, { mode: 'place', sameModel: true }));
+  ok(r.beside && A.snap().walls.length === 8 && A.snap().walls.some((w) => near(w.a[0], 6100)), 'beside the originals', A.snap().walls.map((w) => w.a[0]));
+  A.ed.undo();
+  r = A.change(D.pasteDrawn(back.clip.data, { mode: 'levels', levels: [G1], sameModel: true }));
+  ok(!r.beside && A.snap().walls.filter((w) => w.storey === A.snap().levels[1].id).length === 4, 'on another level: in place', r.perLevel);
 }

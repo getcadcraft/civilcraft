@@ -34,6 +34,29 @@ export async function sysWireMode({ APP, WebIFC, IfcModel, quiet }) {
   ok(tree.kinds[1].systems.length === 1 && tree.kinds[1].systems[0].ids.length > 0, 'the duct system holds its parts');
   ok(T.treeMarks(tree).some((m) => m.type === 'open-end'), 'a run end joined to nothing is marked');
   ok(T.treeMarks(tree).some((m) => m.type === 'no-source'), 'a system with no source is marked');
+  // a basin from the family on a waste run, a pipe segment in no system, a panel with a circuit
+  const F = await import(path.join(APP, 'family-ops.js'));
+  const RE = await import(path.join(APP, 'res-elec.js'));
+  const EC = await import(path.join(APP, 'elec-circuits.js'));
+  const writer = () => new ModelWriter(WebIFC, ed.api, ed.mid);
+  ed.modelChange(F.placeFamily({ storey: lvl.guid, family: 'fam-lavatory', x: 6000, y: 0 }), { label: 'basin' });
+  const port = M.readFixturePorts(writer()).find((p) => p.system === 'san');
+  ed.modelChange(M.placeRun({ storey: lvl.guid, kind: 'pipe', system: 'san', mat: 'pvc', cls: '40', size: '2', points: [port.p, [port.p[0], port.p[1] + 1500, port.p[2]]] }), { label: 'waste' });
+  ed.modelChange(OPS.drawWalls({ storey: lvl.guid, segs: [{ a: [0, 8000], b: [6000, 8000] }], height: 3000 }), { label: 'wall' });
+  const wall = OPS.snapshotModel(ed).walls[0].guid;
+  ed.modelChange(RE.placeDevices([{ level: lvl.guid, kind: 'board', wall, side: 1, offset: 500 }, { level: lvl.guid, kind: 'socket', wall, side: 1, offset: 3000 }]), { label: 'devices' });
+  const devs = RE.readDevices(writer()), board = devs.find((d) => d.kind === 'board'), sock = devs.find((d) => d.kind === 'socket');
+  ed.modelChange(EC.addCircuit({ panel: board.guid, devices: [sock.guid] }, { units: 'mm' }), { label: 'circuit' });
+  const w2 = writer();
+  const loose = w2.run(() => { const id = w2.make('IFCPIPESEGMENT', w2.guid(), w2.ownerHistory(), w2.L('Loose pipe'), null, null, null, null, null, 'RIGIDSEGMENT'); w2.contain(id, w2.byGuid(lvl.guid)); return { id }; });
+  const w3 = writer(), inp3 = W.readSystemsInput(w3), el = W.readElectricalInput(w3);
+  const san = inp3.systems.find((s) => s.key === 'pipe:san');
+  ok(san && inp3.served.some((v) => v.system === san.id), 'the basin on the waste run is served by the waste system', JSON.stringify([san?.key, inp3.served]));
+  const sanOpen = inp3.runs.filter((r) => r.system === san.id).flatMap((r) => r.open || []);
+  ok(sanOpen.length === 1 && / \(end\)$/.test(sanOpen[0].name), 'only the far end of the waste run is open, not the end on the basin', JSON.stringify(sanOpen));
+  ok(inp3.loose.length === 1 && inp3.loose[0].name === 'Loose pipe', 'the loose segment alone is in no system', JSON.stringify(inp3.loose));
+  ok(el.systems.length === 1 && el.systems[0].name === board.tag && el.systems[0].source.length === 1, 'the panel is named by its tag and its board is the source', JSON.stringify(el.systems));
+  ok(el.runs.length === 1 && el.runs[0].length > 0 && el.served.length === 1, 'the circuit has a cable length and its socket', JSON.stringify(el.runs));
   console.log(bad ? bad + ' failed' : 'all passed');
   return bad ? 1 : 0;
 }

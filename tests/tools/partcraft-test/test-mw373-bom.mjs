@@ -111,5 +111,98 @@ ok(r.leftOut.length === 1 && r.rows.length > 0, 'tool: the tree read has rows an
 let threw = false; try { await mark.exec(ctx, { kind: 'part', target: 'Nope', mark: 'out' }); } catch { threw = true; }
 ok(threw, 'tool: an unknown part is refused');
 
+// -- drag in the tree: a part into and out of a sub-assembly of this file
+{
+  const m = A.newAssembly('Rig');
+  const put = (n, k) => { const i = A.insertPart(m, box(n)); i.name = n; i.place = V.translation([30 * k, 0, 0]); m.parts[i.part].name = n; return i; };
+  const b0 = put('Base', 0), bolt = put('Bolt', 1), pin = put('Pin', 2);
+  const s1 = SUB.insertSub(m, A.readAssembly(A.toJSON(inner)), { at: V.translation([0, 60, 0]) });
+  const K = await import(DEV + '/kernel.js');
+  const { default: Module } = await import(path.resolve(DEV, '../../../vendor/manifold-3d/current/manifold.js'));
+  const MF = await Module(); MF.setup();
+  const real = () => new Map(Object.entries(m.parts).map(([pid, p]) => [pid, K.regenerate(p.part, MF)]));
+  let B = real(); const at = () => A.placeAll(m, B).world;
+  const same = (w) => { const n = at(); return [...w].every(([id, x]) => x.every((v, k) => Math.abs(v - n.get(id)[k]) < 1e-9)); };
+  const snap = JSON.stringify(m), w0 = at();
+  M373.movePart(m, B, bolt.id, s1.id);
+  ok(bolt.sub === s1.id && bolt.name === s1.name + ' / Bolt' && same(w0), 'move in: the part is in the sub-assembly, named after it, and nothing moved');
+  ok(SUB.bomTree(m, B, 'indented').some((r) => r.name === 'Bolt' && r.level === 1), 'the list shows the Bolt under the sub-assembly');
+  ok(A.readAssembly(A.toJSON(m)).instances.find((i) => i.id === bolt.id).sub === s1.id, 'the moved part survives save and reopen');
+  M373.movePart(m, B, bolt.id, null);
+  ok(!bolt.sub && bolt.name === 'Bolt' && same(w0) && !s1.ties[bolt.id], 'move out again: top level, own name, same place');
+  // joints are kept: a part joined to a member keeps the joint, which becomes the sub-assembly's own
+  const caseI = m.instances.find((i) => i.name === s1.name + ' / Case');
+  const end = (i) => ({ inst: i.id, plane: { kind: 'base', name: 'front' } });
+  A.addJoint(m, 'rigid', end(b0), end(caseI));   // the gearbox is now placed from the Base
+  const j = A.addJoint(m, 'rigid', end(caseI), end(bolt));
+  const w1 = at();
+  M373.movePart(m, B, bolt.id, s1.id);
+  ok(j.sub === s1.id && m.joints.includes(j) && same(w1) && !s1.ties[bolt.id], 'joint kept and owned by the sub-assembly, no second tie');
+  M373.movePart(m, B, bolt.id, null);
+  ok(!j.sub && m.joints.includes(j) && same(w1), 'joint kept when moved out');
+  // refused: joined to a top part only, so it would be held by that joint and by the sub-assembly
+  A.addJoint(m, 'rigid', end(b0), end(pin));
+  const before = JSON.stringify(m);
+  let twice = ''; try { M373.movePart(m, B, pin.id, s1.id); } catch (e) { twice = e.message; }
+  ok(/two sides/.test(twice) && JSON.stringify(m) === before, 'held from two sides: refused, nothing changed: ' + twice);
+  let only = ''; const lone = SUB.insertSub(m, A.readAssembly(A.toJSON((() => { const one = A.newAssembly('One'); A.insertPart(one, box('Solo')); return one; })())), { at: V.translation([0, 200, 0]) });
+  B = real();
+  try { M373.movePart(m, B, lone.root, null); } catch (e) { only = e.message; }
+  ok(/only part/.test(only), 'the only part of a sub-assembly stays: ' + only);
+  // refused: linked
+  s1.source.linked = true; s1.source.file = 'g.partcraft-asm.json';
+  const frozen = JSON.stringify(m);
+  let linked = ''; try { M373.movePart(m, B, b0.id, s1.id); } catch (e) { linked = e.message; }
+  ok(/linked file/.test(linked) && JSON.stringify(m) === frozen, 'drop on a linked sub-assembly is refused in words, nothing changed: ' + linked);
+  delete s1.source.linked; delete s1.source.file;
+}
+
+// -- 0.15 MW.765: the line menu's rules: an empty sub-assembly, its first part, Hide / Show
+{
+  const m = A.newAssembly('Menu');
+  const put = (n, k) => { const i = A.insertPart(m, box(n)); i.name = n; i.place = V.translation([30 * k, 0, 0]); m.parts[i.part].name = n; return i; };
+  put('Base', 0);
+  const g = SUB.insertSub(m, A.readAssembly(A.toJSON(inner)), { at: V.translation([0, 60, 0]) });
+  const B = () => new Map(Object.keys(m.parts).map((pid) => [pid, { stats: { volume: 1000, exact: true } }]));
+  const e = M373.addEmptySub(m, g.id), top = M373.addEmptySub(m, null);
+  ok(e.parent === g.id && top.parent === null && e.name !== top.name && m.subs.length === 1, 'new sub-assembly: an empty group inside and one at the top (' + e.name + ', ' + top.name + ')');
+  let tr = M373.listTree(m, B());
+  const at = tr.findIndex((r) => r.gids?.[0] === e.id);
+  ok(tr[at].empty && tr[at].qty === 0 && tr[at].depth === 1 && tr[at - 1].depth === 1 && tr.at(-1).gids[0] === top.id, 'tree: the empty groups sit under their parents');
+  ok(SUB.bomTree(m, B(), 'indented').filter((r) => r.kind === 'sub').length === 1 && !BOM.bomCsv(BOM.bomRows(m, B())).includes(top.name), 'the parts list and CSV leave an empty group out');
+  const back = A.readAssembly(A.toJSON(m));
+  ok(back.emptySubs?.length === 2 && back.emptySubs[0].parent === g.id && back.seq >= m.seq - 0, 'save and reopen keeps the empty groups');
+  ok(JSON.parse(A.toJSON(m)).version === JSON.parse(A.toJSON({ ...m, emptySubs: undefined })).version, 'no file version change');
+  const bad = JSON.parse(A.toJSON(m)); bad.emptySubs = [{ id: 'x' }, null, { id: 'g9999', name: 'Q', parent: 'gone' }];
+  ok(A.readAssembly(JSON.stringify(bad)).emptySubs.length === 1 && A.readAssembly(JSON.stringify(bad)).emptySubs[0].parent === null, 'a bad entry in a file is dropped');
+  // the first part: by the menu (a new part) into the top group
+  const nu = put('Nut', 4), where = [...nu.place];
+  M373.movePart(m, B(), nu.id, top.id);
+  const made = m.subs.find((x) => x.id === top.id);
+  ok(made && made.root === nu.id && nu.sub === top.id && nu.name === top.name + ' / Nut' && m.emptySubs.length === 1 && nu.place.every((v, k) => Math.abs(v - where[k]) < 1e-12), 'first part: the group is a sub-assembly now, the part has not moved');
+  ok(A.readAssembly(A.toJSON(m)).subs.length === 2, 'and reads back');
+  // into a sub-assembly: the count goes up, a second copy of a part raises its line
+  const n0 = SUB.subMembers(m, g.id).length;
+  const again = A.insertPart(m, null, { pid: m.instances.find((i) => i.sub === g.id).part });
+  M373.movePart(m, B(), again.id, g.id);
+  ok(SUB.subMembers(m, g.id).length === n0 + 1 && M373.listTree(m, B()).some((r) => r.parent && r.qty === 2), 'insert into a sub-assembly: the count goes up');
+  // its parent dissolved: the empty group moves up
+  const m2 = structuredClone(m);
+  SUB.dissolveSub(m2, g.id, A.placeAll(m2, B()).world);
+  ok(m2.emptySubs[0].parent === null, 'dissolving the sub-assembly around an empty group moves the group up');
+  const m3 = structuredClone(m);
+  SUB.removeSub(m3, g.id);
+  ok(m3.emptySubs[0].parent === null && M373.listTree(m3, B()).some((r) => r.empty), 'removing it keeps the empty group at the top');
+  g.source.linked = true;
+  let shut = false; try { M373.addEmptySub(m, g.id); } catch { shut = true; }
+  let shut2 = ''; try { M373.movePart(m, B(), put('Pin', 6).id, e.id); } catch (err) { shut2 = err.message; }
+  ok(shut && /linked file/.test(shut2), 'a linked sub-assembly takes no new group and no part: ' + shut2);
+  delete g.source.linked;
+  M373.removeEmptySub(m, e.id);
+  ok(!m.emptySubs, 'remove the empty group');
+  const ids = SUB.subMembers(m, g.id).map((i) => i.id);
+  ok(M373.setHidden(m, ids, true) === ids.length && ids.every((id) => m.instances.find((i) => i.id === id).hidden) && M373.setHidden(m, ids, false) === ids.length && !m.instances.some((i) => 'hidden' in i), 'Hide and Show a line\'s parts');
+}
+
 console.log(fails ? fails + ' FAILED' : 'all ok');
 process.exit(fails ? 1 : 0);

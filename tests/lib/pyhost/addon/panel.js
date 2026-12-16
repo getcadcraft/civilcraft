@@ -9,6 +9,7 @@ import { parseHeader, setHeaderLine, idFor, readPluginFolder } from './scripts.j
 import { askInputs } from './form.js';
 import { createRecorder } from './lib/record.js';   // MW.437: Record steps
 import { EXAMPLES, LUA_EXAMPLES } from './examples.js';   // MW.437: Examples; MW.578: the same in Lua
+import { mountNotebook } from './notebook-view.js';   // MW.583: the Notebook tab
 const CSS = `
 .pyp { display: flex; flex-direction: column; gap: .4rem; font-size: .85rem; }
 .pyp-bar { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
@@ -37,6 +38,8 @@ const CSS = `
 .pyp-sc .btn-icon-cc { width: 1.5rem; height: 1.5rem; padding: 0; }
 .pyp-sc small { color: #5b6573; }
 .pyp-h { font-weight: 600; margin: .35rem 0 .15rem; }
+.pyp-tabs { display: flex; gap: .25rem; overflow-x: auto; }
+.pyp-page { display: flex; flex-direction: column; gap: .4rem; } .pyp-page[hidden] { display: none; }
 .pyp-off { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; color: #5b6573; font-size: .8rem; }
 .pyp-prog { height: .4rem; background: #e6e9ee; border-radius: .2rem; overflow: hidden; } .pyp-prog > div { height: 100%; background: #1f6f43; width: 0; }
 `;
@@ -64,7 +67,7 @@ export function callTemplate(meta, lang = 'python') {
   return 'cc.' + meta.py + '(' + req.join(', ') + ')';
 }
 
-export function mountPanel(api, { py, toolHost, jspi, keep, setSink, sizes, scripts = null, offline = null, runtimeMb = 7 }) {
+export function mountPanel(api, { py, toolHost, jspi, keep, setSink, sizes, scripts = null, offline = null, runtimeMb = 7, makeHost = null }) {
   const t = api.t;
   const root = el('div', { class: 'pyp' });
   const style = el('style', {}, CSS);
@@ -83,7 +86,7 @@ export function mountPanel(api, { py, toolHost, jspi, keep, setSink, sizes, scri
   const btn = (cls, ic, label, tip, fn) => el('button', { type: 'button', class: 'pyp-b ' + cls + (cls === 'pyp-run' ? ' btn-plot' : cls === 'pyp-stop' ? ' btn-line btn-danger' : ' btn-line') + ' btn-xs-cc', title: tip, 'data-bs-toggle': 'tooltip', 'data-bs-title': tip, onclick: fn }, icon(ic), label);
   const bRun = btn('pyp-run', 'play-fill', t('panel.run'), t('panel.run.tip'), () => run(false));
   const bSel = btn('', 'play', t('panel.runsel'), t('panel.runsel.tip'), () => run(true));
-  const bStop = btn('pyp-stop', 'stop-fill', t('panel.stop'), t('panel.stop.tip'), () => py.stop());
+  const bStop = btn('pyp-stop', 'stop-fill', t('panel.stop'), t('panel.stop.tip'), () => { py.stop(); if (notebook) notebook.stop(); });
   const bClear = btn('', 'eraser', t('panel.clear'), t('panel.clear.tip'), () => { con.textContent = ''; });
   const bTools = btn('', 'search', t('panel.tools'), t('panel.tools.tip'), () => { toolsBox.hidden = !toolsBox.hidden; if (!toolsBox.hidden) { fillTools(); search.focus(); } });
   const bScripts = scripts ? btn('', 'collection', t('panel.scripts'), t('panel.scripts.tip'), () => { scBox.hidden = !scBox.hidden; if (!scBox.hidden) fillScripts(); }) : null;
@@ -121,12 +124,30 @@ export function mountPanel(api, { py, toolHost, jspi, keep, setSink, sizes, scri
   const list = el('div', { class: 'pyp-list' });
   toolsBox.append(search, list);
 
-  root.append(style,
+  // MW.583: two tabs, the editor with its console and the notebook; the runtime rows under them belong to both
+  const editorPage = el('div', { class: 'pyp-page' });
+  const notebookPage = el('div', { class: 'pyp-page', hidden: true });
+  let notebook = null;
+  const tabBtn = (key, ic) => el('button', { type: 'button', class: 'pyp-tab btn-line btn-xs-cc', 'data-tab': key, 'aria-pressed': 'false', onclick: () => setTab(key) }, icon(ic), t('nb.tab.' + key));
+  const tabs = makeHost ? [tabBtn('editor', 'code-slash'), tabBtn('notebook', 'journal-code')] : [];
+  function setTab(key) {
+    const nbTab = key === 'notebook' && !!makeHost;
+    if (nbTab && !notebook) {
+      notebook = mountNotebook({ api, toolHost, jspi, makeHost, isBusy: () => busy, setBusy: (b) => setBusy(b) });
+      notebookPage.append(notebook.node);
+    }
+    editorPage.hidden = nbTab; notebookPage.hidden = !nbTab;
+    for (const b of tabs) b.setAttribute('aria-pressed', String(b.dataset.tab === (nbTab ? 'notebook' : 'editor')));
+    if (nbTab) notebook.shown();
+    try { api.storage.set('tab', nbTab ? 'notebook' : 'editor'); } catch { /* none */ }
+  }
+  editorPage.append(
     el('div', { class: 'pyp-bar' }, el('label', { class: 'pyp-langl' }, t('lang.label'), ' ', langSel)), langNote,
     el('div', { class: 'pyp-bar' }, bRun, bSel, bStep, bCur, bStop, bRec, recMark, bEx, bClear, bTools, bScripts, bOpen, bSave, fileIn),
     el('div', { class: 'pyp-ed' }, gut, ta),
     keep ? el('label', { class: 'pyp-keep', for: 'pyp-keep-' + api.addon.id }, keepBox, t('panel.keep')) : '',
-    status, con, toolsBox, exBox, scBox, offRow, pkgRow);
+    status, con, toolsBox, exBox, scBox);
+  root.append(style, tabs.length ? el('div', { class: 'pyp-tabs' }, tabs) : '', editorPage, notebookPage, offRow, pkgRow);
 
   // ---- editor: line numbers, tab, shortcuts
   let curLine = 0;   // the line Step is paused before (0 = none), marked in the gutter
@@ -478,5 +499,8 @@ export function mountPanel(api, { py, toolHost, jspi, keep, setSink, sizes, scri
   const sec = api.ui.panelSection({ id: 'python', title: t('panel.title'), side: 'right', render: (body) => { body.append(root); } });
   let tips = [];
   try { const BS = window.bootstrap; if (BS && BS.Tooltip) tips = [...root.querySelectorAll('[data-bs-toggle="tooltip"]')].map((n) => new BS.Tooltip(n)); } catch { /* the app has no Bootstrap: the title attribute shows */ }
-  return { dispose() { clearInterval(recTimer); document.removeEventListener('keydown', onF5); for (const x of tips) { try { x.dispose(); } catch { /* gone */ } } root.remove(); }, run, runEntry, runSource: runWithForm, refreshOffline, get text() { return ta.value; }, set text(v) { ta.value = v; ta.dispatchEvent(new Event('input')); }, section: sec };
+  let startTab = null;
+  try { startTab = api.storage.get('tab'); } catch { /* none */ }
+  if (tabs.length) setTab(startTab === 'notebook' ? 'notebook' : 'editor');
+  return { dispose() { if (notebook) notebook.dispose(); clearInterval(recTimer); document.removeEventListener('keydown', onF5); for (const x of tips) { try { x.dispose(); } catch { /* gone */ } } root.remove(); }, run, runEntry, runSource: runWithForm, refreshOffline, get text() { return ta.value; }, set text(v) { ta.value = v; ta.dispatchEvent(new Event('input')); }, section: sec };
 }

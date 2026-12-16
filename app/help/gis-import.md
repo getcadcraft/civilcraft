@@ -13,16 +13,16 @@ City and county GIS departments hand out site context as GIS files: parcels, eas
 | Shapefile | The `.shp` together with its `.shx`, `.dbf`, `.prj` and `.cpg` (select them all), or the `.zip` they came in. A zip holding several shapefiles gives several layers. |
 | GeoJSON | The `.geojson` file (a `.json` file whose first lines say `FeatureCollection` or `Feature` works too). |
 | GeoPackage | The `.gpkg` file. Every feature table in it is listed. |
-| KML or KMZ | The `.kml` file (from Google Earth or a web map), or the zipped `.kmz`. Each folder becomes a layer (split into points, lines and polygons when it holds several kinds); a placemark's name, description and extended data become its attributes. Heights are in meters and latitude and longitude, as in GeoJSON. |
+| KML or KMZ | The `.kml` file (from a map program or a web map), or the zipped `.kmz`. Each folder becomes a layer (split into points, lines and polygons when it holds several kinds); a placemark's name, description and extended data become its attributes. Heights are in meters and latitude and longitude, as in GeoJSON. |
 
 Points, multipoints, lines, polygons with holes and multi-part shapes are read, with their elevations (z) when the file has them. Measure (M) values are left out. Elevation grids and LiDAR open the same way: see [Elevation grids and LiDAR](topic:elevation-grids-and-lidar).
 
 ## Open the files
 
-1. Click {{ui:Import}} in the **GIS** group (or {{ui:Open}}), choose the files, or drop them on the plan. The files are read on this computer; nothing is uploaded.
+1. Click {{ui:Import}} in the **GIS** group (or {{ui:Open}}; in the PRO layouts, **Import GIS data…** on the **Geometry** tab), choose the files, or drop them on the plan. The files are read on this computer; nothing is uploaded.
 2. The **Import GIS data** dialog lists every layer found: its kind, how many features (and how many have no geometry), how many attribute fields, and the coordinate system the file names. Untick the layers you do not want.
 3. Read the **Coordinate system** part (below) and the **What will happen** line, then click {{ui:Import}}.
-4. The layers appear on the plan and under **GIS layers** in the left panel. The import is one step: {{key:Mod+Z}} takes it back.
+4. For a KML or KMZ the box **Put the points and lines in the drawing as well** is ticked: each point placemark also becomes a survey point and each line or polygon outline a drawn polyline, in the same step. The layers appear on the plan and under **GIS layers** in the left panel. The import is one step: {{key:Mod+Z}} takes it back.
 
 A large file shows a progress line over the plan with a {{ui:Cancel}} button.
 
@@ -32,7 +32,8 @@ GIS files say where they are through a coordinate system (a shapefile's `.prj`, 
 
 - **The project has a coordinate system** (set in {{ui:Coordinates}}): every layer with a system of its own is converted into it, including a ground or local adjustment. A file with no `.prj` gets two choices: **Same as the project** (its numbers are loaded as they are) or **Pick the file's system**.
 - **The project has none, and the file is in a projected system in your project's units** (a state plane zone in US survey feet for a feet project, for example): the dialog offers **Use that system as the project's coordinate system**. It is set in the same undo step as the import. Nothing in the project moves; the system only says what the numbers mean. You can pick another system for the project instead, and the layers are converted into it.
-- **The project has none, and the file is in latitude and longitude** (every GeoJSON) **or in other units**: {{ui:Import}} stays grayed out until you choose the project's coordinate system. The picker starts near the data.
+- **The project has none, and the file is in latitude and longitude** (every KML, KMZ and GeoJSON): the dialog proposes **the UTM zone the data falls in** (WGS 84 / UTM zone 51N, for example), says so by name and unit, and a file that crosses a zone line says it spans two. An empty project in feet changes to meters with it, in the same undo step. You can pick another system from the same place. A project that already holds drawing data in feet is not relabeled: {{ui:Import}} stays grayed out until you choose the project's coordinate system, and the picker starts near the data. For a KML, see [Bring a KML from a map program into a UTM project](topic:kml-into-a-utm-project).
+- **The project has none, and the file is in a projected system in other units** (meters for a feet project, or the other way round): an empty project is offered that system and changes its units with it; a project with data picks a system as above.
 - **Neither the project nor the files name a system**: the numbers are loaded as they are, and the dialog says so.
 
 Elevations are converted too: GeoJSON heights are meters (the GeoJSON standard says so); other files' heights are taken in the unit of their own system.
@@ -89,4 +90,4 @@ When a LandXML file you open has a `CoordinateSystem` element (an EPSG code, a W
 - Every reader was compared with GDAL, the library most GIS programs use to read these files, on files GDAL wrote: shapefiles of every kind with and without elevations, multi-part lines, polygons with holes, empty geometries, text, number, date and true/false attributes, UTF-8 and Windows-1252 text with and without a `.cpg`, a zip of several shapefiles, GeoJSON with every geometry type, and a GeoPackage with four tables. Every geometry, elevation and attribute matched.
 - Positions converted from latitude and longitude, and from UTM, matched PROJ (the projection library behind GDAL) to 3 mm.
 - Damaged files (cut short, lying about their sizes, bad zips, bad GeoPackages) give one plain message; nothing hangs.
-- Nothing here has been opened in other GIS programs yet, and file geodatabases, KML and KMZ are not read yet (see [Not built yet](topic:not-built-yet)).
+- Nothing here has been opened in other GIS programs yet, and file geodatabases are not read yet (see [Not built yet](topic:not-built-yet)).

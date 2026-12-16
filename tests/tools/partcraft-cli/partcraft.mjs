@@ -20,13 +20,15 @@
  *   partcraft to-script <part> -o <x.pcscript>         part → script (STEP of imports written beside it) [--exact]
  *   partcraft grammar   [--out-dir <dir>]              pcscript.gbnf and pcscript.schema.json: the script language for a
  *                       text generator that holds its output to a grammar or a JSON Schema (0.14 MW.135)
+ *   partcraft guides    [<name>] [--json]              the script technique guides: the list, or one guide's advice and example
+ *                                                      (the advice as % comments, so the output saved as a .craft file runs)
  *   partcraft rollback  <part> [<feature> | --steps n] move the rollback bar back (default one feature)
  *   partcraft forward   <part> [--steps n | --end]     move it forward
  *   partcraft save-step <part> --step <name|n> --out <new.json>   a past step as a part of its own (0.14 MW.324); the source file is not touched
  *   partcraft check     <part> [--strict]              the operator-discipline lint; a failed `expect` line of the part is an error (exit 1)
  *                       [--report <dir> [--size 800] [--no-step] [--no-pictures]]  also writes report.json (expect lines, soundness of the
  *                       triangles, volume, size, parameters), front/top/right/iso.png and part.step; a solid that is not closed or cuts itself is an error
- *   partcraft report    <file> [--json]                the Open report of an STL, OBJ, 3MF, STEP or B-rep file (what was read, what was left out, what is
+ *   partcraft report    <file> [--json]                the Open report of an STL, OBJ, 3MF, STEP, B-rep, 3DM or DXF file (what was read, what was left out, what is
  *                       wrong with the result), or the one kept in a part file; exit 1 when there are errors (0.14 MW.391)
  *   partcraft run       <script.craft|.lua>            run a CraftScript (or Lua) script in Node (docs/apps/craftscript.md)
  *                       [--part file] [--load name=file …] [--save-ws out.h5|.json] [--budget steps] [--lib dir]
@@ -427,6 +429,24 @@ const commands = {
     say(`Wrote ${written.join(', ')}.`);
     finish(0, { written });
   },
+  async guides(pos) {
+    if (pos.length > 1) throw new Usage('partcraft guides [<name>].');
+    const { SCRIPT_GUIDES } = await import(DEV + 'script-ref-tools.js');   // one source: the text an assistant reads in the app
+    const names = SCRIPT_GUIDES.map((g) => g.name);
+    if (!pos.length) {
+      const wide = Math.max(...names.map((n) => n.length));
+      for (const g of SCRIPT_GUIDES) say(`${g.name.padEnd(wide)}  ${g.title}`);
+      finish(0, { guides: SCRIPT_GUIDES.map(({ name, title }) => ({ name, title })) });
+      return;
+    }
+    const g = SCRIPT_GUIDES.find((x) => x.name === pos[0]);
+    if (!g) throw new Usage(`No guide "${pos[0]}". Guides: ${names.join(', ')}.`);
+    say(`% ${g.title}`);
+    say(`% ${g.text}`);
+    say();
+    say(g.script.replace(/\n$/, ''));
+    finish(0, { guide: g });
+  },
   async 'to-script'(pos, opt) {
     const [file] = pos;
     if (!file || !opt.out) throw new Usage('partcraft to-script <part> -o <x.pcscript> [--exact].');
@@ -440,7 +460,7 @@ const commands = {
   },
 
   async rollback(pos, opt) { return roll(pos, opt, -1); },
-  /** 0.14 MW.391: the Open report of a file from another program (STL, OBJ, 3MF, STEP, B-rep), or the one kept in a part file; exit 1 on errors, 0 otherwise. */
+  /** 0.14 MW.391: the Open report of a file from another program (STL, OBJ, 3MF, STEP, B-rep, 3DM, DXF), or the one kept in a part file; exit 1 on errors, 0 otherwise. */
   async report(pos, opt) {
     if (!pos[0]) throw new Usage('report <file> [--json]');
     const OR = await import(DEV + 'open-report.js');

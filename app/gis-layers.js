@@ -44,9 +44,10 @@ export const gisOf = (project) => (project.state.gis ||= { layers: [], maps: [] 
 export const layerOf = (project, id) => gisOf(project).layers.find((l) => l.id === id) || null;
 export const featuresOf = (project, id) => project.gisFeatures.get(id) || [];
 
-export function addLayers(project, layers, { label = t('layers.undo.import'), crs, also } = {}) {
+export function addLayers(project, layers, { label = t('layers.undo.import'), crs, also, withPoints } = {}) {   // withPoints (FX.1212): (s, ids, map, ed) — survey points and drawn lines in the same undo step
   const ids = [];
-  const ok = project.editGis(label, (map, s) => {
+  const run = (fn) => (withPoints ? project.editGisPoints(label, (map, s, ed) => fn(map, s, ed)) : project.editGis(label, (map, s) => fn(map, s)));
+  const ok = run((map, s, ed) => {
     const g = s.gis ||= { layers: [], maps: [] };
     if (crs !== undefined) s.crs = crs;
     let k = g.layers.length;
@@ -58,6 +59,7 @@ export function addLayers(project, layers, { label = t('layers.undo.import'), cr
       map.set(id, l.features);
     }
     also?.(s, ids, map);   // Super 0.1 (scan-start-ui.js): more of the same step, e.g. a scan's old drawing out and its record updated
+    withPoints?.(s, ids, map, ed);   // after `also`, so a units change in the same step is seen
     return map;
   });
   return ok ? ids : [];

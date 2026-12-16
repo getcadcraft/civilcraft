@@ -118,5 +118,49 @@ section('over the limit');
   ok(b.limited && b.straightenOff && count(b.relations, 'horizontal') === SD.LIMIT + 1, `${SD.LIMIT + 1} lines: limited, every one horizontal (planned in ${Date.now() - t0} ms)`);
 }
 
+section('MW.653: Flip curve');
+{
+  const F = await import(DEV + 'sketch-flip.js');
+  const xy = (sk, id) => S.pointXY(sk, id);
+  const same = (a, b) => near(a[0], b[0], 1e-12) && near(a[1], b[1], 1e-12);
+  const sk = S.newSketch(), a = S.addArc(sk, [5, -3], [0, 0], [10, 0]);
+  const arc = () => S.byId(sk, a.id), r0 = S.radiusOf(sk, arc()), sweep0 = S.arcAngles(sk, arc()).sweep;
+  const mid = () => { const g = S.arcAngles(sk, arc()); return [g.c[0] + g.r * Math.cos(g.a0 + g.sweep / 2), g.c[1] + g.r * Math.sin(g.a0 + g.sweep / 2)]; };
+  const m0 = mid();
+  let r = F.flipCurves(sk, [a.id]);
+  ok(r.flipped.length === 1 && !r.dropped.length && same(xy(sk, arc().s), [10, 0]) && same(xy(sk, arc().e), [0, 0]), 'arc: same ends, roles changed');
+  ok(same(xy(sk, arc().c), [5, 3]) && near(S.radiusOf(sk, arc()), r0, 1e-12) && near(S.arcAngles(sk, arc()).sweep, sweep0, 1e-12), 'arc: centre mirrored, same radius and sweep');
+  ok(same(mid(), [m0[0], -m0[1]]), 'arc: it bulges the other way');
+  F.flipCurves(sk, [a.id]);
+  ok(same(xy(sk, arc().c), [5, -3]) && same(mid(), m0), 'arc: twice is where it started');
+
+  // a line tangent at an end cannot stay tangent: named and dropped, the ends stay; the coincidence at the end is kept
+  const t = S.newSketch(), arc2 = S.addArc(t, [0, 5], [0, 0], [5, 5]);
+  const line = S.addLine(t, arc2.s, [-8, 0]);
+  S.addConstraint(t, 'tangent', [line.id, arc2.id]);
+  S.addConstraint(t, 'radius', [arc2.id]);
+  const ends = [xy(t, arc2.s), xy(t, arc2.e)];
+  r = F.flipCurves(t, [arc2.id]);
+  ok(r.dropped.length === 1 && r.dropped[0].type === 'tangent', 'tangent at an end: dropped and reported (' + r.dropped.map((c) => c.type) + ')');
+  ok(t.constraints.some((c) => c.type === 'coincident') && t.constraints.some((c) => c.type === 'radius'), 'the join and the radius dimension are kept');
+  const solved = solveSketch(t);
+  ok(solved.ok && same(xy(t, arc2.s), ends[0]) && same(xy(t, arc2.e), ends[1]), 'solving after does not move the ends');
+
+  // a centre shared with a circle stays; the arc gets its own
+  const h = S.newSketch(), a3 = S.addArc(h, [5, -3], [0, 0], [10, 0]);
+  h.entities.push({ id: 'c99', type: 'circle', c: a3.c, r: 1 });
+  F.flipCurves(h, [a3.id]);
+  ok(same(xy(h, S.byId(h, 'c99').c), [5, -3]) && same(xy(h, S.byId(h, a3.id).c), [5, 3]), 'a shared centre is not moved');
+
+  const sp = S.newSketch(), s = S.addSpline(sp, [[0, 0], [3, 4], [7, 2], [10, 0]], { kind: 'control' });
+  const sid = s.id, ids = () => S.byId(sp, sid).pts;
+  r = F.flipCurves(sp, [sid]);
+  ok(r.flipped.length === 1 && same(xy(sp, ids()[0]), [0, 0]) && same(xy(sp, ids()[1]), [3, -4]) && same(xy(sp, ids()[2]), [7, -2]) && same(xy(sp, ids()[3]), [10, 0]), 'spline: inner points mirrored, ends fixed');
+  const flat = S.newSketch(), f2 = S.addSpline(flat, [[0, 0], [5, 0], [10, 0]], { kind: 'control' });
+  ok(F.flipCurves(flat, [f2.id]).skipped[0]?.why === 'straight', 'a straight spline says so');
+  const l2 = S.addLine(flat, [0, 9], [9, 9]);
+  ok(F.flipCurves(flat, [l2.id]).skipped[0]?.why === 'kind', 'a line is not flipped');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

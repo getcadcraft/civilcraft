@@ -54,7 +54,7 @@ export function publicName(app, local) {
 
 /** A failure the assistant can act on (AI-CONNECT-SPEC § 2.5): code from ERROR_CODES, one plain sentence, 1–3 things to try. */
 export class ToolError extends Error {
-  constructor(code, message, extra = {}) { super(message); this.name = 'ToolError'; this.code = ERROR_CODES.includes(code) ? code : 'failed'; this.next = extra.next || []; this.retry = extra.retry || (this.code === 'busy' ? 'later' : 'never'); if (extra.group) this.group = extra.group; if (extra.refused) this.refused = true; if (extra.elements) this.elements = extra.elements; }
+  constructor(code, message, extra = {}) { super(message); this.name = 'ToolError'; this.code = ERROR_CODES.includes(code) ? code : 'failed'; this.next = extra.next || []; this.retry = extra.retry || (this.code === 'busy' ? 'later' : 'never'); if (extra.group) this.group = extra.group; if (extra.refused) this.refused = true; if (extra.elements) this.elements = extra.elements; if (extra.fields) this.fields = extra.fields; }
 }
 
 /** A tool result with its own content list (images) and optional structured data. */
@@ -98,45 +98,97 @@ export function groupHints(group) {
 const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
 const fits = (t, v) => { const k = typeOf(v); return t === k || (t === 'number' && k === 'integer'); };
 
+/** A value that passes `schema`, for an error that has to show one (MW.684); undefined when none can be made from the schema alone. */
+export function exampleFor(schema, depth = 0) {
+  if (!schema || typeof schema !== 'object' || depth > 3) return undefined;
+  const made = (() => {
+    if (schema.default !== undefined) return JSON.parse(JSON.stringify(schema.default));
+    if (schema.const !== undefined) return schema.const;
+    if (schema.enum) return schema.enum[0];
+    if (schema.anyOf || schema.oneOf) return exampleFor((schema.anyOf || schema.oneOf)[0], depth + 1);
+    const t = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+    if (t === 'number' || t === 'integer') {
+      let n = Math.max(1, schema.minimum ?? 1);   // 1, not a minimum of 0: a size of nothing shows the wrong idea
+      if (schema.maximum !== undefined && n > schema.maximum) n = schema.maximum;
+      return t === 'integer' ? Math.ceil(n) : n;
+    }
+    if (t === 'string') return 'text'.padEnd(Math.min(schema.minLength || 0, 80), 'x').slice(0, schema.maxLength ?? 80);
+    if (t === 'boolean') return true;
+    if (t === 'null') return null;
+    if (t === 'array') {
+      const n = schema.minItems || 0, item = n ? exampleFor(schema.items || { type: 'string' }, depth + 1) : undefined;
+      return n > 8 || (n && item === undefined) ? undefined : Array.from({ length: n }, () => item);
+    }
+    if (t === 'object') {
+      const o = {};
+      for (const r of schema.required || []) { const v = exampleFor((schema.properties || {})[r], depth + 1); if (v === undefined) return undefined; o[r] = v; }
+      return o;
+    }
+    return undefined;
+  })();
+  // only what really passes is shown (a pattern, say, cannot be answered from the schema)
+  return made !== undefined && checkSchema(schema, JSON.parse(JSON.stringify(made))).length === 0 ? made : undefined;
+}
+
+/** What the schema wants there, in a few words: 'number', 'one of "a", "b"', 'at most 10'. */
+function expectedOf(schema) {
+  if (!schema || typeof schema !== 'object') return 'a value';
+  if (schema.const !== undefined) return JSON.stringify(schema.const);
+  if (schema.enum) return 'one of ' + schema.enum.map((x) => JSON.stringify(x)).join(', ');
+  if (schema.type) return [].concat(schema.type).join(' or ');
+  return 'one of the allowed shapes';
+}
+
+export const MAX_ERROR_FIELDS = 8;
+
 /**
  * Check a value against the JSON Schema subset tools use (type, enum, const, minimum, maximum, minLength, maxLength,
  * pattern, items, minItems, maxItems, properties, required, additionalProperties: false, anyOf / oneOf) and fill in
- * defaults of object properties. → list of problems ([] = fine).
+ * defaults of object properties. → list of problems ([] = fine), one sentence each.
+ * `fields` (MW.684): an array that also gets the first MAX_ERROR_FIELDS problems as { path, message, expected, example? },
+ * path without the leading "arguments." (e.g. steps[2].height).
  */
-export function checkSchema(schema, value, where = 'arguments', out = []) {
+export function checkSchema(schema, value, where = 'arguments', out = [], fields = null) {
   if (!schema || typeof schema !== 'object') return out;
+  const bad = (at, rest, expected, sch) => {
+    const message = at + rest;
+    out.push(message);
+    if (!fields || fields.length >= MAX_ERROR_FIELDS) return;
+    const example = sch ? exampleFor(sch) : undefined;
+    fields.push({ path: at.replace(/^arguments(\.|(?=\[))/, ''), message, expected, ...(example !== undefined ? { example } : {}) });
+  };
   if (schema.anyOf || schema.oneOf) {
     const alts = schema.anyOf || schema.oneOf;
-    if (!alts.some((s) => checkSchema(s, value, where).length === 0)) out.push(where + ' does not match any of the allowed shapes.');
+    if (!alts.some((s) => checkSchema(s, value, where).length === 0)) bad(where, ' does not match any of the allowed shapes.', alts.map(expectedOf).join(' or '), schema);
     return out;
   }
   if (schema.type) {
     const ts = Array.isArray(schema.type) ? schema.type : [schema.type];
-    if (!ts.some((t) => fits(t, value))) { out.push(where + ' must be ' + ts.join(' or ') + '.'); return out; }
+    if (!ts.some((t) => fits(t, value))) { bad(where, ' must be ' + ts.join(' or ') + '.', ts.join(' or '), schema); return out; }
   }
-  if (schema.const !== undefined && value !== schema.const) out.push(where + ' must be ' + JSON.stringify(schema.const) + '.');
-  if (schema.enum && !schema.enum.includes(value)) out.push(where + ' must be one of ' + schema.enum.map((x) => JSON.stringify(x)).join(', ') + '.');
+  if (schema.const !== undefined && value !== schema.const) bad(where, ' must be ' + JSON.stringify(schema.const) + '.', JSON.stringify(schema.const), schema);
+  if (schema.enum && !schema.enum.includes(value)) bad(where, ' must be one of ' + schema.enum.map((x) => JSON.stringify(x)).join(', ') + '.', expectedOf(schema), schema);
   if (typeof value === 'number') {
-    if (schema.minimum !== undefined && value < schema.minimum) out.push(where + ' must be at least ' + schema.minimum + '.');
-    if (schema.maximum !== undefined && value > schema.maximum) out.push(where + ' must be at most ' + schema.maximum + '.');
+    if (schema.minimum !== undefined && value < schema.minimum) bad(where, ' must be at least ' + schema.minimum + '.', 'at least ' + schema.minimum, schema);
+    if (schema.maximum !== undefined && value > schema.maximum) bad(where, ' must be at most ' + schema.maximum + '.', 'at most ' + schema.maximum, schema);
   }
   if (typeof value === 'string') {
-    if (schema.minLength !== undefined && value.length < schema.minLength) out.push(where + ' must have at least ' + schema.minLength + ' characters.');
-    if (schema.maxLength !== undefined && value.length > schema.maxLength) out.push(where + ' must have at most ' + schema.maxLength + ' characters.');
-    if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value)) out.push(where + ' is not in the expected form.');
+    if (schema.minLength !== undefined && value.length < schema.minLength) bad(where, ' must have at least ' + schema.minLength + ' characters.', 'at least ' + schema.minLength + ' characters', schema);
+    if (schema.maxLength !== undefined && value.length > schema.maxLength) bad(where, ' must have at most ' + schema.maxLength + ' characters.', 'at most ' + schema.maxLength + ' characters', schema);
+    if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value)) bad(where, ' is not in the expected form.', 'text matching ' + schema.pattern, schema);
   }
   if (Array.isArray(value)) {
-    if (schema.minItems !== undefined && value.length < schema.minItems) out.push(where + ' must have at least ' + schema.minItems + ' items.');
-    if (schema.maxItems !== undefined && value.length > schema.maxItems) out.push(where + ' must have at most ' + schema.maxItems + ' items.');
-    if (schema.items) value.forEach((x, i) => checkSchema(schema.items, x, where + '[' + i + ']', out));
+    if (schema.minItems !== undefined && value.length < schema.minItems) bad(where, ' must have at least ' + schema.minItems + ' items.', 'at least ' + schema.minItems + ' items', schema);
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) bad(where, ' must have at most ' + schema.maxItems + ' items.', 'at most ' + schema.maxItems + ' items', schema);
+    if (schema.items) value.forEach((x, i) => checkSchema(schema.items, x, where + '[' + i + ']', out, fields));
   }
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const props = schema.properties || {};
-    for (const r of schema.required || []) if (value[r] === undefined) out.push(where + '.' + r + ' is required.');
+    for (const r of schema.required || []) if (value[r] === undefined) bad(where + '.' + r, ' is required.', expectedOf(props[r]), props[r]);
     for (const [k, v] of Object.entries(value)) {
-      if (props[k]) checkSchema(props[k], v, where + '.' + k, out);
-      else if (schema.additionalProperties === false) out.push(where + '.' + k + ' is not a known argument.');
-      else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') checkSchema(schema.additionalProperties, v, where + '.' + k, out);
+      if (props[k]) checkSchema(props[k], v, where + '.' + k, out, fields);
+      else if (schema.additionalProperties === false) bad(where + '.' + k, ' is not a known argument.', Object.keys(props).length ? 'one of the known names: ' + Object.keys(props).slice(0, 30).join(', ') : 'no arguments here');
+      else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') checkSchema(schema.additionalProperties, v, where + '.' + k, out, fields);
     }
     for (const [k, p] of Object.entries(props)) if (value[k] === undefined && p && p.default !== undefined) value[k] = JSON.parse(JSON.stringify(p.default));
   }
@@ -230,7 +282,7 @@ export function createDispatcher(opts = {}) {
       };
       const fail = (msg, outcome = 'error', code = 'failed', extra = {}) => {
         msg = leaving(String(msg), false);
-        const error = { code: ERROR_CODES.includes(code) ? code : 'failed', message: String(msg), next: extra.next || [], retry: extra.retry || (code === 'busy' ? 'later' : 'never'), ...(extra.group ? { group: extra.group } : {}), ...(Array.isArray(extra.elements) && extra.elements.length ? { elements: extra.elements.slice(0, 10) } : {}) };   // GH.6: the GlobalIds of the elements the failed call was about
+        const error = { code: ERROR_CODES.includes(code) ? code : 'failed', message: String(msg), next: extra.next || [], retry: extra.retry || (code === 'busy' ? 'later' : 'never'), ...(extra.group ? { group: extra.group } : {}), ...(Array.isArray(extra.elements) && extra.elements.length ? { elements: extra.elements.slice(0, 10) } : {}), ...(Array.isArray(extra.fields) && extra.fields.length ? { fields: leaving(extra.fields.slice(0, MAX_ERROR_FIELDS), false) } : {}) };   // GH.6: the GlobalIds of the elements the failed call was about; MW.684: fields = the wrong arguments by path
         const text = error.message + (error.next.length ? ' Try: ' + error.next.join(' ') : '') + (error.elements ? ' Elements: ' + error.elements.map((x) => x.guid + (x.found === false ? ' (not in the model)' : ' (' + [x.class, x.name].filter(Boolean).join(' ') + ')')).join(', ') + '.' : '');
         return finish({ content: [{ type: 'text', text }], structuredContent: { isError: true, error }, isError: true }, outcome, msg);
       };
@@ -242,8 +294,9 @@ export function createDispatcher(opts = {}) {
       if (typeof a !== 'object' || Array.isArray(a)) return fail('arguments must be an object.', 'refused', 'invalid_argument');
       let copy = JSON.parse(JSON.stringify(a));
       if (opts.incoming) { try { copy = opts.incoming(copy, { tool: t.name }) || copy; } catch { /* the arguments as they came */ } }   // model data only: a path given out with "~" for the user's folder comes back whole
-      const problems = checkSchema(schemaOf(t), copy);
-      if (problems.length) return fail('Invalid arguments: ' + problems.slice(0, 8).join(' '), 'refused', 'invalid_argument', { next: ['Read this tool\'s inputSchema and call it again with the fields it lists.'] });
+      const fields = [];
+      const problems = checkSchema(schemaOf(t), copy, 'arguments', [], fields);
+      if (problems.length) return fail('Invalid arguments: ' + problems.slice(0, 8).join(' '), 'refused', 'invalid_argument', { fields, next: ['Read this tool\'s inputSchema and call it again with the fields it lists.'] });
       const preview = copy.preview === true && !ownPreview(t);
       if (!ownPreview(t)) delete copy.preview;
       if (preview) entry.preview = true;
@@ -316,8 +369,8 @@ export function createDispatcher(opts = {}) {
         return finish(res, entry.outcome === 'suggested' ? 'suggested' : 'ok');
       } catch (err) {
         if (extra.signal && extra.signal.aborted) return fail('The call was canceled.', 'error', 'failed');
-        if (err instanceof ToolError || (err && err.name === 'ToolError')) return fail(err.message, err.refused ? 'refused' : 'error', err.code, { next: err.next, retry: err.retry, group: err.group, elements: err.elements });
-        return fail(err && err.message ? err.message : String(err), err && err.refused ? 'refused' : 'error', 'failed', { elements: err && err.elements });
+        if (err instanceof ToolError || (err && err.name === 'ToolError')) return fail(err.message, err.refused ? 'refused' : 'error', err.code, { next: err.next, retry: err.retry, group: err.group, elements: err.elements, fields: err.fields });
+        return fail(err && err.message ? err.message : String(err), err && err.refused ? 'refused' : 'error', 'failed', { elements: err && err.elements, fields: err && err.fields });
       }
     },
 

@@ -126,11 +126,13 @@ function mount(cfg, reg) {
     closeMenus();
     const w = why(c, target(c));
     if (w) { status(T('shell.input.cant', { cmd: label(id), why: w }), true); return false; }
+    let done = false;
     if (H.prepare) {
       const p = await H.prepare(c);
-      if (p) { status(T('shell.input.cant', { cmd: label(id), why: p }), true); return false; }
+      if (p && p !== true) { status(T('shell.input.cant', { cmd: label(id), why: p }), true); return false; }
+      done = p === true;   // prepare() ran the command itself (CadCraft's Open a sample, FX.1196): no click
     }
-    target(c)?.click();
+    if (!done) target(c)?.click();
     last = id;
     window.dispatchEvent(new CustomEvent('cc-input-run', { detail: { id, label: label(id) } }));   // BK.147: the history of what led to here (ai-history.js) lists the commands a person started
     if (rememberSplit(id)) {   // the used tool is now the split's face
@@ -199,12 +201,21 @@ function mount(cfg, reg) {
   // ---- 0.7 RIBBON-COMPACT: split buttons, inline controls, a group's extra tools, arrows inside a group ----
   const live = (id) => { const c = byId.get(id); return !!c && !(c.optional && !target(c)); };
   /** A split button: the face is the last tool used (S.splits, per app), a small arrow lists them all. */
-  function splitBtn(ids, size) {
+  function splitBtn(ids, size, menu) {
     const have = ids.filter(live);
     if (!have.length) return null;
     const key = ids.join('+'), saved = (S.splits || {})[key];
     const face = have.includes(saved) ? saved : have[0];
     const big = size === 'lg';
+    if (menu) {   // owner 2026-12-13: a menu split is one button that only opens its list (the face is the summary, named by the menu's label)
+      const name = tx(menu.label), c = byId.get(have[0]);
+      const list = el('div', { className: 'cc-in-list', role: 'menu', 'aria-label': name });
+      for (const id of have) list.append(menuItem(id));
+      return el('div', { className: 'cc-in-split cc-in-split-' + size, 'data-split': key },
+        el('details', { className: 'cc-in-menu cc-in-splitmenu cc-in-split-menu', 'data-in-menu': '' },
+          el('summary', { className: 'cc-in-tool cc-in-rv ' + (big ? 'cc-in-big' : 'cc-in-sm'), title: name, 'aria-label': name },
+            el('i', { className: 'bi ' + (c?.icon || 'bi-dot'), 'aria-hidden': 'true' }), el('span', {}, name, el('i', { className: 'bi bi-caret-down-fill cc-in-split-caret', 'aria-hidden': 'true' }))), list));
+    }
     const btn = toolBtn(face, big, !big);
     const list = el('div', { className: 'cc-in-list', role: 'menu', 'aria-label': label(face) });
     for (const id of have) list.append(menuItem(id));
@@ -257,7 +268,7 @@ function mount(cfg, reg) {
   function panelButtons(pn) {
     const lay = IP.panelLayout(pn);
     const plain = lay.every((x) => x.kind === 'cmd' && x.size === 'lg');
-    const nodes = lay.map((x) => (x.kind === 'cmd' ? toolBtn(x.id, true, x.size === 'sm') : x.kind === 'split' ? splitBtn(x.ids, x.size) : controlNode(x.name, x.size))).filter(Boolean);
+    const nodes = lay.map((x) => (x.kind === 'cmd' ? toolBtn(x.id, true, x.size === 'sm') : x.kind === 'split' ? splitBtn(x.ids, x.size, x.menu) : controlNode(x.name, x.size))).filter(Boolean);
     return { nodes, plain };
   }
   /** The last tool used becomes a split's face (per app, remembered). */
@@ -868,8 +879,9 @@ function mount(cfg, reg) {
   // ---- the command palette (app-palette.js): each command with the key of the style in use ----
   function paletteItems() {
     // the app bar's own buttons (Help, Settings, the palette itself) are listed by the palette as the shell's
-    return COMMANDS.filter((c) => !(c.optional && !target(c)) && !target(c)?.closest('.app-bar')).map((c) => {
-      const w = why(c, target(c));
+    // one button lookup per command (it was three: each is a search of the whole page, and Settings builds this list when it opens)
+    return COMMANDS.map((c) => [c, target(c)]).filter(([c, b]) => !(c.optional && !b) && !b?.closest('.app-bar')).map(([c, b]) => {
+      const w = why(c, b);
       const k = matcher?.keysOf(c.id)[0] || '';
       const place = IP.placeOf(prof, c.id);
       const where = place === '@bar' || place === '@quick' || !place ? '' : place.split('\u0000').map(tx).join(' › ');

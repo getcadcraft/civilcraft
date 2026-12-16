@@ -36,9 +36,9 @@ export const APP_EN = {
   cadcraft: {
     'ml.sys.more': 'UTM, EPSG number or your own…',
     'ml.sys.more.title': 'Coordinate system of this drawing',
-    'ml.sys.more.intro': 'Search by EPSG number, by UTM zone (UTM 33N) or by words from the name, load a .prj file, or choose from My projections. The drawing keeps the EPSG number, so a definition must match a listed system.',
+    'ml.sys.more.intro': 'Search by EPSG number, by UTM zone (UTM 33N) or by words from the name, load a .prj file, or choose from My projections. A system with no EPSG number is kept when it is WKT text, as a .prj holds it.',
     'ml.sys.more.help': 'Type a UTM zone or an EPSG number, or take a system from My projections. It is chosen here and set with Use this system, and saved in the DWG or DXF.',
-    'ml.sys.more.nocode': '{name} has no EPSG number and matches no listed system. This drawing keeps its system as an EPSG number, so pick a listed system.',
+    'ml.sys.more.nocode': '{name} has no EPSG number and is not WKT text, so a drawing cannot keep it. Paste its WKT text or open its .prj.',
     'ml.sys.more.chosen': '{name} is chosen. Set the placement and press Use this system.',
   },
 };
@@ -52,9 +52,9 @@ export const APP_ES = {
   cadcraft: {
     'ml.sys.more': 'UTM, número EPSG o uno propio…',
     'ml.sys.more.title': 'Sistema de coordenadas de este dibujo',
-    'ml.sys.more.intro': 'Busca por número EPSG, por zona UTM (UTM 33N) o por palabras del nombre, carga un archivo .prj o elige de Mis proyecciones. El dibujo guarda el número EPSG, así que una definición debe coincidir con un sistema de la lista.',
+    'ml.sys.more.intro': 'Busca por número EPSG, por zona UTM (UTM 33N) o por palabras del nombre, carga un archivo .prj o elige de Mis proyecciones. Un sistema sin número EPSG se guarda cuando es texto WKT, como el de un .prj.',
     'ml.sys.more.help': 'Escribe una zona UTM o un número EPSG, o toma un sistema de Mis proyecciones. Se elige aquí, se aplica con el botón de usar este sistema y se guarda en el DWG o DXF.',
-    'ml.sys.more.nocode': '{name} no tiene número EPSG ni coincide con un sistema de la lista. Este dibujo guarda su sistema como número EPSG, así que elige uno de la lista.',
+    'ml.sys.more.nocode': '{name} no tiene número EPSG y no es texto WKT, así que un dibujo no puede guardarlo. Pega su texto WKT o abre su .prj.',
     'ml.sys.more.chosen': 'Se eligió {name}. Indica la ubicación y pulsa el botón de usar este sistema.',
   },
 };

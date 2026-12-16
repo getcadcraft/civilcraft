@@ -76,14 +76,30 @@ function boot() {
     return item.title + (parts.length ? ' — ' + parts.join(', ') : '');
   }
 
+  const notes = new Map();   // item id → the note being typed (kept over a redraw)
+  function sendBack(set, it) {
+    const why = (notes.get(it.id) || '').trim();
+    if (!why) { P.body.querySelector('[data-note="' + it.id + '"]')?.focus(); return; }
+    notes.delete(it.id);
+    sug.reject(set.id, [it.id], 'person', why);
+  }
+  const noteRow = (set, it) => h('span', { class: 'cct-sg-note' },
+    h('input', { type: 'text', class: 'cct-sg-input', 'data-note': it.id, maxlength: 500, value: notes.get(it.id) || '', placeholder: T('shell.suggest.note.hint'), 'aria-label': T('shell.suggest.note.label'),
+      oninput: (e) => notes.set(it.id, e.target.value), onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendBack(set, it); } } }),
+    h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'send-back', onclick: () => sendBack(set, it) }, T('shell.suggest.sendback')));
+  const diffList = (it) => (it.diff && it.diff.length ? h('ul', { class: 'cct-sg-diff' }, it.diff.map((d) => h('li', {},
+    h('strong', { text: d.element }), ' · ', d.property + ': ', h('del', { text: d.old || T('shell.suggest.value.empty') }), ' → ', h('ins', { text: d.value || T('shell.suggest.value.empty') })))) : null);
+
   function itemRow(set, it) {
     const done = it.state !== 'pending';
     return h('li', { class: 'cct-sg-item is-' + it.state + (it.stale ? ' is-stale' : ''), 'data-item': it.id },
       h('button', { type: 'button', class: 'cct-link btn-link-cc', 'data-k': 'show', onclick: () => sug.focus(it.id), title: T('shell.suggest.show.title') }, words(it)),
       it.stale ? h('small', { class: 'cct-note', text: ' ' + T('shell.suggest.stale') }) : null,
-      done ? h('small', { class: it.state === 'failed' ? 'cct-err' : 'cct-snip', text: ' ' + T('shell.suggest.state.' + it.state) + (it.error ? ': ' + it.error : '') }) : h('span', { class: 'cct-act' },
+      done ? h('small', { class: it.state === 'failed' ? 'cct-err' : 'cct-snip', text: ' ' + (it.note ? T('shell.suggest.sentback', { note: it.note }) : T('shell.suggest.state.' + it.state) + (it.error ? ': ' + it.error : '')) }) : h('span', { class: 'cct-act' },
         h('button', { type: 'button', class: 'cct-ib btn-icon-cc', 'data-k': 'accept-item', title: T('shell.suggest.accept.item'), 'aria-label': T('shell.suggest.accept.item'), onclick: () => run(() => sug.accept(set.id, [it.id])) }, h('i', { class: 'bi bi-check-lg', 'aria-hidden': 'true' })),
-        h('button', { type: 'button', class: 'cct-ib btn-icon-cc', 'data-k': 'reject-item', title: T('shell.suggest.reject.item'), 'aria-label': T('shell.suggest.reject.item'), onclick: () => sug.reject(set.id, [it.id]) }, h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }))));
+        h('button', { type: 'button', class: 'cct-ib btn-icon-cc', 'data-k': 'reject-item', title: T('shell.suggest.reject.item'), 'aria-label': T('shell.suggest.reject.item'), onclick: () => sug.reject(set.id, [it.id]) }, h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
+      diffList(it),
+      done ? null : noteRow(set, it));
   }
 
   let busy = false, msg = '';
@@ -131,7 +147,12 @@ function boot() {
     if (msg) kids.push(h('p', { class: 'cct-err', role: 'alert', text: msg }));
     if (sets.some((s) => s.state !== 'pending' && s.state !== 'partial')) kids.push(h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'clear', onclick: () => sug.clearDone() }, T('shell.suggest.clear'))));
     const pb = projectBox(); if (pb) kids.push(pb);
+    // the note being typed keeps its caret when another suggestion redraws the panel
+    const was = P.body.contains(document.activeElement) && document.activeElement.dataset.note ? document.activeElement : null;
+    const at = was ? [was.dataset.note, was.selectionStart, was.selectionEnd] : null;
     P.body.replaceChildren(...kids);
+    const back = at && P.body.querySelector('[data-note="' + at[0] + '"]');
+    if (back) { back.focus(); back.setSelectionRange(at[1], at[2]); }
   }
 
   const api = {

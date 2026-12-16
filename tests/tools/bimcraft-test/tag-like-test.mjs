@@ -48,5 +48,37 @@ const boxed = nudge([it], [[-1e6, -1e6, 1e6, 1e6]], [], 100);
 ok(boxed.stuck === 1, 'no free place at all: left marked');
 const specs = tagLikeSpecs({ items: [{ target: 'g3', existing: null, offset: [1, 2], paper: 3 }, { target: 'g2', existing: 't2', offset: [4, 5], paper: 3 }] });
 ok(specs.place.length === 1 && specs.move.length === 1 && specs.move[0].guid === 't2' && specs.place[0].target === 'g3', 'specs: new tags and moved ones');
+// ---- MW.712: marks in a section (elev-marks.js): the same "like" rules with the view kind as an input
+{
+  const { frameOf } = await import('../../public_html/assets/apps/bimcraft/dev/elev-edit.js');
+  const M = await import('../../public_html/assets/apps/bimcraft/dev/elev-marks.js');
+  const key = 'section:0123456789abcdefghijkl';
+  const snap = { levels: [{ id: 1, guid: 'lv', elevation: 0, height: 3000 }], openings: [], walls: [
+    { id: 10, guid: 'back', storey: 1, a: [0, 4000], b: [8000, 4000], t: 200, height: 3000 },
+    { id: 11, guid: 'hid', storey: 1, a: [0, 6000], b: [8000, 6000], t: 200, height: 3000 }] };   // behind the first one: not seen
+  snap.openings = [['d1', 10, 'door', 1000, 900, 0, 2100], ['d2', 10, 'door', 3500, 900, 0, 2100], ['d3', 10, 'door', 6000, 900, 0, 2100], ['w1', 10, 'window', 2200, 1000, 900, 1200], ['dx', 11, 'door', 1000, 900, 0, 2100]]
+    .map(([guid, wall, kind, offset, width, sill, height]) => ({ guid, wall, kind, offset, width, sill, height }));
+  const F = frameOf(key, { levels: snap.levels, sections: [{ guid: key.slice(8), storey: 1, a: [-500, 1000], b: [8500, 1000], look: 'left', depth: 0 }] });
+  const ctx = { walls: snap.walls, openings: snap.openings.map((o, i) => ({ ...o, mark: (o.kind === 'door' ? 'D' : 'W') + (i + 1), typeName: o.kind })), names: {}, services: [] };
+  const seen = M.seenElements(F, snap, ctx);
+  ok(['d1', 'd2', 'd3', 'w1', 'back'].every((g) => seen.some((e) => e.guid === g)) && !seen.some((e) => e.guid === 'dx' || e.guid === 'hid'), 'section: what is behind a nearer wall is not seen', seen.map((e) => e.guid));
+  const example = { id: 'vmark-1', view: key, of: 'door', el: 'd1', src: 'mark', shape: 'box', leader: true, offset: [300, 1200] };
+  let q = M.markLike({ seen, marks: [example], ctx, example, key, ratio: 100 });
+  ok(q.specs.length === 2 && q.specs.every((x) => x.of === 'door' && x.offset[0] === 300 && x.offset[1] === 1200 && x.shape === 'box' && x.leader), 'section: Tag like copies place, shape and leader to the other doors seen', q.specs.map((x) => x.el));
+  const d2 = { id: 'vmark-2', view: key, of: 'door', el: 'd2', src: 'mark', shape: 'circle', leader: false, offset: [0, 0] };
+  q = M.markLike({ seen, marks: [example, d2], ctx, example, key });
+  ok(q.specs.length === 1 && q.left === 1, 'section: a marked door is left alone');
+  q = M.markLike({ seen, marks: [example, d2], ctx, example, key, replace: true });
+  ok(q.specs.length === 2 && q.specs.some((x) => x.id === 'vmark-2' && x.offset[1] === 1200), 'section: Replace moves it too');
+  const typed = { ...ctx, walls: snap.walls.map((w) => ({ ...w, typeName: 'Generic 200' })) }, seenT = M.seenElements(F, snap, typed);
+  const all = M.markAll({ seen: seenT, marks: [], ctx: typed, key, kinds: ['window', 'wall', 'door'], ratio: 100 });
+  const placed = M.placeMarks(all.specs.map((x, i) => ({ ...x, id: 'vmark-' + (i + 1) })), seenT, typed, 100);
+  const boxes = placed.map(M.boxOfMark);
+  ok(all.specs.length === 5 && all.stuck === 0 && boxes.every((a, i) => boxes.every((b, j) => i === j || !(a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]))), 'section: Tag all gives each a mark, none on another', [all.specs.length, all.stuck]);
+  // the mark follows its element
+  const moved = M.seenElements(F, { ...snap, openings: snap.openings.map((o) => (o.guid === 'd1' ? { ...o, offset: 1200 } : o)) }, ctx);
+  const [a0] = M.placeMarks([example], seen, ctx), [a1] = M.placeMarks([example], moved, ctx);
+  ok(Math.abs(Math.abs(a1.x - a0.x) - 200) < 1e-9 && a1.y === a0.y, 'section: the mark moves with its door', [a0.x, a1.x]);
+}
 console.log(`tag-like: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

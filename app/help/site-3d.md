@@ -59,6 +59,8 @@ Click {{ui:Show}} on the bar and tick or clear:
 |---|---|
 | Existing ground | The surface built from the survey points (or read from LandXML) |
 | Graded surface | The existing ground with the corridors and pads graded in (only when there are some) |
+| Proposed surface | The whole proposed surface drawn alone: the triangles of the graded surface that differ from the existing ground (off until chosen) |
+| Existing ground clipped | The existing ground with holes where the proposed surface lies, so cut areas are not hidden by the ground (off until chosen). With Surface color > Map layers the image is draped on it too |
 | Triangle edges | Every TIN edge, as lines |
 | Contours | Minor and major contours of each surface shown, at the plan's interval |
 | Surface edge | The outer edge of each surface shown, at its elevations |

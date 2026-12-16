@@ -62,12 +62,12 @@ export async function run({ ok, ROOT, W, AB, FA, FP, r, f0, A0, bl, dl, solveFra
     supports: [{ node: 'a', fix: [true, true, true, true, true, true] }, { node: 'b', fix: [true, true, false, false, false, false], k: [0, 0, 5000, 0, 2e9, 0] }, { node: 'g', fix: [false, false, true, false, false, false] }],
     plates: [{ id: 'P1', nodes: ['a', 'b', 'c', 'd'], t: 200, material: 'g2', from: { app: 'ifc', ref: 'slabguid' } }, { id: 'P2', nodes: ['a', 'b', 'f', 'e'], t: 150, material: 'g2' }],
     cases: [{ id: 'D', name: 'Dead', kind: 'dead', selfWeight: 1, loads: [{ type: 'node', node: 'e', F: [1000, 0, -2000, 0, 3e6, 0] }, { type: 'udl', member: 'B1', dir: 'Z', w: -5 }] },
-      { id: 'L', name: 'Live', kind: 'live', selfWeight: 0, loads: [{ type: 'udl', member: 'B1', dir: 'Z', w: -3, w2: -6, a: 1000, b: 4000 }, { type: 'point', member: 'B1', dir: 'Z', P: -12000, a: 2500 }, { type: 'udl', member: 'B2', dir: 'y', w: 2 }, { type: 'area', plate: 'P1', dir: 'Z', p: -0.003 }] }],
+      { id: 'L', name: 'Live', kind: 'live', selfWeight: 0, loads: [{ type: 'udl', member: 'B1', dir: 'Z', w: -3, w2: -6, a: 1000, b: 4000 }, { type: 'point', member: 'B1', dir: 'Z', P: -12000, a: 2500 }, { type: 'udl', member: 'B2', dir: 'y', w: 2 }, { type: 'area', plate: 'P1', dir: 'Z', p: -0.003 }, { type: 'area', plate: 'P2', dir: 'n', p: 0.001 }, { type: 'area', plate: 'P2', dir: 'X', p: 0.0005 }] }],
     combos: [{ id: 'C1', name: '1.2D + 1.6L', factors: [{ case: 'D', f: 1.2 }, { case: 'L', f: 1.6 }] }] }).model;
   const frame1 = { model: fm2 };
   const wop = AI.writeAnalyticalIfc(frame1);
   ed.modelChange(wop, { label: 'analytical full' });
-  ok(wop.leftOut.length === 1 && wop.leftOut[0].kind === 'area load', 'IFC: the area load on a plate is reported as not written');
+  ok(wop.leftOut.length === 0, 'IFC: every load is written, area loads on plates too', JSON.stringify(wop.leftOut));
   const b2 = AI.readAnalyticalIfc(W, ed.api, ed.mid);
   const near2 = (x, y) => Math.abs(x - y) <= 1e-6 * (1 + Math.abs(x));
   const cs = (m, id) => m.cases.find((c) => c.id === id);
@@ -87,10 +87,28 @@ export async function run({ ok, ROOT, W, AB, FA, FP, r, f0, A0, bl, dl, solveFra
   ok(sp && sp.fix.join() === 'true,true,false,false,false,false' && near2(sp.k[2], 5000) && near2(sp.k[4], 2e9) && sp.k[0] === 0, 'IFC: a spring keeps its stiffness on the free dofs');
   ok(b2.surfaceMembers === 2 && b2.model.plates.length === 2 && near2(b2.model.plates.find((p) => p.id === 'P1').t, 200) && b2.model.plates.find((p) => p.id === 'P2').nodes.join() === 'a,b,f,e' && b2.model.plates.find((p) => p.id === 'P1').from.ref === 'slabguid', 'IFC: two plates come back with thickness, corners and element');
   ok(AI.analyticalIfcInfo(W, ed.api, ed.mid).plates === 2, 'IFC: the info counts the surface members');
-  const noArea = { ...fm2, cases: fm2.cases.map((c) => ({ ...c, loads: c.loads.filter((l) => l.type !== 'area') })) };   // area loads are the one thing not written
-  const sA = solveFrame(noArea), sB = solveFrame(b2.model);
+  const areas = (m) => cs(m, 'L').loads.filter((l) => l.type === 'area').map((l) => l.plate + ' ' + l.dir + ' ' + Number(l.p.toPrecision(9))).sort().join(';');
+  ok(areas(b2.model) === 'P1 Z -0.003;P2 X 0.0005;P2 n 0.001', 'IFC: area loads come back on their plate, global or the plate\'s own z', areas(b2.model));
+  const sA = solveFrame(fm2), sB = solveFrame(b2.model);
   const Rk = (sol, c) => [...sol.results['case:' + c].reactions];
-  ok(sA.ok && sB.ok && ['D', 'L'].every((c) => Rk(sA, c).every((v, i) => Math.abs(v - Rk(sB, c)[i]) <= 1e-6 * (1 + Math.abs(v)))), 'IFC: the model read back runs to the same reactions in both cases');
+  ok(sA.ok && sB.ok && ['D', 'L'].every((c) => Rk(sA, c).every((v, i) => Math.abs(v - Rk(sB, c)[i]) <= 1e-6 * (1 + Math.abs(v)))), 'IFC: the model read back runs to the same reactions in both cases, area loads included');
+  // a surface action from elsewhere with a projected value keeps the total force; a varying one is left out
+  const variant = async (from, to) => {
+    const t = new TextDecoder().decode(ed.save()).replace(from, to);
+    const mm = new IfcModel(W, new W.IfcAPI());
+    await mm.load(new TextEncoder().encode(t));
+    const e2 = new IfcEditor(W, mm);
+    return AI.readAnalyticalIfc(W, e2.api, e2.mid);
+  };
+  // a slab listed clockwise: the file's own z points down, so the written value turns round and comes back as it was
+  const turned = { ...fm2, plates: fm2.plates.map((p) => (p.id === 'P1' ? { ...p, nodes: ['a', 'd', 'c', 'b'] } : p)), cases: fm2.cases.map((c) => (c.id === 'L' ? { ...c, loads: [{ type: 'area', plate: 'P1', dir: 'n', p: -0.002 }] } : { ...c, loads: [] })) };
+  ed.modelChange(AI.writeAnalyticalIfc({ model: turned }), { label: 'turned' });
+  ok(areas(AI.readAnalyticalIfc(W, ed.api, ed.mid).model) === 'P1 n -0.002' && /IFCSTRUCTURALLOADPLANARFORCE\('L P1',\$?[^)]*0\.002/.test(new TextDecoder().decode(ed.save()).replace(/-0\.002/g, 'NEG')), 'IFC: a slab listed clockwise writes its own-z load turned round and reads it back');
+  ed.undo();
+  const bil = await variant(/\.TRUE_LENGTH\.,\.CONST\./g, '.TRUE_LENGTH.,.BILINEAR.');
+  ok(bil.leftOut.filter((x) => x.kind === 'surface action').length === 3 && areas(bil.model) === '', 'IFC: a surface load that is not uniform is left out');
+  const prj = await variant(/\.TRUE_LENGTH\./g, '.PROJECTED_LENGTH.');
+  ok(areas(prj.model) === 'P1 Z -0.003' && prj.leftOut.filter((x) => x.kind === 'surface action').length === 1, 'IFC: a projected value on a flat slab is the same load; along a wall it is none, and projected in own axes is left out', areas(prj.model));
   const saved2 = ed.save(), m3 = new IfcModel(W, new W.IfcAPI());
   await m3.load(saved2);
   const ed3 = new IfcEditor(W, m3), b3 = AI.readAnalyticalIfc(W, ed3.api, ed3.mid), txt2 = new TextDecoder().decode(saved2);
@@ -99,7 +117,7 @@ export async function run({ ok, ROOT, W, AB, FA, FP, r, f0, A0, bl, dl, solveFra
   // writing again replaces: no doubled loads or cases
   ed.modelChange(AI.writeAnalyticalIfc(frame1), { label: 'again' });
   const b4 = AI.readAnalyticalIfc(W, ed.api, ed.mid);
-  ok(b4.model.cases.length === 2 && cs(b4.model, 'L').loads.length === 3 && b4.model.plates.length === 2, 'IFC: writing again replaces the cases and loads');
+  ok(b4.model.cases.length === 2 && cs(b4.model, 'L').loads.length === 6 && b4.model.plates.length === 2, 'IFC: writing again replaces the cases and loads');
   const after = new TextDecoder().decode(ed.save());
   ok((after.match(/IFCSTRUCTURALLOADLINEARFORCE\(/g) || []).length === (txt2.match(/IFCSTRUCTURALLOADLINEARFORCE\(/g) || []).length, 'IFC: no load records are left behind by a second write');
   // a temperature load from elsewhere is reported as left out, nothing breaks
@@ -114,6 +132,27 @@ export async function run({ ok, ROOT, W, AB, FA, FP, r, f0, A0, bl, dl, solveFra
   let b5 = null, thrown = null;
   try { b5 = AI.readAnalyticalIfc(W, ed5.api, ed5.mid); } catch (e) { thrown = e; }
   ok(!thrown && b5 && b5.leftOut.some((x) => /temperature/.test(x.kind)) && b5.model.members.length === 4, 'IFC: a temperature load is listed as left out and the rest reads', thrown ? String(thrown.message) : JSON.stringify(b5?.leftOut));
+  // beams of its own and records: the choice is kept on the project, writing or removing the records clears it
+  const { op } = await bl('model-ops.js');
+  const choose = (source, settings = '') => ed.modelChange(op((w) => { AI.putRecordsChoice(w, { source, settings }); return { id: 0, ids: [], made: new Map() }; }), { label: 'choice' });
+  ok(AI.readRecordsChoice(W, ed.api, ed.mid).source === '', 'choice: none asked yet (the records are the default)');
+  choose('beams', '{"cases":[],"combos":[]}');
+  const kept = AI.readRecordsChoice(W, ed.api, ed.mid);
+  ok(kept.source === 'beams' && kept.settings.includes('cases'), 'choice: kept with the file');
+  ed.modelChange(AI.writeAnalyticalIfc(frame1), { label: 'written again' });
+  ok(AI.readRecordsChoice(W, ed.api, ed.mid).source === '' && AI.readRecordsChoice(W, ed.api, ed.mid).settings === '', 'choice: writing the records again clears it');
+  // the frame made from the records: area loads follow their case, a load that names a beam goes onto its pieces, a floor pressure onto record slabs
+  const file = AI.readAnalyticalIfc(W, ed.api, ed.mid);
+  const fromFile = AI.frameFromFile(file, AI.settingsFromFile(file, A0));
+  ok(areas(fromFile.model) === areas(file.model) && fromFile.notes.some((n) => n.key === 'frame.note.file-area' && n.n === 3) && !AI.settingsFromFile(file, A0).cases.some((c) => c.loads.some((l) => l.type === 'area')), 'choice: from the records, the area loads are applied and are not panel loads', areas(fromFile.model));
+  const s2 = solveFrame(fromFile.model);
+  ok(s2.ok && ['D', 'L'].every((c) => Rk(sA, c).every((v, i) => Math.abs(v - Rk(s2, c)[i]) <= 1e-6 * (1 + Math.abs(v)))), 'choice: the frame from the records runs to the same reactions');
+  const split = { ...file, hasCases: false, members: file.members.map((b) => (b.id === 'B1' || b.id === 'B2' ? { ...b, gid: 'BEAM' } : b)) };
+  split.members = split.members.map((b) => (b.id === 'B1' ? { ...b, id: 'B1' } : b));
+  const onBeam = AI.frameFromFile(split, { ...A0, cases: [{ id: 'D', name: 'D', kind: 'dead', selfWeight: 0, loads: [{ type: 'udl', member: 'BEAM', dir: 'Z', w: -2 }, { type: 'point', member: 'BEAM', dir: 'Z', P: -7, a: 6500 }] }], combos: [] });
+  const ld = onBeam.model.cases[0].loads;
+  ok(ld.filter((l) => l.type === 'udl').map((l) => l.member).join() === 'B1,B2' && ld.find((l) => l.type === 'point').member === 'B2' && near2(ld.find((l) => l.type === 'point').a, 500), 'choice: records without loads take a beam\'s loads onto the members that came from it', JSON.stringify(ld));
+
   // a file with only the earlier records opens unchanged
   ed.modelChange(AI.writeAnalyticalIfc({ model: { ...fm2, cases: [], combos: [], plates: [] } }), { label: 'old style' });
   const b6 = AI.readAnalyticalIfc(W, ed.api, ed.mid);

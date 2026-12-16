@@ -46,8 +46,8 @@ const LAYOUT = {
   utilitiesgrp: { large: ['surface.utilities'], small: ['surface.util-run', 'surface.water'] },
   review: { large: ['surface.issues'], small: [] },
   // FX.801 (s-2347): the Geometry tab's groups (input-civilcraft.js GEOMETRY_RIBBON)
-  points: { large: ['surface.design-point'], small: ['surface.point-groups', 'surface.station-offset', 'surface.create-points', 'survey.inverse', 'survey.best-fit'] },   // 0.13.1 s-2578
-  alignments: { large: ['design.alignment'], small: ['design.alignment-from-line'] },
+  points: { large: ['surface.design-point'], small: ['surface.point-groups', 'surface.station-offset', 'surface.create-points', 'survey.inverse', 'survey.best-fit', 'surface.table-points', 'surface.table-parcels', 'surface.table-courses'] },   // 0.13.1 s-2578
+  alignments: { large: ['design.alignment'], small: ['design.alignment-from-line', 'surface.parcel-row'] },
   profiles: { large: ['design.profile'], small: ['design.pvi-add'] },
   sections: { large: ['surface.sections'], small: ['surface.free-section', 'surface.section-lines', 'surface.sample-lines'] },
   exchange: { large: ['export.landxml'], small: ['gis.import', 'gis.export'] },

@@ -5,13 +5,14 @@
  * BimCraft's own tool (bimcraft/dev/agents.js modelTools) on the same editor.
  *
  *   ifc_batch        many edit-tool calls in ONE call, all or nothing, one undo step when the changes are the kind that can be joined
+ *                    dry_run: true (MW.681) lists what would be made, changed and removed and changes nothing (bimcraft/dev/batch-run.js)
  *   ifc_describe     the levels, and on each level every wall with its ends, type, height and openings, in one call
  *   ifc_render_png   a flat-shaded picture of the model (iso, top, front, back, left, right), to check an edit by eye
  *   ifc_usd_export   (as usd_export on an IFC handle, see tools.mjs) OpenUSD of the model, written by BimCraft's own USD writer
  *   withElements(session, args, err)   puts the GlobalIds an error is about on the error (error.elements)
  */
 import path from 'node:path';
-import { checkSchema } from '../../mcp/core.mjs';
+import { checkSchema, ToolError } from '../../mcp/core.mjs';
 
 const GUID = /[0-9A-Za-z_$]{22}/g;
 
@@ -45,31 +46,20 @@ const mergeJournals = (a, b) => {   // the rule of bimcraft/dev/trust-agents.js 
   return { created: [...a.created, ...b.created], before, retyped: [...(a.retyped || []), ...(b.retyped || [])] };
 };
 
-const REF = /^[$@](\d+)\.([A-Za-z0-9_.]+)$/;   // "$1.walls.0" or "@1.walls.0" (a harness that fills "$name" itself can use the @ form)
-function resolveRefs(v, results, step) {
-  if (typeof v === 'string') {
-    const m = REF.exec(v);
-    if (!m) return v;
-    const n = +m[1];
-    if (n < 1 || n > results.length) throw new Error('"' + v + '" points at step ' + n + ', which has not run yet (steps count from 1, and a step can use only an earlier one).');
-    let cur = results[n - 1];
-    for (const k of m[2].split('.')) { cur = cur == null ? undefined : cur[k]; }
-    if (cur === undefined) throw new Error('"' + v + '": step ' + n + ' returned nothing at ' + m[2] + '.');
-    return cur;
-  }
-  if (Array.isArray(v)) return v.map((x) => resolveRefs(x, results, step));
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveRefs(x, results, step)]));
-  return v;
-}
-
-export function bimExtras({ T, env, get, keep, write, S, obj, BIM, bimEnv, extOf, load }) {
+export function bimExtras({ T, all, env, get, keep, write, S, obj, BIM, bimEnv, extOf, load }) {
+  /** save / export / read / edit for any headless tool name (a dry run says why it leaves a step out). */
+  const groupOf = (name) => all().find((t) => t.name === name)?.group || null;
   const editNames = () => BIM.modelTools(bimEnv(null)).filter((t) => t.group === 'edit').map((t) => t.name);
   const names = editNames();
 
   T({ name: 'ifc_batch', group: 'edit', title: 'Many edits in one call',
-    description: 'Run several of the BimCraft edit tools (' + names.join(', ') + ') in one call: for example a closed set of walls, then the doors and windows in them. One round trip instead of many. All or nothing: if a step is refused, the steps before it are undone and nothing changed, and the error names the step. When every step made a joinable change (walls, openings, floors, levels, grids, furniture, massing) the whole batch is ONE undo step; steps that rename or set a property are separate undo steps, and the result says how many (undoSteps). A later step can use an earlier result: write "$1.walls.0" or "@1.walls.0" (the first wall GlobalId of step 1; steps count from 1). Works on an IFC model opened with ifc_open or ifc_new (doc).',
-    inputSchema: obj({ doc: S.doc, steps: { type: 'array', minItems: 1, maxItems: 200, items: obj({ tool: { type: 'string', enum: names }, args: { type: 'object' } }, ['tool']) }, label: { type: 'string', maxLength: 100, description: 'The undo step\'s name (default: "batch of N steps").' } }, ['doc', 'steps']),
+    description: 'Run several of the BimCraft edit tools (' + names.join(', ') + ') in one call: for example a closed set of walls, then the doors and windows in them. One round trip instead of many. All or nothing: if a step is refused, the steps before it are undone and nothing changed, and the error names the step. When every step made a joinable change (walls, openings, floors, levels, grids, furniture, massing) the whole batch is ONE undo step; steps that rename or set a property are separate undo steps, and the result says how many (undoSteps). A later step can use an earlier result: write "$1.walls.0" or "@1.walls.0" (the first wall GlobalId of step 1; steps count from 1). dry_run: true runs the steps on a copy of the model and changes nothing: the answer lists what would be made, changed and removed (kind, name, GlobalId, step), under remade what the tools would draw again unchanged but with a new GlobalId, and every warning or refusal by step; a step that would save or export is refused and listed. Works on an IFC model opened with ifc_open or ifc_new (doc).',
+    inputSchema: obj({ doc: S.doc, steps: { type: 'array', minItems: 1, maxItems: 200, items: obj({ tool: { type: 'string', maxLength: 64, description: 'An edit tool: ' + names.join(', ') + '.' }, args: { type: 'object' } }, ['tool']) }, label: { type: 'string', maxLength: 100, description: 'The undo step\'s name (default: "batch of N steps").' }, dry_run: { type: 'boolean', description: 'true = change nothing; list what the batch would make, change and remove, with warnings and refusals by step.' }, limit: { type: 'integer', minimum: 1, maximum: 100000, description: 'dry_run: how many entries of each list to return (default 100; counts gives the totals).' }, preview: { type: 'boolean', description: 'Window only (refused here): use dry_run.' } }, ['doc', 'steps']),
+    preview: (a) => dry(a),
     run: async (a) => {
+      if (a.preview) throw new ToolError('unsupported', 'preview shows the plan to a person in an open BimCraft window; with no window there is no view. Use dry_run: true to see what the batch would do.', { next: ['Call ifc_batch with dry_run: true.'] });
+      if (a.dry_run) return dry(a);
+      const { resolveRefs } = await load('bimcraft', 'batch-run.js');
       const d = get(env, a.doc, 'ifc'), s = d.s, ed = await s.editor();
       s.undoPrefix = env.undoPrefix;
       const tools = new Map(BIM.modelTools(bimEnv(s)).filter((t) => t.group === 'edit').map((t) => [t.name, t]));
@@ -79,14 +69,16 @@ export function bimExtras({ T, env, get, keep, write, S, obj, BIM, bimEnv, extOf
         const st = a.steps[i], tool = tools.get(st.tool);
         let args = null;
         try {
-          args = resolveRefs(st.args || {}, results, i + 1);
-          const bad = checkSchema(tool.inputSchema, args, 'steps[' + i + '].args');
-          if (bad.length) throw new Error(bad.slice(0, 3).join(' '));
+          if (!tool) throw new Error('"' + st.tool + '" is not an edit tool a batch can run.');
+          args = resolveRefs(st.args || {}, results);
+          const fields = [];
+          const bad = checkSchema(tool.inputSchema, args, 'steps[' + i + '].args', [], fields);
+          if (bad.length) throw new ToolError('invalid_argument', bad.slice(0, 3).join(' '), { fields });   // MW.684: the field by its path
           results.push(await tool.run(args));
         } catch (e) {
           undoAll();
           const err = new Error('Step ' + (i + 1) + ' (' + st.tool + ') was refused: ' + e.message + ' Nothing was changed.');
-          err.name = e.name; if (e.code) err.code = e.code; if (e.next) err.next = e.next;
+          err.name = e.name; if (e.code) err.code = e.code; if (e.next) err.next = e.next; if (e.fields) err.fields = e.fields;
           withElements(s, args || st.args, e);
           if (e.elements) err.elements = e.elements;
           err.step = i + 1;
@@ -110,6 +102,12 @@ export function bimExtras({ T, env, get, keep, write, S, obj, BIM, bimEnv, extOf
       s.index();
       return { steps: a.steps.map((st, i) => ({ step: i + 1, tool: st.tool, result: results[i] })), undoSteps, undo: label };
     } });
+
+  async function dry(a) {
+    const { dryRunBatch } = await load('bimcraft', 'batch-run.js');
+    const d = get(env, a.doc, 'ifc'), ed = await d.s.editor();
+    return dryRunBatch(ed, { steps: a.steps, makeTools: (copyEnv) => BIM.modelTools(copyEnv), groupOf, check: checkSchema, limit: a.limit });
+  }
 
   T({ name: 'ifc_describe', group: 'read', title: 'Describe the model with its walls', untrusted: true,
     description: 'One summary of an open IFC model in millimetres: the levels (name, GlobalId, elevation, height), what model_describe counts (wall types, doors, windows, rooms and their areas, floors, grids, columns, site) and, level by level, every wall BimCraft\'s tools can change: GlobalId, start and end, type, thickness, height, length and the doors and windows in it. Up to maxWalls walls per level (default 100).',

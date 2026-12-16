@@ -1,0 +1,28 @@
+%!PS-Adobe-3.0 EPSF-3.0
+%%BoundingBox: 0 0 300 200
+%%Creator: hand written for the tests
+%%EndComments
+%%BeginProlog
+/m {moveto} bind def
+/l {lineto} bind def
+/c {curveto} bind def
+/h {closepath} bind def
+/f {fill} bind def
+/S {stroke} bind def
+/k {setcmykcolor} bind def
+/w {setlinewidth} bind def
+/d {setdash} bind def
+/box { /bh exch def /bw exch def /by exch def /bx exch def   % x y w h box
+  newpath bx by m bw 0 rlineto 0 bh rlineto bw neg 0 rlineto h } def
+%%EndProlog
+%%Page: 1 1
+gsave
+0 1 1 0 k 20 20 100 60 box f
+grestore
+gsave
+1 0 0 0 k 4 w [6 3] 0 d 0 0 0 1 setcmykcolor
+150 30 m 200 120 250 120 280 30 c S
+grestore
+gsave 0.5 setgray 220 150 25 0 360 arc closepath f grestore
+gsave 1 0 0 setrgbcolor 3 { 10 0 translate 5 150 m 25 150 l 25 170 l h f } repeat grestore
+showpage

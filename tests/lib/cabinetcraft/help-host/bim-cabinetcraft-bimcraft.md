@@ -10,6 +10,8 @@ keywords: cabinetcraft, bimcraft, cabinets, add-on
 
 On the {{ui:Room}} tab, {{ui:Find rooms}} lists the rooms the walls of the open model enclose. Select walls in BimCraft first and the rooms that touch them come first. {{ui:Use this room}} makes the room the job's room, with the doors and windows near its edge as the job's openings, and remembers which level it is on. Doors and windows further than 600 mm from a wall are left out and counted.
 
+To put even cabinets or a slatted panel straight on one wall, without making a job from a room, see [Fill a wall with even cabinets and slatted panels](topic:bim-cabinetcraft-fill-wall) (in the lab).
+
 ## The cabinets become elements
 
 {{ui:Drawings}} › {{ui:Place in the model}} makes every cabinet, filler and end panel a piece of furniture (an IfcFurniture; in an IFC2X3 model an IfcFurnishingElement) and every countertop piece a building element proxy. They stand on the level the room came from, in the room's place. Each has a solid made of one prism per panel, colored by the material pick, and a property set called CabinetCraft with its number, template, run, row, size, height above the floor, material and the job. It is one undo step; {{ui:Replace in the model}} replaces this job's elements and nothing else; {{ui:Remove from the model}} takes them out.

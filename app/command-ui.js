@@ -14,7 +14,9 @@ export function mountCommand(ctx) {
   async function command(c) {
     switch (c) {
       case 'new': case 'close': if (await confirmDiscard()) { ST.project = new Project(); ST.project.state.units = newProjectUnits(); ST.projectTarget = null; rebind(); ST.sel = null; ST.selPvi = -1; ST.lastReport = null; refresh(); view.fit(null); say(t(c === 'close' ? 'cv.close.done' : 'cv.new.done')); window.dispatchEvent(new CustomEvent('cc-doc-new')); } break;   // 0.12 DI.1: the new drawing starts today, by the signed-in person; 0.12 FX.666 (m-1711): Close is the same, back to an empty project (asks about unsaved changes)
-      case 'open': if (ctx.fileHost.kind === 'desktop') await openHostFiles(await ctx.fileHost.openFile({ types: ctx.OPEN_TYPES, multiple: true })); else ui.file.click(); break;
+      // MW.670: the plain input gives Recent files nothing to reopen. In the browser the picker offers the types that input takes
+      // (pictures, world files and shapefile parts too); the desktop dialog keeps its own list.
+      case 'open': if (ctx.fileHost.caps.recentReopen) await openHostFiles(await ctx.fileHost.openFile({ types: ctx.fileHost.kind === 'desktop' ? ctx.OPEN_TYPES : [{ description: ctx.OPEN_TYPES[0].description, extensions: ui.file.accept.split(',') }], multiple: true })); else ui.file.click(); break;
       case 'save': await ctx.saveProject(); break;
       case 'save-as': ui.saveas?.showModal(); break;   // owner 2026-12-12: the format list; its choices are the commands below
       case 'save-older': ctx.saveOlder(); break;   // 0.11 DC.27 (a choice in Save as…)
@@ -42,6 +44,7 @@ export function mountCommand(ctx) {
       case 'paste': await pasteFromButton(false); break;
       case 'paste-in-place': await pasteFromButton(true); break;
       case 'duplicate': duplicatePoints(); break;
+      case 'parcel-row': if (is3D()) await show3D(false); ctx.pcUi.openRow(); break;   // MW.836: a parcel along an alignment (parcels-ui.js)
       case 'select-all': selectAll(); break;
       case 'select-none': selectNone(); break;
       case 'my-objects': ctx.myObjects().open(); break;   // 0.13 PO.3
@@ -49,6 +52,7 @@ export function mountCommand(ctx) {
       case 'view3d': await show3D(!is3D()); break;
       default:
         if (c.startsWith('dw-')) { if (is3D()) await show3D(false); ctx.dwUi.command(c); break; }   // 0.14 FX.958: the Drawing tab
+        if (ctx.ptUi.command(c)) { if (is3D()) await show3D(false); break; }   // 0.15 MW.835: table-parcels, table-courses, table-points
         if (ctx.dpUi.command(c) || ctx.pgUi.command(c)) break;   // 0.12 CV.7 / CV.8: design-point, point-groups
         if (ctx.sfUi.command(c) || ctx.soUi.command(c) || ctx.cpUi.command(c) || ctx.svUi.command(c)) break;   // 0.13.1 s-2582 / s-2578: edit-boundary, sf-*, station-offset; MW.284: surface-volume
         if (ctx.lsUi.command(c)) { refresh(); break; }   // 0.7 LD: landscape, ls-*
@@ -58,6 +62,7 @@ export function mountCommand(ctx) {
         if (ctx.geoUi.command(c)) break;   // 0.8 round 2 (civil-geo_PART_2): geo-soil, geo-road, geo-survey, geo-mine, geo-link, geo-rail
         if (ctx.moUi.command(c)) break;   // 0.8 EG.58 (civil_PART_3): mass-options
         if (ctx.solarUi.command(c)) break;   // 0.8 EG.15 (civil_PART_3): solar
+        if (ctx.abUi.command(c)) break;   // MW.866: asbuilt
         if (ctx.egUi.command(c)) break;   // 0.8 round 2: eg-rain, eg-earthwork, eg-route, eg-site, eg-pond, eg-progress
         if (ctx.rvUi.command(c)) { refresh(); break; }   // 0.8 SU.957: river, river-xs, river-results
         if (ctx.pfUi.command(c)) { refresh(); break; }   // 0.8 SU.914: free-section, ramp

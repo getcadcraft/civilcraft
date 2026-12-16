@@ -21,7 +21,7 @@
  *   d.setCloud(map, tol)   the deviation map of a scan fit as coloured points (map = Float32Array x, y, z, distance); null clears it
  *   d.dispose()
  */
-const COL = { comb: 0xc2185b, iso: 0x2a7f62, curve: 0x1f5fa8, picked: 0xd17a22, surface: 0xb8c4cf, cvs: 0x8a5a9c, edge: 0xd17a22, netU: 0x2b6cb0, netV: 0xc05621, netDot: 0x1a202c, netWarn: 0xe53e3e, netCrease: 0xd69e2e, netSpare: 0x805ad5, netFocus: 0xd53f8c };   // MW.349: net lines in two shades, faults in their own colours
+const COL = { comb: 0xc2185b, iso: 0x2a7f62, curve: 0x1f5fa8, picked: 0xd17a22, surface: 0xb8c4cf, cvs: 0x8a5a9c, edge: 0xd17a22, netU: 0x2b6cb0, netV: 0xc05621, netDot: 0x1a202c, netWarn: 0xe53e3e, netCrease: 0xd69e2e, netSpare: 0x805ad5, netFocus: 0xd53f8c, axisU: 0xe53e3e, axisV: 0x2f855a, axisN: 0x2b6cb0 };   // MW.349: net lines in two shades, faults in their own colours
 
 export class NurbsDisplay {
   constructor(THREE, N, parent, { scale = 1 } = {}) {
@@ -101,7 +101,7 @@ export class NurbsDisplay {
     }
   }
   surfaces() { const out = []; for (const c of this.cache.values()) if (c.obj?.isMesh) out.push(c.obj); return out; }
-  draw(doc, { mode = 'shaded', cvs = false, net = null, comb = false, iso = 0, picks = [], tol = 0.05, marks = [], sides = [], len = 0.1, dens = 64 } = {}) {
+  draw(doc, { mode = 'shaded', cvs = false, net = null, poles = null, comb = false, iso = 0, picks = [], tol = 0.05, marks = [], sides = [], len = 0.1, dens = 64 } = {}) {
     this.doc = doc; this.mode = mode;
     const seen = new Set();
     for (const it of doc ? doc.items : []) {
@@ -163,6 +163,9 @@ export class NurbsDisplay {
       }
     }
     if (net && doc) this.drawNet(doc, net);
+    this.netIds = new Set((doc ? doc.items : []).filter((i) => i.kind === 'surface' && !i.hidden && (cvs || (net && (net.all || (net.on || []).includes(i.id))))).map((i) => i.id));   // MW.772: whose points can be picked
+    this.handle = null;
+    if (poles && doc) this.drawPoles(doc, poles);
     this.combInfo = null;
     if (doc && (comb || iso > 0)) this.drawChecks(doc, { comb, iso: Math.max(0, Math.min(64, Math.round(iso))), tol, len, dens });
     if (mode === 'curvature') this.paintCurvature(); else this.kRange = null;
@@ -260,6 +263,66 @@ export class NurbsDisplay {
     }
   }
   combReport() { return this.combInfo || null; }
+  // ---- MW.772: picked control points and the three-arrow handle. `project(p mm)` → [x, y] in view pixels, or null behind the eye.
+  drawPoles(doc, poles) {
+    const T = this.T, s = this.scale, it = this.N.doc.item(doc, poles.id);
+    if (!it || !this.netIds.has(it.id)) return;
+    const pts = poles.list.map(([i, j]) => it.surface.cvs[i][j]);
+    const dots = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(Float32Array.from(pts.flat().map((v) => v * s)), 3)), this.mat('points', COL.picked, { size: 11, depthTest: false }));
+    dots.renderOrder = 19; this.extra.add(dots);
+    let frame;
+    try { frame = this.N.tools.poleFrame(it.surface, poles.list); } catch { return; }
+    const group = new T.Group(); group.name = 'nurbs-handle';
+    for (const k of ['u', 'v', 'n']) {
+      const d = frame[k];
+      if (!d) continue;
+      const dir = new T.Vector3(d[0], d[1], d[2]), color = COL['axis' + k.toUpperCase()];
+      const shaft = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), dir.clone().multiplyScalar(0.8)]), this.mat('line', color, { depthTest: false }));
+      const head = new T.Mesh(new T.ConeGeometry(0.07, 0.22, 16), new T.MeshBasicMaterial({ color, depthTest: false, transparent: true }));
+      head.position.copy(dir).multiplyScalar(0.89); head.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir);
+      shaft.renderOrder = head.renderOrder = 20;
+      group.add(shaft, head);
+    }
+    group.position.set(...frame.origin.map((v) => v * s));
+    this.handle = { id: it.id, frame, group, len: 1 };
+    this.extra.add(group);
+  }
+  /** Keep the handle the same size on screen (70 px). */
+  fitHandle(project) {
+    const H = this.handle, a = H && project(H.frame.origin);
+    if (!a) return;
+    let px = 0;   // pixels for one millimetre at the handle, the largest over the three axes
+    for (let k = 0; k < 3; k++) { const q = H.frame.origin.slice(); q[k] += 0.01; const b = project(q); if (b) px = Math.max(px, Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.01); }
+    if (!(px > 0)) return;
+    H.len = 70 / px;
+    H.group.scale.setScalar(H.len * this.scale);
+  }
+  /** The control point of a shown net within 9 px of the pointer → { id, i, j } | null. */
+  poleAt(x, y, project) {
+    let best = null, d = 9;
+    for (const it of this.doc ? this.doc.items : []) {
+      if (!this.netIds?.has(it.id)) continue;
+      it.surface.cvs.forEach((row, i) => row.forEach((p, j) => { const q = project(p); if (!q) return; const k = Math.hypot(q[0] - x, q[1] - y); if (k < d) { d = k; best = { id: it.id, i, j }; } }));
+    }
+    return best;
+  }
+  /** The arrow of the handle under the pointer: { axis: 'u' | 'v' | 'n', perMm: [x, y] its pixels for one millimetre } | null. */
+  axisAt(x, y, project) {
+    const H = this.handle;
+    if (!H) return null;
+    const o = H.frame.origin, a = project(o);
+    let best = null, d = 8;
+    for (const k of ['u', 'v', 'n']) {
+      const dir = H.frame[k], b = dir && a && project(o.map((v, c) => v + dir[c] * H.len));
+      if (!b) continue;
+      const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+      if (l2 < 64) continue;   // pointing at the eye: nothing to drag along
+      const t = Math.max(0.3, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2));   // from 30 %: the point itself stays clickable
+      const e = Math.hypot(a[0] + t * dx - x, a[1] + t * dy - y);
+      if (e < d) { d = e; best = { axis: k, perMm: [dx / H.len, dy / H.len] }; }
+    }
+    return best;
+  }
   view(eye) {
     if (this.mode !== 'zebra' || !eye) { this.eye = eye ? eye.slice() : null; return false; }
     if (this.eye && Math.hypot(eye[0] - this.eye[0], eye[1] - this.eye[1], eye[2] - this.eye[2]) < 1e-3 * (Math.hypot(...eye) || 1)) return false;
@@ -307,4 +370,42 @@ export class NurbsDisplay {
     return ref;
   }
   dispose() { this.setCloud(null); for (const c of this.cache.values()) this.disposeObj(c.obj); this.cache.clear(); this.disposeObj(this.extra); this.group.parent?.remove(this.group); }
+}
+
+/**
+ * MW.772: a press in the view, before the host's own picking. An arrow of the handle starts a drag along it (one Undo step on
+ * release); a control point of a shown net is picked (Shift adds). → true when the press was taken.
+ *   o = { session, display, project(p mm) → [x, y] | null, at(ev) → [x, y] in the same pixels, hold(on) (stop the view turning),
+ *         preview(doc | null) (draw this patch set for now), moved(result), label }
+ */
+export function polePress(ev, o) {
+  const { session: S, display: d } = o;
+  const [x, y] = o.at(ev), hit = d.axisAt(x, y, o.project);
+  if (!hit) {
+    const p = d.poleAt(x, y, o.project);
+    if (!p) return false;
+    ev.stopPropagation(); ev.preventDefault();
+    S.pickPole(p.id, p.i, p.j, ev.shiftKey);
+    return true;
+  }
+  ev.stopPropagation(); ev.preventDefault();
+  o.hold(true);
+  let dist = 0, frame = 0;
+  const [mx, my] = hit.perMm, l2 = mx * mx + my * my;
+  const move = (e) => {
+    const [cx, cy] = o.at(e);
+    dist = Math.round(((cx - x) * mx + (cy - y) * my) / l2 * 1e3) / 1e3;
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; const r = S.tryMovePoles(hit.axis, dist); if (!r.error) o.preview(r.doc); });
+  };
+  const up = (e) => {
+    window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true);
+    if (frame) cancelAnimationFrame(frame);
+    o.hold(false);
+    if (e.type === 'pointercancel' || !dist) { o.preview(null); return; }
+    const r = S.movePoles(hit.axis, dist, o.label);
+    if (!r.ok) o.preview(null);
+    o.moved(r.ok ? { report: r.report } : { error: r.error });
+  };
+  window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+  return true;
 }

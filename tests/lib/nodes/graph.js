@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* i18n-ignore-file: cc-nodes is a standalone library; its errors are codes (the app words them, see words.js). */
 /**
- * graph.js — cc-nodes (0.8 round 3, nodes_PART_3; DC.54): the node graph and its evaluator. DOM-free, no randomness, no clock: the same
- * graph gives the same values on every machine, in Node, the page and a worker (the tests compare them byte for byte).
+ * graph.js — cc-nodes (0.8 round 3, nodes_PART_3; DC.54): the node graph and its evaluator. DOM-free, no randomness: the same graph gives
+ * the same values on every machine, in Node, the page and a worker (the tests compare them byte for byte). The clock is read only to give
+ * the screen a turn and to time the nodes; it never changes a value.
  *
  *   const g = new Graph();   g.add('point', { params: { x: 1 } }) → 'n1' · g.connect({ node, port }, { node, port }) · g.setParam(id, name, v)
  *   g.remove(id) · g.disconnect(to) · g.move(id, [x, y]) · g.setShow(id, bool) · g.toJSON() / Graph.fromJSON(raw)  (format 'cadcraft-nodes' v1)
@@ -15,6 +16,11 @@
  *   also reaches the end. order() stays a one-pass order with each zone's nodes together; the Evaluator runs that block `count` times.
  *     g.addZone(pos) → { start, end } · g.zones() → { pairs: [{ start, end, members, down }], bad: Map(id → code) } · g.zoneFaults()
  *     run().zones[end] = { start, members, passes, stop: 'count' | 'tolerance' | 'cap', tolerance, change }
+ * Long solves (MW.886): ev.solve({ signal, onProgress, pool }) does the same work as run(), in the same order. A solve that fits in a few
+ *   tens of milliseconds returns the result at once; a longer one returns a Promise that gives the screen a turn every few milliseconds and
+ *   resolves to null when `signal` aborts (the caller keeps the last finished result). It works on a copy of the graph taken at the call, so
+ *   edits made meanwhile never mix into it. With a `pool` (pool.js) nodes whose last run was slow are worked out in workers, side by side;
+ *   values, errors and their order do not depend on which finishes first.
  * Lists: a value that arrives as a list at a single-value port runs the node once per item ("longest list", the last item repeats);
  * its outputs become lists. A list port given a single value takes it as a list of one. A `multi` list port joins its wires in order.
  */
@@ -275,6 +281,12 @@ export class Graph {
     return g;
   }
   clone() { return Graph.fromJSON(JSON.parse(JSON.stringify(this.toJSON()))); }
+  /** A copy for a solve in progress: a setting is replaced, never changed in place, so shallow copies are enough. */
+  snapshot() {
+    const g = new Graph();
+    g.nodes = this.nodes.map((n) => ({ ...n, params: { ...n.params } })); g.wires = [...this.wires]; g.next = this.next;
+    return g;
+  }
 }
 
 /** Kahn's sort of `ids` over `edges`, ties by `idx`; shorter than `ids` when there is a loop. */
@@ -311,49 +323,241 @@ const defaultOf = (p) => (p.def instanceof Float64Array ? [...p.def] : p.def);
 /** The value a port starts with, as a run-time value (a point's [x, y, z] becomes a Float64Array). */
 function literalValue(p, v) { return (p.type === 'point' || p.type === 'vector') && Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number') ? Float64Array.from(v) : v; }
 
+/** A node whose last run took longer than this is worth sending to a worker (milliseconds). */
+export const HEAVY_MS = 30;
+const now = () => globalThis.performance.now();
+/** Run a generator to its end at once. */
+function drain(it) { let s; while (!(s = it.next()).done); return s.value; }
+
 export class Evaluator {
-  constructor(graph) { this.g = graph; this.cache = new Map(); this.zoneCache = new Map(); this.clock = 0; this.stats = { run: 0, reused: 0 }; }
+  constructor(graph) { this.g = graph; this.cache = new Map(); this.zoneCache = new Map(); this.clock = 0; this.stats = { run: 0, reused: 0 }; this.times = new Map(); this.lastSolve = null; }
 
   run() {
-    const g = this.g, values = {}, errors = {}, ver = {}, zones = {};
+    const ctx = this.prepare(this.g);
+    if (ctx.result) return ctx.result;
+    for (const u of ctx.units) {
+      const p = this.plan(ctx, u);
+      if (p.job) p.commit(drain(computeJob(p.job)));
+    }
+    return this.collect(ctx);
+  }
+
+  /**
+   * The same result as run(), without holding the screen. → the result, or a Promise of it (null when stopped).
+   *   signal      an AbortSignal; a solve in progress resolves to null soon after it aborts (the caller also calls pool.stop())
+   *   onProgress  ({ done, total, pass?, of? }) each time the screen gets a turn
+   *   pool        pool.js Pool: slow nodes go to its workers (leave out, or a pool of size 0 or 1 = one core)
+   *   first       milliseconds worked before the screen gets its first turn; slice = between later turns
+   */
+  solve({ signal = null, onProgress = null, pool = null, first = 40, slice = 12 } = {}) {
+    const ctx = this.prepare(this.g.snapshot()), stats = this.stats;
+    if (ctx.result) return ctx.result;
+    const side = pool && pool.size > 1 && !pool.broken ? pool : null;
+    const info = this.lastSolve = { cores: side ? side.size : 1, sent: 0, ms: 0, kept: 0 };
+    const began = now(), it = this.schedule(ctx, side);
+    const total = ctx.g.nodes.length;
+    const finish = () => { info.ms = now() - began; this.stats = stats; return this.collect(ctx); };
+    let step, at = now();
+    while (!(step = it.next()).done) {
+      if (step.value?.wait || now() - at >= first) break;
+    }
+    if (step.done) return finish();
+    return (async () => {
+      for (;;) {
+        onProgress?.({ total, ...ctx.progress });
+        if (step.value?.wait) await Promise.race([step.value.wait, aborted(signal)]);
+        else await turn();
+        if (signal?.aborted) return null;
+        at = now();
+        while (!(step = it.next()).done) {
+          if (step.value?.wait || now() - at >= slice) break;
+        }
+        if (step.done) return finish();
+      }
+    })();
+  }
+
+  /** The graph's units (a node, or a whole Repeat zone) in order, each with the units it waits for. */
+  prepare(g) {
+    const values = {}, errors = {}, ver = {}, zones = {};
     this.stats = { run: 0, reused: 0 };
     let order;
-    try { order = g.order(); } catch (e) { return { values, errors: { '': { code: e.code, vars: e.vars || {} } }, shown: [], order: [], zones }; }
+    try { order = g.order(); } catch (e) { return { result: { values, errors: { '': { code: e.code, vars: e.vars || {} } }, shown: [], order: [], zones } }; }
     const alive = new Set(g.nodes.map((n) => n.id));
-    for (const id of [...this.cache.keys()]) if (!alive.has(id)) this.cache.delete(id);
-    for (const id of [...this.zoneCache.keys()]) if (!alive.has(id)) this.zoneCache.delete(id);
-    const { pairs, bad } = g.zones(), head = new Map(pairs.map((z) => [z.start, z])), done = new Set(), inside = new Map();
+    for (const m of [this.cache, this.zoneCache, this.times]) for (const id of [...m.keys()]) if (!alive.has(id)) m.delete(id);
+    const { pairs, bad } = g.zones(), head = new Map(pairs.map((z) => [z.start, z])), taken = new Set(), inside = new Map();
     for (const z of pairs) for (const id of [z.start, ...z.members]) inside.set(id, z.start);
+    const units = [], unitOf = new Map();
     for (const id of order) {
-      if (done.has(id)) continue;
+      if (taken.has(id)) continue;
       const zone = head.get(id);
-      if (zone) { const block = this.runZone(zone, order, values, errors, ver, zones); for (const x of block) done.add(x); continue; }
-      const node = g.node(id), def = BY_ID[node.type];
-      const leak = g.wires.find((w) => w.to.node === id && inside.has(w.from.node));
-      const fault = bad.get(id) ? { code: bad.get(id), vars: {} } : leak ? { code: 'nodes.err.zone_open', vars: { id: inside.get(leak.from.node) } } : null;
-      if (fault) { errors[id] = fault; this.cache.delete(id); ver[id] = ++this.clock; continue; }
-      const into = {};   // port → [{ value, from }]
-      let upstream = null;
-      for (const p of def.ins) {
-        const ws = g.wiresInto(id, p.name);
-        into[p.name] = ws;
-        for (const w of ws) if (errors[w.from.node] || !values[w.from.node]) upstream = upstream || w.from.node;
+      let u;
+      if (zone) {
+        const members = new Set(zone.members);
+        u = { key: zone.end, zone, ids: [zone.start, ...order.filter((x) => members.has(x)), zone.end] };
+      } else u = { key: id, zone: null, ids: [id] };
+      for (const x of u.ids) { taken.add(x); unitOf.set(x, u); }
+      units.push(u);
+    }
+    for (const u of units) u.deps = new Set();
+    for (const w of g.wires) {
+      const a = unitOf.get(w.from.node), b = unitOf.get(w.to.node);
+      if (a && b && a !== b) b.deps.add(a);
+    }
+    return { g, order, units, values, errors, ver, zones, bad, inside, progress: { done: 0 } };
+  }
+
+  /** What one unit needs: nothing (a fault, or reused from before; already written into `ctx`), or { job, commit(result) }. */
+  plan(ctx, u) {
+    if (u.zone) return this.planZone(ctx, u);
+    const { g, values, errors, ver, bad, inside } = ctx, id = u.ids[0], done = { job: null };
+    const node = g.node(id), def = BY_ID[node.type];
+    const leak = g.wires.find((w) => w.to.node === id && inside.has(w.from.node));
+    const fault = bad.get(id) ? { code: bad.get(id), vars: {} } : leak ? { code: 'nodes.err.zone_open', vars: { id: inside.get(leak.from.node) } } : null;
+    if (fault) { errors[id] = fault; this.cache.delete(id); ver[id] = ++this.clock; return done; }
+    const into = {};   // port → [{ value, from }]
+    let upstream = null;
+    for (const p of def.ins) {
+      const ws = g.wiresInto(id, p.name);
+      into[p.name] = ws;
+      for (const w of ws) if (errors[w.from.node] || !values[w.from.node]) upstream = upstream || w.from.node;
+    }
+    if (upstream) { errors[id] = { code: 'nodes.err.upstream', vars: { id: upstream }, upstream: true }; this.cache.delete(id); ver[id] = ++this.clock; return done; }
+    const sig = JSON.stringify([node.type, def.ins.map((p) => into[p.name].length ? into[p.name].map((w) => [w.from.node, w.from.port, ver[w.from.node]]) : node.params[p.name] ?? null)]);
+    const hit = this.cache.get(id);
+    if (hit && hit.sig === sig) {
+      this.stats.reused++; ver[id] = hit.version;
+      if (hit.err) errors[id] = hit.err; else values[id] = hit.outs;
+      return done;
+    }
+    const feeds = {};
+    for (const ws of Object.values(into)) for (const w of ws) feeds[w.from.node] = values[w.from.node];
+    return {
+      job: { node, into, values: feeds },
+      commit: ({ outs, err }) => {
+        this.stats.run++;
+        const version = ++this.clock;
+        this.cache.set(id, { sig, version, outs, err });
+        ver[id] = version;
+        if (err) errors[id] = err; else values[id] = outs;
+      },
+    };
+  }
+
+  /** One Repeat zone: all of it is reused when nothing feeding it changed, else all of it runs, pass after pass. */
+  planZone(ctx, u) {
+    const { g, values, errors, ver, zones } = ctx, zone = u.zone, block = u.ids;
+    const own = new Set(block), into = new Map(), feeds = {}, done = { job: null };
+    let upstream = null;
+    for (const id of block) {
+      const ins = {};
+      for (const p of BY_ID[g.node(id).type].ins) {
+        ins[p.name] = g.wiresInto(id, p.name);
+        for (const w of ins[p.name]) {
+          if (own.has(w.from.node)) continue;
+          if (errors[w.from.node] || !values[w.from.node]) upstream = upstream || w.from.node; else feeds[w.from.node] = values[w.from.node];
+        }
       }
-      if (upstream) { errors[id] = { code: 'nodes.err.upstream', vars: { id: upstream }, upstream: true }; this.cache.delete(id); ver[id] = ++this.clock; continue; }
-      const sig = JSON.stringify([node.type, def.ins.map((p) => into[p.name].length ? into[p.name].map((w) => [w.from.node, w.from.port, ver[w.from.node]]) : node.params[p.name] ?? null)]);
-      const hit = this.cache.get(id);
-      if (hit && hit.sig === sig) {
-        this.stats.reused++; ver[id] = hit.version;
-        if (hit.err) errors[id] = hit.err; else values[id] = hit.outs;
-        continue;
+      into.set(id, ins);
+      this.cache.delete(id);
+    }
+    if (upstream) {
+      this.zoneCache.delete(zone.end);
+      for (const id of block) { errors[id] = { code: 'nodes.err.upstream', vars: { id: upstream }, upstream: true }; ver[id] = ++this.clock; }
+      return done;
+    }
+    const sig = JSON.stringify(block.map((id) => {
+      const n = g.node(id);
+      return [id, n.type, sortedParams(n.params), Object.values(into.get(id)).map((ws) => ws.map((w) => [w.from.node, w.from.port, own.has(w.from.node) ? null : ver[w.from.node]]))];
+    }));
+    const write = (hit) => {
+      for (const id of block) {
+        ver[id] = hit.ver[id];
+        if (hit.errors[id]) errors[id] = hit.errors[id];
+        if (hit.values[id]) values[id] = hit.values[id]; else delete values[id];
       }
-      this.stats.run++;
-      let outs = null, err = null;
-      try { outs = evalNode(def, node, into, values); } catch (e) { err = toErr(e); }
-      const version = ++this.clock;
-      this.cache.set(id, { sig, version, outs, err });
-      ver[id] = version;
-      if (err) errors[id] = err; else values[id] = outs;
+      if (hit.info) zones[zone.end] = hit.info;
+    };
+    const hit = this.zoneCache.get(zone.end);
+    if (hit && hit.sig === sig) { this.stats.reused += block.length; write(hit); return done; }
+    return {
+      job: { zone: { start: zone.start, end: zone.end }, block, nodes: block.map((id) => g.node(id)), into, values: feeds },
+      commit: (r) => {
+        this.stats.run += block.length;
+        const made = { sig, ...r, ver: Object.fromEntries(block.map((id) => [id, ++this.clock])) };
+        this.zoneCache.set(zone.end, made);
+        write(made);
+      },
+    };
+  }
+
+  /**
+   * Work through the units, each after those it waits for. Yields undefined or progress between pieces of work and { wait: Promise } when
+   * only the workers have something to do. Without a pool the units run strictly in order.
+   */
+  *schedule(ctx, pool) {
+    const { units, progress } = ctx, started = new Set(), done = new Set(), landed = [];
+    let flying = 0, wake = null;
+    const settle = (u, p, r, ms) => { p.commit(r); this.times.set(u.key, ms); done.add(u); progress.done += u.ids.length; };
+    const skip = (u) => { started.add(u); done.add(u); progress.done += u.ids.length; };
+    function* here(self, u, p) {   // on this thread; only the time spent working counts, not the turns given to the screen
+      const it = computeJob(p.job);
+      let ms = 0, s;
+      for (;;) {
+        const a = now(); s = it.next(); ms += now() - a;
+        if (s.done) break;
+        if (s.value) { progress.pass = s.value.pass; progress.of = s.value.of; }
+        yield;
+      }
+      progress.pass = progress.of = undefined;
+      settle.call(self, u, p, s.value, ms);
+    }
+    while (done.size < units.length) {
+      while (landed.length) {
+        const [u, p, res] = landed.shift();
+        flying--;
+        if (res.fallback) { u.stay = true; started.delete(u); }   // the worker could not take it: it is worked out here
+        else { settle(u, p, res.result, res.ms); this.lastSolve && this.lastSolve.sent++; }
+      }
+      if (done.size === units.length) break;
+      let local = null, moved = false;
+      for (const u of units) {
+        if (done.has(u) || started.has(u)) continue;
+        if (![...u.deps].every((d) => done.has(d))) { if (!pool) break; continue; }
+        const p = u.planned || (u.planned = this.plan(ctx, u));
+        if (!p.job) { skip(u); moved = true; continue; }
+        if (pool && !u.stay && this.times.get(u.key) > HEAVY_MS) {
+          if (!pool.takes(p.job)) { u.stay = true; if (this.lastSolve) this.lastSolve.kept++; }
+          else {
+            if (flying < pool.size) {
+              flying++; started.add(u);
+              // a worker's pass count wakes the wait too, so it reaches the line
+              pool.run(p.job, (s) => { progress.pass = s.pass; progress.of = s.of; wake?.(); }).then((res) => { landed.push([u, p, res]); wake?.(); });
+              moved = true;
+            }
+            continue;   // every worker is busy: wait for one, the screen's thread stays free
+          }
+        }
+        if (!local) local = [u, p];
+        if (!pool) break;
+      }
+      if (local) { started.add(local[0]); yield* here(this, local[0], local[1]); yield; continue; }
+      if (moved || landed.length) continue;
+      if (flying) { yield { wait: new Promise((res) => { wake = res; }) }; wake = null; continue; }
+      // nothing is ready and nothing is out (zones that feed each other round): take the next one in order
+      const u = units.find((x) => !done.has(x));
+      const p = u.planned || (u.planned = this.plan(ctx, u));
+      if (!p.job) skip(u); else { started.add(u); yield* here(this, u, p); }
+    }
+  }
+
+  /** The result, with every map filled in graph order whatever order the work finished in. */
+  collect(ctx) {
+    const { g, order } = ctx, values = {}, errors = {}, zones = {};
+    for (const id of order) {
+      if (ctx.values[id]) values[id] = ctx.values[id];
+      if (ctx.errors[id]) errors[id] = ctx.errors[id];
+      if (ctx.zones[id]) zones[id] = ctx.zones[id];
     }
     const shown = [];
     for (const id of order) {
@@ -366,47 +570,29 @@ export class Evaluator {
     }
     return { values, errors, shown, order, zones };
   }
-
-  /** One Repeat zone: all of it is reused when nothing feeding it changed, else all of it runs, pass after pass. */
-  runZone(zone, order, values, errors, ver, zones) {
-    const g = this.g, members = new Set(zone.members), block = [zone.start, ...order.filter((id) => members.has(id)), zone.end];
-    const own = new Set(block), into = new Map();
-    let upstream = null;
-    for (const id of block) {
-      const ins = {};
-      for (const p of BY_ID[g.node(id).type].ins) {
-        ins[p.name] = g.wiresInto(id, p.name);
-        for (const w of ins[p.name]) if (!own.has(w.from.node) && (errors[w.from.node] || !values[w.from.node])) upstream = upstream || w.from.node;
-      }
-      into.set(id, ins);
-      this.cache.delete(id);
-    }
-    if (upstream) {
-      this.zoneCache.delete(zone.end);
-      for (const id of block) { errors[id] = { code: 'nodes.err.upstream', vars: { id: upstream }, upstream: true }; ver[id] = ++this.clock; }
-      return block;
-    }
-    const sig = JSON.stringify(block.map((id) => {
-      const n = g.node(id);
-      return [id, n.type, sortedParams(n.params), Object.values(into.get(id)).map((ws) => ws.map((w) => [w.from.node, w.from.port, own.has(w.from.node) ? null : ver[w.from.node]]))];
-    }));
-    let hit = this.zoneCache.get(zone.end);
-    if (hit && hit.sig === sig) this.stats.reused += block.length;
-    else {
-      this.stats.run += block.length;
-      const r = loopZone(g, zone, block, into, values);
-      hit = { sig, ...r, ver: Object.fromEntries(block.map((id) => [id, ++this.clock])) };
-      this.zoneCache.set(zone.end, hit);
-    }
-    for (const id of block) {
-      ver[id] = hit.ver[id];
-      if (hit.errors[id]) errors[id] = hit.errors[id];
-      if (hit.values[id]) values[id] = hit.values[id]; else delete values[id];
-    }
-    if (hit.info) zones[zone.end] = hit.info;
-    return block;
-  }
 }
+
+/**
+ * The work of one unit, from plain data only (the same here and in a worker.js). A generator: it yields between list items and zone passes
+ * ({ pass, of } in a zone) and returns { outs, err } for a node, { values, errors, info } for a zone.
+ */
+export function* computeJob(job) {
+  if (job.zone) {
+    const nodes = new Map(job.nodes.map((n) => [n.id, n]));
+    return yield* loopZone({ node: (id) => nodes.get(id) || null }, job.zone, job.block, job.into, job.values);
+  }
+  try { return { outs: yield* evalSteps(BY_ID[job.node.type], job.node, job.into, job.values), err: null }; } catch (e) { return { outs: null, err: toErr(e) }; }
+}
+
+/** A turn for the screen: a message task, which a browser runs after input and painting it is due (timers would wait 4 ms or more). */
+let port = null;
+const waiting = [];
+function turn() {
+  if (typeof window === 'undefined' || typeof MessageChannel === 'undefined') return new Promise((r) => setTimeout(r, 0));
+  if (!port) { const c = new MessageChannel(); c.port1.onmessage = () => waiting.shift()?.(); port = c.port2; }
+  return new Promise((r) => { waiting.push(r); port.postMessage(0); });
+}
+const aborted = (signal) => new Promise((r) => { if (signal?.aborted) r(); else signal?.addEventListener('abort', r, { once: true }); });
 
 /** The value on one input of a zone node: its wire, its typed setting, its default; undefined for a carried slot with nothing. */
 function input(g, id, name, ins, values) {
@@ -432,7 +618,7 @@ function moved(a, b) {
 }
 
 /** Run a zone's passes. → { values, errors, info } for the block's nodes. */
-function loopZone(g, zone, block, into, values) {
+function* loopZone(g, zone, block, into, values) {
   const out = {}, errors = {}, { start, end } = zone, inner = block.slice(1, -1);
   const scope = { ...values };
   const stopAt = (id, e) => {   // the node that failed says why; what follows it in the zone waits
@@ -456,9 +642,10 @@ function loopZone(g, zone, block, into, values) {
   out[start] = startOuts(0);
   for (let pass = 1; pass <= limit; pass++) {
     scope[start] = out[start] = startOuts(pass);
+    yield { pass, of: limit };
     for (const id of inner) {
       const node = g.node(id);
-      try { scope[id] = out[id] = evalNode(BY_ID[node.type], node, into.get(id), scope); } catch (e) { const r = stopAt(id, e); r.errors[id] = { ...r.errors[id], pass }; return r; }
+      try { scope[id] = out[id] = yield* evalSteps(BY_ID[node.type], node, into.get(id), scope); } catch (e) { const r = stopAt(id, e); r.errors[id] = { ...r.errors[id], pass }; return r; }
       made += Object.values(out[id]).reduce((s, v) => s + size(v), 0);
     }
     let next;
@@ -504,7 +691,8 @@ function toErr(e) {
   return { code: 'nodes.err.failed', vars: { message: String(e && e.message || e) } };
 }
 
-function evalNode(def, node, into, values) {
+const evalNode = (def, node, into, values) => drain(evalSteps(def, node, into, values));
+function* evalSteps(def, node, into, values) {
   const a = {}, lists = [];
   for (const p of def.ins) {
     const ws = into[p.name];
@@ -531,6 +719,7 @@ function evalNode(def, node, into, values) {
   if (lens.includes(0)) return Object.fromEntries(def.outs.map((o) => [o.name, []]));
   const outs = Object.fromEntries(def.outs.map((o) => [o.name, []]));
   for (let k = 0; k < n; k++) {
+    if (k) yield;
     const b = { ...a };
     for (const name of lists) b[name] = a[name][Math.min(k, a[name].length - 1)];
     const r = pack(def, def.run(b, { N }));

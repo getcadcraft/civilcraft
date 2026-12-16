@@ -152,4 +152,12 @@ ok(F.clean({ id: 'fc3', pts: [{ x: 0, y: 0 }, { x: 1, y: 1 }], height: -4, style
   const qb = Math.tan(Math.PI / 8), C = F.build({ id: 'fc3', closed: true, pts: [{ x: 5, y: 0 }, { x: 0, y: 5 }, { x: -5, y: 0 }, { x: 0, y: -5 }], bulges: [qb, qb, qb, qb], style: 'rails', postSpacing: 2.4 }, { units: 'm' });
   near(C.stats.length, 10 * Math.PI, 1e-6, 'a closed circle of four arcs'); ok(!C.posts.some((p) => p.kind === 'end'), 'no end posts on a closed curve');
 }
+// MW.377: a gate keeps its distance from the start of its segment when the path is reshaped
+{
+  const old = { pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }], gates: [{ s: 12, width: 1, name: 'g' }] }, P = (...x) => ({ pts: x.map(([a, b]) => ({ x: a, y: b })) });
+  near(F.carryGates(old, P([-5, 0], [10, 0], [20, 0]))[0].s, 17, 1e-9, 'the first segment longer: the gate on the second moves with its start');
+  near(F.carryGates(old, P([0, 0], [5, 3], [10, 0], [20, 0]), { insert: 1 })[0].s, 2 * Math.hypot(5, 3) + 2, 1e-9, 'a corner added before the gate');
+  near(F.carryGates(old, P([0, 0], [20, 0]), { remove: 1 })[0].s, 12, 1e-9, 'the gate segment start removed: it keeps its place');
+  near(F.carryGates(old, P([10, 0], [20, 0]), { remove: 0 })[0].s, 2, 1e-9, 'the first point removed: 2 m from the segment start still');
+}
 console.log(`fence: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -47,4 +47,5 @@ This is what changed in CivilCraft 0.12.1, a patch release to 0.12. It switches 
 
 ## In the 0.14 lab build
 
+- Fences follow arcs and smooth curves: a fence along an alignment follows its curves, and Smooth curve through the points bends a fence along a drawn line. See [Fences](topic:fences).
 - Every app: Esc stops slow work, the same as the Stop button on the working card.

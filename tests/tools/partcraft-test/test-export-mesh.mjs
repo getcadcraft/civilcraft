@@ -144,6 +144,115 @@ ok(M.partScene({ name: 'x\nv 1 1 1' }, mesh).objects[0].color === F.resolveAppea
   ok(!old.includes('basematerials') && !old.includes('pid='), 'assembly without colors: no materials');
   const own = model(AD.assembly3mf('Asm', pm, [{ pid: 'a', matrix: I4 }, { pid: 'a', matrix: I4, color: '#123456' }]));
   ok(count(own, /<object /g) === 2 && count(own, /<base /g) === 1, 'a copy with its own color is an object of its own');
+  // the Colors choice before a 3MF (print-colors-choice.js), asking nothing
+  const C = await import('../../public_html/assets/apps/partcraft/dev/print-colors-choice.js');
+  const stub = () => ({ append() {}, replaceChildren() {} }), store = {};
+  globalThis.localStorage = { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } };
+  const o3 = ['#ff0000', '#fe0505', '#0000ff'].map((color, i) => ({ name: 'o' + i, color, positions: sq.positions, indices: sq.indices }));
+  const pick = async (mode, objects = o3, mesh = sq) => { store['pc.print3mf.colors'] = JSON.stringify(mode); return C.partColors3mf({ el: stub, t: (k) => k, mesh, objects, name: 'P', quiet: true }); };
+  const keep = await pick({});
+  ok(keep.objects.map((o) => o.color).join() === '#ff0000,#fe0505,#0000ff', 'keep: every color');
+  const km = model(X.threeMf(sq, 'P', { ...keep, colorNames: { '#ff0000': 'Red <PLA>' } }));
+  ok(km.includes('<base name="Red &lt;PLA&gt;" displaycolor="#FF0000FF"/>') && km.includes('<base name="#0000FF"'), 'a typed name is the base name, escaped');
+  const two2 = model(X.threeMf(sq, 'P', await pick({ merge: 2 })));
+  ok(count(two2, /<base /g) === 2 && count(two2, /<object /g) === 3, 'merge to 2: two bases, three objects');
+  ok(two2.includes('displaycolor="#0000FFFF"'), 'merge with equal counts: the two near reds join, blue stays');
+  const one = X.threeMf(sq, 'P', await pick({ mode: 'one' }));
+  ok(Buffer.from(one).equals(Buffer.from(X.threeMf(sq, 'P'))), 'one color: the file as it was, byte for byte');
+  const none = await pick({ mode: 'one' }, null);
+  ok(none.objects === null && none.colorNames === null, 'no colors: nothing asked, mesh written as before');
+  ok((await C.partColors3mf({ el: stub, t: (k) => k, mesh: sq, objects: o3, name: 'P', ask: async () => 'cancel' })) === null, 'cancel writes nothing');
+  const an = model(AD.assembly3mf('Asm', parts, [{ pid: 'a', matrix: I4 }], { '#00ff00': 'Green' }));
+  ok(an.includes('<base name="Green" displaycolor="#00FF00FF"/>'), 'assembly: typed color name');
+  delete globalThis.localStorage;
+}
+
+// ---------------------------------------------------------------- 0.15 MW.856: the chord tolerance of a mesh export (export-chord.js)
+{
+  const C = await import(DEV + '/export-chord.js'), X = await import(DEV + '/export.js'), K = await import(DEV + '/kernel.js'), P = await import(DEV + '/part.js'), S = await import(DEV + '/sketch.js');
+  const { default: Module } = await import(path.resolve(DEV, '../../../vendor/manifold-3d/current/manifold.js'));
+  const Mf = await Module(); Mf.setup();
+  const build = { mesh: async (copy, upTo) => K.regenerate(copy, Mf, { upTo, checkpoints: false }) };
+
+  ok(C.cleanChord('0.05') === 0.05 && C.cleanChord('') === null && C.cleanChord(0) === null && C.cleanChord(-1) === null && C.cleanChord('x') === null, 'chord: what counts as a typed tolerance');
+  ok(C.countFor(0.05, 100) === 100 && 100 * (1 - Math.cos(Math.PI / 100)) <= 0.05 && 100 * (1 - Math.cos(Math.PI / 99)) > 0.05, 'chord: the smallest facet count for the radius');
+  ok(C.countFor(50, 10) === C.FACETS_MIN && C.countFor(0.001, 1000) === C.FACETS_MAX, 'chord: floor and cap');
+
+  const cylinder = () => {
+    const part = P.newPart('Cyl'), sk = S.newSketch();
+    S.addCircle(sk, [0, 0], 100);
+    P.addFeature(part, 'extrude', { sketch: P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk }).id, depth: 50 });
+    return part;
+  };
+  const part = cylinder(), regen = K.regenerate(part, Mf, { checkpoints: false }), was = JSON.stringify(P.toJSON(part));
+  ok(regen.mesh?.indices.length > 0, 'chord: the cylinder builds (' + [...regen.results.values()].map((r) => r.message || r.status).join() + ')');
+  const before = X.stlBinary(regen.mesh, 'Cyl');
+  /** From the file: how far the side facets' edge midpoints and centroids stray from radius 100 (the axis is Z or Y). */
+  const stray = (stl) => {
+    const dv = new DataView(stl.buffer, stl.byteOffset), n = dv.getUint32(80, true);
+    const V = []; for (let t = 0; t < n; t++) V.push([0, 1, 2].map((k) => [0, 1, 2].map((c) => dv.getFloat32(84 + t * 50 + 12 + k * 12 + c * 4, true))));
+    const span = [0, 1, 2].map((c) => Math.max(...V.flat().map((p) => p[c])) - Math.min(...V.flat().map((p) => p[c])));
+    const axis = span.findIndex((s) => Math.abs(s - 50) < 1e-3), [a, b] = [0, 1, 2].filter((c) => c !== axis);
+    let worst = 0, sides = 0;
+    for (const v of V) {
+      if (v[0][axis] === v[1][axis] && v[1][axis] === v[2][axis]) continue;   // a cap
+      sides++;
+      for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(Math.hypot((v[k][a] + v[(k + 1) % 3][a]) / 2, (v[k][b] + v[(k + 1) % 3][b]) / 2) - 100));
+    }
+    return { n, worst, sides };
+  };
+  ok(stray(before).worst > 0.1, 'chord: the Curves setting alone strays more than 0.05 mm');
+  const fine = await C.chordShape(part, regen, 0.05, { build }), coarse = await C.chordShape(part, regen, 0.5, { build });
+  const a = stray(X.stlBinary(fine.regen.mesh, 'Cyl')), b = stray(X.stlBinary(coarse.regen.mesh, 'Cyl'));
+  ok(a.sides > 0 && a.worst <= 0.05 && fine.reached && fine.n === 100, `chord 0.05: every side facet within it (${a.worst}, n ${fine.n})`);
+  ok(b.worst <= 0.5 && b.n < a.n && coarse.n === 32, `chord 0.5: within it with fewer triangles (${b.worst}, ${b.n} < ${a.n})`);
+  ok(JSON.stringify(P.toJSON(part)) === was && part.resolution === 64 && Buffer.from(X.stlBinary(regen.mesh, 'Cyl')).equals(Buffer.from(before)), 'chord: the open part and its build are untouched');
+  const off = await C.chordShape(part, regen, null, { build });
+  ok(off.regen === regen && off.part === part, 'chord: with none typed the same build is written');
+  const capped = await C.chordShape(part, regen, 0.001, { build });
+  ok(capped.capped && !capped.reached && capped.n === C.FACETS_MAX && capped.dev > 0.001 && capped.dev < 0.002, `chord: capped, with what was reached (${capped.dev})`);
+  ok(C.chordWords(0.001, capped).includes(String(C.FACETS_MAX)) && /within 0\.0018\d mm/.test(C.chordWords(0.001, capped)), 'chord: the cap and the reached value are said: ' + C.chordWords(0.001, capped));
+
+  const sphere = P.newPart('Ball'), sk2 = S.newSketch();
+  const l = S.addLine(sk2, [0, -40], [0, 40]);
+  S.addArc(sk2, [0, 0], l.p1, l.p2);
+  P.addFeature(sphere, 'revolve', { sketch: P.addFeature(sphere, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk2 }).id, axis: l.id, angle: 360 });
+  const ball = K.regenerate(sphere, Mf, { checkpoints: false });
+  if (ball.mesh) {
+    const got = await C.chordShape(sphere, ball, 0.05, { build }), Q = got.regen.mesh.positions, I = got.regen.mesh.indices;
+    let worst = 0;
+    for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(Math.hypot(...[0, 1, 2].map((c) => (Q[I[t + k] * 3 + c] + Q[I[t + (k + 1) % 3] * 3 + c]) / 2)) - 40));
+    ok(worst <= 0.0501 && got.reached, `chord: a ball, curved two ways, is within it too (${worst}, n ${got.n})`);
+  } else ok(false, 'chord: the ball builds (' + [...ball.results.values()].map((r) => r.message || r.status).join() + ')');
+
+  // Exact Solids: the tolerance goes to its tessellator
+  const N = await import(DEV + '/nurbs/index.js'), KRN = await import(DEV + '/kernel/index.js'), { createNurbsEngine } = await import(DEV + '/kernel/engine-nurbs.js'), { buildExact } = await import(DEV + '/krn-build.js');
+  const reg = KRN.createRegistry(); reg.register(createNurbsEngine(N));
+  const Kx = { N, reg, manifold: async () => Mf, smlib: async () => { throw new Error('no smlib here'); } };
+  const drum = await buildExact(cylinder(), Kx, {}), exact = { exact: async (copy, upTo, tol) => buildExact(copy, Kx, { upTo, tol }) };
+  const tri = [];
+  for (const tol of [0.05, 0.5]) {
+    const got = await C.chordShape(cylinder(), drum, tol, { build: exact }), s = stray(X.stlBinary(got.regen.mesh, 'Cyl'));
+    tri.push(s.n);
+    ok(got.exact && s.worst <= tol, `chord ${tol}, Exact Solids: every side facet within it (${s.worst})`);
+  }
+  ok(tri[1] < tri[0], 'chord, Exact Solids: the coarser tolerance has fewer triangles ' + tri);
+
+  const MI = await import(DEV + '/meshimport.js'), imp = P.newPart('Imported');
+  P.addFeature(imp, 'import', { mesh: MI.encodeMesh(MI.repairMesh({ positions: regen.mesh.positions, indices: regen.mesh.indices, notes: [] })), units: 'mm', up: 'y', op: 'add', name: 'c.stl' });
+  const read = K.regenerate(imp, Mf, { checkpoints: false });
+  if (read.mesh) {
+    const got = await C.chordShape(imp, read, 0.05, { build });
+    ok(got.regen === read && got.imported && C.chordWords(0.05, got).includes('Imported meshes are written as they are.'), 'chord: an imported mesh is written as it is, and said');
+  } else ok(false, 'chord: the imported mesh builds (' + [...read.results.values()].map((r) => r.message || r.status).join() + ')');
+
+  const flat = P.newPart('Flat'), sk3 = S.newSketch();
+  const q = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  for (let i = 0; i < 4; i++) S.addLine(sk3, q[i], q[(i + 1) % 4]);
+  P.addFeature(flat, 'extrude', { sketch: P.addFeature(flat, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk3 }).id, depth: 5 });
+  const cube = K.regenerate(flat, Mf, { checkpoints: false });
+  if (cube.mesh) { const got = await C.chordShape(flat, cube, 0.05, { build }); ok(got.regen === cube && !got.curved, 'chord: flat faces only, nothing is rebuilt'); }
+  else ok(false, 'chord: the box builds (' + [...cube.results.values()].map((r) => r.message || r.status).join() + ')');
 }
 
 console.log(`test-export-mesh: ${pass} passed, ${fail} failed`);

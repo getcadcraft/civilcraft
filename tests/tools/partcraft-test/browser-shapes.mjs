@@ -186,6 +186,7 @@ try {
   console.log('\n== Exact Solids on: the mesh kernel builds the shapes, never called exact');
   await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}), 'exact-solids': true }; localStorage.setItem(k, JSON.stringify(p)); });
   await h.open();
+  await page.waitForFunction(() => window.ccExactSolids && window.ccExactSolids.on, null, { timeout: 20000 }).catch(() => {});   // the add-on loads after the page
   ok(await pc(() => !!(window.ccExactSolids && window.ccExactSolids.on)), 'on: the Exact Solids add-on is active');
   const jb = { format: 'partcraft', version: 8, name: 'Shapes', units: 'mm', resolution: 64, seq: 3, rollback: null, features: [
     { id: 'f1', type: 'shape', name: 'Box1', kind: 'box', plane: { kind: 'base', name: 'top' }, at: [0, 0], angle: 0, op: 'add', reverse: false, centred: true, length: 40, width: 30, height: 20 },

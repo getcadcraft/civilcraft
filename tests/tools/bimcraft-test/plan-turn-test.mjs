@@ -145,6 +145,29 @@ export async function planTurnMode({ APP, WebIFC, IfcModel, quiet }) {
   const flat = ents(CAD.planCad({ ...scene, turn: 0, north: null }, { units: 'mm', ratio: 50 })).find((x) => x.layer === 'A-WALL' && x.vertices?.length === 4);
   ok(Math.abs(flat.vertices[0].y - flat.vertices[1].y) > 2000, 'and as modeled when the view is not turned');
 
+  console.log('== MW.669 one placed view turned on its sheet, and where a view is placed');
+  {
+    const items = [{ t: 'clip', rect: [90, 95, 110, 105] }, { t: 'line', pts: [[90, 100], [110, 100]], w: 0.3 }, { t: 'unclip' }, { t: 'text', s: 'Kitchen', x: 110, y: 100, size: 8, align: 'left' }];
+    const q = T.turnSheetItems(items, [100, 100], 90);
+    ok(T.turnSheetItems(items, [100, 100], 0) === items && near(q[1].pts[0], [100, 90]) && near(q[1].pts[1], [100, 110]) && near(q[0].rect, [95, 90, 105, 110]) && !q[0].poly, 'items turn 90 about the view middle; the crop stays a rectangle');
+    ok(near(q[3].rot, Math.PI / 2) && q[3].align === 'left' && near([q[3].x, q[3].y], [100, 110]), 'a text reading from the right side stays written that way');
+    const h = T.turnSheetItems(items, [100, 100], 180)[3];
+    ok(near(h.rot, 0) && h.align === 'right' && near(h.x, 90) && near(h.y, 100 - 0.7 * 8 * 25.4 / 72), 'turned 180 it is written upright in the same place', JSON.stringify(h));
+    ok(T.turnSheetItems(items, [100, 100], 30)[0].poly?.length === 4, 'any other angle: the crop is a four-cornered outline');
+    const sz = T.turnedSize(40, 20, 90);
+    ok(near(sz.w, 20) && near(sz.h, 40), 'the room a turned view takes');
+    const sheets = [{ id: 's1', number: 'A301', title: 'Sections', views: [{ kind: 'plan', ref: 'lv' }, { kind: 'elevation', ref: 'north' }, { kind: 'section', ref: 'sec' }] }, { id: 's2', number: 'A302', views: [{ kind: 'section', ref: 'sec' }, { kind: 'callout', ref: 'c1' }, { kind: 'elevation', ref: 'mk' }] }];
+    const r = (k) => { const x = VM.sheetRefOf(sheets, k); return x ? x.n + ' / ' + x.sheet : ''; };
+    ok(r('section:sec') === '3 / A301' && r('elevation:north') === '2 / A301' && r('callout:c1') === '2 / A302' && r('section:mk') === '3 / A302' && r('section:none') === '', 'where a view is placed: the first sheet, its place there');
+    ok(VM.placedTurn({ kind: 'plan', turn: 450 }).turn === 90 && !('turn' in VM.placedTurn({ kind: 'plan' })) && !('turn' in VM.placedTurn({ kind: 'schedule', turn: 90 })), 'a turn is kept per placed view; none and schedules read as 0');
+    const m = await fresh('Turned');
+    VM.saveSheet({ id: 'sheet-1', number: 'A-101', views: [{ kind: 'plan', ref: 'x', x: 1, y: 2, ratio: 0, turn: -90 }, { kind: 'plan', ref: 'y', x: 1, y: 2, ratio: 0 }] })(m.ed);
+    const back = VM.readSheets(m.w())[0];
+    ok(back.views[0].turn === -90 && !('turn' in back.views[1]), 'saved in the file and read back', JSON.stringify(back.views));
+    const box = (turnOf) => { const e = ents(CAD.setCad({ plans: [{ title: 'P', ref: 'x', scene: { ...scene, turn: 0, north: null } }] }, { units: 'mm', turnOf })).filter((x) => x.layer === 'A-WALL' && x.vertices).flatMap((x) => x.vertices); return [Math.max(...e.map((q) => q.x)) - Math.min(...e.map((q) => q.x)), Math.max(...e.map((q) => q.y)) - Math.min(...e.map((q) => q.y))]; };
+    const as = box(null), turned = box(() => 90);
+    ok(near(as[0], turned[1], 1e-6) && near(as[1], turned[0], 1e-6) && near(box(() => 0), as, 0), 'DWG / DXF of a sheet: its turned view is turned, no turn changes nothing', JSON.stringify([as, turned]));
+  }
   console.log(`\nplan turn: ${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

@@ -447,12 +447,14 @@
   var lastPt = { x: 0, y: 0 };
   window.addEventListener('pointermove', function (e) { lastPt = { x: e.clientX, y: e.clientY }; }, { passive: true, capture: true });
   // Open by typing (Settings in the box; off by default): a letter typed over the view with nothing waiting for it. It never steals:
-  // a single-key command of the key set in use, a field, number entry, a modal, a held modifier or a key the app already used.
+  // a single-key command or the first letter of a letter sequence (W L) of the key set in use, a field, number entry, a modal, a held modifier or a key the app already used.
+  // The first stroke of a key: a sequence of letters is shown run together ("WL" for W then L), anything else spaced ("Ctrl+K Ctrl+S")
+  function firstStroke(k) { var t = String(k).trim(); return /^[A-Za-z]{2,4}$/.test(t) ? t.charAt(0) : t.split(/\s+/)[0]; }
   function singleKeyOwned(ch) {
     var I = window.ccInput;
     if (!I || typeof I.commands !== 'object' || typeof I.keysOf !== 'function') return false;
     var up = ch.toUpperCase();
-    return I.commands.some(function (c) { return I.keysOf(c.id).some(function (k) { var f = String(k).trim().split(/\s+/)[0]; return f.toUpperCase() === up; }); });
+    return I.commands.some(function (c) { return I.keysOf(c.id).some(function (k) { return firstStroke(k).toUpperCase() === up; }); });
   }
   window.addEventListener('keydown', function (e) {
     if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !/^[A-Za-z]$/.test(e.key) || (dlg && dlg.open)) return;

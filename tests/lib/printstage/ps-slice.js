@@ -16,10 +16,19 @@
  *     have nothing under them) · floating (lifted or dropped to the bed)
  *
  * Output: absolute XYZ, relative E (M83), one G92-free stream a person can read, `;LAYER:n` comments. Every XY move is inside the bed.
+ * MW.647: job.vase prints the bottom layers, then the outer wall alone with Z rising all the way round (;TYPE:SPIRAL); job.pauses puts the
+ * pause G-code before the first layer whose middle is at or above each height (;PAUSE); job.regions (boxes or closed meshes) get their own
+ * walls and infill inside them. pocketTops(MF, tris, job) → [mm]: the ceilings of pockets that have a floor, to offer as pause heights.
+ * Extra warnings: vase_islands · vase_overhang · vase_regions · pause_high { n }.
+ *
+ * Supports (job.supports): job.supportStyle 'columns' hatches everything under an overhang; 'tree' (MW.759, ps-tree.js) prints branches to
+ * contact points. Both are marked ;TYPE:SUPPORT.
+ *
  * Bridges (job.bridges) and the wall seam (job.seam 'aligned' | 'nearest') are in (PS.10); stats.bridges / stats.bridgeArea count them.
  * Not done yet (roadmap): per-object sequences, acceleration, multiple materials.
  */
-import { startLines, endLines } from './ps-profiles.js';
+import { startLines, endLines, effective, layerGrid, pauseLayers, pauseLines } from './ps-profiles.js';
+import { treeSupports } from './ps-tree.js';
 
 const WELD = 1e-3;   // mm
 
@@ -266,14 +275,36 @@ export function plateSolid(MF, tris, { sheet = 0 } = {}) {
       if (!slab) { skipped.push({ triangles: s.indices.length / 3, ...boxOf(s) }); continue; }
       s = slab; thickened++;
     }
-    // A shell inside out is turned outward: the Library's overlapping pieces are all solid. A real void comes from a host's own boolean.
-    if (signedVolume(s) < 0) for (let i = 0; i < s.indices.length; i += 3) { const x = s.indices[i + 1]; s.indices[i + 1] = s.indices[i + 2]; s.indices[i + 2] = x; }
-    try { parts.push(shellSolid(MF, s)); } catch { skipped.push({ triangles: s.indices.length / 3, ...boxOf(s) }); }
+    // A shell inside out is turned outward: the Library's overlapping pieces are all solid. One wholly inside another solid, clear of
+    // its faces, is that solid's cavity (MW.647: a pocket for a magnet) and is cut out below.
+    const inward = signedVolume(s) < 0;
+    if (inward) for (let i = 0; i < s.indices.length; i += 3) { const x = s.indices[i + 1]; s.indices[i + 1] = s.indices[i + 2]; s.indices[i + 2] = x; }
+    try { const man = shellSolid(MF, s); parts.push({ man, inward, volume: signedVolume(s), ...boxOf(s) }); } catch { skipped.push({ triangles: s.indices.length / 3, ...boxOf(s) }); }
   }
   if (!parts.length) return { solid: null, used: 0, skipped, thickened };
-  const solid = parts.length === 1 ? parts[0] : MF.Manifold.union(parts);
-  if (parts.length > 1) for (const p of parts) p.delete?.();
-  return { solid, used: parts.length, skipped, thickened };
+  const used = parts.length;
+  let solid;
+  if (parts.length > 1 && parts.some((p) => p.inward)) {
+    // largest first, so a cavity is cut after what holds it and anything loose inside a cavity is added after the cut
+    parts.sort((a, b) => b.volume - a.volume);
+    const inside = (a, b) => a.min.every((v, k) => v > b.min[k] + 0.05 && a.max[k] < b.max[k] - 0.05);
+    solid = parts[0].man;
+    for (let i = 1; i < parts.length; i++) {
+      const p = parts[i];
+      let cavity = false;
+      if (p.inward && parts.slice(0, i).some((q) => inside(p, q))) {
+        const both = MF.Manifold.intersection(solid, p.man);
+        cavity = both.volume() > p.volume * 0.999;
+        both.delete?.();
+      }
+      const next = cavity ? MF.Manifold.difference(solid, p.man) : MF.Manifold.union(solid, p.man);
+      solid.delete?.(); p.man.delete?.(); solid = next;
+    }
+  } else {
+    solid = parts.length === 1 ? parts[0].man : MF.Manifold.union(parts.map((p) => p.man));
+    if (parts.length > 1) for (const p of parts) p.man.delete?.();
+  }
+  return { solid, used, skipped, thickened };
 }
 
 // ---------------------------------------------------------------- filling
@@ -323,6 +354,49 @@ function order(segs, from) {
   return out;
 }
 
+// ---------------------------------------------------------------- pockets (MW.647)
+
+const signedArea = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const u = p[i], v = p[(i + 1) % p.length]; a += u[0] * v[1] - v[0] * u[1]; } return a / 2; };
+
+/** Where a hole of the cross-section, filled somewhere below it, is covered by the layer above: the height of that ceiling, mm from the bottom of the print. */
+export function pocketTops(MF, tris, job, { maxArea = 3000, minArea = 3 } = {}) {
+  if (!tris.length) return [];
+  let zMin = Infinity;
+  for (const t of tris) for (const p of t) zMin = Math.min(zMin, p[2]);
+  const flat = tris.map((t) => t.map((p) => [p[0], p[1], p[2] - zMin]));
+  const { solid } = plateSolid(MF, flat);
+  if (!solid) return [];
+  const g = layerGrid(job), count = g.count(solid.boundingBox().max[2]), cuts = [], free = [], out = [];
+  const keep = (c) => { free.push(c); return c; };
+  const ceilings = [];   // heights of faces that look straight down
+  for (const t of flat) {
+    const [a, b, c] = t, nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if (nz < 0 && Math.abs(a[2] - b[2]) < 1e-6 && Math.abs(a[2] - c[2]) < 1e-6 && a[2] > 1e-3) ceilings.push(a[2]);
+  }
+  try {
+    for (let l = 0; l < count; l++) cuts.push(keep(solid.slice(g.cut(l))));
+    for (let l = 1; l + 1 < count; l++) {
+      for (const poly of cuts[l].toPolygons()) {
+        if (signedArea(poly) >= 0) continue;
+        const hole = keep(new MF.CrossSection([poly.slice().reverse()])), area = hole.area();
+        if (area < minArea || area > maxArea) continue;
+        const under = (k) => keep(hole.intersect(cuts[k])).area() / area;
+        if (under(l + 1) < 0.95) continue;
+        let floored = false;
+        for (let k = l - 1; k >= 0 && !floored; k--) floored = under(k) > 0.4;
+        if (!floored) continue;
+        const exact = ceilings.filter((z) => z > g.cut(l) - 1e-6 && z <= g.cut(l + 1) + 1e-6).sort((x, y) => x - y)[0];
+        const z = Math.round((exact ?? g.cut(l + 1)) * 1000) / 1000;
+        if (!out.some((v) => Math.abs(v - z) < g.h - 1e-6)) out.push(z);
+      }
+    }
+  } finally {
+    for (const c of free) c.delete?.();
+    solid.delete?.();
+  }
+  return out.sort((a, b) => a - b).slice(0, 20);
+}
+
 // ---------------------------------------------------------------- the slice
 
 export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, signal = null } = {}) {
@@ -345,9 +419,15 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
   const size = [bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]];
   if (bb.min[0] < 0 || bb.min[1] < 0 || bb.max[0] > job.bed[0] || bb.max[1] > job.bed[1] || bb.max[2] > job.bed[2]) { solid.delete?.(); return fail('bed', { size }); }
 
-  const W = job.nozzle * 1.1, H = job.layer, first = Math.max(H, Math.min(0.3, job.nozzle * 0.75));
-  const count = Math.max(1, Math.ceil((bb.max[2] - first) / H - 1e-6) + 1);
-  const zTop = (l) => first + l * H, layerH = (l) => (l === 0 ? first : H), zCut = (l) => zTop(l) - layerH(l) / 2;
+  const asked = job;
+  if (asked.vase && asked.regions?.length) warnings.push({ kind: 'vase_regions' });
+  job = effective(job);
+  const grid = layerGrid(job), W = job.nozzle * 1.1, H = job.layer, first = grid.first;
+  const count = grid.count(bb.max[2]);
+  const zTop = grid.top, layerH = (l) => (l === 0 ? first : H), zCut = grid.cut;
+  const pauses = pauseLayers(job, bb.max[2]), pauseAt = new Set(pauses.at.map((p) => p.layer));
+  if (pauses.outside) warnings.push({ kind: 'pause_high', n: pauses.outside });
+  const floors = job.vase ? Math.max(1, job.bottom) : 0;   // vase mode: this many ordinary layers, the spiral above them
   const area = Math.PI * (job.filament / 2) ** 2;
   const CS = MF.CrossSection;
   const cuts = [];
@@ -359,10 +439,37 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
   const keep = (c) => { free.push(c); return c; };
   try {
     for (let l = 0; l < count; l++) { await pause(l, 'cut'); cuts.push(keep(solid.slice(zCut(l)))); }
+    // Stronger regions (MW.647): a box is its footprint between its heights, a body is its own cut
+    const regions = [];
+    for (const r of job.regions || []) {
+      if (r.tris) {
+        const own = plateSolid(MF, zMin === 0 ? r.tris : r.tris.map((t) => t.map((p) => [p[0], p[1], p[2] - zMin]))).solid;
+        if (own) { free.push(own); regions.push({ walls: r.walls, infill: r.infill, at: (l) => keep(own.slice(zCut(l))) }); }
+      } else {
+        const box = keep(new CS([[[r.min[0], r.min[1]], [r.max[0], r.min[1]], [r.max[0], r.max[1]], [r.min[0], r.max[1]]]]));
+        regions.push({ walls: r.walls, infill: r.infill, at: (l) => (zCut(l) + zMin >= r.min[2] - 1e-6 && zCut(l) + zMin < r.max[2] ? box : null) });
+      }
+    }
+    // Vase mode: the outlines of each layer with their holes left out
+    const outlines = job.vase ? cuts.map((c) => c.toPolygons().filter((p) => signedArea(p) > 0 && signedArea(p) > W * W)) : null;
+    if (job.vase) {
+      let islands = 0, hangs = false;
+      const filled = (l) => keep(CS.union(outlines[l].map((p) => keep(new CS([p])))));
+      for (let l = floors; l < count; l++) if (outlines[l].length > 1) { islands++; break; }
+      for (let l = Math.max(1, floors); l < count && !hangs; l++) {
+        if (!outlines[l].length || !outlines[l - 1].length) continue;
+        const a = filled(l - 1), b = filled(l);
+        hangs = keep(b.subtract(keep(a.offset(H * 1.2, 'Miter')))).area() > 1 || keep(a.subtract(keep(b.offset(H * 1.2, 'Miter')))).area() > 1;
+      }
+      if (islands) warnings.push({ kind: 'vase_islands' });
+      if (hangs) warnings.push({ kind: 'vase_overhang' });
+    }
 
     // Supports: from the top down, whatever overhangs what lies under it, kept clear of the part; down to the bed only.
     const support = new Array(count).fill(null);
-    if (job.supports) {
+    const tree = job.supports && job.supportStyle === 'tree' ? await treeSupports({ CS, cuts, job, keep, pause }) : null;
+    if (tree) tree.region.forEach((s, l) => { support[l] = s; });
+    else if (job.supports) {
       let hang = null;
       for (let l = count - 2; l >= 0; l--) {
         await pause(count - l, 'supports');
@@ -374,7 +481,7 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
         const s = keep(down.subtract(clear));
         support[l] = s.isEmpty() ? null : s;
       }
-    } else {
+    } else if (!job.vase) {
       let hangs = 0;
       for (let l = 1; l < count && !hangs; l++) {
         const under = cuts[l - 1].offset(H * 1.2, 'Miter'), fresh = cuts[l].subtract(under);
@@ -394,13 +501,13 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
       if (d > 0.001 || z != null) out.push('G0 X' + fmt(nx) + ' Y' + fmt(ny) + (z != null ? ' Z' + fmt(z) : '') + ' F' + travelF);
       seconds += d / 150; x = nx; y = ny;
     };
-    const extrude = (nx, ny, h, w, feed) => {
+    const extrude = (nx, ny, h, w, feed, nz = null) => {
       if (retracted) { out.push('G1 E' + fmt(retractLen) + ' F' + RF); retracted = false; seconds += retractLen / 40; }
       const d = Math.hypot(nx - x, ny - y);
       if (d < 0.01) return;
       const e = d * w * h / area;
       filament += e;
-      out.push('G1 X' + fmt(nx) + ' Y' + fmt(ny) + ' E' + (Math.round(e * 100000) / 100000) + ' F' + Math.round(feed * 60));
+      out.push('G1 X' + fmt(nx) + ' Y' + fmt(ny) + (nz != null ? ' Z' + fmt(nz) : '') + ' E' + (Math.round(e * 100000) / 100000) + ' F' + Math.round(feed * 60));
       seconds += d / feed; x = nx; y = ny;
     };
     // Seam (PS.10): "aligned" starts every wall at the corner of its own outline nearest the rear-left of the outline's box, layer after layer, so the
@@ -421,13 +528,37 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
     };
     const lines = (segs, h, w, feed) => { for (const s of order(segs, [x, y])) { travel(s[0], s[1]); extrude(s[2], s[3], h, w, feed); } };
 
+    let spiralled = false, strong = 0;
     for (let l = 0; l < count; l++) {
       await pause(l, 'write');
       const h = layerH(l), z = zTop(l), speed = l === 0 ? Math.min(20, job.speed) : job.speed, cut = cuts[l];
       out.push(';LAYER:' + l);
       if (l === 1 && job.fan > 0) out.push('M106 S' + Math.round(job.fan * 2.55));
-      if (retracted === false && retractLen > 0 && l > 0) { out.push('G1 E-' + fmt(retractLen) + ' F' + RF); retracted = true; }
-      out.push('G0 Z' + fmt(z) + ' F1200');
+      // a spiral layer joins the one under it: one wall, no lift, no retraction
+      const spiral = job.vase && l >= floors && outlines[l].length === 1;
+      const flows = spiral && !pauseAt.has(l);
+      if (!(flows && spiralled) && retracted === false && retractLen > 0 && l > 0) { out.push('G1 E-' + fmt(retractLen) + ' F' + RF); retracted = true; }
+      if (!spiral || !spiralled) out.push('G0 Z' + fmt(spiral ? zTop(l - 1) : z) + ' F1200');
+      spiralled = spiral;
+      if (pauseAt.has(l)) out.push(';PAUSE', ...pauseLines(job));
+      if (job.vase && l >= floors) {
+        // Vase mode: each outline of the cut, half a line in; one outline rises as it goes round, several are printed flat
+        for (const poly of outlines[l]) {
+          const own = keep(new CS([poly])), ring = keep(own.offset(-W / 2, 'Miter'));
+          for (let p of ring.toPolygons()) {
+            if (p.length < 3) continue;
+            if (!spiral) { loop(p, h, W, speed * 0.6, true); continue; }
+            let best = 0, bd = Infinity, total = 0;
+            for (let i = 0; i < p.length; i++) { const d = (p[i][0] - x) ** 2 + (p[i][1] - y) ** 2; if (d < bd) { bd = d; best = i; } total += Math.hypot(p[(i + 1) % p.length][0] - p[i][0], p[(i + 1) % p.length][1] - p[i][1]); }
+            p = p.slice(best).concat(p.slice(0, best));
+            out.push(';TYPE:SPIRAL');
+            travel(p[0][0], p[0][1]);
+            let run = 0;
+            for (let i = 1; i <= p.length; i++) { const q = p[i % p.length]; run += Math.hypot(q[0] - x, q[1] - y); extrude(q[0], q[1], h, W, speed * 0.6, zTop(l - 1) + h * Math.min(1, run / total)); }
+          }
+        }
+        continue;
+      }
       if (l === 0 && job.brim > 0) {
         // Brim (MW.611): loops of the nozzle's width growing out from the part's footprint, the first touching it, out to `brim` mm; no skirt then
         const base = support[0] ? keep(cut.add(support[0])) : cut;
@@ -471,7 +602,8 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
         // Bridges (PS.10): skin with nothing under it (no layer, no support) is drawn straight across the gap along its short way, slower, fan full,
         // and left out of the ordinary skin so it is not printed twice. Narrow slivers (a slope, not a span) stay ordinary skin.
         if (l > 0 && job.bridges !== false && !solidPart.isEmpty()) {
-          const below = support[l - 1] ? keep(cuts[l - 1].add(support[l - 1])) : cuts[l - 1];
+          let below = support[l - 1] ? keep(cuts[l - 1].add(support[l - 1])) : cuts[l - 1];
+          if (tree?.held[l - 1]) below = keep(below.add(tree.held[l - 1]));   // skin over a tree's contact points is held, not a bridge
           const air = keep(solidPart.subtract(keep(below.offset(H * 1.2, 'Miter'))));
           const span = keep(air.offset(-W * 1.5, 'Miter').offset(W * 1.5, 'Miter'));
           if (span.area() > 4) {
@@ -488,15 +620,46 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
         }
         const sparse = keep(inner.subtract(solidPart));
         if (!solidPart.isEmpty()) lines(hatch(solidPart.toPolygons(), W, l % 2 ? 45 : 135), h, W, speed);
-        if (job.infill > 0 && !sparse.isEmpty()) lines(hatch(sparse.toPolygons(), W / (job.infill / 100), l % 2 ? 45 : 135), h, W, Math.min(speed * 1.2, 120));
+        let rest = sparse, hit = false;
+        for (const r of regions) {
+          const R = r.at(l);
+          if (!R || rest.isEmpty()) continue;
+          const zone = keep(rest.intersect(R));
+          if (zone.isEmpty() || zone.area() < W * W) continue;
+          rest = keep(rest.subtract(R));
+          hit = true;
+          // the region's extra walls run on inwards from the part's walls and along the region's edge; its infill fills what is left
+          const extra = Math.max(0, r.walls - job.walls);
+          out.push(';TYPE:STRONG');
+          for (let k = extra - 1; k >= 0; k--) for (const p of keep(zone.offset(-(W / 2 + k * W), 'Miter')).toPolygons()) loop(p, h, W, speed, true);
+          const fill = extra ? keep(zone.offset(-extra * W, 'Miter')) : zone;
+          if (r.infill > 0 && !fill.isEmpty()) lines(hatch(fill.toPolygons(), W / (r.infill / 100), l % 2 ? 45 : 135), h, W, Math.min(speed * 1.2, 120));
+          out.push(';TYPE:FILL');
+        }
+        if (hit) strong++;
+        if (job.infill > 0 && !rest.isEmpty()) lines(hatch(rest.toPolygons(), W / (job.infill / 100), l % 2 ? 45 : 135), h, W, Math.min(speed * 1.2, 120));
       }
-      if (support[l]) lines(hatch(support[l].toPolygons(), 2.5, 0), h, W * 0.9, speed);
+      if (support[l]) {
+        out.push(';TYPE:SUPPORT');
+        if (!tree) lines(hatch(support[l].toPolygons(), 2.5, 0), h, W * 0.9, speed);
+        else {
+          // branches: a ring round each, a second inside the thick ones; the foot on the bed is filled
+          for (const inset of [0.45, 1.35]) {
+            if (inset > 1 && l === 0) break;
+            const ring = keep(support[l].offset(-W * inset, 'Miter'));
+            if (inset > 1 && ring.area() < 2) break;
+            for (const p of ring.toPolygons()) loop(p, h, W * 0.9, speed);
+          }
+          if (l === 0) lines(hatch(keep(support[l].offset(-W * 0.9, 'Miter')).toPolygons(), W, 0), h, W * 0.9, speed);
+        }
+        out.push(';TYPE:FILL');
+      }
     }
     if (thinMax > 0.02) warnings.push({ kind: 'thin', share: Math.round(thinMax * 100) });
     out.push(';END', ...endLines(job));
     const grams = filament * area / 1000 * job.density;
     onProgress?.({ stage: 'done', layer: count, layers: count });
-    return { ok: true, lines: out, warnings, skipped, stats: { bridges: bridgeCount, bridgeArea: Math.round(bridgeArea), layers: count, seconds: Math.round(seconds), filament: Math.round(filament), grams: Math.round(grams * 10) / 10, size } };
+    return { ok: true, lines: out, warnings, skipped, stats: { pauses: pauses.at, strong, bridges: bridgeCount, bridgeArea: Math.round(bridgeArea), layers: count, seconds: Math.round(seconds), filament: Math.round(filament), grams: Math.round(grams * 10) / 10, size } };
   } finally {
     for (const c of free) c.delete?.();
     solid.delete?.();

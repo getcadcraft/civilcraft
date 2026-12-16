@@ -240,6 +240,65 @@ export async function runFormTests({ ok, section, skip = (m) => console.log('  s
     ok(ex.faces.length === 30 && st.closed && FM.partners(ex).every((p) => p >= 0), 'extruding a face by the seam on the mirror side extrudes both sides: 24 + 2·3 walls (the wall on the seam would be inside), still closed and symmetric');
   }
 
+  section('form: symmetry about any plane');
+  {
+    const b = FM.box(2, 2, 2, 100, 100, 100);
+    const n = [Math.cos(PI / 6), Math.sin(PI / 6), 0];   // the plane at 30° about Z
+    const sd = (p, o = [0, 0, 0], m = n) => V.dot(V.sub(p, o), m);
+    const mir = (p, o = [0, 0, 0], m = n) => V.sub(p, V.mul(m, 2 * sd(p, o, m)));
+    const mirrored = (f, o, m) => { const pt = FM.partners(f); return pt.every((q, i) => q >= 0 && dist(f.verts[q], mir(f.verts[i], o, m)) < 1e-9); };
+    const s = FM.setSymmetryPlane(b, { o: [0, 0, 0], n, side: 1, ref: { kind: 'ref', feature: 'f1' } });
+    const pt = FM.partners(s);
+    ok(FM.formStats(s).closed && mirrored(s, [0, 0, 0], n), `symmetry about a 30° plane: closed, ${s.faces.length} faces, every corner has its mirror image across that plane`);
+    const onPlane = s.verts.map((p, i) => i).filter((i) => pt[i] === i);
+    ok(onPlane.length > 0 && onPlane.every((i) => Math.abs(sd(s.verts[i])) < 1e-12) && s.verts.every((p, i) => pt[i] === i || Math.abs(sd(p)) > 1), 'the seam corners are exactly on the plane, no other corner near it');
+    ok(s.verts.some((p) => dist(p, [50, 50, 50]) < 1e-12), 'the kept half is as it was (its far corner has not moved)');
+    ok(FM.patches(s).patches.length > 0 && FM.formStats(s).boundary === 0, 'the cut cage still converts to patches');
+    const v = s.verts.findIndex((p, i) => pt[i] !== i && sd(p) > 20 && p[1] > 40);
+    const m = FM.move(s, { verts: [v] }, [3, 4, 5]);
+    ok(dist(m.verts[pt[v]], mir(m.verts[v])) < 1e-12 && dist(m.verts[v], V.add(s.verts[v], [3, 4, 5])) < 1e-12, 'moving a corner moves its mirror image across the 30° plane');
+    const seam = onPlane.find((i) => s.verts[i][2] > 40);
+    const ms = FM.move(s, { verts: [seam] }, [7, 3, 2]);
+    ok(Math.abs(sd(ms.verts[seam])) < 1e-12 && dist(ms.verts[seam], s.verts[seam]) > 2, 'a seam corner slides in the slanted plane, never off it');
+    // the plane moves and turns: the kept half stays, the seam goes with the plane, the mirror is made again
+    const n2 = [Math.cos(0.6), Math.sin(0.6), 0], o2 = V.mul(n2, 3);
+    const f = FM.followPlane(s, { o: o2, n: n2 });
+    ok(f && f !== s && FM.formStats(f).closed && mirrored(f, o2, n2) && f.verts.some((p) => dist(p, [50, 50, 50]) < 1e-12), 'followPlane: the mirror follows a moved and turned plane, the kept half unmoved');
+    ok(FM.followPlane(s, { o: [0, 0, 0], n }) === s && FM.followPlane(s, { o: [0, 0, 0], n: V.mul(n, -1) }) === s, 'an unmoved plane (even one that faces the other way) changes nothing');
+    const back = FM.followPlane(FM.followPlane(s, { o: [0, 0, 0], n: n2 }), { o: [0, 0, 0], n });
+    ok(back.verts.length === s.verts.length && back.verts.every((p, i) => dist(p, s.verts[i]) < 1e-9), 'turning the plane there and back returns the same cage');
+    ok(FM.followPlane(s, { o: V.mul(n, 80), n }) === null, 'a plane moved past the kept half is not followed (null)');
+    const off = FM.clearSymmetry(s);
+    ok(off.sym === null && off.version === 1 && JSON.stringify(off.verts) === JSON.stringify(s.verts), 'symmetry off leaves the cage as it is');
+    // files: the old {axis, at} reads and writes as before; a general plane is version 2
+    const old = FM.setSymmetry(b, 'x', 0, 1);
+    ok(old.version === 1 && JSON.stringify(old.sym) === '{"axis":"x","at":0,"side":1}', 'an X symmetry is written as before (version 1)');
+    const oldRead = FM.readForm(JSON.stringify({ ...old, sym: { axis: 'x', at: 0 } }));
+    ok(FM.move(oldRead, { verts: [0] }, [1, 0, 0]).faces.length === 24 && oldRead.sym.side === 1, 'an old file with X symmetry opens and edits as before');
+    ok(FM.setSymmetryPlane(b, { o: [0, 0, 0], n: [-1, 0, 0] }).sym.side === -1, 'a plane facing −X keeps the negative side (short form)');
+    ok(s.version === 2 && JSON.stringify(FM.readForm(FM.toJSON(s))) === JSON.stringify(s), 'a mirror about a reference plane is version 2 and reads back unchanged');
+    ok(throws(() => FM.readForm(JSON.stringify({ ...s, sym: { origin: [0, 0, 0], normal: [2, 0, 0], side: 1 } })), /symmetry/), 'a direction that is not a unit vector is refused');
+    // three points, and the refusals
+    const pl = FM.planeThrough([0, 0, 0], [0, 0, 10], [10, 10, 0]);
+    ok(mirrored(FM.setSymmetryPlane(b, { o: pl.o, n: pl.n }), pl.o, pl.n), 'the plane through three points mirrors the cage');
+    ok(throws(() => FM.planeThrough([0, 0, 0], [1, 1, 1], [2, 2, 2]), /one line/), 'three points in a line are refused');
+    ok(throws(() => FM.setSymmetryPlane(b, { o: [200, 0, 0], n: [1, 0, 0] }), /kept side/), 'a plane with nothing on the kept side is refused');
+    ok(throws(() => FM.setSymmetryPlane(b, { o: [-200, 0, 0], n: [1, 0, 0] }), /does not reach/), 'a plane the cage does not reach is refused');
+    ok(throws(() => FM.setSymmetryPlane(b, { o: [0, 0, 0], n: [0, 0, 0] }), /direction/), 'a zero direction is refused');
+    // the finished feature follows the reference plane at build time, and the part file says version
+    const part = P.newPart('s');
+    const rp = P.addFeature(part, 'plane', { mode: 'offset', planes: [{ kind: 'base', name: 'right' }], d: 0 });
+    const g = FM.setSymmetryPlane(b, { o: [0, 0, 0], n: [1, 0, 0], ref: { feature: rp.id } });
+    P.addFeature(part, 'form', { cage: g, op: 'new' });
+    const vol = () => B.regenerateBrep(part, oc).stats.volume;
+    const v0 = vol();
+    rp.d = 10;
+    const v1 = vol();
+    ok(v0 > 0 && v1 < v0 * 0.95, `moving the reference plane 10 mm rebuilds the finished form with the mirror there (${v0.toFixed(0)} → ${v1.toFixed(0)} mm³)`);
+    ok(FM.usesPlaneSym(part) && P.fileVersion(part) === 69, `a part with such a form says file version ${P.fileVersion(part)}`);
+    ok(!FM.usesPlaneSym({ features: [{ type: 'form', cage: old }] }), 'a plain X mirror does not raise the file version');
+  }
+
   section('form: untrusted cages');
   {
     const good = FM.box(1, 1, 1);

@@ -480,6 +480,34 @@ section('exact STEP: a block with a closed void, through the writer\'s check');
   } else skip('block voids: cadquery-ocp missing, volume not checked');
 }
 
+section('MW.722: the material and density records');
+{
+  const part = P.newPart('box');
+  const sk = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' } });
+  S.addRect(sk.sketch, [0, 0], [60, 50]);
+  P.addFeature(part, 'extrude', { sketch: sk.id, depth: 40, op: 'add' });
+  const regen = K.regenerate(part, M);
+  const date = new Date('2026-01-01T00:00:00Z');
+  for (const schema of ['AP242', 'AP214']) {
+    const plain = SE.stepExact(regen, 'box', { date, schema }), none = SE.stepExact(regen, 'box', { date, schema, material: undefined });
+    const bad = SE.stepExact(regen, 'box', { date, schema, material: { name: 'x', density: 0 } });
+    ok(plain.text === none.text && plain.text === bad.text && !/MATERIAL|DERIVED_UNIT|density/.test(plain.text), schema + ': with no material the file is what it was');
+    const got = SE.stepExact(regen, 'box', { date, schema, material: { name: 'Steel', density: 7.85 } });
+    const t = got.text;
+    ok(/MATERIAL_DESIGNATION\('Steel',\(#\d+\)\)/.test(t) && /MEASURE_REPRESENTATION_ITEM\('density measure',POSITIVE_RATIO_MEASURE\(7850\.\),#\d+\)/.test(t), schema + ': the name and 7850 are written');
+    ok(t.includes("SI_UNIT(.KILO.,.GRAM.)") && /DERIVED_UNIT_ELEMENT\(#\d+,-3\.\)/.test(t) && t.includes("NAME_ATTRIBUTE('kg/m^3'"), schema + ': in kg/m3, a named derived unit');
+    const cut = plain.text.indexOf('ENDSEC;\nEND-ISO');
+    ok(t.startsWith(plain.text.slice(0, cut)) && got.material.name === 'Steel', schema + ': the records are added at the end, nothing else changes');
+    const odd = SE.stepExact(regen, 'box', { date, schema, material: { name: "Aço 'A' \\ 1", density: 2.7 } }).text;
+    ok((await import(DEV + 'step/read.js')).readStep(new TextEncoder().encode(odd)).material.name === "Aço 'A' \\ 1", schema + ': a name with accents, quotes and a backslash comes back');
+  }
+  const SM = await import(DEV + 'step-material.js');
+  const base = SE.stepExact(regen, 'box', { date }).text;
+  const added = SM.addStepMaterial(base, { name: 'Steel', density: 7.85 });
+  ok(added.text === SE.stepExact(regen, 'box', { date, material: { name: 'Steel', density: 7.85 } }).text, "another writer's text takes the same records");
+  ok(SM.addStepMaterial(base, null).text === base && SM.addStepMaterial('ISO-10303-21;\nDATA;\n#1=PRODUCT_DEFINITION();\n#2=PRODUCT_DEFINITION();\nENDSEC;\n', { name: 'a', density: 1 }).material === null, 'no material, or two product definitions: left alone');
+}
+
 if (!KEEP) fs.rmSync(TMP, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed${skipped ? ', ' + skipped + ' skipped' : ''}`);
 process.exit(fail ? 1 : 0);

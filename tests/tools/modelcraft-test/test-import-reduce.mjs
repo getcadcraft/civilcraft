@@ -124,5 +124,64 @@ const bb = (p) => { const b = [Infinity, Infinity, Infinity, -Infinity, -Infinit
   const r = decimateTris(pos, tri, 300);
   ok(r.tri.length / 3 <= 305 && r.tri.length / 3 > 200, 'decimateTris plain ' + r.tri.length / 3);
 }
+// MW.812: Decimate to a triangle count, walls kept apart
+{
+  const { cleanMods, applyMod } = await imp('mesh/modifiers.js');
+  const { conflict } = await imp('mesh/decimate-guard.js');
+  const { BoxTree } = await imp('bvh.js');
+  // open edges, and pairs of triangles that meet away from what they share (every near pair tested)
+  const faults = (m) => {
+    const T = m.triangulate({ hidden: true }), P = m.P, tv = [...T.tri].slice(0, T.n * 3).map((h) => m.hV[h]), E = new Map();
+    const boxes = new Float64Array(T.n * 6);
+    for (let t = 0; t < T.n; t++) for (let k = 0; k < 3; k++) {
+      const x = [0, 1, 2].map((i) => P[tv[t * 3 + i] * 3 + k]); boxes[t * 6 + k] = Math.min(...x) - 1e-7; boxes[t * 6 + 3 + k] = Math.max(...x) + 1e-7;
+      const u = tv[t * 3 + k], v = tv[t * 3 + (k + 1) % 3], key = u < v ? u + ',' + v : v + ',' + u; E.set(key, (E.get(key) || 0) + 1);
+    }
+    const tree = new BoxTree(boxes); let meet = 0;
+    for (let t = 0; t < T.n; t++) {
+      const b = boxes.subarray(t * 6, t * 6 + 6), a = tv.slice(t * 3, t * 3 + 3);
+      tree.walk((lo, hi) => [0, 1, 2].every((k) => lo[k] <= b[k + 3] && hi[k] >= b[k]), (u) => { if (u > t) { const c = tv.slice(u * 3, u * 3 + 3); if (conflict(a, P, a[0], a[1], a[2], c, P, c[0], c[1], c[2], 1e-8)) meet++; } return false; });
+    }
+    return { tris: T.n, open: [...E.values()].filter((n) => n !== 2).length, meet };
+  };
+  // a hollow box, two shells `w` apart, each face n x n
+  const hollow = (w, n) => {
+    const P = [], F = [], key = new Map();
+    for (const [lo, hi, inward] of [[[0, 0, 0], [0.1, 0.1, 0.06], false], [[w, w, w], [0.1 - w, 0.1 - w, 0.06 - w], true]]) {
+      for (let a = 0; a < 3; a++) for (const side of [0, 1]) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const u = (a + 1) % 3, v = (a + 2) % 3;
+        const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([s, t]) => { const p = [0, 0, 0]; p[a] = side ? hi[a] : lo[a]; p[u] = lo[u] + (hi[u] - lo[u]) * s / n; p[v] = lo[v] + (hi[v] - lo[v]) * t / n; const k = p.map((x) => x.toFixed(9)).join(); if (!key.has(k)) { key.set(k, P.length); P.push(p); } return key.get(k); });
+        if ((side === 0) !== inward) q.reverse();
+        F.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]);
+      }
+    }
+    return Mesh.fromLists(P, F);
+  };
+  const ball = (div, w) => {
+    const o = sphere(div), pts = [], n = o.nv, faces = [];
+    for (const r of [1, 1 - w / 0.5]) for (let v = 0; v < n; v++) pts.push([o.P[v * 3] * r, o.P[v * 3 + 1] * r, o.P[v * 3 + 2] * r]);
+    for (let f = 0; f < o.nf; f++) { const vs = o.faceCorners(f, []).map((h) => o.hV[h]); faces.push(vs, [vs[0] + n, vs[2] + n, vs[1] + n]); }
+    return Mesh.fromLists(pts, faces);
+  };
+  const run = (m, params) => { const info = {}; const out = applyMod(m, cleanMods([{ type: 'decimate', params }])[0], { info }); return { out, info: info.decimate }; };
+  const box = hollow(0.001, 29);
+  const r = run(box, { mode: 'count', count: 2000 }), f = faults(r.out);
+  ok(box.nf === 20184 && f.tris <= 2000 && f.tris >= 1980 && f.open === 0 && f.meet === 0, 'hollow box 20,184 asked for 2,000: ' + JSON.stringify(f));
+  ok(r.info.got === f.tris && r.info.before === 20184 && r.info.asked === 2000, 'info says the count ' + JSON.stringify(r.info));
+  // curved thin walls: a share lets them cross, a count does not
+  const thin = ball(3, 0.0005);
+  const bad = faults(run(thin, { ratio: 0.2 }).out), good = run(thin, { mode: 'count', count: Math.round(thin.nf * 0.2) }), g = faults(good.out);
+  ok(bad.meet > 0 && g.meet === 0 && g.open === 0, 'thin hollow ball: share crosses ' + bad.meet + ', count ' + JSON.stringify(g));
+  // a count no closed shells can reach: it stops and says the number
+  const low = run(hollow(0.001, 4), { mode: 'count', count: 4 }), l = faults(low.out);
+  ok(low.info.got > 4 && low.info.got === l.tris && l.open === 0 && l.meet === 0, 'stops short and says so: ' + JSON.stringify(l));
+  // a file from before has a share only: the same result as the plain reducer
+  const old = cleanMods([{ type: 'decimate', params: { ratio: 0.25 } }])[0].params;
+  ok(old.mode === 'share' && old.ratio === 0.25, 'old share params ' + JSON.stringify(old));
+  const s3 = sphere(3), T = s3.triangulate({ hidden: true }), tri = Uint32Array.from({ length: T.n * 3 }, (_, i) => s3.hV[T.tri[i]]);
+  const plain = decimateTris(new Float64Array(s3.P.subarray(0, s3.nv * 3)), tri, Math.round(T.n * 0.25));
+  ok(run(s3, { ratio: 0.25 }).out.nf === plain.tri.length / 3, 'share mode counts as before');
+  ok(run(s3, { mode: 'count', count: 1e6 }).out.nf === s3.nf, 'a count above the mesh leaves it alone');
+}
 console.log(`import-reduce: ${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

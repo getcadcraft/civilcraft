@@ -105,6 +105,15 @@ Under the surface facts, a box lists what the builder did. With an ochre bar on 
 
 The surface settings (**Longest outside edge**, the ground method, **Grid step** and the method's own values) rebuild the whole existing ground. So a change to them waits: the box keeps what you typed, a note says "Changes waiting", and the surface, contours and every figure stay as they were. Press {{ui:Apply}} to make all the waiting changes in one undo step and one rebuild; {{ui:Discard changes}} drops them. Turn on **Apply each change at once** (here or in Settings) to rebuild on every change, as before. Waiting changes are kept only for this session: closing the project forgets them.
 
+## Pads and corridors wait for Apply too
+
+The same step covers a **pad** and a **corridor**, because each change to them re-grades or rebuilds the proposed surface:
+
+- **Pad:** its **Elevation**, **Cut slope**, **Fill slope** and its side slopes and retaining walls. The panel keeps what you typed and says "Changes waiting"; the plan, the contours and the earthwork keep the applied pad. Press {{ui:Apply}} to re-grade once, in one undo step, or {{ui:Discard changes}} to drop them. A pad's name and its corners (typed in the corner table or dragged on the plan) are never held back.
+- **Corridor:** its start and end stations, the lane and shoulder widths, the slopes, the section step and the templates by station (in the Corridors panel and in the alignment's Properties). Press {{ui:Apply}} to rebuild once.
+
+What is waiting is saved in the file and is there when you open it again. **Apply each change at once** brings back the old behavior for pads and corridors as well.
+
 ## A surface read from LandXML
 
 When you open LandXML, its first TIN surface is used as it is: the **Surface** heading says "Surface (from LandXML)" and **Longest outside edge** is grayed out. While that surface is in use, breakline groups, drawn breaklines and a new boundary do not change it. To build the surface from the file's points instead, click {{ui:Rebuild the surface from the points}}. {{key:Mod+Z}} brings the LandXML surface back.

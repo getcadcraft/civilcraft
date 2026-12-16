@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document>
+<name>OSP route</name>
+<open>1</open>
+<Style id="pole"><IconStyle><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>
+<StyleMap id="route"><Pair><key>normal</key><styleUrl>#pole</styleUrl></Pair></StyleMap>
+<Folder>
+<name>Cabinets</name>
+<Placemark>
+<name>Cabinet A</name>
+<description><![CDATA[<b>Main cabinet</b><br>Fed from the <i>central office</i>]]></description>
+<styleUrl>#pole</styleUrl>
+<Point><coordinates>121.0,14.6</coordinates></Point>
+</Placemark>
+<Placemark>
+<name>Cabinet B</name>
+<description><![CDATA[Handhole 12]]></description>
+<styleUrl>#pole</styleUrl>
+<Point><coordinates>121.009,14.6</coordinates></Point>
+</Placemark>
+<Placemark>
+<name>Pole 7</name>
+<description><![CDATA[Pole &amp; anchor]]></description>
+<styleUrl>#pole</styleUrl>
+<Point><coordinates>121.009,14.606,0</coordinates></Point>
+</Placemark>
+</Folder>
+<Folder>
+<name>Routes</name>
+<Folder>
+<name>Feeder</name>
+<Placemark>
+<name>Feeder 1</name>
+<description><![CDATA[Underground duct]]></description>
+<styleUrl>#pole</styleUrl>
+<ExtendedData><Data name="cable"><displayName>Cable</displayName><value>96F</value></Data></ExtendedData>
+<LineString><gx:altitudeMode>clampToGround</gx:altitudeMode><tessellate>1</tessellate><coordinates>121.0,14.6,0 121.0045,14.6012,0 121.009,14.6,0</coordinates></LineString>
+</Placemark>
+<Placemark>
+<name>Lateral 2</name>
+<styleUrl>#pole</styleUrl>
+<LineString><tessellate>1</tessellate><coordinates>121.009,14.6,0 121.009,14.606,0 121.018,14.606,0</coordinates></LineString>
+</Placemark>
+</Folder>
+<Placemark>
+<name>Two spans</name>
+<styleUrl>#pole</styleUrl>
+<MultiGeometry><LineString><tessellate>1</tessellate><coordinates>121.0,14.6,0 120.999,14.599,0</coordinates></LineString><LineString><tessellate>1</tessellate><coordinates>121.018,14.606,0 121.02,14.61,0</coordinates></LineString></MultiGeometry>
+</Placemark>
+<Placemark>
+<name>Drive test</name>
+<styleUrl>#pole</styleUrl>
+<gx:Track><when>2026-01-01T00:00:00Z</when><when>2026-01-01T00:01:00Z</when><gx:coord>121.0005 14.6005 0</gx:coord><gx:coord>121.0050 14.6020 0</gx:coord></gx:Track>
+</Placemark>
+</Folder>
+<Placemark>
+<name>Service area</name>
+<description><![CDATA[Franchise area]]></description>
+<styleUrl>#pole</styleUrl>
+<Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>120.999,14.599,0 121.02,14.599,0 121.02,14.61,0 120.999,14.61,0 120.999,14.599,0</coordinates></LinearRing></outerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>121.005,14.602,0 121.01,14.602,0 121.01,14.605,0 121.005,14.605,0 121.005,14.602,0</coordinates></LinearRing></innerBoundaryIs></Polygon>
+</Placemark>
+</Document>
+</kml>

@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * make-analytical-fixture.mjs — IFC files for the browser check of the analytical model in the file (0.15 MW.634):
- *   tmp/mw634/loads.ifc    only analytical records: two cases (dead with own weight; live with a part line load and a point load),
+ *   loads.ifc              only analytical records: two cases (dead with own weight and an area load on the slab; live with a part line load and a point load),
  *                          one combination 1.2 / 1.6, a spring support, a slab and a wall as plates
- *   tmp/mw634/temp.ifc     the same plus a temperature load written by hand (another program's kind)
+ *   temp.ifc               the same plus a temperature load written by hand (another program's kind)
  *   node tools/frame/make-analytical-fixture.mjs
  */
 import fs from 'node:fs';
@@ -38,14 +38,15 @@ const fm = cleanFrame({ format: 'cadcraft-frame', version: 1, name: 'Fixture', n
   members: [['B1', 'e', 'f'], ['B2', 'f', 'g'], ['C1', 'a', 'e'], ['C2', 'b', 'f']].map(([id, i, j]) => ({ id, i, j, section: 's1', material: 'g1', rel: { i: rigid, j: rigid } })),
   supports: [{ node: 'a', fix: [true, true, true, true, true, true] }, { node: 'b', fix: [true, true, false, false, false, false], k: [0, 0, 5000, 0, 2e9, 0] }, { node: 'g', fix: [false, false, true, false, false, false] }],
   plates: [{ id: 'Slab1', nodes: ['a', 'b', 'c', 'd'], t: 200, material: 'g2' }, { id: 'Wall1', nodes: ['a', 'b', 'f', 'e'], t: 150, material: 'g2' }],
-  cases: [{ id: 'D', name: 'Dead', kind: 'dead', selfWeight: 1, loads: [{ type: 'udl', member: 'B1', dir: 'Z', w: -5 }] },
+  cases: [{ id: 'D', name: 'Dead', kind: 'dead', selfWeight: 1, loads: [{ type: 'udl', member: 'B1', dir: 'Z', w: -5 }, { type: 'area', plate: 'Slab1', dir: 'Z', p: -0.002 }] },
     { id: 'L', name: 'Live', kind: 'live', selfWeight: 0, loads: [{ type: 'udl', member: 'B1', dir: 'Z', w: -4, a: 1000, b: 4000 }, { type: 'point', member: 'B1', dir: 'Z', P: -12000, a: 5000 }] }],
   combos: [{ id: 'C1', name: '1.2D + 1.6L', factors: [{ case: 'D', f: 1.2 }, { case: 'L', f: 1.6 }] }] }).model;
 ed.modelChange(AI.writeAnalyticalIfc({ model: fm }), { label: 'fixture' });
-fs.mkdirSync(path.join(ROOT, 'tmp/mw634'), { recursive: true });
+const OUT = path.join(ROOT, 'tools/bimcraft-test/fixtures/analytical');   // kept with the browser test, which also runs on the GPU workstation
+fs.mkdirSync(OUT, { recursive: true });
 const saved = ed.save();
-fs.writeFileSync(path.join(ROOT, 'tmp/mw634/loads.ifc'), saved);
+fs.writeFileSync(path.join(OUT, 'loads.ifc'), saved);
 const txt = new TextDecoder().decode(saved);
 const caseId = txt.match(/#(\d+)=IFCSTRUCTURALLOADCASE\(/)[1], node = txt.match(/#(\d+)=IFCSTRUCTURALPOINTCONNECTION\('[^']*',[^,]*,'a'/)[1];
-fs.writeFileSync(path.join(ROOT, 'tmp/mw634/temp.ifc'), txt.replace(/ENDSEC;\s*END-ISO-10303-21;\s*$/, `#990001=IFCSTRUCTURALLOADTEMPERATURE('Temp',20.,$,$);\n#990002=IFCSTRUCTURALPOINTACTION('3vB2YO$MX4xv5uCqZZG05x',$,'T1',$,$,$,$,#990001,.GLOBAL_COORDS.,$);\n#990003=IFCRELCONNECTSSTRUCTURALACTIVITY('3vB2YO$MX4xv5uCqZZG05y',$,$,$,#${node},#990002);\n#990004=IFCRELASSIGNSTOGROUP('3vB2YO$MX4xv5uCqZZG05z',$,$,$,(#990002),$,#${caseId});\nENDSEC;\nEND-ISO-10303-21;\n`));
-console.log('wrote tmp/mw634/loads.ifc and temp.ifc', saved.length, 'bytes');
+fs.writeFileSync(path.join(OUT, 'temp.ifc'), txt.replace(/ENDSEC;\s*END-ISO-10303-21;\s*$/, `#990001=IFCSTRUCTURALLOADTEMPERATURE('Temp',20.,$,$);\n#990002=IFCSTRUCTURALPOINTACTION('3vB2YO$MX4xv5uCqZZG05x',$,'T1',$,$,$,$,#990001,.GLOBAL_COORDS.,$);\n#990003=IFCRELCONNECTSSTRUCTURALACTIVITY('3vB2YO$MX4xv5uCqZZG05y',$,$,$,#${node},#990002);\n#990004=IFCRELASSIGNSTOGROUP('3vB2YO$MX4xv5uCqZZG05z',$,$,$,(#990002),$,#${caseId});\nENDSEC;\nEND-ISO-10303-21;\n`));
+console.log('wrote loads.ifc and temp.ifc in', OUT, saved.length, 'bytes');

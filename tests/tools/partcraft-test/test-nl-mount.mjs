@@ -151,8 +151,6 @@ export async function runNlMountTests({ ok, section, M = null }) {
     let bad = 0; for (const m of [-0.1, 2.5, 'x']) { try { SIM.readSimStudy({ ...rd, contacts: [{ ...rd.contacts[0], mu: m }] }); } catch { bad++; } }
     ok(bad === 3, 'a friction coefficient outside 0 to 2 (or not a number) is refused');
     ok(!('mu' in SIM.readSimStudy(NS.ensureNl({ ...SIM.newSimStudy(), kind: 'contact', material: { ...steel }, contacts: [{ id: 'p1', type: 'bonded', faces: [ref(rg, upBottom)], master: [ref(rg, lowTop)] }] })).contacts[0]), 'a bonded or frictionless pair gains no mu key (older files unchanged)');
-    // NOT asserted yet (MW.420 lane 1 is partly built): the solve of a friction pair. The stick state reaches a residual of about 5e-3 of the load and stays there,
-    // and the sliding states do not settle; the stick/slide thresholds against mu × N are the acceptance of the next run. The job and the deck are checked here.
     const st = NS.ensureNl({ ...SIM.newSimStudy(), kind: 'contact', material: { ...steel, yield: 1e5 }, h: 6 });
     st.constraints = [lowBottom, lowX, lowY].map((i, k) => ({ id: 'c' + (k + 1), type: 'frictionless', faces: [ref(rg, i)] }));
     st.loads = [{ id: 'l1', type: 'force', faces: [ref(rg, upTop)], total: 1000, dir: down }];
@@ -160,8 +158,77 @@ export async function runNlMountTests({ ok, section, M = null }) {
     const { job: fj, problems: fp } = SIM.simJob(SIM.readSimStudy(st), rg);
     ok(!fp.length && fj.contacts[0].type === 'friction' && fj.contacts[0].mu === 0.3, `simJob carries the friction pair with its coefficient ${fj?.contacts?.[0]?.mu} ${fp.join(' ')}`);
     const deck = NW.ccxDeck(fj).text;
-    ok(/\*FRICTION\n 3\.0*e-1|\*FRICTION\n 3\.000/i.test(deck) || /\*FRICTION\n/.test(deck), 'the deck carries *FRICTION with the coefficient');
     ok(/\*FRICTION\n 3\.0000000000e-1, /.test(deck), `the *FRICTION data line holds 0.3 then the stick slope: ${(deck.match(/\*FRICTION\n.*/) || [''])[0].replace('\n', ' ')}`);
+
+    // stick and slide against mu × N: the lower plate fixed on its far face, 1000 N down and a side force on the top of the upper one
+    const push = (type, side, mu = 0.3) => {
+      const s = NS.ensureNl({ ...SIM.newSimStudy(), kind: 'contact', material: { ...steel, yield: 1e5 }, h: 6 });
+      s.constraints = [{ id: 'c1', type: 'fixed', faces: [ref(rg, lowBottom)] }];
+      s.loads = [{ id: 'l1', type: 'force', faces: [ref(rg, upTop)], total: 1000, dir: down }, { id: 'l2', type: 'force', faces: [ref(rg, upTop)], total: side, dir: [1, 0, 0] }];
+      s.contacts = [{ id: 'p1', type, ...(type === 'friction' ? { mu } : {}), faces: [ref(rg, upBottom)], master: [ref(rg, lowTop)], factor: 20 }];
+      return NW.nlSolve(SIM.simJob(SIM.readSimStudy(s), rg).job);
+    };
+    for (const side of [200, 285, 297]) {
+      const r = push('friction', side), q = r.nonlinear.contact.friction[0];
+      ok(r.nonlinear.converged && (side > 290 || q.stick > (side < 250 ? 0.8 : 0.02) * q.closed) && q.maxSlip < (side > 290 ? 1e-3 : 1e-4) && rel(q.pull, side) < 0.01,   // 297 N: 1 % under mu N = 300 N, points at the edge of the capacity slip a hair (1e-4 mm), the pair still carries all 297 N
+        `${side} N sideways under 1000 N, coefficient 0.3: sticks (converged ${r.nonlinear.converged} at ${r.nonlinear.lambda}, stick ${(100 * q.stick / q.total).toFixed(0)} %, slide ${(100 * q.slide / q.total).toFixed(0)} %, largest slip ${q.maxSlip.toExponential(2)} mm, pair pull ${q.pull.toFixed(1)} N of ${q.capacity.toFixed(1)}, ${r.ms} ms)`);
+    }
+    for (const side of [303, 315, 400]) {
+      const r = push('friction', side), q = r.nonlinear.contact.friction[0];
+      ok(!r.nonlinear.converged && q.slide > 0.99 * q.closed, `${side} N sideways: slides (converged ${r.nonlinear.converged} at ${r.nonlinear.lambda}, slide ${(100 * q.slide / q.closed).toFixed(0)} % of what touches, ${r.ms} ms)`);
+    }
+    const smooth = push('frictionless', 200);
+    ok(!smooth.nonlinear.converged && smooth.nonlinear.lambda < 0.05, `frictionless with 200 N sideways: nothing holds the upper plate (stopped at ${(100 * smooth.nonlinear.lambda).toFixed(1)} % of the load)`);
+  }
+
+  section('MW.420: bolt preload (bolt.js): two plates clamped, the bolt and the plates as two springs in parallel');
+  {
+    const part = P.newPart('Stack'), sk = S.newSketch();
+    S.addRect(sk, [0, 0], [20, 5]); S.addRect(sk, [0, 5.001], [20, 10.001]);
+    const f0 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: f0.id, op: 'add', end: 'blind', depth: 20 });
+    const rg = K.regenerate(part, M);
+    const pl = (n, pred) => rg.faces.findIndex((f) => f.type === 'plane' && f.n && f.n.every((v, k) => Math.abs(v - n[k]) < 1e-9) && pred(f));
+    const lowTop = pl([0, 0, -1], (f) => Math.abs(f.o[2] + 5) < 1e-3), upBottom = pl([0, 0, 1], (f) => Math.abs(f.o[2] + 5.001) < 1e-3), upTop = pl([0, 0, -1], (f) => Math.abs(f.o[2] + 10.001) < 1e-3), lowBottom = pl([0, 0, 1], (f) => Math.abs(f.o[2]) < 1e-3);
+    const lowX = pl([-1, 0, 0], (f) => f.at[2] > -5), lowY = pl([0, -1, 0], (f) => f.at[2] > -5);
+    const h = 6, F = 5000, d = 8, E = 200000, A = 400, kn = 20 * E / h;
+    const study = (pullN, type = 'frictionless', extra = {}) => {
+      const s = NS.ensureNl({ ...SIM.newSimStudy(), kind: 'contact', material: { ...steel, yield: 1e5 }, h });
+      s.constraints = [lowBottom, lowX, lowY].map((i, k) => ({ id: 'c' + (k + 1), type: 'frictionless', faces: [ref(rg, i)] }));
+      s.loads = pullN ? [{ id: 'l1', type: 'force', faces: [ref(rg, upTop)], total: pullN, dir: [0, 0, -1] }] : [];
+      s.contacts = [{ id: 'p1', type, faces: [ref(rg, upBottom)], master: [ref(rg, lowTop)], factor: 20 }];
+      s.bolts = [{ id: 'b2', faces: [ref(rg, upTop)], nut: [ref(rg, lowBottom)], total: F, d, ...extra }];
+      return s;
+    };
+    const solve = (s) => { const { job, problems } = SIM.simJob(SIM.readSimStudy(s), rg); if (problems.length) throw new Error(problems[0]); return NW.nlSolve(job); };
+    const read = SIM.readSimStudy(study(0));
+    ok(read.bolts.length === 1 && read.bolts[0].total === F && read.bolts[0].d === d && read.bolts[0].nut.length === 1, 'readSimStudy keeps the bolt (head, nut, preload, diameter)');
+    ok(!('bolts' in SIM.readSimStudy(NS.ensureNl({ ...SIM.newSimStudy(), kind: 'contact' }))), 'a study without bolts gains no bolts key (older files unchanged)');
+    let bad = 0; for (const v of [0, -5, 'x']) { try { SIM.readSimStudy(study(0, 'frictionless', { total: v })); } catch { bad++; } }
+    ok(bad === 3, 'a preload of zero, below zero or not a number is refused');
+    ok(!SIM.simJob(SIM.readSimStudy(study(0)), rg).problems.length, 'a bolt alone is a load: no "add a load" problem');
+    ok(SIM.simJob(SIM.readSimStudy(study(0, 'frictionless', { nut: [] })), rg).problems.length > 0, 'a bolt with no faces under the nut is a problem before solving');
+    const L = 10.001, kb = E * Math.PI * d * d / 4 / L, kc = 1 / (10 / (E * A) + 1 / (kn * A));
+    for (const type of ['frictionless', 'bonded']) {
+      const r = solve(study(0, type)), b = r.nonlinear.bolts[0], q = r.nonlinear.contact.pairs[0];
+      ok(r.nonlinear.converged && rel(b.tension, F) < 1e-6 && b.shear < 1 && q.closed > 0.99 * q.total, `${type}, preload alone: tension ${b.tension.toFixed(2)} N, shear ${b.shear.toExponential(1)} N, the joint touches over ${(100 * q.closed / q.total).toFixed(0)} % (${r.ms} ms)`);
+      if (type === 'frictionless') ok(rel(r.nonlinear.contact.normalForce, F) < 1e-3, `the contact carries the preload: ${r.nonlinear.contact.normalForce.toFixed(1)} N`);
+    }
+    const r1 = solve(study(1000)), b1 = r1.nonlinear.bolts[0], want = F + 1000 * kb / (kb + kc);
+    ok(r1.nonlinear.converged && rel(b1.tension, want) < 0.005 && rel(b1.change, want - F) < 0.02 && r1.nonlinear.contact.normalForce > 0,
+      `1000 N pulling apart: tension ${b1.tension.toFixed(1)} N vs two springs ${want.toFixed(1)} N (change ${b1.change.toFixed(1)} vs ${(want - F).toFixed(1)}), contact still ${r1.nonlinear.contact.normalForce.toFixed(0)} N`);
+    const sep = F * (kb + kc) / kc;
+    for (const [p, open] of [[0.97 * sep, false], [1.03 * sep, true]]) {
+      const r = solve(study(p)), q = r.nonlinear.contact.pairs[0];
+      ok(r.nonlinear.converged && (r.nonlinear.contact.normalForce < 1) === open, `${p.toFixed(0)} N (the joint opens at ${sep.toFixed(0)} N): contact force ${r.nonlinear.contact.normalForce.toFixed(1)} N, touching ${(100 * q.closed / q.total).toFixed(0)} %`);
+    }
+    const r8 = solve(study(8000)), b8 = r8.nonlinear.bolts[0];
+    ok(r8.nonlinear.converged && rel(b8.tension, 8000) < 1e-4 && r8.nonlinear.contact.normalForce < 1, `8000 N: the joint is open, the bolt carries it all: ${b8.tension.toFixed(1)} N`);
+    ok(Math.abs(r8.reaction[2]) < 1e-3 * 8000 + 8000 && r8.reaction.every(Number.isFinite), `reactions ${r8.reaction.map((v) => v.toFixed(1)).join(', ')} N`);
+    // the deck: two steps, the preload on the tightening node, its travel held in step 2
+    const dk = NW.ccxDeck(SIM.simJob(SIM.readSimStudy(study(1000, 'friction')), rg).job).text;
+    ok((dk.match(/^\*STEP$/gm) || []).length === 2 && /\*ELEMENT, TYPE=SPRING2/.test(dk) && /\*SPRING, ELSET=BOLT1_1\n 1, 1\n /.test(dk) && /\*CLOAD\n \d+, 1, 5\.0000000000e\+3\n/.test(dk) && /\*BOUNDARY, FIXED\n \d+, 1, 1\n/.test(dk) && /\*EQUATION/.test(dk) && /\*FRICTION/.test(dk),
+      'the deck: the bolt as equations and springs, step 1 loads the 5000 N, step 2 holds its travel; with the friction of the pair');
   }
 
   section('SU.891 mounted: File › Export CalculiX (.inp) and Import results (.frd)');

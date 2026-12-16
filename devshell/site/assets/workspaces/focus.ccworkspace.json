@@ -1,0 +1,16 @@
+{
+  "format": "cadcraft-workspace",
+  "version": 2,
+  "id": "focus",
+  "name": "Focus",
+  "nameKey": "shell.ws.focus",
+  "hintKey": "shell.ws.focus.hint",
+  "description": "No bars: the drawing has the window and one round button opens a wheel of the app's tool sets, with command search in the middle. Properties slides in while something is picked.",
+  "author": "CadCraft",
+  "license": "Apache-2.0",
+  "look": { "density": "comfortable", "outline": "box", "tabs": "underline" },
+  "blocks": [
+    { "block": "toolwheel", "place": "float", "order": 0 },
+    { "block": "palettes", "place": "right-panel", "upper": "properties", "lower": [] }
+  ]
+}

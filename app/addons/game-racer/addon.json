@@ -1,0 +1,24 @@
+{
+  "id": "game-racer",
+  "name": "Blueprint Racer",
+  "version": "0.1.3",
+  "apps": [
+    "cadcraft",
+    "civilcraft"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "commands",
+    "toolbar",
+    "storage",
+    "panel"
+  ],
+  "description": "A racing game on your own drawing: a closed outline becomes the circuit. Drive from the driver's seat or behind the car, against rivals or the ghost of your best lap; keyboard, gamepad or wheel; hills from a 3D polyline. Draw your line back into the drawing or put the race on a new sheet.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "A game, not a drafting tool. Made for fun and to show what an add-on can do: the cars, rivals, rules and circuits are our own, and it is not a copy of any other game or any real circuit."
+}

@@ -9,16 +9,18 @@
 import { startHarness, cliArgs } from './browser-harness.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const { state, out } = cliArgs();
 const h = await startHarness({ state, out, exact: false });
 const { page, ctx, ok, pc, shot } = h;
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DEV = path.join(REPO, 'public_html/assets/apps/partcraft/dev/');
-const I = await import(DEV + 'i18n.js');
+const load = (f) => import(pathToFileURL(DEV + f).href);   // a Windows path is not an import address
+const I = await load('i18n.js');
 I.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
-const A = await import(DEV + 'assembly.js'), P = await import(DEV + 'part.js'), S = await import(DEV + 'sketch.js'), ST = await import(DEV + 'sketch-tools.js'), SP = await import(DEV + 'stdparts.js');
+const A = await load('assembly.js'), P = await load('part.js'), S = await load('sketch.js'), ST = await load('sketch-tools.js'), SP = await load('stdparts.js');
 
 const TOP = { kind: 'base', name: 'top' }, FRONT = { kind: 'base', name: 'front' };
 const sketch = (p, plane, draw) => { const sk = S.newSketch(); draw(sk); return P.addFeature(p, 'sketch', { plane, sketch: sk }); };
@@ -94,7 +96,7 @@ try {
   await page.locator('[data-bom-fasteners]').scrollIntoViewIfNeeded();
   await shot('mw142-2-grouped');
   const [d1] = await Promise.all([page.waitForEvent('download'), page.click('[data-bom-csv]')]);
-  const f = path.join('/tmp', 'mw142-' + process.pid + '.csv'); await d1.saveAs(f);
+  const f = path.join(os.tmpdir(), 'mw142-' + process.pid + '.csv'); await d1.saveAs(f);
   const csv = fs.readFileSync(f, 'utf8'); fs.unlinkSync(f);
   ok(/\r\n,,,Fasteners,/.test(csv), 'the saved CSV has the heading too');
   await page.locator('[data-bom-fast="omit"] input').check();
@@ -139,7 +141,7 @@ try {
 
   console.log('\n== 6. save, reload, reopen');
   const [d2] = await Promise.all([page.waitForEvent('download'), pc(() => document.querySelector('[data-cmd="save"]').click())]);
-  const sf = path.join('/tmp', 'mw142-' + process.pid + '.json'); await d2.saveAs(sf);
+  const sf = path.join(os.tmpdir(), 'mw142-' + process.pid + '.json'); await d2.saveAs(sf);
   const saved = fs.readFileSync(sf, 'utf8'); fs.unlinkSync(sf);
   ok(/"fastener"/.test(saved), 'the saved file holds the marks: ' + d2.suggestedFilename());
   page.on('dialog', (d) => d.accept());
@@ -166,6 +168,70 @@ try {
   await page.keyboard.type('fastener'); await page.waitForTimeout(300);
   const hits = await page.$$eval('dialog[open] [role=option], dialog[open] li', (ls) => ls.map((l) => l.textContent.trim().replace(/\s+/g, ' ')).filter((x) => /Find fasteners/.test(x)));
   ok(hits.length >= 1, 'the command search finds it: ' + JSON.stringify(hits.slice(0, 2)));
+  await page.keyboard.press('Escape');
+
+  console.log('\n== MW.747: Find hole stacks');
+  const MI = await load('meshimport.js');
+  const slab = (name, depth) => prism(name, (sk) => { S.addRect(sk, [-40, -30], [40, 30]); for (const [x, z] of [[-25, -15], [25, -15], [-25, 15], [25, 15]]) S.addCircle(sk, [x, z], 4.5); }, depth);
+  const pair = A.newAssembly('Stacks');
+  A.insertPart(pair, slab('Plate A', 6)); A.insertPart(pair, slab('Plate B', 4)).place = T(0, 6, 0);
+  const openAsm = async (a, name) => {
+    await pc(([t, n]) => window.partcraft.openText(t, n), [A.toJSON(a), name + '.partcraft-asm.json']);
+    const d = page.locator('dialog[open] button', { hasText: /Discard/ });
+    if (await d.count()) await d.first().click();
+    await wait();
+  };
+  const stacks = page.locator('[data-asm-stacks]');
+  const stackRows = () => page.$$eval('[data-stack-table] tbody tr', (trs) => trs.map((tr) => ({ state: tr.dataset.stackState, off: tr.dataset.stackOff, cells: [...tr.children].slice(0, 4).map((c) => c.textContent), fasten: !tr.querySelector('[data-stack-fasten]').disabled })));
+  await openAsm(pair, 'Stacks');
+  await page.click('.pc-tools [data-cmd="asm-stacks"]'); await stacks.waitFor();
+  let r = await stackRows();
+  await shot('mw747-1-four');
+  ok(r.length === 4 && r.every((x) => x.state === 'open' && x.off === '0' && /^\d\. Plate B<1> \+ Plate A<1>$/.test(x.cells[0]) && x.cells[2] === '10 mm' && x.cells[3] === 'Not fastened' && x.fasten), 'four stacks, none fastened: ' + JSON.stringify(r[0]) + ' × ' + r.length);
+  ok((await page.textContent('[data-stack-count]')) === '4 stacks, 0 fastened.', 'the count line: ' + await page.textContent('[data-stack-count]'));
+  await page.click('[data-stack-pick="1"]'); await page.waitForTimeout(400);
+  await shot('mw747-2-picked');
+  ok((await page.getAttribute('[data-stack-pick="1"]', 'aria-pressed')) === 'true', 'a row is picked: ' + await h.statusText());
+
+  // acceptance 3: move a plate 0.3 mm
+  await pc(() => [...document.querySelectorAll('[role=treeitem][data-inst]')].find((n) => n.querySelector('.pc-node-name').textContent.startsWith('Plate B')).click());
+  await page.fill('#pc-move-x', '0.3'); await page.click('[data-move-go]'); await wait();
+  r = await stackRows();
+  await shot('mw747-3-off');
+  ok(r.length === 4 && r.every((x) => x.off === '0.3' && x.cells[3].includes('Off by 0.3 mm') && !x.fasten), 'moved 0.3 mm: four stacks off by 0.3 mm, Fasten waits: ' + JSON.stringify(r[0]));
+  await pc(() => document.querySelector('[data-cmd="undo"]').click()); await wait();
+  r = await stackRows();
+  ok(r.length === 4 && r.every((x) => x.off === '0'), 'Undo: in line again');
+
+  // acceptance 2: fasten one
+  await page.click('[data-stack-fasten="0"]');
+  await page.locator('[data-fasten-dialog]').waitFor();
+  await shot('mw747-4-window');
+  await page.click('.pc-dialog button[data-key="ok"]'); await wait();
+  r = await stackRows();
+  await shot('mw747-5-fastened');
+  ok(r.length === 4 && r.filter((x) => x.state === 'fastened').length === 1 && r.filter((x) => x.state === 'open').length === 3, 'one reads as fastened: ' + JSON.stringify(r.map((x) => x.cells[3])));
+  ok(r.some((x) => x.state === 'fastened' && /ISO 4032 M8/.test(x.cells[3])), 'the nut behind its washer is named too');
+  ok((await page.textContent('[data-stack-count]')) === '4 stacks, 1 fastened.', 'the count line: ' + await page.textContent('[data-stack-count]'));
+
+  // acceptance 4: a mesh-only part
+  const box = (x, y, z) => ({ positions: Float64Array.from([0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [i & 1 ? x : 0, i & 2 ? y : 0, i & 4 ? z : 0])), indices: Uint32Array.from([0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]) });
+  const fixed = MI.repairMesh(box(40, 30, 5));
+  const scan = P.newPart('Scan');
+  P.addFeature(scan, 'import', { file: 'scan.stl', mesh: MI.encodeMesh(fixed), units: 'mm', up: 'z', op: 'add', report: fixed.report });
+  const mixed = A.newAssembly('Mixed');
+  A.insertPart(mixed, slab('Plate A', 6)); A.insertPart(mixed, scan).place = T(0, 30, 0);
+  await openAsm(mixed, 'Mixed');
+  if (!(await stacks.count())) { await page.click('.pc-tools [data-cmd="asm-stacks"]'); await stacks.waitFor(); }
+  const skipped = await page.$$eval('[data-stack-unchecked] li', (ls) => ls.map((l) => l.textContent));
+  await shot('mw747-6-mesh');
+  ok(skipped.length === 1 && /^Scan.*a mesh part/.test(skipped[0]) && (await page.locator('[data-stack-empty]').count()) === 1, 'the mesh part is listed as not checked: ' + JSON.stringify(skipped));
+  await page.click('[data-stack-close]');
+  ok(!(await stacks.count()), 'Close takes the card away');
+  await page.keyboard.press('Control+k'); await page.waitForTimeout(300);
+  await page.keyboard.type('hole stacks'); await page.waitForTimeout(300);
+  const found = await page.$$eval('dialog[open] [role=option], dialog[open] li', (ls) => ls.map((l) => l.textContent.trim().replace(/\s+/g, ' ')).filter((x) => /Find hole stacks/.test(x)));
+  ok(found.length >= 1, 'the command search finds it: ' + JSON.stringify(found.slice(0, 2)));
   await page.keyboard.press('Escape');
 
   h.problems = h.problems.filter((p) => !/429/.test(p));

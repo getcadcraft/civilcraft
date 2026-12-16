@@ -167,8 +167,8 @@ $__secOrd = static fn(int $n): string => $__setShip ? ' data-sec-order="' . $n .
         <div class="shell-ws-pop" id="shell-ws-pop" data-ws-pop>
         <div class="shell-seg shell-seg-col" role="radiogroup" aria-labelledby="shell-ws-h" data-ws-set>
           <label class="shell-ws-opt"><input type="radio" name="workspace" value="standard"> <i class="bi bi-layout-text-window" aria-hidden="true"></i> <span><span class="shell-ws-name"><?= Lang::e('shell.ws.standard') ?></span> <span class="shell-hint-text shell-ws-hint"><?= Lang::e('shell.ws.standard.hint') ?></span></span></label>
-          <?php foreach (['docked' => 'bi-layout-sidebar-inset', 'toolbox' => 'bi-tools', 'autorev' => 'bi-layout-sidebar', 'duncan' => 'bi-layout-three-columns', 'vector' => 'bi-window-desktop', 'sketch' => 'bi-box', 'rhino' => 'bi-bounding-box', 'pro-cad1' => 'bi-layout-text-window-reverse', 'pro-cad2' => 'bi-diagram-3', 'pro-cad3' => 'bi-pencil-square', 'pro-cad4' => 'bi-columns-gap', 'simple' => 'bi-person-check'] as $__wk => $__wi): $__won = in_array($__wk, $__ws, true); ?>
-          <label class="shell-ws-opt<?= $__won ? '' : ' is-off' ?>"><input type="radio" name="workspace" value="<?= $__wk ?>"<?= $__won ? '' : ' disabled' ?>> <i class="bi <?= $__wi ?>" aria-hidden="true"></i> <span><span class="shell-ws-name"><?= Lang::e('shell.ws.' . str_replace('-', '', $__wk)) ?><?php if (!$__won): ?> <span class="shell-hint-text">(<?= Lang::e($__wk === 'toolbox' ? 'shell.ws.notbuilt' : 'shell.ws.notyet', $__an) ?>)</span><?php endif; ?></span> <span class="shell-hint-text shell-ws-hint"><?= Lang::e('shell.ws.' . str_replace('-', '', $__wk) . '.hint', $__an) ?></span></span></label>
+          <?php foreach (['docked' => 'bi-layout-sidebar-inset', 'toolbox' => 'bi-tools', 'autorev' => 'bi-layout-sidebar', 'duncan' => 'bi-layout-three-columns', 'vector' => 'bi-window-desktop', 'sketch' => 'bi-box', 'rhino' => 'bi-bounding-box', 'pro-cad1' => 'bi-layout-text-window-reverse', 'pro-cad2' => 'bi-diagram-3', 'pro-cad3' => 'bi-pencil-square', 'pro-cad4' => 'bi-columns-gap', 'simple' => 'bi-person-check', 'rail' => 'bi-layout-sidebar-inset-reverse', 'focus' => 'bi-record-circle'] as $__wk => $__wi): $__won = in_array($__wk, $__ws, true); $__wkw = $__wk === 'rail' ? 'toolrail' : str_replace('-', '', $__wk);   /* shell.ws.rail is the icon column's own name */ ?>
+          <label class="shell-ws-opt<?= $__won ? '' : ' is-off' ?>"><input type="radio" name="workspace" value="<?= $__wk ?>"<?= $__won ? '' : ' disabled' ?>> <i class="bi <?= $__wi ?>" aria-hidden="true"></i> <span><span class="shell-ws-name"><?= Lang::e('shell.ws.' . $__wkw) ?><?php if (!$__won): ?> <span class="shell-hint-text">(<?= Lang::e($__wk === 'toolbox' ? 'shell.ws.notbuilt' : 'shell.ws.notyet', $__an) ?>)</span><?php endif; ?></span> <span class="shell-hint-text shell-ws-hint"><?= Lang::e('shell.ws.' . $__wkw . '.hint', $__an) ?></span></span></label>
           <?php endforeach; ?>
         </div>
         <?php /* 0.7 WS.17: layouts from add-ons and imported files (app-settings.js fills these from the engine, assets/js/app-workspace.js;
@@ -573,6 +573,17 @@ if (!empty($__build['dir']) && is_file($__build['dir'] . '/app-busy.js') && (!em
         <label class="shell-row"><span><?= Lang::e('shell.asint.max') ?></span> <input type="number" class="field-cc" name="asMax" min="1" max="600" step="1" value="30" inputmode="numeric"></label>
         <p class="shell-hint-text"><?= Lang::e('shell.asint.hint') ?></p>
         <div class="shell-btns"><button type="button" class="btn-line btn-sm-cc" data-autosave-reset><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> <?= Lang::e('shell.asint.reset') ?></button></div>
+        </section>
+        <?php endif; ?>
+        <?php if (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.15', '>=')): /* releases from 0.15 (owner 2026-12-16: ships). The owner, 2026-12-15: layer color for selection handles everywhere, "a global option setting that can be turned off". Kept in the shared
+                 entry cc-settings-global (app-settings.js GFIELDS "handlesLayer", on by default); the drawing of an app that has layers reads it (CadCraft). English words stand in
+                 until the tree is released (no new key in lang/shell/en.json for a lab-only change). */ ?>
+        <!-- i18n-ignore: lab-only English stand-in (owner rule: no new key in lang/shell/en.json for a lab-only change) -->
+        <section class="shell-group" aria-labelledby="shell-grp-handles"><h3 class="shell-group-h" id="shell-grp-handles">Selection</h3>
+        <!-- i18n-ignore: lab-only English stand-in, see above -->
+        <label class="shell-check"><input type="checkbox" name="handlesLayer" checked> Selection handles take the layer's color</label>
+        <!-- i18n-ignore: lab-only English stand-in, see above -->
+        <p class="shell-hint-text">Changes the color of the grips and the outline of selected objects in the drawing: each object's own layer color. Turn it off for one color on every object. A layer color that would hardly show on the background keeps the normal color.</p>
         </section>
         <?php endif; ?>
       </fieldset>

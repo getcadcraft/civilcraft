@@ -101,6 +101,83 @@ ok(H.hardwareFields('standoff').includes('ribs') && !H.hardwareFields('hinge').i
 ok(H.standoffFacts({ ...mk('standoff', { ...base, ribs: 4 }).f }).ribsLeftOut === true && H.standoffFacts(mk('standoff', base).f).ribsLeftOut === false, 'facts say when the volume leaves the ribs out');
 ok(P.fileVersion(mk('standoff', { ...base, ribs: 4 }).part) === P.fileVersion(mk('standoff', base).part), 'ribs add no file version (an older reader builds the boss without them)');
 
+section('Ribs: draft from the wall rule');
+/** Rib along +x: its thickness where the cut x = X crosses it, at each height met. → { lo: [height, thickness], hi: [height, thickness] } */
+const ribSection = (mesh, X) => {
+  const pts = [], Pp = mesh.positions, I = mesh.indices;
+  for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) {
+    const a = vpos(mesh, I[i + k]), b = vpos(mesh, I[i + (k + 1) % 3]);
+    if ((a[0] - X) * (b[0] - X) > 0 || a[0] === b[0]) continue;
+    const u = (X - a[0]) / (b[0] - a[0]), p = [0, 1, 2].map((j) => a[j] + u * (b[j] - a[j]));
+    if (Math.abs(p[2]) < 2) pts.push(p);
+  }
+  const h0 = Math.min(...pts.map((p) => p[1])), h1 = Math.max(...pts.map((p) => p[1]));
+  const width = (h) => { const q = pts.filter((p) => Math.abs(p[1] - h) < 1e-4).map((p) => p[2]); return Math.max(...q) - Math.min(...q); };
+  return { lo: [h0, width(h0)], hi: [h1, width(h1)] };
+};
+{
+  const p = P.newPart('D'); WR.setRuleValue(p, 'draft', 1);
+  const f = P.addFeature(p, 'hardware', { kind: 'standoff', ...base, wall: 1.5, ribs: 4, ribT: 1.2, ribH: 8, ribL: 4 });
+  ok(f.ribDraft === 1 && f.followWall === true, 'wall rule draft 1: a new standoff takes it');
+  const r = build(p), sec = ribSection(r.mesh, 7);
+  ok(okAll(r) && comps(r.mesh).length === 1, 'drafted ribs build and fuse');
+  const t1 = Math.tan(Math.PI / 180);
+  ok(near(sec.lo[0], 0, 1e-4) && near(sec.lo[1], 1.2, 1e-4), `foot ${sec.lo[1].toFixed(5)} mm at height 0`);
+  ok(near(sec.hi[0], 4, 1e-4) && near(sec.hi[1], 1.2 - 2 * 4 * t1, 1e-4), `at height ${sec.hi[0].toFixed(3)}: ${sec.hi[1].toFixed(5)} mm (hand ${(1.2 - 8 * t1).toFixed(5)})`);
+  ok(near(H.ribTopT(f), 1.2 - 16 * t1, 1e-12), 'top thickness read-out: foot less 2 x 8 x tan 1');
+  WR.setRuleValue(p, 'draft', null); WR.applyWallRule(p);
+  const s2 = ribSection(build(p).mesh, 7);
+  ok(p.wallRule === undefined && f.ribDraft === 0 && near(s2.hi[1], 1.2, 1e-4) && near(s2.lo[1], 1.2, 1e-4), 'the rule emptied: the follower loses its draft, straight sides');
+  const q = P.newPart('D2'); WR.setRuleValue(q, 'wall', 2);
+  ok(P.addFeature(q, 'hardware', { kind: 'standoff', ribs: 4 }).ribDraft === 0, 'a rule without a draft angle gives none');
+  WR.setRuleValue(p, 'draft', 2); const own = P.addFeature(p, 'hardware', { kind: 'standoff', ...base, ribs: 4, ribT: 1.2, followWall: false, ribDraft: 3 });
+  ok(P.readPart(P.toJSON(p)).features.find((x) => x.id === own.id).ribDraft === 3, 'the draft survives save and reopen');
+  const jj = JSON.parse(P.toJSON(p)); jj.features.at(-1).ribDraft = 45; let m = ''; try { P.readPart(JSON.stringify(jj)); } catch (e) { m = e.message; }
+  ok(m, 'a file with a 45 degree rib draft is refused: ' + m);
+}
+refused('standoff', { ...base, ribs: 4, ribT: 0.4, ribH: 12, ribDraft: 2 }, /closes the ribs before their top: at most 0\.95/, 'a draft that closes the rib');
+
+section('Ribs: the face under them');
+/** A plate w x d x 5 with an optional round hole, and a standoff on its top face. */
+const plate = (w, d, props, hole) => {
+  const part = P.newPart('PL');
+  const sk = S.newSketch(); S.addRect(sk, [-w / 2, -d / 2], [w / 2, d / 2]);
+  if (hole) S.addCircle(sk, [hole[0], hole[1]], hole[2]);
+  const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+  const ex = P.addFeature(part, 'extrude', { sketch: s.id, depth: 5 });
+  const f = P.addFeature(part, 'hardware', { kind: 'standoff', plane: { kind: 'face', feature: ex.id, face: 'end' }, at: [0, 0], ...base, ribs: 4, ribT: 1.2, ...props });
+  const r = build(part), x = r.results.get(f.id);
+  return { part, f, r, x, sk: r.results.get(s.id) };
+};
+{
+  let a = plate(30, 30, { ribL: 4 });
+  ok(a.x.status === 'ok' && comps(a.r.mesh).length === 1, 'ribs that stay on a 30 mm plate build: ' + (a.x.message || ''));
+  a = plate(30, 30, { ribL: 40 });
+  ok(a.x.status === 'error' && /Rib 1 reaches past the edge.*at most 10 mm/.test(a.x.message), 'reach 40 on a 30 mm plate: ' + a.x.message);
+  a = plate(30, 30, { ribL: 10 });
+  ok(a.x.status === 'ok', 'a rib ending exactly on the edge builds');
+  a = plate(60, 24, { ribL: 10 });
+  ok(a.x.status === 'error' && /Rib 2 reaches past the edge.*at most 7 mm/.test(a.x.message), 'the narrow way names rib 2: ' + a.x.message);
+  a = plate(60, 24, { ribL: 10, ribAngle: 45 });
+  ok(a.x.status === 'ok', 'turned 45 degrees the same ribs stay on the narrow plate: ' + (a.x.message || ''));
+  a = plate(60, 24, { ribL: 14, ribAngle: 45 });
+  ok(a.x.status === 'error' && /reaches past the edge/.test(a.x.message), 'turned ribs are read where they point: ' + a.x.message);
+  a = plate(60, 60, { ribL: 8 }, [10, 0, 2]);
+  ok(a.x.status === 'error' && /Rib 1 stands over a hole.*at most 3 mm/.test(a.x.message), 'a rib across a hole: ' + a.x.message);
+  a = plate(60, 60, { ribL: 8, ribAngle: 45 }, [10, 0, 2]);
+  ok(a.x.status === 'ok', 'turned 45 degrees the ribs pass the hole: ' + (a.x.message || ''));
+  a = plate(60, 60, { ribL: 3 }, [10, 0, 2]);
+  ok(a.x.status === 'ok', 'ribs short of the hole build: ' + (a.x.message || ''));
+  a = plate(60, 60, { ribL: 4 }, [0, 0, 2]);
+  ok(a.x.status === 'ok', 'a hole under the boss itself does not stop the ribs: ' + (a.x.message || ''));
+  a = plate(60, 60, { ribL: 4 }, [0, 0, 7]);
+  ok(a.x.status === 'error' && /over a hole/.test(a.x.message), 'a boss over a hole wider than itself: the ribs cross it: ' + a.x.message);
+  a = plate(30, 30, { ribL: 40, flange: 100 });
+  ok(a.x.status === 'ok', 'on a flange the flange carries the ribs, the plate is not read: ' + (a.x.message || ''));
+  a = plate(30, 30, { ribL: 40, ribs: 0 });
+  ok(a.x.status === 'ok', 'no ribs, nothing to refuse');
+}
+
 section('Wall rule: the model');
 {
   const p = P.newPart('W');

@@ -24,8 +24,8 @@
  *   cannotOf(notes)                            resolveLayout's notes → what a style leaves out in this app, as [{ key, vars }] (language keys; FX.304, Settings says it)
  *   editTools(spec, kind, change)              the pure edits the right-click menu makes: remove, add, move, new group, rename, reset
  */
-export const isCmd = (id) => typeof id === 'string' && id.startsWith('+cmd:');
-export const cmdOf = (id) => id.slice(5);
+export const isCmd = (id) => typeof id === 'string' && (id.startsWith('+cmd:') || id.startsWith('addon:'));   // VX.3: `addon:<COMMAND>` = a command of the layout's own add-on, kept whole
+export const cmdOf = (id) => (id.startsWith('addon:') ? id : id.slice(5));
 
 const SMALL_STACK = 3;   // the ribbon draws small tools in stacks of three
 
@@ -40,7 +40,11 @@ function ribbonGroup(lg, base) {
   const small = shown.filter((id) => !big(id));
   const stacks = [];
   for (let i = 0; i < small.length; i += SMALL_STACK) stacks.push(small.slice(i, i + SMALL_STACK));
-  return { id: lg.id, label: lg.name || base?.label || lg.id, large, stacks, ...(more.length ? { more } : {}) };
+  // 2026-12-14: a split the app draws (one tool with a caret listing its others) stays one when the layout shows its first tool; without this a
+  // layout with its own tool list ("My Ribbon…" after removing one tool) lost every tool that only lived in a split
+  const splits = Object.fromEntries(Object.entries(base?.splits || {}).filter(([id]) => shown.includes(id)));
+  const menus = Object.fromEntries(Object.entries(base?.menus || {}).filter(([id]) => id in splits));
+  return { id: lg.id, label: lg.name || base?.label || lg.id, large, stacks, ...(more.length ? { more } : {}), ...(Object.keys(splits).length ? { splits } : {}), ...(Object.keys(menus).length ? { menus } : {}) };
 }
 
 export function shapeRibbon(data, spec) {

@@ -15,6 +15,11 @@
 .cct-sg-item.is-rejected .cct-link { color: var(--ink-2); text-decoration: line-through; }
 .cct-sg-item.is-failed .cct-link { color: var(--layer-red); }
 .cct-sg-item.is-stale .cct-link { border-bottom: var(--pen-1) dashed var(--layer-ochre); }
+.cct-sg-note { display: flex; flex-basis: 100%; gap: .25rem; }
+.cct-sg-input { flex: 1; min-width: 0; font: inherit; font-size: .8125rem; padding: .15rem .35rem; border: var(--pen-1) solid var(--line); background: var(--paper); color: var(--ink); }
+.cct-sg-diff { flex-basis: 100%; margin: 0; padding: 0 0 0 .75rem; list-style: none; font-size: .8125rem; overflow-wrap: anywhere; }
+.cct-sg-diff del { color: var(--layer-red); }
+.cct-sg-diff ins { color: var(--layer-green); text-decoration: none; }
 .cct-sg-project { border: var(--pen-1) solid var(--line); padding: .4rem .5rem; display: flex; flex-direction: column; gap: .25rem; }
 .cct-sg-project legend { font-size: .8125rem; font-weight: 700; padding: 0 .25rem; }
 .cct-ac-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem; padding: .15rem 0; border-bottom: var(--pen-1) solid var(--grid); }

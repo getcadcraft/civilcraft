@@ -108,6 +108,53 @@ else {
   }
 }
 
+section('solids inside blocks (MW.770)');
+{
+  const { placedSolids, solidShown } = await imp(CC, 'acis-cad.js');
+  const ex = await imp(CC, 'acis-export.js');
+  const boxes = (sm) => sm.list.map((x) => x.body.box.map((v) => Math.round(v) + 0).join(','));
+  const signed = (b) => { let v = 0; const P = b.positions, T = b.triangles; for (let i = 0; i < T.length; i += 3) { const [p, q, r] = [0, 1, 2].map((k) => [0, 1, 2].map((j) => P[3 * T[i + k] + j])); v += (p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0]) + p[2] * (q[0] * r[1] - q[1] * r[0])) / 6; } return v; };
+  const meshes = (d) => solidMeshes(d, ccAcis);
+  const want = ['800,100,0,1000,500,150', '1500,0,0,1900,200,150', '3100,300,250,3500,500,400'];
+  const doc = new Doc(); doc.load(F.blockDrawing());
+  const sm = meshes(doc);
+  ok(sm.solids === 3 && sm.list.length === 3 && sm.drawn === 18 && doc.solids.length === 0, `one solid in a block, three references: three solids (${sm.solids}, ${sm.drawn} faces)`);
+  ok(JSON.stringify(boxes(sm)) === JSON.stringify(want), 'turned, mirrored and nested: each where its reference puts it ' + boxes(sm).join(' | '));
+  ok(sm.list.every((x) => x.body.closed && near(x.body.volume, 400 * 200 * 150, 1e-9) && near(signed(x.body), 400 * 200 * 150, 1e-9)), 'every copy, the mirrored one too, has its faces turned outwards');
+  ok(sm.list.map((x) => x.layer).join() === '0,RED,GREEN' && sm.list[0].color === 5 && sm.list[1].color === null && sm.list[1].colorLayer === 'RED', 'layer 0 and ByBlock come from the reference');
+  ok(meshes(doc) === sm, 'nothing changed: the same meshes');
+  doc.change('LINE', () => doc.add({ type: 'line', layer: '0', x1: 0, y1: 1, x2: 2, y2: 1 }, doc.model));
+  ok(meshes(doc) === sm, 'an edit that moved no solid: the same meshes');
+  const [idA, a] = [...doc.model].find(([, e]) => e.type === 'insert');
+  doc.change('MOVE', () => doc.update(idA, { ...a, x: a.x + 100 }, doc.model));
+  ok(boxes(meshes(doc))[0] === '900,100,0,1100,500,150', 'a moved reference moves its solid');
+  doc.change('ERASE', () => doc.remove(idA, doc.model));
+  ok(meshes(doc).solids === 2, 'an erased reference takes its solid with it');
+  doc.undo();
+  ok(meshes(doc).solids === 3, 'undo brings it back');
+  doc.setLayer('RED', { on: false });
+  const shownNow = meshes(doc).list.filter((x) => solidShown(doc, x));
+  ok(shownNow.length === 2 && !shownNow.some((x) => x.layer === 'RED'), 'a layer turned off hides the solids on it');
+  ok(ex.solidTriangles(doc, ccAcis, 1).length === 2, 'export leaves the hidden one out');
+  doc.setLayer('RED', { on: true });
+  doc.setLayer('GREEN', { frozen: true });
+  ok(meshes(doc).list.filter((x) => solidShown(doc, x)).length === 2, 'a frozen layer of an outer reference hides what is inside it');
+  doc.setLayer('GREEN', { frozen: false });
+  ok(ex.countTriangles(ex.solidTriangles(doc, ccAcis, 1)) === meshes(doc).triangles && meshes(doc).triangles === 36, 'export holds the placed copies once (36 triangles)');
+  doc.orsHidden = new Set([idA]); doc.orsHiddenVersion = 1;
+  ok(meshes(doc).solids === 2, 'a hidden reference hides its solid');
+  doc.orsHidden = null; doc.orsHiddenVersion = 2;
+  for (const out of ['2000', '2010', '2018']) {
+    const back = new Doc(); back.load(importDwg(readDwg(saveDwg(doc, { version: out }).bytes), {}));
+    const b = meshes(back);
+    ok(back.solids.length === 0 && back.blocks.get('PART')?.solids?.length === 1 && b.solids === 3 && JSON.stringify(boxes(b).sort()) === JSON.stringify(['900,100,0,1100,500,150', ...want.slice(1)].sort()), `saved as DWG ${out} and reopened: the same three, no extra copies (${b.solids}: ${boxes(b).join(' | ')})`);
+  }
+  ok(placedSolids(F.blockDrawing()).length === 3, 'a reader\'s drawing counts the same three (the fineness question when opening)');
+  const self = new Doc(); self.load({ blocks: [{ name: 'S', entities: [{ type: 'insert', block: 'S', x: 1, y: 0, layer: '0' }, { type: 'insert', block: 'S', x: 0, y: 1, layer: '0' }], solids: F.blockDrawing().blocks[0].solids }], entities: [{ type: 'insert', block: 'S', x: 0, y: 0, layer: '0' }] });
+  const t0 = Date.now();
+  ok(placedSolids(self).length === 100000 && Date.now() - t0 < 5000, 'a block inside itself stops at the limit');
+}
+
 section('ModelCraft');
 const { Model, solidInfo } = await imp(MC, 'model.js');
 const { importDWG, importDXF } = await imp(MC, 'io.js');

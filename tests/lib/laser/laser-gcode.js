@@ -47,6 +47,7 @@ export function gcodeLines(job, plan, { comments = true, returnToOrigin = true, 
     if (plan.register) registerComments(plan.register).forEach(c);
     else c(job.place ? 'job placed on the bed: X0 Y0 is the bed corner, set the work zero there' : job.origin === 'drawing' ? 'X0 Y0 is the drawing origin' : 'X0 Y0 is the job lower left corner: set the work zero there');
     if (!grbl) c('controller form ' + form.id + ', power ' + pw(0) + ' to ' + (form.fraction ? '1' : m.sMax));
+    if (plan.batch) plan.batch.comments.forEach(c);            // MW.383: how many pieces, the first and last serial number
     c('start values are for testing on scrap first');
     /* i18n-ignore-end */
     L.push('G21', 'G90', 'G17');
@@ -78,7 +79,7 @@ export function gcodeLines(job, plan, { comments = true, returnToOrigin = true, 
   };
   for (const op of plan.ops) {
     c('layer ' + op.layer + (op.opNo ? ', operation ' + op.opNo + ' of ' + op.opCount : '') + ': ' + op.mode + ' power ' + fmt(op.power) + '% speed ' + fmt(op.speed) + ' x' + op.passes);
-    if (op.pause) { L.push('M5'); lit = false; c('pause: move the head by hand, then press resume'); L.push('M0'); started = false; S = -1; F = -1; }   // i18n-ignore: comment text written into the G-code file
+    if (op.pause) { L.push('M5'); lit = false; c(op.bed ? 'bed ' + op.bed + ' of ' + op.beds + ': change the pieces, then press resume' : 'pause: move the head by hand, then press resume'); L.push('M0'); started = false; S = -1; F = -1; }   // i18n-ignore: comment text written into the G-code file
     for (let pass = 0; pass < op.passes; pass++) {
       if (zOn && op.zs) { c('pass ' + (pass + 1) + ' of ' + op.passes + ' at Z ' + fmt(op.zs[pass])); goZ(op.zs[pass]); }
       else if (op.passes > 1) c('pass ' + (pass + 1));

@@ -3,7 +3,7 @@ title: Pick an interface style
 summary: Choose how the toolbar, panels and tabs are arranged, see what a style leaves out in your app, keep one style for every app or one for a single app, and export or import a style file.
 section: start
 order: 36
-keywords: interface style, style, layout, workspace, ribbon, toolbox, drafting, multi-view, sketch, vector, duncan, classic, per app, import, export, ccworkspace, arrange, my tools, settings
+keywords: rail, focus, tool wheel, small screen, tablet, phone, interface style, style, layout, workspace, ribbon, toolbox, drafting, multi-view, sketch, vector, duncan, classic, per app, import, export, ccworkspace, arrange, my tools, settings
 ---
 
 An interface style is one arrangement of the toolbar, the panels, the tabs and the command line. Pick the one you are used to and the app opens in it. Your tools, menus and keys do not change; only where they sit does.
@@ -14,11 +14,25 @@ An interface style is one arrangement of the toolbar, the panels, the tabs and t
 2. Under {{ui:Interface style}} choose {{ui:Pick a style}}. The list shows each style with a line that says how it is arranged.
 3. Choose one. The window changes at once. The first choice, the app's classic style, is the arrangement the app started with.
 
-The styles are {{ui:Drafting}}, {{ui:Multi-view}}, {{ui:Sketch}}, {{ui:Vector}}, {{ui:Duncan}}, {{ui:Ribbon and project browser}}, {{ui:Toolbox and info box}}, {{ui:AutoRev}} and the four {{ui:PRO-cad1 Ribbon}}, {{ui:PRO-cad2 Workbench}}, {{ui:PRO-cad3 Review}} and {{ui:PRO-cad4 Studio}} styles. Styles that come from an add-on or from a file you imported are listed under {{ui:From add-ons and files}}. Which of these you see depends on the app and on the build: a style the app cannot use is not offered.
+The styles are {{ui:Drafting}}, {{ui:Multi-view}}, {{ui:Sketch}}, {{ui:Vector}}, {{ui:Duncan}}, {{ui:Ribbon and project browser}}, {{ui:Toolbox and info box}}, {{ui:AutoRev}} and the four {{ui:PRO-cad1 Ribbon}}, {{ui:PRO-cad2 Workbench}}, {{ui:PRO-cad3 Review}} and {{ui:PRO-cad4 Studio}} styles, {{ui:Simple}}, and {{ui:Rail}} and {{ui:Focus}} for small screens. Styles that come from an add-on or from a file you imported are listed under {{ui:From add-ons and files}}. Which of these you see depends on the app and on the build: a style the app cannot use is not offered.
 
 :::note
 This page describes the picker as it stands in the lab build. Some of the styles are still being finished; a style that looks incomplete in your build is one of those.
 :::
+
+## Rail: one column of icons
+
+{{ui:Rail}} gives the drawing the window. One column of icons stands at the left, one for each set of the app's tools. Choose an icon and its tools open beside the column; choose a tool and they close again. {{ui:Keep this open}} (the pin) keeps them out, and {{key:Esc}} or a click in the drawing closes them. The line at the top shows what the running tool asks for.
+
+{{ui:File}}, at the top of the column, opens the file menu (new, open, save, export, print and the app's other file commands). The lower end of the column opens {{ui:Properties}}, the browser and the app's own panel beside the drawing, then {{ui:Settings}} and {{ui:Show all tools}}. With the keyboard, the arrow keys move along the column and through the tools, and {{key:Enter}} opens or chooses.
+
+## Focus: the drawing and one button
+
+{{ui:Focus}} shows no bars. The round button at the bottom opens the tool wheel: the tool sets form the inner ring, and the tools of the set you pick form the outer ring. A set with more tools than fit has {{ui:More tools}} to turn the page. {{ui:File}}, also in the inner ring, opens the file menu. Type in the middle to search every command; {{ui:Undo}}, {{ui:Redo}} and {{ui:Show all tools}} are there too. {{key:Esc}}, or the round button again, closes the wheel. With the keyboard, left and right move round a ring, {{key:Enter}} picks, and up and down change rings.
+
+{{ui:Properties}} slides in while something is picked and leaves when nothing is. While a tool runs, a small note at the top says what it asks for. The app's name and the full screen, report, help and settings buttons stay in the corners.
+
+Both styles also work on a phone-sized screen. {{ui:Show all tools}} returns to the style you had before.
 
 ## See what a style leaves out
 

@@ -202,6 +202,50 @@ export async function runSketchArcTests({ ok, section, near }) {
     }
   }
 
+
+  section('sketch arcs: arc length dimension (MW.718)');
+  {
+    const P_ = await imp('part.js');
+    const deg = (v) => v * PI / 180;
+    const make = (sweep, r = 20) => { const sk = S.newSketch(); const m = S.addArc(sk, [0, 0], [r, 0], [r * Math.cos(deg(sweep)), r * Math.sin(deg(sweep))]); return { sk, m }; };
+    const len = (sk, id) => { const g = S.arcAngles(sk, S.byId(sk, id)); return g.r * g.sweep; };
+    for (const sweep of [60, 200]) {
+      const { sk, m } = make(sweep);
+      const k = S.addConstraint(sk, 'arclength', [m.id]);
+      ok(near(k.value, 20 * deg(sweep), 1e-9), `measure: radius x sweep at ${sweep} degrees`);
+      for (const want of [k.value * 0.5, k.value * 1.4, 40]) {
+        k.value = want;
+        const res = solveSketch(sk);
+        ok(res.ok && !res.conflicts.length && near(len(sk, m.id), want, 1e-6), `solve from ${sweep} degrees to length ${want.toFixed(2)}: ${len(sk, m.id).toFixed(4)}`);
+      }
+    }
+    { const { sk, m } = make(60); const k = S.addConstraint(sk, 'arclength', [m.id], 40); S.addConstraint(sk, 'radius', [m.id], 30);
+      let res = solveSketch(sk);
+      ok(res.ok && near(S.radiusOf(sk, S.byId(sk, m.id)), 30, 1e-6) && near(len(sk, m.id), 40, 1e-6) && near(S.arcAngles(sk, S.byId(sk, m.id)).sweep, 40 / 30, 1e-7), 'with radius 30: both hold, the sweep is 40/30 rad');
+      sk.constraints.find((c) => c.type === 'radius').value = 20; res = solveSketch(sk);
+      ok(res.ok && near(len(sk, m.id), 40, 1e-6) && near(S.radiusOf(sk, S.byId(sk, m.id)), 20, 1e-6), 'radius changed to 20: still 40 long');
+      const before = JSON.stringify(sk.entities); k.value = 200; res = solveSketch(sk);
+      ok(!res.ok && res.conflicts.length && res.status === 'over' && JSON.stringify(sk.entities) === before, 'longer than a full turn at a fixed radius: a conflict, the sketch stays');
+      k.value = 120; res = solveSketch(sk); ok(res.ok && near(len(sk, m.id), 120, 1e-6), 'nearly a full turn (120 of 125.66) still solves: ' + len(sk, m.id).toFixed(4));
+      k.value = 3; res = solveSketch(sk); ok(res.ok && near(len(sk, m.id), 3, 1e-6), 'and back down to 3'); }
+    for (const [r, from, to] of [[20, 10, 340], [20, 340, 10], [20, 60, 300], [20, 300, 45]]) {
+      const { sk, m } = make(from, r); S.addConstraint(sk, 'radius', [m.id], r); const k = S.addConstraint(sk, 'arclength', [m.id]); k.value = r * deg(to); const res = solveSketch(sk);
+      ok(res.ok && near(len(sk, m.id), r * deg(to), 1e-6), `fixed radius, ${from} to ${to} degrees: ${(S.arcAngles(sk, S.byId(sk, m.id)).sweep * 180 / PI).toFixed(3)}`);
+    }
+    for (const v of [0, -5]) { const { sk, m } = make(60); let msg = ''; try { S.addConstraint(sk, 'arclength', [m.id], v); } catch (e) { msg = e.message; } ok(/more than zero|arclength_zero/.test(msg) && !sk.constraints.length, `${v} is refused in words: ${msg}`); }
+    { const sk = S.newSketch(); const c = S.addCircle(sk, [0, 0], 10); let msg = ''; try { S.addConstraint(sk, 'arclength', [c.id]); } catch (e) { msg = e.message; }
+      ok(/full circle|arclength_arc/.test(msg) && !S.applicable(sk, [c.id]).includes('arclength'), 'a full circle: not offered, refused in words'); }
+    { const { sk, m } = make(60); ok(S.applicable(sk, [m.id]).includes('arclength') && S.applicable(sk, [m.id]).includes('radius'), 'an arc offers Radius and Arc length');
+      const k = S.addConstraint(sk, 'arclength', [m.id], undefined, { driven: true });
+      const q = S.byId(sk, m.e); q.x = 0; q.y = 20; solveSketch(sk, { pin: new Map([[m.e, [0, 20]]]) });
+      ok(near(k.value, len(sk, m.id), 1e-9) && !near(k.value, 20 * deg(60), 1e-3), 'a reference arc length follows a dragged end'); }
+    { const { sk, m } = make(200); const k = S.addConstraint(sk, 'arclength', [m.id], 40); solveSketch(sk);
+      const part = P_.newPart('t'); P_.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk });
+      const text = P_.toJSON(part), j = JSON.parse(text), back = P_.readPart(text);
+      const b = back.features[0].sketch.constraints.find((c) => c.type === 'arclength');
+      ok(j.version === 83 && b && near(b.value, 40, 1e-12) && solveSketch(back.features[0].sketch).ok && near(len(back.features[0].sketch, m.id), 40, 1e-6), 'file round trip: version 83, the dimension is back and drives');
+      sk.constraints.splice(sk.constraints.indexOf(k), 1); ok(JSON.parse(P_.toJSON(part)).version < 83, 'without one the file keeps its older version'); }
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

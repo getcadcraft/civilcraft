@@ -119,6 +119,9 @@
     if (ws && engine) {
       var sel = h('select', { id: 'nh-layout', onchange: function (e) { ws.set(e.target.value); } });
       ['standard', 'docked', 'toolbox'].forEach(function (v) { sel.append(h('option', { value: v, selected: ws.get() === v }, T('shell.newhere.layout.' + v))); });
+      // Rail and Focus, where this app offers them (the layout engine knows what the page has)
+      var offered = (window.ccWorkspaceEngine && window.ccWorkspaceEngine.layouts ? window.ccWorkspaceEngine.layouts() : []).filter(function (l) { return l.ok; }).map(function (l) { return l.key; });
+      ['rail', 'focus'].forEach(function (v) { if (offered.indexOf(v) >= 0) sel.append(h('option', { value: v, selected: ws.get() === v }, T('shell.ws.' + (v === 'rail' ? 'toolrail' : v)))); });
       kids.push(h('label', { class: 'nh-field', for: 'nh-layout' }, h('span', { text: T('shell.newhere.settings.layout') }), sel),
         h('p', { class: 'nh-note', text: T('shell.newhere.settings.layout.what') }));
     }

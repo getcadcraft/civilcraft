@@ -162,7 +162,7 @@ section('Acceptance 4: file version, round trip, older reader');
 {
   const c = mk({ mode: 'clickon', snap: 25 }).part, l = mk({ mode: 'living', strip: 0.5, stripW: 4, relief: 'round', fold: 120, allow: 7, nozzle: 0.6, layer: 0.15, overhang: 50 }).part;
   const plain = mk({ mode: 'inplace' }).part;
-  ok(P.fileVersion(c) === P.VERSION && P.fileVersion(l) === P.VERSION && P.VERSION >= 42, `click-on and living files are version ${P.fileVersion(c)} (newest ${P.VERSION})`);
+  ok(P.fileVersion(c) === P.fileVersion(l) && P.fileVersion(c) >= 42 && P.fileVersion(c) <= P.VERSION, `click-on and living files are version ${P.fileVersion(c)}, which this build reads (newest ${P.VERSION})`);
   ok(P.fileVersion(plain) < 42, `an ordinary hinge keeps its older version (${P.fileVersion(plain)})`);
   for (const [name, part] of [['click-on', c], ['living', l]]) {
     const txt = P.toJSON(part), back = P.readPart(txt), g = back.features.find((x) => x.type === 'hardware');

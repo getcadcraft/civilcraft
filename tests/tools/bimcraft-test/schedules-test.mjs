@@ -65,7 +65,7 @@ export async function schedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   let m = SD.modelSchedules(ed, { units: 'mm', t });
   SD.withTables(m.all, m.snap);
   const dt = m.all.doors.table;
-  ok(dt && dt.cols.map((c) => c.id).join() === 'mark,type,width,height,level,wall' && dt.cols[4].role === 'level' && dt.cols[4].order.join() === 'Level 1,Level 2' && dt.cols[2].sum === false, 'doors: mark, type, width, height, level, wall; level is the grouping column in level order; widths do not add up', dt?.cols);
+  ok(dt && dt.cols.map((c) => c.id).join() === 'mark,type,width,height,level,wall,material' && dt.cols[4].role === 'level' && dt.cols[4].order.join() === 'Level 1,Level 2' && dt.cols[2].sum === false, 'doors: mark, type, width, height, level, wall, material; level is the grouping column in level order; widths do not add up', dt?.cols);
   ok(dt.ids.length === 2 && dt.ids.flat().sort().join() === [d1.id, d2.id].sort().join() && dt.vals.map((v) => v[2]).sort().join() === '800,900', 'each door row names its door and carries its width as a number');
   const wt = m.all.walls.table, dj = wt.cols.findIndex((c) => c.id === 'deductions');
   ok(wt.ids[0].length === 8 && wt.cellIds[0][dj].slice().sort().join() === [d1.id, d2.id, win.id].sort().join(), 'walls by type: the row is its 8 walls; the deductions figure is the two doors and the window (BK.142)', wt.cellIds[0]);
@@ -308,7 +308,7 @@ export async function schedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   DF.registerDocField('specification', () => md);
   const res = DT.render('# Doc\n\n{{schedule doors}}\n\n{{specification}}\n\n{{schedule nope}}', DT.docSource({ fields: DF.docFields() }));
   const tb = res.blocks.find((b) => b.t === 'table');
-  ok(tb && tb.head.length === 6 && tb.rows.length === 3 && res.blocks.some((b) => b.t === 'h' && b.runs.map((r) => r.s).join('') === 'Walls') && res.warnings.length === 1 && /\[\?schedule nope\]/.test(res.markdown), 'a template prints {{schedule doors}} as a table and {{specification}} as sections; an unknown schedule is a warning', res.warnings);
+  ok(tb && tb.head.length === 7 && tb.rows.length === 3 && res.blocks.some((b) => b.t === 'h' && b.runs.map((r) => r.s).join('') === 'Walls') && res.warnings.length === 1 && /\[\?schedule nope\]/.test(res.markdown), 'a template prints {{schedule doors}} as a table and {{specification}} as sections; an unknown schedule is a warning', res.warnings);
   ok(DF.figureTables().length === 1 && DF.figureTables()[0].lines[0].ids.length === 1, 'the document keeps the elements behind the schedule\'s lines for the preview (BK.142)');
   const TPL = await import(path.join(APP, 'doc-templates.js'));
   ok(TPL.TEMPLATES.find((x) => x.id === 'working')?.text.includes('{{schedule roomfinishes}}') && TPL.TEMPLATES.find((x) => x.id === 'spec')?.text.includes('{{specification}}') && t('sx.su889.tpl.working') === 'Working drawing schedules', 'two templates ship: Working drawing schedules (doors, windows, finishes) and Specification');
@@ -470,6 +470,70 @@ export async function schedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     await call('finishes_set', { rooms: { [room1.guid]: { pattern: 'brick' } } });
     ok(FM.readFinishes(W()).casings?.width === 70 && FM.readFinishes(W()).rooms[room1.guid].pattern === 'brick', 'the assistant tool keeps the casings and sets a floor pattern');
     ok(SD.modelSchedules(ed, { units: 'mm', t }).all.finishmaterials?.rows.length > 0, 'the schedule is among the model\'s schedules');
+  }
+
+  // ================================================================================================ MW.860 materials and sizes in the schedules; the furniture schedule
+  console.log('== MW.860 materials and sizes typed in the schedules; the furniture schedule');
+  {
+    const SC = await import(path.join(APP, 'schedule-cells.js'));
+    const MC = await import(path.join(APP, 'schedule-model-cells.js'));
+    const FO = await import(path.join(APP, 'family-ops.js'));
+    const TR = await import(path.join(APP, 'trust-agents.js'));
+    const M = await boot(new TextEncoder().encode(N.newBuilding({ name: 'Furnished', levels: N.stackLevels(1, 3000, () => 'Level 1'), fileName: 'f.ifc', now: new Date('2026-12-14T12:00:00Z') })));
+    const l1 = OPS.snapshotModel(M).levels[0];
+    const C = [[0, 0], [6000, 0], [6000, 4000], [0, 4000]];
+    M.modelChange(OPS.drawWalls({ storey: l1.guid, segs: C.map((p, i) => ({ a: p, b: C[(i + 1) % 4] })), typeKey: 'concrete-200', height: 2700 }));
+    M.modelChange(OPS.drawWalls({ storey: l1.guid, segs: [{ a: [3000, 0], b: [3000, 4000] }], typeKey: 'int-2x4', height: 2700 }));
+    for (const x of [500, 1600]) M.modelChange(FO.placeFamily({ storey: l1.guid, family: 'fam-desk', x, y: 1000 }));
+    M.modelChange(FO.placeFamily({ storey: l1.guid, family: 'fam-desk', x: 4000, y: 1000, values: { Width: 1600 } }));
+    const read = () => { const r = SD.modelSchedules(M, { units: 'mm', t }); SD.withTables(r.all, r.snap); return r; };
+    const layout = (r, k) => SL.layOut(r.all[k].table, {}, { units: 'mm', t, project: '', standard: {}, w: r.w }).laid;
+    const cellsFor = (r, k) => { const laid = layout(r, k); const model = MC.modelCells(M, laid.lines.flatMap((l) => (l.kind === 'row' ? l.ids : []))); return { laid, cell: SC.cellsOf({ source: k, table: r.all[k].table, laid, snap: r.snap, w: r.w, model }), at: (id) => laid.colIds.indexOf(id) }; };
+    let r = read();
+    let f = r.all.furniture;
+    ok(f && f.rows.length === 2 && f.total.at(-1) === '3' && f.rows.map((x) => x.at(-1)).sort().join() === '1,2' && f.head.length === 8, 'furniture: three desks in two lines (two alike), count 3', f && f.rows);
+    ok(f.rows.every((x) => x[2] === 'Level 1' && x[4] === '700' && x[5] === '740') && f.rows.map((x) => x[3]).sort().join() === '1400,1600', 'furniture: level, width, depth, height', f.rows);
+    ok(SD.modelSchedules(M, { units: 'mm', t }).all.walls.head.at(-1) === t('sched.col.material') && r.all.doors.head.includes(t('sched.col.material')), 'walls and doors have the Material column');
+    let F = cellsFor(r, 'walls');
+    const rowOf = (laid, re) => laid.lines.findIndex((l) => l.kind === 'row' && re.test(l.cells[0]));
+    const conc = rowOf(F.laid, /concrete|200/i), stud = F.laid.lines.findIndex((l, i) => l.kind === 'row' && i !== conc);
+    const cc = F.cell(conc, F.at('material')), cs = F.cell(stud, F.at('material'));
+    ok(cc.ok && cc.kind === 'model' && cc.n === 4 && !cs.ok && cs.detail === 'layers', 'wall material: the one-layer type is typed for its 4 walls; a layered wall is gray (layers)', [cc, cs]);
+    const ct = F.cell(conc, F.at('thickness')), cn = F.cell(conc, F.at('count'));
+    ok(ct.ok && ct.column === 'Size.Thickness' && ct.n === 4 && !cn.ok, 'thickness is typed for the 4 walls; the count is not', [ct, cn]);
+    const matNow = (rr) => rr.all.walls.rows.map((x) => x.at(-1));
+    const before = matNow(r).join('|');
+    const e = SC.editOf(cc, 'Rammed earth', { units: 'mm', shown: F.laid.lines[conc].cells[F.at('material')] });
+    let plan = MC.planModel(M, [e.edit], { units: 'mm' });
+    ok(plan.n === 4 && plan.others === 0 && plan.changes === 4, 'the plan says 4 walls, nothing outside the row', plan);
+    const steps = M.changes.length;
+    let said = null;
+    M.modelChange(SC.writeCells([e.edit], { merge: TR.mergeJournals, units: 'mm', scope: 'type', done: (d) => { said = d; } }));
+    ok(matNow(read()).includes('Rammed earth') && said.changed === 4 && !said.failed.length && M.changes.length === steps + 1, 'the four walls take the material in one step', [matNow(read()), said]);
+    M.undo();
+    ok(matNow(read()).join('|') === before, 'one Undo puts it back', matNow(read()));
+    // a row that stands for only some of a type's walls: the others are counted before anything is written
+    const two = { ...e.edit, guids: e.edit.guids.slice(0, 2) };
+    plan = MC.planModel(M, [two], { units: 'mm' });
+    ok(plan.ask && plan.n === 2 && plan.others === 2, 'two of the four typed: two more share the type', plan);
+    r = read(); F = cellsFor(r, 'furniture');
+    const wide = F.laid.lines.findIndex((l) => l.kind === 'row' && l.cells[3] === '1400');
+    const cw = F.cell(wide, F.at('width'));
+    ok(cw.ok && cw.n === 2, 'furniture width: the line of two desks is typed', cw);
+    const we = SC.editOf(cw, '1500', { units: 'mm', shown: '1400' });
+    plan = MC.planModel(M, [we.edit], { units: 'mm' });
+    ok(plan.n === 2 && plan.changes === 2 && plan.others === 0, 'both desks of the size, none besides', plan);
+    M.modelChange(SC.writeCells([we.edit], { merge: TR.mergeJournals, units: 'mm', scope: 'type' }));
+    ok(read().all.furniture.rows.map((x) => x[3]).sort().join() === '1500,1600', 'the two desks are 1500 wide', read().all.furniture.rows);
+    M.undo();
+    ok(read().all.furniture.rows.map((x) => x[3]).sort().join() === '1400,1600', 'Undo puts them back');
+    r = read(); F = cellsFor(r, 'furniture');
+    const m1 = F.cell(wide, F.at('material')), nm = F.cell(wide, F.at('name'));
+    ok(!nm.ok, 'a furniture name is not typed here', nm);
+    ok(m1.ok || (!m1.ok && m1.detail), 'furniture material: typed, or gray with its reason', m1);
+    const paste = SC.planPaste([[{ cell: cc, shown: 'Concrete' }]], [0, 0], 'Brick', { units: 'mm' });
+    ok(paste.edits.length === 1 && paste.edits[0].kind === 'model' && paste.edits[0].guids.length === 4, 'paste makes the same edit', paste);
+    ok(SC.editOf(ct, 'abc', { units: 'mm', shown: '200' }).error === 'model.err.length', 'a size that is not a length is refused');
   }
 
   console.log('\n' + good + ' ok, ' + bad + ' failed');

@@ -82,6 +82,8 @@ A pad with a problem is left out of the proposed surface and the volumes until i
 2. Move the pointer over the pad: the status bar shows **Ground** and **Graded** elevations.
 3. Read cut and fill under **Earthwork**; see [Earthwork volumes](topic:volumes).
 
+A change to a pad's elevation, slopes or walls waits for {{ui:Apply}} and re-grades once (see [Pads and corridors wait for Apply too](topic:build-surface)).
+
 Pads are graded after corridors, in the order they were drawn. A later pad replaces anything earlier inside its own daylight line.
 
 ## Delete a pad

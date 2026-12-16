@@ -104,6 +104,110 @@ export async function run({ ok, close, section, APP }) {
   const big = bin({ u: B.MAX_BIN_UNITS, v: B.MAX_BIN_UNITS, n: 6, nx: 4, ny: 4, holes: 'both', scoop: true, shelf: true });
   ok(big.tris.length <= B.MAX_TRIS && check(big.tris).bad === 0, 'the largest bin offered (' + B.MAX_BIN_UNITS + ' × ' + B.MAX_BIN_UNITS + ', all options): ' + big.tris.length + ' triangles, closed');
 
+  // compartments drawn from above (MW.679)
+  const even = B.evenLayout(6, 4);
+  ok(B.layoutRects(even).length === 24, 'an even 6 × 4 grid is 24 single compartments');
+  const slotRow = B.joinCells(even, [0, 0], [5, 0]);
+  ok(B.layoutRects(slotRow).length === 19 && slotRow.cells[0].every((v) => v === 0), 'the back row joined: one long compartment and 18 single ones');
+  const grid43 = B.joinCells(B.evenLayout(4, 3), [3, 0], [0, 0]);
+  ok(B.layoutRects(grid43).length === 9, '4 × 3 with the back row joined: one long compartment and eight cups');
+  ok(B.layoutRects(B.splitCell(slotRow, [3, 0])).length === 24, 'a split gives the single cells back');
+  const grown = B.joinCells(B.joinCells(even, [1, 1], [2, 2]), [2, 2], [3, 2]);
+  const gr = B.layoutRects(grown).find((q) => q.c1 > q.c0);
+  ok(gr.c0 === 1 && gr.c1 === 3 && gr.r0 === 1 && gr.r1 === 2 && B.layoutRects(grown).length === 19, 'a drag that cuts into a joined compartment takes all of it: still a rectangle');
+  ok(B.layoutRects(B.resizeLayout(slotRow, 3, 2)).length === 4 && B.layoutRects(B.resizeLayout(slotRow, 8, 4)).length === 27 && slotRow.cols === 6, 'a smaller or larger grid keeps the compartments, cut off at the edge');
+  const ell = { cols: 2, rows: 2, cells: [[0, 0], [0, 1]] };
+  ok(throws(() => B.layoutRects(ell), 'shape') && throws(() => bin({ u: 2, v: 2, n: 3, layout: ell }), 'shape'), 'an L-shaped compartment is refused');
+  ok(throws(() => B.layoutRects({ cols: 3, rows: 1, cells: [[0, 1, 0]] }), 'shape') && throws(() => B.layoutRects({ cols: 2, rows: 2, cells: [[0, 1]] }), 'shape') && throws(() => B.evenLayout(13, 1), 'units'), 'a broken compartment, a short table and 13 cells are refused');
+  // is a point inside the material: crossings of a ray along +x
+  const solidAt = (tris, p) => {
+    let hits = 0;
+    for (const [a, b, c] of tris) {
+      const d = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+      if (Math.abs(d) < 1e-12) continue;
+      const v = ((p[1] - a[1]) * (c[2] - a[2]) - (p[2] - a[2]) * (c[1] - a[1])) / d, w = ((b[1] - a[1]) * (p[2] - a[2]) - (b[2] - a[2]) * (p[1] - a[1])) / d;
+      if (v >= 0 && w >= 0 && v + w <= 1 && a[0] + v * (b[0] - a[0]) + w * (c[0] - a[0]) > p[0]) hits++;
+    }
+    return hits % 2 === 1;
+  };
+  // the floors of the compartments: separate patches of triangles at the floor's height
+  const floors = (tris, z) => {
+    const par = new Map(), find = (k) => { while (par.get(k) !== k) k = par.get(k); return k; };
+    for (const t of tris) {
+      if (!t.every((q) => close(q[2], z, 1e-4))) continue;
+      const ks = t.map(key);
+      for (const k of ks) if (!par.has(k)) par.set(k, k);
+      par.set(find(ks[1]), find(ks[0])); par.set(find(ks[2]), find(ks[0]));
+    }
+    return new Set([...par.keys()].map(find)).size;
+  };
+  for (const [name, layout, n] of [['6 × 4', slotRow, 19], ['4 × 3', grid43, 9]]) {
+    const r = bin({ u: 3, v: 2, n: 3, layout }), c = check(r.tris);
+    ok(c.bad === 0 && c.vol > 0 && r.stats.compartments === n && floors(r.tris, 7) === n, 'bin 3 × 2 drawn ' + name + ': one closed skin, ' + n + ' compartment floors (' + floors(r.tris, 7) + '), ' + r.tris.length + ' triangles');
+    const W = 125.5, D = 83.5, sw = (W - 2.4 - (layout.cols - 1) * 1.2) / layout.cols, sd = (D - 2.4 - (layout.rows - 1) * 1.2) / layout.rows;
+    const divX = (i) => -W / 2 + 1.2 + i * sw + (i - 1) * 1.2 + 0.6, mid = (j) => D / 2 - 1.2 - j * (sd + 1.2) - sd / 2;
+    let across = 0, back = 0;
+    for (let i = 1; i < layout.cols; i++) { if (solidAt(r.tris, [divX(i), mid(1) + 0.013, 12.017])) across++; if (solidAt(r.tris, [divX(i), mid(0) + 0.013, 12.017])) back++; }
+    ok(across === layout.cols - 1 && back === 0, name + ': ' + across + ' dividers across the second row, none in the long back compartment');
+  }
+  const single = bin({ u: 3, v: 2, n: 3, layout: B.evenLayout(3, 2), scoop: false }), evenBin = bin({ u: 3, v: 2, n: 3, nx: 3, ny: 2 });
+  ok(close(single.stats.volume, evenBin.stats.volume, 1e-6), 'every cell single is the even layout (' + single.stats.volume.toFixed(3) + ' cm³)');
+  const tray = bin({ kind: 'open', u: 3, v: 2, height: 30, layout: slotRow }), tc = check(tray.tris);
+  ok(tc.bad === 0 && tc.vol > 0 && tray.stats.compartments === 19 && !tray.stats.lipOn && close(tray.stats.height, 30, 0.01) && floors(tray.tris, 7) === 19, 'open tray with the same layout: closed, 30 high, no lip, 19 compartment floors');
+  ok(throws(() => bin({ kind: 'open', u: 3, v: 2, height: 30, nx: 2 }), 'compartment'), 'an open box without a drawn layout still has no dividers');
+  const full = bin({ u: 3, v: 2, n: 4, layout: slotRow, scoop: true, label: 'shelf' });
+  ok(check(full.tris).bad === 0 && full.stats.volume > bin({ u: 3, v: 2, n: 4, layout: slotRow }).stats.volume + 5, 'scoop and shelf in every compartment: closed, more material');
+  const slots = bin({ u: 3, v: 2, n: 4, layout: grid43, label: 'slot-front' }), ss = slots.stats.slot;
+  ok(check(slots.tris).bad === 0 && ss.at.length === 9 && ss.sizes.length === 9 && ss.sizes[0][0] > ss.sizes[1][0] * 3, 'slots in a drawn layout: one in each of 9 compartments, the long one wider (' + ss.sizes[0][0].toFixed(1) + ' against ' + ss.sizes[1][0].toFixed(1) + ')');
+  const most = bin({ u: 8, v: 8, n: 6, layout: B.evenLayout(12, 12), scoop: true, label: 'shelf', holes: 'both' });
+  ok(most.tris.length <= B.MAX_TRIS && check(most.tris).bad === 0, 'the fullest drawing on the largest bin (144 compartments, scoops, shelves, holes): ' + most.tris.length + ' triangles, closed');
+
+  // height 3 with a lip and dividers: the divider tops once ended on the lip's starting plane and left slivers
+  const thin = (tris) => tris.reduce((k, t) => k + (new Set(t.map((q) => q.map((x) => Math.round(x * 1e3)).join(','))).size < 3 ? 1 : 0), 0);
+  for (const label of ['none', 'shelf', 'slot-front']) {
+    const r = bin({ u: 3, v: 2, n: 3, label, layout: grid43 }), e = bin({ u: 3, v: 2, n: 3, label, nx: 4, ny: 3 });
+    ok(thin(r.tris) === 0 && thin(e.tris) === 0, 'height 3, ' + label + ': no triangle thinner than 0.001 mm, drawn or even');
+  }
+
+  // label slot and label plates
+  const SF = await imp('strokefont.js'), T3 = await imp('text3d.js');
+  const font = {
+    strokes: (t, h) => SF.textStrokes(t, { h }),
+    solid: (t, h, weight) => {
+      const cs = T3.textOutlines(MF, t, { height: h, weight }), man = MF.Manifold.extrude(cs, 1), g = man.getMesh(), out = [];
+      const P = (i) => [0, 1, 2].map((k) => Math.round(g.vertProperties[i * g.numProp + k] * 1e5) / 1e5);
+      for (let i = 0; i < g.triVerts.length; i += 3) out.push([P(g.triVerts[i]), P(g.triVerts[i + 1]), P(g.triVerts[i + 2])]);
+      cs.delete(); man.delete(); return out;
+    },
+  };
+  ok(JSON.stringify(B.labelWords('M3, M4, M5')) === '[["M3"],["M4"],["M5"]]' && JSON.stringify(B.labelWords('M3 screws|1,5 mm;x')) === '[["M3 screws","1,5 mm"],["x"]]' && JSON.stringify(B.labelWords('  ')) === '[[]]', 'label names: commas and ; part them, a decimal comma stays, | is a second line, nothing gives one blank');
+  ok(throws(() => B.labelWords('a|b|c'), 'labels') && throws(() => B.labelWords('a;'.repeat(25)), 'labels'), 'three lines or 25 labels refused');
+  const shifted = (t, dx, dy, dz) => t.map((q) => q.map((p) => [p[0] + dx, p[1] + dy, p[2] + dz]));
+  const shared = (a, b) => B.volume(a) + B.volume(b) - B.volume(join([a, b]));
+  for (const [name, o] of Object.entries({ '2x1x3 front': { u: 2, v: 1, n: 3, label: 'slot-front' }, '1x1x2 back, no lip': { u: 1, v: 1, n: 2, lip: false, label: 'slot-back' }, '3x2x4 2x2 compartments, scoop': { u: 3, v: 2, n: 4, nx: 2, ny: 2, scoop: true, label: 'slot-front' } })) {
+    const r = bin(o), s = r.stats.slot, c = check(r.tris);
+    ok(c.bad === 0 && c.vol > 0 && s && s.at.length === (o.nx || 1), 'slot ' + name + ': closed, ' + (s && s.at.length) + ' slot(s) ' + (s && s.w.toFixed(2) + ' × ' + s.d.toFixed(2)));
+    const lab = B.labelSolid({ ...L, slot: s, font, lines: ['M3 screws'], height: 6 });
+    const lc = check(lab.tris);
+    ok(lc.bad === 0 && close(lab.stats.width, s.w, 1e-4) && close(lab.stats.depth, s.d, 1e-4) && close(lab.stats.height, s.t + G.letterRise, 1e-4), 'label for ' + name + ': closed, plate the size of the slot, letters ' + G.letterRise + ' high (' + lab.stats.height.toFixed(3) + ')');
+    const front = s.side === 'front', [cx, wy] = s.at[0];
+    const seat = (slide, dx = 0, dz = 0) => shifted(lab.tris, cx + dx, front ? wy + s.gap + slide : wy - s.gap - s.d - slide, s.z + dz);
+    ok([0, 3, 7].every((k) => Math.abs(shared(r.tris, seat(k, 0, 0.02))) < 0.01), name + ': the label slides to the wall without touching');
+    ok(shared(r.tris, seat(0, s.gap + 0.3)) > 0.05 && shared(r.tris, seat(0, 0, s.gap + 0.3)) > 0.5, name + ': pushed sideways it meets the side wall, lifted it meets the lip');
+    ok(s.w <= r.stats.width - (o.lip === false ? 0 : 2 * (21 - G.clearance - B.lipHalf(0, fit))) - 0.39, name + ': the plate is narrow enough to drop through the rim');
+  }
+  const s21 = bin({ u: 2, v: 1, n: 3, label: 'slot-front' }).stats.slot;
+  ok(close(s21.gap, 0.2) && close(bin({ u: 2, v: 1, n: 3, label: 'slot-front', fit: { labelGap: 0.35 } }).stats.slot.gap, 0.35), 'the label clearance is 0.2 and can be typed over');
+  const short = B.labelSolid({ ...L, slot: s21, font, lines: ['M3'], height: 6 }), long = B.labelSolid({ ...L, slot: s21, font, lines: ['M3 countersunk screws, long ones'], height: 6 });
+  ok(!short.stats.shrunk && close(short.stats.letter, 6) && long.stats.shrunk && long.stats.letter < 6, 'a long name is made smaller (' + long.stats.letter.toFixed(2) + ' mm) and says so');
+  ok(long.stats.hi[0] <= s21.w / 2 + 1e-6 && long.stats.lo[0] >= -s21.w / 2 - 1e-6 && check(long.tris).bad === 0, 'and stays on the plate, closed');
+  const two = B.labelSolid({ ...L, slot: s21, font, lines: ['M3', 'screws'], height: 6, style: 'cut' });
+  ok(check(two.tris).bad === 0 && close(two.stats.height, s21.t, 1e-6) && two.stats.volume * 1000 < s21.w * s21.d * s21.t - 1, 'two cut lines: closed, no taller than the plate, material removed');
+  const blank = B.labelSolid({ ...L, slot: s21, font, lines: [] });
+  ok(close(blank.stats.volume * 1000, s21.w * s21.d * s21.t, 1e-6), 'a blank label is the plate alone');
+  ok(bin({ u: 1, v: 1, n: 3, shelf: true }).stats.volume === bin({ u: 1, v: 1, n: 3, label: 'shelf' }).stats.volume && !bin({ u: 1, v: 1, n: 3 }).stats.slot, 'the old shelf setting makes the same shelf');
+  ok(throws(() => bin({ u: 1, v: 1, n: 1, label: 'slot-front' }), 'slot') && throws(() => bin({ u: 1, v: 1, n: 3, ny: 4, label: 'slot-back' }), 'slot'), 'too low or too shallow for a slot: refused in words');
+
   // baseplates
   const plate = (o) => B.baseplateSolids({ ...L, ...o });
   const p = plate({ u: 3, v: 2 });

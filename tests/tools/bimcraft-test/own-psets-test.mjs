@@ -64,6 +64,46 @@ export async function ownPsetsMode({ APP, WebIFC, IfcModel, quiet }) {
   ok(P.columns(p).map((c) => c.name).join() === 'Handover.Installer,Handover.Warranty years,Handover.Checked,Handover.Serial no', 'fields are listed as columns');
   ok(P.KINDS.every((k) => P.IFC_TYPE[k]), 'every kind has an IFC type');
 
+  console.log('== a file of sets, carried to another project (MW.791)');
+  {
+    const F = await import(path.join(APP, 'own-psets-file.js'));
+    const src = A(P.emptyProject(), 'Handover', [{ name: 'Installer', kind: 'text', start: 'n/a' }, { name: 'Warranty years', kind: 'number', start: 2 }, { name: 'Clearance', kind: 'length', start: 1200 }, { name: 'State', kind: 'choice', list: ['open', 'closed'], start: 'closed' }, { name: 'Checked', kind: 'yesno', start: true }]);
+    const two = A(src, 'Other', [{ name: 'Note', kind: 'text' }]);
+    const text = F.writeSets(two, ['Handover']);
+    const rd = F.readSets(text);
+    ok(rd.ok && rd.sets.length === 1 && JSON.stringify(rd.sets) === JSON.stringify(src.sets), 'write then read gives the same sets (only the ticked one)', rd);
+    ok(!/guid/i.test(text) && JSON.parse(text).version === 1 && F.readSets(F.writeSets(two)).sets.length === 2, 'the file has a kind, a version and no ids; all sets when none are named');
+    const feet = F.writeSets(src, null, 304.8);
+    ok(JSON.parse(feet).sets[0].fields[2].start === 1200 * 304.8, 'a project in feet writes millimetres');
+    const b = F.bringSets(P.emptyProject(), F.readSets(F.writeSets(src, null, 1)).sets, [{ name: 'Handover' }], [], 304.8);
+    ok(b.ok && b.added.join() === 'Handover' && b.project.sets[0].fields[2].start * 304.8 === 1200, 'and reads back as the same real length', b.project?.sets[0].fields[2]);
+    ok(F.planBring(src, rd.sets)[0].there && !F.planBring(P.emptyProject(), rd.sets)[0].there && F.planBring(A(P.emptyProject(), 'HANDOVER'), rd.sets)[0].missing.length === 5, 'a set the project has by name is marked');
+    let own = P.removeField(src, 'Handover', 'Clearance').project;
+    own = P.addField(own, 'Handover', { name: 'Local', kind: 'text', start: 'x' }).project;
+    const held = P.applyToHolders([], P.putSet(own, 'Handover', ['w'], []).changes);
+    held[0].sets.Handover.Installer = 'Ana'; held[0].sets.Handover.State = 'open';
+    const skip = F.bringSets(own, rd.sets, [{ name: 'Handover' }], held);
+    ok(skip.ok && !skip.changes.length && !skip.updated.length && !skip.added.length && skip.project === own, 'skip (the default) changes nothing');
+    const miss = F.bringSets(own, rd.sets, [{ name: 'Handover', mode: 'missing' }], held);
+    const hm = P.applyToHolders(held, miss.changes)[0].sets.Handover;
+    ok(miss.ok && miss.updated.join() === 'Handover' && miss.changes.length === 1 && hm.Clearance === 1200 && hm.Installer === 'Ana' && hm.Local === 'x', 'add the missing fields: the field is back on the element, values kept', hm);
+    ok(F.bringSets(src, rd.sets, [{ name: 'Handover', mode: 'missing' }]).same.join() === 'Handover', 'nothing missing: nothing changes');
+    const narrow = F.readSets(F.writeSets(A(P.emptyProject(), 'Handover', [{ name: 'State', kind: 'choice', list: ['new', 'done'], start: 'done' }, { name: 'installer', kind: 'text' }]))).sets;
+    const rep = F.bringSets(own, narrow, [{ name: 'Handover', mode: 'replace' }], held);
+    const hr2 = P.applyToHolders(held, rep.changes)[0].sets.Handover;
+    ok(rep.ok && rep.project.sets[0].fields.map((f) => f.name).join() === 'State,Installer' && JSON.stringify(Object.keys(hr2).sort()) === '["Installer","State"]' && hr2.Installer === 'Ana' && hr2.State === 'done', 'replace: the set is the file\'s, kept values stay, a value no longer listed goes back to the start', hr2);
+    const none = F.bringSets(own, [{ name: 'Handover', fields: [] }], [{ name: 'Handover', mode: 'replace' }], held);
+    ok(none.ok && !P.applyToHolders(held, none.changes)[0].sets.Handover, 'replace with a set of no fields takes the set off (no empty set in the model)');
+    const other = A(P.emptyProject(), 'Handover', [{ name: 'Installer', kind: 'number' }]);
+    const cl = F.bringSets(other, rd.sets, [{ name: 'Handover', mode: 'replace' }]);
+    ok(cl.ok && cl.skipped[0].fields.join() === 'Installer' && !cl.changes.length && cl.project === other, 'a field of another kind: the set is skipped and the field named', cl.skipped);
+    const bad = (o) => F.readSets(typeof o === 'string' ? o : JSON.stringify({ kind: F.FILE_KIND, version: 1, sets: [], ...o }));
+    ok(bad('{"a":1}').error === 'notours' && bad('not json').error === 'notours' && bad('[]').error === 'notours' && bad({ kind: 'x' }).error === 'notours', 'a file that is not ours is refused');
+    ok(bad({ version: 2 }).error === 'newer', 'a newer version is refused');
+    ok(bad({ sets: [{ name: 'Pset_X', fields: [] }] }).error === 'badname' && bad({ sets: [{ name: 'S', fields: [{ name: 'Qto_a', kind: 'text' }] }] }).name === 'Qto_a' && bad({ sets: [{ name: ' ', fields: [] }] }).error === 'badname', 'a set or field name the editor refuses is refused');
+    ok(bad({ sets: [{ name: 'S', fields: [{ name: 'a', kind: 'blob' }] }] }).error === 'damaged' && bad({ sets: [{ name: 'S', fields: [] }, { name: 's', fields: [] }] }).error === 'damaged' && bad({ sets: [null] }).error === 'damaged' && bad('x'.repeat(F.MAX_BYTES + 1)).error === 'toobig', 'damaged and oversized files are refused');
+  }
+
   if (WebIFC && IfcModel) {
     console.log('== the IFC writer: ten doors, write, undo, save, reopen');
     const N = await import(path.join(APP, 'new-model.js')), OPS = await import(path.join(APP, 'model-ops.js'));

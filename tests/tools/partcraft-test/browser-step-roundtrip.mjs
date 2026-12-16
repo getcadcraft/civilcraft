@@ -98,6 +98,82 @@ try {
     }
   }
 
+  console.log('\n== MW.722: the material and density travel in the STEP file');
+  {
+    const read = async () => page.evaluate(() => ({ m: window.partcraft.part.material || null, n: window.partcraft.part.features.length }));
+    const openFile = async (name, text, into = 'new') => {
+      await page.setInputFiles('[data-file]', { name, mimeType: 'model/step', buffer: Buffer.from(text) });
+      await page.waitForSelector('.pc-dialog [data-step-facts]');
+      const line = await page.evaluate(() => document.querySelector('.pc-dialog [data-step-material]')?.textContent || null);
+      const report = await page.evaluate(() => [...document.querySelectorAll('.pc-dialog [data-mesh-report] li')].map((x) => x.textContent));
+      await h.shot('mw722-' + name);
+      await page.click(`.pc-dialog button[data-key="${into}"]`);
+      const discard = page.locator('dialog[open] button[data-key="discard"], dialog[open] button[data-key="ok"]');
+      if (await discard.count().catch(() => 0)) await discard.first().click().catch(() => {});
+      await page.waitForSelector('dialog[open] [data-step-facts]', { state: 'detached', timeout: 10000 }).catch(() => {});
+      await built();
+      return { line, report };
+    };
+    const mass = async () => {
+      await menu('view-mass');
+      await page.waitForFunction(() => /\d\s*(g|kg)\b/.test(document.querySelector('.pc-measure[data-measure]')?.innerText || ''), null, { timeout: 20000 });
+      return page.evaluate(() => document.querySelector('.pc-measure[data-measure]').innerText);
+    };
+    const fresh = async () => { await h.open(); };
+    const boxJson = await page.evaluate(async () => {
+      const P = await import('/assets/apps/partcraft/dev/part.js'), S = await import('/assets/apps/partcraft/dev/sketch.js');
+      const p = P.newPart('box'); const sk = P.addFeature(p, 'sketch', { plane: { kind: 'base', name: 'top' } });
+      S.addRect(sk.sketch, [0, 0], [60, 40]); P.addFeature(p, 'extrude', { sketch: sk.id, depth: 10, op: 'add' });
+      return P.toJSON(p);
+    });
+    await fresh();
+    await page.setInputFiles('[data-file]', { name: 'box.partcraft.json', mimeType: 'application/json', buffer: Buffer.from(boxJson) });
+    await page.waitForFunction(() => window.partcraft.part.features.length === 2);
+    await built();
+    const plain = await dl(() => menu('export-step'), 'plain');
+    ok(!/MATERIAL_DESIGNATION|density/.test(plain.text) && !/material/i.test(await h.statusText()), 'a part with no material: no material records, nothing said');
+    await page.selectOption('[data-part-material]', '0');
+    const steel = (await read()).m;
+    ok(steel && steel.density === 7.85, `Part panel: material ${steel && steel.name} chosen (${steel && steel.density})`);
+    const files = {};
+    for (const [cmd, schema] of [['export-step', 'AP242'], ['export-step214', 'AP214']]) {
+      const d = await dl(() => menu(cmd), schema); files[schema] = d.text;
+      const st = (await h.statusText()).trim();
+      ok(d.text.includes(`MATERIAL_DESIGNATION('${steel.name}',`) && /POSITIVE_RATIO_MEASURE\(7850\.\)/.test(d.text) && d.text.includes("NAME_ATTRIBUTE('kg/m^3'") && st.includes(steel.name), `${schema}: name, 7850 and kg/m^3 in the file; status: ${st}`);
+    }
+    const m1 = await mass();
+    console.log('    mass of the first part: ' + m1.replace(/\s+/g, ' ').slice(0, 400));
+    for (const schema of ['AP242', 'AP214']) {
+      await fresh();
+      const got = await openFile(`steel-${schema}.step`, files[schema]);
+      const r = (await read()).m;
+      ok(got.line && got.line.includes(steel.name) && got.line.includes('7.85'), `${schema} opened: box line "${got.line}"`);
+      ok(r && r.name === steel.name && r.density === 7.85, `${schema}: part material ${JSON.stringify(r)}`);
+      const m2 = await mass();
+      const g = (t) => (t.match(/([\d.,]+)\s*(g|kg)\b/) || [])[0];
+      console.log('    mass after opening: ' + m2.replace(/\s+/g, ' ').slice(0, 400));
+      ok(g(m1) && g(m1) === g(m2), `${schema}: Mass properties gives the same mass (${g(m1)} / ${g(m2)})`);
+    }
+    await fresh();
+    const none = await openFile('plain.step', plain.text);
+    ok(none.line === null && (await read()).m === null && !none.report.some((x) => /density|material/i.test(x)), 'a file with no material records opens with no material line');
+    await fresh();
+    const nounit = await openFile('nounit.step', files.AP242.replace(/(POSITIVE_RATIO_MEASURE\(7850\.\)),#\d+/, '$1,$'));
+    ok(nounit.line && nounit.line.includes(steel.name) && /no density/i.test(nounit.line) && nounit.report.some((x) => /unit/i.test(x)) && (await read()).m === null, `no unit: "${nounit.line}" / report: ${nounit.report.join(' | ')}`);
+    await fresh();
+    const alu = files.AP242.split(steel.name).join('Aluminum 6061').replace('(7850.)', '(2700.)');
+    await menu('open-many-step');
+    await page.waitForSelector('[data-step-batch]');
+    await page.setInputFiles('[data-sb-files]', [{ name: 'a.step', mimeType: 'model/step', buffer: Buffer.from(files.AP242) }, { name: 'b.step', mimeType: 'model/step', buffer: Buffer.from(alu) }]);
+    await page.click('[data-sb-run]');
+    await page.waitForSelector('[data-sb-open]:not([hidden])', { timeout: 60000 });
+    await page.click('[data-sb-open]');
+    await page.waitForFunction(() => window.partcraft.asm && Object.keys(window.partcraft.asm.parts).length === 2, null, { timeout: 30000 });
+    const many = await page.evaluate(() => Object.values(window.partcraft.asm.parts).map((p) => [p.material?.name, p.material?.density, p.part.material?.density]));
+    await h.shot('mw722-many');
+    ok(JSON.stringify(many) === JSON.stringify([[steel.name, 7.85, 7.85], ['Aluminum 6061', 2.7, 2.7]]), 'Open many STEP files: each part has its own: ' + JSON.stringify(many));
+  }
+
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join('; ') : ''));
 } catch (e) { await h.failed(e); }
 await h.finish();

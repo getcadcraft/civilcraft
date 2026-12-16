@@ -2,31 +2,25 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-sitelimits.mjs: MW.577 flood records and utility connections in the real page, /lab, headless:
- *   nice -n 10 timeout 600 node tools/bimcraft-test/browser-sitelimits.mjs [--shots <dir>]      run as root (a test admin session)
+ *   flock /var/lock/cmp-browser.lock tools/gpu-remote/run.sh --session <name> --lab -- tools/bimcraft-test/browser-sitelimits.mjs [--shots tmp/shots]
+ * The last part checks the flood lines of elevations and sections: on screen, hidden by the view's own setting, moved with the
+ * record, on a sheet and in its PDF, with a ground level that is not at 0, and gone with the record.
  * A 20 000 x 30 000 mm site, setbacks 5000 / 1500 / 3000 / 1500, so the building line runs from (1500, 5000) to (18500, 27000).
  * A wall is drawn across the front line with the Wall tool: it IS drawn, and a warning naming it appears in Problems; moved back, the warning clears.
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const BASE = 'https://getcadcraft.com';
+import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 const si = process.argv.indexOf('--shots');
 const SHOTS = si > 0 ? process.argv[si + 1] : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimsitelim'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launch({ webgl: true });
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
-await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+await ctx.addCookies(labCookie());
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
@@ -134,8 +128,97 @@ try {
   const back = await page.evaluate(() => ({ f: document.querySelectorAll('[data-sl-frow]').length, u: document.querySelectorAll('[data-sl-urow]').length, ft: document.querySelector('[data-sl-frow]')?.textContent }));
   ok(back.f === 1 && back.u === 1 && /River/.test(back.ft), 'opened again: the flood record and the connection are both there', back);
   await page.click('[data-sl-close]');
-  const real = problems.filter((p) => !(/429/.test(p) && [...throttled].some((u) => /hardware/.test(u))));
-  ok(real.length === 0, 'no console errors', real.slice(0, 5));
+  console.log('== 6: flood lines in elevations and sections (1.2 m, freeboard 0.3)');
+  const inPage = (f, a) => page.evaluate(f, a);
+  const wait = (ms) => page.waitForTimeout(ms);
+  const settle = async () => { await wait(900); await settled(); await wait(400); };
+  const commit = async (mod, fn, args) => { await inPage(async ([mod, fn, args]) => { const M = await import('/assets/apps/bimcraft/dev/' + mod), A = window.bimcraftRes.api; A.commit(M[fn](...args), { label: 'test', verb: 'changed' }); }, [mod, fn, args]); await settle(); };
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.click('[data-empty] [data-new]');
+  await page.waitForSelector('dialog.bc-new');
+  await page.fill('[data-new-name]', 'Flood lines'); await page.fill('[data-new-levels]', '2'); await page.fill('[data-new-height]', '3000 mm');
+  await page.click('[data-new-ok]');
+  await page.waitForSelector('[data-plan-wrap]:not([hidden])'); await settled();
+  await page.click('[data-model-layout="plan"]'); await wait(300);
+  await inPage(() => window.bimcraftPlan.view.fit({ x0: -3000, y0: -3000, x1: 11000, y1: 9000 }));
+  await page.click('[data-mtool="wall"]'); await settled();
+  for (const [x, y] of [[0, 0], [8000, 0], [8000, 5000], [0, 5000], [0, 0]]) await planClick(x, y);
+  await page.keyboard.press('Escape'); await settle();
+  const levels = () => inPage(async () => { const O = await import('/assets/apps/bimcraft/dev/model-ops.js'); return O.snapshotModel(window.bimcraftRes.api.ed()).levels.map((l) => ({ guid: l.guid, id: l.id, name: l.name, elevation: l.elevation })).sort((a, b) => a.elevation - b.elevation); });
+  const lv = await levels();
+  await commit('res-sheets.js', 'placeSectionLine', [{ level: lv[0].guid, a: [-1000, 2500], b: [9000, 2500], look: 'left', name: 'A' }]);
+  const sec = await inPage(() => window.bimcraftRes.state.secs[0]?.guid);
+  ok(lv.length === 2 && !!sec, 'a building of two levels with section A', { lv, sec });
+  const keys = ['elevation:south', 'section:' + sec];
+  const see = async (key) => {
+    await inPage((k) => window.bimcraftElevEdit.open(k), key);
+    await page.waitForSelector('[data-ev-svg] .ev-lv', { state: 'attached', timeout: 90000 }); await wait(1200);
+    return inPage(() => ({ lines: [...document.querySelectorAll('[data-ev-svg] [data-ev-flood]')].map((l) => ({ y: -Number(l.getAttribute('y1')), dash: l.style.strokeDasharray })), text: [...document.querySelectorAll('[data-ev-svg] [data-ev-floodtext]')].map((t) => t.textContent), levels: window.bimcraftElevEdit.state.items.levels.map((l) => l.y).sort((a, b) => a - b) }));
+  };
+  const closeView = async () => { await inPage(() => window.bimcraftElevEdit.close()); await wait(500); };
+  const ys = (v) => v.lines.map((l) => Math.round(l.y)).sort((a, b) => a - b).join(',');
+  for (const k of keys) { const v = await see(k); ok(v.lines.length === 0, 'no record, no line: ' + k.split(':')[0], v.lines); await closeView(); }
+  await commit('model-site-limits.js', 'addFlood', [{ level: 1200, freeboard: 300, name: '' }]);
+  for (const k of keys) {
+    const v = await see(k), kind = k.split(':')[0];
+    ok(ys(v) === '1200,1500' && v.levels.map(Math.round).join(',') === '0,3000', kind + ': lines at 1200 and 1500 against levels at 0 and 3000', v);
+    ok(v.lines.every((l) => l.dash) && v.text.some((t) => /^Flood level 1200/.test(t)) && v.text.some((t) => /^Flood level \+ freeboard 1500/.test(t)), kind + ': dashed and labeled', v.text);
+    await inPage(() => document.querySelector('[data-ev-svg]').scrollIntoView({ block: 'center' })); await wait(400);
+    await shot('3-lines-' + kind); await closeView();
+  }
+  const flood = () => inPage(async () => { const M = await import('/assets/apps/bimcraft/dev/model-site-limits.js'), { ModelWriter } = await import('/assets/apps/bimcraft/dev/model-write.js'), ed = window.bimcraftRes.api.ed(); return M.readLimits(new ModelWriter(ed.W, ed.api, ed.mid)).floods.map((f) => f.guid); });
+  const [fg] = await flood();
+  await commit('model-site-limits.js', 'changeFlood', [fg, { level: 800 }]);
+  for (const k of keys) { const v = await see(k); ok(ys(v) === '800,1100', k.split(':')[0] + ': the level changed, the lines moved to 800 and 1100', v.lines); await closeView(); }
+  await commit('model-site-limits.js', 'changeFlood', [fg, { level: 1200 }]);
+
+  console.log('== the view option');
+  const option = async (key, on) => {
+    await inPage(() => { for (const d of document.querySelectorAll('[data-pb-tree] details')) d.open = true; });
+    await inPage((k) => document.querySelector('[data-pb-projected="' + k + '"]').click(), key);
+    await page.waitForSelector('[data-pj-dialog][open]');
+    const was = await page.isChecked('[data-pj-flood]');
+    await page.setChecked('[data-pj-flood]', on);
+    await shot('4-option');
+    await page.click('[data-pj-save]'); await settle();
+    return was;
+  };
+  for (const k of keys) {
+    const kind = k.split(':')[0];
+    ok(await option(k, false), kind + ': "Flood level lines" is on by default');
+    let v = await see(k); ok(v.lines.length === 0, kind + ': switched off, the lines are gone', v.lines); await closeView();
+    await option(k, true);
+    v = await see(k); ok(ys(v) === '1200,1500', kind + ': switched on again', v.lines); await closeView();
+  }
+
+  console.log('== a sheet and its PDF; ground level at 100 000');
+  await commit('model-ops.js', 'changeLevel', [lv[0].guid, { elevation: 100000, shiftAbove: true }]);
+  await commit('model-site-limits.js', 'changeFlood', [fg, { level: 101200 }]);
+  for (const k of keys) { const v = await see(k); ok(ys(v) === '1200,1500' && v.text.some((t) => /101200/.test(t)) && v.text.some((t) => /101500/.test(t)), k.split(':')[0] + ': datum not zero: the lines stand 1200 and 1500 over the ground level', v); await closeView(); }
+  await inPage(() => { for (const d of document.querySelectorAll('[data-pb-tree] details')) d.open = true; });
+  await inPage(() => document.querySelector('[data-pb-newsheet]').click());
+  await page.waitForSelector('[data-sh-dialog]');
+  for (const k of keys) { await inPage((k) => document.querySelector('[data-sh-add="' + k + '"]').click(), k); await wait(1800); }
+  const svgText = () => inPage(() => [...document.querySelectorAll('[data-sh-dialog] svg text')].map((t) => t.textContent).filter((t) => /^Flood level/.test(t)));
+  const onSheet = await svgText();
+  ok(onSheet.length === 4, 'the sheet shows both lines in the elevation and in the section', onSheet);
+  await shot('5-sheet');
+  const pdf = async () => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('[data-sh-pdf]')]); return fs.readFileSync(await dl.path()).toString('latin1'); };
+  const text = await pdf();
+  const dashes = (text.match(/\[8\.50?\d* 4\.25?\d*\] 0 d/g) || []).length;
+  ok(dashes >= 4, 'the PDF draws the four flood lines dashed', { dashes, seen: [...new Set(text.match(/\[[\d. ]+\] 0 d/g))] });
+  await inPage(() => document.querySelector('dialog[open]')?.close()); await wait(500);
+  const set = await inPage(() => { const r = window.bimcraftRes.api.ask('setPdfBytes', {}); if (!r) return null; let s = ''; for (let i = 0; i < r.bytes.length; i += 4096) s += String.fromCharCode(...r.bytes.slice(i, i + 4096)); return (s.match(/\[8\.50?\d* 4\.25?\d*\] 0 d/g) || []).length; });
+  ok(set === null || set >= 4, 'the automatic drawing set has them too', set);
+
+  console.log('== the record deleted');
+  await commit('model-site-limits.js', 'removeLimits', [[fg]]);
+  for (const k of keys) { const v = await see(k); ok(v.lines.length === 0, k.split(':')[0] + ': record deleted, no line', v.lines); await closeView(); }
+
+  // 429: the shared test account's sign-in calls are rate limited when many test runs go at once; any other throttled address still counts
+  const shared = [...throttled].every((u) => /hardware|\/api\/library\/connect-auto|\/api\/account\/library-session/.test(u));
+  const real = problems.filter((p) => !(/status of 429/.test(p) && throttled.size && shared));
+  ok(real.length === 0, 'no console errors', [...real.slice(0, 5), ...throttled]);
 } catch (e) {
   fail++; console.log('  FAIL stopped: ' + (e.stack || e.message || e));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'stopped.png') }).catch(() => {});

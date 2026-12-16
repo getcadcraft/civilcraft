@@ -18,6 +18,8 @@
 
 import { t } from './i18n.js';
 import { fixed } from './units.js';
+import { KINDS, MIN_SIZE, MAX_SIZE, DEF_SIZE, DEF_COLOR, markerShape } from './point-markers.js';
+import { PX_PER_MM } from './view.js';
 import { MAX_GROUPS, members, groupCount, addGroup, updateGroup, deleteGroup, bulkEdit, reportRows, reportCsv, pnezdCsv, parseRanges } from './point-groups.js';
 
 export function createPointGroups(ctx) {
@@ -30,7 +32,7 @@ export function createPointGroups(ctx) {
   const btn = (label, onclick, attrs = {}, icon = '') => el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick, ...attrs }, ...(icon ? [el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }), ' '] : []), label);   // i18n-ignore: Bootstrap icon class
   const field = (id, key, label, attrs = {}) => { const i = el('input', { type: 'text', className: 'cv-input', id: 'cv-pg-' + id + '-' + key, autocomplete: 'off', ...attrs }); return [el('label', { for: i.id }, label), i, i]; };
 
-  function sig() { return JSON.stringify(list().map((g) => [g.id, g.name, g.show, g.rules, g.include, g.exclude])); }
+  function sig() { return JSON.stringify(list().map((g) => [g.id, g.name, g.show, g.rules, g.include, g.exclude, g.marker || null])); }
 
   function groupBlock(g) {
     const id = g.id;
@@ -67,6 +69,7 @@ export function createPointGroups(ctx) {
       shown = ''; render();
     };
     const bulk = bulkBox(g);
+    const marker = markerBox(g);
     const det = el('details', { className: 'cv-fold', 'data-pg': id, open: openIds.has(id) },
       el('summary', {}, el('span', { 'data-pg-title': id }, g.name), ' ', el('span', { className: 'cv-note', 'data-pg-count': id }, t('pg.count', { n: groupCount(P().pointTable, g) })),
         ' ', el('label', { className: 'cv-check', title: t('pg.show.title') }, el('input', { type: 'checkbox', 'data-pg-show': id, checked: g.show !== false, onclick: (e) => e.stopPropagation(), onchange: (e) => { updateGroup(P(), id, { show: e.target.checked }, t('pg.undo.show')); say(t(e.target.checked ? 'pg.shown' : 'pg.hidden', { name: g.name })); ctx.redraw?.(); } }), ' ', t('pg.show'))),
@@ -80,6 +83,7 @@ export function createPointGroups(ctx) {
         lab(incI, t('pg.include')), incI,
         lab(excI, t('pg.exclude')), excI),
       el('p', { className: 'cv-note' }, t('pg.rules.note')),
+      marker,
       el('div', { className: 'cv-actions' },
         btn(t('pg.apply'), apply, { 'data-pg-apply': id }, 'check2'),
         btn(t('pg.add.sel'), withSel('include', 'exclude'), { 'data-pg-add-sel': id }),
@@ -96,6 +100,54 @@ export function createPointGroups(ctx) {
     return det;
   }
   const find = (id) => list().find((x) => x.id === id) || null;
+
+  /** The marker drawn at this group's points: each change is one undo step; what is typed in the rule boxes stays. */
+  function markerBox(g) {
+    const id = g.id, m = g.marker;
+    const kind = el('select', { className: 'cv-select', id: 'cv-pg-' + id + '-mk', 'data-pg-mk-kind': id }, el('option', { value: '' }, t('pg.marker.none')), ...KINDS.map((k) => el('option', { value: k }, t('pg.marker.k.' + k))));
+    const size = el('input', { type: 'text', className: 'cv-input', id: 'cv-pg-' + id + '-mksize', 'data-pg-mk-size': id, inputMode: 'decimal', autocomplete: 'off', style: 'width:6rem' });
+    const color = el('input', { type: 'color', id: 'cv-pg-' + id + '-mkcolor', 'data-pg-mk-color': id });
+    const W = Math.ceil(MAX_SIZE * PX_PER_MM) + 8, dpr = window.devicePixelRatio || 1;
+    const view = el('canvas', { width: Math.round(W * dpr), height: Math.round(W * dpr), 'data-pg-mk-preview': id, role: 'img', 'aria-label': t('pg.marker.preview'), style: 'width:' + W + 'px;height:' + W + 'px;border:1px solid var(--line);border-radius:3px;background:var(--sheet)' });
+    const show = () => {
+      const cur = find(id)?.marker;
+      kind.value = cur?.kind || '';
+      size.value = String(cur ? cur.size : DEF_SIZE); size.removeAttribute('aria-invalid');
+      color.value = cur?.color || DEF_COLOR;
+      size.disabled = color.disabled = !cur;
+      const c = view.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, W);
+      // the plan's plain cross while no marker is set
+      const shape = markerShape(cur ? cur.kind : 'x', cur ? cur.size * PX_PER_MM : 5), h = W / 2;
+      c.strokeStyle = cur ? cur.color : getComputedStyle(document.documentElement).getPropertyValue('--ink-2').trim() || '#34404e';
+      c.lineWidth = 1.2; c.lineCap = 'round'; c.beginPath();
+      for (const s of shape.segs) { c.moveTo(h + s[0], h - s[1]); c.lineTo(h + s[2], h - s[3]); }
+      for (const r of shape.circles) { c.moveTo(h + r, h); c.arc(h, h, r, 0, Math.PI * 2); }
+      if (shape.disc) { c.arc(h, h, shape.disc, 0, Math.PI * 2); c.fillStyle = c.strokeStyle; c.fill(); }
+      c.stroke();
+    };
+    const set = (next) => {
+      const g0 = find(id);
+      if (!g0 || JSON.stringify(g0.marker || null) === JSON.stringify(next)) { show(); return; }
+      updateGroup(P(), id, { marker: next }, t('pg.undo.marker'));
+      say(t('pg.marker.saved', { name: find(id)?.name || '' }));
+      show(); shown = sig();
+    };
+    const now = () => ({ kind: kind.value, size: find(id)?.marker?.size ?? DEF_SIZE, color: find(id)?.marker?.color ?? DEF_COLOR });
+    kind.addEventListener('change', () => set(kind.value ? now() : null));
+    color.addEventListener('change', () => set({ ...now(), color: color.value.toLowerCase() }));
+    size.addEventListener('change', () => {
+      const v = size.value.trim().replace(',', '.'), n = v === '' ? NaN : Number(v);
+      if (!Number.isFinite(n) || n < MIN_SIZE || n > MAX_SIZE) { size.setAttribute('aria-invalid', 'true'); say(t('pg.marker.bad', { lo: MIN_SIZE, hi: MAX_SIZE })); return; }
+      set({ ...now(), size: n });
+    });
+    size.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); size.dispatchEvent(new Event('change')); } });
+    const lab = (i, text) => el('label', { for: i.id }, text);
+    show();
+    return el('div', { 'data-pg-mk': id },
+      el('div', { className: 'cv-props' }, lab(kind, t('pg.marker.kind')), kind, lab(size, t('pg.marker.size')), size, lab(color, t('pg.marker.color')), color, el('span', {}), view),
+      el('p', { className: 'cv-note' }, t('pg.marker.note')));
+  }
 
   function bulkBox(g) {
     if (!bulkOpen.has(g.id)) return el('div', { hidden: true });

@@ -67,5 +67,31 @@ ed.modelChange(EL.changeDevice(sock().guid, { circuit: 'C7', load: 360 }));
 ok(sock().circuit === 'C7' && sock().load === 360, 'circuit and load of a wall socket change');
 ed.modelChange(EL.removeDevices([sock().guid, lamp().guid]));
 ok(devs().length === 0, 'delete takes both');
+console.log('== 2026-12-13 (s-2817): what the Move tool picks by a click, and pipe / duct runs and equipment');
+{
+  const MEP = await imp('mep-model.js'), EQ = await imp('mep/equipment.js');
+  ed.modelChange(EL.placeDevice({ kind: 'socket.double', level, wall: south.guid, at: [2000, 0], side: 1, offset: 2000 }));
+  ed.modelChange(MEP.placeRun({ ...MEP.runDefaults('pipe', 'cw', '3/4'), storey: level, kind: 'pipe', points: [[1000, 3000], [2500, 3000]], ends: [null, null] }));
+  ed.modelChange(MEP.placeRun({ ...MEP.runDefaults('duct', 'supply'), storey: level, kind: 'duct', points: [[1000, 1500], [2500, 1500]], ends: [null, null] }));
+  ed.modelChange(EQ.placeEquipment({ storey: level, kind: 'ahu', x: 4500, y: 2500, z: 0, rot: 0 }));
+  const mv = MM.movables(W());
+  const d0 = sock();
+  const md = mv.find((e) => e.guid === d0.guid);
+  // modify-ui.js selected() matches the viewer's pick (an express id) against e.ids or w.byGuid(e.guid): for a device byGuid finds nothing, so ids must carry the id
+  ok(!!md && (md.ids || []).includes(d0.id), 'movables lists the socket with its own id (the id a click in the plan picks)', JSON.stringify(md && md.ids));
+  const runs = MEP.readRuns(W()), eqs = EQ.readEquipment(W());
+  for (const r of runs) { const e = mv.find((x) => x.guid === r.guid); ok(!!e && e.ids.includes(r.id), 'movables lists the ' + r.kind + ' run with its ids'); }
+  ok(!!mv.find((e) => e.guid === eqs[0].guid && e.ids.includes(eqs[0].id)), 'movables lists the air handler with its id');
+  const at = () => ({ p: MEP.readRuns(W()).find((r) => r.kind === 'pipe').points[0].slice(0, 2), d: MEP.readRuns(W()).find((r) => r.kind === 'duct').points[0].slice(0, 2), a: [EQ.readEquipment(W())[0].x, EQ.readEquipment(W())[0].y] });
+  const b = at(), n1 = ed.changes.length;
+  ed.modelChange(MM.moveElements([runs.find((r) => r.kind === 'pipe').guid, runs.find((r) => r.kind === 'duct').guid, eqs[0].guid].map((guid) => ({ guid, dx: 300, dy: 500 }))));
+  const a = at();
+  ok(near(a.p[0], b.p[0] + 300) && near(a.p[1], b.p[1] + 500), 'a pipe run moves by 300, 500', JSON.stringify([b.p, a.p]));
+  ok(near(a.d[0], b.d[0] + 300) && near(a.d[1], b.d[1] + 500), 'a duct run moves by 300, 500', JSON.stringify([b.d, a.d]));
+  ok(near(a.a[0], b.a[0] + 300) && near(a.a[1], b.a[1] + 500), 'an air handler moves by 300, 500', JSON.stringify([b.a, a.a]));
+  ok(ed.changes.length === n1 + 1, 'all three in one undo step');
+  ed.modelChange(MEP.removeRuns(runs.map((r) => r.guid))); ed.modelChange(EQ.removeEquipment([eqs[0].guid])); ed.modelChange(EL.removeDevices([sock().guid]));
+  ok(MEP.readRuns(W()).length === 0 && EQ.readEquipment(W()).length === 0, 'runs and equipment delete');
+}
 console.log(`\ndevice-move-1082: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

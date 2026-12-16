@@ -41,7 +41,7 @@ export async function mass07Mode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     const UI = await import(path.join(APP, 'model-site-mass-ui.js'));
     // a bare-bones document: el() only needs createElement, className, setAttribute, addEventListener and append
     const had = globalThis.document;
-    globalThis.document = { createElement: (tag) => ({ tag, className: '', attrs: {}, kids: [], setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {}, append(...c) { this.kids.push(...c); } }) };
+    globalThis.document = { createElement: (tag) => ({ tag, className: '', attrs: {}, kids: [], setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {}, append(...c) { this.kids.push(...c); }, replaceChildren(...c) { this.kids = c; } }) };
     let ext = null;
     const A = { t: (k, v) => k + (v ? JSON.stringify(v) : ''), ed: () => ed, kb: () => 100000, units: () => 'ftin', commit: (o, meta) => ed.modelChange(o, meta) };
     UI.mountSiteMass({ extend: (x) => { ext = x; return A; } });

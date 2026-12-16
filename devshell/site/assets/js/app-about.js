@@ -164,7 +164,19 @@ if (dlg) {
     e.preventDefault();
     if (sending) return;
     const text = $('[data-about-text]').value.trim();
-    if (!text || !form.name.value.trim() || !form.email.value.trim()) { say(T('shell.about.need'), true); return; }
+    // Say and mark only what is missing (owner 2026-12-12: the line used to ask for all three when the name and email were already there). All three missing keeps the
+    // old sentence; the other lines are English stand-ins that a language file can override (no new key in lang/shell/en.json for a lab-only change).
+    const fields = [['name', form.name, 'your name'], ['email', form.email, 'your email'], ['what', $('[data-about-text]'), 'what happened']];
+    for (const [, el] of fields) el.removeAttribute('aria-invalid');
+    const lacking = fields.filter(([, el]) => !el.value.trim());
+    if (lacking.length) {
+      for (const [, el] of lacking) { el.setAttribute('aria-invalid', 'true'); el.addEventListener('input', () => el.removeAttribute('aria-invalid'), { once: true }); }
+      const words = lacking.map(([k, , w]) => { const r = window.ccShellT ? window.ccShellT('shell.about.need.' + k) : null; return r && r !== 'shell.about.need.' + k ? r : w; });
+      const msg = lacking.length === fields.length ? T('shell.about.need') : 'Add ' + (words.length > 1 ? words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1] : words[0]) + '.';
+      say(msg, true);
+      lacking[0][1].focus();
+      return;
+    }
     const cap = window.ccAboutCapture;   // ABT.2 (lab builds, app-about-capture.js): every report through the one intake, with the picture as its file
     if (cap && typeof cap.send === 'function' && cap.wants()) {
       sending = true; $('[data-about-send]').disabled = true; say(T('shell.about.sending'));
@@ -204,7 +216,7 @@ if (dlg) {
     returnFocus = document.activeElement;
     $('[data-about-edition]').textContent = edition(); say('');
     if (draft) $('[data-about-text]').value = draft;
-    preview();
+    try { preview(); } catch (e) { console.warn('About: the steps preview failed', e); }   // s-2844: a failing preview never keeps the report form from opening
     dlg.showModal(); (dlg.querySelector('[data-about-text]') || dlg).focus?.({ preventScroll: true });
   }
   const close = () => { if (dlg.open) dlg.close(); };

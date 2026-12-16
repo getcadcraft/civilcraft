@@ -43,9 +43,16 @@ async function newPage(initScript) {
 }
 const typeCmd = async (page, s) => { await page.click('[data-cmd-input]'); await page.keyboard.type(s); await page.keyboard.press('Enter'); await page.waitForTimeout(200); };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-const opts = (page) => page.$$eval('[data-fp-list] [role=option]', (o) => o.map((x) => x.textContent.replace(/\s*✓$/, '')));
+const opts = (page) => page.$$eval('[data-fp-list] [role=option]', (o) => o.map((x) => (x.querySelector('.cc-fp-name') || x).textContent.replace(/\s*✓$/, '')));
 const heads = (page) => page.$$eval('[data-fp-list] .cc-fp-head', (o) => o.map((x) => x.textContent));
-const shown = (page) => page.$$eval('[data-fp-list] [role=option]', (o) => o.filter((x) => x.offsetParent).map((x) => x.textContent));
+const shown = (page) => page.$$eval('[data-fp-list] [role=option]', (o) => o.filter((x) => x.offsetParent).map((x) => (x.querySelector('.cc-fp-name') || x).textContent));
+// MW.702: every row that can write words, after scrolling to it (words are drawn as rows come into view)
+const sampled = (page) => page.evaluate(async () => {
+  const list = document.querySelector('[data-fp-list]'), rows = [...list.querySelectorAll('[data-fp-value]')], top = list.scrollTop;
+  for (const o of rows) { o.scrollIntoView({ block: 'nearest' }); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30))); }
+  list.scrollTop = top;
+  return rows.map((o) => { const w = o.querySelector('.cc-fp-sample'); return { value: o.dataset.fpValue, name: (o.querySelector('.cc-fp-name') || o).textContent, sample: w ? w.textContent : null, face: (w || o).style.fontFamily }; });
+});
 const shownHeads = (page) => page.$$eval('[data-fp-list] .cc-fp-head', (o) => o.filter((x) => x.offsetParent).map((x) => x.textContent));
 const style = (page, n) => page.evaluate((n) => window.cadcraft.doc.textStyles.get(n), n);
 const pickBy = async (page, hookSel, label) => { await page.click(hookSel); await page.waitForSelector('[data-fp-list]:not([hidden])'); await page.click(`[data-fp-list] [role=option]:text-is("${label}")`); await page.waitForTimeout(150); };
@@ -66,6 +73,7 @@ try {
   ok(!JSON.stringify(await heads(page)).includes('SHX'), 'no SHX group when no SHX font is loaded');
   const faces = await page.$$eval('[data-fp-list] [data-fp-value="Georgia"], [data-fp-list] [data-fp-value="Courier New"]', (o) => o.map((x) => x.style.fontFamily));
   ok(faces.length === 2 && /serif/.test(faces[0]) && /monospace/.test(faces[1]), 'each font is drawn in its own face', faces.join(' | '));
+  ok(!(await page.$('[data-fp-list] .cc-fp-sample')), 'MW.702: the Text style dialog keeps names (no words to show)');
   ok(await page.getAttribute('[data-ts-font]', 'aria-haspopup') === 'listbox' && await page.$('[data-fp-list][role=listbox] [role=option][aria-selected]'), 'listbox and option roles, aria-haspopup');
   await shot(page, 'fx831-dropdown-first');
 
@@ -193,6 +201,24 @@ try {
   await page.keyboard.press('Control+Enter'); await page.waitForTimeout(250);
   const m = await page.evaluate(() => [...window.cadcraft.doc.all()].filter((e) => e.type === 'text' && e.s && e.s.includes('Some words')).map((e) => e.mt));
   ok(m.length === 1 && /Courier New/.test(m[0] || ''), 'the picked font is written into the MTEXT', JSON.stringify(m));
+
+  console.log('\n== MTEXT: each row writes the text being edited (MW.702)');
+  await typeCmd(page, 'MTEXT'); await typeCmd(page, '0,-60'); await typeCmd(page, '60,-80');
+  await page.waitForSelector('[data-text-edit]');
+  await page.click('[data-te-font]'); await page.waitForSelector('[data-fp-list]:not([hidden])');
+  ok(!(await page.$('[data-fp-list] .cc-fp-sample')) && (await opts(page)).includes('Georgia'), 'an empty box: the rows show names only');
+  await page.keyboard.press('Escape');
+  await page.click('[data-text-edit]'); await page.keyboard.type('Room 101');
+  await page.click('[data-te-font]'); await page.waitForSelector('[data-fp-list]:not([hidden])');
+  const rs = await sampled(page), faced = rs.filter((r) => r.value !== 'cc-block.shx');
+  ok(faced.length >= 14 && faced.every((r) => r.sample === 'Room 101' && r.face && r.name), 'every row writes "Room 101" in its font, the name beside', JSON.stringify(faced.filter((r) => r.sample !== 'Room 101' || !r.face).slice(0, 4)));
+  ok(rs.find((r) => r.value === 'cc-block.shx')?.sample === null, 'an SHX font, which the page cannot draw, shows its name only');
+  ok(rs.some((r) => r.value === 'Zzz Local Serif' && r.sample === 'Room 101') && /Georgia/.test(rs.find((r) => r.value === 'Georgia')?.face || ''), 'computer fonts write the words too');
+  await shot(page, 'mw702-mtext');
+  await page.keyboard.type('georg');
+  ok(JSON.stringify(await shown(page)) === JSON.stringify(['Georgia', 'Other...']), 'search still matches the name', JSON.stringify(await shown(page)));
+  await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  await page.keyboard.press('Control+Enter'); await page.waitForTimeout(250);
 
   console.log('\n== a fake Studio bridge (no permission question, no button)');
   await page.evaluate(async () => {

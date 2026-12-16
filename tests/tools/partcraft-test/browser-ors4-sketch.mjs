@@ -320,11 +320,163 @@ export async function run(h) {
   ok(left.length === 0, 'no console errors' + (left.length ? ': ' + left.join(' | ') : ''));
 }
 
+/** 0.15 MW.719: dimensions to the near or far edge of a circle, by real clicks and typed values (the brief's steps). */
+async function circleEdges(h) {
+  const { page, ok, pc, tool, shot, near, built } = h;
+  const status = () => page.textContent('[data-status]');
+  const sk2page = (p) => pc((q) => { const e = window.partcraft.editor; const r = e.canvas.getBoundingClientRect(); const [x, y] = e.toScreen(q); return [r.left + x, r.top + y]; }, p);
+  const clickSk = async (p, shift = false) => { const [x, y] = await sk2page(p); await page.mouse.move(x - 1, y - 1); await page.mouse.move(x, y); if (shift) await page.keyboard.down('Shift'); await page.mouse.click(x, y); if (shift) await page.keyboard.up('Shift'); await page.waitForTimeout(150); };
+  const typeBox = async (v) => { await page.waitForSelector('[data-dim-input]:not([hidden])'); await page.fill('[data-dim-input]', String(v)); await page.press('[data-dim-input]', 'Enter'); await page.waitForTimeout(200); };
+  const sk = () => pc(() => { const w = window.partcraft; const f = w.part.features.find((x) => x.id === w.editing) || w.part.features.filter((x) => x.type === 'sketch').at(-1); return JSON.parse(JSON.stringify(f.sketch)); });
+  const centre = (s, n = 0) => { const c = s.entities.filter((e) => e.type === 'circle')[n]; const p = s.entities.find((e) => e.id === c.c); return { x: p.x, y: p.y, r: c.r, id: c.id }; };
+  const dims = async (type) => (await sk()).constraints.filter((c) => c.type === type);
+  const boxOf = (id) => pc((q) => { const e = window.partcraft.editor; e.draw(); const b = e.dimBoxes.find((k) => k.id === q); const r = e.canvas.getBoundingClientRect(); return b && [r.left + b.x + b.w / 2, r.top + b.y + b.h / 2]; }, id);
+  const selectTool = () => pc(() => { window.partcraft.editor.setTool('select'); window.partcraft.editor.sel.clear(); });
+  const pickDim = async (id) => { await selectTool(); const [x, y] = await boxOf(id); await page.mouse.click(x, y); await page.waitForSelector('[data-edge-block]'); };
+  const retype = async (id, v) => { await selectTool(); const [x, y] = await boxOf(id); await page.mouse.dblclick(x, y); await typeBox(v); };
+  const edge = async (side, end = 0) => { await page.locator(`[data-props] [data-edge-block] [data-edge="${side}"]`).nth(end).click(); await page.waitForTimeout(250); };
+  const panel = () => page.locator('[data-props]').textContent();
+  const solve = () => pc(() => ({ s: window.partcraft.lastSolve.status, c: window.partcraft.lastSolve.conflicts.length, r: window.partcraft.lastSolve.redundant.length }));
+  const fresh = async (view) => {
+    if (await pc(() => window.partcraft.mode === 'sketch')) { await tool('exit-sketch'); await built(); }
+    await page.click('[data-cmd="new"]');
+    if (await page.$('dialog[open]')) await page.click('dialog[open] button[data-key="discard"]');
+    await page.waitForFunction(() => window.partcraft.part.features.length === 0);
+    await page.click('[data-plane="front"]');
+    await tool('sketch');
+    await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+    await pc((v) => window.partcraft.editor.setView(v), view);
+  };
+  const circle = async (c, r) => { await page.keyboard.press('c'); await clickSk(c); await clickSk([c[0] + r, c[1]]); await page.keyboard.press('Escape'); };
+  const dim = async (a, b, at, v) => { await page.keyboard.press('d'); await clickSk(a); if (b) await clickSk(b); await clickSk(at); if (v !== undefined) await typeBox(v); else await page.keyboard.press('Escape'); await selectTool(); };
+
+  console.log('\n== MW.719 1: a rectangle 100 x 60, a circle of 20, the near edge 5 from the left side');
+  await fresh({ cx: 50, cy: 30, s: 6 });
+  await page.keyboard.press('r'); await clickSk([0, 0]); await clickSk([100, 60]); await page.keyboard.press('Escape');
+  await circle([40, 30], 10);
+  await dim([40, 40], null, [52, 48], 20);
+  ok(near(centre(await sk()).r, 10, 1e-6), 'the circle has a Diameter of 20');
+  await dim([0, 45], [30, 30], [14, 52], 5);
+  let k = (await dims('distance'))[0], c = centre(await sk());
+  ok(k && k.side?.join() === 'center,near' && near(k.value, 5, 1e-9) && near(c.x - c.r, 5, 1e-6) && near(c.x, 15, 1e-6), `clicked on the near half: near edge 5, centre at ${c.x.toFixed(4)}`);
+  await shot('sk-edge-1-near');
+
+  console.log('\n== MW.719 2: diameter 30, the rim stays 5 away');
+  await retype((await dims('diameter'))[0].id, 30);
+  c = centre(await sk());
+  ok(near(c.r, 15, 1e-6) && near(c.x, 20, 1e-6), `diameter 30: centre at ${c.x.toFixed(4)}, rim at ${(c.x - c.r).toFixed(4)}`);
+  await shot('sk-edge-2-diameter');
+
+  console.log('\n== MW.719 3: Far edge and Center from the right panel');
+  await pickDim(k.id);
+  ok(/Distance to the near edge 5/.test(await panel()) && /Near edge/.test(await panel()) && (await page.getAttribute('[data-edge="near"]', 'aria-pressed')) === 'true', 'the panel names it and shows Center / Near edge / Far edge, Near pressed');
+  const before = JSON.stringify((await sk()).entities);
+  await edge('far');
+  k = (await dims('distance'))[0];
+  ok(near(k.value, 35, 1e-6) && JSON.stringify((await sk()).entities) === before && /Distance to the far edge 35/.test(await panel()), `Far edge: ${k.value.toFixed(4)}, nothing moved`);
+  await shot('sk-edge-3-far');
+  await pickDim(k.id); await edge('center');
+  k = (await dims('distance'))[0];
+  ok(near(k.value, 20, 1e-6) && !k.side && JSON.stringify((await sk()).entities) === before, `Center: ${k.value.toFixed(4)}, nothing moved`);
+  await pickDim(k.id); await edge('near');
+
+  console.log('\n== MW.719 6: one size too many is added as a reference');
+  c = centre(await sk());
+  await dim([0, 15], [c.x, c.y], [10, 8]);
+  const all = await dims('distance');
+  ok(all.length === 2 && all[1].driven === true && (await solve()).c === 0, 'the centre distance on top of near edge and Diameter is a reference: ' + (await status()).trim());
+  await shot('sk-edge-6-reference');
+
+  console.log('\n== MW.719 7: save and open again');
+  const json = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  await tool('exit-sketch'); await built();
+  await pc((t) => window.partcraft.openText(t, 'edges.partcraft.json'), json);
+  await page.waitForFunction(() => window.partcraft.part.features.length === 1);
+  await built();
+  await pc(() => window.partcraft.editSketch(window.partcraft.part.features[0].id));
+  await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+  await pc(() => window.partcraft.editor.setView({ cx: 50, cy: 30, s: 6 }));
+  k = (await dims('distance'))[0];
+  ok(k.side?.join() === 'center,near' && near(k.value, 5, 1e-9) && JSON.parse(json).version === (await pc(() => window.partcraft.P.VERSION)), `opened again: the side is kept, file version ${JSON.parse(json).version}`);
+  await retype(k.id, 8);
+  ok(near(centre(await sk()).x, 23, 1e-6), 'and it still drives: 8 puts the centre at 23');
+  const old = await pc((t) => { const j = JSON.parse(t); const s = j.features[0].sketch; s.constraints = s.constraints.filter((q) => q.type !== 'distance'); const p = s.entities.find((e) => e.type === 'point' && Math.hypot(e.x, e.y) > 1); s.constraints.push({ id: 'k900', type: 'distance', refs: [p.id, 'O'].filter((x) => x !== 'O').concat('O'), value: Math.hypot(p.x, p.y) }); j.version = 83; s.seq = 1000; return JSON.stringify(j); }, json);
+  await tool('exit-sketch'); await built();
+  await pc((t) => window.partcraft.openText(t, 'old.partcraft.json'), old);
+  await page.waitForFunction(() => window.partcraft.part.features.length === 1);
+  await built();
+  const o = await pc(() => window.partcraft.part.features[0].sketch.constraints.find((q) => q.id === 'k900'));
+  ok(o && !o.side && o.value > 1, `a part with a plain distance from before opens and reads ${o?.value.toFixed(3)}, no side`);
+
+  console.log('\n== MW.719: the drawing takes the edge dimension from the part');
+  await pc((t) => window.partcraft.openText(t, 'edges.partcraft.json'), json);
+  await page.waitForFunction(() => window.partcraft.part.features.length === 1);
+  await built();
+  await tool('extrude'); await page.waitForTimeout(600); await built();
+  await tool('drawing');
+  await page.waitForFunction(() => window.partcraft.mode === 'drawing' && window.partcraft.drawing?.sheet, null, { timeout: 30000 });
+  await pc(() => document.querySelector('[data-props] [data-dim="modeldims"], [data-cmd="dr-modeldims"]').click());
+  await page.waitForTimeout(1500);
+  const figures = await pc(() => [...document.querySelectorAll('svg text')].map((n) => n.textContent.trim()));
+  ok(figures.includes('5') && figures.some((f) => /20/.test(f)), 'dimensions from the part show the 5 to the near edge and the diameter: ' + (await status()).trim() + ' [' + figures.filter((f) => /^\S{0,3}\d/.test(f)).slice(0, 12).join(' ') + ']');
+  await shot('sk-edge-7-drawing');
+
+  console.log('\n== MW.719 4: a point and a circle, horizontal, far edge');
+  await fresh({ cx: 25, cy: 20, s: 8 });
+  await page.keyboard.press('p'); await clickSk([0, 30]); await page.keyboard.press('Escape');
+  await circle([40, 10], 8);
+  await dim([0, 30], [47.9, 10.8], [24, 38], 50);
+  k = (await dims('hdistance'))[0];
+  let s = await sk(); c = centre(s); const p = s.entities.find((e) => e.type === 'point' && e.id !== s.entities.find((q) => q.type === 'circle').c);
+  const ends = await pc((id) => { const e = window.partcraft.editor; return window.partcraft.S.edgeEnds(e.sk, e.sk.constraints.find((q) => q.id === id)); }, k?.id);
+  ok(k && k.side?.join() === 'center,far' && near(k.value, 50, 1e-9) && near(c.x + c.r - p.x, 50, 1e-6) && near(ends[1][0], c.x + c.r, 1e-6) && near(ends[1][1], c.y, 1e-6), `Horizontal distance to the far edge 50: drawn to the rightmost point (${ends?.[1].map((v) => v.toFixed(2))}), radius ${c.r.toFixed(3)}`);
+  await shot('sk-edge-4-hfar');
+  // and from the panel's buttons: point and circle selected
+  await selectTool(); await clickSk([p.x, p.y]); await clickSk([c.x, c.y + c.r], true);
+  const names = await page.locator('[data-props] button').allTextContents();
+  ok(['Distance', 'Horizontal distance', 'Vertical distance'].every((n) => names.includes(n)), 'the panel offers Distance, Horizontal distance and Vertical distance for a point and a circle');
+  await page.locator('[data-props]').getByRole('button', { name: 'Vertical distance', exact: true }).click();
+  await page.waitForSelector('[data-dim-input]:not([hidden])'); await page.press('[data-dim-input]', 'Enter'); await page.waitForTimeout(200);
+  const v = (await dims('vdistance'))[0];
+  ok(v && !v.side, 'Vertical distance from the panel starts at the centre');
+  await pickDim(v.id); await edge('near');
+  const v2 = (await dims('vdistance'))[0]; c = centre(await sk());
+  ok(v2.side?.join() === 'center,near' && near(v2.value, Math.abs(30 - c.y) - c.r, 1e-5), `Near edge: ${v2.value.toFixed(3)}`);
+
+  console.log('\n== MW.719 5: two circles, far and far');
+  await fresh({ cx: 20, cy: 0, s: 9 });
+  await circle([0, 0], 5);
+  await circle([40, 0], 8);
+  await dim([0, 5], null, [-10, 14], 10);
+  await dim([40, 8], null, [52, 16], 16);
+  await dim([-5, 0], [48, 0], [20, 14], 70);
+  k = (await dims('distance'))[0];
+  let a = centre(await sk(), 0), b = centre(await sk(), 1);
+  ok(k && k.side?.join() === 'far,far' && near(Math.hypot(b.x - a.x, b.y - a.y) + a.r + b.r, 70, 1e-6), `over both circles 70 (side ${k?.side})`);
+  await shot('sk-edge-5-overall');
+  await retype((await dims('diameter'))[0].id, 24);
+  a = centre(await sk(), 0); b = centre(await sk(), 1);
+  ok(near(a.r, 12, 1e-6) && near(Math.hypot(b.x - a.x, b.y - a.y) + a.r + b.r, 70, 1e-6) && (await solve()).c === 0, 'one radius changed: still 70 over both');
+  await pickDim(k.id);
+  ok((await page.locator('[data-edge-block] [role="group"]').count()) === 2, 'one row of buttons for each circle');
+  await edge('near', 0); await edge('near', 1);
+  k = (await dims('distance'))[0];
+  ok(k.side?.join() === 'near,near' && near(k.value, 70 - 2 * 12 - 2 * 8, 1e-5), `near and near is the gap: ${k.value.toFixed(3)}`);
+  await pickDim(k.id);
+  await shot('sk-edge-5-gap');
+  await retype(k.id, 0);
+  ok(near((await dims('distance'))[0].value, 30, 1e-5) && /more than zero/.test(await status()), 'zero is refused in words: ' + (await status()).trim());
+  await page.keyboard.press('Escape');
+}
+
+const ok0 = (h) => h.ok(h.problems.length === 0, 'MW.719: no console errors' + (h.problems.length ? ': ' + h.problems.join(' | ') : ''));
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { startHarness, cliArgs } = await import('./browser-harness.mjs');
   const a = cliArgs();
   if (!process.argv.includes('--out')) a.out = path.join(REPO, 'tmp/ors4-sketch/shots');
   const h = await startHarness({ ...a, exact: false });
-  try { await run(h); } catch (err) { await h.failed(err); }
+  // --edges: the circle-edge dimension steps alone (0.15 MW.719); without it they run after the rest
+  try { if (!process.argv.includes('--edges')) await run(h); await circleEdges(h); if (process.argv.includes('--edges')) ok0(h); } catch (err) { await h.failed(err); }
   await h.finish();
 }

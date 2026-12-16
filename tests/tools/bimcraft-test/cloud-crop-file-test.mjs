@@ -37,6 +37,32 @@ export async function cloudCropFileMode({ APP, WebIFC, IfcModel, quiet }) {
   let why = null;
   try { ed.modelChange(CC.setCloudCrop('', box)); } catch (e) { why = e.key; }
   ok(why === 'pc.crop.err.project', 'a cloud with no name is refused with the reason', why);
+  // MW.627: two scans with the SAME file name, told apart by a stable id (name + size + header bounds)
+  {
+    const idA = CC.scanId({ name: 'site.las', size: 1000, min: [0, 0, 0], max: [10, 10, 5] }), idB = CC.scanId({ name: 'Site.LAS', size: 2500, min: [0, 0, 0], max: [40, 30, 9] });
+    ok(/^[0-9a-f]{8}$/.test(idA) && idA !== idB && idA === CC.scanId({ name: 'site.las', size: 1000, min: [0, 0, 0], max: [10, 10, 5] }), 'scanId: eight hex digits, the same file gives the same id, another file of the same name another', [idA, idB]);
+    const C = await open(N.newBuilding({ name: 'CC2', levels: N.stackLevels(1, 3000, () => 'Level 1'), fileName: 'cc2.ifc', now: new Date('2026-12-12T12:00:00Z') }));
+    const bA = CC.normalizeCrop({ on: true, center: [1, 1, 1], size: [2, 2, 2] }), bB = CC.normalizeCrop({ on: true, hideInside: true, center: [30, 20, 3], size: [8, 4, 4], angle: 45 });
+    C.ed.modelChange(CC.setCloudCrop('site.las', bA, idA));
+    C.ed.modelChange(CC.setCloudCrop('site.las', bB, idB));
+    const rA = CC.readCloudCrop(C.w(), 'site.las', idA), rB = CC.readCloudCrop(C.w(), 'site.las', idB);
+    ok(CC.sameCrop(rA, bA) && CC.sameCrop(rB, bB) && !CC.sameCrop(rA, rB), 'two scans with the same file name keep each its own box');
+    ok(CC.readCloudCrop(C.w(), 'site.las', CC.scanId({ name: 'site.las', size: 7, min: null, max: null })) === undefined, 'a third scan of that name has no box (it does not take the others\')');
+    const R2 = await open(C.ed.save());
+    ok(CC.sameCrop(CC.readCloudCrop(R2.w(), 'site.las', idB), bB) && CC.sameCrop(CC.readCloudCrop(R2.w(), 'site.las', idA), bA), 'saved and opened again: both boxes are there');
+    // a file an older build wrote: one row for the name alone
+    const D = await open(N.newBuilding({ name: 'CC3', levels: N.stackLevels(1, 3000, () => 'Level 1'), fileName: 'cc3.ifc', now: new Date('2026-12-12T12:00:00Z') }));
+    D.ed.modelChange(CC.setCloudCrop('site.las', bA));
+    ok(CC.sameCrop(CC.readCloudCrop(D.w(), 'site.las', idA), bA) && CC.legacyCloudCrop(D.w(), 'site.las', idA), 'an older file: the name-only box is read for the scan, and said to be an old row');
+    D.ed.modelChange(CC.setCloudCrop('site.las', bA, idA));
+    ok(!CC.legacyCloudCrop(D.w(), 'site.las', idA) && CC.sameCrop(CC.readCloudCrop(D.w(), 'site.las', idA), bA) && CC.readCloudCrop(D.w(), 'site.las', idB) === undefined && CC.readCloudCrop(D.w(), 'site.las') === undefined, 'moved to the scan\'s own row: the name-only row is gone, another scan of that name no longer reads it');
+    // the plan slice on a sheet
+    const RS = await imp('res-sheets.js');
+    const out = [];
+    const xy = new Float32Array(2 * 6); [[0, 0], [100, 0], [100.2, 0.1], [5000, 5000], [5000.3, 5000], [9000, 100]].forEach((p, i) => { xy[2 * i] = p[0]; xy[2 * i + 1] = p[1]; });
+    RS.cloudDots(out, { xy, n: 6 }, (p) => [p[0] / 100, p[1] / 100], 0.01);
+    ok(out.length === 4 && out.every((x) => x.t === 'line' && x.pts.length === 2), 'plan slice on a sheet: six points, near ones share a dot (0.7 mm of paper): four dots', out.length);
+  }
   console.log(bad ? 'FAILED ' + bad : 'all ok');
   return bad ? 1 : 0;
 }

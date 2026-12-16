@@ -4,7 +4,7 @@
  *   flock /var/lock/cadcraft-browser.lock nice -n 10 timeout 290 node tools/bimcraft-test/browser-tag-like.mjs   (as root; shots in tmp/shots/mw-bim-1209/) */
 import fs from 'node:fs';
 import { start } from './mw-bim-harness.mjs';
-const T = await start('mwbim85b', 'mw85b');
+const T = await start('mwbim85b', 'mw85b', process.argv.includes('--views') ? { viewport: { width: 1600, height: 1400 } } : {});   // MW.712: a taller window, so the elevation's drawing is on screen under its bars
 const { page, ok, shot } = T;
 page.setDefaultTimeout(120000); page.setDefaultNavigationTimeout(120000);   // the server may be busy
 const near = (a, b, e = 3) => Math.abs(a - b) <= e;
@@ -14,6 +14,8 @@ const like = () => page.evaluate(() => window.bimcraftAnnos.like());
 const info = () => page.evaluate(() => document.querySelector('[data-like-info]')?.textContent || '');
 const data = () => page.evaluate(() => { const d = window.bimcraftPlan.state.data; return { walls: d.walls.map((w) => ({ guid: w.guid, a: w.a, b: w.b })), openings: d.openings.map((o) => ({ guid: o.guid, kind: o.kind, mark: o.mark, wallGuid: o.wallGuid, offset: o.offset, width: o.width, typeKey: o.typeKey })) }; });
 const centre = (D, o) => { const w = D.walls.find((x) => x.guid === o.wallGuid), L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), s = o.offset + o.width / 2; return [w.a[0] + (w.b[0] - w.a[0]) * s / L, w.a[1] + (w.b[1] - w.a[1]) * s / L]; };
+if (process.argv.includes('--views')) { await views(); await T.finish(); }   // MW.712: only the section and elevation part (on its own: it is a whole run)
+
 let layeredText = '';
 try {
   await T.newPlan();
@@ -238,3 +240,159 @@ try {
   await shot('07-reloaded');
 } catch (e) { T.ok(false, 'script error: ' + (e.stack || e).toString().slice(0, 400)); }
 await T.finish();
+
+// ---------------------------------------------------------------------------------------------- MW.712: marks in a section and an elevation
+async function views() {
+  const vm = () => page.evaluate(() => window.bimcraftElevMarks.marks());
+  const vseen = () => page.evaluate(() => window.bimcraftElevMarks.seen());
+  const hintText = () => page.evaluate(() => document.querySelector('[data-ev-hint]')?.textContent || '');
+  const evTool = async (n) => { await page.click('[data-ev-tool="' + n + '"]'); await page.waitForTimeout(400); };
+  const evAt = (x, y) => page.evaluate(([x, y]) => { const s = document.querySelector('[data-ev-svg]'), p = new DOMPoint(x, -y).matrixTransform(s.getScreenCTM()); return [p.x, p.y]; }, [x, y]);
+  const evClick = async (x, y) => { await page.evaluate(() => document.querySelector('.bc-ev-stage').scrollIntoView({ block: 'nearest' })); const [a, b] = await evAt(x, y); await page.mouse.click(a, b); await page.waitForTimeout(250); await T.settled(); };
+  const open = async (key) => { await page.evaluate((k) => window.bimcraftElevEdit.open(k), key); await page.waitForSelector('[data-ev-vmark], [data-ev-tool="vmark"]'); await page.waitForTimeout(1500); };
+  const undo = async (redo) => { await page.keyboard.press(redo ? 'Control+y' : 'Control+z'); await page.waitForTimeout(300); await T.settled(); await page.waitForTimeout(600); };
+  const overlapping = (M) => M.some((a, i) => M.some((b, j) => i < j && a.box[0] < b.box[2] - 1 && b.box[0] < a.box[2] - 1 && a.box[1] < b.box[3] - 1 && b.box[1] < a.box[3] - 1));
+  const snapshot = () => page.evaluate(() => JSON.stringify(window.bimcraftElevMarks.marks().map((m) => [m.of, m.el, m.offset, m.shape, m.leader, m.text]).sort()));
+  try {
+    await T.newPlan();
+    await page.click('[data-model-layout="plan"]').catch(() => {}); await page.waitForTimeout(800);   // one full-width pane: in the split layout the view's bars wrap many times
+    await page.evaluate(() => { const pv = window.bimcraftPlan.view; pv.scale *= 0.6; pv.render(); });
+    await T.tool('wall');
+    for (const [x, y] of [[0, 0], [6000, 0], [6000, 4000], [0, 4000], [0, 0]]) { await T.planClick(x, y); await T.settled(); }
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    await T.tool('door');
+    for (const [x, y] of [[900, 4000], [2500, 4000], [4900, 4000], [3000, 0]]) { await T.planClick(x, y); await T.settled(); }
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    await T.tool('window');
+    for (const [x, y] of [[3800, 4000], [1300, 0], [4700, 0]]) { await T.planClick(x, y); await T.settled(); }
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    const D = await data();
+    ok(D.openings.filter((o) => o.kind === 'door').length === 4 && D.openings.filter((o) => o.kind === 'window').length === 3, 'a room with four doors and three windows', D.openings.map((o) => o.kind));
+    // a section line across the room, looking north
+    const res = await page.evaluate(() => { const all = [...document.querySelectorAll('script[src], link[href]')].map((e) => e.src || e.href).concat(performance.getEntriesByType('resource').map((e) => e.name)); return new URL('res-sheets.js', all.find((n) => /\/assets\/apps\/bimcraft\/[^/]+\/[^/]+\.js/.test(n))).href; });
+    await page.evaluate(async (u) => { const RS = await import(u), S = window.bimcraftPlan.state, lv = S.data.levels.find((l) => l.id === S.level); window.bimcraftRes.api.commit(RS.placeSectionLine({ level: lv.guid, a: [-1000, 2000], b: [7000, 2000] }), { label: 'Section A', verb: 'Placed' }); }, res);
+    await T.settled();
+    await page.waitForSelector('[data-pb-section]', { state: 'attached' });
+    const sec = await page.evaluate(() => 'section:' + document.querySelector('[data-pb-section]').dataset.pbSection);
+
+    console.log('== 1. section: mark one door, move its mark, Tag like this one, one Undo');
+    await open(sec);
+    const S0 = await vseen();
+    ok(S0.filter((e) => e.of === 'door').length === 3 && S0.filter((e) => e.of === 'window').length === 1, 'the section sees the three doors and the window beyond its line, not the ones behind it', S0.map((e) => e.of));
+    ok((await page.$$('[data-ev-tool="vmark"], [data-ev-tool="vlike"], [data-ev-tool="vall"]')).length === 3, 'the view bar has Mark, Tag like this one and Tag all untagged');
+    const doors = S0.filter((e) => e.of === 'door').sort((a, b) => a.x - b.x);
+    await evTool('vmark');
+    await evClick(doors[0].x, doors[0].y);
+    let M = await vm();
+    ok(M.length === 1 && M[0].el === doors[0].guid && /^D/.test(M[0].text), 'one mark on the clicked door (' + M[0]?.text + ')', M);
+    await evClick(doors[0].x, doors[0].y);
+    ok((await vm()).length === 1 && /already/.test(await hintText()), 'the same door is not marked twice', await hintText());
+    await evTool('select');
+    const [fx, fy] = await evAt(M[0].x, M[0].y), [tx, ty] = await evAt(M[0].x + 200, M[0].y + 1400);
+    await page.mouse.move(fx, fy); await page.mouse.down(); await page.mouse.move(tx, ty, { steps: 6 }); await page.mouse.up();
+    await page.waitForTimeout(300); await T.settled(); await page.waitForTimeout(600);
+    M = await vm();
+    ok(near(M[0].offset[0], 200, 30) && near(M[0].offset[1], 1400, 30), 'the mark was dragged: it is kept as an offset from the door', M[0].offset);
+    ok(await page.evaluate(() => !!document.querySelector('[data-evm-row] [data-evm-shape]')), 'a picked mark shows its shape, words and leader');
+    await shot('v1-moved');
+    await evTool('vlike');
+    await evClick(M[0].x, M[0].y);
+    const plan = await page.evaluate(() => window.bimcraftElevMarks.plan());
+    ok(plan && plan.n === 2, 'Tag like this one previews the two other doors', plan);
+    ok((await page.$$('.ev-vm-new')).length === 2, 'the preview is drawn');
+    await page.click('[data-evm-like-ok]'); await T.settled(); await page.waitForTimeout(800);
+    M = await vm();
+    ok(M.length === 3 && M.every((m) => m.of === 'door' && near(m.offset[0], M[0].offset[0], 1) && near(m.offset[1], M[0].offset[1], 1) && m.shape === M[0].shape && m.leader === M[0].leader), 'the other doors follow: same place, shape and leader', M.map((m) => m.offset));
+    await shot('v2-like');
+    await undo(false);
+    ok((await vm()).length === 1, 'one Undo takes both away', (await vm()).length);
+    await undo(true);
+    ok((await vm()).length === 3, 'Redo brings them back');
+
+    console.log('== 2. elevation: Tag all untagged over windows and walls');
+    await page.click('[data-ev-close]'); await page.waitForTimeout(300);
+    await open('elevation:south');
+    ok((await vm()).length === 0, 'the elevation has none of the section\'s marks');
+    const E = await vseen();
+    ok(E.filter((e) => e.of === 'window').length === 2 && E.filter((e) => e.of === 'door').length === 1 && E.filter((e) => e.of === 'wall').length >= 1, 'the south elevation sees its own wall with two windows and a door', E.map((e) => e.of));
+    await evTool('vall');
+    ok(/sheets/.test(await page.evaluate(() => document.querySelector('[data-evm-note]')?.textContent || '')), 'the bar says a mark takes the place of the elevation\'s own tag');
+    await page.click('[data-evm-all-door]'); await page.waitForTimeout(500);
+    const want = E.filter((e) => e.of === 'window' || e.of === 'wall').length;
+    await page.click('[data-evm-all-ok]'); await T.settled(); await page.waitForTimeout(800);
+    M = await vm();
+    ok(M.length === want && M.every((m) => m.of !== 'door'), 'each window and wall got a mark (' + want + ')', M.map((m) => m.of + ' ' + m.text));
+    ok(!overlapping(M), 'none on another', M.map((m) => m.box.map(Math.round)));
+    await shot('v3-all');
+    await undo(false); ok((await vm()).length === 0, 'one Undo takes them all away'); await undo(true);
+    const elevTexts = (await vm()).map((m) => m.text), elevBefore = await snapshot();
+
+    console.log('== 3. the sheet, PDF, DXF, save and reopen');
+    await page.click('[data-ev-close]'); await page.waitForTimeout(300);
+    await open(sec);
+    const secTexts = (await vm()).map((m) => m.text), secBefore = await snapshot();
+    await page.click('[data-ev-close]'); await page.waitForTimeout(300);
+    await page.evaluate(() => document.querySelector('[data-pb-newsheet]').click());
+    await page.waitForSelector('[data-sh-dialog]');
+    await page.click('[data-sh-dialog] [data-sh-add="' + sec + '"]'); await page.waitForTimeout(1500);
+    await page.click('[data-sh-dialog] [data-sh-add="elevation:south"]'); await page.waitForTimeout(1500);
+    const stage = await page.$$eval('[data-sh-dialog] [data-sh-stage] > svg:first-child text', (n) => n.map((x) => x.textContent));
+    const count = (s) => stage.filter((x) => x === s).length;
+    ok(secTexts.every((s) => count(s) >= 1), 'the section on the sheet carries its marks ' + secTexts.join(' '), stage.slice(0, 60));
+    ok(elevTexts.every((s) => count(s) >= 1), 'the elevation on the sheet carries its marks', [elevTexts, stage.slice(0, 80)]);
+    const winTexts = (await Promise.resolve(elevTexts)).filter((s) => /^W/.test(s));
+    ok(winTexts.length === 2 && winTexts.every((s) => count(s) === 1), 'a window marked in the elevation has one tag there, not the elevation\'s own as well', winTexts.map((s) => [s, count(s)]));
+    await shot('v4-sheet');
+    const pdfP = page.waitForEvent('download', { timeout: 90000 });
+    await page.click('[data-sh-dialog] [data-sh-pdf]');
+    const pdfD = await pdfP; await pdfD.saveAs('tmp/mw712-sheet.pdf');
+    const pdf = fs.readFileSync('tmp/mw712-sheet.pdf', 'latin1');
+    ok(pdf.startsWith('%PDF') && [...secTexts, ...elevTexts.filter((s) => /^[DW]\d/.test(s))].every((s) => pdf.includes('(' + s + ')')), 'the PDF of the sheet holds the marks', secTexts);
+    await page.click('[data-sh-dialog] [data-sh-save]'); await page.waitForSelector('[data-sh-dialog]', { state: 'detached' }); await T.settled();
+    // the drawing set's export (Sheets dialog): every plan, elevation and section in one DXF
+    await page.evaluate(() => document.querySelector('[data-res-sheetsopen]').click());
+    await page.waitForSelector('[data-res-shcad]', { state: 'visible' });
+    await page.click('[data-res-shcad]'); await page.waitForSelector('[data-cad-format]');
+    const dxfVal = await page.evaluate(() => [...document.querySelectorAll('[data-cad-format] option')].find((o) => /dxf/i.test(o.value + o.textContent))?.value);
+    if (dxfVal) await page.selectOption('[data-cad-format]', dxfVal);
+    const dxfP = page.waitForEvent('download', { timeout: 120000 });
+    await page.click('[data-cad-save]');
+    const dxfD = await dxfP; await dxfD.saveAs('tmp/mw712.dxf');
+    const dxf = fs.readFileSync('tmp/mw712.dxf', 'latin1');
+    const asText = (x) => (dxf.match(new RegExp('\\n\\s*1\\r?\\n' + x + '(?=\\r?\\n)', 'g')) || []).length;
+    ok(secTexts.every((x) => asText(x) >= 1), 'the DXF of the set holds the section\'s marks as text', [dxf.length, secTexts.map((x) => [x, asText(x)])]);
+    const winMarks = elevTexts.filter((x) => /^W\d/.test(x));
+    ok(winMarks.every((x) => asText(x) >= 1), 'and the elevation\'s window marks', winMarks.map((x) => [x, asText(x)]));
+    await page.evaluate(() => document.querySelector('[data-res-sheets-dlg]')?.close());
+    const dl = page.waitForEvent('download', { timeout: 60000 });
+    await page.evaluate(() => document.querySelector('[data-save]').click());
+    const saved = await dl; await saved.saveAs('tmp/mw712-saved.ifc');
+    await page.goto('https://getcadcraft.com/lab/bimcraft', { waitUntil: 'load' });
+    await page.waitForSelector('[data-file]', { state: 'attached', timeout: 60000 });
+    await page.setInputFiles('[data-file]', 'tmp/mw712-saved.ifc');
+    await page.waitForFunction(() => !!window.bimcraftLive?.editor, null, { timeout: 90000 });
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => document.querySelector('[data-rcpt-close]')?.click());
+    if (!(await page.evaluate(() => !!window.bimcraftPlan?.state?.on))) await page.click('[data-model-toggle]');
+    await page.waitForFunction(() => window.bimcraftPlan?.state?.on && window.bimcraftPlan.state.data?.walls?.length >= 4, null, { timeout: 120000 });
+    await T.settled(); await page.waitForTimeout(800);
+    await page.click('[data-model-layout="plan"]').catch(() => {}); await page.waitForTimeout(800);
+    await open(sec);
+    ok((await snapshot()) === secBefore, 'after save and reopen the section\'s marks are as they were', [secBefore.slice(0, 160), (await snapshot()).slice(0, 160)]);
+    await page.click('[data-ev-close]'); await page.waitForTimeout(300);
+    await open('elevation:south');
+    ok((await snapshot()) === elevBefore, 'and the elevation\'s');
+    // move the element: the mark goes with it
+    const m0 = (await vm()).find((m) => m.of === 'window');
+    const W = (await vseen()).find((e) => e.guid === m0.el);
+    await evTool('select');
+    const [a1, b1] = await evAt(W.x - 350, W.y), [a2, b2] = await evAt(W.x - 50, W.y);
+    await page.mouse.move(a1, b1); await page.mouse.down(); await page.mouse.move(a2, b2, { steps: 5 }); await page.mouse.up();
+    await page.waitForTimeout(300); await T.settled(); await page.waitForTimeout(800);
+    const m1 = (await vm()).find((m) => m.id === m0.id), W1 = (await vseen()).find((e) => e.guid === m0.el);
+    ok(!!W1 && Math.abs(W1.x - W.x) > 100 && near(m1.x - m0.x, W1.x - W.x, 2), 'a window dragged along its wall takes its mark with it', [W.x, W1?.x, m0.x, m1?.x]);
+    await page.keyboard.press('Escape');
+    await shot('v5-reopened');
+    console.log('   seen ' + JSON.stringify({ secTexts, elevTexts }));
+  } catch (e) { T.ok(false, 'script error: ' + (e.stack || e).toString().slice(0, 500)); await shot('v-error').catch(() => {}); }
+}

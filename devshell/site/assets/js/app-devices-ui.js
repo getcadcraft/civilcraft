@@ -318,7 +318,9 @@ function mountSettings(A) {
   const openCards = new Set();
   let uid = 0;
 
+  let cmdList = null;   // the app's commands, read once per draw (every action list of the panel asked for them again: about 30 reads of the whole palette per open)
   function commands() {
+    if (cmdList) return cmdList;
     const I = window.ccInput;
     if (!I || !I.paletteItems) return [];
     return I.paletteItems().map((it) => ({ id: it.id.replace(/^input:/, ''), label: it.label, group: it.group }));
@@ -372,6 +374,10 @@ function mountSettings(A) {
   }
 
   function render() {
+    cmdList = null; cmdList = commands();
+    try { draw(); } finally { cmdList = null; }
+  }
+  function draw() {
     const P = A.prefs(), scope = A.scope();
     box.textContent = '';
     // scope: every app, or this app only
@@ -535,7 +541,9 @@ function mountSettings(A) {
   // re-draw when the stored settings change (this tab, another window) and when the dialog opens (commands, devices seen)
   let quiet = false;
   A.on(() => { if (!quiet && (!dlg || dlg.open)) render(); });
-  if (dlg) new MutationObserver(() => { if (dlg.open) render(); }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  // owner 2026-12-13 ("open should be immediate ... lazy load the rest"): the dialog is shown first, the panel is drawn once it is on screen
+  const afterPaint = (fn) => (dlg.ccWhenOpen ? dlg.ccWhenOpen(fn) : requestAnimationFrame(() => setTimeout(fn, 0)));   // ccWhenOpen (app-settings.js): after the dialog's open motion
+  if (dlg) new MutationObserver(() => { if (dlg.open) afterPaint(() => { if (dlg.open) render(); }); }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
   // Startup perf (2026-11-05): the panel builds every action list from the app's whole command palette (~120 ms on CadCraft), and nobody sees it
   // until Settings is open. So it is drawn when the dialog opens (the observer above), not at page load.
   window.addEventListener('cc-input-ready', () => { if (!dlg || dlg.open) render(); });

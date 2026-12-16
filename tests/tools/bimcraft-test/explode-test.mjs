@@ -79,6 +79,23 @@ export async function explodeMode({ APP, WebIFC, IfcModel, quiet }) {
   ok(E.splitForExplode([mk(10, [box(5, 4, 0, 0.3, 4.15, 3, 7.7)])], new Map([[5, 'IfcColumn']]), 0).length === 1, 'a batch with none of these comes back as it was');
   ok(E.splitForExplode([b10], new Map([...classOf]), 5000).length === 1, 'keys are the keyBase plus the id (a second model)');
 
+  console.log('== Roofs made of slabs, and the step the roof takes');
+  const rs = E.storeySteps([{ id: 1, elevation: 0 }, { id: 2, elevation: 3 }, { id: 3, elevation: 6 }]);
+  ok(E.topContentStep(rs, [{ storey: 1 }, { storey: 2 }, { storey: 3, part: 'roof' }, { storey: 3, space: true }]) === 1, 'a storey that holds only the roof does not count: the roof goes one step above the storey below');
+  ok(E.topContentStep(rs, [{ storey: 1 }, { storey: 3 }]) === 2 && E.topContentStep(rs, []) === 2, 'otherwise the top storey with something in it');
+  const slabOnly = E.splitForExplode([mk(30, [box(10, 0, 5.8, 0, 10, 6, 8)])], new Map([[10, 'IfcSlab']]), 0, new Set([10]));
+  ok(slabOnly[0].part === 'roof', 'a roof slab is split off as the roof');
+  const lines = new Map([
+    [1, { PredefinedType: { value: 'FLOOR' } }], [2, { PredefinedType: { value: 'ROOF' } }], [3, { PredefinedType: '.ROOF.' }],
+    [5, { RelatingObject: { value: 4 }, RelatedObjects: [{ value: 6 }] }],
+    [7, { RelatingBuildingElement: { value: 2 }, RelatedOpeningElement: { value: 8 } }], [9, { RelatingOpeningElement: { value: 8 }, RelatedBuildingElement: { value: 10 } }],
+    [11, { RelatingBuildingElement: { value: 1 }, RelatedOpeningElement: { value: 12 } }], [13, { RelatingOpeningElement: { value: 12 }, RelatedBuildingElement: { value: 14 } }],
+  ]);
+  const types = { R: [4], S: [1, 2, 3], A: [5], V: [7, 11], F: [9, 13] };
+  const api = { GetLineIDsWithType: (m, k) => ({ size: () => (types[k] || []).length, get: (i) => types[k][i] }), GetLine: (m, id) => lines.get(id) };
+  const roofs = E.roofElements(api, { IFCROOF: 'R', IFCSLAB: 'S', IFCRELAGGREGATES: 'A', IFCRELVOIDSELEMENT: 'V', IFCRELFILLSELEMENT: 'F' }, 0);
+  ok([...roofs].sort((a, b) => a - b).join() === '2,3,4,6,10', 'IfcRoof, its parts, slabs typed ROOF and a skylight in the roof are the roof; a floor slab and its hatch are not', [...roofs].join());
+
   console.log('== A saved 3D view keeps it');
   const N = await import(path.join(APP, 'new-model.js'));
   const { IfcEditor } = await import(path.join(APP, 'ifc-edit.js'));
@@ -110,6 +127,50 @@ export async function explodeMode({ APP, WebIFC, IfcModel, quiet }) {
   ed.modelChange(V.writeViewsOp({ views: [{ name: 'Again', pos: [0, 0, 5], dir: [0, 1, 0], fov: 50, explode: ex }], walks: [] }), { label: 'v', keepLock: true });
   ok(V.readViews(ed.api, ed.mid).views[0].name === 'Again', 'saving a 3D view is still allowed');
   ed.lock = null;
+  console.log('== A sheet picture of a saved view, and another file');
+  {
+    const { mountExplode } = await import(path.join(APP, 'explode-ui.js'));
+    const { Visibility } = await import(path.join(APP, 'ifc-vis.js'));
+    const stub = () => ({ value: '', checked: false, hidden: true, textContent: '', title: '', disabled: false, style: {}, addEventListener(ev, fn) { this['on' + ev] = fn; }, setAttribute() {}, getAttribute: () => null, getBoundingClientRect: () => ({ top: 0, bottom: 0 }) });
+    const made = new Map(), root = { querySelector: (q) => (q === '[data-toolbar]' ? null : made.get(q) || made.set(q, stub()).get(q)) };
+    const vis = new Visibility(), shown = [];
+    const viewer = { vis, layers: new Map([[0, { model: { classOf: new Map([[1, 'IfcWall'], [2, 'IfcPipeSegment']]), keyBase: 0 } }]]), setExplode: (s) => shown.push(s ? { ...s } : null), applyVisibility() {}, box: { isEmpty: () => false } };
+    const ST = { viewer, mode: 'ifc', model: { storeys }, editor: { lock: null }, explodeUi: null };
+    const win = globalThis.window, doc = globalThis.document;
+    globalThis.window = globalThis.window || {}; globalThis.document = globalThis.document || { activeElement: null };
+    try {
+      const ui = mountExplode({ ST, root, status() {}, stopPlacing() {} });
+      ok(ui.forPicture(null) === null && shown.length === 0, 'in place on screen and in the view: the viewer is left alone');
+      vis.hide([1]);
+      const back = ui.forPicture({ pct: 100, gap: 3, services: true });
+      ok(shown.at(-1)?.pct === 100 && vis.state(2) === 1 && vis.ghost === true, 'the picture is drawn as the view keeps it, services solid');
+      back();
+      ok(shown.at(-1) === null && vis.isolated === null && vis.hidden.has(1), 'and the screen is put back: in place, the same elements hidden');
+      ui.set({ pct: 60, gap: 3, services: true, walls: false, wallOut: 1.5 });
+      ok(ST.editor.lock && vis.isolated !== null, 'exploded on screen with services');
+      const flat = ui.forPicture(null);
+      ok(shown.at(-1) === null && vis.isolated === null, 'a view saved in place is drawn in place, without the see-through on screen');
+      flat();
+      ok(shown.at(-1)?.pct === 60 && vis.isolated?.has(2), 'the exploded screen comes back');
+      ui.set(null);
+      ok(vis.isolated === null && vis.hidden.has(1), 'Back to the model ends Show services and keeps what was hidden');
+      ui.set({ pct: 100, gap: 7 });
+      ui.reset();
+      ok(ui.get() === null && ST.editor.lock === null && shown.at(-1) === null && made.get('[data-explodebar]').hidden, 'another file: back in place, unlocked, the bar closed');
+      ST.model = { storeys: [{ id: 1, elevation: 0 }, { id: 2, elevation: 4 }] };
+      ui.set({ pct: 0 }); ui.open();
+      ok(ui.spec.gap === 4, 'and it starts with its own storey height as the gap', String(ui.spec.gap));
+    } finally { globalThis.window = win; globalThis.document = doc; }
+  }
+  console.log('== A real file');
+  const fsm = await import('node:fs');
+  const file = '/var/www/CADCRAFT/testfiles/samples/Ifc2x3_Duplex_Architecture.ifc';
+  if (fsm.existsSync(file)) {
+    const e3 = await quiet(IfcModel.create)(WebIFC, null);
+    const m3 = await quiet((b) => e3.load(b))(new Uint8Array(fsm.readFileSync(file)));
+    const roof = m3.batches.filter((b) => b.part === 'roof');
+    ok(roof.length > 0 && roof.some((b) => [...b.elems.ids].some((k) => m3.classOf.get(k - (m3.keyBase || 0)) === 'IfcSlab')), 'the sample house has its roof slab split off as the roof');
+  }
   console.log(`explode: ${good} ok, ${bad} failed`);
   return { good, bad };
 }

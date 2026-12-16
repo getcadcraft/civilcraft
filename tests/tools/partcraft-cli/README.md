@@ -23,6 +23,7 @@ an ambiguous `drive`, a script error) · **2** bad usage.
 | `build <part> --table t.csv --out-dir d [--format step]` | one file per design-table row, named by the row |
 | `script <in.pcscript> -o part.json` | script → part (a `step-file` is read beside the script) |
 | `to-script <part> -o x.pcscript [--exact]` | part → script (+ the STEP of each import beside it); `--exact` writes every digit |
+| `guides [<name>]` | the script technique guides (profile and extrude, patterns, holes and rounds, checking the result): no name lists them; a name prints the advice as `%` comments and an example, so `guides patterns > patterns.craft` then `run patterns.craft` works. The same text an assistant reads in the app. An unknown name exits 2 and lists the names |
 | `rollback <part> [<feature> \| --steps n]` | bar up one feature (default), n, or above a feature |
 | `forward <part> [--steps n \| --end]` | bar down |
 | `check <part> [--strict] [--no-build]` | the operator-discipline lint (below) |

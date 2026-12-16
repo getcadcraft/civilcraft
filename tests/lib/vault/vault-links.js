@@ -139,7 +139,7 @@ export function bom(files, id, { depth = 20 } = {}) {
       const item = (prefix ? prefix + '.' : '') + (++k);
       const cycle = !!(t && chain.includes(t.id));
       rows.push({ level, item, id: t?.id || null, path: t?.path || link.path || null, name: link.name || (t ? baseName(t.path) : baseName(link.ref)),
-        number: t?.number || link.number || '', rev: t?.rev || '', state: t?.state || '', kind: link.kind, qty, total: qty * mult, missing: !t, cycle });
+        number: t?.number || link.number || '', rev: t?.rev || '', state: t?.state || '', archived: !!t?.archived, kind: link.kind, qty, total: qty * mult, missing: !t, cycle });
       if (t && !cycle && level < depth) walk(t, level + 1, item, qty * mult, [...chain, t.id]);
     }
   };
@@ -149,14 +149,14 @@ export function bom(files, id, { depth = 20 } = {}) {
 }
 
 export const CSV_HEAD = ['Item', 'Level', 'Number', 'Name', 'Path', 'Revision', 'State', 'Qty', 'Total qty', 'Note'];
-export function bomCsv(rows, { head = CSV_HEAD, missing = 'not in the vault', cycle = 'uses itself', state = (s) => s } = {}) {
+export function bomCsv(rows, { head = CSV_HEAD, missing = 'not in the vault', cycle = 'uses itself', state = (s) => s, archived = 'archived' } = {}) {
   const cell = (v) => {
     let s = String(v ?? '');
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return /[",\r\n]|^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   const lines = [head.map(cell).join(',')];
-  for (const r of rows) lines.push([r.item, r.level, r.number, r.name, r.path || '', r.rev, r.state ? state(r.state) : '', r.qty, r.total, r.missing ? missing : r.cycle ? cycle : ''].map(cell).join(','));
+  for (const r of rows) lines.push([r.item, r.level, r.number, r.name, r.path || '', r.rev, r.state ? state(r.state) + (r.archived ? ', ' + archived : '') : '', r.qty, r.total, r.missing ? missing : r.cycle ? cycle : ''].map(cell).join(','));
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
 

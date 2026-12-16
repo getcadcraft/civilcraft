@@ -18,7 +18,7 @@
  *   fault withstand          t ≤ (k · S / I)²      IEC 60364-4-43, 434.5.2; k from lib/network/protection.js CABLE_K
  */
 import { CABLE_K } from '../network/protection.js';
-import { parseSize, METRIC_MM2 } from '../elecx/sizes.js';
+import { parseSize, sizeMm2, METRIC_MM2 } from '../elecx/sizes.js';
 
 export const MATERIALS = { cu: { rho20: 1.7241e-8, alpha: 0.00393 }, al: { rho20: 2.8264e-8, alpha: 0.00403 } };
 /** Highest conductor temperature in normal use, °C. PVC 70 and XLPE / EPR 90 are the usual ratings of those insulations (IEC 60364-5-52 Table 52.1; NOT checked against the standard). */
@@ -77,8 +77,9 @@ export function dropVolts({ amps, lengthM, r, x = X_DEFAULT, pf = 1, phases = 3,
  * The smallest size that carries the device (or the load when there is no device) and keeps the drop: tries the table's sizes (else the nominal
  * sizes, capacity then unchecked). → { mm2, label, iz, it, dropPct, capacityChecked } | null
  */
-export function pickSize({ rows, need, i2 = 0, amps, lengthM, volts, phases, pf, material, tempC, x, kTemp = 1, kGroup = 1, kOther = 1, parallel = 1, maxDropPct = Infinity, roomPct = Infinity }) {
-  const list = rows && rows.length ? rows.map((r) => ({ mm2: r.mm2, label: r.label })) : SIZES.map((a) => ({ mm2: a, label: String(a) }));
+export function pickSize({ rows, need, i2 = 0, amps, lengthM, volts, phases, pf, material, tempC, x, kTemp = 1, kGroup = 1, kOther = 1, parallel = 1, maxDropPct = Infinity, roomPct = Infinity, sizes = null, allowed = null }) {
+  // sizes / allowed: a wire type's own list, which a picked size must be one of
+  const list = rows && rows.length ? rows.filter((r) => !allowed || allowed(r.mm2)).map((r) => ({ mm2: r.mm2, label: r.label })) : sizes ? sizes.map((x) => ({ mm2: sizeMm2(x), label: x })) : SIZES.map((a) => ({ mm2: a, label: String(a) }));
   for (const s of list) {
     const c = capacityInUse({ rows, mm2: s.mm2, kTemp, kGroup, kOther, parallel });
     if (rows && rows.length && (c.iz === null || c.iz + 1e-9 < need || (i2 > 0 && i2 > 1.45 * c.iz + 1e-9))) continue;

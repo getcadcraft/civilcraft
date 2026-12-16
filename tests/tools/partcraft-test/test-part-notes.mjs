@@ -107,6 +107,47 @@ console.log('== MW.251: For the assistant, answers');
   ok(JSON.stringify(rp.notes) === JSON.stringify(q.notes), 'tick and answers round trip through the file (key `notes`, no version change: an older reader ignores what it does not know)');
 }
 
+console.log('== MW.700: drawing on the picture');
+{
+  const M = await import(DEV + 'note-marks.js');
+  const PIC = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  const oval = { kind: 'oval', color: 'red', width: 3, points: [[100, 80], [160, 140]] };
+  const arrow = { kind: 'arrow', color: 'blue', width: 7, points: [[300, 200], [170, 120]] };
+  const q = mk();
+  const plain = N.addNote(q, { text: 'no drawing', on: { kind: 'face', ref: REF.top }, at: [5, 5, 10], pic: PIC, date: '2026-12-01' });
+  const before = JSON.stringify(q.notes);
+  ok(!('marks' in plain) && JSON.stringify(N.cleanNotes(q.notes)) === before && !/marks/.test(P.toJSON(Object.assign(P.newPart('A'), { notes: q.notes }))), 'a note without marks: no key, read and written byte for byte as before');
+  const empty = N.addNote(q, { text: 'e', on: { kind: 'face', ref: REF.top }, at: [0, 0, 0], pic: PIC, marks: [] });
+  ok(!('marks' in empty), 'an empty drawing writes no key');
+  N.editNote(q, 1, { marks: [oval, arrow] });
+  ok(q.notes[0].marks.length === 2 && q.notes[0].pic === PIC, 'marks kept beside the clean picture');
+  ok(JSON.stringify(N.cleanNotes(q.notes)[0].marks) === JSON.stringify([oval, arrow]), 'and read back as they were');
+  const rt = P.readPart(P.toJSON(Object.assign(P.newPart('A'), { notes: JSON.parse(JSON.stringify(q.notes)) })));
+  ok(JSON.stringify(rt.notes) === JSON.stringify(q.notes), 'file round trip');
+  N.editNote(q, 1, { marks: [] });
+  ok(!('marks' in q.notes[0]) && JSON.stringify(q.notes[0]) === JSON.stringify(plain), 'all marks removed: the key goes');
+  const nopic = N.addNote(q, { text: 'n', on: { kind: 'face', ref: REF.top }, at: [0, 0, 0], marks: [oval] });
+  N.editNote(q, nopic.id, { marks: [oval] });
+  ok(!('marks' in nopic) && !('marks' in N.cleanNotes([{ ...nopic, marks: [oval] }])[0]), 'no picture, no marks');
+  const bad = [null, { ...oval, kind: 'star' }, { ...oval, color: 'green' }, { ...oval, width: 50 }, { ...oval, points: [[1, 1]] }, { ...oval, points: [[1, 'x'], [2, 2]] }, { ...oval, points: [[1e9, 0], [2, 2]] }, { kind: 'pen', color: 'black', width: 3, points: [[1.26, 2], [3, 4], [5, 6]], junk: 1 }];
+  const cm = N.cleanMarks(bad);
+  ok(cm.length === 1 && cm[0].points[0][0] === 1.3 && !('junk' in cm[0]), 'broken strokes dropped, coordinates to a tenth');
+  ok(N.cleanMarks(Array(150).fill(oval)).length === N.MAX_MARKS && N.cleanMarks(Array(9).fill({ kind: 'pen', color: 'red', width: 3, points: Array.from({ length: 600 }, (_, i) => [i, 1]) })).reduce((n, m) => n + m.points.length, 0) <= N.MAX_MARK_POINTS, 'limits: 100 strokes, 4,000 points');
+  // the rendering helper on a context that only writes down what it is asked
+  const calls = [];
+  const g = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => calls.push([k, ...a])), set: (o, k, v) => { o[k] = v; calls.push(['=' + String(k), v]); return true; } });
+  M.drawMarks(g, [oval, arrow, { kind: 'box', color: 'yellow', width: 3, points: [[50, 60], [20, 10]] }, { kind: 'pen', color: 'black', width: 7, points: [[0, 0], [5, 5], [9, 1]] }]);
+  const named = (k) => calls.filter((c) => c[0] === k);
+  ok(named('ellipse')[0].slice(1, 5).join() === '130,110,30,30', 'circle: centre and radii from the two corners');
+  ok(named('rect')[0].slice(1).join() === '20,10,30,50', 'box drawn whichever way it was dragged');
+  ok(named('fill').length === 1 && named('moveTo').some((c) => c[1] === 170 && c[2] === 120), 'arrow head filled, its tip on the second point');
+  ok(named('=strokeStyle').map((c) => c[1]).join() === [M.INK.red, M.INK.blue, M.INK.yellow, M.INK.black].join() && named('=lineWidth').map((c) => c[1]).join() === '3,7,3,7', 'colors and widths');
+  ok(await M.renderMarked(PIC, []) === PIC, 'nothing drawn: the picture itself');
+  const NT = await import(DEV + 'note-tools.js');
+  N.editNote(q, 1, { marks: [oval] });
+  ok(NT.noteRow(q, q.notes[0]).marked === true && !('marked' in NT.noteRow(q, q.notes[1])), 'notes_list marks a note with marks');
+}
+
 console.log('== 0.14 MW.65 lane 2: sketch notes, assembly notes');
 {
   const A = await import(DEV + 'assembly.js');

@@ -23,6 +23,14 @@ On most Mac keyboards the top row controls brightness and sound. Press {{key:F1}
 - Topics are grouped the same way in every app: getting started, walkthroughs, coming from other software, reference, and troubleshooting.
 - Links inside a topic open the next topic in the same panel. {{ui:Back}} returns to where you were.
 
+## What's new
+
+Choose {{ui:What's new}} in the help to see what changed. It asks getcadcraft.com and shows the notes of every released version newer than yours, newest first, up to the latest 12 releases. On the newest version it shows that version's notes. It needs a connection; when you are offline it shows the last answer it got, if it has one.
+
+- Release notes start with version 0.12.
+- The app keeps the answer for up to 18 hours. Choose {{ui:Check again}} at the bottom to ask at once.
+- To show the notes, the app sends its name, its version and your system to getcadcraft.com. If you are signed in, your account is used to add a {{ui:For you}} list.
+
 ## Steps for your computer
 
 Some steps differ between Mac, Windows and Linux, between browsers, and between being online and offline. The help works out which applies to you and shows those steps. The line at the top of a topic says what it chose, for example "Showing steps for Mac, Chrome or Edge, online".

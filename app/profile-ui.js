@@ -12,6 +12,7 @@ import { t } from './i18n.js';
 import { snapProfile, slopeOut, setSlope } from './profile-snap.js';
 import { pct, formatStation, fixed } from './units.js';
 import { PadDetector } from './wheel-pad.js';
+import { wheelAlwaysZoom } from './input-mouse.js';   // 0.15 FX.1298: Settings › CivilCraft › Mouse: the wheel always zooms
 import { buildProfile, sampleSurface } from './profile.js';
 import { createProfilePoints } from './profile-points-ui.js';   // 0.12 CV.9: points on the profile view
 
@@ -230,7 +231,7 @@ export function mountProfile(ctx) {
   ui.prof.addEventListener('wheel', (e) => {
     if (!pview.data) return;
     e.preventDefault();
-    if (!e.shiftKey && !e.altKey && profPad.isSwipe(e)) { pview.panBy(-e.deltaX, -e.deltaY); renderProfile(); return; }   // D7.56: two fingers pan; a pinch and a mouse wheel zoom (Shift / Alt keep their one-axis zoom)
+    if (!e.shiftKey && !e.altKey && !wheelAlwaysZoom() && profPad.isSwipe(e)) { pview.panBy(-e.deltaX, -e.deltaY); renderProfile(); return; }   // D7.56: two fingers pan; a pinch and a mouse wheel zoom (Shift / Alt keep their one-axis zoom)
     const r = ui.prof.getBoundingClientRect();
     pview.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.pow(1.0015, -e.deltaY * (e.deltaMode === 1 ? 16 : 1)), e.shiftKey ? 'x' : e.altKey ? 'y' : 'xy');
     renderProfile();

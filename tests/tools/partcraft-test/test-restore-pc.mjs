@@ -98,5 +98,39 @@ console.log('\n== an untrusted file keeps only well-formed points');
 const dirty = RC.cleanList([{ id: 'a', name: 'b', at: 1, z: 'AAAA', img: 'javascript:alert(1)' }, { id: 'b', name: 'c', at: 'x', z: 'AA' }, null, 5, { id: 'c', name: 'd', at: 1, z: 'AAAA', img: 'data:image/jpeg;base64,AAAA', auto: true }]);
 ok(dirty.length === 2 && !dirty[0].img && dirty[1].img && dirty[1].auto === true, 'bad picture dropped, bad rows dropped');
 
+console.log('\n== MW.731: the file text without the points');
+{
+  const q = P.readPart(plain);
+  R.addTo(q, await R.makePoint(q, 'one', { at: 1 }));
+  R.addTo(q, await R.makePoint(q, 'two', { at: 2 }));
+  R.addTo(q, await R.makePoint(q, 'three', { at: 3 }));
+  q.addonData.other = { keep: 1 };
+  const full = P.toJSON(q);
+  const cut = R.stripPoints(full);
+  ok(cut.n === 3 && cut.size === JSON.stringify(q.addonData.restorepoints.list).length, 'count and size of what is left out', { n: cut.n, size: cut.size });
+  ok(cut.text.length < full.length - cut.size + 50 && !/restorepoints/.test(cut.text), 'the text is lighter and holds no points');
+  const a = P.readPart(full), b = P.readPart(cut.text);
+  delete a.addonData.restorepoints;
+  ok(P.toJSON(a) === P.toJSON(b), 'the part is equal, other add-on data stays');
+  ok(b.addonData.other.keep === 1, 'another add-on keeps its data');
+  const none = R.stripPoints(plain);
+  ok(none.n === 0 && none.text === plain, 'a file with no points is left as it is');
+  for (const bad of ['junk', 5, null, { list: 'x' }, [1]]) {
+    const j = JSON.parse(plain); j.addonData = { restorepoints: bad };
+    const c = R.stripPoints(JSON.stringify(j));
+    ok(c && c.n === 0 && P.readPart(c.text).features.length === nA, 'a broken points entry does not stop the open: ' + JSON.stringify(bad));
+  }
+  const au = JSON.parse(full); au.addonData.restorepoints.auto = true;
+  ok(R.readData(P.readPart(R.stripPoints(JSON.stringify(au)).text)).auto === true, 'the "a point at every save" switch stays');
+  ok(R.stripPoints('{"format":"partcraft-assembly"}') === null && R.stripPoints('not json') === null, 'other files are refused');
+  // Remove all as one undo step (the window pushes, then writes an empty list)
+  const h2 = new P.History();
+  h2.push(q, 'Remove all restore points');
+  R.writeData(q, { list: [], auto: false, stopped: 0 });
+  ok(R.readData(q).list.length === 0 && q.addonData.other.keep === 1, 'all points removed');
+  h2.undo(q);
+  ok(R.readData(q).list.length === 3, 'Undo brings them back');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

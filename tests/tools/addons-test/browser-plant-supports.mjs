@@ -312,6 +312,25 @@ try {
   const rows2 = fs.readFileSync(f2, 'utf8').replace(/^﻿/, '').trim().split(/\r?\n/);
   ok(rows2.length === ps.length + 1 && rows2[0].startsWith('mark,type,run,s_mm') && rows2.slice(1).every((r) => /^S\d+,/.test(r)), 'the schedule CSV has a row per support (' + (rows2.length - 1) + ') under its header');
   ok(rows2.some((r) => /,[0-9.]+,[0-9.]+,?/.test(r)), 'supports with reactions list them in kN');
+  // FX.894 part 2 (2026-12-15): DWG of the sheets, the schedule and the calculation report as Excel workbooks
+  const n0 = got.length;
+  await page.click(pane + ' [data-plant-sup-dwg]');
+  await page.waitForTimeout(250 * marks.size + 2500);
+  const dwgs = got.slice(n0).filter((n) => /\.dwg$/.test(n));
+  ok(dwgs.length === marks.size, 'Drawings (DWG): one per mark too (' + dwgs.length + ')', JSON.stringify(got.slice(n0)));
+  const [dwgDl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click(pane + ' [data-plant-sup-dwg]')]);
+  const f3 = path.join(SHOTS, dwgDl.suggestedFilename()); await dwgDl.saveAs(f3);
+  const dwgBytes = fs.readFileSync(f3);
+  ok(/^AC10/.test(dwgBytes.subarray(0, 6).toString('latin1')) && dwgBytes.length > 1500, 'a DWG sheet is a real DWG file (' + dwgBytes.subarray(0, 6).toString('latin1') + ', ' + dwgBytes.length + ' bytes)');
+  const [xlDl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click(pane + ' [data-plant-sup-xlsx]')]);
+  const f4 = path.join(SHOTS, xlDl.suggestedFilename()); await xlDl.saveAs(f4);
+  const xl = fs.readFileSync(f4);
+  ok(xlDl.suggestedFilename() === 'support-schedule.xlsx' && xl.subarray(0, 2).toString() === 'PK' && xl.includes(Buffer.from('xl/worksheets/sheet1.xml')), 'Schedule (Excel) is a workbook (a zip with sheet1: ' + xl.length + ' bytes)');
+  await page.click(pane + ' [data-plant-sup-report-xlsx]');
+  await page.waitForTimeout(1500);
+  const repMsg = await page.evaluate((p) => document.querySelector(p + ' [data-plant-sup-report-xlsx]')?.closest('section, details, div')?.textContent || '', pane);
+  const xr = got.find((n) => /^support-report.*\.xlsx$/.test(n));
+  ok(!!xr || /not checked|nothing|Nothing/i.test(repMsg), 'Report as Excel: ' + (xr ? 'a workbook was saved' : 'the panel says why not'), repMsg.slice(0, 200));
   fs.writeFileSync(path.join(SHOTS, 'p7-sheet.svg'), '');
   await page.evaluate(() => {});
 

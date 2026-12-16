@@ -69,6 +69,33 @@ export async function runPrintExportTests({ ok, section, M = null }) {
   ok(fits, 'every piece fits the 220 × 220 × 250 bed');
   let same = false; try { execFileSync(process.execPath, [path.join(REPO, 'tools/modelcraft-test/print-split-sync.mjs'), '--check', 'partcraft'], { stdio: 'pipe' }); same = true; } catch { same = false; }
   ok(same, 'the shared files are byte-identical to ModelCraft\'s (print-split-sync.mjs --check partcraft)');
+
+  // 0.15 MW.746: a color on one face of a part, kept in the file, followed through an edit, written into the 3MF
+  section('MW.746: face colors');
+  const F = await import(DEV + 'face-colors.js'), EM = await import(DEV + 'export-mesh.js'), E = await import(DEV + 'export.js');
+  const part = P.newPart('Cube'), sk = S.newSketch(); S.addRect(sk, [0, 0], [20, 20]);
+  const f1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk }), f2 = P.addFeature(part, 'extrude', { sketch: f1.id, op: 'add', end: 'blind', depth: 20 });
+  let build = K.regenerate(part, M);
+  const topOf = (b) => { let best = -1; b.faces.forEach((f, i) => { if (f.name && f.at && (best < 0 || f.at[1] > b.faces[best].at[1])) best = i; }); return best; };
+  const top = topOf(build);
+  part.faceColors = F.withFaceColor([], build.faces, [top], '#C62828');
+  ok(part.faceColors.length === 1 && part.faceColors[0].color === '#c62828', 'one face colored');
+  const back = P.readPart(P.toJSON(part));
+  ok(JSON.stringify(back.faceColors) === JSON.stringify(part.faceColors) && JSON.parse(P.toJSON(part)).version === P.fileVersion({ ...part, faceColors: undefined }), 'kept in the part file, with no new file version');
+  f2.depth = 35; build = K.regenerate(part, M);
+  const tri = F.triangleColors(part.faceColors, build.faces, build.mesh), topTris = [...build.mesh.triFace].map((f, t) => (f === topOf(build) ? t : -1)).filter((t) => t >= 0);
+  ok(!!tri && topTris.length === 2 && tri.every((c, t) => (topTris.includes(t) ? c === '#c62828' : c === null)), 'the color follows the top face when the part gets taller');
+  const zipText = (z) => new TextDecoder().decode(z);
+  const objects = EM.threeMfObjects(part, build, build.mesh, 'Cube');
+  const xml = zipText(E.threeMf(build.mesh, 'Cube', { objects }));
+  const bases = [...xml.matchAll(/<base name="[^"]*" displaycolor="([^"]*)"/g)].map((x) => x[1]);
+  const red = bases.indexOf('#C62828FF');
+  ok(red >= 0 && (xml.match(new RegExp('pid="1" p1="' + red + '"', 'g')) || []).length === 2, '3MF: the two triangles of the top face carry the color', bases.join());
+  const third = zipText(E.threeMf(build.mesh, 'Cube', { objects, filaments: { '#c62828': 3, '#c8c8c8': 4 } }));
+  ok([...third.matchAll(/<base name="[^"]*" displaycolor="([^"]*)"/g)].map((x) => x[1]).indexOf('#C62828FF') === 2, 'filament 3 lists red third');
+  const gone = F.matchFaces(part.faceColors, []);
+  ok(gone.missing === 1 && F.triangleColors(part.faceColors, [], build.mesh) === null, 'a face that is gone shows no color and is counted');
+  ok(F.withFaceColor(part.faceColors, build.faces, [topOf(build)], null).length === 0, 'No color takes it off');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

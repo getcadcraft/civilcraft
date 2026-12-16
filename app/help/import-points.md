@@ -3,7 +3,7 @@ title: Import survey points
 summary: Open a CSV or text point file, check the column order in the Import points dialog, fix rows that cannot be read, and sort the points into groups.
 section: tasks
 order: 10
-keywords: import points, csv, txt, pnezd, penzd, point file, survey, cogo points, point groups, columns, northing easting
+keywords: import points, jobxml, jxl, survey file, total station, field book, raw shots, csv, txt, pnezd, penzd, point file, survey, cogo points, point groups, columns, northing easting
 ---
 
 A point file is a text file with one point per line: point number, northing, easting, elevation and description in some order, separated by commas, tabs, semicolons or spaces. CivilCraft reads it in the browser and builds a surface from it at once.
@@ -29,6 +29,32 @@ A point file is a text file with one point per line: point number, northing, eas
    The points appear on the plan, the view zooms to them and the surface is built. The status bar says, for example, "Imported 276 points from site.csv; surface: 546 triangles."
 
 If the project had no name yet, it takes the file's name.
+
+## Open a JobXML survey file
+
+{{ui:Open}} (or dragging it onto the plan) also takes a JobXML survey file, named `.jxl` or `.xml`. CivilCraft tells it from LandXML by what is inside, so a LandXML `.xml` still opens as LandXML. The same **Import points** dialog opens, with no **Columns** list, and shows the number, northing, easting, elevation and code of the first 12 points.
+
+Two kinds of point come in, and the summary counts them apart:
+
+- **Stored coordinates**: records that already hold a northing and easting, such as keyed-in control points.
+- **Reduced from shots**: total station observations (horizontal circle, vertical circle, slope distance, instrument and target height), worked out from the station's coordinates and the backsight. The setups are taken in file order, so a point worked out from one setup can be the station or backsight of the next.
+
+**Units.** JobXML stores lengths in metres whatever units the job shows, so **Units in the file** starts at {{ui:Metres}}, and the points are converted to the project's unit. The dialog also says which unit the file says the job shows. If the preview is wrong by a factor of about 3.28, choose feet.
+
+**What is left out** is listed under **Not imported**:
+
+- a record with a missing value or one that is not a number (the other records still import);
+- every shot of a station that has no coordinates, or no named backsight with coordinates and a circle reading. Those shots are not placed at 0,0 or in a guessed direction.
+
+A shot to a point that already has stored coordinates does not move it. Of two shots to one name the first is kept; there is no averaging of rounds. A shot with no target height is taken with 0 and counted. Records marked deleted are passed over.
+
+{{ui:Import}} puts the points in place of the ones in the project, and one **Undo** brings the earlier points back.
+
+:::warning
+This reader has only been tried on files made for testing it, none from an instrument yet. Check the points against your job's own report. Only the field book is read (not a separate section of reduced points), and no prism constant, atmosphere, curvature or grid scale correction is applied. CivilCraft does not write JobXML, and does not draw lines or surfaces from field codes beyond what a point file does.
+:::
+
+To adjust the same observations by least squares instead, use [Survey adjustment](topic:soils-roads-survey-mines-links).
 
 ## Give points a second reading
 
@@ -62,9 +88,9 @@ Lines starting with `#`, `;` or `//` are comments and are skipped. Blank lines a
 
 ## Replace or add points
 
-Importing again **replaces** all the points; it does not add to them. Your alignments, pads, pipes, drawn breaklines and boundary stay. The undo history is cleared, so save the project first if you may want the old points back. To combine two files, join them in a text editor or spreadsheet before importing (watch for repeated point numbers).
+Importing again **replaces** all the points; it does not add to them. Your alignments, pads, pipes, drawn breaklines and boundary stay. For a point file the undo history is cleared (a JobXML file is instead one undo step), so save the project first if you may want the old points back. To combine two files, join them in a text editor or spreadsheet before importing (watch for repeated point numbers).
 
-Points cannot be moved, edited or deleted inside CivilCraft yet. Fix them in the file and import again.
+To fix one point without importing again, see [Edit a survey point](topic:edit-points).
 
 ## Related
 

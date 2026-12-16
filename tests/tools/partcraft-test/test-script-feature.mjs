@@ -198,6 +198,79 @@ export async function runScriptFeatureTests({ ok, section }) {
   ok(cp.find((c) => c.label === 'meshMove').detail.startsWith('meshMove(m, x, y, z)'), 'completion: the arguments are shown');
   const cv = Ed.completions('co', { vars: SV.declaredNames('python', PY), text: PY });
   ok(cv[0].label === 'count' && cv[0].kind === 'var', 'completion: the first letters of a declared value offer it first');
+
+  // ---- MW.764: handles a script declares
+  section('script feature: handles');
+  const HT = {
+    python: '# handle width at (width, 0, 0) along (1, 0, 0)\ndef part(width=(40, 10, 100, 1)):\n  return 1\n',
+    craft: '% input width = 40 in 10..100 step 1\n% handle width at (width, 0, 0) along (1, 0, 0)\nx = 1',
+    lua: '-- input width = 40 in 10..100 step 1\n-- handle width at (width, 0, 0) along (1, 0, 0)\nx = 1',
+  };
+  for (const [lang, text] of Object.entries(HT)) {
+    const p = S.parseDeclared(lang, text);
+    ok(p.ok && p.inputs.length === 1 && p.handles.length === 1 && p.handles[0].name === 'width', lang + ': one input, one handle');
+    const [h] = S.scriptHandles({ id: 'f1', script: { lang, text }, inputs: { width: 40 } });
+    ok(h && h.base.join() === '40,0,0' && h.dir.join() === '1,0,0' && h.gain === 1 && h.min === 10 && h.max === 100 && h.step === 1, lang + ': the arrow sits at the face, 1 mm = 1 unit');
+    ok(S.dragScript(h, 40, 0, 12.4) === 52 && S.dragScript(h, 40, 0, 500) === 100 && S.dragScript(h, 40, 0, -500) === 10, lang + ': a drag adds the movement, on the step, stops at 10 and 100');
+  }
+  ok(S.parseDeclared('craft', '% handle w at (w, 0, 0) along (1, 0, 0)\n% input w = 5 in 1..9\nx = 1').inputs.length === 1, 'a handle line above the input lines does not end them');
+  const half = S.scriptHandles({ id: 'f', script: { lang: 'lua', text: '-- input w = 40 in 10..100\n-- handle w at (-w/2, 0, (w+2)*0) along (2, 0, 0)\n' }, inputs: { w: 40 } })[0];
+  ok(half.base.join() === '-20,0,0' && half.dir.join() === '1,0,0' && half.gain === -2 && S.dragScript(half, 40, 0, -5) === 50, 'an arrow that moves half as fast (other way) stays under the pointer');
+  const still = S.scriptHandles({ id: 'f', script: { lang: 'lua', text: '-- input w = 3\n-- handle w at (0, 0, 0) along (0, 0, 1)\n' }, inputs: {} })[0];
+  ok(still.gain === 1 && still.integer && still.min === undefined && S.dragScript(still, 3, 0, 4.6) === 8, 'an arrow that does not move: 1 mm = 1; whole numbers stay whole');
+  const badAt = (line, code, n = 2) => { const p = S.parseDeclared('lua', '-- input w = 3 in 1..9\n' + line); ok(!p.ok && p.code === code && p.line === n, 'refused ' + code + ' at line ' + n + ': ' + line + ' -> ' + p.code + ' ' + p.line); };
+  badAt('-- handle w at (w, 0) along (1, 0, 0)', 'bad_handle');
+  badAt('-- handle w at (w, 0, 0)', 'bad_handle');
+  badAt('-- handle w (w, 0, 0) along (1, 0, 0)', 'bad_handle');
+  badAt('-- handle w at (os.exit(), 0, 0) along (1, 0, 0)', 'bad_handle');
+  badAt('-- handle w at (z, 0, 0) along (1, 0, 0)', 'bad_handle');
+  badAt('-- handle w at (1/0, 0, 0) along (1, 0, 0)', 'bad_handle');
+  badAt('-- handle q at (0, 0, 0) along (1, 0, 0)', 'handle_name');
+  badAt('-- handle w at (0, 0, 0) along (0, 0, 0)', 'handle_dir');
+  const pyBad = S.parseDeclared('python', 'def part(a=1.0):\n  return 1\n# handle a at (a, 0, 0) along x\n');
+  ok(!pyBad.ok && pyBad.code === 'bad_handle' && pyBad.line === 3, 'python: a bad handle line with its line number');
+  ok(S.parseDeclared('python', '# handle the edge case below\ndef part(a=1.0):\n  return 1\n').handles.length === 0, 'a plain comment that starts with "handle" is left alone');
+  ok(S.parseDeclared('craft', '% input a = 1\n' + '% handle a at (a,0,0) along (1,0,0)\n'.repeat(21)).code === 'too_many_handles', 'at most 20 handles');
+  ok(S.fromFile(JSON.stringify({ kind: 'pcfeature', v: 1, lang: 'lua', text: '-- input w = 1\n-- handle w at (w) along (1,0,0)' })).error === 'bad_handle', 'a feature file with a bad handle line is refused');
+  const step = { id: 's1', type: 'addonfeature', addon: 'cadcraft.script', kind: 'script', v: 1, inputs: {}, script: { lang: 'lua', text: 'x = 1', op: 'add' } };
+  ok(A.stateOf({ features: [step] }, step) === null, 'a script step is not a missing add-on');
+
+  // 0.15 MW.435: the field version of the bracket on the "Coming from other code CAD" page, taken from the page itself
+  section('script feature: the bracket on the code CAD page, and the words it names');
+  {
+    const fs = await import('node:fs');
+    const page = fs.readFileSync(DEV + 'help/coming-from-code-cad.md', 'utf8');
+    const blocks = [...page.matchAll(/^```\n([\s\S]*?)^```$/gm)].map((m) => m[1]);
+    const text = blocks.find((b) => b.startsWith('def part(length'));
+    ok(!!text && S.parseDeclared('python', text).ok, 'the page holds a script step in Python that declares its values');
+    // a new text keeps the step's stored numbers by name, so the page's script must share no name with the starter
+    const starter = /'(def part\([^\n]*\):)'/.exec(fs.readFileSync(DEV + 'script-feature-ui.js', 'utf8'))?.[1];
+    const held = new Set(S.parseDeclared('python', starter + '\n    pass\n').inputs.map((d) => d.key));
+    const shared = S.parseDeclared('python', text).inputs.map((d) => d.key).filter((k) => held.has(k));
+    ok(held.has('hole') && !shared.length, 'the page script shares no value name with the starter step: ' + shared);
+    const { OPS } = await import(DEV + 'worker-ops.js');
+    if (!OPS.csRun) await import(DEV + 'cs-worker.js');
+    const makeWorker = () => ({ call: async (op, args, { onProgress } = {}) => OPS[op](structuredClone(args), { progress: (v) => onProgress && onProgress(structuredClone(v)), transfer() {} }), terminate() {} });
+    const step = S.makeStep({ id: 'br', lang: 'python', text, op: 'new' });
+    await S.planRuns({ features: [step] }, R.makeRunner({ makeWorker, timeoutMs: 120000 }).run, { timeoutMs: 120000 });
+    let v = 0; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const tl of step.out?.tools || []) {
+      const P = tl.solid.positions, I = tl.solid.indices;
+      for (let k = 0; k < I.length; k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; v += (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6; }
+      for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); }
+    }
+    const want = (60 * 40 - (4 - Math.PI) * 36) * 5 - 4 * Math.PI * 6.25 * 5;
+    ok(Math.abs(v - want) / want < 0.005, 'field bracket volume within 0.5 %: ' + v.toFixed(1) + ' against ' + want.toFixed(1) + (step.fail ? ' ' + JSON.stringify(step.fail) : ''));
+    ok(hi.map((x, i) => (x - lo[i]).toFixed(2)).join() === '60.00,5.00,40.00', 'field bracket size 60 x 5 x 40');
+    const RT = await import(DEV + 'script-ref-tools.js');
+    const names = new Set((await RT.referenceEntries()).map((e) => e.name));
+    const table = page.slice(page.indexOf('## Words that differ'), page.indexOf('## A file you already have'));
+    const fieldWords = [...table.matchAll(/`((?:field_|mesh)[A-Za-z_]+)/g)].map((m) => m[1]);
+    ok(fieldWords.length > 10 && fieldWords.every((n) => names.has(n)), 'every field and mesh function the table names exists: ' + fieldWords.filter((n) => !names.has(n)));
+    const FEATURE_KINDS = new Set((await import(DEV + 'script-grammar.js')).GRAMMAR_FEATURES);
+    const kinds = [...table.matchAll(/add\("([a-z]+)"/g)].map((m) => m[1]);
+    ok(kinds.length > 6 && kinds.every((k) => FEATURE_KINDS.has(k)), 'every feature kind the table adds exists: ' + kinds.filter((k) => !FEATURE_KINDS.has(k)));
+  }
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {

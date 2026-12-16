@@ -110,7 +110,7 @@ end
 
 ## The sandbox
 
-The script runs in a sealed Python, CPython's own WebAssembly build, in a separate worker. A fresh interpreter starts for every run.
+The script runs in a sealed Python, CPython's own WebAssembly build, in a separate worker. A fresh interpreter starts for every run of the editor. The **Notebook** tab (see the topic Notebook) keeps one interpreter alive between its cells, in the same sealed worker.
 
 - It can use the Python standard library: math, json, re, statistics, itertools and so on.
 - It has **no packages beyond the standard library**, **no files** on your computer and **no network**. It cannot reach anything in the page.

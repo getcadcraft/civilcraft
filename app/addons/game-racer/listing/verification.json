@@ -1,0 +1,44 @@
+{
+ "cases": [
+  {
+   "id": "racer-track",
+   "name": "The drawing is the circuit",
+   "result": "A closed polyline or circle becomes the circuit; the longest side plays as 420 m whatever the drawing's units; a circle works; the layer RACE-LINE wins over a bigger outline; layers that are off and the add-on's own layers are ignored; an open polyline is closed; bulged segments make a round circuit; each of the eight demo circuits is read, never runs into itself, and is driven to the end by every car (bin/test-racer.mjs)"
+  },
+  {
+   "id": "racer-hills",
+   "name": "Hills from heights",
+   "result": "Heights on the points of a polyline make hills; one height everywhere is flat; coasting up the steepest grade is slower than down the steepest; a demo drawn into a drawing is read back with its hills (bin/test-racer.mjs)"
+  },
+  {
+   "id": "racer-car",
+   "name": "The car",
+   "result": "0 to 100 km/h in 2.5 to 5 s; top speed about 190 km/h; full brakes from 180 km/h stop in 1.2 to 4.5 s; at rest the brake is reverse; steering turns the car and turns it less at speed; the handbrake in a turn slides; grass slows hard; the barrier keeps the car on the circuit and reports a crash; no number turns into not-a-number (bin/test-racer.mjs)"
+  },
+  {
+   "id": "racer-race",
+   "name": "A race and its rivals",
+   "result": "Six cars on the grid behind the line, you on the back row; nobody moves during the lights, which count 3, 2, 1, GO; a two-lap race with every car on autopilot ends with the leaders finished, lap times between 25 and 140 s, a place for every car following finish times, nobody outside the barrier; a hard rival is faster than an easy one; the same seed plays the same race (bin/test-racer.mjs)"
+  },
+  {
+   "id": "racer-time",
+   "name": "Time trial and ghost",
+   "result": "You alone; three timed laps; a best lap and the finish are announced; from the second lap the ghost of the best lap drives; the gap to the best lap is tracked; driving the wrong way is called out (bin/test-racer.mjs)"
+  },
+  {
+   "id": "racer-input",
+   "name": "Controllers",
+   "result": "A pad is not read unless switched on; a gamepad's stick and triggers; a wheel's axes with pedals resting at -1, +1 or 0; half-pressed pedals read half; a dead zone; keys turn the wheel gradually; a pad channel in use wins over the keys. Tested against stand-in readings, not a real wheel (bin/test-racer.mjs)"
+  },
+  {
+   "id": "racer-picture",
+   "name": "The pictures",
+   "result": "Two looks by two cameras draw a frame without trouble on a recording stand-in; the top-down plan draws; a point ahead is below the horizon and a point behind the camera is not drawn; real screenshots of both looks were looked at in Chromium (bin/test-racer.mjs, tools/cadcraft-test/browser-racer.mjs)"
+  },
+  {
+   "id": "racer-draw",
+   "name": "The line and the sheet",
+   "result": "A demo circuit is its centerline, two edges, a start line and a label; the driving line is drawn in more than one color of speed; a new sheet Race 1 holds the results, laps, speed trace and plan inside the A3 paper; a second sheet is Race 2; one undo takes each away (bin/test-racer.mjs)"
+  }
+ ]
+}

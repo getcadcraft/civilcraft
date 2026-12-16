@@ -683,6 +683,81 @@ export async function runIllustrateTests({ ok, section, near = (a, b, tol = 1e-9
     const vol = MN.meshStats(back.meshes.get(pid)).volume;
     ok(Math.abs(vol - builds.get(pid).stats.volume) / vol < 1e-4, `the mesh in the manual has the part's volume (${vol.toFixed(0)} mm³)`);
   }
+
+  section('illustrate: animations and videos from a script (animate-tools.js, MW.861)');
+  {
+    const [T, P, A, K, EXP, W, H, PF] = await Promise.all(['animate-tools.js', 'part.js', 'assembly.js', 'kernel.js', 'explode.js', 'ws-illustrate.js', 'host.js'].map((f) => import(DEV + f)).concat([import(path.join(HERE, 'fixtures-mw67.mjs'))]));
+    const man = M || (await (await import(path.join(HERE, '../cli/headless/part.mjs'))).partModules()).man;
+    const c = PF.crankAssembly();
+    const asm = c.asm;
+    const builds = new Map(Object.entries(asm.parts).map(([pid, q]) => [pid, K.regenerate(q.part, man)]));
+    const tool = Object.fromEntries(T.ANIM_TOOL_DEFS.map((d) => [d.name, d]));
+    const why = (p) => p.then(() => '', (e) => e.message);
+    ok(/no exploded view/.test(await why(tool.animation_record_explode.exec({ asm: async () => asm, desk: {} }, {}))), 'an assembly with no exploded view: refused in words');
+    const ev = EXP.newView(asm, 'Apart');
+    EXP.addStep(asm, ev, [asm.instances[1].id], [0, 0, 1], 40);
+    const list = await tool.assembly_explodes.exec({ asm: async () => asm }, {});
+    ok(list.views.length === 1 && list.views[0].name === 'Apart' && list.views[0].steps[0].distance === 40 && list.views[0].steps[0].parts[0] === 'Crank<1>', 'assembly_explodes: the view, its step, part and distance');
+    ok(T.pickExplode(asm, undefined) === ev && T.pickExplode(asm, 'Apart') === ev && T.pickExplode(asm, ev.id) === ev, 'a view by name, by id, or the only one');
+    ok(/There is no exploded view "Nope".*"Apart"/.test((() => { try { T.pickExplode(asm, 'Nope'); return ''; } catch (e) { return e.message; } })()), 'an unknown view: refused, naming the ones there are');
+    const world = A.placeAll(asm, builds).world;
+    const doc = new MN.Doc(W.manualFromAssembly(asm, builds, world, { sourceName: asm.name }));
+    doc.m.scene ||= MN.blankScene(MN.defaultCamera(MN.sceneBox(doc.m, doc.meshes, null)));
+    const desk = {
+      peek: () => ({ m: doc.m, base: doc.m.scene }),
+      record: async (v, { start, step }) => { const TL = await import(DEV + 'illustrate/timeline.js'); const keys = doc.edit('rec', (m) => TL.recordExplode(m, { ...m.scene, explode: { ref: v.id, t: 1 } }, { start: start ?? 0, step })); return { m: doc.m, base: doc.m.scene, keys }; },
+    };
+    const rec = await tool.animation_record_explode.exec({ asm: async () => asm, desk }, { view: 'Apart', step: 2 });
+    const crank = rec.animation.parts.find((p) => p.name === 'Crank<1>');
+    ok(rec.keyed === 2 && rec.animation.length === 2 && crank && near(crank.moves_mm, 40, 1e-6), 'record: two keys over 2 s and the part ends 40 mm away: ' + JSON.stringify(rec.animation));
+    const got = await tool.animation_get.exec({ desk }, {});
+    ok(got.animation.length === 2 && got.animation.parts.length === 1, 'animation_get reads it back');
+
+    const sent = [];
+    const vctx = { asm: async () => asm, canPath: false, fileBase: () => 'Crank', save: async (bytes, name, mime) => { sent.push([name, bytes.length, mime]); return { downloaded: name }; },
+      desk: { video: async ({ kind }) => ({ blob: new Blob([new Uint8Array(10)]), mime: 'video/' + kind, name: 'Crank.' + kind, frames: 61, fps: 30, width: 640, height: 400 }) },
+      motionVideo: async (s, v) => { sent.push([s, v]); return { blob: new Blob([new Uint8Array(12)]), ext: T.EXT[v.format], mime: 'application/zip', frames: 25, fps: 12, duration: 2, width: 1280, height: 800 }; } };
+    const av = await tool.animation_video.exec(vctx, {});
+    ok(av.downloaded === 'Crank.webm' && av.frames === 61 && near(av.seconds, 61 / 30, 1e-6) && av.bytes === 10, 'animation_video: kind webm by default; frames, seconds and size are reported');
+    sent.length = 0;
+    const mv = await tool.assembly_motion_video.exec(vctx, { joint: 'Crank pivot', from: 0, to: 90, format: 'png', width: 0 });
+    ok(sent[0][0].joint === c.joint.id && sent[0][1].width === 'view' && sent[0][1].format === 'png' && sent[0][1].fps === 0 && mv.file === 'Crank-motion.zip' && mv.seconds === 2, 'assembly_motion_video: the study\'s settings and the video\'s go to the card');
+    sent.length = 0;
+    ok(/only in CadCraft Studio/.test(await why(tool.animation_video.exec(vctx, { path: '/x/a.webm' }))) && /ending in \.zip/.test(await why(tool.animation_video.exec({ ...vctx, canPath: true }, { kind: 'png', path: '/x/a.webm' }))) && !sent.length, 'a path in the browser, or with the wrong ending: refused before anything is drawn');
+    ok(/There is no joint "Elbow"/.test(await why(tool.assembly_motion_video.exec(vctx, { joint: 'Elbow', from: 0, to: 1 }))), 'a missing joint is refused');
+
+    // the permission and the inputs, through the dispatcher every transport uses
+    const d = H.createDispatcher({ allowed: () => ['read', 'edit'] });
+    for (const x of T.ANIM_TOOL_DEFS) d.tool({ ...x, run: (a) => x.exec(vctx, a) });
+    const call = async (name, args) => (await d.call(name, args));
+    for (const [name, args] of [['animation_video', {}], ['assembly_motion_video', { joint: 'Crank pivot', from: 0, to: 90 }]]) {
+      const r = await call(name, args);
+      ok(r.isError && r.structuredContent.error.code === 'permission_needed' && /needs the export permission, which is not allowed/.test(r.content[0].text), name + ' without the export permission is refused in words: ' + r.content[0].text);
+    }
+    const d2 = H.createDispatcher({ allowed: () => ['read', 'edit', 'export'] });
+    for (const x of T.ANIM_TOOL_DEFS) d2.tool({ ...x, run: (a) => x.exec(vctx, a) });
+    for (const [name, args] of [['animation_video', { kind: 'avi' }], ['animation_video', { width: 100 }], ['assembly_motion_video', { joint: 'Crank pivot', from: 0, to: 90, fps: 25 }], ['animation_record_explode', { step: 0 }], ['assembly_motion_video', { joint: 'Crank pivot' }]]) {
+      const r = await d2.call(name, args);
+      ok(r.isError && r.structuredContent.error.code === 'invalid_argument', name + ' ' + JSON.stringify(args) + ' is refused by its schema');
+    }
+
+    // the window side's own refusals (ws-illustrate.js scriptDesk): too many frames, a kind the browser cannot encode, no animation
+    const S = W._state, keep = S.doc;
+    const desk2 = W.scriptDesk(() => ({ status() {} }), () => {});
+    S.doc = null;
+    ok(desk2.peek() === null && /no animation/i.test(await why(desk2.video({ kind: 'webm', width: 640 }))), 'no manual: no animation to save');
+    S.doc = doc;
+    ok(/cannot encode MP4/.test(await why(desk2.video({ kind: 'mp4', width: 640 }))), 'a kind that cannot be encoded here is refused in words');
+    doc.m.anim = { ...doc.m.anim, length: 600 };
+    ok(/18001 frames; at most 10000/.test(await why(desk2.video({ kind: 'png', width: 640 }))), 'more than 10000 frames are refused');
+    const mark = desk2.mark(), depth = doc.undoStack.length;
+    doc.edit('a', (m) => { m.name = 'x'; }); doc.edit('b', (m) => { m.name = 'y'; });
+    desk2.fold(mark, 'Python script');
+    ok(doc.undoStack.length === depth + 1 && doc.undoStack.at(-1).label === 'Python script', 'a run\'s changes to the manual are one undo step');
+    doc.undo();
+    ok(doc.m.name !== 'x' && doc.m.name !== 'y', 'and one Undo takes them back');
+    S.doc = keep;
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

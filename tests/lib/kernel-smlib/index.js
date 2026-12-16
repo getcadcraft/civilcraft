@@ -20,6 +20,10 @@
  *     'chamfer' { edges: [edge selector], distance, chain? }   the flat between the two contact lines of a ball of that radius
  *                                                              (on a 90° edge: `distance` back on each face)
  *     'shell'   { open: [face selector], thickness }           thickness > 0 inward, < 0 outward
+ *     'offset'  { distance }  the whole solid grown (distance > 0) or shrunk (< 0) by distance, corners kept SHARP (the kernel's
+ *                             shell with no opened face, then its offset faces alone built as a solid). Every face keeps its
+ *                             name. Refused (causes offset_kernel, offset_faces, offset_cuts, offset_empty) when the kernel
+ *                             cannot, a face would be lost or turned over, or the result comes nearer the source than distance.
  *     'extrude' { profile: [curve], direction, distance }      solid = null for the four that make a new solid
  *     'revolve' { profile: [curve], base, axis, angle }        angle in radians, 2π = a full turn
  *     'sweep'   { profile: [curve], path: [curve] }            path: lines and arcs head to tail in one plane (a corner is
@@ -99,7 +103,7 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
 const isVec = (p) => Array.isArray(p) && p.length === 3 && p.every(isNum);
 const OPS = { union: 0, subtract: 1, intersect: 2 };
-const FEATURES = ['fillet', 'chamfer', 'shell', 'extrude', 'revolve', 'sweep', 'loft'];
+const FEATURES = ['fillet', 'chamfer', 'shell', 'offset', 'extrude', 'revolve', 'sweep', 'loft'];
 const PRIMS = ['box', 'cylinder', 'cone', 'sphere', 'torus'];
 
 function capsOf(loaded, hasNurbs) {
@@ -488,6 +492,7 @@ export function createSmlibEngine({ load, nurbs = null, id = 'smlib' } = {}) {
       }
       return finish(t0, r.solid, s.name, opts, { extendedOffset: r.extendedOffset }, s.aka);
     }
+    if (name === 'offset') return offsetWhole(t0, entry(solid), args.distance, opts);
     if (name === 'extrude') {
       if (!isVec(args.direction)) throw bad('direction');
       if (!(isNum(args.distance) && args.distance > 0)) throw bad('distance');
@@ -535,6 +540,78 @@ export function createSmlibEngine({ load, nurbs = null, id = 'smlib' } = {}) {
     return finish(t0, r.solid, s.name, opts, { via: 'krn.smlib', trimTol: r.tol }, aka);
   }
 
+  /**
+   * The whole solid offset by d (mm, + out / − in), sharp corners. The kernel's shell with NO opened face gives the solid and its
+   * offset copy (faces tagged `~off.outer:` / `~off.inner:`); the offset faces alone are built again (turned over when d < 0).
+   * Checked before it is handed out: one offset face for every face, none turned over (a shrink past the middle does that), and no
+   * sampled point of the result nearer the source's faces than |d| (a result that cuts through itself does that). The volume
+   * must grow (d > 0) or shrink and stay above zero.
+   */
+  function offsetWhole(t0, s, d, opts) {
+    if (!(isNum(d) && d !== 0)) throw bad('distance');
+    const no = (why) => new KernelError('krn.err.failed', { cause: 'offset_' + why, vars: {} });
+    const TAG = '~off', src = topoLite(s);
+    let raw;
+    try { raw = call('shell', s.h, [], -d, TAG); } catch (e) {
+      if (!(e instanceof KernelError) || !e.vars || e.vars.cause !== 'shell_failed' || !M) throw e;
+      raw = reseamedShell(s, [], -d, TAG);
+      if (!raw) throw no('kernel');
+    }
+    let tp;
+    try { tp = call('topology', raw.solid, false); } finally { if (M) call('dispose', raw.solid); }
+    const prefix = `${TAG}.${d > 0 ? 'outer' : 'inner'}:`, turn = d > 0 ? 1 : -1;
+    const off = tp.faces.filter((f) => f.name.startsWith(prefix)).map((f) => ({ name: f.name.slice(prefix.length), s: f.s, out: f.out * turn, loops: turn > 0 ? f.loops : f.loops.map((l) => l.map((c) => -c).reverse()) }));   // turned over: its loops run the other way
+    // nothing but the source's faces and their offset copies: a new rim or blend face means the kernel could not keep the shape
+    if (off.length !== src.faces.length || tp.faces.length !== 2 * src.faces.length) throw no('faces');
+    const left = new Map();
+    for (const f of src.faces) { if (!left.has(f.name)) left.set(f.name, []); left.get(f.name).push(f); }
+    for (const f of off) {
+      const list = left.get(f.name), k = list ? list.findIndex((g) => g.s.kind === f.s.kind && sameFacing(g, f, 1)) : -1;
+      if (k < 0) throw no('faces');
+      list.splice(k, 1);
+    }
+    // only the offset faces' own edges and corners go back in: the source's are still in the topology, and its seam can be a
+    // curve on a surface, which the import does not read
+    const usedE = [...new Set(off.flatMap((f) => f.loops.flat().map((c) => Math.abs(c) - 1)))].sort((x, y) => x - y);
+    const usedV = [...new Set(usedE.flatMap((i) => tp.edges[i].v))].sort((x, y) => x - y);
+    const eAt = new Map(usedE.map((i, k) => [i, k + 1])), vAt = new Map(usedV.map((i, k) => [i, k]));
+    const edges = usedE.map((i) => ({ ...tp.edges[i], v: tp.edges[i].v.map((v) => vAt.get(v)) }));
+    const vertices = usedV.map((i) => tp.vertices[i]);
+    for (const f of off) f.loops = f.loops.map((l) => l.map((c) => Math.sign(c) * eAt.get(Math.abs(c) - 1)));
+    // The kernel writes round edges as fitted splines and carries rounding noise (1e-15 where a value is 0), and its own import is
+    // particular about both: a seam line a hair off its seam is cut there, a noise-free frame can fail to stitch. So the data is
+    // offered as true circles with the noise taken off first, then with less changed. Whatever builds is checked below.
+    let h = null;
+    const circled = edges.map((e) => (e.c.kind === 'nurbs' ? exactCircle(e, tp.faces) || e : e));
+    const clean = (c) => (c.kind === 'nurbs' ? c : tidy(c));
+    for (const [round, quiet, seat, clear] of [[true, true, true], [true, false, true], [true, true, false], [true, false, false], [false, false, false], [true, true, true, true], [true, false, true, true]]) {
+      const base = { vertices, edges: round ? circled : edges };
+      const put = seat ? seated(base.vertices, base.edges, off) : base;
+      const data = {
+        vertices: quiet ? put.vertices.map(tidy) : put.vertices,
+        edges: put.edges.map(({ c, t, v }) => ({ c: quiet ? clean(c) : c, t, v })),
+        faces: quiet ? off.map((f) => (f.s.kind === 'nurbs' ? f : { ...f, s: tidy(f.s) })) : off,
+        ...(clear ? { seams: 'clear' } : {}),
+      };
+      try { h = call('importSolid', data).solid; break; }
+      catch (e) { if (!(e instanceof KernelError) || e.code === 'krn.err.not_ready' || (e.vars && e.vars.cause === 'engine_crash')) throw e; }
+    }
+    if (h === null) throw no('faces');
+    let res;
+    try { res = finish(t0, h, s.name, opts, { offset: d }, s.aka); } catch (e) { if (e instanceof KernelError && e.vars && e.vars.cause === 'not_solid') throw no('empty'); throw e; }
+    try {
+      const v0 = measureBest(s, MEASURE_ACCURACY).volume, v = measureBest(entry(res.solid), MEASURE_ACCURACY).volume;
+      if (!(v > 0 && (d > 0 ? v > v0 : v < v0))) throw no('empty');
+      const got = call('topology', entry(res.solid).h, false), mesh = tessellate(res.solid, {}).mesh, P = mesh.positions;
+      const pts = got.vertices.concat(got.faces.map((f) => f.at));
+      const step = Math.max(1, Math.floor(P.length / 3 / 1500));
+      for (let i = 0; i < P.length / 3; i += step) pts.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]);
+      const slack = Math.max(1e-3, Math.abs(d) * 1e-6);
+      for (const p of pts) if (call('faceAt', s.h, p).distance < Math.abs(d) - slack) throw no('cuts');
+    } catch (e) { if (M) { try { drop(entry(res.solid)); } catch (_) { /* gone */ } } throw e; }
+    return res;
+  }
+
   /** The shell of a copy of `s` built again with clear seams (see feature 'shell'); null when the copy cannot be made or shelled. */
   function reseamedShell(s, open, thickness, tag) {
     const topo = topoLite(s), rows = rowsOf(s);
@@ -568,6 +645,96 @@ export function createSmlibEngine({ load, nurbs = null, id = 'smlib' } = {}) {
 export const create = createSmlibEngine;
 
 // ------------------------------------------------------------------------------------------------ helpers
+
+const tidy = (v) => (typeof v === 'number' ? (Math.abs(v) < 1e-12 ? 0 : v) : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v);
+
+/**
+ * Each corner put exactly on the surfaces of its own offset faces (the kernel leaves it up to 2e-7 mm off where a round face runs
+ * tangent into a flat one, more than its own import takes), and the lines and curve ends made to meet the corner. A corner that
+ * would move more than 1e-4 mm is left alone.
+ */
+function seated(vertices, edges, faces) {
+  const on = vertices.map(() => new Set());
+  for (const f of faces) for (const loop of f.loops) for (const ce of loop) for (const v of edges[Math.abs(ce) - 1].v) on[v].add(f.s);
+  const onto = (p, s) => {
+    if (s.kind === 'plane') { const n = unit3(s.n); return along3(p, n, dot3(sub3(s.o, p), n)); }
+    if (s.kind === 'sphere') return along3(s.o, unit3(sub3(p, s.o)), s.r);
+    if (s.kind !== 'cylinder') return p;
+    const z = unit3(s.z), a = along3(s.o, z, dot3(sub3(p, s.o), z));
+    return along3(a, unit3(sub3(p, a)), s.r);
+  };
+  const moved = vertices.map((p, i) => {
+    let q = p;
+    const list = [...on[i]].sort((a, b) => (a.kind === 'plane') - (b.kind === 'plane'));   // planes last: they land exactly
+    for (let k = 0; k < 8; k++) for (const s of list) q = onto(q, s);
+    return len3(sub3(q, p)) <= 1e-4 ? q : p;
+  });
+  return {
+    vertices: moved,
+    edges: edges.map((e) => {
+      if (!on[e.v[0]].size) return e;
+      const a = moved[e.v[0]], b = moved[e.v[1]];
+      if (e.c.kind === 'line') { const l = len3(sub3(b, a)); return l > 0 ? { ...e, c: { ...e.c, p: a, d: unit3(sub3(b, a)) }, t: [0, l] } : e; }
+      if (e.c.kind !== 'nurbs' || e.c.w) return e;
+      const cps = e.c.cps.slice(), n = cps.length;
+      for (let k = 0; k < 3; k++) { cps[k] = a[k]; cps[n - 3 + k] = b[k]; }
+      return { ...e, c: { ...e.c, cps } };
+    }),
+  };
+}
+
+/** A point of a `nurbs` curve record (flat cps, optional weights) at parameter u (de Boor). */
+function nurbsAt(c, u) {
+  const p = c.degree, K = c.knots, n = c.cps.length / 3;
+  let k = p;
+  while (k < n - 1 && u >= K[k + 1]) k++;
+  const d = [];
+  for (let j = 0; j <= p; j++) { const i = k - p + j, w = c.w ? c.w[i] : 1; d.push([c.cps[3 * i] * w, c.cps[3 * i + 1] * w, c.cps[3 * i + 2] * w, w]); }
+  for (let r = 1; r <= p; r++) for (let j = p; j >= r; j--) {
+    const i = k - p + j, den = K[i + p - r + 1] - K[i], a = den ? (u - K[i]) / den : 0;
+    d[j] = d[j].map((v, q) => (1 - a) * d[j - 1][q] + a * v);
+  }
+  return [d[p][0] / d[p][3], d[p][1] / d[p][3], d[p][2] / d[p][3]];
+}
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len3 = (a) => Math.hypot(a[0], a[1], a[2]);
+const unit3 = (a) => { const l = len3(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const along3 = (a, d, t) => [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
+
+/**
+ * The kernel writes the round edges of an offset as fitted splines. Such an edge that is really a circle (or an arc) is given back
+ * as one: found from the samples, then taken from the exact faces beside it (a plane's normal and height, a cylinder's axis and
+ * radius), so it carries no fitting error. → the edge with a circle record, or null when it is not a circle.
+ */
+function exactCircle(edge, faces) {
+  const [t0, t1] = edge.t, N = 48;
+  const pts = Array.from({ length: N + 1 }, (_, i) => nurbsAt(edge.c, t0 + ((t1 - t0) * i) / N));
+  const A = pts[0], B = pts[N / 3 | 0], C = pts[(2 * N) / 3 | 0];
+  const ab = sub3(B, A), ac = sub3(C, A), n0 = cross3(ab, ac), nn = dot3(n0, n0);
+  if (!(nn > 1e-18 * dot3(ab, ab) * dot3(ac, ac))) return null;
+  const u = cross3(n0, ab), v = cross3(ac, n0);
+  let c = along3(along3(A, u, dot3(ac, ac) / (2 * nn)), v, dot3(ab, ab) / (2 * nn)), n = unit3(n0), r = len3(sub3(A, c));
+  const beside = (edge.faces || []).map((i) => faces[i] && faces[i].s).filter(Boolean);
+  const parallel = (a, b) => len3(cross3(unit3(a), unit3(b))) < 1e-5;
+  for (const s of beside) if (s.kind === 'plane' && parallel(s.n, n)) {
+    const m = unit3(s.n), k = dot3(m, n) < 0 ? -1 : 1;
+    n = [m[0] * k, m[1] * k, m[2] * k];
+    c = along3(c, m, dot3(sub3(s.o, c), m));
+  }
+  for (const s of beside) if (s.kind === 'cylinder' && parallel(s.z, n)) {
+    const z = unit3(s.z), on = along3(s.o, z, dot3(sub3(c, s.o), z));
+    if (len3(sub3(on, c)) < 1e-4 && Math.abs(s.r - r) < 1e-4) { c = on; r = s.r; }
+  }
+  for (const p of pts) { const d = sub3(p, c); if (Math.abs(dot3(d, n)) > 1e-4 || Math.abs(len3(d) - r) > 1e-4) return null; }
+  const x = unit3(sub3(sub3(A, c), [n[0] * dot3(sub3(A, c), n), n[1] * dot3(sub3(A, c), n), n[2] * dot3(sub3(A, c), n)])), y = cross3(n, x);
+  let turn = 0, prev = 0;
+  for (let i = 1; i <= N; i++) { const d = sub3(pts[i], c); let a = Math.atan2(dot3(d, y), dot3(d, x)); let step = a - prev; while (step <= -Math.PI) step += 2 * Math.PI; while (step > Math.PI) step -= 2 * Math.PI; turn += step; prev = a; }
+  if (!(turn > 0)) return null;
+  const full = edge.v[0] === edge.v[1];
+  return { ...edge, c: { kind: 'circle', c, x, y, a: r, b: r }, t: [0, full ? 2 * Math.PI : turn] };
+}
 
 /** Is the mesh a closed, consistently wound surface, and what volume does it hold? Every edge must be used by exactly two
  *  triangles, once each way. openEdges: edges not used twice; flippedEdges: edges used twice the same way (a triangle wound

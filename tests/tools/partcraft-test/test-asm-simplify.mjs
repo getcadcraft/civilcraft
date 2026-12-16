@@ -131,6 +131,38 @@ export async function runAsmSimplifyTests({ ok, section }) {
   ok(!plain.includes('STYLED_ITEM') && (plain.match(/FACETED_BREP\(/g) || []).length === 1, 'STEP for the other callers is as before');
   ok((new TextDecoder().decode(X.threeMf(one, 'p')).match(/<object id="1" type="model" name="p">/g) || []).length === 1, '3MF for the other callers is as before');
 
+  // ---- MW.883: the joined solid as a part of its own
+  section('MW.883: New part (the assembly as one body)');
+  {
+    const P = await import(DEV + 'part.js'), K = await import(DEV + 'kernel.js'), U = await import(DEV + 'asm-simplify-ui.js');
+    const turned = M.Manifold.cube([20, 10, 10]).rotate([0, 0, 30]).translate([50, 0, 0]);   // apart from the two below
+    const list = [inst('a', 'Base', cube(0, 0, 0, 30, 20, 10)), inst('b', 'Post', cube(5, 5, 10, 10, 10, 15)), inst('c', 'Arm', turned)];
+    const kept = S.simplify(list, { hidden: false }).kept, solid = S.joined(M, kept);
+    const made = S.solidPart(solid, { name: 'Swing arm', sizeUnits: { unit: 'in' } });
+    const read = P.readPart(P.toJSON(made));
+    ok(read.name === 'Swing arm' && read.features.length === 1 && read.features[0].type === 'import' && read.features[0].fixed === true && read.sizeUnits.unit === 'in', 'one fixed import feature, the assembly name and unit: ' + read.features.map((f) => f.type));
+    const regen = K.regenerate(read, M), m = regen.mesh, box = S.boxOf([m]), was = S.boxOf(kept);
+    ok([...regen.results.values()].every((x) => x.status === 'ok'), 'the part builds');
+    ok(box.min.every((x, k) => near(x, was.min[k], 0.01)) && box.max.every((x, k) => near(x, was.max[k], 0.01)), 'its box is the assembly box in that pose: ' + box.size);
+    ok(solid.pieces === 2 && near(regen.stats.volume, 6000 + 1500 + 2000, 0.01), 'two separate pieces, volume the sum of the parts: ' + regen.stats.volume);
+    const { listBodies } = await import(DEV + 'fixedbody.js');
+    ok(listBodies(read, regen).length >= 1 && read.features[0].solids.length === 1, 'one body in the file');
+    // a sketch on a flat face of the new body, as a click names it, and a cut from it (the default kernel)
+    const { refForName } = await import(DEV + 'brep.js'), S2 = await import(DEV + 'sketch.js');
+    const top = regen.faces.find((f) => /\.flat:\d+$/.test(f.name) && f.n && f.n[2] > 0.99 && Math.abs(f.o[2] - 25) < 1e-6);   // the top of the post
+    const plane = refForName(top.name), frame = K.planeFrame(plane, regen, read);
+    ok(!!frame, 'a clicked flat face of the body gives a sketch plane: ' + top.name);
+    const sk = S2.newSketch();
+    S2.addRect(sk, [-40, -40], [40, 40]);
+    const s2 = P.addFeature(read, 'sketch', { plane, sketch: sk });
+    P.addFeature(read, 'extrude', { sketch: s2.id, op: 'cut', end: 'blind', depth: 1 });
+    const cut = K.regenerate(read, M);
+    ok([...cut.results.values()].every((x) => x.status === 'ok') && near(regen.stats.volume - cut.stats.volume, 100, 0.01), 'Extrude cut from it takes 1 mm off the post: ' + (regen.stats.volume - cut.stats.volume));
+    const asm = { instances: [{ id: 'a', part: 'p', name: 'A' }, { id: 'b', part: 'p', name: 'B', hidden: true }, { id: 'c', part: 'p', name: 'C', out: true }] };
+    const got = U.readInstances(asm, new Map([['p', { mesh: meshOf(cube(0, 0, 0, 1, 1, 1)) }]]), new Map([['a', [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]]]));
+    ok(got.map((x) => x.id).join() === 'a', 'hidden copies and copies left out by the configuration table are not read: ' + got.map((x) => x.id));
+  }
+
   // ---- MW.632: coarsen (envelope body engine)
   section('MW.632: coarsen to a detail size');
   {
@@ -153,6 +185,21 @@ export async function runAsmSimplifyTests({ ok, section }) {
     ok(edgesClosed(ch) && vol(ch) > 0.99e6 && vol(ch) < 1.03e6, 'hollow filled, 2 mm pin gone (no pin cell left standing), volume ' + vol(ch).toFixed(0));
     const bx = ch.positions; let mx = -1e9; for (let v = 0; v < bx.length; v += 3) mx = Math.max(mx, bx[v]);
     ok(near(mx, 102, 1e-6) && ch.trisAfter < 400, 'the box of the input (102 mm with the pin) is kept, triangles ' + ch.trisAfter);
+
+    // 0.15 MW.632: the envelope body the assembly file keeps
+    const E = await import(DEV + 'asm-envelope.js'), A = await import(DEV + 'assembly.js'), P = await import(DEV + 'part.js');
+    const e = E.makeEntry({ mesh: c10, detail: 10, under: 0, parts: null, sig: 'x', stats: { parts: 1, before: c10.trisBefore, after: c10.trisAfter, pieces: 1, used: 10 } });
+    const back = E.meshOf(E.readEnvelope(JSON.parse(JSON.stringify(e))));
+    ok(back && back.positions.length === c10.positions.length && back.positions.every((v, k) => v === c10.positions[k]) && back.indices.every((v, k) => v === c10.indices[k]), 'envelope entry: the mesh comes back to the last bit');
+    ok(E.readEnvelope({ ...e, pos: 'AAAA' }) === null && E.readEnvelope(null) === null, 'envelope entry: a damaged one is left out');
+    const asm = A.newAssembly('Env');
+    A.insertPart(asm, P.newPart('Box'));
+    const plain = A.fileVersion(asm);
+    asm.envelope = e;
+    const text = A.toJSON(asm), read = A.readAssembly(JSON.parse(text));
+    ok(plain < 24 && JSON.parse(text).version === 24 && read.envelope && read.envelope.pos === e.pos && read.envelope.show === true, 'assembly file: the envelope is kept, version ' + plain + ' without and 24 with it');
+    const tri = [{ id: 'i1', positions: c10.positions, indices: c10.indices }], sig = E.signatureOf(tri);
+    ok(sig === E.signatureOf(tri) && sig !== E.signatureOf([{ ...tri[0], positions: c10.positions.map((v) => v + 0.01) }]), 'signature: the same parts give the same mark, a moved one another');
   }
 }
 

@@ -23,8 +23,9 @@
  */
 
 import { t } from './i18n.js';
-import { MARGIN, TITLE_H, orient, paperBy, WIDTH, RGB } from './plot.js';
+import { MARGIN, TITLE_H, orient, paperBy, WIDTH, RGB, tint, markerStroke } from './plot.js';
 import { formatStation, fixed, pct } from './units.js';
+import { eachPoint } from './scene.js';   // PERF.81
 import { cantAt } from './rail.js';   // 0.7.1 71.26: the cant band
 
 /** The design profile across [a, b]: its own breakpoints (PVIs, vertical curves) inside, plus both ends. */
@@ -102,12 +103,16 @@ export function planProfileSheets(scene, { alignment: al, eg = [], profile = nul
     const corners = [inv(PW.x0, PW.y0), inv(PW.x1, PW.y0), inv(PW.x1, PW.y1), inv(PW.x0, PW.y1)];
     const wb = { minX: Math.min(...corners.map((q) => q.x)), maxX: Math.max(...corners.map((q) => q.x)), minY: Math.min(...corners.map((q) => q.y)), maxY: Math.max(...corners.map((q) => q.y)) };
     const hit = (pts) => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return !(x1 < wb.minX || x0 > wb.maxX || y1 < wb.minY || y0 > wb.maxY); };
-    const strokes = [], texts = [], points = [];
+    const strokes = [], texts = [], points = [], fills = [];
     for (const it of scene.items) {
-      const color = RGB[layerAci.get(it.layer)] || INK, width = WIDTH[it.layer] || 0.18;
-      if (it.kind === 'poly') { if (it.pts.length && hit(it.pts)) strokes.push({ color, width, pts: it.pts.map(tx), closed: !!it.closed }); }
+      const color = it.color || RGB[layerAci.get(it.layer)] || INK, width = it.width || WIDTH[it.layer] || 0.18;
+      if (it.kind === 'fill') { if (hit(it.pts)) fills.push({ color: tint(it.color, it.strength), pts: it.pts.map(tx) }); }   // 0.15 MW.840: parcel styles
+      else if (it.kind === 'segs') strokes.unshift({ color, width, segs: it.segs.filter((g) => hit([{ x: g[0], y: g[1] }, { x: g[2], y: g[3] }])).map((g) => [tx({ x: g[0], y: g[1] }), tx({ x: g[2], y: g[3] })]) });
+      else if (it.kind === 'poly') { if (it.pts.length && hit(it.pts)) strokes.push({ color, width, pts: it.pts.map(tx), closed: !!it.closed }); }
       else if (it.kind === 'arc') { if (hit([{ x: it.c.x - it.r, y: it.c.y - it.r }, { x: it.c.x + it.r, y: it.c.y + it.r }])) strokes.push({ color, width, arc: { ...tx(it.c), r: it.r * s, a0: it.a0 - th, a1: it.a1 - th } }); }
       else if (it.kind === 'point') { if (hit([it])) points.push({ color, ...tx(it) }); }
+      else if (it.kind === 'points') eachPoint(it, (x, y) => { if (hit([{ x, y }])) points.push({ color, ...tx({ x, y }) }); });   // PERF.81: the survey points as one item (from POINTS_ITEM_FROM)
+      else if (it.kind === 'markers') strokes.push(markerStroke(it, tx, (x, y) => hit([{ x, y }])));   // 0.15: point groups' markers
       else if (it.kind === 'text') { if (hit([it])) texts.push({ color, ...tx(it), h: it.mm, rot: (it.rot || 0) - th, text: it.text, align: it.align, middle: it.middle }); }
     }
     // match lines at the ends that continue on another sheet
@@ -192,7 +197,7 @@ export function planProfileSheets(scene, { alignment: al, eg = [], profile = nul
     tt.push({ color: INK, x: na.x + nd.x * 11, y: na.y + nd.y * 11, h: 3, rot: 0, align: 'center', middle: true, text: t('pp.north') });
     return {
       w: P.w, h: P.h, name: (title || name) + ' ' + (k + 1),
-      views: [{ clip: PW, strokes, texts, points }, pv],
+      views: [{ clip: PW, fills, strokes, texts, points }, pv],
       chrome, chromeTexts: tt, stations: [a, b], theta: th,
     };
   });

@@ -256,6 +256,8 @@ export class AddonsAccount {
     } catch { return null; }
   }
   /** Sync when it is due (start, then every few hours while open). */
+  /** At app start: ask unless the list came in the last minute (a reload right after a sync). */
+  startDue() { return this.now() - this.#load('syncedAt', 0) >= 60 * 1000; }
   due() { return this.now() - this.#load('syncedAt', 0) >= SYNC_EVERY_MS && this.now() - this.#load('triedAt', 0) >= TRY_EVERY_MS; }
 
   /** The token a browser app gets from /library/connect (this tab only). `null` forgets it. */
@@ -934,7 +936,9 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
   const nameOf = (id) => { const it = acc.items.find((x) => x.id === id); return (it && it.name) || id; };
   let updates = null, note = null, msg = '';
   const say = (m) => { msg = m; if (note) note.textContent = m; };
-  const checkUpdates = async () => { updates = await acc.checkUpdates(); draw(); };
+  // Owner 2026-12-13 (a Revit reader fix packaged as 0.1.7 did not reach an open lab): the button asks the site first. checkUpdates() alone compares
+  // with the list of the last sync, up to SYNC_EVERY_MS old, so a version published since then was never found. Offline or signed out: the kept list.
+  const checkUpdates = async () => { say(t('addons.account.checking', 'Checking…')); try { await acc.sync(); } catch { /* the kept list */ } updates = await acc.checkUpdates(); say(''); draw(); };
   const draw = () => {
     el.textContent = '';
     el.appendChild(mk(el.tagName === 'FIELDSET' ? 'legend' : 'strong', t('addons.account.title', 'Your add-ons')));

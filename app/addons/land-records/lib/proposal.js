@@ -13,7 +13,10 @@
  *                                               point: 4·atan(b) included angle) that crosses the outline twice; tol = how close the chords follow an arc
  *         | { mode: 'arc', p, q, bulge, tol }       cut along one arc from p to q
  *         | { mode: 'arcarea', p, q, area, tol }    the arc from p to q that leaves `area` on the left of p → q
- *     why: 'miss' | 'along' | 'ring' | 'area' | 'pieces' (a cut leaves a lot in more than one piece) | 'count'
+ *         | { mode: 'slide' | 'swing', pts, courses, angle, pivot, areas, fromEnd }   (0.15 MW.846) lots cut along a street frontage (frontage.js);
+ *                                               `pts` is the outline with its bulges, and each child keeps its curves and says its `front` (length)
+ *     how.names = the lots' names in turn (else "<the parcel> A", "… B")
+ *     why: 'miss' | 'along' | 'ring' | 'area' | 'pieces' (a cut leaves a lot in more than one piece) | 'count' | 'front' | 'angle' | 'pivot'
  *   consolidate(lots, tol) → { ok, proposal } | { ok: false, why: 'few' | 'overlap' | 'apart' | 'hole' | 'touch' }      adjoining lots made one
  *   moveBoundary(a, b, p, q, tol) → { ok, proposal } | { ok: false, why }       the two made one, then cut again by the line through p and q
  *   designate(lots, to, title) → { ok, proposal }                                the same outlines with another use or zone
@@ -23,10 +26,11 @@
  *   lotName(base, i)                             "Lot 7 A", "Lot 7 B", …
  */
 import { area, cutByLine, cutToArea, cutByPath, cutByArc, cutArcToArea, merge } from './geo.js';
+import { curvedArea, frontageLots } from './frontage.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export const lotName = (base, i) => base + ' ' + (i < 26 ? LETTERS[i] : LETTERS[Math.floor(i / 26) - 1] + LETTERS[i % 26]);
-const copy = (r) => r.map((p) => ({ x: p.x, y: p.y }));
+const copy = (r) => r.map((p) => (p.b ? { x: p.x, y: p.y, b: p.b } : { x: p.x, y: p.y }));
 const make = (kind, parents, children, title, extra = {}) => ({
   id: null, kind, title, parents: parents.map((p) => p.id).filter(Boolean), parentNames: parents.map((p) => p.name), parentAreas: parents.map((p) => p.area ?? area(p.ring)),
   children, from: { use: parents[0]?.use || '', zone: parents[0]?.zone || '' }, to: { use: '', zone: '' }, reason: '', status: 'draft', made: 0, ...extra,
@@ -34,7 +38,12 @@ const make = (kind, parents, children, title, extra = {}) => ({
 
 export function subdivide(lot, how) {
   if (!lot || !Array.isArray(lot.ring) || lot.ring.length < 3) return { ok: false, why: 'ring' };
-  const child = (ring, i) => ({ name: lotName(lot.name, i), pts: copy(ring), use: lot.use || '', zone: lot.zone || '' });
+  const child = (ring, i) => ({ name: how.names?.[i] || lotName(lot.name, i), pts: copy(ring), use: lot.use || '', zone: lot.zone || '' });
+  if (how.mode === 'slide' || how.mode === 'swing') {
+    const c = frontageLots(how.pts || lot.ring, how);
+    if (!c.ok) return c;
+    return { ok: true, proposal: make('subdivision', [lot], c.lots.map((r, i) => ({ ...child(r, i), front: c.fronts[i] })), lot.name) };
+  }
   if (how.mode === 'line') {
     const c = cutByLine(lot.ring, how.p, how.q, Math.sqrt(area(lot.ring)) * 1e-9);
     if (!c.ok) return c;
@@ -64,6 +73,13 @@ export function subdivide(lot, how) {
   return { ok: true, proposal: make('subdivision', [lot], out.map(child), lot.name) };
 }
 
+/** The lowest of the numbers when every joined parcel is numbered in the same series ("Lot 101" + "Lot 102" → "Lot 101"), else ''. */
+function lowestNumber(lots) {
+  const m = lots.map((l) => /^(.*?)(\d{1,9})$/.exec(l.name || ''));
+  if (!m.every((x) => x && x[1] === m[0][1])) return '';
+  return m.reduce((a, b) => (Number(b[2]) < Number(a[2]) ? b : a))[0];
+}
+
 export function consolidate(lots, tol = 1e-6, opts = {}) {
   if (!Array.isArray(lots) || lots.length < 2) return { ok: false, why: 'few' };
   let ring = lots[0].ring; const left = lots.slice(1); let filled = 0; const pinched = []; let holes = null;
@@ -77,7 +93,7 @@ export function consolidate(lots, tol = 1e-6, opts = {}) {
     if (!done) return { ok: false, why, ...(extra && extra.holes ? { holes: extra.holes, outer: extra.outer } : {}), ...(extra && extra.pieces ? { pieces: extra.pieces } : {}) };
   }
   const name = lots.map((l) => l.name).join(' + ').slice(0, 120);
-  return { ok: true, proposal: make('consolidation', lots, [{ name, pts: copy(ring), use: lots[0].use || '', zone: lots[0].zone || '' }], name), ...(filled ? { filled } : {}), ...(pinched.length ? { pinched } : {}) };
+  return { ok: true, proposal: make('consolidation', lots, [{ name: lowestNumber(lots) || name, pts: copy(ring), use: lots[0].use || '', zone: lots[0].zone || '' }], name), ...(filled ? { filled } : {}), ...(pinched.length ? { pinched } : {}) };
 }
 
 export function moveBoundary(a, b, p, q, tol = 1e-6) {
@@ -108,7 +124,7 @@ export function schedule(proposal, { unitM = 1, parents = null } = {}) {
   const k2 = unitM * unitM;
   const before = (parents || (proposal.parentNames || []).map((name, i) => ({ name, area: (proposal.parentAreas || [])[i] || 0, use: proposal.from.use, zone: proposal.from.zone })))
     .map((p) => ({ name: p.name, ref: p.ref || '', areaM2: (p.area ?? area(p.ring)) * k2, use: p.use || '', zone: p.zone || '' }));
-  const after = proposal.children.map((c) => ({ name: c.name, areaM2: area(c.pts) * k2, use: c.use || '', zone: c.zone || '' }));
+  const after = proposal.children.map((c) => ({ name: c.name, areaM2: curvedArea(c.pts) * k2, use: c.use || '', zone: c.zone || '' }));
   const beforeM2 = before.reduce((m, r) => m + r.areaM2, 0), afterM2 = after.reduce((m, r) => m + r.areaM2, 0);
   return { before, after, beforeM2, afterM2, balanceM2: afterM2 - beforeM2 };
 }

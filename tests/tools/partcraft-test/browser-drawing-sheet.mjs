@@ -359,10 +359,124 @@ export async function rowMW193(h) {
   ok(app.length === 0, 'no console errors' + (app.length ? ': ' + app.join(' | ') : ''));
 }
 
+// ---------------------------------------------------------------- MW.654: long and custom sheets, text height, line colors, chosen sheets
+export async function rowMW654(h) {
+  const { page, ok, pc, built, shot, tool } = h;
+  const zlib = await import('node:zlib');
+  console.log('\n== MW.654: sheet sizes, text height, line colors, export of chosen sheets');
+  const part = h.F.flange().part; delete part.drawing;
+  await pc((t) => window.partcraft.openText(t, 'Flange654.partcraft.json'), JSON.stringify(part));
+  await built();
+  if ((await page.evaluate(() => document.querySelector('main').dataset.activeWorkspace)) !== 'design') { await page.selectOption('[data-workspace]', 'design'); await page.waitForTimeout(300); }
+  await tool('drawing');
+  await page.waitForFunction(() => window.partcraft.mode === 'drawing' && window.partcraft.drawing?.sheet, null, { timeout: 20000 });
+  const sheet = (fn) => pc(fn);
+  const draw = (k) => page.locator(`[data-props] [data-draw="${k}"]`);
+  const type = async (loc, v) => { await loc.fill(v); await loc.press('Enter'); await page.waitForTimeout(350); };
+  const paper = () => page.evaluate(() => { const r = document.querySelector('[data-sheet] svg .pc-sheet-paper'); return [Number(r.getAttribute('width')), Number(r.getAttribute('height'))]; });
+  const corner = () => sheet(() => { const q = window.partcraft.drawing.sheet, c = Object.values(q.titleCells); return [q.w - Math.max(...c.map((x) => x.x + x.w)), Math.min(...c.map((x) => x.y))]; });
+
+  // 1 sizes
+  await draw('sheet-size').selectOption('a4x3'); await page.waitForTimeout(400);
+  ok((await paper()).join() === '630,297', 'A4×3: the sheet in the page is 630 × 297 (' + await paper() + ')');
+  const c = await corner();
+  ok(Math.abs(c[0] - 10) < 1e-6 && Math.abs(c[1] - 10) < 1e-6, 'A4×3: the title block is at the bottom right, on the border (' + c + ')');
+  await shot('mw654-a4x3');
+  await draw('sheet-size').selectOption('custom'); await page.waitForTimeout(400);
+  await type(draw('custom-w'), '500'); await type(draw('custom-h'), '250');
+  ok((await paper()).join() === '500,250' && await sheet(() => window.partcraft.part.drawing.sheet === 'custom:500x250'), 'Custom 500 × 250: ' + await paper());
+  await type(draw('custom-w'), '20');
+  ok((await paper()).join() === '500,250' && /150/.test(await h.statusText()), 'a width of 20 mm is refused in words: ' + await h.statusText());
+  await draw('custom-unit').selectOption('in'); await page.waitForTimeout(200);
+  ok((await draw('custom-w').inputValue()) === '19.685', 'in inches the width reads 19.685');
+  await draw('custom-unit').selectOption('mm'); await page.waitForTimeout(200);
+  ok(await draw('orientation').count() === 0, 'a custom size has no orientation to turn');
+  await shot('mw654-custom');
+  await draw('sheet-size').selectOption('a3'); await page.waitForTimeout(400);
+
+  // 2 text height
+  await page.click('[data-props] [data-dim="modeldims"]'); await page.waitForTimeout(700);
+  const figures = () => sheet(() => window.partcraft.drawing.sheet.dims.map((q) => ({ id: q.id, h: q.h })));
+  const before = await figures();
+  ok(before.length > 0, "the part's dimensions are on the sheet: " + before.length);
+  await type(page.locator('[data-props] [data-dim="text-height"]'), '5');
+  const after = await figures();
+  ok(await sheet(() => window.partcraft.part.drawing.textHeight === 5) && after.every((q, i) => q.h > before[i].h * 1.35), 'text height 5: every dimension figure grows (' + before[0].h + ' → ' + after[0].h + ')');
+  const first = after[0].id;
+  if (await page.locator('[data-props] details:has([data-dim-row]):not([open])').count()) await page.click('[data-props] details:has([data-dim-row]) summary');
+  await page.click(`[data-props] [data-dim-row="${first}"] button`); await page.waitForTimeout(300);
+  await type(page.locator('[data-props] [data-dim="height"]'), '3.5');
+  const own = await figures();
+  ok(Math.abs(own[0].h - before[0].h) < 1e-9 && own.slice(1).every((q, i) => q.h === after[i + 1].h), 'one dimension at 3.5 keeps its own, the others stay 5 mm (' + own.map((q) => q.h).join(' ') + ')');
+  const onScreen = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-sheet] svg text')].map((t) => Number(t.getAttribute('font-size'))))].sort());
+  ok(onScreen.includes(5) && onScreen.includes(3.5), 'the sheet in the page writes figures of 5 and 3.5 mm: ' + onScreen);
+  await shot('mw654-text-height');
+  await page.click('[data-props] [data-dim="done"]'); await page.waitForTimeout(200);
+
+  // 3 hidden lines blue: screen, PDF, DXF
+  await page.click('[data-props] [data-line-kind="hidden"] button[data-color="blue"]'); await page.waitForTimeout(400);
+  const ink = await page.evaluate(() => [...document.querySelectorAll('[data-sheet] svg path.pc-sheet-ink[stroke-dasharray="2 1"]')].map((p) => getComputedStyle(p).stroke));
+  ok(ink.length > 0 && ink.every((s) => s === 'rgb(20, 71, 184)'), 'hidden lines are blue on screen: ' + ink);
+  await shot('mw654-hidden-blue');
+  const save = async (click, name) => { const dl = page.waitForEvent('download', { timeout: 60000 }); await click(); const d = await dl; const p = path.join(h.OUT, name); await d.saveAs(p); return { p, file: d.suggestedFilename(), bytes: fs.readFileSync(p) }; };
+  const pdf = await save(() => page.click('[data-props] button:has-text("Export PDF")'), 'mw654.pdf');
+  let ops = '';
+  for (let i = 0; (i = pdf.bytes.indexOf('stream\n', i)) >= 0; i += 7) { try { ops += zlib.inflateSync(pdf.bytes.subarray(i + 7, pdf.bytes.indexOf('\nendstream', i))).toString('latin1'); } catch { /* not a packed stream */ } }
+  ok(ops.includes('0.0784 0.2784 0.7216 RG'), 'the PDF strokes in that blue');
+  const dxf = (await save(() => page.click('[data-props] [data-sheet-format="dxf"]'), 'mw654.dxf')).bytes.toString('latin1').split(/\r?\n/).map((x) => x.trim());
+  let layerColor = null;
+  for (let i = 0; i + 1 < dxf.length; i += 2) if (dxf[i] === '2' && dxf[i + 1] === 'PC-HIDDEN') { for (let k = i + 2; k + 1 < dxf.length && dxf[k] !== '0'; k += 2) if (dxf[k] === '62') layerColor = Number(dxf[k + 1]); if (layerColor !== null) break; }
+  ok(layerColor !== null && layerColor > 140 && layerColor < 180, 'the DXF layer PC-HIDDEN has a blue color number: ' + layerColor);
+
+  // 4 three sheets, tick 1 and 3, PNG 150 DPI
+  await draw('sheet-add').click(); await page.waitForTimeout(500);
+  await draw('sheet-add').click(); await page.waitForTimeout(500);
+  await draw('sheet-pick').selectOption('s1'); await page.waitForTimeout(400);
+  await page.click('[data-props] [data-export-sheets-open]');
+  await page.waitForSelector('dialog[open] [data-export-sheets="3"]');
+  await page.locator('dialog[open] [data-export-sheet="2"]').uncheck();
+  await page.locator('dialog[open] [data-export-format]').selectOption('png');
+  await page.locator('dialog[open] [data-export-dpi]').selectOption('150');
+  const info = await page.locator('dialog[open] [data-export-info]').textContent();
+  ok(/Sheet 1: 2480 × 1754 pixels/.test(info) && /Sheet 3: 2480 × 1754/.test(info) && !/Sheet 2/.test(info), 'the dialog says the pixel sizes: ' + info);
+  await shot('mw654-export-dialog');
+  const zip = await save(() => page.click('dialog[open] button[data-key="save"]'), 'mw654.zip');
+  const files = [];
+  for (let at = 0; zip.bytes.readUInt32LE(at) === 0x04034b50;) {
+    const size = zip.bytes.readUInt32LE(at + 18), nl = zip.bytes.readUInt16LE(at + 26), el = zip.bytes.readUInt16LE(at + 28), from = at + 30 + nl + el;
+    files.push({ name: zip.bytes.subarray(at + 30, at + 30 + nl).toString(), data: zip.bytes.subarray(from, from + size) });
+    at = from + size;
+  }
+  ok(zip.file.endsWith('.zip') && files.length === 2 && /sheet 1\.png$/.test(files[0].name) && /sheet 3\.png$/.test(files[1].name), 'a zip with two PNGs: ' + files.map((f) => f.name).join(', '));
+  ok(files.every((f) => f.data.readUInt32BE(16) === 2480 && f.data.readUInt32BE(20) === 1754 && f.data.subarray(37, 41).toString() === 'pHYs' && f.data.readUInt32BE(41) === 5906), 'each is 2480 × 1754 pixels and says 150 DPI');
+  if (files.length) fs.writeFileSync(path.join(h.OUT, 'mw654-sheet1.png'), files[0].data);
+  const pixels = await page.evaluate(async (b64) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let dark = 0, blue = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 90) dark++; if (d[i] < 90 && d[i + 2] > 140 && d[i + 1] < 140) blue++; }
+    return { dark, blue };
+  }, files[0]?.data.toString('base64') || '');
+  ok(pixels.dark > 5000 && pixels.blue > 100, 'sheet 1 as a picture has black lines and words and blue hidden lines: ' + JSON.stringify(pixels));
+  // one ticked sheet: one file
+  await page.click('[data-props] [data-export-sheets-open]');
+  await page.waitForSelector('dialog[open] [data-export-sheets="3"]');
+  for (const n of ['1', '2']) await page.locator(`dialog[open] [data-export-sheet="${n}"]`).uncheck();
+  const one = await save(() => page.click('dialog[open] button[data-key="save"]'), 'mw654-one.png');
+  ok(one.file.endsWith('sheet 3.png'), 'one ticked sheet is one PNG: ' + one.file);
+
+  const saved = await pc(() => { const t = window.partcraft.P.toJSON(window.partcraft.part); const p = window.partcraft.P.readPart(t); return { v: JSON.parse(t).version, th: p.drawing.textHeight, own: p.drawing.dims[0].th, lc: p.drawing.lineColors?.hidden }; });
+  ok(saved.v >= 64 && saved.th === 5 && saved.own === 3.5 && saved.lc === '#1447b8', 'saved and read back: ' + JSON.stringify(saved));
+  const app = h.problems.filter((p) => !/status of 429|Too Many Requests/.test(p));
+  ok(app.length === 0, 'no console errors' + (app.length ? ': ' + app.join(' | ') : ''));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { startHarness, cliArgs } = await import('./browser-harness.mjs');
   const h = await startHarness(cliArgs());
   const row = process.argv.includes('--row') ? process.argv[process.argv.indexOf('--row') + 1] : null;
-  try { if (row !== 'MW.193') await run(h); if (!row || row === 'MW.193') await rowMW193(h); } catch (err) { await h.failed(err); }
+  try { if (!row) await run(h); if (!row || row === 'MW.193') await rowMW193(h); if (!row || row === 'MW.654') await rowMW654(h); } catch (err) { await h.failed(err); }
   await h.finish();
 }

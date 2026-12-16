@@ -14,14 +14,21 @@ export async function start(tag, shotName, opts = {}) {
   const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + (typeof d === 'string' ? d : JSON.stringify(d)) + ')' : '')); } };
   const t0 = Date.now();
   const { fixtureIfc } = await import(pathToFileURL(path.join(ROOT, 'tools/bimcraft-test/ifc-fixture.mjs')).href);
-  const { chromium } = await import('playwright-core');
-  const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-  const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-  const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-  const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(ROOT, 'tools/cadcraft-test/admin.php'), 'session', tag], { encoding: 'utf8' }).trim().split('\n').pop());
-  const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  // on the GPU workstation (tools/gpu-remote/run.sh --lab) the browser, the sign-in and the way to the site are browser.mjs's own
+  const R = process.env.CC_GPU_REMOTE === '1' ? await import('../gpu-remote/browser.mjs') : null;
+  const { chromium } = R ? {} : await import('playwright-core');
+  let browser, cookies;
+  if (R) { browser = await R.launch({ webgl: true }); cookies = R.labCookie(); }
+  else {
+    const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+    const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+    const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+    const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(ROOT, 'tools/cadcraft-test/admin.php'), 'session', tag], { encoding: 'utf8' }).trim().split('\n').pop());
+    browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    cookies = [{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }];
+  }
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1440, height: 900 }, serviceWorkers: 'block', acceptDownloads: true });
-  await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await ctx.addCookies(cookies);
   await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('cc-tours', 'off'); } catch { /* another origin */ } });
   const problems = [];
   const page = await ctx.newPage();
@@ -76,7 +83,7 @@ export async function start(tag, shotName, opts = {}) {
     ok(problems.length === 0, 'no console errors or page errors', problems.slice(0, 4));
     console.log(`\n${pass} ok, ${fail} failed, ${secs} s`);
     await browser.close();
-    try { execFileSync('sudo', ['-u', 'www-data', 'php', path.join(ROOT, 'tools/cadcraft-test/admin.php'), 'down', tag]); } catch { /* already gone */ }
+    try { if (!R) execFileSync('sudo', ['-u', 'www-data', 'php', path.join(ROOT, 'tools/cadcraft-test/admin.php'), 'down', tag]); } catch { /* already gone */ }
     process.exit(fail ? 1 : 0);
   };
   return { page, ok, shot, load, newPlan, settled, at, planClick, tool, pick, keyOf, spotOf, finish, fixtureIfc, problems, ctx, browser };

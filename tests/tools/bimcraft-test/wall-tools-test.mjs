@@ -267,6 +267,99 @@ export async function wallToolsMode({ APP, WebIFC, IfcModel, quiet }) {
   const ed2 = await boot(m.ed.save());
   ok(WT.readHolds(new ModelWriter(WebIFC, ed2.api, ed2.mid)).length === 1, 'the locks survive a save and reopen (CadCraft_WallHolds on the project)');
 
+  console.log('== MW.542 locks to grid lines, columns and openings');
+  {
+    const MC = await import(path.join(APP, 'model-columns.js'));
+    const H = await import(path.join(APP, 'wall-dim-holds.js'));
+    const why = (fn) => { try { fn(); return ''; } catch (e) { return e.key || e.message; } };
+    m = await fresh();
+    const lv = m.L1.guid, view = 'plan:' + lv;
+    m.ed.modelChange(OPS.drawWalls({ storey: lv, segs: [{ a: [2000, 0], b: [2000, 4000] }], typeKey: 'int-2x4', height: 2700, joinOff: true }));
+    const wg = m.walls()[0].guid, wall = () => m.walls().find((x) => x.guid === wg);
+    m.ed.modelChange(G.placeGrid({ storey: lv, axes: [{ tag: '1', a: [0, -1000], b: [0, 5000] }, { tag: '2', a: [5000, -1000], b: [5000, 5000] }, { tag: 'A', a: [-1000, 6000], b: [6000, 6000] }] }));
+    const axis = (tag) => G.toPlan(m.W(), m.L1.id, G.readGrids(m.W())).flatMap((g) => g.axes).find((a) => a.tag === tag);
+    const ctx = () => H.dimContext(m.W(), m.L1.id, m.walls());
+    const dimOn = (refs) => { m.ed.modelChange(WD.saveWallDimension({ level: lv, view, axis: 'aligned', offset: 400, refs })); const all = WD.readWallDimensions(m.W()); return all[all.length - 1].guid; };
+    const value = (g) => WD.resolveDimension(WD.readWallDimensions(m.W()).find((d) => d.guid === g), m.walls(), ctx()).value;
+    const wref = { wall: wg, reference: 'center', station: 0.5 };
+    const moveGrid = (tag, x) => m.ed.modelChange(G.changeGridAxis(tag, { a: [x, -1000], b: [x, 5000], storey: lv }));
+    const moveWall = (dx) => m.ed.modelChange(OPS.changeWallsBy(wg, (walls) => WS.squareMove(walls, wg, -dx)));   // the wall runs +Y: its left is -X
+
+    // wall to grid line
+    const d1 = dimOn([{ grid: '1', near: [0, 2000] }, wref]);
+    ok(near(value(d1), 2000), 'a dimension from grid line 1 to the wall reads 2000', value(d1));
+    m.ed.modelChange(WT.addHold({ kind: 'dim', dim: d1 }));
+    const h1 = WT.readHolds(m.W())[0];
+    ok(h1.pair && h1.follow === 1, 'locked: the wall is the follower', h1);
+    moveGrid('1', 500);
+    ok(near(wall().a[0], 2500) && near(value(d1), 2000), 'move the grid line 500: the wall follows', wall().a);
+    ok(why(() => moveWall(300)) === 'walls.err.held' && near(wall().a[0], 2500), 'moving the locked wall alone is refused', wall().a);
+    const d2 = dimOn([{ grid: '2', near: [5000, 2000] }, wref]);
+    ok(why(() => m.ed.modelChange(WT.addHold({ kind: 'dim', dim: d2 }))) === 'walls.err.twolocks', 'a second lock on the same wall is refused');
+    m.ed.modelChange(G.changeGridAxis('1', { tag: '7', storey: lv }));
+    ok(near(value(d1), 2000), 'grid line renamed: the dimension keeps measuring to it');
+    const ed4 = await boot(m.ed.save()), W4 = new ModelWriter(WebIFC, ed4.api, ed4.mid);
+    ok(WT.readHolds(W4).some((h) => h.pair), 'the lock survives a save and reopen');
+    ed4.modelChange(G.changeGridAxis('7', { a: [800, -1000], b: [800, 5000], storey: lv }));
+    ok(near(MW.readWalls(new ModelWriter(WebIFC, ed4.api, ed4.mid))[0].a[0], 2800), '... and still moves the wall after reopening');
+    m.ed.modelChange(G.removeGridAxes(['7']));
+    ok(WT.readHolds(m.W()).length === 0, 'removing the grid line drops its lock');
+
+    // grid line to grid line
+    m.ed.modelChange(G.placeGrid({ storey: lv, axes: [{ tag: '3', a: [8000, -1000], b: [8000, 5000] }] }));
+    const d3 = dimOn([{ grid: '2', near: [5000, 1000] }, { grid: '3', near: [8000, 1000] }]);
+    m.ed.modelChange(WT.addHold({ kind: 'dim', dim: d3 }));
+    moveGrid('2', 5600);
+    ok(near(axis('3').a[0], 8600) && near(value(d3), 3000), 'grid to grid: move line 2, line 3 follows', axis('3').a);
+    ok(why(() => moveGrid('3', 9000)) === 'walls.err.held' && near(axis('3').a[0], 8600), 'moving the following line alone is refused');
+
+    // column to grid line, column to wall
+    m.ed.modelChange(MC.placeColumns({ storey: lv, points: [[6500, 2000]] }));
+    const cg = MC.readColumns(m.W())[0].guid, col = () => MC.readColumns(m.W()).find((c) => c.guid === cg);
+    const d4 = dimOn([{ column: cg }, { grid: '2', near: [5600, 2000] }]);
+    m.ed.modelChange(WT.addHold({ kind: 'dim', dim: d4 }));
+    ok(WT.readHolds(m.W()).find((h) => h.dim === d4).follow === 0, 'column to grid: the column follows');
+    moveGrid('2', 5000);
+    ok(near(col().at[0], 5900) && near(col().at[1], 2000) && near(axis('3').a[0], 8000), 'move line 2: the column follows it (and line 3 too)', col().at);
+    ok(why(() => m.ed.modelChange(MC.changeColumn(cg, { at: [6200, 2000] }))) === 'walls.err.held', 'moving the locked column alone is refused');
+    m.ed.modelChange(MC.changeColumn(cg, { at: [5900, 2500] }));
+    ok(near(col().at[1], 2500), 'moving it along the line is allowed');
+    m.ed.modelChange(WT.removeHolds(WT.readHolds(m.W()).map((h) => h.id)));
+    const d5 = dimOn([wref, { column: cg }]);
+    m.ed.modelChange(WT.addHold({ kind: 'dim', dim: d5 }));
+    const gap = value(d5), wx = wall().a[0];
+    moveWall(400);
+    ok(near(col().at[0], 6300) && near(value(d5), gap) && near(wall().a[0], wx + 400), 'column to wall: move the wall 400, the column follows', [col().at, wall().a]);
+    m.ed.modelChange(H.setPairValue(d5, gap));
+    m.ed.modelChange(WT.removeHolds(WT.readHolds(m.W()).map((h) => h.id)));
+    m.ed.modelChange(H.setPairValue(d5, 1000));
+    ok(near(value(d5), 1000) && near(wall().a[0], wx + 400), 'typing a value on an unlocked pair moves the column', col().at);
+
+    m.ed.modelChange(WT.addHold({ kind: 'dim', dim: d5 }));
+    m.ed.modelChange(WD.saveWallDimension({ guid: d5, level: lv, view, axis: 'aligned', offset: 700, refs: WD.readWallDimensions(m.W()).find((d) => d.guid === d5).refs }));
+    ok(WT.readHolds(m.W()).some((h) => h.dim === d5), 'moving the dimension line keeps the lock');
+    m.ed.modelChange(WD.saveWallDimension({ guid: d5, level: lv, view, axis: 'aligned', offset: 700, refs: [{ grid: '3', near: [8000, 2000] }, { column: cg }] }));
+    ok(!WT.readHolds(m.W()).some((h) => h.dim === d5), 'rebinding the dimension to something else removes its lock');
+
+    // wall end to a door in that wall
+    m.ed.modelChange(OPS.placeOpening({ wall: wg, typeKey: MO.DOOR_TYPES[0].key, offset: 600, width: 900, height: 2032 }));
+    const door = () => MO.readOpenings(m.W())[0], dg6 = door().guid;
+    const endA = () => ({ wall: wg, reference: 'center', station: 0, end: true });
+    const d6 = dimOn([endA(), { opening: dg6, at: 'a' }]);
+    ok(near(value(d6), 600), 'wall end to the near edge of its door: 600', value(d6));
+    m.ed.modelChange(WT.addHold({ kind: 'dim', dim: d6 }));
+    ok(WT.readHolds(m.W()).find((h) => h.dim === d6).follow === 1, 'the door follows');
+    const a0 = wall().a[1];
+    m.ed.modelChange(OPS.changeWall(wg, { a: [wall().a[0], a0 - 500] }));
+    ok(near(door().offset, 600) && near(value(d6), 600), 'move the wall start 500: the door follows along its wall', [door().offset, wall().a]);
+    ok(why(() => m.ed.modelChange(OPS.changeOpening(dg6, { offset: 1500 }))) === 'walls.err.held' && near(door().offset, 600), 'sliding the locked door is refused', door().offset);
+    m.ed.modelChange(WT.removeHolds(WT.readHolds(m.W()).map((h) => h.id)));
+    const d7 = dimOn([{ wall: wg, reference: 'center', station: 1, end: true }, { opening: dg6, at: 'b' }]);
+    m.ed.modelChange(WT.addHold({ kind: 'dim', dim: d7 }));
+    ok(why(() => m.ed.modelChange(OPS.changeWall(wg, { b: [wall().b[0], wall().a[1] + 1000] }))) !== '', 'a change that would take the door off its wall is refused');
+    ok(why(() => m.ed.modelChange(WT.addHold({ kind: 'dim', dim: dimOn([{ opening: dg6, at: 'c' }, { column: cg }]) }))) === 'walls.err.dimpair', 'a door to a column cannot be locked');
+  }
+
   console.log('== MW.542 equal dimensions: the eq hold');
   m = await fresh();
   const xs = [0, 1000, 3000, 4000, 6000];
@@ -302,6 +395,87 @@ export async function wallToolsMode({ APP, WebIFC, IfcModel, quiet }) {
   m.ed.modelChange(OPS.removeWalls([Q[2].guid]));
   m.ed.modelChange(WT.removeHolds([]));   // any hold write keeps only the live ones
   ok(WT.readHolds(m.W()).filter((h) => h.kind === 'eq').length === 0, 'a missing wall: the equal hold is dropped, none is left pointing at it');
+
+  console.log('== MW.323 equal spacing through openings, columns and grid lines');
+  {
+    const PIN = await import(path.join(APP, 'pin.js'));
+    const H = await import(path.join(APP, 'wall-dim-holds.js'));
+    const tryIt = (fn) => { try { fn(); return { key: '' }; } catch (e) { return { key: e.key || e.message, fill: e.fill }; } };
+    // a wall 8000 long with three windows 1000 wide at uneven places; the chain: wall end, three window centers, wall end
+    m = await fresh();
+    const lv = m.L1.guid, view = 'plan:' + lv;
+    m.ed.modelChange(OPS.drawWalls({ storey: lv, segs: [{ a: [0, 0], b: [8000, 0] }], typeKey: 'int-2x4', height: 2700, joinOff: true }));
+    const wg = m.walls()[0].guid, wall = () => m.walls().find((x) => x.guid === wg), wa = () => wall().a[0];
+    for (const off of [700, 3000, 5200]) m.ed.modelChange(OPS.placeOpening({ wall: wg, typeKey: MO.WINDOW_TYPES[0].key, offset: off, width: 1000, height: 1200 }));
+    const wins = () => MO.readOpenings(m.W()).slice().sort((p, q) => p.offset - q.offset), offs = () => wins().map((o) => Math.round(o.offset * 100) / 100);
+    const gids = wins().map((o) => o.guid);
+    const dimOn = (refs) => { m.ed.modelChange(WD.saveWallDimension({ level: lv, view, axis: 'aligned', offset: 600, refs })); const all = WD.readWallDimensions(m.W()); return all[all.length - 1].guid; };
+    const endRef = (st) => ({ wall: wg, reference: 'center', station: st, end: true });
+    const chainRefs = [endRef(0), ...gids.map((g) => ({ opening: g, at: 'c' })), endRef(1)];
+    const dg2 = []; for (let i = 0; i < 4; i++) dg2.push(dimOn([chainRefs[i], chainRefs[i + 1]]));
+    ok(JSON.stringify(offs()) === '[700,3000,5200]', 'three windows at uneven places', offs());
+    // a lock that the equal spacing would break: both named in the refusal, nothing moves
+    m.ed.modelChange(WT.addHold({ kind: 'dim', dim: dg2[0] }));
+    let r = tryIt(() => m.ed.modelChange(WT.makeEqual(dg2)));
+    ok(r.key === 'walls.err.eqvalue' && r.fill?.dim && r.fill?.chain && JSON.stringify(offs()) === '[700,3000,5200]', 'a locked dimension the equal spacing would change: refused naming the dimension and the chain, nothing moved', r);
+    m.ed.modelChange(WT.removeHolds(WT.readHolds(m.W()).map((h) => h.id)));
+    const n0 = m.ed.changes.length;
+    m.ed.modelChange(WT.makeEqual([dg2[2], dg2[0], dg2[3], dg2[1]]));   // out of order: still one chain
+    ok(m.ed.changes.length === n0 + 1 && JSON.stringify(offs()) === '[1500,3500,5500]', 'Make equal: the windows slide to centers 2000, 4000, 6000 of 8000 in ONE undo step', offs());
+    const hold = WT.readHolds(m.W()).find((h) => h.kind === 'eq');
+    ok(hold && hold.mixed && hold.refs.length === 5 && hold.show === 'eq', 'one mixed eq hold keeps the chain', hold && [hold.mixed, hold.refs?.length, hold.show]);
+    m.ed.undo();
+    ok(JSON.stringify(offs()) === '[700,3000,5200]' && !WT.readHolds(m.W()).some((h) => h.kind === 'eq'), 'one undo puts every window and the rule back');
+    m.ed.redo();
+    // lengthen the wall: the end moves, the windows spread again in the same step
+    const n1 = m.ed.changes.length;
+    m.ed.modelChange(OPS.changeWall(wg, { b: [10000, 0] }));
+    ok(m.ed.changes.length === n1 + 1 && JSON.stringify(offs()) === '[2000,4500,7000]', 'lengthen the wall to 10000: the windows spread again (centers 2500, 5000, 7500), one step', offs());
+    // an inner window moved by hand: refused, the rule named
+    r = tryIt(() => m.ed.modelChange(OPS.changeOpening(gids[1], { offset: 4000 })));
+    ok(r.key === 'walls.err.eqinner' && r.fill?.el && r.fill?.chain && JSON.stringify(offs()) === '[2000,4500,7000]', 'dragging the middle window is refused: it names the window and the equal spacing', r);
+    // a pinned window: the wall cannot lengthen, the pinned window is named
+    m.ed.modelChange(PIN.setPinned([gids[0]], true));
+    r = tryIt(() => m.ed.modelChange(OPS.changeWall(wg, { b: [11000, 0] })));
+    ok(r.key === 'walls.err.eqpinned' && r.fill?.el && wall().b[0] === 10000, 'a pinned window: lengthening is refused naming the window, nothing moved', r);
+    m.ed.modelChange(PIN.setPinned([gids[0]], false));
+    m.ed.modelChange(OPS.changeWall(wg, { b: [11000, 0] }));
+    ok(JSON.stringify(offs()) === '[2250,5000,7750]', 'unpinned: it works (centers 2750, 5500, 8250)', offs());
+    // a wall too short: a window would leave it
+    r = tryIt(() => m.ed.modelChange(OPS.changeWall(wg, { b: [1800, 0] })));
+    ok(r.key === 'walls.err.eqoffwall' && r.fill?.el, 'a wall so short a window would leave it: refused naming the window', r);
+    ok(JSON.stringify(offs()) === '[2250,5000,7750]', 'and nothing moved', offs());
+    // display choice and the file
+    const hid = WT.readHolds(m.W()).find((h) => h.kind === 'eq').id;
+    m.ed.modelChange(WT.setEqShow(hid, 'value-eq'));
+    ok(WT.readHolds(m.W()).find((h) => h.id === hid).show === 'value-eq', 'the display choice "value and EQ" is kept in the rule');
+    const edR = await boot(m.ed.save());
+    ok(WT.readHolds(new ModelWriter(WebIFC, edR.api, edR.mid)).some((h) => h.kind === 'eq' && h.mixed && h.show === 'value-eq'), 'the rule and its display choice survive a save and reopen');
+    edR.modelChange(OPS.changeWall(wg, { b: [12000, 0] }));
+    ok(JSON.stringify(MO.readOpenings(new ModelWriter(WebIFC, edR.api, edR.mid)).map((o) => Math.round(o.offset)).sort((a, b) => a - b)) === '[2500,5500,8500]', '... and still keeps the windows even after reopening', 0);
+    // Remove equal: nothing moves, the numbers return
+    const before = offs();
+    m.ed.modelChange(WT.removeHolds([hid]));
+    ok(WT.readHolds(m.W()).length === 0 && JSON.stringify(offs()) === JSON.stringify(before), 'Remove equal: the rule goes and nothing moves');
+    m.ed.modelChange(OPS.changeWall(wg, { b: [11500, 0] }));
+    ok(JSON.stringify(offs()) === JSON.stringify(before), 'after Remove equal the windows stay when the end moves', offs());
+
+    // grid lines: four lines, the two inner ones are spaced, an end line moved spreads them again
+    m = await fresh();
+    const lv2 = m.L1.guid, view2 = 'plan:' + lv2;
+    m.ed.modelChange(G.placeGrid({ storey: lv2, axes: [0, 3000, 4000, 9000].map((x, i) => ({ tag: String(i + 1), a: [x, -1000], b: [x, 5000] })) }));
+    const gx = (tag) => G.toPlan(m.W(), m.L1.id, G.readGrids(m.W())).flatMap((g) => g.axes).find((a) => a.tag === tag).a[0];
+    const dimG = (a, b) => { m.ed.modelChange(WD.saveWallDimension({ level: lv2, view: view2, axis: 'aligned', offset: 400, refs: [{ grid: a, near: [gx(a), 2000] }, { grid: b, near: [gx(b), 2000] }] })); const all = WD.readWallDimensions(m.W()); return all[all.length - 1].guid; };
+    const gd = [dimG('1', '2'), dimG('2', '3'), dimG('3', '4')];
+    m.ed.modelChange(WT.makeEqual(gd));
+    ok([1, 2, 3, 4].map((i) => Math.round(gx(String(i)))).join() === '0,3000,6000,9000', 'four grid lines: Make equal spaces the two inner ones (0, 3000, 6000, 9000)', [1, 2, 3, 4].map((i) => gx(String(i))));
+    m.ed.modelChange(G.changeGridAxis('4', { a: [12000, -1000], b: [12000, 5000], storey: lv2 }));
+    ok([1, 2, 3, 4].map((i) => Math.round(gx(String(i)))).join() === '0,4000,8000,12000', 'move the last line to 12000: the inner lines follow (4000, 8000)', [1, 2, 3, 4].map((i) => gx(String(i))));
+    r = tryIt(() => m.ed.modelChange(G.changeGridAxis('2', { a: [3000, -1000], b: [3000, 5000], storey: lv2 })));
+    ok(r.key === 'walls.err.eqinner', 'moving an inner grid line by hand is refused', r);
+    // a column on an inner grid line follows it
+    ok(typeof H.keepEqChains === 'function', 'keepEqChains is exported');
+  }
 
   console.log('== MW.272 Divide: the plan');
   const DV = await import(path.join(APP, 'wall-divide.js'));

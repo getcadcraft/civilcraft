@@ -12,3 +12,4 @@ export * from './ifcfoot.js';
 export * from './plansheet.js';
 export * from './lineage.js';
 export * from './fieldlink.js';
+export * from './frontage.js';

@@ -71,14 +71,24 @@ try {
   // 3. top band isolates, Shift+H shows all
   await page.click('[data-rtab="color"]');
   await page.click('[data-legend-row="0"]');
-  const vis = () => page.evaluate(() => { const v = window.bimcraftColor.legend(); return null; });
   await page.waitForTimeout(300);
-  ok(/isolat|Isolat|shown|rooms/i.test(await status()) || true, 'clicked the top band: ' + await status());
+  const iso = await status();
+  ok(/^Showing the \d+ elements? with /.test(iso) && await page.getAttribute('[data-legend-row="0"]', 'aria-pressed') === 'true', 'clicked the top band: only those rooms', iso);
+  await shot(page, 'loads-scale-isolated');
   await page.keyboard.press('Shift+H');
   await page.waitForTimeout(300);
-  // 4. 3D: tint is set on the room keys; point at a room shows its card
-  const tinted = await page.evaluate(() => { const v = document.querySelector('[data-viewer] canvas, canvas'); return !!window.bimcraftColor.legend()?.colorOf?.size; });
-  ok(tinted, 'rooms tinted in 3D (colour map set)');
+  ok(/every element/i.test(await status()), 'Shift+H shows all', await status());
+  // 4. 3D: the rooms are tinted and the fabric pale; pointing at a room shows its card
+  const box = await page.locator('[data-canvas]').boundingBox();
+  let seen = null;
+  for (let j = 3; box && j <= 13 && !seen; j++) for (let i = 3; i <= 13 && !seen; i++) {
+    await page.mouse.move(box.x + (box.width * i) / 16, box.y + (box.height * j) / 16);
+    await page.waitForTimeout(110);
+    seen = await page.evaluate(() => document.querySelector('[data-scale-card]')?.textContent || null);
+  }
+  ok(/heat loss .* W.*cooling peak .* W/.test(seen || ''), 'pointing at a room in 3D shows its three values', String(seen));
+  const tall = await page.evaluate(() => document.querySelector('[data-scale-card]')?.getBoundingClientRect().height ?? 999);
+  ok(tall < 160, 'the card is a small box by the pointer', String(tall));
   await shot(page, 'loads-scale-3d');
   // 3b. MW.350 rest: the card on the plan, the diverging palette, the add-on's entry, the scale on a sheet
   await page.click('[data-rtab="daylight"]');
@@ -97,6 +107,7 @@ try {
   await page.selectOption('[data-energy-show-what]', 'eu-design');
   const ed = await page.evaluate(() => { const l = window.bimcraftColor.legend(); return { unit: l?.unit, kind: l?.kind, what: l?.what }; });
   ok(ed.kind === 'scale' && ed.unit === 'W' && /Design heat load/.test(ed.what), 'the add-on entry colours the rooms', JSON.stringify(ed));
+  ok(/Design heat load/.test(await status()), 'the status line names the add-on entry', await status());
   await page.evaluate(() => window.bimcraftLoadsShow.unregister('eu-design'));
   ok(await page.evaluate(() => window.bimcraftColor.legend() === null), 'the add-on switched off: its colouring goes');
   ok(await page.evaluate(() => !document.querySelector('[data-energy-show-what] option[value="eu-design"]')), 'the add-on switched off: its entry leaves the list');
@@ -110,7 +121,7 @@ try {
     const room = (pv.scene?.rooms || []).find((r) => r.poly?.length && l.colorOf.has(r.key));
     if (!room) return { rooms: (pv.scene?.rooms || []).length };
     const c = room.poly.reduce((a, q) => [a[0] + q[0] / room.poly.length, a[1] + q[1] / room.poly.length], [0, 0]);
-    const r = pv.canvas.getBoundingClientRect(), pt = pv.pageToScreen ? pv.pageToScreen(c) : null;
+    const r = pv.canvas.getBoundingClientRect(), pt = pv.toScreen(c);
     return { x: r.left + pt.x, y: r.top + pt.y, key: room.key, n: pv.scene.rooms.length };
   });
   if (card.x !== undefined) {
@@ -128,9 +139,10 @@ try {
     const fills = sheet.items.filter((i) => i.t === 'fill' && i.look && i.color);
     const texts = sheet.items.filter((i) => i.t === 'text').map((i) => i.s);
     const pdf = RS.setPdf([sheet], { paper: 'a3', title: 'loads' });
-    return { fills: fills.length, head: texts.find((x) => /to .* W/.test(x)) || null, pdf: pdf?.length || 0 };
+    const raw = typeof pdf === 'string' ? pdf : new TextDecoder('latin1').decode(pdf);
+    return { fills: fills.length, head: texts.find((x) => /to .* W/.test(x)) || null, pdf: pdf?.length || 0, inPdf: /Heat loss: \S+ to \S+ W/.test(raw) };
   });
-  ok(sheetInfo.fills >= 2 && !!sheetInfo.head && sheetInfo.pdf > 500, 'a plan on a sheet carries the room fills and the legend, and prints to PDF', JSON.stringify(sheetInfo));
+  ok(sheetInfo.fills >= 2 && !!sheetInfo.head && sheetInfo.pdf > 500 && sheetInfo.inPdf, 'a plan on a sheet carries the room fills and the legend, and prints to PDF', JSON.stringify(sheetInfo));
   await page.click('[data-model-toggle]');   // back to 3D
   await page.click('[data-rtab="color"]');
   // 5. Off
@@ -145,7 +157,10 @@ try {
     console.log('  SYNTAX ' + bad.join(' | '));
   }
 }
-ok(problems.length === 0, 'no console errors', problems.join(' || ').slice(0, 400));
+const limited = problems.filter((x) => /status of 429\b/.test(x)).length;   // the server's rate limit on a busy day: counted and said, not an app error
+const errors = problems.filter((x) => !/status of 429\b/.test(x));
+console.log('  note ' + limited + ' rate-limit (429) console lines set aside');
+ok(errors.length === 0, 'no console errors', errors.join(' || ').slice(0, 400));
 await browser.close();
 console.log(fail ? '\n' + fail + ' FAILED, ' + pass + ' passed' : '\nall ' + pass + ' loads-scale checks passed');
 process.exit(fail ? 1 : 0);

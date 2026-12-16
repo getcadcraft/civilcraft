@@ -15,6 +15,7 @@ import { cabinetElements } from './lib/elements.js';
 import { planEnts } from './lib/drawings.js';
 import { toModel } from './lib/fromroom.js';
 import { HOST_CSS } from './lib/hoststyle.js';
+import { fillHost } from './lib/fillbim.js';
 
 export const PSET = 'CabinetCraft';
 const CLASSES = ['IFCFURNITURE', 'IFCFURNISHINGELEMENT', 'IFCBUILDINGELEMENTPROXY'];
@@ -50,7 +51,7 @@ export function writeElements(w, storeyGuid, els, key, project) {
     items.forEach((it, i) => w.styleItem(it, styleFor(colors[i])));
     w.contain(id, st);
     w.upsertPset(id, PSET, [['Job', 'IFCLABEL', key], ['Number', 'IFCLABEL', String(el.no)], ['Kind', 'IFCLABEL', el.kind], ['Template', 'IFCLABEL', el.tag], ['Run', 'IFCLABEL', String(el.run ?? '')], ['Row', 'IFCLABEL', String(el.row ?? '')],
-      ['WidthMm', 'IFCREAL', el.w], ['HeightMm', 'IFCREAL', el.h], ['DepthMm', 'IFCREAL', el.d], ['ElevationMm', 'IFCREAL', el.elev], ['Material', 'IFCLABEL', el.material], ['Pieces', 'IFCINTEGER', el.pieces.length], ['MadeToOrder', 'IFCBOOLEAN', !!el.madeToOrder]]);
+      ['WidthMm', 'IFCREAL', el.w], ['HeightMm', 'IFCREAL', el.h], ['DepthMm', 'IFCREAL', el.d], ['ElevationMm', 'IFCREAL', el.elev], ['Material', 'IFCLABEL', el.material], ['Pieces', 'IFCINTEGER', el.pieces.length], ['MadeToOrder', 'IFCBOOLEAN', !!el.madeToOrder], ...(el.extra || [])]);
     n++;
   }
   void project;
@@ -92,6 +93,7 @@ export function detect(api, { t }) {
   const readJob = (key) => api.model.read((w) => elementsOf(w, key).map((x) => ({ guid: x.guid, ...x.ps })));
   const host = {
     id: 'bim', gcode: false, styles: HOST_CSS,
+    fill: fillHost(api, { t, writeElements, dropJob, elementsOf }),
     room: hasRooms ? {
       label: t('bim.room.title'), note: t('bim.room.note'),
       async list() {
@@ -178,11 +180,11 @@ export function detect(api, { t }) {
       return secs;
     },
     command(name, fn, label) { if (api.commands && typeof api.commands.add === 'function') api.commands.add(name, fn, { label }); },
-    start(app) {
+    start(app, hooks) {
       // the count of this job's elements in the model, now and after each change of the model
       const upd = () => { try { const s = app.get().project.site; const lv = typeof api.model.levels === 'function' ? api.model.levels() : []; const guid = (s && s.storey) || (lv[0] && lv[0].guid) || ''; if (guid) state.count = readJob(jobKey(app.get().project, guid)).length; } catch { /* no model open */ } };
       upd();
-      try { host._off = api.model.onChange && api.model.onChange(() => { upd(); }); } catch { host._off = null; }
+      try { host._off = api.model.onChange && api.model.onChange(() => { upd(); if (app.get().view === 'fill') hooks?.render(); }); } catch { host._off = null; }
     },
     stop() { try { host._off && host._off(); } catch { /* gone */ } },
   };

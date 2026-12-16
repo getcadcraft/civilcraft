@@ -24,6 +24,9 @@ import { decodePartsAsync, parseJsonParts } from './textin.js';
 import * as CO from './corridor-objects.js';
 import * as RB from './ref-bundle.js';   // 0.13 FX.803: an alignment referenced with the source's ground and corridors
 import { stationBox } from './station-box.js';   // 0.13.2 #2564: 10+00 or 1000, and a Pick button on the alignment
+import * as AD from './apply-draft.js';   // 0.15 FX.1088: a corridor's stations wait for Apply
+import { applyBar } from './apply-draft-ui.js';
+import { editCorridor, applyCorridor, discardCorridor } from './apply-pc.js';
 import { runOnAlignment } from './alignment-pick.js';   // 0.13 FX.803: run, then pick the alignment
 
 const BIG = 32 * 1048576;
@@ -69,9 +72,9 @@ export function createCorridors(ctx) {
     const c = CO.corridorObjects(P().state).find((x) => x.key === key);
     if (!c) return false;
     if (from === undefined && to === undefined) return false;
-    const f = from === undefined ? c.from : from, e = to === undefined ? c.to : to;
+    const w = AD.working(c.c), f = from === undefined ? w.from : from, e = to === undefined ? w.to : to;
     if (Number.isFinite(f) && Number.isFinite(e) && e <= f) { note(t('co.err.range'), false); return false; }
-    P().change(t('co.undo.range'), (s) => { CO.setCorridorRange(s, key, f, e); });
+    editCorridor(P(), key, t('co.undo.range'), (cc) => { if (Number.isFinite(f)) cc.from = f; else delete cc.from; if (Number.isFinite(e)) cc.to = e; else delete cc.to; }, { auto: !!ctx.autoApply?.() });   // 0.15 FX.1088: waits for Apply
     return true;
   }
   function link(key, aid) {
@@ -167,17 +170,20 @@ export function createCorridors(ctx) {
     const others = alignments.filter((a) => a.id !== c.alignment);
     const mv = others.length ? el('select', { className: 'cv-select', 'data-co-link': c.key, 'aria-label': t('co.link.label', { name: c.name }) }, el('option', { value: '' }, t('co.link.pick')), ...others.map((a) => el('option', { value: a.id }, a.name))) : null;
     mv?.addEventListener('change', () => { if (mv.value) link(c.key, mv.value); });
-    const item = P().graded().items?.find((x) => x.id === c.key);
+    const item = P().graded().items?.find((x) => x.id === c.key), w = AD.working(c.c);   // 0.15 FX.1088: the stations as they are being edited
+    const bar = c.c.pend && !(c.main && focusId === c.alignment && ctx.settings) ? applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: [{ ...c.c, id: c.key }], key: 'co-' + c.key, missing: () => [],
+      apply: () => { applyCorridor(P(), c.key, t('ap.undo.corridor')); ctx.say(t('ap.applied', { names: c.name })); },
+      discard: () => { discardCorridor(P(), c.key, t('ap.undo.discard')); ctx.say(t('ap.discarded')); } }) : [];
     return el('li', { className: 'cv-co-row', 'data-co-row': c.key },
       el('div', { className: 'cv-row' }, on, nm,
         xbtn('bi-cursor', t('co.select'), () => ctx.select({ kind: 'alignment', id: c.alignment }), { 'co-select': c.key }),
         xbtn('bi-intersect', t('co.order'), () => ctx.command?.('surface-merge'), { 'co-order': c.key }),
         xbtn('bi-trash3', t('co.delete', { name: c.name }), () => remove(c.key), { 'co-del': c.key })),
       el('div', { className: 'cv-row cv-co-range' },
-        el('label', {}, t('co.from'), ' ', staBox(c, 'from', c.from, t('co.from.label', { name: c.name }), t('co.from.what', { name: c.name }), (v) => range(c.key, v, undefined))),
-        el('label', {}, t('co.to'), ' ', staBox(c, 'to', c.to, t('co.to.label', { name: c.name }), t('co.to.what', { name: c.name }), (v) => range(c.key, undefined, v))),
+        el('label', {}, t('co.from'), ' ', staBox(c, 'from', w.from, t('co.from.label', { name: c.name }), t('co.from.what', { name: c.name }), (v) => range(c.key, v, undefined))),
+        el('label', {}, t('co.to'), ' ', staBox(c, 'to', w.to, t('co.to.label', { name: c.name }), t('co.to.what', { name: c.name }), (v) => range(c.key, undefined, v))),
         el('span', { className: 'cv-note' }, Number.isFinite(L.end) ? t('co.span', { a: st(L.start), b: st(L.end) }) : ''), mv),
-      item?.problems?.length ? el('div', { className: 'cv-report is-error' }, item.problems[0]) : item?.sections ? el('p', { className: 'cv-note', 'data-co-facts': c.key }, t('co.facts', { n: item.sections.length, from: st(item.from), to: st(item.to) })) : (c.on ? null : el('p', { className: 'cv-note' }, t('co.off'))));
+      item?.problems?.length ? el('div', { className: 'cv-report is-error' }, item.problems[0]) : item?.sections ? el('p', { className: 'cv-note', 'data-co-facts': c.key }, t('co.facts', { n: item.sections.length, from: st(item.from), to: st(item.to) })) : (c.on ? null : el('p', { className: 'cv-note' }, t('co.off'))), ...bar);
   }
   /** 0.13 FX.803: the corridor settings that used to fill the alignment's Properties (ctx.settings builds the SAME blocks), for the alignment the panel is on. */
   function settingsBlock(a) {

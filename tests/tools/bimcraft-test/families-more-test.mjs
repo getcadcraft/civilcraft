@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * `node bin/test-bimcraft.mjs --fammore [--only typed,symbol,hotspots,arrays,detail,nested,csv]` (0.7 BIM-FAM-MORE, session bim-07): families that work
+ * `node bin/test-bimcraft.mjs --fammore [--only typed,symbol,hotspots,arrays,detail,nested,csv,types,planes]` (0.7 BIM-FAM-MORE, session bim-07): families that work
  * like parametric objects in other BIM programs — typed parameters, a 2D symbol of their own, hotspots, arrays, detail levels, nested families, sizes from
  * a table. Known-answer tests on the recipe model (family-model.js, family-edit.js, family-ops.js) and the IFC it writes, IFC2X3 and IFC4.
  */
@@ -582,6 +582,118 @@ export async function famMoreMode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [
       const ev = FM.evaluateFamily(fam2, { Boards: 5 }, FM.evalCtx(re.w(), { detail: 'medium' }));
       ok(ev.ok && [...ev.solids.keys()].filter((k) => k.startsWith('s2')).length === 5 && ev.roots.length >= 7, schema + ': evaluated again from the file: five boards, the top, the leg (' + ev.roots.length + ' solids)');
     }
+  }
+
+  // ============================================================================================ 8. the Types tab: paste, and saving the table
+  if (want('types')) {
+    console.log('== 8. a types table: paste cells, save the family with its sizes');
+    const CV = await import(path.join(APP, 'family-csv.js'));
+    const fam = FM.readFamily(block({ params: [{ key: 'Width', kind: 'length', value: 600 }, { key: 'Depth', kind: 'length', value: 400 }, { key: 'Height', kind: 'length', value: 700 }, { key: 'Glass', kind: 'yesno', value: 0 }],
+      solids: [{ id: 's1', op: 'box', x0: '(-Width / 2)', y0: '0', z0: '0', x1: '(Width / 2)', y1: 'Depth', z1: 'Height', style: 'solid' }] })).family;
+    const rows = [{ guid: null, name: 'Std', values: FM.sizeValues(fam, {}), count: 0, was: null }];
+    const P = (text, at = {}) => CV.pasteSizes(fam, rows, text, { units: 'mm', ...at });
+    let r = P('A\t800\t500\nB\t900\t550\nC\t1000\t600\n');
+    ok(r.ok && r.table.length === 4 && r.table[3].name === 'C' && r.table[3].values.Width === 1000 && r.table[3].values.Depth === 600 && r.table[3].values.Height === 700, 'three tab rows after the last one: name, width, depth; the rest from the defaults');
+    ok(rows.length === 1, 'the table handed in is not changed');
+    r = P('Depth\tName\tNote\n450\tD\thi\n', { row: 0 });
+    ok(r.ok && r.table.length === 1 && r.table[0].name === 'D' && r.table[0].values.Depth === 450 && r.table[0].values.Width === 600 && r.notes[0]?.fill.column === 'Note', 'a header row places the columns by name; an unknown one is noted');
+    r = P('1.2 m\t\t\tyes', { row: 0, col: 1 });
+    ok(r.ok && r.table[0].values.Width === 1200 && r.table[0].values.Depth === 400 && r.table[0].values.Height === 700 && r.table[0].values.Glass === 1, 'at the picked cell: a unit is read, an empty cell stays');
+    r = P('A\t800\t500\nB\twide\t550\n');
+    ok(!r.ok && r.errors.length === 1 && r.errors[0].key === 'fam.err.pastevalue' && r.errors[0].fill.line === 2 && r.errors[0].fill.column === 'Width', 'a word in a length column refuses the paste, naming line 2 and Width');
+    r = P('\nA\t800\n\nB\twide\n');
+    ok(!r.ok && r.errors[0].fill.line === 4, 'blank lines still count in the line named');
+    ok(P('A\t1\t2\t3\tyes\textra').errors?.[0].key === 'fam.err.pastewide' && P('').errors[0].key === 'fam.err.pasteempty' && P('x\n'.repeat(200)).errors[0].key === 'fam.err.pasterows', 'too many columns, nothing, more than 200 rows: refused');
+
+    const { ed, w, level } = await building();
+    ed.modelChange(FO.importFamily(block({ params: fam.params, solids: fam.solids })));
+    const famNow = () => FO.readFamilies(w()).find((f) => f.key === 'fam-more1');
+    const sizes = () => famNow().sizes.filter((z) => z.guid);
+    const names = () => sizes().map((z) => z.name + ':' + z.values.Width).join(' ');
+    const recipe = () => JSON.parse(JSON.stringify(FM.familyFor(w(), 'fam-more1')));
+    const first = sizes()[0], was = names();
+    ed.modelChange(FO.placeFamily({ storey: level, family: 'fam-more1', typeGuid: first.guid, x: 1000, y: 1000 }));
+    ed.modelChange(FO.saveFamily(recipe(), { update: [], add: [{ name: 'A', values: { Width: 800 } }, { name: 'B', values: { Width: 900 } }, { name: 'C', values: { Width: 1000 } }], remove: [] }));
+    ok(sizes().length === 4, 'save with three added rows: four sizes (' + names() + ')');
+    ed.undo();
+    ok(sizes().length === 1 && names() === was, 'one Undo removes the three');
+    ed.redo();
+    ok(sizes().length === 4, 'Redo brings them back');
+    const row = (z, patch) => ({ guid: z.guid, name: z.name, values: z.values, ...patch, was: { name: z.name, values: z.values } });
+    ed.modelChange(FO.saveFamily(recipe(), { update: [row(first, { name: 'Std', values: { ...first.values, Width: 650 } })], add: [], remove: [] }));
+    const el0 = FO.readFamilyElements(w())[0];
+    ok(el0.values.Width === 650 && el0.size === 'Std' && sizes().length === 4, 'the placed element follows its size: width 650, name Std');
+    const key = (fn) => { try { ed.modelChange(fn); return 'done'; } catch (x) { return x.key; } };
+    const now = sizes().find((z) => z.name === 'Std');
+    ok(key(FO.saveFamily(recipe(), { update: [], add: [], remove: [now.guid] })) === 'fam.err.sizeused', 'a size in use cannot be removed');
+    ok(key(FO.saveFamily(recipe(), { update: [], add: [{ name: 'Twin', values: { Width: 800 } }], remove: [] })) === 'fam.err.sizetwice', 'two sizes with the same values are refused');
+    ok(key(FO.saveFamily(recipe(), { update: [{ ...row(now, { name: 'Z' }), was: { name: 'other', values: now.values } }], add: [], remove: [] })) === 'fam.err.changed', 'a row changed elsewhere refuses the save');
+    ok(sizes().length === 4, 'the refused saves changed nothing');
+    const b = sizes().find((z) => z.name === 'B');
+    ed.modelChange(FO.saveFamily(recipe(), { update: [], add: [], remove: [b.guid] }));
+    ok(sizes().length === 3, 'an unused size is removed');
+    // doors: the openings take the changed size
+    const { ed: ed2, w: w2, level: l2 } = await building();
+    ed2.modelChange(OPS.drawWalls({ storey: l2, segs: [{ a: [0, 0], b: [6000, 0] }] }));
+    const wall = OPS.snapshotModel(ed2).walls[0];
+    const OPN = await import(path.join(APP, 'model-openings.js'));
+    ed2.modelChange(OPS.placeOpening({ wall: wall.guid, typeKey: 'door-single', offset: 1000, width: 900, height: 2100 }));
+    const door = FO.readFamilies(w2()).find((f) => f.key === 'door-single');
+    const rec = JSON.parse(JSON.stringify(FM.familyFor(w2(), 'door-single')));
+    const dz = door.sizes.find((z) => z.guid);
+    if (dz) {
+      ed2.modelChange(FO.saveFamily(rec, { update: [{ guid: dz.guid, name: dz.name, values: { ...dz.values, Width: 1000 }, was: { name: dz.name, values: dz.values } }], add: [], remove: [] }));
+      const o = OPN.readOpenings(w2())[0];
+      ok(Math.round(o.width) === 1000, 'a door at the changed size is ' + Math.round(o.width) + ' wide');
+    } else ok(false, 'the placed door has a size', JSON.stringify(door?.sizes));
+  }
+
+  // ============================================================================================ 9. reference planes
+  if (want('planes')) {
+    console.log('== 9. reference planes');
+    const base = block({ params: [{ key: 'Width', kind: 'length', value: 600 }, { key: 'Height', kind: 'length', value: 700 }],
+      solids: [{ id: 's1', name: 'Leg', op: 'box', x0: '0', y0: '0', z0: '0', x1: '50', y1: '50', z1: '600', style: 'solid' }, { id: 's2', name: 'Top', op: 'box', x0: '0', y0: '0', z0: '600', x1: 'Width', y1: '400', z1: '640', style: 'solid' }] });
+    const plain = FM.readFamily(base).family;
+    ok(!('planes' in plain), 'a family without planes reads as before');
+    let f = FE.addPlane(plain, { name: 'Top', axis: 'z', offset: 'Height' });
+    ok(f.ok && f.fam.planes[0].name === 'Top', 'a plane Top at Height');
+    f = FE.setSolid(f.fam, 's2', { z1: 'Top' }).fam;
+    f = FE.setSolid(f, 's2', { z0: 'Top - 40' }).fam;
+    const zs = (v) => FM.evaluateFamily(f, v).solids.get('s2').box;
+    ok(zs({})[5] === 700 && zs({ Height: 900 })[5] === 900 && zs({ Height: 900 })[2] === 860, 'the upper face follows Height, and an expression with the plane too');
+    ok(FE.setSolid(f, 's2', { x1: 'Top' }).error?.key === 'fam.err.unknown', 'a z plane cannot be named by an x face');
+    ok(FM.readFamily({ ...f, solids: [{ ...f.solids[0], x1: 'Top' }, f.solids[1]] }).errors[0]?.key === 'fam.err.planeaxis', 'and a file that does is refused, naming the axis');
+    ok(FE.removePlane(f, 'Top').error?.key === 'fam.err.planeused', 'a used plane cannot be removed');
+    ok(FE.removeParam(f, 'Height').error?.key === 'fam.err.paramused', 'nor the parameter it stands at');
+    ok(FE.addParam(f, { key: 'Top' }).error?.key === 'fam.err.param' && FE.addPlane(f, { name: 'Width' }).error?.key === 'fam.err.planetaken', 'planes and parameters do not share names');
+    const rn = FE.setPlane(f, 'Top', { name: 'Upper' });
+    ok(rn.ok && rn.fam.solids[1].z1 === 'Upper' && rn.fam.solids[1].z0 === 'Upper - 40', 'renaming a plane renames its uses');
+    const rp = FE.renameParam(f, 'Height', 'H');
+    ok(rp.ok && rp.fam.planes[0].offset === 'H', 'renaming a parameter renames it in the offset');
+    const ex = FE.addSolid(f, 'extrude');
+    ok(FE.setSolid(ex.fam, ex.id, { at: 'Top' }).ok, 'an extrusion on the plan plane may start at a z plane');
+    const dh = FE.solidHandles(f, {}, 's2').find((h) => h.target.field === 'z1');
+    const dg = FE.dragHandle(f, {}, dh, 800);
+    ok(dg.ok && dg.values.Height === 800 && dg.fam.solids[1].z1 === 'Top', 'dragging a face on a plane changes the parameter the plane stands at');
+    const lit = FE.setPlane(f, 'Top', { offset: '700' }).fam;
+    const dg2 = FE.dragHandle(lit, {}, FE.solidHandles(lit, {}, 's2').find((h) => h.target.field === 'z1'), 750);
+    ok(dg2.ok && dg2.fam.planes[0].offset === '750' && dg2.fam.solids[1].z1 === 'Top', 'a plane at a typed number moves itself');
+    // saved in a model, placed, and through a family file into another model
+    const { ed, w, level } = await building();
+    ed.modelChange(FO.importFamily(f));
+    ed.modelChange(FO.placeFamily({ storey: level, family: 'fam-more1', x: 1000, y: 1000 }));
+    const next = JSON.parse(JSON.stringify(FM.familyFor(w(), 'fam-more1')));
+    next.params.find((p) => p.key === 'Height').value = 900;
+    const z = FO.readFamilies(w()).find((x) => x.key === 'fam-more1').sizes[0];
+    ed.modelChange(FO.saveFamily(next, { update: [{ guid: z.guid, name: z.name, values: { ...z.values, Height: 900 }, was: { name: z.name, values: z.values } }], add: [], remove: [] }));
+    const el1 = FO.readFamilyElements(w())[0];
+    ok(el1.values.Height === 900, 'the placed element is at Height 900');
+    const file = JSON.parse(JSON.stringify(FO.familyFile(w(), 'fam-more1')));
+    const other = await building();
+    other.ed.modelChange(FO.importFamily(file));
+    const got = FM.familyFor(other.w(), 'fam-more1');
+    const oz = FO.readFamilies(other.w()).find((x) => x.key === 'fam-more1').sizes;
+    ok(got.planes?.[0]?.name === 'Top' && got.solids[1].z1 === 'Top' && oz[0].values.Height === 900, 'the family file carries the table and the plane to another model');
   }
 
   console.log(bad ? `\n${bad} FAILED` : '\nall ok');

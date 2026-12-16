@@ -136,5 +136,105 @@ ok(L.fileHash(v1) === L.fileHash(P.readPart(JSON.parse(fileText(v1)))), 'hash do
   ok(studio.kind === 'studio' && (await studio.read('/a/block.json')).text === text && (await studio.read('/a/none.json')).missing === true, 'Studio: read by the saved path through the bridge; absent = not found');
 }
 
+// ---- MW.850: Copy as new part
+{
+  const C = await import(DEV + 'asm-config.js'), B = await import(DEV + 'bom.js');
+  const a3 = A.newAssembly('Copy');
+  const one = A.insertPart(a3, F.bracket({ name: 'Bracket' })), two = A.insertPart(a3, null, { pid: one.part });
+  Object.assign(a3.parts[one.part], { number: 'BR-1', material: { name: 'Steel', density: 7.85 } });
+  one.color = '#aa0000';
+  const holeOf = (pid) => a3.parts[pid].part.features.find((x) => x.type === 'hole');
+  const d0 = holeOf(one.part).d;
+  const made = C.copyAsNewPart(a3, one.id, { place: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 90, 0, 0, 1] });
+  const np = made.inst.part, ne = a3.parts[np];
+  ok(np !== one.part && ne.name === 'Bracket (2)' && ne.part.name === 'Bracket (2)' && made.inst.name === 'Bracket (2)<1>', 'a part of its own, named (2): ' + made.inst.name);
+  ok(a3.instances.at(-1) === made.inst && a3.joints.length === 0 && made.inst.place[12] === 90 && made.inst.color === '#aa0000', 'one instance, last (not grounded), placed and colored');
+  ok(ne.material.density === 7.85 && ne.number === undefined && made.file === null, 'material kept, part number not');
+  ok(JSON.stringify({ ...ne.part, name: '' }) === JSON.stringify({ ...a3.parts[one.part].part, name: '' }), 'the definition is a full copy, ids and all');
+  holeOf(np).d = d0 + 3;
+  ok(holeOf(one.part).d === d0 && holeOf(two.part).d === d0, 'changing the copy leaves the original and its plain copy');
+  const list = B.bomRows(a3, buildsOf(a3));
+  ok(list.length === 2 && list[0].qty === 2 && list[1].qty === 1 && list[1].name === 'Bracket (2)', 'the parts list has two lines: ' + JSON.stringify(list.map((r) => [r.name, r.qty])));
+  ok(C.copyAsNewPart(a3, made.inst.id).inst.name === 'Bracket (3)<1>', 'a copy of the copy counts on');
+  const back = A.readAssembly(A.toJSON(a3));
+  ok(back.parts[np].name === 'Bracket (2)' && back.parts[np].part.features.find((x) => x.type === 'hole').d === d0 + 3 && Object.keys(back.parts).length === 3, 'saved and read back');
+  // a linked part: the copy is not linked, the original stays linked
+  const linked = L.insertLinkedPart(a3, P.readPart(JSON.parse(fileText(v1))), { file: 'block.partcraft.json' });
+  const lc = C.copyAsNewPart(a3, linked.id);
+  ok(lc.file === 'block.partcraft.json' && !a3.parts[lc.inst.part].link && !!a3.parts[linked.part].link, 'the copy of a linked part is stored here, unlinked');
+  // a placed configuration: the copy is its own family, so editing one does not rewrite the other
+  const sized = P.readPart(JSON.parse(fileText(F.bracket({ name: 'Sized' }))));
+  const s1 = C.insertConfigured(a3, { name: 'Sized', part: sized }, '');
+  const sc = C.copyAsNewPart(a3, s1.id);
+  ok(a3.parts[sc.inst.part].cfg.family !== a3.parts[s1.part].cfg.family, 'a configuration family of its own');
+  a3.parts[sc.inst.part].part.features.find((x) => x.type === 'hole').d = 2;
+  C.followEdit(a3, sc.inst.part);
+  ok(a3.parts[s1.part].name === 'Sized' && a3.parts[s1.part].part.features.find((x) => x.type === 'hole').d !== 2, 'following the edit leaves the source');
+  a3.parts[one.part].part.mirrored = true;
+  let refused = false; try { C.copyAsNewPart(a3, one.id); } catch { refused = true; }
+  ok(refused, 'a mirrored part is refused');
+}
+
+// ---- 0.15 MW.881: looks and names only keep the solid (asm-geo-key.js); anything else is built again
+{
+  const G = await import(DEV + 'asm-geo-key.js');
+  const read = (p) => P.readPart(JSON.parse(P.toJSON(p)));
+  const one = read(F.bracket({ name: 'Block' })), k = G.geoKey(one);
+  ok(k === G.geoKey(read(one)) && k === G.geoKey(JSON.parse(P.toJSON(one))), 'the key does not depend on how the part was read or written');
+  const changed = (fn) => { const p = copy(one); fn(p); return G.geoKey(p) !== k; };
+  const looks = { name: 'Other', version: 109, formatVersion: 7, seq: 999, faceColors: [{ name: 'x', color: '#ff0000' }], filaments: { '#ff0000': 2 }, notes: [{ id: 'n1' }], annotations: [{ id: 'a1' }], askPins: [1], savedViews: [{}], homeView: {}, selSets: [{}], folders: [{}], paramGroups: [{ name: 'g' }], printChoice: {}, printFindings: {}, measureUnits: { unit: 'in' }, sizeUnits: { unit: 'in' }, ownUnit: {}, sketchGrid: {}, webPage: {}, combView: {}, openReport: {} };
+  ok(Object.keys(looks).sort().join() === [...G.LOOK_FIELDS].sort().join(), 'every field left out of the key is tried');
+  for (const [f, v] of Object.entries(looks)) ok(!changed((p) => { p[f] = v; }), 'looks only: ' + f);
+  for (const f of G.BODY_LOOK_FIELDS) ok(!changed((p) => { p.bodyInfo = { f2: { [f]: f === 'name' ? 'Lid' : f === 'opacity' ? 0.5 : true } }; }), 'looks only: body ' + f);
+  const hole = (p) => p.features.find((x) => x.type === 'hole');
+  const geometry = {
+    'a hole size': (p) => { hole(p).d += 1; },
+    'a suppressed step': (p) => { hole(p).suppressed = true; },
+    'a condition': (p) => { hole(p).buildWhen = { expr: 'a > 1' }; },
+    'a step name (shown in the build messages)': (p) => { hole(p).name = 'Bore'; },
+    'the roll-back bar': (p) => { p.rollback = 1; },
+    'the resolution': (p) => { p.resolution = 96; },
+    'the opposite hand': (p) => { p.mirrored = true; },
+    'parameters': (p) => { p.params = { vars: [{ name: 'a', expr: '2' }] }; },
+    'a linked parameter file': (p) => { p.params = { vars: [], shared: { file: 'sizes.json' } }; },
+    'a formula': (p) => { p.params = { vars: [], links: [{ feature: hole(p).id, key: 'd', expr: 'a*2' }] }; },
+    'configurations': (p) => { p.configs = { list: [{ name: 'A' }], active: 'A' }; },
+    'rules': (p) => { p.rules = [{ id: 'r1' }]; },
+    'the material': (p) => { p.material = { name: 'PLA', density: 1.24 }; },
+    'a body material': (p) => { p.bodyInfo = { f2: { material: { name: 'PLA', density: 1.24 } } }; },
+    'a reference body': (p) => { p.bodyInfo = { f2: { ref: true } }; },
+    'the colors of an imported file': (p) => { p.fileColours = false; },
+    'a field this list does not know': (p) => { p.somethingNew = 1; },
+    'a body field this list does not know': (p) => { p.bodyInfo = { f2: { somethingNew: 1 } }; },
+  };
+  for (const [what, fn] of Object.entries(geometry)) ok(changed(fn), 'built again: ' + what);
+
+  const build = G.markBuild(K.regenerate(one, M), [G.geoKey(one)], false);
+  const red = copy(one); red.faceColors = [{ name: 'x', color: '#ff0000' }];
+  ok(G.sameSolid(build, red, false), 'same solid for a face color');
+  ok(!G.sameSolid(build, red, true), 'not when the other kernel builds now');
+  ok(!G.sameSolid(build, (() => { const p = copy(one); hole(p).d += 1; return p; })(), false), 'not for another hole size');
+  ok(!G.sameSolid({ ...build, geo: undefined }, red, false) && !G.sameSolid({ ...build, mesh: null }, red, false) && !G.sameSolid(undefined, red, false), 'not for a build with no key or no solid');
+  ok(!G.sameSolid({ ...build, results: new Map([['f1', { status: 'error' }]]) }, red, false), 'not for a build with a failed step');
+
+  // taking a looks-only file in: the part is swapped where it is, joints and record stay
+  const a2 = A.newAssembly('Looks');
+  const g2 = A.insertPart(a2, F.base());
+  const i1 = L.insertLinkedPart(a2, read(one), { file: 'block.partcraft.json' });
+  L.insertLinkedPart(a2, read(one), { file: 'block.partcraft.json' });
+  A.addJoint(a2, 'rigid', { inst: g2.id, plane: baseTop, at: [-60, 10, 0] }, { inst: i1.id, plane: under });
+  const had = G.markBuild(K.regenerate(a2.parts[i1.part].part, M), [G.geoKey(a2.parts[i1.part].part)], false);
+  const file = read(one); file.faceColors = [{ name: 'x', color: '#00ff00' }]; file.bodyInfo = { f2: { name: 'Lid' } }; file.name = 'Block renamed';
+  ok(G.sameSolid(had, file, false) && L.fileHash(file) !== L.fileHash(a2.parts[i1.part].part), 'the file differs, the solid does not');
+  a2.parts[i1.part].number = '7';
+  const joints2 = JSON.stringify(a2.joints), insts2 = JSON.stringify(a2.instances);
+  L.applyLooksUpdate(a2, i1.part, file, { size: 130 });
+  const e2 = a2.parts[i1.part];
+  ok(e2.part.faceColors[0].color === '#00ff00' && e2.part.bodyInfo.f2.name === 'Lid', 'the new color and body name are in the part');
+  ok(e2.name === 'Block' && e2.number === '7' && e2.link.hash === L.fileHash(file) && e2.link.size === 130 && !L.isEdited(a2, i1.part), 'the assembly name and number stay; the link follows; not marked edited');
+  ok(JSON.stringify(a2.joints) === joints2 && JSON.stringify(a2.instances) === insts2, 'joints and copies untouched');
+  ok(G.sameSolid(had, e2.part, false), 'the stored part still matches the build in hand');
+}
+
 console.log(`test-asm-links: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -29,6 +29,11 @@
  *     the marks are job.register, the places on the machine are kept by the panel until the next load and never saved)
  *     (the "Bed photo" block, MW.125, needs nothing more: the picture is read here and never goes into the job; the four corners are kept in
  *     this browser, localStorage "cc-laser-bedphoto"; the job's placing is job.place, set by dragging in the preview or typing)
+ *     (MW.383, variable text; all optional) texts() → [{ layer, words, … }] the drawn texts that can be burned · textShapes(entry, words) →
+ *     [{ layer, loops, closed }] in the same millimetres as input().shapes, or null while the letters load (the host calls rerender()
+ *     when they are there) · textSources() → [{ id, label }] and textSource() → the one in use, when the person picks where the texts come
+ *     from (job.vtext.source) · listKey() → an object that stands for the open drawing, for a host that makes a new panel each time
+ *     (without it the loaded CSV list is dropped on refresh())
  *     rerender()                                                ask the app to call panel() again
  *   }
  * Safety, by construction: nothing connects or sends until a button is clicked; "Send job" stays off until the job has been
@@ -48,9 +53,12 @@ import { cleanGrid, gridJob } from './laser-testgrid.js';
 import { mmPerTurnFromTest } from './laser-rotary.js';
 import { plasmaProblems, plasmaBlocks } from './laser-plasma.js';
 import { LIMITS, cutCheck, cutLayers, cleanRules, limitMm, rulesToFile, rulesFromFile, toCsv } from './laser-check.js';
+import { fullVtext, sentTexts, makeBatch, planBatch, parseCsv, namesIn, serialText, formatDate, formatTime, DATE_FORMATS, TIME_FORMATS, CAPS } from './laser-vartext.js';   // MW.383
 import { PLASMA_STARTS, cleanPresets, presetOf, applyPreset, toFile, fromFile, findName, addPreset, mergeImport, conflicts } from './laser-presets.js';
 
 const MODE_COLORS = { image: '#6a4c93', fill: '#8a6d1a', offsetfill: '#8a6d1a', engrave: '#2a7f62', score: '#2f6fb5', cut: '#c0392b' };
+// MW.383: a loaded CSV list lives in this page only (never in the drawing); a host that makes a new panel each time names its drawing with listKey()
+const keptLists = new WeakMap();
 let copied = null;               // MW.180: the layer settings last copied, { from, settings }; kept while the page is open, so they can go to another drawing
 
 export function laserPanel(host) {
@@ -70,7 +78,20 @@ export function laserPanel(host) {
   const again = () => host.rerender?.();
 
   const plasmaOn = () => cleanJob(host.job()).machine.kind === 'plasma';       // MW.99
-  const current = () => jobFor(cleanJob(host.job()), host.layers());
+  // ---- MW.383: variable text ----
+  const hasTexts = typeof host.texts === 'function' && typeof host.textShapes === 'function';
+  const textsNow = () => (hasTexts ? host.texts() : []);
+  let ownList = null, listRev = 0, piece = 0;          // piece = the copy the preview's arrows are on
+  let vtMsg = '', vtErr = '';
+  const listNow = () => { const k = host.listKey?.(); return (k ? keptLists.get(k) : ownList) || null; };
+  const setList = (list) => { const k = host.listKey?.(); if (k) { if (list) keptLists.set(k, list); else keptLists.delete(k); } else ownList = list; listRev++; };
+  const batchNow = (job) => (job.machine.kind === 'plasma' ? null : makeBatch(job.vtext, textsNow(), listNow(), new Date()));
+  const current = () => {                               // the layers of the texts that are sent get a row too
+    const job = cleanJob(host.job()), names = host.layers();
+    if (!hasTexts) return jobFor(job, names);
+    const extra = sentTexts(job.vtext, textsNow()).map((q) => q.t.layer);
+    return jobFor(job, [...new Set([...names, ...extra])]);
+  };
   const keyOf = (job) => host.version() + '|' + JSON.stringify(job);
   // ---- test grid (MW.29): a job of its own, in place of the drawing's job while the block is open ----
   const tg = { on: false, kind: 'material', f: {}, srow: '', scol: '', sname: '', msg: '' };
@@ -79,11 +100,24 @@ export function laserPanel(host) {
   function planNow() {
     if (tg.on) {
       const g = gridNow(), key = 'grid|' + JSON.stringify(gridSpec()) + JSON.stringify(g.job.machine);
-      if (!cache || cache.key !== key) cache = { key, job: g.job, plan: makePlan(g.job, g.input), grid: g };
+      if (!cache || cache.key !== key) cache = { key, fkey: key, job: g.job, plan: makePlan(g.job, g.input), grid: g };
       return cache;
     }
-    const job = current(), places = job.register ? placesNow() : null, key = keyOf(job) + (places ? JSON.stringify(places) : '') + JSON.stringify([...bigFill]);
-    if (!cache || cache.key !== key) cache = { key, job, plan: makePlan(job, { ...host.input(), ...(places ? { register: places } : {}), ...(bigFill.size ? { bigFill: [...bigFill] } : {}) }) };
+    const job = current(), places = job.register ? placesNow() : null, batch = batchNow(job);
+    // the frame key leaves the date and time out: a clock that ticks between framing and sending does not undo the framing
+    const fkey = keyOf(job) + (places ? JSON.stringify(places) : '') + JSON.stringify([...bigFill]) + (batch ? '|' + listRev : '');
+    const key = fkey + (batch ? JSON.stringify(batch.values) : '');
+    if (!cache || cache.key !== key) {
+      const input = { ...host.input(), ...(places ? { register: places } : {}), ...(bigFill.size ? { bigFill: [...bigFill] } : {}) };
+      if (!batch) cache = { key, fkey, job, plan: makePlan(job, input) };
+      else {
+        const r = planBatch(job, input, batch, (q, words) => host.textShapes(q, words), makePlan);
+        if (r.pending) return { key: '', fkey: '', job, batch, plan: { ...makePlan(job, input), ops: [], bounds: null, warnings: [{ code: 'vt-loading', stop: true }] } };   // not kept: asked again when the letters are here
+        const live = new Set(job.layers.filter((l) => l.mode !== 'off').map((l) => l.name));
+        r.plan.warnings.push(...batch.errors.filter((e) => !e.layer || live.has(e.layer)).map((e) => ({ ...e, stop: true })));
+        cache = { key, fkey, job, plan: r.plan, batch, beds: r.beds, cells: r.cells };
+      }
+    }
     return cache;
   }
   const bigFill = new Set();                             // MW.186: layers whose large offset fill the person said to make (this panel only, never saved)
@@ -1154,12 +1188,12 @@ export function laserPanel(host) {
     });
   }
   const lineBad = (p) => p.warnings.some((w) => w.stop);           // MW.104: marks and places that cannot be lined up stop save, frame and send
-  const whyStopped = (p) => (p.warnings.some((w) => w.stop && w.code.startsWith('offsetfill')) ? 'laser.fill-refused' : 'laser.reg-refused');   // MW.186: a fill left out stops them too
+  const whyStopped = (p) => (p.warnings.some((w) => w.stop && w.code.startsWith('offsetfill')) ? 'laser.fill-refused' : p.warnings.some((w) => w.stop && w.code.startsWith('vt-')) ? 'laser.vt-refused' : p.warnings.some((w) => w.stop && w.code === 'copies-bed') ? 'laser.copies-refused' : 'laser.reg-refused');   // MW.186: a fill left out stops them too
   const bigButton = (w) => el('div', { className: 'lp-row' }, btn(t('laser.fill-anyway', { layer: w.layer }), () => { bigFill.add(w.layer); again(); }, { 'data-lp': 'fill-anyway' }));
 
   // ---- preview ----
   let redraw = null;                                    // draws the preview again (the strength slider, a drag) without a new panel
-  function previewCanvas(p, job) {
+  function previewCanvas(p, job, cell = null, copies = false) {
     const W = 640, H = 360;
     const cv = el('canvas', { width: W, height: H, className: 'lp-canvas', 'data-lp-canvas': '', role: 'img', 'aria-label': t('laser.preview-label') });
     cv.addEventListener('contextmenu', (e) => onContext(e, cv));
@@ -1235,15 +1269,16 @@ export function laserPanel(host) {
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#1b7f3b'; ctx.setLineDash([6, 4]); ctx.strokeRect(X(p.bounds.x0), Y(p.bounds.y1), (p.bounds.x1 - p.bounds.x0) * sc, (p.bounds.y1 - p.bounds.y0) * sc); ctx.setLineDash([]);
     if (marking) drawMarkSigns(ctx, p, X, Y);
+    if (cell) { ctx.strokeStyle = '#e67e00'; ctx.lineWidth = 2; ctx.strokeRect(X(cell.x0 - p.origin.x), Y(cell.y1 - p.origin.y), (cell.x1 - cell.x0) * sc, (cell.y1 - cell.y0) * sc); ctx.lineWidth = 1; }   // MW.383: the copy the arrows are on
     ctx.restore();
     };
     redraw();
-    if (!marking && !tg.on && job.machine.kind !== 'plasma' && job.layers.some((l) => layerOps(l).some((o) => o.mode === 'cut'))) {
+    if (!copies && !marking && !tg.on && job.machine.kind !== 'plasma' && job.layers.some((l) => layerOps(l).some((o) => o.mode === 'cut'))) {
       let down = null;
       cv.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
       cv.addEventListener('click', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) <= 3) clickTab(e, cv, p, X, Y); });     // a drag of the job is not a press
     }
-    if (photo && rg.pick < 0 && !p.register) dragJob(cv, p, job, { X, Y, sc });       // a lined-up job is where the marks put it
+    if (photo && !copies && rg.pick < 0 && !p.register) dragJob(cv, p, job, { X, Y, sc });       // a lined-up job is where the marks put it
     return cv;
   }
   /* MW.125: with the photo on, the job is dragged by its box; one undo step when it is let go. Offsets are set in 0.1 mm steps. */
@@ -1277,23 +1312,35 @@ export function laserPanel(host) {
   const dur = (s) => (s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.round((s % 3600) / 60) + ' min' : s >= 60 ? Math.round(s / 60) + ' min' : Math.max(1, Math.round(s)) + ' s');
 
   function previewBlock() {
-    const { plan: p, job } = planNow();
+    const now = planNow(), { plan: p, job, batch } = now;
     const out = [head(t('laser.h-preview'), btn(t('laser.save'), saveGcode, { 'data-lp-save': '', disabled: !p.ops.length || offBed(p) || lineBad(p) }))];
-    if (!p.ops.length) { out.push(note(t('laser.nothing'), { 'data-lp-nothing': '' })); if (job.machine.kind === 'plasma') for (const w of plasmaProblems(job, p).stops) out.push(note(t('laser.warn-' + w.code, plasmaWords(w)), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); for (const w of p.warnings) { out.push(note(t('laser.warn-' + w.code, { layer: w.layer || '', name: w.name || '', w: mm(w.w || 0), h: mm(w.h || 0), n: w.n || 0, pass: w.pass || 0, z: mm(w.z || 0) }), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); if (w.code === 'offsetfill-big') out.push(bigButton(w)); } return el('div', { className: C.block }, ...out); }
+    if (!p.ops.length) { out.push(note(t('laser.nothing'), { 'data-lp-nothing': '' })); if (job.machine.kind === 'plasma') for (const w of plasmaProblems(job, p).stops) out.push(note(t('laser.warn-' + w.code, plasmaWords(w)), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); for (const w of p.warnings) { out.push(note(t('laser.warn-' + w.code, { layer: w.layer || '', name: w.name || '', w: mm(w.w || 0), h: mm(w.h || 0), n: w.n || 0, pass: w.pass || 0, z: mm(w.z || 0), text: w.text || '' }), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); if (w.code === 'offsetfill-big') out.push(bigButton(w)); } return el('div', { className: C.block }, ...out); }
     const nSteps = Math.max(0, ...job.layers.map((q) => (q.mode === 'image' && q.depth ? q.depth.steps : 0)));
     if (nSteps < 2) depthView = 0;
     else {
       if (depthView > nSteps) depthView = 0;
       out.push(el('div', { className: 'lp-row' }, field(t('laser.f-depth-view'), sel(String(depthView), [['0', t('laser.depth-all')], ...Array.from({ length: nSteps }, (_, k) => [String(k + 1), String(k + 1)])], (v) => { depthView = Number(v); again(); }, { 'data-lp': 'depth-view' }))));
     }
-    out.push(previewCanvas(p, job));
+    let shown = p;                                        // MW.383: with several beds the canvas shows the bed of the piece the arrows are on
+    if (batch && now.beds && batch.pieces) {
+      piece = Math.max(0, Math.min(piece, batch.pieces - 1));
+      const per = batch.cols * batch.rows, bed = Math.floor(piece / per);
+      shown = now.beds[bed] || p;
+      out.push(note(batchWords(batch), { 'data-lp-batch': '' }));
+      const step = (d) => { piece = (piece + d + batch.pieces) % batch.pieces; again(); };
+      out.push(el('div', { className: 'lp-row lp-pieces' },
+        btn('‹', () => step(-1), { 'data-lp': 'piece-prev', 'aria-label': t('laser.vt-prev') }),
+        el('span', { 'data-lp-piece': '', role: 'status' }, t('laser.vt-piece', { i: piece + 1, n: batch.pieces, bed: bed + 1 }) + (batch.values[piece].words.length ? ': ' + batch.values[piece].words.map((w) => w.replace(/\n/g, ' ')).join(' · ') : '')),
+        btn('›', () => step(1), { 'data-lp': 'piece-next', 'aria-label': t('laser.vt-next') })));
+    }
+    out.push(previewCanvas(shown, job, batch && now.cells?.length && !shown.place && !shown.register ? now.cells[piece % (batch.cols * batch.rows)] : null, !!(batch && batch.cols * batch.rows > 1)));
     out.push(note(t('laser.stats', { w: mm(p.bounds.x1 - p.bounds.x0), h: mm(p.bounds.y1 - p.bounds.y0), burn: mm(p.stats.burn), time: dur(p.stats.time), ops: p.ops.length }), { 'data-lp-stats': '' }));
     if (job.machine.rotary && p.stats.rotary) { const q = p.stats.rotary; out.push(note(t('laser.rotary-stats', { k: String(Math.round(q.k * 1e4) / 1e4), c: mm(q.circumference), v: mm(q.covered), d: mm(q.degrees) }), { 'data-lp-rotarystats': '' })); }
     if (job.machine.zAxis) out.push(note(t('laser.z-stats', { lo: mm(p.stats.zLow), hi: mm(p.stats.zHigh) }), { 'data-lp-zstats': '' }));
     out.push(note(t('laser.est-note')));
     if (p.ops.some((o) => o.mode === 'cut' || o.mode === 'score')) out.push(note(t('laser.preview-tip'), { 'data-lp-tip': '' }));
     if (job.machine.kind !== 'plasma' && !tg.on && job.layers.some((l) => layerOps(l).some((o) => o.mode === 'cut'))) out.push(note(t('laser.tab-tip'), { 'data-lp-tabtip': '' }));
-    for (const w of p.warnings) { out.push(note(t('laser.warn-' + w.code, { layer: w.layer || '', name: w.name || '', w: mm(w.w || 0), h: mm(w.h || 0), n: w.n || 0, pass: w.pass || 0, z: mm(w.z || 0) }), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); if (w.code === 'offsetfill-big') out.push(bigButton(w)); }
+    for (const w of p.warnings) { out.push(note(t('laser.warn-' + w.code, { layer: w.layer || '', name: w.name || '', w: mm(w.w || 0), h: mm(w.h || 0), n: w.n || 0, pass: w.pass || 0, z: mm(w.z || 0), text: w.text || '' }), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); if (w.code === 'offsetfill-big') out.push(bigButton(w)); }
     if (offBed(p)) out.push(note(t('laser.place-off'), { className: C.note + ' lp-warn', role: 'status', 'data-lp-placeoff': '' }));
     if (job.machine.kind === 'plasma') {
       out.push(note(t('laser.plasma-pierce-legend'), { 'data-lp-legend': '' }));
@@ -1312,13 +1359,118 @@ export function laserPanel(host) {
     if (lineBad(p)) { host.print(t(whyStopped(p))); return; }
     if (job.machine.kind === 'plasma' && plasmaProblems(job, p).stops.length) { host.print(t('laser.plasma-refused')); return; }
     host.download(host.fileName() + (tg.on ? '-testgrid' : '') + '.gcode', gcode(job, p), 'text/plain');
-    host.print(t(p.register ? 'laser.saved-lined' : job.place ? 'laser.saved-placed' : 'laser.saved', { n: gcodeLines(job, p).length }));
+    const said = t(p.register ? 'laser.saved-lined' : job.place ? 'laser.saved-placed' : 'laser.saved', { n: gcodeLines(job, p).length });
+    const moved = advanceSerial(tg.on ? null : p.batch);
+    host.print(moved ? said + ' ' + moved : said);
+  }
+
+  // ---- MW.383: variable text, the list and the copies ----
+  const batchWords = (b) => t('laser.vt-summary', { n: b.pieces, beds: b.beds }) + (b.usesSerial && b.pieces ? ', ' + t('laser.vt-summary-serial', { first: b.first, last: b.last }) : '');
+  /** After a job is saved or sent: the next number is kept with the drawing. Returns what to tell the person, or ''. */
+  function advanceSerial(b) {
+    if (!b || b.next === undefined) return '';
+    const v = fullVtext(current().vtext);
+    if (Math.abs(b.next) > CAPS.serial) return '';
+    change(t('laser.vt-undo'), (x) => { x.vtext = { ...v, serial: { ...v.serial, start: b.next } }; });
+    vtMsg = t('laser.vt-advanced', { first: b.first, last: b.last, next: serialText({ ...v.serial, start: b.next }, 0) });
+    again();
+    return vtMsg;
+  }
+  const vtSet = (fn) => { vtMsg = ''; change(t('laser.vt-undo'), (x) => { const v = fullVtext(x.vtext); fn(v); x.vtext = v; }); again(); };
+  const words = (value, onchange, attrs = {}) => el('input', { type: 'text', className: C.input, value, maxLength: 40, onchange: (e) => onchange(e.target.value), ...attrs });
+  async function loadList(file) {
+    vtErr = '';
+    let r;
+    try { r = file.size > CAPS.bytes ? { error: 'big' } : parseCsv(await file.text()); } catch { r = { error: 'empty' }; }
+    if (r.error || !r.rows.length) vtErr = t(r.error === 'big' ? 'laser.vt-csv-big' : 'laser.vt-csv-empty');
+    else { setList({ ...r, name: file.name, off: new Set() }); piece = 0; vtMsg = ''; if (r.dropped) vtErr = t('laser.vt-csv-capped', { n: CAPS.rows, more: r.dropped }); }
+    again();
+  }
+  function listBlock() {
+    const list = listNow();
+    const file = el('input', { type: 'file', accept: '.csv,.tsv,.txt,text/csv', hidden: true, 'data-lp-csvfile': '', onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) loadList(f); } });
+    const out = [el('div', { className: 'lp-row' }, btn(t('laser.vt-load'), () => file.click(), { 'data-lp': 'csv-load' }), file,
+      list ? btn(t('laser.vt-unload'), () => { setList(null); vtErr = ''; again(); }, { 'data-lp': 'csv-remove' }) : null)];
+    if (vtErr) out.push(note(vtErr, { className: C.note + ' lp-warn', role: 'status', 'data-lp-csverr': '' }));
+    if (!list) return out;
+    const SHOW = 200;
+    out.push(note(t('laser.vt-list', { name: list.name, n: list.rows.length, used: list.rows.length - list.off.size }), { 'data-lp-listnote': '' }));
+    out.push(el('div', { className: 'lp-wrap lp-csv' }, el('table', { className: C.table, 'data-lp-csv': '' },
+      el('thead', {}, el('tr', {}, el('th', {}, t('laser.vt-use')), ...list.headers.map((h) => el('th', {}, h)))),
+      el('tbody', {}, ...list.rows.slice(0, SHOW).map((r, i) => el('tr', {},
+        el('td', {}, el('input', { type: 'checkbox', checked: !list.off.has(i), 'data-lp': 'csv-row', 'aria-label': t('laser.vt-row', { n: i + 1 }), onchange: (e) => { if (e.target.checked) list.off.delete(i); else list.off.add(i); listRev++; again(); } })),
+        ...r.map((c) => el('td', {}, c))))))));
+    if (list.rows.length > SHOW) out.push(note(t('laser.vt-list-more', { n: list.rows.length - SHOW })));
+    return out;
+  }
+  function textsBlock(v, batch) {
+    const texts = textsNow(), list = listNow();
+    if (!texts.length) return note(t('laser.vt-none'), { 'data-lp-notexts': '' });
+    const marks = new Map(v.marks.map((m) => [m.layer + '\n' + m.text, m]));
+    const mark = (q, as, column) => vtSet((x) => {
+      x.marks = x.marks.filter((m) => !(m.layer === q.layer && m.text === q.words));
+      if (as !== 'auto') x.marks.push({ layer: q.layer, text: q.words, as, ...(as === 'column' ? { column: column ?? list?.headers[0] ?? '' } : {}) });
+    });
+    const seen = new Set(), rows = [];
+    const sentNow = new Set((batch?.sent || []).map((q) => q.t));
+    for (const q of [...texts.filter((x) => sentNow.has(x)), ...texts.filter((x) => !sentNow.has(x))].slice(0, 300)) {   // the burned ones first
+      const id = q.layer + '\n' + q.words;
+      if (seen.has(id)) continue;                         // texts with the same words on one layer share their mark
+      seen.add(id);
+      const m = marks.get(id), as = m?.as || 'auto', braces = namesIn(q.words).length > 0, label = q.words.replace(/\n/g, ' ');
+      const options = [['auto', t(braces ? 'laser.vt-as-fill' : 'laser.vt-as-none')], braces ? null : ['fixed', t('laser.vt-as-fixed')], braces ? ['skip', t('laser.vt-as-none')] : null,
+        ['serial', t('laser.vt-as-serial')], ['date', t('laser.vt-as-date')], ['time', t('laser.vt-as-time')], ['column', t('laser.vt-as-column')]].filter(Boolean);
+      const columns = [...new Set([...(list?.headers || []), ...(m?.column ? [m.column] : [])])];
+      rows.push(el('tr', { 'data-lp-text': q.words },
+        el('td', {}, el('div', {}, label), el('div', { className: 'lp-ck-hint' }, q.layer)),
+        el('td', {}, el('div', { className: 'lp-row' }, sel(as, options, (x) => mark(q, x), { 'data-lp': 'vt-as', 'aria-label': t('laser.vt-as-label', { text: label }) }),
+          as === 'column' ? sel(m.column, columns.length ? columns.map((h) => [h, h]) : [['', t('laser.vt-no-list')]], (x) => mark(q, 'column', x), { 'data-lp': 'vt-column', 'aria-label': t('laser.vt-column-label', { text: label }) }) : null))));
+      for (const e of batch?.errors || []) if (e.text === q.words.slice(0, 80) && e.layer === q.layer) rows.push(el('tr', {}, el('td', { colSpan: 2 }, note(t('laser.warn-' + e.code, { text: label, name: e.name }), { className: C.note + ' lp-warn', role: 'alert', 'data-lp-vterr': e.code }))));
+    }
+    return el('div', { className: 'lp-wrap lp-texts' }, el('table', { className: C.table, 'data-lp-texts': '' }, el('tbody', {}, ...rows)));
+  }
+  function vtBlock() {
+    const job = current(), v = fullVtext(job.vtext), batch = batchNow(job), list = listNow();
+    const sources = host.textSources?.() || [];
+    const uses = (name) => !!batch && batch.sent.some((q) => q.as === name || ((q.as === 'auto' || q.as === 'fixed') && namesIn(q.t.words).some((n) => n.trim().toLowerCase() === name)));
+    const out = [head(t('laser.vt-head'))];
+    if (hasTexts) {
+      if (sources.length) out.push(el('div', { className: 'lp-row' }, field(t('laser.vt-source'), sel(v.source || host.textSource?.() || '', [['-', t('laser.vt-source-none')], ...sources.map((q) => [q.id, q.label])], (x) => vtSet((y) => { y.source = x; }), { 'data-lp': 'vt-source' }))));
+      out.push(textsBlock(v, batch));
+      out.push(note(t('laser.vt-help'), { 'data-lp-vthelp': '' }));
+    }
+    if (batch?.usesSerial) {
+      const set = (k, x) => vtSet((y) => { y.serial[k] = x; });
+      out.push(el('div', { className: 'lp-row', 'data-lp-serial': '' },
+        field(t('laser.vt-next-number'), num(v.serial.start, (x) => set('start', x), { 'data-lp': 'serial-start' })),
+        field(t('laser.vt-step'), num(v.serial.step, (x) => set('step', x), { 'data-lp': 'serial-step' })),
+        field(t('laser.vt-digits'), num(v.serial.digits, (x) => set('digits', x), { 'data-lp': 'serial-digits' })),
+        field(t('laser.vt-before'), words(v.serial.before, (x) => set('before', x), { 'data-lp': 'serial-before' })),
+        field(t('laser.vt-after'), words(v.serial.after, (x) => set('after', x), { 'data-lp': 'serial-after' }))));
+      out.push(note(t('laser.vt-serial-note'), { 'data-lp-serialnote': '' }));
+    }
+    const sample = new Date();
+    if (uses('date') || uses('time')) out.push(el('div', { className: 'lp-row' },
+      uses('date') ? field(t('laser.vt-date-format'), sel(v.date, DATE_FORMATS.map((f) => [f, formatDate(sample, f) + '  (' + f + ')']), (x) => vtSet((y) => { y.date = x; }), { 'data-lp': 'date-format' })) : null,
+      uses('time') ? field(t('laser.vt-time-format'), sel(v.time, TIME_FORMATS.map((f) => [f, formatTime(sample, f) + '  (' + f + ')']), (x) => vtSet((y) => { y.time = x; }), { 'data-lp': 'time-format' })) : null));
+    if (hasTexts) out.push(...listBlock());
+    const c = (k, x) => vtSet((y) => { y.copies[k] = x; });
+    out.push(el('div', { className: 'lp-row', 'data-lp-copies': '' },
+      field(t('laser.vt-cols'), num(v.copies.cols, (x) => c('cols', x), { 'data-lp': 'copies-cols' })),
+      field(t('laser.vt-rows'), num(v.copies.rows, (x) => c('rows', x), { 'data-lp': 'copies-rows' })),
+      field(t('laser.vt-gapx'), num(v.copies.gapX, (x) => c('gapX', x), { 'data-lp': 'copies-gapx' })),
+      field(t('laser.vt-gapy'), num(v.copies.gapY, (x) => c('gapY', x), { 'data-lp': 'copies-gapy' })),
+      list ? null : field(t('laser.vt-count'), num(v.count, (x) => vtSet((y) => { y.count = x; }), { 'data-lp': 'copies-count' }))));
+    if (batch) out.push(note(batchWords(batch), { 'data-lp-summary': '' }));
+    if (batch && batch.beds > 1) out.push(note(t('laser.vt-beds-note'), { 'data-lp-bedsnote': '' }));
+    if (vtMsg) out.push(note(vtMsg, { role: 'status', 'data-lp-vtmsg': '' }));
+    return el('div', { className: C.block, 'data-lp-vartext': '' }, ...out);
   }
 
   // ---- the machine connection ----
   async function connect() { const r = await link.connect(); if (!r.ok) host.print(t('laser.err-' + r.error)); else host.print(t('laser.connected')); host.rerender?.(); }
   async function frame() {
-    const { plan: p, job, key } = planNow();
+    const { plan: p, job, fkey: key } = planNow();
     if (!p.ops.length) return;
     if (stopped(p)) { host.print(t('laser.z-refused')); return; }
     if (offBed(p)) { host.print(t('laser.place-refused')); return; }
@@ -1332,7 +1484,7 @@ export function laserPanel(host) {
     host.rerender?.();
   }
   async function send() {
-    const { plan: p, job, key } = planNow();
+    const { plan: p, job, fkey: key } = planNow();
     if (!p.ops.length || framedKey !== key) return;
     if (stopped(p)) { host.print(t('laser.z-refused')); return; }
     if (offBed(p)) { host.print(t('laser.place-refused')); return; }
@@ -1343,11 +1495,12 @@ export function laserPanel(host) {
     host.print(t('laser.sending'));
     const r = await link.sendLines(gcodeLines(job, p, { comments: false }), { confirmed: true, onProgress: (q) => { progress = q; host.rerender?.(); } });
     progress = null;
-    host.print(r.ok ? t('laser.sent', { n: r.sent }) : t('laser.err-send', { why: r.error }));
+    const moved = r.ok && !tg.on ? advanceSerial(p.batch) : '';
+    host.print(r.ok ? t('laser.sent', { n: r.sent }) + (moved ? ' ' + moved : '') : t('laser.err-send', { why: r.error }));
     host.rerender?.();
   }
   function machineLinkBlock() {
-    const s = link.state, { key } = planNow();
+    const s = link.state, { fkey: key } = planNow();
     const framed = framedKey === key;
     const isGrblForm = formOf(planNow().job.machine).id === 'grbl';
     const out = [head(t('laser.h-send'))];
@@ -1359,9 +1512,10 @@ export function laserPanel(host) {
       s.connected ? btn(t('laser.disconnect'), async () => { await link.disconnect(); host.rerender?.(); }, { 'data-lp-disconnect': '' }) : el('button', { type: 'button', className: C.primary, onclick: connect, 'data-lp-connect': '' }, t('laser.connect')),
       btn(t('laser.frame'), frame, { 'data-lp-frame': '', disabled: s.running }),
       el('button', { type: 'button', className: C.primary, onclick: send, 'data-lp-send': '', disabled: !s.connected || !framed || s.running }, t('laser.send')),
-      btn(s.hold ? t('laser.resume') : t('laser.pause'), () => (s.hold ? link.resume() : link.hold()), { 'data-lp-pause': '', disabled: !s.running }),
+      btn(s.hold || s.atStop ? t('laser.resume') : t('laser.pause'), () => (link.state.hold || link.state.atStop ? link.resume() : link.hold()), { 'data-lp-pause': '', disabled: !s.running }),
       el('button', { type: 'button', className: C.btn + ' lp-stop btn-danger', onclick: () => link.stop().then(() => host.print(t('laser.stopped'))), 'data-lp-stop': '', disabled: !s.connected }, t('laser.stop'))));
     out.push(note(s.connected ? t('laser.state', { state: s.state || '…' }) + (framed ? ' ' + t('laser.is-framed') : ' ' + t('laser.frame-first')) : t('laser.not-connected'), { 'data-lp-state': '' }));
+    if (s.running && s.atStop) out.push(note(t('laser.vt-at-stop'), { className: C.note + ' lp-warn', role: 'status', 'data-lp-atstop': '' }));
     if (progress && progress.total) out.push(el('progress', { value: progress.done, max: progress.total, className: 'lp-progress' }));
     if (lines.length) out.push(el('pre', { className: 'lp-log', 'data-lp-log': '' }, lines.slice(-8).join('\n')));
     return el('div', { className: C.block }, ...out);
@@ -1375,10 +1529,11 @@ export function laserPanel(host) {
       const top = tg.on ? gridBlock() : el('div', {}, layersBlock(), pl ? plasmaBlock() : null, pl ? null : el('div', { className: 'lp-row' }, btn(t('laser.tg-btn'), () => { tg.on = true; tg.msg = ''; cache = null; again(); }, { 'data-lp-testgrid-open': '' })));
       redraw = null;
       const marksPart = registerBlock();                   // before the preview: it reads the job's marks into the fields the preview draws
-      return [aid, top, marksPart, previewBlock(), tg.on ? null : checkBlock(), bedBlock(), menuNode(), machineLinkBlock(), machineBlock()].filter(Boolean);
+      return [aid, top, tg.on || pl ? null : vtBlock(), marksPart, previewBlock(), tg.on ? null : checkBlock(), bedBlock(), menuNode(), machineLinkBlock(), machineBlock()].filter(Boolean);
     },
     plan() { return planNow().plan; },
-    refresh() { cache = null; dropFindings(); ck.key = ''; forgetMarks(); },
+    textsSent: () => (plasmaOn() ? 0 : sentTexts(cleanJob(host.job()).vtext, textsNow()).length),   // MW.383: how many texts are burned (for the host's "not sent" note)
+    refresh() { cache = null; if (!host.listKey) setList(null); piece = 0; vtMsg = ''; vtErr = ''; dropFindings(); ck.key = ''; forgetMarks(); },
     importText,                                            // for tests and hosts: text of a settings file → the same path as the Import button
     get link() { return link; },
     dispose() { closeMenu(); link.disconnect(); },

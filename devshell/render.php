@@ -86,7 +86,7 @@ if (AppBuilds::input($__build)) foreach ([AppBuilds::INPUT_ENGINE, AppBuilds::IN
 // FX.43: as AppBuilds::headTags: Problems' modules by their absolute names; the node editor's adapter imports '/assets/js/app-nodes.js' on first use, so that name must map to the edition's own copy
 if (AppBuilds::problems($__build)) foreach (AppBuilds::PROBLEMS_MODULES as $__m) $imports[$__m] = $R . ltrim($__m, '/');
 if (AppBuilds::nodes($__build)) $imports[AppBuilds::NODES_SCRIPT] = $R . ltrim(AppBuilds::NODES_SCRIPT, '/');
-if ($__wsCfg) { $imports['cc-workspace'] = $R . 'assets/js/app-workspace.js'; foreach ([...AppBuilds::WORKSPACE_MODULES, ...AppBuilds::WORKSPACE_BLOCK_MODULES] as $__m) $imports[$__m] = $R . ltrim($__m, '/'); }
+if ($__wsCfg) { $imports['cc-workspace'] = $R . 'assets/js/app-workspace.js'; foreach ([...AppBuilds::WORKSPACE_MODULES, ...AppBuilds::WORKSPACE_BLOCK_MODULES] as $__m) if ($__m !== '/assets/js/app-launch.js' || is_file(__DIR__ . '/site/assets/js/app-launch.js') || $edition === null || $edition === 'dev') $imports[$__m] = $R . ltrim($__m, '/'); }
 $__site = 'https://getcadcraft.com';
 // The edition's own facts for the apps and the shell (0.4 part 2 D.4): features that live only on getcadcraft.com are off.
 $__editionData = $edition === null ? null : [
@@ -129,7 +129,7 @@ function devshell_shell_js(array $panels, bool $offline): array
     $out[] = $R . 'assets/js/app-palette.js';   // FX.43: the command palette, in every build of the site's page
     // 0.12: the site's app-shell.inc loads these in every build (not dev-only); the desktop and browser editions rendered here missed them, so the app had
     // no Bootstrap tooltips, no About (its Help link did nothing), no tour, and its start card had no small buttons, no close x and no "Don't show this again". Same order as app-shell.inc.
-    foreach (['app-about', 'app-newhere', 'app-popfit', 'app-tooltips', 'app-start-tip', 'app-tabs-scroll', 'app-doc-title'] as $__j) $out[] = $R . 'assets/js/' . $__j . '.js';
+    foreach (['app-about', 'app-newhere', 'app-popfit', 'app-white-label', 'app-tooltips', 'app-start-tip', 'app-tabs-scroll', 'app-doc-title'] as $__j) $out[] = $R . 'assets/js/' . $__j . '.js';
     // About's picture with a report, as app-shell.inc (dev, and releases from 0.13).
     if (devshell_from($edition ?? 'dev', '0.13')) $out[] = $R . 'assets/js/app-about-capture.js';
     return $out;
@@ -235,6 +235,14 @@ ob_start();
 </header>
 <?php require "$__appDir/ui.inc"; ?>
 <?php require __DIR__ . '/site/core/components/app-settings.inc'; ?>
+<?php /* FX.901: the About dialog and the first-time tour card, as app-shell.inc draws them (About in every build; the tour in a dev build and releases from 0.12.1). A pack made before this carries neither file: skipped then. */
+$__member = null; $__stamp = null;
+if (is_file(__DIR__ . '/site/core/components/app-about.inc')) {
+    ob_start(); require __DIR__ . '/site/core/components/app-about.inc'; $__aboutHtml = (string)ob_get_clean();
+    // An edition runs from any folder: its site links (home, support, suggest, the report form) name the website in full, as app-about.js does for [data-about-site].
+    echo $edition !== null ? preg_replace('#\b(href|action)="/(?!/)#', '$1="' . $__site . '/', $__aboutHtml) : $__aboutHtml;
+}
+if (devshell_from((string)$__ver, '0.12.1') && is_file(__DIR__ . '/site/core/components/app-newhere.inc')) require __DIR__ . '/site/core/components/app-newhere.inc'; ?>
 <aside class="help-panel" data-help-panel role="complementary" aria-label="Help" data-os-default="windows" data-app="<?= e($app['slug']) ?>" data-version="<?= e((string)$__ver) ?>"<?= $edition !== null ? ' data-site="' . e($__site) . '"' : '' ?> hidden></aside>
 <?= Lang::bootTag() ?>
 <?php if ($__editionData !== null): ?>

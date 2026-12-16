@@ -6,7 +6,7 @@
  * rule" ticked; Ribs 4, rib thickness 1.2, height 8: one fused piece, ribs reach past the boss. Rib thickness 5: refused in words. 3 Check for 3D printing: the thinnest wall
  * to allow starts at 2.5. 4 Save, open again: rule, ribs and tick are kept. Rule 3: the standoff that follows takes 3, a Shell not following keeps 2.5. An older part has no rule.
  *   PC_EXACT=0 node tools/partcraft-test/browser-hardware525.mjs [--state <file>] [--out <dir>]
- *   tools/gpu-remote/run.sh --session ors429 --lab --with public_html/assets/apps/partcraft/dev -- tools/partcraft-test/browser-hardware525.mjs --remote   (the workstation)
+ *   tools/gpu-remote/run.sh --session ors429 --lab --with public_html/assets/apps/partcraft/dev -- tools/partcraft-test/browser-hardware-ribs.mjs --remote   (the workstation)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -108,6 +108,23 @@ try {
   const vr = await volume(); ok(vr > base + 40, 'the ribs add material: +' + (vr - base).toFixed(2) + ' mm3');
   ok(await page.locator('[data-props] [data-hardware-ribs-note]').count() === 1, 'the volume line says it leaves the ribs out');
   await shot('ors429-2-ribs');
+  // draft 1 degree from the wall rule: rib 1 runs along +x; cut it at x = 7 (boss radius 5, reach to 9) and read its thickness at the foot and higher up
+  const sec = await page.evaluate(() => {
+    const m = window.partcraft.regen.mesh, P = m.positions, I = m.indices, pts = [], v = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+    for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) {
+      const a = v(I[i + k]), b = v(I[i + (k + 1) % 3]);
+      if ((a[0] - 7) * (b[0] - 7) > 0 || a[0] === b[0]) continue;
+      const u = (7 - a[0]) / (b[0] - a[0]), p = [0, 1, 2].map((j) => a[j] + u * (b[j] - a[j]));
+      if (Math.abs(p[2]) < 2) pts.push(p);
+    }
+    const hs = pts.map((p) => p[1]), h0 = Math.min(...hs), h1 = Math.max(...hs);
+    const w = (h) => { const q = pts.filter((p) => Math.abs(p[1] - h) < 1e-4).map((p) => p[2]); return Math.max(...q) - Math.min(...q); };
+    return { h0, h1, foot: w(h0), top: w(h1) };
+  });
+  const want = 2 * (sec.h1 - sec.h0) * Math.tan(Math.PI / 180);
+  ok(f.ribDraft === 1 && near(sec.foot, 1.2, 1e-4) && near(sec.foot - sec.top, want, 1e-4), 'the ribs taper by the rule\'s 1 degree: ' + sec.foot.toFixed(4) + ' mm at the foot, ' + sec.top.toFixed(4) + ' mm at ' + (sec.h1 - sec.h0).toFixed(2) + ' mm up (hand difference ' + want.toFixed(4) + ')');
+  const dn = await page.textContent('[data-props] [data-hardware-rib-draft="1"]').catch(() => '');
+  ok(/1° on each side/.test(dn) && /0\.9207/.test(dn), 'the panel shows the draft the ribs take: ' + dn);
   await setField(S, 'ribAngle', -45);
   ok((await feat(S)).ribAngle === -45 && (await bad()).length === 0, 'the first rib can be turned by -45 degrees');
   await page.keyboard.press('Control+z'); await settle();
@@ -202,6 +219,43 @@ try {
     ok((await bad()).length === 0 && h1.ribs === 4 && pz.length === 1 && (await volume()) > whole, 'Ribs 4, 1.2 thick, 8 high through the floor of the shelled box: one piece with it, +' + ((await volume()) - whole).toFixed(1) + ' mm3 ' + (await bad()).join(' '));
     await shot('ors429-6-floor');
   }
+  console.log('\n== ORS4.29 ribs against the face under them');
+  const mkPlate = async (w, d, hole) => {
+    await pc(async ([w, d, hole]) => {
+      const P = await import('/assets/apps/partcraft/dev/part.js'), S = await import('/assets/apps/partcraft/dev/sketch.js');
+      const part = P.newPart('Plate'); part.wallRule = { draft: 1 };
+      const sk = S.newSketch(); S.addRect(sk, [-w / 2, -d / 2], [w / 2, d / 2]);
+      if (hole) S.addCircle(sk, [hole[0], hole[1]], hole[2]);
+      const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+      P.addFeature(part, 'extrude', { sketch: s.id, depth: 5 });
+      window.partcraft.openText(P.toJSON(part), 'Plate.partcraft.json');
+    }, [w, d, hole]);
+    await built(); await settle(); await noRecover(); await page.keyboard.press('Escape');
+  };
+  const standoffOnPlate = async () => {
+    const got = await clickAt([[0, 0]], 5);
+    if (!got) return null;
+    await cmd('hardware-standoff');
+    const F = await idAt(-1);
+    await setField(F, 'ribs', 4); await setField(F, 'ribL', 2.5);   // the hex boss is 4.62 to its corners: 2.5 more stops short of the hole's near edge at 8
+    return F;
+  };
+  await mkPlate(30, 30);
+  let F = await standoffOnPlate();
+  ok(F && (await feat(F)).plane.kind === 'face' && (await feat(F)).ribDraft === 1 && (await bad()).length === 0, 'a standoff with 4 ribs on the top face of a 30 mm plate builds: ' + (await bad()).join(' '));
+  await setField(F, 'ribL', 40);
+  let why = await msgOf(F);
+  ok(/Rib \d reaches past the edge of the face under it/.test(why), 'rib reach 40 on the 30 mm plate: ' + why);
+  await shot('ors429-7-edge');
+  await page.keyboard.press('Control+z'); await settle();
+  ok((await bad()).length === 0, 'undo puts the reach back and it builds');
+  await mkPlate(60, 60, [10, 0, 2]);
+  F = await standoffOnPlate();
+  ok(F && (await bad()).length === 0, 'on a 60 mm plate with a hole 8 mm from the boss, short ribs build: ' + (await bad()).join(' '));
+  await setField(F, 'ribL', 8);
+  why = await msgOf(F);
+  ok(/Rib \d stands over a hole in the face/.test(why), 'a rib crossing the hole: ' + why);
+  await shot('ors429-8-hole');
   ok(true, 'console errors so far: ' + h.problems.length + (h.problems.length ? ' (' + h.problems.join(' | ').slice(0, 300) + ')' : ''));
 } catch (e) {
   console.log('  FAIL browser run threw: ' + (e && e.stack || e));

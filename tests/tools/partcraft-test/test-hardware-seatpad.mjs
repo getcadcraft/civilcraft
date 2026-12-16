@@ -150,5 +150,35 @@ section('File, version, parameters');
   const r1 = run(back, g); ok(r1.x.status === 'ok', 'the reopened part builds');
 }
 
+section('0.15 MW.649: rubber feet by bumper size, the printed pad');
+{
+  const top = () => { const { part } = box(60, 60, 20); const s = bbox(build(part).mesh); return { part, y: s.hi[1], v0: volume(build(part).mesh) }; };
+  const ex = (b) => SP.BUMPERS[b];
+  ok(ex('r12.7x3.5').join() === 'round,12.7,3.5' && Object.keys(SP.BUMPERS).length >= 10, 'the table holds 12.7 x 3.5 and both shapes');
+  const T = top(); const f = pad(T.part, { wallAt: [0, T.y, 0], wallDir: [0, 1, 0], bumper: 'r12.7x3.5', proud: 1 });
+  const { r, x } = run(T.part, f);
+  ok(x.status === 'ok' && x.info.bumper.depth === 2.5 && x.info.bumper.wide === 13.1 && x.info.bumper.proud === 1, 'seat 13.1 wide, 2.5 deep for a foot 1 mm proud: ' + (x.message || JSON.stringify(x.info.bumper)));
+  ok(Math.abs(bbox(r.mesh).hi[1] - T.y) < 1e-6 && Math.abs((T.v0 - volume(r.mesh)) - Math.PI * 6.55 ** 2 * 2.5) / (Math.PI * 6.55 ** 2 * 2.5) < 0.01, 'the seat is sunk: the removed volume is the seat');
+  ok(!SP.seatpadShows(f, 'size') && !SP.seatpadShows(f, 'sink'), 'the typed sizes are hidden');
+  f.printedPad = true; const two = run(T.part, f);
+  ok(two.x.status === 'ok' && two.r.stats.bodies === 2, 'a second body: ' + two.r.stats.bodies);
+  const added = volume(two.r.mesh) - (T.v0 - Math.PI * 6.55 ** 2 * 2.5), foot = Math.PI * 6.35 ** 2 * 3.5;
+  ok(Math.abs(added - foot) / foot < 0.02 && Math.abs(bbox(two.r.mesh).lo[1] - bbox(build(box(60, 60, 20).part).mesh).lo[1]) < 1e-6, 'the foot has the bumper size and lies on the bed level');
+  const sq = top(); const g = pad(sq.part, { wallAt: [0, sq.y, 0], wallDir: [0, 1, 0], bumper: 's10x3', printedPad: true }); const s2 = run(sq.part, g);
+  ok(s2.x.status === 'ok' && s2.x.info.bumper.depth === 2 && s2.r.stats.bodies === 2, 'square foot, default 1 mm proud: ' + (s2.x.message || ''));
+  g.proud = 3; const no = run(sq.part, g); ok(no.x.status === 'error' && /less than 3 mm proud/.test(no.x.message), 'as proud as it is high: ' + no.x.message);
+  const thin = P.newPart('Thin'); P.addFeature(thin, 'shape', { kind: 'box', length: 60, width: 60, height: 2 }); const ty = bbox(build(thin).mesh).hi[1];
+  const tf = pad(thin, { wallAt: [0, ty, 0], wallDir: [0, 1, 0], bumper: 'r12.7x3.5' }); const tr2 = run(thin, tf);
+  ok(tr2.x.status === 'error' && /wall is 2 mm thick/.test(tr2.x.message), 'a seat through a 2 mm wall is refused: ' + tr2.x.message);
+  const PP = await import(DEV + 'params-part.js');
+  T.part.params = { vars: [{ name: 'P', expr: '0.5' }], links: [{ target: f.id + '.proud', expr: 'P' }] }; PP.applyPartParams(T.part);
+  ok(f.proud === 0.5 && run(T.part, f).x.info.bumper.depth === 3, 'a parameter drives how proud the foot stands');
+  delete T.part.params; f.proud = 1;
+  const txt = P.toJSON(T.part), back = P.readPart(txt), h = back.features.find((q) => q.kind === 'seatpad');
+  ok(h.bumper === 'r12.7x3.5' && h.proud === 1 && h.printedPad === true && P.fileVersion(T.part) === 57 && P.VERSION >= 57, 'save and reopen keeps them; version 57');
+  const o = JSON.parse(txt); o.features.find((q) => q.kind === 'seatpad').bumper = 'r1x1'; let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+  ok(err, 'an unknown size in a file is refused: ' + err);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

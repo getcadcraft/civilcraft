@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runRipSeam } from './browser-sheet-rip.mjs';   // 0.14 MW.277
+import { runRebend } from './browser-sheet-rebend.mjs';   // 0.15 MW.896
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
@@ -246,6 +247,7 @@ export async function run(h) {
   noProblems();
 
   await runRipSeam(h);   // 0.14 MW.277: Rip and Corner seam
+  await runRebend(h);   // 0.15 MW.896: a new inside radius for the bends of a converted solid
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

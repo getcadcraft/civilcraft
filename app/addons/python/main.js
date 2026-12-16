@@ -76,7 +76,9 @@ export function activate(api) {
     }
   };
   panel = mountPanel(api, { py, toolHost, jspi: jspiAvailable(), keep: keepFor(slug, api), sizes: runtime.sizes, setSink: (s) => { sink = s; },
-    scripts: { store, onChange: surfaces }, offline, runtimeMb: 7 });
+    scripts: { store, onChange: surfaces }, offline, runtimeMb: 7,
+    // MW.583: the notebook has an interpreter of its own, kept alive between cells; it is made only when the Notebook tab is used
+    makeHost: ({ handler, onOutput }) => createPyHost({ workerUrl: api.url('lib/worker.js'), runtime, handler, onOutput, onLoad: (p) => sink.load(p) }) });
   surfaces();
   api.onDeactivate(() => { gone = true; for (const r of removers) { try { r(); } catch { /* gone */ } } panel.dispose(); });
 }

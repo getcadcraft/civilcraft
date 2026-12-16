@@ -37,6 +37,7 @@ export const ES = {
   'ccacis.app.blocks': '{n} de ellos están dentro de bloques: se dibujan donde se coloque el bloque.',
   'ccacis.app.plan': '{n} sólidos 3D, superficies y mallas se dibujan en la vista en planta como estructura alámbrica vista desde arriba (no se pueden editar; al guardar como DWG se conservan los sólidos y las mallas tal como son, las superficies no se guardan).',
   'ccacis.app.drawn': 'Sólidos 3D: {solids} dibujados, {faces} caras.',
+  'ccacis.app.left': 'Límite alcanzado: {n} copias de sólidos dentro de bloques no se dibujan.',
   'ccacis.app.dxf': '{n} sólidos 3D y mallas no están en este DXF: CadCraft solo los escribe en DWG. Guarde como DWG para conservarlos.',
   'ccacis.app.import': 'Entraron {n} sólidos 3D ({closed} cerrados, como sólidos).',
   'ccacis.q.h': 'Caras curvas de sólidos de otros programas',

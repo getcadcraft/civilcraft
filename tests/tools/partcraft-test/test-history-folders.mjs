@@ -108,9 +108,9 @@ ok(keys.includes('unknown') && keys.includes('order') && keys.includes('overlap'
 ok(P.lastFolderNotes().every((n) => en[n.key] !== undefined), 'every note key has words');
 j.folders = 'nope'; ok(!P.readPart(JSON.stringify(j)).folders && P.lastFolderNotes()[0].key === 'folders.file.bad', 'not a list: dropped with a note');
 delete j.folders; P.readPart(JSON.stringify(j)); ok(P.lastFolderNotes().length === 0, 'no folders: no note');
-// the released reader (current/): reads the same key list and ignores `folders`
+// a released reader from before folders (current/): reads the same key list and ignores `folders`. A release that has folders reads them.
 const cur = path.join(DEV, '../current/part.js');
-if (fs.existsSync(cur)) {
+if (fs.existsSync(cur) && !fs.existsSync(path.join(DEV, '../current/history-folders.js'))) {
   const cs = fs.readFileSync(cur, 'utf8');
   ok(!/\bfolders\b/.test(cs.replace(/\/\/.*$/gm, '')), 'the released part.js never reads a "folders" key (its readPart builds the part from known keys)');
 }
@@ -174,6 +174,81 @@ console.log('== 0.14 MW.257: the build behind the step preview (kept states read
   ok(K.regenerate(part, M, { upTo: 3, checkpoints: 'read' }).resumed === 0, 'a preview keeps no state of its own');
   K.__setCheckpointInterval(null);
   K.clearCheckpoints();
+}
+console.log('== 0.15 MW.802: the steps of one body (pure part)');
+{
+  const { madeBy } = await import(DEV + 'body-made.js');
+  const step = (id, type, extra = {}) => ({ id, type, name: id, ...extra });
+  const part = { features: [step('f1', 'sketch'), step('f2', 'extrude', { sketch: 'f1' }), step('f3', 'sketch'), step('f4', 'extrude', { sketch: 'f3' }), step('f5', 'sketch'), step('f6', 'combine'), step('f7', 'fillet'), step('f8', 'sketch')] };
+  const res = new Map(part.features.map((f) => [f.id, { status: 'ok' }]));
+  res.get('f2').made = [{ id: 'f2', from: [] }];
+  res.get('f4').made = [{ id: 'f4', from: [] }];
+  const deps = (f) => (f.sketch ? [f.sketch] : []);
+  const of = (id) => [...HF.bodySteps(part, res, id, deps)].sort().join();
+  ok(of('f2') === 'f1,f2' && of('f4') === 'f3,f4', `each body has its own steps and their sketches (${of('f2')} | ${of('f4')})`);
+  ok(of('f9') === '' && HF.knowsBodies(res) && !HF.knowsBodies(new Map([['f1', { status: 'ok' }]])) && !HF.knowsBodies(undefined), 'an unknown body has none; a build without the record offers nothing');
+  res.get('f6').made = [{ id: 'f2', from: ['f2', 'f4'] }]; res.get('f7').made = [{ id: 'f2', from: ['f2'] }];
+  ok(of('f2') === 'f1,f2,f3,f4,f6,f7', `a join: the result has the steps of both before it (${of('f2')})`);
+  const q = { text: '', filters: new Set(['body']), body: 'f4' }, ctx = { inBody: (id) => HF.bodySteps(part, res, 'f4', deps).has(id), result: () => ({}), usesOf: () => [], names: () => [] };
+  ok(HF.active(q) && part.features.filter((f) => HF.passes(f, q, ctx)).map((f) => f.id).join() === 'f3,f4', 'passes() keeps only the body\'s steps; the unused sketch and the later steps are left out');
+  // a boolean that misses a body hands back a new solid with the same faces, volume and place: not touched
+  const A = {}, A2 = {}, B = {}, B2 = {}, look = new Map([[A, { names: ['a'], volume: 1, box: [0, 0, 0, 1, 1, 1] }], [A2, { names: ['a', 'f9.wall'], volume: 0.9, box: [0, 0, 0, 1, 1, 1] }], [B, { names: ['b'], volume: 2, box: [5, 0, 0, 6, 1, 1] }], [B2, { names: ['b'], volume: 2, box: [5, 0, 0, 6, 1, 1] }]]);
+  const m = madeBy({ id: 'f9', type: 'hole' }, [{ id: 'f2', b: A }, { id: 'f4', b: B }], [{ id: 'f2', b: A2 }, { id: 'f4', b: B2 }], (e) => look.get(e.b));
+  ok(JSON.stringify(m) === '[{"id":"f2","from":["f2"]}]', `a hole through one of two bodies changes that one (${JSON.stringify(m)})`);
+}
+console.log('== 0.15 MW.802: the steps of one body from an Exact Solids build');
+{
+  await import('./fixtures.mjs');
+  const S = await import(DEV + 'sketch.js');
+  const B = await import(DEV + 'brep.js');
+  const N = await import(DEV + 'nurbs/index.js');
+  const KRN = await import(DEV + 'kernel/index.js');
+  const { createNurbsEngine } = await import(DEV + 'kernel/engine-nurbs.js');
+  const { createSmlibEngine } = await import(DEV + 'kernel-smlib/index.js');
+  const { buildExact, freeBuild, clearCheckpoints } = await import(DEV + 'krn-build.js');
+  const { modulePath } = await import(path.join(HERE, '../kernel-smlib/engine-node.mjs'));
+  const reg = KRN.createRegistry(); reg.register(createNurbsEngine(N));
+  const K = { N, reg, async smlib() { const e = reg.get('smlib') || reg.register(createSmlibEngine({ nurbs: N, load: () => import(modulePath).then((x) => x.default()) })); if (!e.loaded) await e.ready(); return e; } };
+  const part = P.newPart('Two');
+  const sketch = (plane, draw) => { const sk = S.newSketch(); draw(sk); return P.addFeature(part, 'sketch', { plane, sketch: sk }); };
+  const front = { kind: 'base', name: 'front' };
+  const s1 = sketch(front, (k) => S.addRect(k, [0, 0], [100, 50])), a = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 20 });
+  const s2 = sketch(front, (k) => S.addRect(k, [60, 10], [140, 40])), b = P.addFeature(part, 'extrude', { sketch: s2.id, depth: 30, op: 'new' });
+  const hs = sketch({ kind: 'face', feature: a.id, face: 'end' }, (k) => S.addPoint(k, 20, 25)), hole = P.addFeature(part, 'hole', { sketch: hs.id, kind: 'simple', d: 8, through: true });
+  const unused = sketch(front, (k) => S.addRect(k, [300, 0], [310, 10]));
+  let r = await buildExact(part, K, { checkpoints: false });
+  const e = r.edges.find((x) => x.type === 'line' && x.faces.every((n) => n.startsWith(b.id + '.side:')) && x.a[0] > 120);
+  const fil = P.addFeature(part, 'fillet', { edges: [B.edgeRef(e)], r: 3 });
+  freeBuild(K, r); r = await buildExact(part, K, { checkpoints: false });
+  const names = () => new Map(part.features.map((f) => [f.id, f.name]));
+  const of = (id) => part.features.filter((f) => HF.bodySteps(part, r.results, id, P.dependsOn).has(f.id)).map((f) => f.id).join();
+  const want = (list) => list.map((f) => f.id).join();
+  ok(r.bodies.length === 2 && [...r.results.values()].every((x) => x.status === 'ok'), `two bodies, every step built (${[...r.results].filter(([, x]) => x.status !== 'ok').map(([k, x]) => names().get(k) + ': ' + x.message).join('; ')})`);
+  ok(of(a.id) === want([s1, a, hs, hole]), `body A: its sketch, extrude and hole (${of(a.id)})`);
+  ok(of(b.id) === want([s2, b, fil]), `body B: its sketch, extrude and fillet; the hole that missed it is not (${of(b.id)})`);
+  const before = JSON.stringify(part);
+  HF.bodySteps(part, r.results, a.id, P.dependsOn);
+  ok(JSON.stringify(part) === before, 'asking changes nothing in the part');
+  const join = P.addFeature(part, 'combine', { op: 'join', target: a.id, tools: [b.id] });
+  freeBuild(K, r); r = await buildExact(part, K, { checkpoints: false });
+  ok(r.bodies.length === 1 && of(a.id) === want([s1, a, s2, b, hs, hole, fil, join]), `after Combine the result has the steps of both and the join, not the unused sketch (${of(a.id)}; unused ${unused.id})`);
+  P.deleteFeatures(part, [join.id]);
+  const s3 = sketch(front, (k) => S.addRect(k, [90, 15], [110, 35])), bridge = P.addFeature(part, 'extrude', { sketch: s3.id, depth: 10 });
+  freeBuild(K, r); r = await buildExact(part, K, { checkpoints: false });
+  ok(r.bodies.length === 1 && of(r.bodies[0].id) === want([s1, a, s2, b, hs, hole, fil, s3, bridge]), `an extrude that bridges the two is a join too (${r.bodies.map((x) => x.id)}: ${of(r.bodies[0].id)})`);
+  P.deleteFeatures(part, [bridge.id, s3.id]);
+  // a sketch on A's face that starts a body of its own: A's steps are not pulled in; a copy leads back to what it was copied from
+  const s4 = sketch({ kind: 'face', feature: a.id, face: 'end' }, (k) => S.addRect(k, [2, 2], [10, 10])), c = P.addFeature(part, 'extrude', { sketch: s4.id, depth: 40, op: 'new' });
+  const mv = P.addFeature(part, 'movebody', { bodies: [b.id], mode: 'translate', dx: 0, dy: 200, dz: 0, copy: true });
+  freeBuild(K, r); r = await buildExact(part, K, { checkpoints: false });
+  const copy = r.bodies.find((x) => x.id.includes('@' + mv.id));
+  ok(of(c.id) === want([s4, c]), `a body sketched on another's face has only its own steps (${of(c.id)})`);
+  ok(!!copy && of(copy.id) === want([s2, b, fil, mv]) && of(b.id) === want([s2, b, fil]), `a copy lists what it was copied from and the copy step; the original does not (${copy && of(copy.id)} | ${of(b.id)})`);
+  // with the states kept between rebuilds, as the page builds
+  freeBuild(K, r); clearCheckpoints(); await buildExact(part, K, {});
+  r = await buildExact(part, K, {});
+  ok(of(a.id) === want([s1, a, hs, hole]) && of(c.id) === want([s4, c]), 'a rebuild from kept states says the same');
+  clearCheckpoints();
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

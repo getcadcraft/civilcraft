@@ -105,6 +105,7 @@ function writeFbx(nodes, version = 7400) {
 const P70 = (...ps) => ['Properties70', [], ps.map(([n, ...v]) => ['P', [n, n, '', 'A', ...v.map((x) => ({ d: x }))]])];
 
 export async function run({ ok, close, section, APP }) {
+  await bakedMaps({ ok, section, APP });
   const { M, V, P, F, G } = await libs(APP);
   const ident = V.ident();
   const imp = async (bytes, resolve = null) => {
@@ -252,6 +253,45 @@ export async function run({ ok, close, section, APP }) {
       ok(!bad.length, 'fuzz ' + f + ' (' + Object.entries(counts).map(([k, n]) => n + ' ' + k).join(', ') + ')', bad.slice(0, 2).map((x) => x.tag + ' ' + x.bad).join(' || '));
     }
   }
+}
+
+/** MW.633: a mesh with a color picture and baked maps: the pictures are written, embedded, connected, and read back. */
+async function bakedMaps({ ok, section, APP }) {
+  section('FBX baked maps (MW.633)');
+  const { M, P, F } = await libs(APP);
+  const { exportFbx } = await import(path.join(APP, 'io/fbx-export.js'));
+  const { Mesh } = await import(path.join(APP, 'mesh.js'));
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  for (const second of [false, true]) {
+    const mesh = new Mesh(), vs = [mesh.addVertex(0, 0, 0), mesh.addVertex(1, 0, 0), mesh.addVertex(1, 1, 0), mesh.addVertex(0, 1, 0)];
+    const f = mesh.addFace(vs);
+    for (const layer of second ? ['uv', 'uv.1'] : ['uv']) { mesh.addAttr(layer, 'corner', 2); const a = mesh.attrArray(layer); mesh.faceCorners(f, []).forEach((h, i) => { a.set([[0, 0], [1, 0], [1, 1], [0, 1]][i], h * 2); }); }
+    const model = new M.Model();
+    model.change('make', (mm) => {
+      const [c, n, o] = ['Low color', 'Low normal', 'Low occlusion'].map((name, i) => mm.addImage({ name, mime: 'image/png', data: Buffer.concat([Buffer.from(png, 'base64'), Buffer.from([i])]).toString('base64') }));   // different bytes: the same picture twice is kept once
+      const d = mm.newMeshDef(mesh, 'Low');
+      mm.place(mm.root, d.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      d.maps = { normal: n, occlusion: o, ...(second ? { set: 'uv.1' } : {}) };
+      d.mesh.setFaceMat(f, d.mesh.paintIndex(M.imagePaint(c, [1, 0, 0, 0], [0, 1, 0, 0], '#808080')));
+    });
+    const tag = second ? 'second UV set: ' : '';
+    const out = exportFbx(model, { name: 'Low' });
+    ok(out.pictures.map((p) => p.name).sort().join() === 'Low color.png,Low normal.png,Low occlusion.png' && out.pictures.every((p) => p.bytes[1] === 0x50), tag + 'three pictures handed out to save beside the file', out.pictures.map((p) => p.name).join());
+    const scene = await F.readFbxScene(P.parseFbx(out.bytes), {});
+    const mat = [...scene.objects.values()].find((x) => x.type === 'Material');
+    const links = (mat.links || []).map((l) => l.prop + ' ' + (l.obj.props.UVSet?.[0] || '') + (l.obj.children.some((c) => c.type === 'Video' && c.image) ? ' +picture' : '')).sort();
+    const uvn = second ? 'LightMapUV' : 'UVMap';
+    ok(links.join() === ['AmbientColor ' + uvn + ' +picture', 'DiffuseColor UVMap +picture', 'NormalMap ' + uvn + ' +picture'].join(), tag + 'connected as color, normal and occlusion with their UV set', links.join());
+    const m2 = new M.Model();
+    m2.change('imp', (mm) => F.importFbx(mm, scene, 'back'));
+    const back = [...m2.defs.values()].find((d) => d.mesh);
+    ok(back?.maps && m2.images.has(back.maps.normal) && m2.images.has(back.maps.occlusion) && (back.maps.set || '') === (second ? 'uv.1' : ''), tag + 'opened again: the maps are on the mesh', JSON.stringify(back?.maps));
+    const paint = back && back.mesh.facePaint(0);
+    ok(String(paint).startsWith('img:') && m2.images.get(paint.slice(4).split('|')[0])?.name.startsWith('Low color'), tag + 'opened again: the color picture is the paint (not a map picture)', String(paint).slice(0, 30));
+  }
+  const bare = new M.Model();
+  bare.change('make', (mm) => { const d = mm.newMeshDef((() => { const m = new Mesh(); m.addFace([m.addVertex(0, 0, 0), m.addVertex(1, 0, 0), m.addVertex(1, 1, 0)]); return m; })(), 'Tri'); mm.place(mm.root, d.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); });
+  ok(exportFbx(bare, { name: 'Tri' }).pictures.length === 0, 'no baked maps: no pictures');
 }
 
 /** An uncompressed true-colour TGA, w × h of one colour [r, g, b, a]. */

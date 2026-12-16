@@ -12,7 +12,9 @@
  *     name,                                    // the document's name (Documents > Document, and the root node when you want one)
  *     up: 'Z' | 'Y',                           // the axis the scene's own coordinates point up (default 'Y')
  *     unit: { name, cm },                      // the document's unit and its length in centimetres (default metres: cm 100)
- *     materials: [{ id, name, color: [r,g,b] (0..1, as shown, sRGB), opacity? (0..1, default 1) }],
+ *     materials: [{ id, name, color: [r,g,b] (0..1, as shown, sRGB), opacity? (0..1, default 1),
+ *                   textures?: [{ slot: 'DiffuseColor' | 'NormalMap' | 'AmbientColor' (occlusion), image: an image id, uvSet? }] }],
+ *     images?: [{ id, name (a file name), bytes (Uint8Array) }],   // written inside the file (Video Content) and named as a file beside it
  *     meshes: [{ id, name, positions, indices, normals?, uvs?, colors?, triMaterial? }],
  *     nodes: [{ name, parent: index of an EARLIER-OR-LATER node | -1, matrix?: 16 numbers column-major (translation at 12..14),
  *               mesh?: a mesh id, materials?: [material ids] }],
@@ -42,7 +44,8 @@
  *   scene's colour is as shown (sRGB, 0..1) and is converted with the sRGB transfer function, the convention ModelCraft's FBX reader
  *   states (pbr.js: "colours in FBX files are linear in practice"). Whether other programs take it as linear is a hand check
  *   (docs/community-tests/ORS5.2-HAND.md). Opacity when below 1.
- *   Textures are not written. Arrays are written uncompressed (encoding 0).
+ *   Textures: only what a material lists in `textures`: one Texture + Video per picture and UV set, the picture embedded, connected
+ *   to the material property `slot` (MW.633). Arrays are written uncompressed (encoding 0).
  */
 
 const VERSION = 7400;
@@ -257,6 +260,12 @@ export function writeFbx(scene, opts = {}) {
   const usedMats = [];
   for (const nd of nodes) for (const mid of nd.materials || []) if (matById.has(mid) && !matIdOf.has(mid)) { matIdOf.set(mid, id()); usedMats.push(matById.get(mid)); }
 
+  // pictures: one Texture + Video per (image, UV set) a used material lists
+  const imageById = new Map((scene.images || []).map((im) => [im.id, im]));
+  const texOf = new Map();   // image | uvSet → { tid, vid, image, uvSet }
+  const texKey = (t) => t.image + '|' + (t.uvSet || '');
+  for (const m of usedMats) for (const t of m.textures || []) if (imageById.has(t.image) && !texOf.has(texKey(t))) texOf.set(texKey(t), { tid: id(), vid: id(), image: imageById.get(t.image), uvSet: t.uvSet || '' });
+
   const s = new Sink();
   s.bytes(enc.encode(MAGIC)); s.u8(0x1a); s.u8(0x00); s.u32(VERSION);
 
@@ -301,7 +310,8 @@ export function writeFbx(scene, opts = {}) {
   node(s, 'References', []);
   node(s, 'Definitions', [], () => {
     node(s, 'Version', [P.I(100)]);
-    node(s, 'Count', [P.I(1 + nodes.length + geometries.length + usedMats.length)]);
+    node(s, 'Count', [P.I(1 + nodes.length + geometries.length + usedMats.length + 2 * texOf.size)]);
+    if (texOf.size) for (const kind of ['Texture', 'Video']) node(s, 'ObjectType', [P.S(kind)], () => node(s, 'Count', [P.I(texOf.size)]));
     node(s, 'ObjectType', [P.S('GlobalSettings')], () => node(s, 'Count', [P.I(1)]));
     if (nodes.length) node(s, 'ObjectType', [P.S('Model')], () => {
       node(s, 'Count', [P.I(nodes.length)]);
@@ -434,6 +444,27 @@ export function writeFbx(scene, opts = {}) {
       });
       report.materials++;
     }
+    for (const t of texOf.values()) {
+      const file = clean(t.image.name, 'picture.png');
+      node(s, 'Video', [P.L(t.vid), P.S(cls(file, 'Video')), P.S('Clip')], () => {
+        node(s, 'Type', [P.S('Clip')]);
+        node(s, 'Properties70', [], () => node(s, 'P', [P.S('Path'), P.S('KString'), P.S('XRefUrl'), P.S(''), P.S(file)]));
+        node(s, 'UseMipMap', [P.I(0)]);
+        node(s, 'Filename', [P.S(file)]);
+        node(s, 'RelativeFilename', [P.S(file)]);
+        node(s, 'Content', [P.R(t.image.bytes)]);
+      });
+      node(s, 'Texture', [P.L(t.tid), P.S(cls(file, 'Texture')), P.S('')], () => {
+        node(s, 'Type', [P.S('TextureVideoClip')]);
+        node(s, 'Version', [P.I(202)]);
+        node(s, 'TextureName', [P.S(cls(file, 'Texture'))]);
+        node(s, 'Properties70', [], () => { if (t.uvSet) node(s, 'P', [P.S('UVSet'), P.S('KString'), P.S(''), P.S(''), P.S(t.uvSet)]); });
+        node(s, 'Media', [P.S(cls(file, 'Video'))]);
+        node(s, 'FileName', [P.S(file)]);
+        node(s, 'RelativeFilename', [P.S(file)]);
+      });
+      report.textures = (report.textures || 0) + 1;
+    }
   });
   // which geometries carry material layers: any node using them lists a material
   function geomUsersMaterials(g) {
@@ -447,6 +478,8 @@ export function writeFbx(scene, opts = {}) {
       if (geomOf[i]) node(s, 'C', [P.S('OO'), P.L(geomOf[i].gid), P.L(nodeId[i])]);
       for (const mid of nd.materials || []) if (matIdOf.has(mid)) node(s, 'C', [P.S('OO'), P.L(matIdOf.get(mid)), P.L(nodeId[i])]);
     });
+    for (const t of texOf.values()) node(s, 'C', [P.S('OO'), P.L(t.vid), P.L(t.tid)]);
+    for (const m of usedMats) for (const t of m.textures || []) if (texOf.has(texKey(t))) node(s, 'C', [P.S('OP'), P.L(texOf.get(texKey(t)).tid), P.L(matIdOf.get(m.id)), P.S(t.slot)]);
   });
   node(s, 'Takes', [], () => node(s, 'Current', [P.S('')]));
 

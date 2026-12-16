@@ -1,0 +1,4 @@
+- Anyone who wants a break between drawings, in a drawing: draw a loop and drive it.
+- Anyone who wants to see what an add-on can do in CadCraft, in a few minutes and with something fun to look at.
+- People with a gamepad or a racing wheel who have been wondering what to do with it in a CAD program.
+- Add-on authors looking for a worked example of an add-on that has its own window, draws over the drawing, reads the drawing (including the heights of a 3D polyline), and writes back into it, including a new sheet.

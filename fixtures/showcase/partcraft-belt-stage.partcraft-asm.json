@@ -1,0 +1,7585 @@
+{
+ "format": "partcraft-assembly",
+ "version": 27,
+ "name": "Belt-driven camera slider",
+ "seq": 83,
+ "parts": {
+  "p1": {
+   "name": "Guide rod",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Guide rod",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 3,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        -240,
+        0,
+        0
+       ],
+       "n": [
+        1,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 4
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 480,
+      "reverse": false
+     }
+    ],
+    "__e": "f2",
+    "formatVersion": 3
+   },
+   "number": "GR-1004",
+   "description": "Ground steel rod, 8 mm, cut to length",
+   "material": {
+    "name": "Steel, ground rod",
+    "density": 7.85
+   }
+  },
+  "p3": {
+   "name": "Base plate",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Base plate",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 7,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        0,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -320,
+         "y": 95
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 320,
+         "y": 95
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 320,
+         "y": 95
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 320,
+         "y": -95
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 320,
+         "y": -95
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -320,
+         "y": -95
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -320,
+         "y": -95
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -320,
+         "y": 95
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 8,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch2",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        8,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 77,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -280,
+         "y": 80
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 8
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": -280,
+         "y": 40
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 8
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": -280,
+         "y": 0
+        },
+        {
+         "id": "c6",
+         "type": "circle",
+         "c": "p5",
+         "r": 8
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": -280,
+         "y": -40
+        },
+        {
+         "id": "c8",
+         "type": "circle",
+         "c": "p7",
+         "r": 8
+        },
+        {
+         "id": "p9",
+         "type": "point",
+         "x": -280,
+         "y": -80
+        },
+        {
+         "id": "c10",
+         "type": "circle",
+         "c": "p9",
+         "r": 8
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -240,
+         "y": 80
+        },
+        {
+         "id": "c12",
+         "type": "circle",
+         "c": "p11",
+         "r": 8
+        },
+        {
+         "id": "p13",
+         "type": "point",
+         "x": -240,
+         "y": -80
+        },
+        {
+         "id": "c14",
+         "type": "circle",
+         "c": "p13",
+         "r": 8
+        },
+        {
+         "id": "p15",
+         "type": "point",
+         "x": -200,
+         "y": 80
+        },
+        {
+         "id": "c16",
+         "type": "circle",
+         "c": "p15",
+         "r": 8
+        },
+        {
+         "id": "p17",
+         "type": "point",
+         "x": -200,
+         "y": -80
+        },
+        {
+         "id": "c18",
+         "type": "circle",
+         "c": "p17",
+         "r": 8
+        },
+        {
+         "id": "p19",
+         "type": "point",
+         "x": -160,
+         "y": 80
+        },
+        {
+         "id": "c20",
+         "type": "circle",
+         "c": "p19",
+         "r": 8
+        },
+        {
+         "id": "p21",
+         "type": "point",
+         "x": -120,
+         "y": 80
+        },
+        {
+         "id": "c22",
+         "type": "circle",
+         "c": "p21",
+         "r": 8
+        },
+        {
+         "id": "p23",
+         "type": "point",
+         "x": -120,
+         "y": 40
+        },
+        {
+         "id": "c24",
+         "type": "circle",
+         "c": "p23",
+         "r": 8
+        },
+        {
+         "id": "p25",
+         "type": "point",
+         "x": -120,
+         "y": 0
+        },
+        {
+         "id": "c26",
+         "type": "circle",
+         "c": "p25",
+         "r": 8
+        },
+        {
+         "id": "p27",
+         "type": "point",
+         "x": -120,
+         "y": -40
+        },
+        {
+         "id": "c28",
+         "type": "circle",
+         "c": "p27",
+         "r": 8
+        },
+        {
+         "id": "p29",
+         "type": "point",
+         "x": -80,
+         "y": 0
+        },
+        {
+         "id": "c30",
+         "type": "circle",
+         "c": "p29",
+         "r": 8
+        },
+        {
+         "id": "p31",
+         "type": "point",
+         "x": -80,
+         "y": -40
+        },
+        {
+         "id": "c32",
+         "type": "circle",
+         "c": "p31",
+         "r": 8
+        },
+        {
+         "id": "p33",
+         "type": "point",
+         "x": -40,
+         "y": 0
+        },
+        {
+         "id": "c34",
+         "type": "circle",
+         "c": "p33",
+         "r": 8
+        },
+        {
+         "id": "p35",
+         "type": "point",
+         "x": -40,
+         "y": -40
+        },
+        {
+         "id": "c36",
+         "type": "circle",
+         "c": "p35",
+         "r": 8
+        },
+        {
+         "id": "p37",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c38",
+         "type": "circle",
+         "c": "p37",
+         "r": 8
+        },
+        {
+         "id": "p39",
+         "type": "point",
+         "x": 0,
+         "y": -40
+        },
+        {
+         "id": "c40",
+         "type": "circle",
+         "c": "p39",
+         "r": 8
+        },
+        {
+         "id": "p41",
+         "type": "point",
+         "x": 40,
+         "y": 0
+        },
+        {
+         "id": "c42",
+         "type": "circle",
+         "c": "p41",
+         "r": 8
+        },
+        {
+         "id": "p43",
+         "type": "point",
+         "x": 40,
+         "y": -40
+        },
+        {
+         "id": "c44",
+         "type": "circle",
+         "c": "p43",
+         "r": 8
+        },
+        {
+         "id": "p45",
+         "type": "point",
+         "x": 80,
+         "y": 0
+        },
+        {
+         "id": "c46",
+         "type": "circle",
+         "c": "p45",
+         "r": 8
+        },
+        {
+         "id": "p47",
+         "type": "point",
+         "x": 80,
+         "y": -40
+        },
+        {
+         "id": "c48",
+         "type": "circle",
+         "c": "p47",
+         "r": 8
+        },
+        {
+         "id": "p49",
+         "type": "point",
+         "x": 120,
+         "y": 80
+        },
+        {
+         "id": "c50",
+         "type": "circle",
+         "c": "p49",
+         "r": 8
+        },
+        {
+         "id": "p51",
+         "type": "point",
+         "x": 120,
+         "y": 40
+        },
+        {
+         "id": "c52",
+         "type": "circle",
+         "c": "p51",
+         "r": 8
+        },
+        {
+         "id": "p53",
+         "type": "point",
+         "x": 120,
+         "y": 0
+        },
+        {
+         "id": "c54",
+         "type": "circle",
+         "c": "p53",
+         "r": 8
+        },
+        {
+         "id": "p55",
+         "type": "point",
+         "x": 120,
+         "y": -40
+        },
+        {
+         "id": "c56",
+         "type": "circle",
+         "c": "p55",
+         "r": 8
+        },
+        {
+         "id": "p57",
+         "type": "point",
+         "x": 160,
+         "y": 80
+        },
+        {
+         "id": "c58",
+         "type": "circle",
+         "c": "p57",
+         "r": 8
+        },
+        {
+         "id": "p59",
+         "type": "point",
+         "x": 200,
+         "y": 80
+        },
+        {
+         "id": "c60",
+         "type": "circle",
+         "c": "p59",
+         "r": 8
+        },
+        {
+         "id": "p61",
+         "type": "point",
+         "x": 200,
+         "y": -80
+        },
+        {
+         "id": "c62",
+         "type": "circle",
+         "c": "p61",
+         "r": 8
+        },
+        {
+         "id": "p63",
+         "type": "point",
+         "x": 240,
+         "y": 80
+        },
+        {
+         "id": "c64",
+         "type": "circle",
+         "c": "p63",
+         "r": 8
+        },
+        {
+         "id": "p65",
+         "type": "point",
+         "x": 240,
+         "y": -80
+        },
+        {
+         "id": "c66",
+         "type": "circle",
+         "c": "p65",
+         "r": 8
+        },
+        {
+         "id": "p67",
+         "type": "point",
+         "x": 280,
+         "y": 80
+        },
+        {
+         "id": "c68",
+         "type": "circle",
+         "c": "p67",
+         "r": 8
+        },
+        {
+         "id": "p69",
+         "type": "point",
+         "x": 280,
+         "y": 40
+        },
+        {
+         "id": "c70",
+         "type": "circle",
+         "c": "p69",
+         "r": 8
+        },
+        {
+         "id": "p71",
+         "type": "point",
+         "x": 280,
+         "y": 0
+        },
+        {
+         "id": "c72",
+         "type": "circle",
+         "c": "p71",
+         "r": 8
+        },
+        {
+         "id": "p73",
+         "type": "point",
+         "x": 280,
+         "y": -40
+        },
+        {
+         "id": "c74",
+         "type": "circle",
+         "c": "p73",
+         "r": 8
+        },
+        {
+         "id": "p75",
+         "type": "point",
+         "x": 280,
+         "y": -80
+        },
+        {
+         "id": "c76",
+         "type": "circle",
+         "c": "p75",
+         "r": 8
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "extrude",
+      "name": "Extrude2",
+      "sketch": "f3",
+      "op": "cut",
+      "end": "blind",
+      "depth": 8,
+      "reverse": false
+     },
+     {
+      "id": "f5",
+      "type": "sketch",
+      "name": "Sketch3",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        8,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 17,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -230,
+         "y": 42
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 2.75
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": -180,
+         "y": 42
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 2.75
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": -230,
+         "y": -42
+        },
+        {
+         "id": "c6",
+         "type": "circle",
+         "c": "p5",
+         "r": 2.75
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": -180,
+         "y": -42
+        },
+        {
+         "id": "c8",
+         "type": "circle",
+         "c": "p7",
+         "r": 2.75
+        },
+        {
+         "id": "p9",
+         "type": "point",
+         "x": 180,
+         "y": 42
+        },
+        {
+         "id": "c10",
+         "type": "circle",
+         "c": "p9",
+         "r": 2.75
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": 230,
+         "y": 42
+        },
+        {
+         "id": "c12",
+         "type": "circle",
+         "c": "p11",
+         "r": 2.75
+        },
+        {
+         "id": "p13",
+         "type": "point",
+         "x": 180,
+         "y": -42
+        },
+        {
+         "id": "c14",
+         "type": "circle",
+         "c": "p13",
+         "r": 2.75
+        },
+        {
+         "id": "p15",
+         "type": "point",
+         "x": 230,
+         "y": -42
+        },
+        {
+         "id": "c16",
+         "type": "circle",
+         "c": "p15",
+         "r": 2.75
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f6",
+      "type": "extrude",
+      "name": "Extrude3",
+      "sketch": "f5",
+      "op": "cut",
+      "end": "blind",
+      "depth": 8,
+      "reverse": false
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "BS-1001",
+   "description": "Base plate, 640 x 190 x 8, with a lightening grid, 8 screw holes and 2 rod-end notches",
+   "material": {
+    "name": "PLA, printed",
+    "density": 1.24
+   }
+  },
+  "p5": {
+   "name": "Motor block",
+   "part": {
+    "format": "partcraft",
+    "version": 58,
+    "name": "Motor block",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 18,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        0,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -35,
+         "y": 50
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 35,
+         "y": 50
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 35,
+         "y": 50
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 35,
+         "y": -50
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 35,
+         "y": -50
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -35,
+         "y": -50
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -35,
+         "y": -50
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -35,
+         "y": 50
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 26,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch2",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        35,
+        0,
+        0
+       ],
+       "n": [
+        1,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 5,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 32,
+         "y": 14
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 4.2
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": -32,
+         "y": 14
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 4.2
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "extrude",
+      "name": "Extrude2",
+      "sketch": "f3",
+      "op": "cut",
+      "end": "blind",
+      "depth": 70,
+      "reverse": false
+     },
+     {
+      "id": "f5",
+      "type": "sketch",
+      "name": "Sketch3",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        26,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -25,
+         "y": 42
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 2.75
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 25,
+         "y": 42
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 2.75
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": -25,
+         "y": -42
+        },
+        {
+         "id": "c6",
+         "type": "circle",
+         "c": "p5",
+         "r": 2.75
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 25,
+         "y": -42
+        },
+        {
+         "id": "c8",
+         "type": "circle",
+         "c": "p7",
+         "r": 2.75
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f6",
+      "type": "extrude",
+      "name": "Extrude3",
+      "sketch": "f5",
+      "op": "cut",
+      "end": "blind",
+      "depth": 26,
+      "reverse": false
+     },
+     {
+      "id": "f7",
+      "type": "sketch",
+      "name": "Sketch4",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        26,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -25,
+         "y": 42
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 5.1
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 25,
+         "y": 42
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 5.1
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": -25,
+         "y": -42
+        },
+        {
+         "id": "c6",
+         "type": "circle",
+         "c": "p5",
+         "r": 5.1
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 25,
+         "y": -42
+        },
+        {
+         "id": "c8",
+         "type": "circle",
+         "c": "p7",
+         "r": 5.1
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f8",
+      "type": "extrude",
+      "name": "Extrude4",
+      "sketch": "f7",
+      "op": "cut",
+      "end": "blind",
+      "depth": 16,
+      "reverse": false
+     },
+     {
+      "id": "f9",
+      "type": "sketch",
+      "name": "Sketch5",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        26,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -6,
+         "y": 30
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 6,
+         "y": 30
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 6,
+         "y": 30
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 6,
+         "y": 18
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 6,
+         "y": 18
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -6,
+         "y": 18
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -6,
+         "y": 18
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -6,
+         "y": 30
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f10",
+      "type": "extrude",
+      "name": "Extrude5",
+      "sketch": "f9",
+      "op": "add",
+      "end": "blind",
+      "depth": 16,
+      "reverse": false
+     },
+     {
+      "id": "f11",
+      "type": "sketch",
+      "name": "Sketch6",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        26,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -6,
+         "y": -18
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 6,
+         "y": -18
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 6,
+         "y": -18
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 6,
+         "y": -30
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 6,
+         "y": -30
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -6,
+         "y": -30
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -6,
+         "y": -30
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -6,
+         "y": -18
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f12",
+      "type": "extrude",
+      "name": "Extrude6",
+      "sketch": "f11",
+      "op": "add",
+      "end": "blind",
+      "depth": 16,
+      "reverse": false
+     },
+     {
+      "id": "f13",
+      "type": "sketch",
+      "name": "Sketch7",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        42,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -34,
+         "y": 32
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 34,
+         "y": 32
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 34,
+         "y": 32
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 34,
+         "y": -32
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 34,
+         "y": -32
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -34,
+         "y": -32
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -34,
+         "y": -32
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -34,
+         "y": 32
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f14",
+      "type": "extrude",
+      "name": "Extrude7",
+      "sketch": "f13",
+      "op": "add",
+      "end": "blind",
+      "depth": 6,
+      "reverse": false
+     },
+     {
+      "id": "f15",
+      "type": "sketch",
+      "name": "Sketch8",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        48,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 11,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 11.4
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": -15.5,
+         "y": 15.5
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 1.7
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": -15.5,
+         "y": -15.5
+        },
+        {
+         "id": "c6",
+         "type": "circle",
+         "c": "p5",
+         "r": 1.7
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 15.5,
+         "y": 15.5
+        },
+        {
+         "id": "c8",
+         "type": "circle",
+         "c": "p7",
+         "r": 1.7
+        },
+        {
+         "id": "p9",
+         "type": "point",
+         "x": 15.5,
+         "y": -15.5
+        },
+        {
+         "id": "c10",
+         "type": "circle",
+         "c": "p9",
+         "r": 1.7
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f16",
+      "type": "extrude",
+      "name": "Extrude8",
+      "sketch": "f15",
+      "op": "cut",
+      "end": "blind",
+      "depth": 6,
+      "reverse": false
+     },
+     {
+      "id": "f17",
+      "type": "qrcode",
+      "name": "QRCode1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        0,
+        50
+       ],
+       "n": [
+        0,
+        0,
+        1
+       ]
+      },
+      "at": [
+       0,
+       12
+      ],
+      "angle": 0,
+      "text": "https://getcadcraft.com/use/partcraft",
+      "ecc": "M",
+      "size": 24,
+      "depth": 0.8,
+      "op": "add",
+      "quiet": false,
+      "nozzle": 0.4,
+      "lines": 2
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "BS-1002",
+   "description": "End block with a motor bridge: two rod bores, four counterbored screw holes, the M3 pattern and the boss hole of a motor, a QR code on the front",
+   "material": {
+    "name": "PLA, printed",
+    "density": 1.24
+   }
+  },
+  "p7": {
+   "name": "Idler block",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Idler block",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 17,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        0,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -35,
+         "y": 50
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 35,
+         "y": 50
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 35,
+         "y": 50
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 35,
+         "y": -50
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 35,
+         "y": -50
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -35,
+         "y": -50
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -35,
+         "y": -50
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -35,
+         "y": 50
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 26,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch2",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        35,
+        0,
+        0
+       ],
+       "n": [
+        1,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 5,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 32,
+         "y": 14
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 4.2
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": -32,
+         "y": 14
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 4.2
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "extrude",
+      "name": "Extrude2",
+      "sketch": "f3",
+      "op": "cut",
+      "end": "blind",
+      "depth": 70,
+      "reverse": false
+     },
+     {
+      "id": "f5",
+      "type": "sketch",
+      "name": "Sketch3",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        26,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -25,
+         "y": 42
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 2.75
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 25,
+         "y": 42
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 2.75
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": -25,
+         "y": -42
+        },
+        {
+         "id": "c6",
+         "type": "circle",
+         "c": "p5",
+         "r": 2.75
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 25,
+         "y": -42
+        },
+        {
+         "id": "c8",
+         "type": "circle",
+         "c": "p7",
+         "r": 2.75
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f6",
+      "type": "extrude",
+      "name": "Extrude3",
+      "sketch": "f5",
+      "op": "cut",
+      "end": "blind",
+      "depth": 26,
+      "reverse": false
+     },
+     {
+      "id": "f7",
+      "type": "sketch",
+      "name": "Sketch4",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        26,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -25,
+         "y": 42
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 5.1
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 25,
+         "y": 42
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 5.1
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": -25,
+         "y": -42
+        },
+        {
+         "id": "c6",
+         "type": "circle",
+         "c": "p5",
+         "r": 5.1
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 25,
+         "y": -42
+        },
+        {
+         "id": "c8",
+         "type": "circle",
+         "c": "p7",
+         "r": 5.1
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f8",
+      "type": "extrude",
+      "name": "Extrude4",
+      "sketch": "f7",
+      "op": "cut",
+      "end": "blind",
+      "depth": 16,
+      "reverse": false
+     },
+     {
+      "id": "f9",
+      "type": "sketch",
+      "name": "Sketch5",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        26,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -6,
+         "y": 30
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 6,
+         "y": 30
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 6,
+         "y": 30
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 6,
+         "y": 18
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 6,
+         "y": 18
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -6,
+         "y": 18
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -6,
+         "y": 18
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -6,
+         "y": 30
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f10",
+      "type": "extrude",
+      "name": "Extrude5",
+      "sketch": "f9",
+      "op": "add",
+      "end": "blind",
+      "depth": 16,
+      "reverse": false
+     },
+     {
+      "id": "f11",
+      "type": "sketch",
+      "name": "Sketch6",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        26,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -6,
+         "y": -18
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 6,
+         "y": -18
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 6,
+         "y": -18
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 6,
+         "y": -30
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 6,
+         "y": -30
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -6,
+         "y": -30
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -6,
+         "y": -30
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -6,
+         "y": -18
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f12",
+      "type": "extrude",
+      "name": "Extrude6",
+      "sketch": "f11",
+      "op": "add",
+      "end": "blind",
+      "depth": 16,
+      "reverse": false
+     },
+     {
+      "id": "f13",
+      "type": "sketch",
+      "name": "Sketch7",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        42,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -34,
+         "y": 32
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 34,
+         "y": 32
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 34,
+         "y": 32
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 34,
+         "y": -32
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 34,
+         "y": -32
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -34,
+         "y": -32
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -34,
+         "y": -32
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -34,
+         "y": 32
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f14",
+      "type": "extrude",
+      "name": "Extrude7",
+      "sketch": "f13",
+      "op": "add",
+      "end": "blind",
+      "depth": 6,
+      "reverse": false
+     },
+     {
+      "id": "f15",
+      "type": "sketch",
+      "name": "Sketch8",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        48,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 2.6
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f16",
+      "type": "extrude",
+      "name": "Extrude8",
+      "sketch": "f15",
+      "op": "cut",
+      "end": "blind",
+      "depth": 6,
+      "reverse": false
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "BS-1003",
+   "description": "End block with an idler bridge: two rod bores, four counterbored screw holes, a 5 mm pin hole",
+   "material": {
+    "name": "PLA, printed",
+    "density": 1.24
+   }
+  },
+  "p10": {
+   "name": "Belt drive",
+   "part": {
+    "format": "partcraft",
+    "version": 124,
+    "name": "Belt drive",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 2,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "hardware",
+      "name": "Hardware1",
+      "pipe": 22,
+      "play": 0.3,
+      "pieces": 1,
+      "foot": false,
+      "footScrew": "M4",
+      "gripLen": 60,
+      "bar": 8,
+      "mount": "face",
+      "notch": 8,
+      "cable": 5,
+      "count": 1,
+      "mouth": 0.7,
+      "baseStyle": "screw",
+      "baseT": 2,
+      "magnetD": 6,
+      "magnetH": 3,
+      "wellD": 0,
+      "wellH": 0.6,
+      "cover": 0,
+      "cell": 8,
+      "cellWall": 1.2,
+      "rim": 3,
+      "skin": 0,
+      "cellTurn": 0,
+      "fitting": "straight",
+      "lid": true,
+      "run": 600,
+      "bed": 250,
+      "pieceLen": 0,
+      "tongue": 6,
+      "links": 12,
+      "bottom": 2,
+      "draft": 0,
+      "sink": 1,
+      "facing": "face",
+      "facePlane": "top",
+      "faceAxis": "z",
+      "wallAt": null,
+      "wallDir": null,
+      "kind": "pulley",
+      "plane": {
+       "kind": "base",
+       "name": "top"
+      },
+      "at": [
+       0,
+       0
+      ],
+      "angle": 0,
+      "op": "new",
+      "reverse": false,
+      "gap": 10,
+      "wall": 1.2,
+      "shape": "hex",
+      "size": 8,
+      "height": 12,
+      "holeMode": "tap",
+      "screw": "M3",
+      "hole": 3,
+      "depth": 0,
+      "stud": 0,
+      "studH": 4,
+      "flange": 0,
+      "flangeT": 2,
+      "fillet": 0,
+      "length": 20,
+      "width": 8,
+      "thick": 2,
+      "tip": 2,
+      "hook": 1.5,
+      "lead": 30,
+      "ret": 90,
+      "base": 4,
+      "clearance": 0.1,
+      "allow": 0,
+      "catch": false,
+      "knuckles": 5,
+      "knuckle": 7,
+      "pin": 3,
+      "mode": "inplace",
+      "holes": 0,
+      "snap": 15,
+      "strip": 0.6,
+      "stripW": 3,
+      "relief": "v",
+      "fold": 180,
+      "nozzle": 0.4,
+      "layer": 0.1,
+      "overhang": 45,
+      "grip": "round",
+      "flutes": 12,
+      "fluteD": 1,
+      "lobes": 6,
+      "edge": "none",
+      "edgeS": 1,
+      "skirt": 0,
+      "skirtH": 2,
+      "pointW": 1.5,
+      "pointH": 1,
+      "shaft": "round",
+      "bore": 5,
+      "flat": 4.5,
+      "boreDepth": 8,
+      "setScrew": "none",
+      "setH": 4,
+      "setD": 3,
+      "legA": 40,
+      "legB": 40,
+      "corner": 90,
+      "holesA": 2,
+      "holesB": 2,
+      "rows": 1,
+      "holeShape": "plain",
+      "slot": 8,
+      "first": 10,
+      "pitch": 0,
+      "gusset": "none",
+      "gussetT": 3,
+      "gussetSize": 0.6,
+      "plateH": 60,
+      "radius": 3,
+      "armAt": 15,
+      "hookShape": "j",
+      "reach": 30,
+      "bend": 8,
+      "tipH": 20,
+      "arm": 6,
+      "lip": 0,
+      "opening": 5,
+      "od": 40,
+      "balls": 0,
+      "ball": 0,
+      "race": "closed",
+      "chamfer": 0.5,
+      "root": 10,
+      "teeth": 8,
+      "toothH": 1.5,
+      "toothW": 0,
+      "entry": 0.5,
+      "piece": "both",
+      "hubOd": 10,
+      "hubLen": 0,
+      "groove": "teeth",
+      "vTop": 6,
+      "vAngle": 40,
+      "grooveDepth": 0.8,
+      "ropeD": 4,
+      "centre": "bore",
+      "seatD": 22,
+      "seatW": 7,
+      "lipW": 1.5,
+      "seatFit": 0,
+      "collar": "both",
+      "collarD": 16,
+      "collarH": 1,
+      "beltTeeth": 20,
+      "beltPitch": 2,
+      "toothForm": "round",
+      "toothR": 0.6,
+      "grooveBottomW": 0.8,
+      "toothAngle": 40,
+      "pitchOffset": 0.25,
+      "toothFit": 0.1,
+      "mateTeeth": 20,
+      "centreDist": 410,
+      "beltT": 1.5,
+      "mateBore": 5,
+      "driveFit": "belt",
+      "beltForm": "teeth",
+      "drive": true
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "BD-1005",
+   "description": "Two 20-tooth timing pulleys and the toothed belt, 430 belt teeth (Belt drive, 2 mm pitch)",
+   "material": {
+    "name": "Polyurethane belt, printed",
+    "density": 1.2
+   }
+  },
+  "p12": {
+   "name": "Stepper motor",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Stepper motor",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 11,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        0,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -21.15,
+         "y": 21.15
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 21.15,
+         "y": 21.15
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 21.15,
+         "y": 21.15
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 21.15,
+         "y": -21.15
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 21.15,
+         "y": -21.15
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -21.15,
+         "y": -21.15
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -21.15,
+         "y": -21.15
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -21.15,
+         "y": 21.15
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 40,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch2",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        -2,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 11
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "extrude",
+      "name": "Extrude2",
+      "sketch": "f3",
+      "op": "add",
+      "end": "blind",
+      "depth": 2,
+      "reverse": false
+     },
+     {
+      "id": "f5",
+      "type": "sketch",
+      "name": "Sketch3",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        -20,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 2.5
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f6",
+      "type": "extrude",
+      "name": "Extrude3",
+      "sketch": "f5",
+      "op": "add",
+      "end": "blind",
+      "depth": 18.001,
+      "reverse": false
+     },
+     {
+      "id": "f9",
+      "type": "sketch",
+      "name": "Sketch4",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        4,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 9,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -15.5,
+         "y": 15.5
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 1.5
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": -15.5,
+         "y": -15.5
+        },
+        {
+         "id": "c4",
+         "type": "circle",
+         "c": "p3",
+         "r": 1.5
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 15.5,
+         "y": 15.5
+        },
+        {
+         "id": "c6",
+         "type": "circle",
+         "c": "p5",
+         "r": 1.5
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 15.5,
+         "y": -15.5
+        },
+        {
+         "id": "c8",
+         "type": "circle",
+         "c": "p7",
+         "r": 1.5
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f10",
+      "type": "extrude",
+      "name": "Extrude4",
+      "sketch": "f9",
+      "op": "cut",
+      "end": "blind",
+      "depth": 4,
+      "reverse": false
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "MT-1006",
+   "description": "Stepper motor of the 42 mm frame size, 5 mm shaft, 31 mm hole pattern (drawn as a plain body)",
+   "material": {
+    "name": "Stepper motor (average of steel and copper)",
+    "density": 4.4
+   }
+  },
+  "p14": {
+   "name": "Idler pin",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Idler pin",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 5,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        0,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 2.5
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 18,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch2",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        18,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 5
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "extrude",
+      "name": "Extrude2",
+      "sketch": "f3",
+      "op": "add",
+      "end": "blind",
+      "depth": 2,
+      "reverse": false
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "MT-1016",
+   "description": "Idler pin, 5 mm, with a 10 mm head",
+   "material": {
+    "name": "Steel, ground rod",
+    "density": 7.85
+   }
+  },
+  "p16": {
+   "name": "Hex head screw ISO 4017",
+   "part": {
+    "format": "partcraft",
+    "version": 3,
+    "name": "Hex head screw ISO 4017",
+    "units": "mm",
+    "resolution": 64,
+    "seq": 5,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "top"
+      },
+      "sketch": {
+       "seq": 41,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 4.618802153517007,
+         "construction": true
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 4.618802153517007,
+         "y": 0
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 2.309401076758504,
+         "y": 4
+        },
+        {
+         "id": "l5",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "p6",
+         "type": "point",
+         "x": 2.309401076758504,
+         "y": 4
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": -2.3094010767585025,
+         "y": 4.000000000000001
+        },
+        {
+         "id": "l8",
+         "type": "line",
+         "p1": "p6",
+         "p2": "p7"
+        },
+        {
+         "id": "p9",
+         "type": "point",
+         "x": -2.3094010767585025,
+         "y": 4.000000000000001
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -4.618802153517007,
+         "y": 5.656401273199504e-16
+        },
+        {
+         "id": "l11",
+         "type": "line",
+         "p1": "p9",
+         "p2": "p10"
+        },
+        {
+         "id": "p12",
+         "type": "point",
+         "x": -4.618802153517007,
+         "y": 5.656401273199504e-16
+        },
+        {
+         "id": "p13",
+         "type": "point",
+         "x": -2.3094010767585056,
+         "y": -4
+        },
+        {
+         "id": "l14",
+         "type": "line",
+         "p1": "p12",
+         "p2": "p13"
+        },
+        {
+         "id": "p15",
+         "type": "point",
+         "x": -2.3094010767585056,
+         "y": -4
+        },
+        {
+         "id": "p16",
+         "type": "point",
+         "x": 2.309401076758504,
+         "y": -4
+        },
+        {
+         "id": "l17",
+         "type": "line",
+         "p1": "p15",
+         "p2": "p16"
+        },
+        {
+         "id": "p18",
+         "type": "point",
+         "x": 2.309401076758504,
+         "y": -4
+        },
+        {
+         "id": "p19",
+         "type": "point",
+         "x": 4.618802153517007,
+         "y": 0
+        },
+        {
+         "id": "l20",
+         "type": "line",
+         "p1": "p18",
+         "p2": "p19"
+        }
+       ],
+       "constraints": [
+        {
+         "id": "k21",
+         "type": "coincident",
+         "refs": [
+          "p4",
+          "p6"
+         ]
+        },
+        {
+         "id": "k22",
+         "type": "coincident",
+         "refs": [
+          "p3",
+          "c2"
+         ]
+        },
+        {
+         "id": "k23",
+         "type": "coincident",
+         "refs": [
+          "p7",
+          "p9"
+         ]
+        },
+        {
+         "id": "k24",
+         "type": "coincident",
+         "refs": [
+          "p6",
+          "c2"
+         ]
+        },
+        {
+         "id": "k25",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l8"
+         ]
+        },
+        {
+         "id": "k26",
+         "type": "coincident",
+         "refs": [
+          "p10",
+          "p12"
+         ]
+        },
+        {
+         "id": "k27",
+         "type": "coincident",
+         "refs": [
+          "p9",
+          "c2"
+         ]
+        },
+        {
+         "id": "k28",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l11"
+         ]
+        },
+        {
+         "id": "k29",
+         "type": "coincident",
+         "refs": [
+          "p13",
+          "p15"
+         ]
+        },
+        {
+         "id": "k30",
+         "type": "coincident",
+         "refs": [
+          "p12",
+          "c2"
+         ]
+        },
+        {
+         "id": "k31",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l14"
+         ]
+        },
+        {
+         "id": "k32",
+         "type": "coincident",
+         "refs": [
+          "p16",
+          "p18"
+         ]
+        },
+        {
+         "id": "k33",
+         "type": "coincident",
+         "refs": [
+          "p15",
+          "c2"
+         ]
+        },
+        {
+         "id": "k34",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l17"
+         ]
+        },
+        {
+         "id": "k35",
+         "type": "coincident",
+         "refs": [
+          "p19",
+          "p3"
+         ]
+        },
+        {
+         "id": "k36",
+         "type": "coincident",
+         "refs": [
+          "p18",
+          "c2"
+         ]
+        },
+        {
+         "id": "k37",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l20"
+         ]
+        },
+        {
+         "id": "k38",
+         "type": "coincident",
+         "refs": [
+          "p1",
+          "O"
+         ]
+        },
+        {
+         "id": "k39",
+         "type": "horizontal",
+         "refs": [
+          "l8"
+         ]
+        },
+        {
+         "id": "k40",
+         "type": "distance",
+         "refs": [
+          "l8",
+          "l17"
+         ],
+         "sign": 1,
+         "value": 8
+        }
+       ]
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 3.5,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch2",
+      "plane": {
+       "kind": "base",
+       "name": "top"
+      },
+      "sketch": {
+       "seq": 5,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c3",
+         "type": "circle",
+         "c": "p1",
+         "r": 2.5
+        }
+       ],
+       "constraints": [
+        {
+         "id": "k2",
+         "type": "coincident",
+         "refs": [
+          "p1",
+          "O"
+         ]
+        },
+        {
+         "id": "k4",
+         "type": "diameter",
+         "refs": [
+          "c3"
+         ],
+         "value": 5
+        }
+       ]
+      }
+     },
+     {
+      "id": "f4",
+      "type": "extrude",
+      "name": "Extrude2",
+      "sketch": "f3",
+      "op": "add",
+      "end": "blind",
+      "depth": 20,
+      "reverse": true
+     }
+    ],
+    "material": {
+     "name": "Steel",
+     "density": 7.85
+    },
+    "mate": {
+     "into": "hole",
+     "face": {
+      "kind": "fixed",
+      "o": [
+       0,
+       0,
+       0
+      ],
+      "n": [
+       0,
+       -1,
+       0
+      ]
+     },
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "dmin": 4.999,
+     "dmax": 5.999,
+     "joint": "rigid",
+     "angle": 0,
+     "offset": 0,
+     "thread": 5
+    },
+    "params": {
+     "vars": [
+      {
+       "name": "d",
+       "expr": "5"
+      },
+      {
+       "name": "s",
+       "expr": "8"
+      },
+      {
+       "name": "k",
+       "expr": "3.5"
+      },
+      {
+       "name": "l",
+       "expr": "20"
+      }
+     ],
+     "links": [
+      {
+       "target": "f1.k40",
+       "expr": "s"
+      },
+      {
+       "target": "f2.depth",
+       "expr": "k"
+      },
+      {
+       "target": "f3.k4",
+       "expr": "d"
+      },
+      {
+       "target": "f4.depth",
+       "expr": "l"
+      }
+     ]
+    },
+    "configs": {
+     "rows": [
+      {
+       "name": "M5 × 20",
+       "values": {
+        "d": 5,
+        "s": 8,
+        "k": 3.5,
+        "l": 20
+       }
+      },
+      {
+       "name": "M6 × 25",
+       "values": {
+        "d": 6,
+        "s": 10,
+        "k": 4,
+        "l": 25
+       }
+      },
+      {
+       "name": "M8 × 32",
+       "values": {
+        "d": 8,
+        "s": 13,
+        "k": 5.3,
+        "l": 32
+       }
+      },
+      {
+       "name": "M10 × 40",
+       "values": {
+        "d": 10,
+        "s": 16,
+        "k": 6.4,
+        "l": 40
+       }
+      },
+      {
+       "name": "M12 × 50",
+       "values": {
+        "d": 12,
+        "s": 18,
+        "k": 7.5,
+        "l": 50
+       }
+      },
+      {
+       "name": "M16 × 63",
+       "values": {
+        "d": 16,
+        "s": 24,
+        "k": 10,
+        "l": 63
+       }
+      },
+      {
+       "name": "M20 × 80",
+       "values": {
+        "d": 20,
+        "s": 30,
+        "k": 12.5,
+        "l": 80
+       }
+      },
+      {
+       "name": "M24 × 100",
+       "values": {
+        "d": 24,
+        "s": 36,
+        "k": 15,
+        "l": 100
+       }
+      },
+      {
+       "name": "M30 × 120",
+       "values": {
+        "d": 30,
+        "s": 46,
+        "k": 18.7,
+        "l": 120
+       }
+      },
+      {
+       "name": "M36 × 140",
+       "values": {
+        "d": 36,
+        "s": 55,
+        "k": 22.5,
+        "l": 140
+       }
+      }
+     ],
+     "active": "M5 × 20"
+    },
+    "formatVersion": 3
+   },
+   "number": "HW-1013",
+   "description": "Hex head screw ISO 4017 M5",
+   "material": {
+    "name": "Steel, property class 8.8",
+    "density": 7.85
+   }
+  },
+  "p18": {
+   "name": "Hex nut ISO 4032",
+   "part": {
+    "format": "partcraft",
+    "version": 3,
+    "name": "Hex nut ISO 4032",
+    "units": "mm",
+    "resolution": 64,
+    "seq": 3,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "base",
+       "name": "top"
+      },
+      "sketch": {
+       "seq": 45,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 4.618802153517007,
+         "construction": true
+        },
+        {
+         "id": "p3",
+         "type": "point",
+         "x": 4.618802153517007,
+         "y": 0
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 2.309401076758504,
+         "y": 4
+        },
+        {
+         "id": "l5",
+         "type": "line",
+         "p1": "p3",
+         "p2": "p4"
+        },
+        {
+         "id": "p6",
+         "type": "point",
+         "x": 2.309401076758504,
+         "y": 4
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": -2.3094010767585025,
+         "y": 4.000000000000001
+        },
+        {
+         "id": "l8",
+         "type": "line",
+         "p1": "p6",
+         "p2": "p7"
+        },
+        {
+         "id": "p9",
+         "type": "point",
+         "x": -2.3094010767585025,
+         "y": 4.000000000000001
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -4.618802153517007,
+         "y": 5.656401273199504e-16
+        },
+        {
+         "id": "l11",
+         "type": "line",
+         "p1": "p9",
+         "p2": "p10"
+        },
+        {
+         "id": "p12",
+         "type": "point",
+         "x": -4.618802153517007,
+         "y": 5.656401273199504e-16
+        },
+        {
+         "id": "p13",
+         "type": "point",
+         "x": -2.3094010767585056,
+         "y": -4
+        },
+        {
+         "id": "l14",
+         "type": "line",
+         "p1": "p12",
+         "p2": "p13"
+        },
+        {
+         "id": "p15",
+         "type": "point",
+         "x": -2.3094010767585056,
+         "y": -4
+        },
+        {
+         "id": "p16",
+         "type": "point",
+         "x": 2.309401076758504,
+         "y": -4
+        },
+        {
+         "id": "l17",
+         "type": "line",
+         "p1": "p15",
+         "p2": "p16"
+        },
+        {
+         "id": "p18",
+         "type": "point",
+         "x": 2.309401076758504,
+         "y": -4
+        },
+        {
+         "id": "p19",
+         "type": "point",
+         "x": 4.618802153517007,
+         "y": 0
+        },
+        {
+         "id": "l20",
+         "type": "line",
+         "p1": "p18",
+         "p2": "p19"
+        },
+        {
+         "id": "p41",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c43",
+         "type": "circle",
+         "c": "p41",
+         "r": 2.5
+        }
+       ],
+       "constraints": [
+        {
+         "id": "k21",
+         "type": "coincident",
+         "refs": [
+          "p4",
+          "p6"
+         ]
+        },
+        {
+         "id": "k22",
+         "type": "coincident",
+         "refs": [
+          "p3",
+          "c2"
+         ]
+        },
+        {
+         "id": "k23",
+         "type": "coincident",
+         "refs": [
+          "p7",
+          "p9"
+         ]
+        },
+        {
+         "id": "k24",
+         "type": "coincident",
+         "refs": [
+          "p6",
+          "c2"
+         ]
+        },
+        {
+         "id": "k25",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l8"
+         ]
+        },
+        {
+         "id": "k26",
+         "type": "coincident",
+         "refs": [
+          "p10",
+          "p12"
+         ]
+        },
+        {
+         "id": "k27",
+         "type": "coincident",
+         "refs": [
+          "p9",
+          "c2"
+         ]
+        },
+        {
+         "id": "k28",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l11"
+         ]
+        },
+        {
+         "id": "k29",
+         "type": "coincident",
+         "refs": [
+          "p13",
+          "p15"
+         ]
+        },
+        {
+         "id": "k30",
+         "type": "coincident",
+         "refs": [
+          "p12",
+          "c2"
+         ]
+        },
+        {
+         "id": "k31",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l14"
+         ]
+        },
+        {
+         "id": "k32",
+         "type": "coincident",
+         "refs": [
+          "p16",
+          "p18"
+         ]
+        },
+        {
+         "id": "k33",
+         "type": "coincident",
+         "refs": [
+          "p15",
+          "c2"
+         ]
+        },
+        {
+         "id": "k34",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l17"
+         ]
+        },
+        {
+         "id": "k35",
+         "type": "coincident",
+         "refs": [
+          "p19",
+          "p3"
+         ]
+        },
+        {
+         "id": "k36",
+         "type": "coincident",
+         "refs": [
+          "p18",
+          "c2"
+         ]
+        },
+        {
+         "id": "k37",
+         "type": "equal",
+         "refs": [
+          "l5",
+          "l20"
+         ]
+        },
+        {
+         "id": "k38",
+         "type": "coincident",
+         "refs": [
+          "p1",
+          "O"
+         ]
+        },
+        {
+         "id": "k39",
+         "type": "horizontal",
+         "refs": [
+          "l8"
+         ]
+        },
+        {
+         "id": "k40",
+         "type": "distance",
+         "refs": [
+          "l8",
+          "l17"
+         ],
+         "sign": 1,
+         "value": 8
+        },
+        {
+         "id": "k42",
+         "type": "coincident",
+         "refs": [
+          "p41",
+          "O"
+         ]
+        },
+        {
+         "id": "k44",
+         "type": "diameter",
+         "refs": [
+          "c43"
+         ],
+         "value": 5
+        }
+       ]
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 4.7,
+      "reverse": false
+     }
+    ],
+    "material": {
+     "name": "Steel",
+     "density": 7.85
+    },
+    "mate": {
+     "into": "shaft",
+     "face": {
+      "kind": "fixed",
+      "o": [
+       0,
+       0,
+       0
+      ],
+      "n": [
+       0,
+       -1,
+       0
+      ]
+     },
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "dmin": 4.95,
+     "dmax": 5.05,
+     "joint": "rigid",
+     "angle": 0,
+     "offset": 0
+    },
+    "params": {
+     "vars": [
+      {
+       "name": "d",
+       "expr": "5"
+      },
+      {
+       "name": "s",
+       "expr": "8"
+      },
+      {
+       "name": "height",
+       "expr": "4.7"
+      }
+     ],
+     "links": [
+      {
+       "target": "f1.k40",
+       "expr": "s"
+      },
+      {
+       "target": "f1.k44",
+       "expr": "d"
+      },
+      {
+       "target": "f2.depth",
+       "expr": "height"
+      }
+     ]
+    },
+    "configs": {
+     "rows": [
+      {
+       "name": "M5",
+       "values": {
+        "d": 5,
+        "s": 8,
+        "height": 4.7
+       }
+      },
+      {
+       "name": "M6",
+       "values": {
+        "d": 6,
+        "s": 10,
+        "height": 5.2
+       }
+      },
+      {
+       "name": "M8",
+       "values": {
+        "d": 8,
+        "s": 13,
+        "height": 6.8
+       }
+      },
+      {
+       "name": "M10",
+       "values": {
+        "d": 10,
+        "s": 16,
+        "height": 8.4
+       }
+      },
+      {
+       "name": "M12",
+       "values": {
+        "d": 12,
+        "s": 18,
+        "height": 10.8
+       }
+      },
+      {
+       "name": "M16",
+       "values": {
+        "d": 16,
+        "s": 24,
+        "height": 14.8
+       }
+      },
+      {
+       "name": "M20",
+       "values": {
+        "d": 20,
+        "s": 30,
+        "height": 18
+       }
+      },
+      {
+       "name": "M24",
+       "values": {
+        "d": 24,
+        "s": 36,
+        "height": 21.5
+       }
+      },
+      {
+       "name": "M30",
+       "values": {
+        "d": 30,
+        "s": 46,
+        "height": 25.6
+       }
+      },
+      {
+       "name": "M36",
+       "values": {
+        "d": 36,
+        "s": 55,
+        "height": 31
+       }
+      }
+     ],
+     "active": "M5"
+    },
+    "formatVersion": 3
+   },
+   "number": "HW-1014",
+   "description": "Hex nut ISO 4032 M5",
+   "material": {
+    "name": "Steel, property class 8.8",
+    "density": 7.85
+   }
+  },
+  "p34": {
+   "name": "Screw M3 x 10",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Screw M3 x 10",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 5,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        -2.4,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 2.9
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 2.4,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch2",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        0,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 1.5
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "extrude",
+      "name": "Extrude2",
+      "sketch": "f3",
+      "op": "add",
+      "end": "blind",
+      "depth": 10,
+      "reverse": false
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "HW-1015",
+   "description": "Button head screw M3 x 10 (drawn plain), up from the motor bridge into the motor",
+   "material": {
+    "name": "Steel, property class 8.8",
+    "density": 7.85
+   }
+  },
+  "p39": {
+   "name": "Carriage",
+   "part": {
+    "format": "partcraft",
+    "version": 2,
+    "name": "Carriage",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 13,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        -30,
+        0,
+        0
+       ],
+       "n": [
+        1,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -44,
+         "y": -10
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 44,
+         "y": -10
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 44,
+         "y": -10
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 44,
+         "y": 10
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 44,
+         "y": 10
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -44,
+         "y": 10
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -44,
+         "y": 10
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -44,
+         "y": -10
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 60,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch2",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        -26,
+        0,
+        0
+       ],
+       "n": [
+        1,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 11,
+         "y": 10
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 21,
+         "y": 10
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 21,
+         "y": 10
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 21,
+         "y": 25
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 21,
+         "y": 25
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": 11,
+         "y": 25
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": 11,
+         "y": 25
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": 11,
+         "y": 10
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "extrude",
+      "name": "Extrude2",
+      "sketch": "f3",
+      "op": "add",
+      "end": "blind",
+      "depth": 52,
+      "reverse": false
+     },
+     {
+      "id": "f5",
+      "type": "sketch",
+      "name": "Sketch3",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        -26,
+        0,
+        0
+       ],
+       "n": [
+        1,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -21,
+         "y": 10
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": -11,
+         "y": 10
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": -11,
+         "y": 10
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": -11,
+         "y": 25
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": -11,
+         "y": 25
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -21,
+         "y": 25
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -21,
+         "y": 25
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -21,
+         "y": 10
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f6",
+      "type": "extrude",
+      "name": "Extrude3",
+      "sketch": "f5",
+      "op": "add",
+      "end": "blind",
+      "depth": 52,
+      "reverse": false
+     },
+     {
+      "id": "f7",
+      "type": "sketch",
+      "name": "Sketch4",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        -30,
+        0,
+        0
+       ],
+       "n": [
+        1,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -30,
+         "y": 25
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 30,
+         "y": 25
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 30,
+         "y": 25
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 30,
+         "y": 31
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 30,
+         "y": 31
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -30,
+         "y": 31
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -30,
+         "y": 31
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -30,
+         "y": 25
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f8",
+      "type": "extrude",
+      "name": "Extrude4",
+      "sketch": "f7",
+      "op": "add",
+      "end": "blind",
+      "depth": 60,
+      "reverse": false
+     },
+     {
+      "id": "f9",
+      "type": "sketch",
+      "name": "Sketch5",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        30,
+        0,
+        0
+       ],
+       "n": [
+        1,
+        0,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -32,
+         "y": 0
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 32,
+         "y": 0
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f10",
+      "type": "hole",
+      "name": "Hole1",
+      "sketch": "f9",
+      "kind": "simple",
+      "d": 8.4,
+      "depth": 60,
+      "through": true,
+      "cboreD": 11,
+      "cboreDepth": 6,
+      "reverse": false
+     },
+     {
+      "id": "f11",
+      "type": "sketch",
+      "name": "Sketch6",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        31,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 2,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f12",
+      "type": "hole",
+      "name": "Hole2",
+      "sketch": "f11",
+      "kind": "simple",
+      "d": 6.5,
+      "depth": 6,
+      "through": true,
+      "cboreD": 11,
+      "cboreDepth": 6,
+      "reverse": false
+     }
+    ],
+    "__e": "f2",
+    "__bridge": "f8",
+    "__hole": "f10",
+    "__pivot": "f12",
+    "formatVersion": 3
+   },
+   "number": "CG-1007",
+   "description": "Carriage: two 8.4 mm rod bores, two legs, a bridge over the belt and a pivot hole",
+   "material": {
+    "name": "PLA, printed",
+    "density": 1.24
+   }
+  },
+  "p41": {
+   "name": "Pan head",
+   "part": {
+    "format": "partcraft",
+    "version": 58,
+    "name": "Pan head",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 8,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "sketch",
+      "name": "Sketch1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        0,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 3,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        },
+        {
+         "id": "c2",
+         "type": "circle",
+         "c": "p1",
+         "r": 28
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f2",
+      "type": "extrude",
+      "name": "Extrude1",
+      "sketch": "f1",
+      "op": "add",
+      "end": "blind",
+      "depth": 8,
+      "reverse": false
+     },
+     {
+      "id": "f3",
+      "type": "sketch",
+      "name": "Sketch2",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        8,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 13,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": -45,
+         "y": 22
+        },
+        {
+         "id": "p2",
+         "type": "point",
+         "x": 45,
+         "y": 22
+        },
+        {
+         "id": "l3",
+         "type": "line",
+         "p1": "p1",
+         "p2": "p2"
+        },
+        {
+         "id": "p4",
+         "type": "point",
+         "x": 45,
+         "y": 22
+        },
+        {
+         "id": "p5",
+         "type": "point",
+         "x": 45,
+         "y": -22
+        },
+        {
+         "id": "l6",
+         "type": "line",
+         "p1": "p4",
+         "p2": "p5"
+        },
+        {
+         "id": "p7",
+         "type": "point",
+         "x": 45,
+         "y": -22
+        },
+        {
+         "id": "p8",
+         "type": "point",
+         "x": -45,
+         "y": -22
+        },
+        {
+         "id": "l9",
+         "type": "line",
+         "p1": "p7",
+         "p2": "p8"
+        },
+        {
+         "id": "p10",
+         "type": "point",
+         "x": -45,
+         "y": -22
+        },
+        {
+         "id": "p11",
+         "type": "point",
+         "x": -45,
+         "y": 22
+        },
+        {
+         "id": "l12",
+         "type": "line",
+         "p1": "p10",
+         "p2": "p11"
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f4",
+      "type": "extrude",
+      "name": "Extrude2",
+      "sketch": "f3",
+      "op": "add",
+      "end": "blind",
+      "depth": 6,
+      "reverse": false
+     },
+     {
+      "id": "f5",
+      "type": "sketch",
+      "name": "Sketch3",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        14,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "sketch": {
+       "seq": 2,
+       "entities": [
+        {
+         "id": "p1",
+         "type": "point",
+         "x": 0,
+         "y": 0
+        }
+       ],
+       "constraints": []
+      }
+     },
+     {
+      "id": "f6",
+      "type": "hole",
+      "name": "Hole1",
+      "sketch": "f5",
+      "kind": "simple",
+      "d": 6.5,
+      "depth": 14,
+      "through": true,
+      "cboreD": 11,
+      "cboreDepth": 6,
+      "reverse": false
+     },
+     {
+      "id": "f7",
+      "type": "qrcode",
+      "name": "QRCode1",
+      "plane": {
+       "kind": "fixed",
+       "o": [
+        0,
+        14,
+        0
+       ],
+       "n": [
+        0,
+        1,
+        0
+       ]
+      },
+      "at": [
+       -28,
+       0
+      ],
+      "angle": 0,
+      "text": "https://getcadcraft.com/use/partcraft",
+      "ecc": "M",
+      "size": 30,
+      "depth": 0.8,
+      "op": "add",
+      "quiet": false,
+      "nozzle": 0.4,
+      "lines": 2
+     }
+    ],
+    "__e": "f2",
+    "__pivot": "f6",
+    "formatVersion": 3
+   },
+   "number": "CG-1008",
+   "description": "Pan head: a 56 mm disc with a camera plate, a 1/4 inch hole and a QR code",
+   "material": {
+    "name": "PLA, printed",
+    "density": 1.24
+   }
+  },
+  "p43": {
+   "name": "Cable chain",
+   "part": {
+    "format": "partcraft",
+    "version": 63,
+    "name": "Cable chain",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 2,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "hardware",
+      "name": "Hardware1",
+      "pipe": 22,
+      "play": 0.3,
+      "pieces": 1,
+      "foot": false,
+      "footScrew": "M4",
+      "gripLen": 60,
+      "bar": 8,
+      "mount": "face",
+      "notch": 8,
+      "cable": 5,
+      "count": 1,
+      "mouth": 0.7,
+      "baseStyle": "screw",
+      "baseT": 2,
+      "magnetD": 6,
+      "magnetH": 3,
+      "wellD": 0,
+      "wellH": 0.6,
+      "cover": 0,
+      "cell": 8,
+      "cellWall": 1.2,
+      "rim": 3,
+      "skin": 0,
+      "cellTurn": 0,
+      "fitting": "straight",
+      "lid": true,
+      "run": 600,
+      "bed": 250,
+      "pieceLen": 0,
+      "tongue": 6,
+      "links": 16,
+      "bottom": 2,
+      "draft": 0,
+      "sink": 1,
+      "facing": "face",
+      "facePlane": "top",
+      "faceAxis": "z",
+      "wallAt": null,
+      "wallDir": null,
+      "kind": "cablechain",
+      "plane": {
+       "kind": "base",
+       "name": "top"
+      },
+      "at": [
+       0,
+       0
+      ],
+      "angle": 0,
+      "op": "new",
+      "reverse": false,
+      "gap": 10,
+      "wall": 1.6,
+      "shape": "hex",
+      "size": 8,
+      "height": 9,
+      "holeMode": "tap",
+      "screw": "M3",
+      "hole": 3,
+      "depth": 0,
+      "stud": 0,
+      "studH": 4,
+      "flange": 0,
+      "flangeT": 2,
+      "fillet": 0,
+      "length": 20,
+      "width": 14,
+      "thick": 2,
+      "tip": 2,
+      "hook": 1.5,
+      "lead": 30,
+      "ret": 90,
+      "base": 4,
+      "clearance": 0.3,
+      "allow": 0,
+      "catch": false,
+      "knuckles": 5,
+      "knuckle": 7,
+      "pin": 4,
+      "mode": "inplace",
+      "holes": 0,
+      "snap": 15,
+      "strip": 0.6,
+      "stripW": 3,
+      "relief": "v",
+      "fold": 180,
+      "nozzle": 0.4,
+      "layer": 0.1,
+      "overhang": 45,
+      "grip": "round",
+      "flutes": 12,
+      "fluteD": 1,
+      "lobes": 6,
+      "edge": "none",
+      "edgeS": 1,
+      "skirt": 0,
+      "skirtH": 2,
+      "pointW": 1.5,
+      "pointH": 1,
+      "shaft": "round",
+      "bore": 6,
+      "flat": 4.5,
+      "boreDepth": 8,
+      "setScrew": "none",
+      "setH": 4,
+      "setD": 3,
+      "legA": 40,
+      "legB": 40,
+      "corner": 90,
+      "holesA": 2,
+      "holesB": 2,
+      "rows": 1,
+      "holeShape": "plain",
+      "slot": 8,
+      "first": 10,
+      "pitch": 0,
+      "gusset": "none",
+      "gussetT": 3,
+      "gussetSize": 0.6,
+      "plateH": 60,
+      "radius": 3,
+      "armAt": 15,
+      "hookShape": "j",
+      "reach": 30,
+      "bend": 40,
+      "tipH": 20,
+      "arm": 6,
+      "lip": 0,
+      "opening": 5,
+      "od": 40,
+      "balls": 0,
+      "ball": 0,
+      "race": "closed",
+      "chamfer": 0.5,
+      "root": 10,
+      "teeth": 8,
+      "toothH": 1.5,
+      "toothW": 0,
+      "entry": 0.5,
+      "piece": "both",
+      "hubOd": 20,
+      "hubLen": 12
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "CC-1009",
+   "description": "Printed cable chain, 16 links, printed joined (Cable chain)",
+   "material": {
+    "name": "PETG, printed",
+    "density": 1.27
+   }
+  },
+  "p45": {
+   "name": "Controller box",
+   "part": {
+    "format": "partcraft",
+    "version": 60,
+    "name": "Controller box",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 2,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "boxlid",
+      "name": "BoxLid1",
+      "mode": "sizes",
+      "plane": {
+       "kind": "base",
+       "name": "top"
+      },
+      "at": [
+       0,
+       0
+      ],
+      "angle": 0,
+      "length": 76,
+      "width": 44,
+      "height": 28,
+      "wall": 2.4,
+      "floor": 2.4,
+      "radius": 5,
+      "faces": [],
+      "style": "snap",
+      "thick": 2,
+      "depth": 4,
+      "clearance": 0.2,
+      "gap": 8,
+      "posts": 4,
+      "postD": 9,
+      "postScrew": "M3",
+      "postHole": "tap",
+      "postHoleD": 2.5,
+      "postDepth": 10,
+      "lidHole": "plain",
+      "mounts": [],
+      "mountH": 5,
+      "mountD": 6,
+      "mountHole": "tap",
+      "mountHoleD": 2.5,
+      "mountDepth": 4
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "EL-1010",
+   "description": "Snap-lid box with four screw posts, 76 x 44 x 28 (Box and lid, snap-on)",
+   "material": {
+    "name": "PLA, printed",
+    "density": 1.24
+   }
+  },
+  "p47": {
+   "name": "Back board",
+   "part": {
+    "format": "partcraft",
+    "version": 59,
+    "name": "Back board",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 2,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "hardware",
+      "name": "Hardware1",
+      "pipe": 22,
+      "play": 0.3,
+      "pieces": 1,
+      "foot": false,
+      "footScrew": "M4",
+      "gripLen": 60,
+      "bar": 8,
+      "mount": "face",
+      "notch": 8,
+      "cable": 5,
+      "count": 1,
+      "mouth": 0.7,
+      "baseStyle": "screw",
+      "baseT": 2,
+      "magnetD": 6,
+      "magnetH": 3,
+      "wellD": 0,
+      "wellH": 0.6,
+      "cover": 0,
+      "cell": 8,
+      "cellWall": 1.2,
+      "rim": 3,
+      "skin": 0,
+      "cellTurn": 0,
+      "fitting": "straight",
+      "lid": true,
+      "run": 600,
+      "bed": 250,
+      "pieceLen": 0,
+      "tongue": 6,
+      "links": 12,
+      "bottom": 2,
+      "draft": 0,
+      "sink": 1,
+      "facing": "face",
+      "facePlane": "top",
+      "faceAxis": "z",
+      "wallAt": null,
+      "wallDir": null,
+      "kind": "boardpanel",
+      "plane": {
+       "kind": "base",
+       "name": "top"
+      },
+      "at": [
+       0,
+       0
+      ],
+      "angle": 0,
+      "op": "new",
+      "reverse": false,
+      "gap": 10,
+      "wall": 1.2,
+      "shape": "hex",
+      "size": 8,
+      "height": 110,
+      "holeMode": "clear",
+      "screw": "M4",
+      "hole": 4.5,
+      "depth": 0,
+      "stud": 0,
+      "studH": 4,
+      "flange": 0,
+      "flangeT": 2,
+      "fillet": 0,
+      "length": 20,
+      "width": 620,
+      "thick": 2,
+      "tip": 2,
+      "hook": 1.5,
+      "lead": 30,
+      "ret": 90,
+      "base": 4,
+      "clearance": 0.2,
+      "allow": 0,
+      "catch": false,
+      "knuckles": 5,
+      "knuckle": 7,
+      "pin": 3,
+      "mode": "inplace",
+      "holes": 0,
+      "snap": 15,
+      "strip": 0.6,
+      "stripW": 3,
+      "relief": "v",
+      "fold": 180,
+      "nozzle": 0.4,
+      "layer": 0.1,
+      "overhang": 45,
+      "grip": "round",
+      "flutes": 12,
+      "fluteD": 1,
+      "lobes": 6,
+      "edge": "none",
+      "edgeS": 1,
+      "skirt": 0,
+      "skirtH": 2,
+      "pointW": 1.5,
+      "pointH": 1,
+      "shaft": "round",
+      "bore": 6,
+      "flat": 4.5,
+      "boreDepth": 8,
+      "setScrew": "none",
+      "setH": 4,
+      "setD": 3,
+      "legA": 40,
+      "legB": 40,
+      "corner": 90,
+      "holesA": 2,
+      "holesB": 2,
+      "rows": 1,
+      "holeShape": "countersunk",
+      "slot": 8,
+      "first": 10,
+      "pitch": 0,
+      "gusset": "none",
+      "gussetT": 3,
+      "gussetSize": 0.6,
+      "plateH": 60,
+      "radius": 3,
+      "armAt": 15,
+      "hookShape": "j",
+      "reach": 30,
+      "bend": 8,
+      "tipH": 20,
+      "arm": 6,
+      "lip": 0,
+      "opening": 5,
+      "od": 40,
+      "balls": 0,
+      "ball": 0,
+      "race": "closed",
+      "chamfer": 0.5,
+      "root": 10,
+      "teeth": 8,
+      "toothH": 1.5,
+      "toothW": 0,
+      "entry": 0.5,
+      "piece": "both",
+      "hubOd": 20,
+      "hubLen": 12,
+      "boardT": 5,
+      "holeD": 6.35,
+      "spacing": 25.4,
+      "margin": 8,
+      "screwHoles": false,
+      "screwSpacing": 0,
+      "bossD": 0,
+      "standoff": 10,
+      "bedW": 0,
+      "bedD": 0
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "BB-1011",
+   "description": "Perforated back board, 620 x 110, 25.4 mm hole spacing (Perforated board)",
+   "material": {
+    "name": "PLA, printed",
+    "density": 1.24
+   }
+  },
+  "p49": {
+   "name": "Board pegs",
+   "part": {
+    "format": "partcraft",
+    "version": 59,
+    "name": "Board pegs",
+    "units": "mm",
+    "resolution": 48,
+    "seq": 2,
+    "rollback": null,
+    "features": [
+     {
+      "id": "f1",
+      "type": "hardware",
+      "name": "Hardware1",
+      "pipe": 22,
+      "play": 0.3,
+      "pieces": 1,
+      "foot": false,
+      "footScrew": "M4",
+      "gripLen": 60,
+      "bar": 8,
+      "mount": "face",
+      "notch": 8,
+      "cable": 5,
+      "count": 1,
+      "mouth": 0.7,
+      "baseStyle": "screw",
+      "baseT": 2,
+      "magnetD": 6,
+      "magnetH": 3,
+      "wellD": 0,
+      "wellH": 0.6,
+      "cover": 0,
+      "cell": 8,
+      "cellWall": 1.2,
+      "rim": 3,
+      "skin": 0,
+      "cellTurn": 0,
+      "fitting": "straight",
+      "lid": true,
+      "run": 600,
+      "bed": 250,
+      "pieceLen": 0,
+      "tongue": 6,
+      "links": 12,
+      "bottom": 2,
+      "draft": 0,
+      "sink": 1,
+      "facing": "face",
+      "facePlane": "top",
+      "faceAxis": "z",
+      "wallAt": null,
+      "wallDir": null,
+      "kind": "boardpegs",
+      "plane": {
+       "kind": "base",
+       "name": "top"
+      },
+      "at": [
+       0,
+       0
+      ],
+      "angle": 0,
+      "op": "new",
+      "reverse": false,
+      "gap": 10,
+      "wall": 1.6,
+      "shape": "hex",
+      "size": 8,
+      "height": 12,
+      "holeMode": "tap",
+      "screw": "M3",
+      "hole": 3,
+      "depth": 0,
+      "stud": 0,
+      "studH": 4,
+      "flange": 0,
+      "flangeT": 2,
+      "fillet": 0,
+      "length": 20,
+      "width": 10,
+      "thick": 2,
+      "tip": 2,
+      "hook": 1.5,
+      "lead": 30,
+      "ret": 90,
+      "base": 4,
+      "clearance": 0.35,
+      "allow": 0,
+      "catch": false,
+      "knuckles": 5,
+      "knuckle": 7,
+      "pin": 3,
+      "mode": "inplace",
+      "holes": 0,
+      "snap": 15,
+      "strip": 0.6,
+      "stripW": 3,
+      "relief": "v",
+      "fold": 180,
+      "nozzle": 0.4,
+      "layer": 0.1,
+      "overhang": 45,
+      "grip": "round",
+      "flutes": 12,
+      "fluteD": 1,
+      "lobes": 6,
+      "edge": "none",
+      "edgeS": 1,
+      "skirt": 0,
+      "skirtH": 2,
+      "pointW": 1.5,
+      "pointH": 1,
+      "shaft": "round",
+      "bore": 6,
+      "flat": 4.5,
+      "boreDepth": 8,
+      "setScrew": "none",
+      "setH": 4,
+      "setD": 3,
+      "legA": 40,
+      "legB": 40,
+      "corner": 90,
+      "holesA": 2,
+      "holesB": 2,
+      "rows": 1,
+      "holeShape": "plain",
+      "slot": 8,
+      "first": 10,
+      "pitch": 0,
+      "gusset": "none",
+      "gussetT": 3,
+      "gussetSize": 0.6,
+      "plateH": 60,
+      "radius": 3,
+      "armAt": 15,
+      "hookShape": "j",
+      "reach": 30,
+      "bend": 8,
+      "tipH": 4,
+      "arm": 6,
+      "lip": 0,
+      "opening": 5,
+      "od": 40,
+      "balls": 0,
+      "ball": 0,
+      "race": "closed",
+      "chamfer": 0.5,
+      "root": 10,
+      "teeth": 8,
+      "toothH": 1.5,
+      "toothW": 0,
+      "entry": 0.5,
+      "piece": "both",
+      "hubOd": 20,
+      "hubLen": 12,
+      "pegStyle": "pegs",
+      "holeD": 6.35,
+      "spacing": 25.4,
+      "boardT": 5,
+      "columns": 2,
+      "lower": true,
+      "wireD": 4
+     }
+    ],
+    "formatVersion": 3
+   },
+   "number": "BB-1012",
+   "description": "Board pegs for the back board (Board pegs)",
+   "material": {
+    "name": "PLA, printed",
+    "density": 1.24
+   }
+  }
+ },
+ "instances": [
+  {
+   "id": "i2",
+   "part": "p1",
+   "name": "Guide rod<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    22,
+    32,
+    1
+   ],
+   "color": "#c9d1d9"
+  },
+  {
+   "id": "i4",
+   "part": "p3",
+   "name": "Base plate<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "color": "#3b4452"
+  },
+  {
+   "id": "i6",
+   "part": "p5",
+   "name": "Motor block<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -205,
+    8,
+    0,
+    1
+   ],
+   "color": "#e8742c"
+  },
+  {
+   "id": "i8",
+   "part": "p7",
+   "name": "Idler block<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    205,
+    8,
+    0,
+    1
+   ],
+   "color": "#e8742c"
+  },
+  {
+   "id": "i9",
+   "part": "p1",
+   "name": "Guide rod<2>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    22,
+    -32,
+    1
+   ],
+   "color": "#c9d1d9"
+  },
+  {
+   "id": "i11",
+   "part": "p10",
+   "name": "Belt drive<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -205,
+    36,
+    0,
+    1
+   ],
+   "color": "#1b1f24"
+  },
+  {
+   "id": "i13",
+   "part": "p12",
+   "name": "Stepper motor<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -205,
+    56,
+    0,
+    1
+   ],
+   "color": "#59636e"
+  },
+  {
+   "id": "i15",
+   "part": "p14",
+   "name": "Idler pin<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    205,
+    38,
+    0,
+    1
+   ],
+   "color": "#c9d1d9"
+  },
+  {
+   "id": "i17",
+   "part": "p16",
+   "name": "Hex head screw ISO 4017<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -230,
+    18,
+    -42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i19",
+   "part": "p18",
+   "name": "Hex nut ISO 4032<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -230,
+    -4.7,
+    -42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i20",
+   "part": "p16",
+   "name": "Hex head screw ISO 4017<2>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -180,
+    18,
+    -42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i21",
+   "part": "p18",
+   "name": "Hex nut ISO 4032<2>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -180,
+    -4.7,
+    -42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i22",
+   "part": "p16",
+   "name": "Hex head screw ISO 4017<3>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -230,
+    18,
+    42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i23",
+   "part": "p18",
+   "name": "Hex nut ISO 4032<3>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -230,
+    -4.7,
+    42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i24",
+   "part": "p16",
+   "name": "Hex head screw ISO 4017<4>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -180,
+    18,
+    42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i25",
+   "part": "p18",
+   "name": "Hex nut ISO 4032<4>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -180,
+    -4.7,
+    42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i26",
+   "part": "p16",
+   "name": "Hex head screw ISO 4017<5>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    180,
+    18,
+    -42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i27",
+   "part": "p18",
+   "name": "Hex nut ISO 4032<5>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    180,
+    -4.7,
+    -42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i28",
+   "part": "p16",
+   "name": "Hex head screw ISO 4017<6>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    230,
+    18,
+    -42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i29",
+   "part": "p18",
+   "name": "Hex nut ISO 4032<6>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    230,
+    -4.7,
+    -42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i30",
+   "part": "p16",
+   "name": "Hex head screw ISO 4017<7>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    180,
+    18,
+    42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i31",
+   "part": "p18",
+   "name": "Hex nut ISO 4032<7>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    180,
+    -4.7,
+    42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i32",
+   "part": "p16",
+   "name": "Hex head screw ISO 4017<8>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    230,
+    18,
+    42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i33",
+   "part": "p18",
+   "name": "Hex nut ISO 4032<8>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    230,
+    -4.7,
+    42,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i35",
+   "part": "p34",
+   "name": "Screw M3 x 10<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -220.5,
+    50,
+    -15.5,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i36",
+   "part": "p34",
+   "name": "Screw M3 x 10<2>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -220.5,
+    50,
+    15.5,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i37",
+   "part": "p34",
+   "name": "Screw M3 x 10<3>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -189.5,
+    50,
+    -15.5,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i38",
+   "part": "p34",
+   "name": "Screw M3 x 10<4>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -189.5,
+    50,
+    15.5,
+    1
+   ],
+   "color": "#9aa4ae"
+  },
+  {
+   "id": "i40",
+   "part": "p39",
+   "name": "Carriage<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    22,
+    0,
+    1
+   ],
+   "color": "#2aa5a0"
+  },
+  {
+   "id": "i42",
+   "part": "p41",
+   "name": "Pan head<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    53,
+    0,
+    1
+   ],
+   "color": "#e8742c"
+  },
+  {
+   "id": "i44",
+   "part": "p43",
+   "name": "Cable chain<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    8,
+    70,
+    1
+   ],
+   "color": "#8e5bd1"
+  },
+  {
+   "id": "i46",
+   "part": "p45",
+   "name": "Controller box<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -70,
+    8,
+    -69,
+    1
+   ],
+   "color": "#f2f4f7"
+  },
+  {
+   "id": "i48",
+   "part": "p47",
+   "name": "Back board<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    6.123233995736766e-17,
+    1,
+    0,
+    0,
+    -1,
+    6.123233995736766e-17,
+    0,
+    0,
+    55,
+    -100,
+    1
+   ],
+   "color": "#e9d9b4"
+  },
+  {
+   "id": "i50",
+   "part": "p49",
+   "name": "Board pegs<1>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    6.123233995736766e-17,
+    -1,
+    0,
+    0,
+    1,
+    6.123233995736766e-17,
+    0,
+    -127,
+    42.55,
+    -91,
+    1
+   ],
+   "color": "#d94f5c"
+  },
+  {
+   "id": "i51",
+   "part": "p49",
+   "name": "Board pegs<2>",
+   "place": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    6.123233995736766e-17,
+    -1,
+    0,
+    0,
+    1,
+    6.123233995736766e-17,
+    0,
+    127,
+    42.55,
+    -91,
+    1
+   ],
+   "color": "#d94f5c"
+  }
+ ],
+ "joints": [
+  {
+   "id": "j52",
+   "name": "Carriage slide",
+   "type": "slider",
+   "a": {
+    "inst": "i2",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      1,
+      0,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i40",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "axis": {
+     "feature": "f10",
+     "index": 0
+    }
+   },
+   "angle": 180,
+   "offset": -40,
+   "limits": {
+    "min": -168,
+    "max": 168
+   }
+  },
+  {
+   "id": "j53",
+   "name": "Pan turn",
+   "type": "revolute",
+   "a": {
+    "inst": "i40",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      31,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    },
+    "axis": {
+     "feature": "f12",
+     "index": 0
+    }
+   },
+   "b": {
+    "inst": "i42",
+    "plane": {
+     "kind": "face",
+     "feature": "f2",
+     "face": "start"
+    },
+    "axis": {
+     "feature": "f6",
+     "index": 0
+    }
+   },
+   "angle": 0,
+   "offset": 0,
+   "limits": {
+    "min": -170,
+    "max": 170
+   }
+  },
+  {
+   "id": "j54",
+   "name": "Rod to base",
+   "type": "rigid",
+   "a": {
+    "inst": "i2",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i4",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 22,
+   "oy": -32
+  },
+  {
+   "id": "j55",
+   "name": "Rod pair",
+   "type": "rigid",
+   "a": {
+    "inst": "i2",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i9",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 0,
+   "oy": -64
+  },
+  {
+   "id": "j56",
+   "name": "Motor block to base",
+   "type": "rigid",
+   "a": {
+    "inst": "i4",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -8,
+   "ox": -205
+  },
+  {
+   "id": "j57",
+   "name": "Idler block to base",
+   "type": "rigid",
+   "a": {
+    "inst": "i4",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -8,
+   "ox": 205
+  },
+  {
+   "id": "j58",
+   "name": "Belt drive on the motor shaft",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i11",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -28
+  },
+  {
+   "id": "j59",
+   "name": "Motor to bridge",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i13",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -48
+  },
+  {
+   "id": "j60",
+   "name": "Idler pin",
+   "type": "rigid",
+   "a": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i15",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -30
+  },
+  {
+   "id": "j61",
+   "name": "Chain to base",
+   "type": "rigid",
+   "a": {
+    "inst": "i4",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i44",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -8,
+   "oy": 70
+  },
+  {
+   "id": "j62",
+   "name": "Box to base",
+   "type": "rigid",
+   "a": {
+    "inst": "i4",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i46",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -8,
+   "ox": -70,
+   "oy": -69
+  },
+  {
+   "id": "j63",
+   "name": "Screw 1",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i17",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -10,
+   "ox": -25,
+   "oy": -42
+  },
+  {
+   "id": "j64",
+   "name": "Screw 2",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i20",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -10,
+   "ox": 25,
+   "oy": -42
+  },
+  {
+   "id": "j65",
+   "name": "Screw 3",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i22",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -10,
+   "ox": -25,
+   "oy": 42
+  },
+  {
+   "id": "j66",
+   "name": "Screw 4",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i24",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -10,
+   "ox": 25,
+   "oy": 42
+  },
+  {
+   "id": "j67",
+   "name": "Screw 5",
+   "type": "rigid",
+   "a": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i26",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -10,
+   "ox": -25,
+   "oy": -42
+  },
+  {
+   "id": "j68",
+   "name": "Screw 6",
+   "type": "rigid",
+   "a": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i28",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -10,
+   "ox": 25,
+   "oy": -42
+  },
+  {
+   "id": "j69",
+   "name": "Screw 7",
+   "type": "rigid",
+   "a": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i30",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -10,
+   "ox": -25,
+   "oy": 42
+  },
+  {
+   "id": "j70",
+   "name": "Screw 8",
+   "type": "rigid",
+   "a": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i32",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -10,
+   "ox": 25,
+   "oy": 42
+  },
+  {
+   "id": "j71",
+   "name": "Nut 1",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i19",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 12.7,
+   "ox": -25,
+   "oy": -42
+  },
+  {
+   "id": "j72",
+   "name": "Nut 2",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i21",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 12.7,
+   "ox": 25,
+   "oy": -42
+  },
+  {
+   "id": "j73",
+   "name": "Nut 3",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i23",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 12.7,
+   "ox": -25,
+   "oy": 42
+  },
+  {
+   "id": "j74",
+   "name": "Nut 4",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i25",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 12.7,
+   "ox": 25,
+   "oy": 42
+  },
+  {
+   "id": "j75",
+   "name": "Nut 5",
+   "type": "rigid",
+   "a": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i27",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 12.7,
+   "ox": -25,
+   "oy": -42
+  },
+  {
+   "id": "j76",
+   "name": "Nut 6",
+   "type": "rigid",
+   "a": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i29",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 12.7,
+   "ox": 25,
+   "oy": -42
+  },
+  {
+   "id": "j77",
+   "name": "Nut 7",
+   "type": "rigid",
+   "a": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i31",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 12.7,
+   "ox": -25,
+   "oy": 42
+  },
+  {
+   "id": "j78",
+   "name": "Nut 8",
+   "type": "rigid",
+   "a": {
+    "inst": "i8",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i33",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": 12.7,
+   "ox": 25,
+   "oy": 42
+  },
+  {
+   "id": "j79",
+   "name": "Screw 1",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i35",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -42,
+   "ox": -15.5,
+   "oy": -15.5
+  },
+  {
+   "id": "j80",
+   "name": "Screw 2",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i36",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -42,
+   "ox": -15.5,
+   "oy": 15.5
+  },
+  {
+   "id": "j81",
+   "name": "Screw 3",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i37",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -42,
+   "ox": 15.5,
+   "oy": -15.5
+  },
+  {
+   "id": "j82",
+   "name": "Screw 4",
+   "type": "rigid",
+   "a": {
+    "inst": "i6",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      -1,
+      0
+     ]
+    }
+   },
+   "b": {
+    "inst": "i38",
+    "plane": {
+     "kind": "fixed",
+     "o": [
+      0,
+      0,
+      0
+     ],
+     "n": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "angle": 0,
+   "offset": -42,
+   "ox": 15.5,
+   "oy": 15.5
+  }
+ ],
+ "views": []
+}

@@ -144,6 +144,57 @@ export async function roomDrawMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ed.undo(); ed.redo();
   ok(FW.finishWallsOf(W(), room.guid).length === 1 && FW.finishWallsOf(W(), room.guid)[0].guid === fin[0].guid, 'same GlobalId after Redo');
 
+  console.log('== MW.686: a room holds its floor and ceiling');
+  const RL = await imp('room-link.js');
+  ed = await fresh();
+  run(RD.drawRoom({ storey: L1().guid, points: rect(0, 0, 4000, 3000), mode: 'inside', typeKey: T, floor, ceiling: { height: 2400, thickness: 12.7 } }));
+  const room1 = () => derived().spaces[0], fl = () => derived().floors[0], ce = () => derived().ceilings[0];
+  const sizeOf = (x) => { const s = MW.storedShape(W(), x.id).points; const xs = s.map((q) => q[0]), ys = s.map((q) => q[1]); return [Math.round(Math.max(...xs) - Math.min(...xs)), Math.round(Math.max(...ys) - Math.min(...ys))].join('x'); };
+  const has = () => RL.surfacesOf(derived(), MS.storeyLoops(W(), L1().id), room1());
+  ok(derived().ceilings.length === 1 && room1().floorLink === fl().guid && room1().ceilingLink === ce().guid, 'drawn with a ceiling: the room holds both', room1());
+  const topWall = () => walls().find((x) => near(x.a[1], 3050) && near(x.b[1], 3050));
+  const move = (x, dy) => run(OPS.changeWall(x.guid, { a: [x.a[0], x.a[1] + dy], b: [x.b[0], x.b[1] + dy] }));
+  move(topWall(), 1000);
+  ok(near(areas()[0].area, 16e6, 10) && sizeOf(fl()) === '4000x4000' && sizeOf(ce()) === '4000x4000', 'one wall out 1 m: floor and ceiling follow, 16 m²', [areas()[0].area, sizeOf(fl()), sizeOf(ce())]);
+  ed.undo();
+  ok(near(areas()[0].area, 12e6, 10) && sizeOf(fl()) === '4000x3000' && sizeOf(ce()) === '4000x3000', 'one Undo puts all back', [sizeOf(fl()), sizeOf(ce())]);
+  ed.redo();
+  run(RL.keepLinked({ guid: room1().guid, kind: 'ceiling', on: false }));
+  ok(!room1().ceilingLink && has().ceiling.state === 'held' && has().floor.state === 'linked', 'the ceiling is let go', has().ceiling.state);
+  move(walls().find((x) => near(x.a[1], 4050) && near(x.b[1], 4050)), -1000);
+  ok(sizeOf(fl()) === '4000x3000' && sizeOf(ce()) === '4000x4000' && !room1().ceilingLink, 'wall back: the ceiling stays, the floor follows', [sizeOf(fl()), sizeOf(ce())]);
+  run(OPS.changeDerived([ce().guid], { thickness: 20 }));
+  ok(sizeOf(ce()) === '4000x4000', 'a changed thickness keeps the held outline', sizeOf(ce()));
+  ed = await open(new TextEncoder().encode(new TextDecoder().decode(ed.api.SaveModel(ed.mid))));
+  ok(room1().floorLink === fl().guid && !room1().ceilingLink && has().ceiling.state === 'held' && sizeOf(ce()) === '4000x4000', 'saved and opened again: the links hold', room1());
+  run(RL.keepLinked({ guid: room1().guid, kind: 'ceiling', on: true }));
+  ok(room1().ceilingLink === ce().guid && sizeOf(ce()) === '4000x3000', 'linked again: it takes the room outline', sizeOf(ce()));
+  run(OPS.removeElements({ derived: [ce().guid, fl().guid] }));
+  ok(has().floor.state === 'none' && has().ceiling.state === 'none', 'both deleted');
+  run(RL.makeSurfaces({ guid: room1().guid, floor, ceiling: { height: 2400, thickness: 12.7 } }));
+  ok(room1().floorLink === fl()?.guid && room1().ceilingLink === ce()?.guid, 'Make floor and ceiling links both', room1());
+  ed.undo();
+  ok(!derived().floors.length && !derived().ceilings.length, 'one Undo');
+  ed.redo();
+  ok(fails(() => run(RL.makeSurfaces({ guid: room1().guid, floor, ceiling: { height: 2400, thickness: 12.7 } })))?.key === 'roomdraw.err.linked', 'nothing to make is refused');
+  // redrawn away from the room's own point in one step: the top wall comes in past the middle
+  move(topWall(), -2000);
+  ok(derived().spaces.length === 1 && room1().floorLink === fl().guid && sizeOf(fl()) === '4000x1000' && sizeOf(ce()) === '4000x1000', 'a wall past the middle: the floor and ceiling still go with the room', [sizeOf(fl()), sizeOf(ce()), room1()]);
+  // a building floor over two rooms is named and left alone
+  ed = await fresh();
+  run(RD.drawRoom({ storey: L1().guid, points: rect(0, 0, 4000, 3000), mode: 'inside', typeKey: T }));
+  run(RD.drawRoom({ storey: L1().guid, points: rect(4100, 0, 7100, 3000), mode: 'inside', typeKey: T }));
+  run(OPS.placeFloor({ storey: L1().guid, seed: derived().spaces[0].seed, mode: 'building', kind: 'wood' }));
+  ok(has().floor.state === 'shared', 'a floor under two rooms is named as shared', has().floor.state);
+
+  // a level copied keeps what was let go
+  ed = await fresh();
+  run(RD.drawRoom({ storey: L1().guid, points: rect(0, 0, 4000, 3000), mode: 'inside', typeKey: T, floor, ceiling: { height: 2400, thickness: 12.7 } }));
+  run(RL.keepLinked({ guid: derived().spaces[0].guid, kind: 'ceiling', on: false }));
+  run(RL.keepLinked({ guid: derived().spaces[0].guid, kind: 'floor', on: false }));
+  run(OPS.copyLevel({ from: L1().guid, to: null, newLevel: { name: 'Level 2', elevation: 3000, height: 3000 } }));
+  ok(derived().ceilings.filter((c) => c.held).length === 2 && derived().floors.filter((f) => f.held).length === 2, 'Copy level: the copies are held too', derived().ceilings);
+
   console.log(`\nroom draw: ${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

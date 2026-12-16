@@ -53,6 +53,11 @@
 .nd-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); text-align: center; padding: 1rem; pointer-events: none; }
 .nd-status { display: flex; flex-wrap: wrap; gap: .5rem; padding: .25rem .4rem; border-top: var(--pen-1) solid var(--ws-line, var(--line)); color: var(--ink-2); font-size: .8125rem; }
 .nd-status .is-error { color: var(--layer-red); font-weight: 600; }
+.nd-solve { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .25rem .4rem; border-top: var(--pen-1) solid var(--ws-line, var(--line)); font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nd-solve[hidden], .nd-solve .nd-btn[hidden] { display: none; }
+.nd-solve.is-stopped { color: var(--layer-red); }
+.nd-cores { display: inline-flex; gap: .3rem; align-items: center; margin: 0; font-size: .8125rem; }
+.nd-cores select { font: inherit; color: var(--ink); background: var(--sheet-2, var(--sheet)); border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .1rem .3rem; }
 .nd-script { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .3rem; padding: .3rem; min-height: 0; }
 .nd-script textarea { font: .8125rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; width: 100%; height: 100%; resize: none; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .4rem; }
 .nd-script .nd-err { color: var(--layer-red); font-weight: 600; margin: 0; }
@@ -64,3 +69,16 @@
 .nd-win-bar { display: flex; align-items: center; gap: .5rem; padding: .25rem .5rem; background: var(--grid); border-bottom: var(--pen-1) solid var(--line); cursor: move; user-select: none; touch-action: none; }
 .nd-win-title { flex: 1; font-weight: 700; }
 .nd-win-body { min-height: 0; overflow: hidden; }
+/* drag handles over the host's 3D view: the selected node's points, radius and height (mountNodeHandles) */
+.nd-handles { position: absolute; overflow: hidden; pointer-events: none; }
+.nd-handle { color: var(--layer-ochre); }
+.nd-handle.is-x { color: var(--layer-red); }
+.nd-handle.is-y { color: var(--layer-green); }
+.nd-handle.is-z { color: var(--layer-blue); }
+.nd-handle-halo { stroke: var(--sheet); stroke-width: 6; stroke-linecap: round; opacity: .85; }
+.nd-handle-line { stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.nd-handle polygon { fill: currentColor; stroke: var(--sheet); stroke-width: 1; }
+.nd-handle text { fill: currentColor; font: 700 .8125rem/1 system-ui, sans-serif; stroke: var(--sheet); stroke-width: 3; paint-order: stroke; font-variant-numeric: tabular-nums; }
+.nd-handle.is-hot .nd-handle-line { stroke-width: 4.5; }
+.nd-handle-over { cursor: grab !important; }
+.nd-handle-drag { cursor: grabbing !important; }

@@ -25,7 +25,7 @@
  *   lonLatBox(lat, lon, radiusM) → { minX, minY, maxX, maxY }
  */
 
-export const KINDS = ['parcels', 'buildings', 'zoning', 'soils', 'flood', 'roads', 'terrain'];
+export const KINDS = ['parcels', 'buildings', 'zoning', 'soils', 'flood', 'roads', 'areas', 'terrain'];
 
 /** Field names (upper-cased, punctuation removed) each kind is recognised and read by. */
 const NAMES = {
@@ -34,6 +34,7 @@ const NAMES = {
   zoning: { code: ['ZONE', 'ZONING', 'ZONECODE', 'ZONINGCODE', 'ZONECLASS', 'ZONEDIST', 'DISTRICT', 'ZONING1', 'LIBELLE'], desc: ['ZONEDESC', 'ZONINGDESC', 'DESCRIPTION', 'ZONENAME', 'ZONINGNAME', 'LABEL', 'LIBELONG'] },
   soils: { symbol: ['MUSYM', 'MAPUNITSYM'], key: ['MUKEY'], name: ['MUNAME', 'MAPUNITNAME', 'SOILNAME'], area: ['AREASYMBOL'] },
   roads: { kind: ['HIGHWAY'], name: ['NAME'], lanes: ['LANES'], width: ['WIDTHM', 'WIDTH'], from: ['WIDTHFROM'], surface: ['SURFACE'], oneway: ['ONEWAY'] },
+  areas: { cls: ['AREAKIND'], name: ['NAME'], tag: ['TAG'], natural: ['NATURAL'], waterway: ['WATERWAY'], leisure: ['LEISURE'], landuse: ['LANDUSE'] },
   flood: { zone: ['FLDZONE', 'FLOODZONE', 'ZONE'], subtype: ['ZONESUBTY', 'ZONESUBTYPE'], sfha: ['SFHATF', 'SFHA'], bfe: ['STATICBFE', 'BFE'], depth: ['DEPTH'] },
 };
 
@@ -41,6 +42,7 @@ const NAMES = {
 export const SOURCES = [
   { id: 'osm-buildings', kinds: ['buildings'], name: 'OpenStreetMap buildings', region: 'world', licence: 'ODbL (attribution and share-alike apply to a database made from it)', formats: ['GeoJSON', 'Shapefile', 'GeoPackage'], where: 'https://www.openstreetmap.org (extracts: https://download.geofabrik.de)', fields: { kind: 'building', levels: 'building:levels', height: 'height', name: 'name' }, checked: false },
   { id: 'osm-roads', kinds: ['roads'], name: 'OpenStreetMap roads and paths', region: 'world', licence: 'ODbL (attribution and share-alike apply to a database made from it)', formats: ['GeoJSON', 'Shapefile', 'GeoPackage'], where: 'https://www.openstreetmap.org (extracts: https://download.geofabrik.de)', fields: { kind: 'highway', name: 'name', lanes: 'lanes', width: 'width_m' }, checked: false },
+  { id: 'osm-water-green', kinds: ['areas'], name: 'OpenStreetMap water and green areas', region: 'world', licence: 'ODbL (attribution and share-alike apply to a database made from it)', formats: ['GeoJSON', 'Shapefile', 'GeoPackage'], where: 'https://www.openstreetmap.org (extracts: https://download.geofabrik.de)', fields: { name: 'name', natural: 'natural', waterway: 'waterway', leisure: 'leisure', landuse: 'landuse' }, checked: false },
   { id: 'overture-buildings', kinds: ['buildings'], name: 'Overture Maps buildings', region: 'world', licence: 'check the theme\'s license at the source', formats: ['GeoJSON', 'GeoPackage'], where: 'https://overturemaps.org', fields: { height: 'height', levels: 'num_floors', kind: 'class' }, checked: false },
   { id: 'ms-buildings', kinds: ['buildings'], name: 'Microsoft building footprints', region: 'world', licence: 'ODbL (check at the source)', formats: ['GeoJSON'], where: 'https://github.com/microsoft/GlobalMLBuildingFootprints', fields: { height: 'height' }, checked: false },
   { id: 'fema-nfhl', kinds: ['flood'], name: 'FEMA National Flood Hazard Layer (flood hazard zones)', region: 'US', licence: 'US federal data (public); check the notice at the source', formats: ['Shapefile', 'GeoJSON', 'GeoPackage'], where: 'https://www.fema.gov/flood-maps/national-flood-hazard-layer', fields: { zone: 'FLD_ZONE', subtype: 'ZONE_SUBTY', sfha: 'SFHA_TF', bfe: 'STATIC_BFE' }, checked: false },
@@ -57,6 +59,8 @@ export const SOURCES = [
 ];
 
 const norm = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const areaClass = (r) => (r.natural === 'water' || r.waterway === 'riverbank' || r.waterway === 'dock' ? 'water'
+  : r.natural === 'wood' || r.leisure === 'park' || r.leisure === 'garden' || ['grass', 'forest', 'meadow', 'recreation_ground'].includes(r.landuse) ? 'green' : '');
 const pick = (props, names) => { if (!props) return undefined; const idx = {}; for (const k of Object.keys(props)) idx[norm(k)] = k; for (const n of names) if (idx[n] !== undefined) return props[idx[n]]; return undefined; };
 
 export function mapFeature(kind, props, over = {}) {
@@ -186,6 +190,15 @@ export function contextItems(layers) {
         if (!f.g || f.g.t !== 'ln') continue;
         const r = mapFeature('roads', f.p), w = num(r.width), lanes = num(r.lanes);
         out.push({ kind: 'road', lines: f.g.c, name: text(r.name), label: text(r.kind), width: w, widthFrom: text(r.from) || (w !== null ? 'tag' : ''), lanes: lanes !== null ? Math.round(lanes) : null, surface: text(r.surface), oneway: r.oneway === true || /^(yes|true|1)$/i.test(text(r.oneway)) });
+      }
+      continue;
+    }
+    if (kind === 'areas') {   // 0.15 MW.799: water and green areas, holes kept; a brought file says which by its own natural / waterway / leisure / landuse fields
+      for (const f of L.layer.features || []) {
+        if (!f.g || f.g.t !== 'pg') continue;
+        const r = mapFeature('areas', f.p), cls = text(r.cls) || areaClass(r);
+        if (cls !== 'water' && cls !== 'green') continue;
+        out.push({ kind: cls, polys: f.g.c, name: text(r.name), label: text(r.tag) });
       }
       continue;
     }

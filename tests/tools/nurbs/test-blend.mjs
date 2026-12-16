@@ -181,6 +181,61 @@ section('thicken');
   ok(code(() => BL.thicken(g, ga.id, { thickness: 2 })) === null, 'the same spiral 2 mm thick is fine');
 }
 
+// ------------------------------------------------------------------------------------------------ MW.771 thicken both ways
+section('thicken: both sides (MW.771)');
+{
+  const flat = N.construct.planarPatch([[0, 0, 0], [40, 0, 0], [40, 30, 0], [0, 30, 0]]);
+  let d = N.doc.newDoc(); const a = N.doc.add(d, 'surface', flat, { name: 'flat' }); d = a.doc;
+  const nz = N.surface.normal(flat, 0.5, 0.5)[2];
+  const span = (r) => { const z = B.solid(r.doc, r.id).faces.flatMap((id) => N.doc.item(r.doc, id).surface.cvs.flat().map((p) => p[2] * nz)); return [Math.min(...z), Math.max(...z)]; };
+  const is = (x, lo, hi) => { const [p, q] = span(x); return Math.abs(p - lo) < 1e-6 && Math.abs(q - hi) < 1e-6; };
+  const both = BL.thicken(d, a.id, { thickness: 2, second: 3 });
+  ok(both.report.closed && Math.abs(both.report.volume - 6000) < 1e-6 && both.report.faces === 6, '40 × 30, 2 and 3: 6000 mm³, 6 faces', f4(both.report.volume));
+  ok(is(both, -3, 2) && both.report.sides[0] === 2 && both.report.sides[1] === 3, '2 along the normal, 3 against it', JSON.stringify(span(both)));
+  const flipped = BL.thicken(d, a.id, { thickness: 2, second: 3, side: -1 });
+  ok(is(flipped, -2, 3) && Math.abs(flipped.report.volume - 6000) < 1e-6, 'Other side swaps the two', JSON.stringify(span(flipped)));
+  const sym = BL.thicken(d, a.id, { thickness: 4, symmetric: true, second: 7 });
+  ok(sym.report.closed && Math.abs(sym.report.volume - 4800) < 1e-6 && is(sym, -2, 2), 'symmetric 4: 2 each side, 4800 mm³ (the second thickness is not used)', f4(sym.report.volume) + ' ' + JSON.stringify(span(sym)));
+  const old = BL.thicken(d, a.id, { thickness: 2, second: 0 });
+  ok(Math.abs(old.report.volume - 2400) < 1e-6 && is(old, 0, 2) && old.report.sides === null, 'second 0: one side as before', f4(old.report.volume));
+  ok(code(() => BL.thicken(d, a.id, { thickness: 2, second: -1 })) === 'nurbs.err.thicken_second', 'a negative second thickness is refused');
+  const t = N.tools.run(d, 'solid.thicken', { surface: a.id, thickness: 2, second: 3 });
+  ok(Math.abs(t.report.volume - 6000) < 1e-6, 'through tools.run with second', f4(t.report.volume));
+  const t4 = N.tools.run(d, 'solid.thicken', { surface: a.id, thickness: 4, symmetric: true });
+  ok(Math.abs(t4.report.volume - 4800) < 1e-6, 'through tools.run symmetric', f4(t4.report.volume));
+  // a trimmed face (a hole), both ways
+  const hd = N.doc.setTrim(d, a.id, N.trim.addLoop(flat, null, N.trim.circleLoop(flat, 0.5, 0.5, 0.2, 128), { hole: true }));
+  const area = N.trim.area(flat, N.doc.item(hd, a.id).trim, { tol: 0.001 });
+  const hr = BL.thicken(hd, a.id, { thickness: 2, second: 3 });
+  ok(hr.report.closed && hr.report.faces === 7 && rel(hr.report.volume, area * 5) < 1e-8, 'a plate with a hole, 2 and 3: area × 5', f4(hr.report.volume) + ' vs ' + f4(area * 5));
+  // a cylinder of radius 3: 4 inwards folds, by each of the three ways in, naming the surface; 1 and 2 both ways is the tube
+  const cy = N.construct.extrude(N.curve.arc([0, 0, 0], [1, 0, 0], [0, 1, 0], 3, 0, Math.PI), [0, 0, 20]).surface;
+  let c = N.doc.newDoc(); const ca = N.doc.add(c, 'surface', cy, { name: 'pipe' }); c = ca.doc;
+  const n0 = N.surface.normal(cy, 0.5, 0.5), p0 = N.surface.point(cy, 0.5, 0.5), out = n0[0] * p0[0] + n0[1] * p0[1] > 0 ? 1 : -1;
+  for (const [label, o] of [['thickness', { thickness: 4, side: -out }], ['second', { thickness: 1, second: 4, side: out }], ['symmetric 8', { thickness: 8, symmetric: true }]]) {
+    const v = vars(() => BL.thicken(c, ca.id, o));
+    ok(code(() => BL.thicken(c, ca.id, o)) === 'nurbs.err.thicken_fold' && v.name === 'pipe' && v.thickness === 4 && Math.abs(v.radius - 3) < 1e-6, 'radius 3, 4 inwards (' + label + '): refused, naming the surface', JSON.stringify(v));
+  }
+  ok(c.items.length === 1 && c.solids === undefined || B.solids(c).length === 0, 'nothing changed');
+  const tube = BL.thicken(c, ca.id, { thickness: 2, second: 1, side: out });
+  const fine = B.sew(B.facesOf(tube.doc, tube.id), { tol: 0.005 });
+  const exact = Math.PI / 2 * (25 - 4) * 20;
+  ok(tube.report.closed && fine.closed && rel(fine.volume, exact) < 1e-3 && tube.report.offset < 0.01, 'half pipe radius 3, 2 out and 1 in: (π/2)(5² − 2²)·20', f4(fine.volume) + ' vs ' + f4(exact));
+  // the spiral: 5 mm one way runs into its inner turn; 3 + 3 does too (the two faces that look at each other cross), 1 + 1 is fine
+  const sp = N.fit.interpolate([[0, 0, 0], [40, 0, 0], [75, 30, 0], [60, 70, 0], [20, 70, 0], [-10, 40, 0], [10, 9, 0], [45, 7, 0]], 3);
+  let g = N.doc.newDoc(); const ga = N.doc.add(g, 'surface', N.construct.extrude(sp, [0, 0, 30]).surface, { name: 'spiral' }); g = ga.doc;
+  ok(code(() => BL.thicken(g, ga.id, { thickness: 1, second: 1 })) === null, 'the spiral 1 + 1 mm is fine');
+  for (const o of [{ thickness: 4, second: 4 }, { thickness: 8, symmetric: true }]) ok(code(() => BL.thicken(g, ga.id, o)) === 'nurbs.err.thicken_self', 'the spiral ' + JSON.stringify(o) + ' is refused', String(code(() => BL.thicken(g, ga.id, o))));
+  // session: the boxes, and what Symmetric hides
+  const S = new Session(N, { doc: d });
+  S.start('solid.thicken');
+  ok(['thickness', 'second', 'symmetric', 'flip', 'tol'].every((n) => S.fields().some((f) => f.name === n)), 'the panel has Second thickness and Symmetric');
+  ok(S.setOption('second', '3') === null && S.setOption('second', '-1') !== null && S.setOption('second', '0') === null, 'second is 0 or more');
+  S.setOption('symmetric', 'true');
+  ok(!S.fields().some((f) => f.name === 'second' || f.name === 'flip') && S.fields().some((f) => f.name === 'thickness'), 'Symmetric hides Second thickness and Other side');
+  for (const k of ['nurbs.err.thicken_second']) ok(!!NURBS_KEYS[k], 'words for ' + k);
+}
+
 // ------------------------------------------------------------------------------------------------ STEP: one closed shell
 section('STEP: a solid as one closed shell');
 const encode = (t) => new TextEncoder().encode(t);

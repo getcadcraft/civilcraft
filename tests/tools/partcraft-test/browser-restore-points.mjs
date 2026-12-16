@@ -173,6 +173,108 @@ try {
   ok(!back.isError && (await pc(() => window.partcraft.undoDepth)) === depth1 + 1 && await pc(() => window.partcraft.part.name) === 'Block', 'restore_point_restore brings it back in one undo step', back.text?.slice(0, 200));
   ok((await call('restore_points_list')).data.count === 3, 'the points stay');
   await h.shot('restore-end');
+  console.log('\n== 8. 0.15 MW.731: Open without restore points; Remove all');
+  const nodeFs = await import('node:fs');
+  await h.ctx.addInitScript(() => { try { delete window.showOpenFilePicker; delete window.showSaveFilePicker; } catch { /* no picker */ } });
+  await h.open();
+  const made = await pc(async () => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Three'); const sk = S.newSketch(); S.addRect(sk, [0, 0], [50, 30]);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: s1.id, op: 'add', end: 'blind', depth: 12 });
+    await window.partcraft.openText(P.toJSON(part), 'Three.partcraft.json'); await window.partcraft.built();
+    for (const n of ['one', 'two', 'three']) await window.partcraft.restore.add(n);
+    return P.toJSON(window.partcraft.part);
+  });
+  const withPts = out + '/Three.partcraft.json'; nodeFs.writeFileSync(withPts, made);
+  const none = JSON.parse(made); delete none.addonData;
+  const noPts = out + '/None.partcraft.json'; nodeFs.writeFileSync(noPts, JSON.stringify(none));
+  const asmFile = out + '/Some.partcraft-asm.json'; nodeFs.writeFileSync(asmFile, '{"format":"partcraft-assembly"}');
+  await h.open();
+  const openVia = async (cmd, file) => {
+    if (cmd === 'open-no-points') await page.click('details[data-import-menu] > summary');
+    const [ch] = await Promise.all([page.waitForEvent('filechooser'), page.click(`.pc-tools [data-cmd="${cmd}"]`)]);
+    await ch.setFiles(file); await page.waitForTimeout(900); await h.built();
+  };
+  const count = () => pc(() => window.partcraft.restore.list().length);
+  const save = () => page.click('.pc-tools [data-cmd="save"]');
+  const noDownload = async (fn) => { let got = 0; const f = () => got++; page.on('download', f); await fn(); await page.waitForTimeout(1200); page.off('download', f); return got === 0; };
+
+  await openVia('open-no-points', withPts);
+  let st = await status();
+  ok(/without its restore points: 3 left out, \d+(\.\d)? (KB|MB)/.test(st), 'the status line says 3 points were left out and a size: ' + st);
+  ok((await count()) === 0 && (await feats()) === 2, 'the part opened and holds no points');
+  ok(await pc(() => (window.partcraft.part.openReport?.items || []).some((i) => i.code === 'restore.left_out' && /3/.test(i.text))), 'the Open report has a line');
+  await h.tool('restore-points').catch(() => pc(() => document.querySelector('[data-cmd="restore-points"]').click()));
+  await page.waitForSelector('dialog[data-restore-dialog][open]');
+  ok((await page.textContent('dialog[data-restore-dialog]')).includes('No restore points yet') && !(await page.isVisible('[data-restore-remove-all]')), 'the Restore points window is empty');
+  await page.click('[data-restore-close]');
+
+  ok(await noDownload(async () => { await save(); await page.waitForSelector('dialog button[data-key="without"]'); ok((await page.textContent('dialog[open]')).includes('This file had 3 restore points'), 'Save asks, with the count'); await h.shot('mw731-ask'); await page.click('dialog button[data-key="cancel"]'); }), 'Cancel writes nothing');
+  ok(nodeFs.readFileSync(withPts, 'utf8') === made, 'the file on disk is untouched');
+
+  // New with unsaved changes, "Save first", then Cancel at the question: the part stays
+  await pc(() => window.partcraft.commit('Rename', () => { window.partcraft.part.name = 'Edited'; }));
+  await page.click('.pc-tools [data-cmd="new"]');
+  await page.click('dialog button[data-key="save"]');
+  await page.click('dialog button[data-key="cancel"]');
+  await page.waitForTimeout(500);
+  ok(await pc(() => window.partcraft.part.name === 'Edited'), 'Save first then Cancel keeps the part');
+
+  await save(); await page.waitForSelector('dialog button[data-key="without"]');
+  const [d1] = await Promise.all([page.waitForEvent('download'), page.click('dialog button[data-key="without"]')]);
+  const savedFile = out + '/Saved.partcraft.json'; await d1.saveAs(savedFile);
+  const savedText = nodeFs.readFileSync(savedFile, 'utf8');
+  ok(savedText.length < made.length && !/"restorepoints"/.test(savedText), `Save without them writes a smaller file (${made.length} → ${savedText.length} characters)`);
+  const [d2] = await Promise.all([page.waitForEvent('download'), save()]);
+  ok(!!d2 && !(await page.$('dialog button[data-key="without"]')), 'the next Save asks nothing');
+  await openVia('open', savedFile);
+  ok((await count()) === 0 && (await feats()) === 2, 'opened again with plain Open: no points');
+  await openVia('open', withPts);
+  ok((await count()) === 3, 'the first file, plain Open: 3 points');
+
+  await openVia('open-no-points', withPts);
+  await save(); await page.waitForSelector('dialog button[data-key="new"]');
+  const [d3] = await Promise.all([page.waitForEvent('download'), page.click('dialog button[data-key="new"]')]);
+  ok(/\(copy\)/.test(d3.suggestedFilename()), 'Save as a new file: ' + d3.suggestedFilename());
+
+  await openVia('open-no-points', noPts);
+  st = await status();
+  ok(/there are no restore points in this file/.test(st), 'a file with no points says so: ' + st);
+  const [d4] = await Promise.all([page.waitForEvent('download'), save()]);
+  ok(!!d4 && !(await page.$('dialog button[data-key="without"]')), 'and Save asks nothing');
+  await openVia('open-no-points', asmFile);
+  ok(/takes a PartCraft part file only/.test(await status()), 'another kind of file is refused');
+
+  console.log('\n== 9. Remove all points');
+  await openVia('open', withPts);
+  await pc(() => document.querySelector('[data-cmd="restore-points"]').click());
+  await page.waitForSelector('dialog[data-restore-dialog][open]');
+  await page.click('[data-restore-remove-all]');
+  await page.waitForSelector('dialog button[data-key="remove"]');
+  ok(/All 3 restore points/.test(await page.textContent('dialog:has(button[data-key="remove"])')), 'it asks, with the count');
+  await page.click('dialog button[data-key="remove"]');
+  await page.waitForFunction(() => !document.querySelectorAll('[data-restore-row]').length);
+  ok((await count()) === 0, 'the list is empty');
+  await page.click('[data-restore-close]');
+  await pc(() => window.partcraft.undoRedo(true));
+  ok((await count()) === 3, 'one Undo brings the 3 points back');
+
+  console.log('\n== 10. an autosave copy after such an open');
+  await pc((t) => window.partcraft.openText(t, 'Three.partcraft.json'), made);   // clean again (Remove all left it changed)
+  await h.built();
+  await openVia('open-no-points', withPts);
+  await pc(() => window.partcraft.commit('Rename', () => { window.partcraft.part.name = 'Kept copy'; }));
+  await page.waitForTimeout(6000);
+  page.once('dialog', (d) => d.accept());
+  await h.open('/lab/partcraft?autosave=offer');
+  await page.waitForTimeout(1500);
+  await page.locator('[data-autosave-recover]').first().click();
+  await page.waitForFunction(() => window.partcraft.part.name === 'Kept copy', null, { timeout: 15000 });
+  await h.built();
+  ok((await count()) === 0, 'the recovered copy holds no restore points');
+  const [d5] = await Promise.all([page.waitForEvent('download'), save()]);
+  ok(!!d5 && !(await page.$('dialog button[data-key="without"]')), 'and Save does not ask again');
   if (h.problems.length) console.log('   page problems:\n    ' + h.problems.join('\n    '));
   ok(h.problems.filter((p) => !/favicon|Failed to load resource/.test(p)).length === 0, 'no page errors');
 } catch (e) { await h.failed(e); }

@@ -143,7 +143,7 @@ export function myTools(E) {
   function closeMenu() { if (!menu) return; menu.box.remove(); menu.doc.removeEventListener('pointerdown', menu.away, true); menu.doc.removeEventListener('keydown', menu.key, true); menu = null; }
   function openMenu(e, items) {
     closeMenu();
-    const doc = e.target.ownerDocument, r = e.target.closest('button').getBoundingClientRect();
+    const doc = e.target.ownerDocument, r = (e.target.closest('button') || e.target).getBoundingClientRect();
     const box = E.el('div', { className: 'ws-ctx-menu', role: 'menu' }, items.map(([text, fn]) => {
       const b = E.el('button', { type: 'button', role: 'menuitem' }, text); b.addEventListener('click', () => { closeMenu(); fn(); }); return b;
     }));
@@ -200,11 +200,11 @@ export function petPalette(E) {
   };
   function draw(list) {
     const s = JSON.stringify(list); if (s === sig) return; sig = s;
-    box.replaceChildren(...list.map((id) => {
+    box.replaceChildren(...[...list.map((id) => {
       const t = regTool(id), ic = blockIcon({ id, label: t.label, bi: t.icon, block: 'pet' });
       return E.el('button', { type: 'button', className: 'ws-pet-tool', 'data-ws-pet': id, 'aria-label': t.label, title: t.label }, ic);
     }), E.A.showProperties ? E.el('button', { type: 'button', className: 'ws-pet-tool', 'data-ws-props': '', 'aria-label': E.T('shell.ws.props'), title: E.T('shell.ws.props') }, blockIcon({ bi: 'bi-card-list', block: 'pet' })) : null,
-    E.el('button', { type: 'button', className: 'ws-pet-tool ws-pet-close', 'data-ws-pet-close': '', 'aria-label': E.T('shell.ws.pet.close'), title: E.T('shell.ws.pet.close') }, blockIcon({ bi: 'bi-x', block: 'pet' })));
+    E.el('button', { type: 'button', className: 'ws-pet-tool ws-pet-close', 'data-ws-pet-close': '', 'aria-label': E.T('shell.ws.pet.close'), title: E.T('shell.ws.pet.close') }, blockIcon({ bi: 'bi-x', block: 'pet' }))].filter(Boolean));   // never a null to replaceChildren: it prints "null"
   }
   function hide() { at = null; box.hidden = true; }
   function refresh(s) {

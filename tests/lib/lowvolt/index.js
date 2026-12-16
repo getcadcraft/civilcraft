@@ -10,6 +10,8 @@ export * from './report.js';
 export * from './trayfill.js';
 export * from './harmonics.js';
 export * from './rules.js';
+export * from './systems.js';
+export * from './demand.js';
 export * as curvelib from './curvelib.js';
 export { diagram, extent, LAYERS } from './diagram.js';
 export const VERSION = 1;

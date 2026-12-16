@@ -176,6 +176,22 @@ export async function runAssemblyToolsTests({ ok, section, oc = null, skip = (m)
     ok(ME.massRows({ ...p1 }).some(([k, v]) => k === 'Mass' && v === '785 g'), 'the panel: Mass 785 g for the steel box');
   }
 
+  section('assembly: invert hidden (0.15 MW.720)');
+  {
+    const a = A.newAssembly('Swap'), bx = F.flange();
+    const first = A.insertPart(a, bx.part);
+    for (let k = 0; k < 3; k++) A.insertPart(a, bx.part, { pid: first.part });
+    a.instances[0].hidden = true; a.instances[2].hidden = true;
+    const eyes = () => a.instances.map((i) => (i.hidden ? 1 : 0)).join('');
+    let n = A.invertHidden(a);
+    ok(eyes() === '0101' && n.shown === 2 && n.hidden === 2, `four parts, two hidden: the two sets swap (${eyes()})`);
+    ok(A.readAssembly(JSON.parse(JSON.stringify(a))).instances.map((i) => (i.hidden ? 1 : 0)).join('') === '0101', 'the hidden parts are still hidden after save and open');
+    A.invertHidden(a);
+    ok(eyes() === '1010' && !('hidden' in a.instances[1]), 'twice: the first view again');
+    const one = A.newAssembly('One'); A.insertPart(one, bx.part);
+    ok(A.invertHidden(one) === null && !one.instances[0].hidden, 'one shown part: nothing to swap');
+  }
+
   section('assembly: part properties, BOM and CSV');
   const fl = F.flange();
   const flB = xb(fl.part);

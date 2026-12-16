@@ -18,15 +18,15 @@ export async function start(tag, lane) {
   const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', tag], { encoding: 'utf8' }));
   const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
   const SHOTS = path.join(REPO, 'tmp/shots/msg1209-' + lane); fs.mkdirSync(SHOTS, { recursive: true });
-  async function open({ lunits = 2, ctx: sharedCtx = null, storage = null, url = '/lab/cadcraft', fresh = true } = {}) {
-    const ctx = sharedCtx || await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  async function open({ lunits = 2, ctx: sharedCtx = null, storage = null, url = '/lab/cadcraft', fresh = true, viewport = { width: 1440, height: 900 }, ready = null } = {}) {   // ready: what to wait for on another app's page (default: CadCraft's commands)
+    const ctx = sharedCtx || await browser.newContext({ viewport, serviceWorkers: 'block' });
     if (!sharedCtx) await ctx.addCookies([{ name: admin.name, value: admin.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
     if (!sharedCtx) await ctx.addInitScript(() => { try { localStorage.setItem('cadcraft.tour', 'skipped'); localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('cc-tours', 'off'); localStorage.setItem('cc-autofocus', 'off'); localStorage.setItem('cc-fit', 'never'); localStorage.removeItem('cadcraft.cmdline'); } catch {} });
     const page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
     page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-    await page.goto(BASE + url, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => !!window.cadcraft && !!window.cadcraft.commands);
+    await page.goto(BASE + url, { waitUntil: 'load' });
+    await page.waitForFunction(ready || (() => !!window.cadcraft && !!window.cadcraft.commands), null, { timeout: 60000 });
     await page.waitForTimeout(600);
     await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
     const cc = (fn, arg) => page.evaluate(fn, arg);

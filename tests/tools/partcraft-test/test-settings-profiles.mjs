@@ -17,7 +17,7 @@ const src = fs.readFileSync(new URL('partcraft.js', D), 'utf8');
 const line = src.split('\n').find((l) => l.includes('const SET_DEFAULTS = {'));
 const own = line.slice(line.indexOf('{ ...VIEW_DEFAULTS,') + 19, line.lastIndexOf('};')).replace(/\/\/.*$/, '');
 const names = [...own.matchAll(/(?:^|,)\s*(\w+):/g)].map((m) => m[1]);
-const DEF = { ...VIEW_DEFAULTS, ownButtons: { ...VIEW_DEFAULTS.ownButtons }, orbit: 'left', scroll: 'auto', autoRel: true, offerDefine: true, corner: 'cube', threads: 'auto', bed: null, wallMin: 0.8, planes: true, stampLine: false, thinLines: false, readableNotes: false, dimDraw: true, lightDisplay: false, markMenu: false, markOpen: 'right', markRings: {}, socketReach: null, stepHidden: false, stepPreview: true };
+const DEF = { ...VIEW_DEFAULTS, ownButtons: { ...VIEW_DEFAULTS.ownButtons }, orbit: 'left', scroll: 'auto', autoRel: true, offerDefine: true, corner: 'cube', threads: 'auto', bed: null, wallMin: 0.8, planes: true, stampLine: false, thinLines: false, readableNotes: false, dimDraw: true, lightDisplay: false, markMenu: false, markOpen: 'right', markRings: {}, socketReach: null, stepHidden: false, stepPreview: true, newDesignDefaults: null, sketchMarks: true, checkAfterRebuild: true };
 ok(names.length >= 20 && names.every((n) => n in DEF) && Object.keys(DEF).filter((k) => !(k in VIEW_DEFAULTS)).every((k) => names.includes(k)), 'the test defaults match partcraft.js: ' + names.join(','));
 
 // ---- the keys carried: all of the defaults, none that looks like a credential
@@ -100,6 +100,41 @@ const imp = P.importFile(big, odd, DEF);
 ok(imp.ok && imp.added === 0 && imp.dropped === 1, 'import at the limit adds none and counts them');
 const part = P.importFile(P.remove(big, big.profiles[0].id).state, { ...odd, profiles: [odd.profiles[0], { name: 'B', values: {} }] }, DEF);
 ok(part.added === 1 && part.dropped === 1, 'import stops at 30');
+
+// ---- MW.675: the default for new designs is one of the carried settings
+const ND = await import(new URL('new-design-defaults.js', D));
+const made = ND.take({ sizeUnits: { unit: 'in', style: 'fraction', step: 8 }, material: { name: 'PETG', density: 1.27, card: { name: 'PETG' } }, printClearance: 0.3 }, { grid: true, settings: DEF });
+ok(made.sizeUnits.step === 8 && made.material.card.name === 'PETG' && made.printClearance === 0.3 && made.grid === true && made.autoRel === true && made.dimDraw === true, 'take: units, material with its card, clearance, grid, ticks');
+ok(ND.clean(null) === null && ND.clean({ v: 2 }) === null && ND.clean([1]) === null, 'clean: nothing usable is null');
+const odd675 = ND.clean({ v: 1, later: 5, sizeUnits: { unit: 'furlong' }, material: { name: 'x', density: -1 }, printClearance: 9, grid: 'yes', autoRel: false });
+ok(JSON.stringify(odd675) === JSON.stringify({ v: 1, autoRel: false }), 'clean: unknown keys and bad values are left out: ' + JSON.stringify(odd675));
+const mm = ND.applyPart({ sizeUnits: { unit: 'in' } }, ND.take({}, { settings: DEF }), (m) => m);
+ok(!mm.sizeUnits && !mm.material && mm.printClearance === undefined, 'apply: a saved millimeter default wins over the unit picked last');
+const got = ND.applyPart({}, made, (m) => m);
+ok(got.sizeUnits.unit === 'in' && got.material.name === 'PETG' && got.printClearance === 0.3, 'apply: onto a new part');
+ok(JSON.stringify(ND.applyPart({ name: 'a' }, null, (m) => m)) === '{"name":"a"}', 'apply: no record changes nothing');
+const nd = P.save(P.emptyState(), 'Shop', { ...DEF, newDesignDefaults: made }, DEF);
+ok(nd.ok && JSON.stringify(nd.profile.values.newDesignDefaults) === JSON.stringify(made), 'a profile keeps the record');
+const back = P.importFile(P.emptyState(), JSON.stringify(P.exportFile(nd.state)), DEF);
+ok(back.ok && back.wrongType === 0 && JSON.stringify(back.state.profiles[0].values.newDesignDefaults) === JSON.stringify(made), 'and its exported file brings it back');
+ok(P.apply(back.state, back.state.profiles[0].id, DEF, DEF).settings.newDesignDefaults.printClearance === 0.3, 'apply sets it');
+ok(P.cleanValues({ newDesignDefaults: 'x' }, DEF).wrongType === 1 && P.cleanValues({ newDesignDefaults: null }, DEF).values.newDesignDefaults === null, 'a wrong kind is refused; none saved is kept as none');
+
+
+// ---- MW.864: a sketch grid spacing of one's own is part of that record
+const spaced = ND.take({ sketchGrid: { step: 2.5, every: 4 } }, { grid: true, settings: DEF });
+ok(JSON.stringify(spaced.sketchGrid) === '{"step":2.5,"every":4}', 'take: the grid spacing');
+ok(!('sketchGrid' in ND.take({}, { settings: DEF })), 'take: none of its own, none saved');
+for (const bad of [null, 'x', 5, [], {}, { step: 0 }, { step: -1 }, { step: 'abc' }, { step: NaN }, { step: 1e9 }, { step: 2.5, every: 0 }, { step: 2.5, every: 1.5 }])
+  { const c = ND.clean({ v: 1, grid: true, sketchGrid: bad }); ok(c && c.grid === true && !('sketchGrid' in c), 'clean: a damaged spacing is left out: ' + JSON.stringify(bad)); }
+ok(JSON.stringify(ND.applyPart({}, spaced, (m) => m).sketchGrid) === '{"step":2.5,"every":4}', 'apply: the spacing onto a new part');
+ok(!('sketchGrid' in ND.applyPart({}, made, (m) => m)), 'apply: a record without it gives a new part no spacing');
+ok(ND.applyPart({ sketchGrid: { step: 7, every: 5 } }, made, (m) => m).sketchGrid.step === 7, 'apply: a record without it leaves the part its own');
+ok(!('sketchGrid' in ND.applyPart({}, { ...spaced, sketchGrid: { step: 'no' } }, (m) => m)), 'apply: a damaged spacing gives none');
+const nd864 = P.save(P.emptyState(), 'Grid', { ...DEF, newDesignDefaults: spaced }, DEF);
+const back864 = P.importFile(P.emptyState(), JSON.stringify(P.exportFile(nd864.state)), DEF);
+ok(back864.ok && back864.wrongType === 0 && back864.state.profiles[0].values.newDesignDefaults.sketchGrid.step === 2.5, 'the exported profile file keeps the spacing');
+ok(back.state.profiles[0].values.newDesignDefaults.sketchGrid === undefined, 'an older profile file, with no spacing, loads');
 
 console.log(`test-settings-profiles: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

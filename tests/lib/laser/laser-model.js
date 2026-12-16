@@ -33,6 +33,7 @@
  *   MW.186: a cut operation may carry kerf (mm, 0 … 2), kerfSide ('outside' | 'inside' | 'none'; absent = auto: by nesting) and tabs { count (0 … 20 per outline), length (mm, 0.5) };
  *             job.tabAt (only when any) = [{ layer, at: [x, y] (drawing mm), off? }]: a tab put on that layer's outline by hand, or (off) an evenly spread one taken away.
  *             mode 'offsetfill' (power, speed, passes, interval) fills closed shapes with outlines stepped inward
+ *   MW.383: job.vtext (only when set) = variable text (serial number, date, time, list columns) and the copies grid, see laser-vartext.js
  *   origin: 'job' (the job's lower left corner is X0 Y0, the usual "start from here") | 'drawing' (the drawing's own coordinates)
  *
  * The starting values below are placeholders to be tested on scrap, never recommendations for a material: the app ships no
@@ -44,6 +45,7 @@
  */
 import { DITHERS, SCREENS, SCREEN_ANGLE } from './laser-image.js';
 import { CONTROLLERS, FORMS, cleanLines, sRange } from './laser-controllers.js';
+import { cleanVtext } from './laser-vartext.js';          // MW.383
 
 export const FORMAT = 'cadcraft-laser';
 export const VERSION = 1;
@@ -196,6 +198,8 @@ export function cleanJob(obj) {
   const r = o.register && typeof o.register === 'object' ? o.register : null;
   const pair = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 1e9);
   if (r && pair(r.a1) && pair(r.a2)) out.register = { a1: [r.a1[0], r.a1[1]], a2: [r.a2[0], r.a2[1]], scale: r.scale === true };   // MW.104: written only when set
+  const vtext = cleanVtext(o.vtext);                              // MW.383: variable text and copies, written only when set
+  if (vtext) out.vtext = vtext;
   return out;
 }
 

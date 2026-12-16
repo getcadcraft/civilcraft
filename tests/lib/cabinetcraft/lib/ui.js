@@ -22,6 +22,7 @@ import * as X from './export.js';
 import { fmtLen, conv } from './core.js';
 import { offerCutouts, KINDS as CUT_KINDS } from './cutouts.js';
 import { TEMPLATES as LABELS } from './cutlist/labels.js';
+import { fillView } from './fillui.js';
 
 export const VIEWS = ['job', 'room', 'layout', 'materials', 'checks', 'cost', 'drawings', 'export'];
 export const NOTCH_AT = { L: ['NE', 'NW', 'SE', 'SW'], U: ['N', 'S', 'E', 'W'] };
@@ -55,10 +56,10 @@ export function mountPanel(pane, app) {
 
   const body = h('div', { class: 'cc-body', style: 'padding:8px', 'data-cabinetcraft': '' });
   const add = (...x) => body.append(...x.flat().filter((n) => n !== null && n !== undefined && n !== false));   // never append(null): a browser would write the word "null"
-  const tabs = h('div', { role: 'tablist', style: 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px' }, ...VIEWS.map((v) => h('button', { type: 'button', role: 'tab', class: 'pc-btn btn-line btn-xs-cc' + (st().view === v ? ' is-primary' : ''), 'aria-pressed': st().view === v ? 'true' : 'false', 'aria-selected': st().view === v ? 'true' : 'false', 'data-cc-view': v, on: { click: () => app.setView(v) } }, t('view.' + v))));
+  const tabs = h('div', { role: 'tablist', style: 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px' }, ...[...VIEWS, ...(app.host?.fill ? ['fill'] : [])].map((v) => h('button', { type: 'button', role: 'tab', class: 'pc-btn btn-line btn-xs-cc' + (st().view === v ? ' is-primary' : ''), 'aria-pressed': st().view === v ? 'true' : 'false', 'aria-selected': st().view === v ? 'true' : 'false', 'data-cc-view': v, on: { click: () => app.setView(v) } }, t(v === 'fill' ? 'bim.fill.view' : 'view.' + v))));
   const msg = st().msg ? h('p', { class: 'cc-msg', 'aria-live': 'polite', style: 'font-size:0.8rem;margin:6px 0', 'data-cc-msg': '' }, st().msg) : null;
   pane.append(h('div', {}, tabs, msg, body));
-  const V = { job, room, layout, materials, checks, cost, drawings, export: exportView };
+  const V = { job, room, layout, materials, checks, cost, drawings, export: exportView, ...(app.host?.fill ? { fill: () => fillView({ add, h, field, numIn, sel, btn, row2, app, t, F, U }) } : {}) };
   (V[st().view] || layout)();
 
   // ---------------------------------------------------------------------------------------------- job

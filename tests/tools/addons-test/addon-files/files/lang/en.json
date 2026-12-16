@@ -1,0 +1,13 @@
+{
+  "@locale": "en",
+  "pts.label": "Test points (.tpt)",
+  "sig.label": "Test signature file",
+  "pic.label": "Test picture reader",
+  "dr.label": "Test whole drawing",
+  "out.label": "Test points out",
+  "out.scale": "Scale",
+  "out.sel": "Only odd points",
+  "out.mode": "Mode",
+  "out.fast": "Fast",
+  "out.slow": "Slow"
+}

@@ -1,0 +1,19 @@
+{
+  "format": "cadcraft-workspace",
+  "version": 2,
+  "id": "rail",
+  "name": "Rail",
+  "nameKey": "shell.ws.toolrail",
+  "hintKey": "shell.ws.toolrail.hint",
+  "description": "One column of icons at the left, one for each tool set of the app, opening as fly-outs; Properties, the browser and the app's panel open from its lower end. The drawing has the rest of the window.",
+  "author": "CadCraft",
+  "license": "Apache-2.0",
+  "look": { "density": "compact", "outline": "box", "tabs": "underline" },
+  "blocks": [
+    { "block": "titlebar", "place": "top", "order": 0, "quick": ["open", "save", "undo", "redo"] },
+    { "block": "options", "place": "top", "order": 1 },
+    { "block": "toolrail", "place": "stage-left", "order": 0 },
+    { "block": "palettes", "place": "left-panel", "upper": "properties", "lower": ["browser", "panel"], "rail": true },
+    { "block": "statusbar", "place": "bottom", "order": 0 }
+  ]
+}

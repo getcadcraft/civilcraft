@@ -12,6 +12,7 @@
  *     probe(name, fn)      a check the app can answer: fn() → truthy when the step's goal is true now (a step with done: { probe: name })
  *     emit(event, data?)   something happened in the app ("tool", { name: 'line' }); the running step completes when it matches
  *     start(id) · stop() · open() · close() · toggle() · mentor(on?) · state()
+ *     setShowMe(provider)  adds "Show me" to the running step (lessons-pointer.js draws it); without it nothing changes
  *     registerTools(control)   lessons_status / lessons_describe for an app's host.control (lessons_describe gives a hint, only in mentor mode)
  *   }
  * Apps that load before this module wait for it: `window.ccLessons ? go() : addEventListener('cc-lessons-ready', go, { once: true })`.
@@ -19,6 +20,8 @@
  * Without lessons registered the app-bar button stays hidden. Words: shell.lessons.* in assets/lang/shell.
  */
 import { createLessons, lessonTools } from './lessons.js';
+import { pointTo, clearPointer, revealTarget, covered, openMenus } from './lessons-pointer.js';
+import './screen-tour.js';   // MW.874: window.ccScreenTour, the Tour of the screen (an app gives its stops; this file only loads it)
 import { T, h, readCfg, store, makePanel, palette, registerTools } from './app-tools-ui.js';
 
 const cfg = readCfg('cc-lessons');
@@ -29,6 +32,7 @@ function boot() {
   const P = makePanel({ key: 'lessons', icon: 'mortarboard', titleKey: 'shell.lessons.title', hidden: true, onOpen: () => render() });
   P.btn.title = T('shell.lessons.button.title');
   let hintText = '', toast = '';
+  let shower = null;   // MW.780 "Show me": the app's { has(current), find(current) }; without one there is no button
   const live = h('div', { class: 'cct-live', role: 'status', 'aria-live': 'polite' }); document.body.append(live);
 
   const before = new Set(L.badges().map((b) => b.id));
@@ -37,6 +41,7 @@ function boot() {
     P.btn.dataset.running = L.current() ? '1' : '';
     for (const b of L.badges()) if (!before.has(b.id)) { before.add(b.id); toast = T('shell.lessons.badge.won', { title: b.title }); live.textContent = toast; P.open(); }
     if (why === 'step' || why === 'start' || why === 'restart' || why === 'finish') hintText = '';
+    if (why !== 'mentor' && why !== 'hint' && why !== 'register') clearPointer();
     render();
   });
 
@@ -53,6 +58,7 @@ function boot() {
         h('p', { class: 'cct-step-t', text: cur.text }),
         hintText ? h('p', { class: 'cct-hint', role: 'note', text: hintText }) : null,
         h('div', { class: 'cct-bar' },
+          shower && shower.has(cur) ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'showme', title: T('shell.lessons.showme.title'), onclick: (e) => showMe(e.currentTarget) }, T('shell.lessons.showme')) : null,
           cur.mentor ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'hint', onclick: () => { const r = L.hint(); hintText = r.ok ? r.text : r.why; render(); } }, cur.hintsLeft ? T('shell.lessons.hint') : T('shell.lessons.hint.again')) : null,
           stepIsManual(cur) ? h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'done', onclick: () => L.confirm() }, T('shell.lessons.done')) : null,
           h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'skip', onclick: () => L.skip() }, T('shell.lessons.skip')),
@@ -69,6 +75,48 @@ function boot() {
     kids.push(badges.length ? h('ul', { class: 'cct-badges' }, badges.map((b) => h('li', { class: 'cct-badge', 'data-badge': b.id }, h('i', { class: 'bi bi-award', 'aria-hidden': 'true' }), ' ' + b.title))) : h('p', { class: 'cct-note', text: T('shell.lessons.badges.none') }));
     P.body.replaceChildren(...kids);
   }
+  /** MW.780: the pointer goes from the Show me button to the target the app names; it never presses anything. */
+  function showMe(button) {
+    const r = button.getBoundingClientRect(), from = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    clearPointer();
+    // after this click has finished: a menu that closes on an outside click would otherwise close again at once
+    setTimeout(async () => {
+      const cur = L.current(); if (!cur || !shower) return;
+      let t = null;
+      try { t = await shower.find(cur); } catch (err) { console.warn('Show me:', err); }
+      if (L.current()?.step !== cur.step) return;
+      let to = t?.point || null, say = t?.say || '', target = null;
+      if (t?.el) {
+        const frames = async (n) => { while (n--) await new Promise((ok) => requestAnimationFrame(ok)); };
+        // a menu is sized after it opens: scrolling to an entry before that would move the whole toolbar
+        if ([].concat(t.el).map(openMenus).some(Boolean)) await frames(3);
+        let el = null;
+        for (const one of [].concat(t.el)) { el = revealTarget(one); if (el) break; }   // a list: the first this layout can show
+        if (el) {
+          await frames(2);
+          const b = el.getBoundingClientRect(); to = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+          target = el;
+        }
+      }
+      if (!to && !say) say = T('shell.lessons.showme.none');
+      hintText = say; live.textContent = say;
+      render();
+      if (to) {
+        uncover(to);
+        // a card from somewhere else may still lie on the button: say so, a click there would not reach it
+        if (target && covered(target)) { hintText = [say, T('shell.lessons.showme.covered')].filter(Boolean).join(' '); live.textContent = hintText; render(); }
+        pointTo(from, to);
+      }
+    }, 0);
+  }
+  /** MW.780: the panel must not lie over what is pointed at; it changes sides (and stays there) when it would. */
+  function uncover(to) {
+    const r = P.panel.getBoundingClientRect();
+    if (to.x < r.left || to.x > r.right || to.y < r.top || to.y > r.bottom) return;
+    const left = r.left + r.width / 2 > window.innerWidth / 2;
+    P.panel.style.left = left ? '.5rem' : '';
+    P.panel.style.right = left ? 'auto' : '';
+  }
   // a step with neither an event nor a probe can only be confirmed by the person
   const stepIsManual = (cur) => { const l = L.get(cur.lesson); const s = l && l.steps.find((x) => x.id === cur.step); return !!(s && s.done.manual); };
 
@@ -76,6 +124,8 @@ function boot() {
     register(def) { const r = L.register(def); P.show(L.list().length > 0); return r; },
     unregister(id) { const r = L.unregister(id); P.show(L.list().length > 0); return r; },
     probe: (n, f) => L.probe(n, f),
+    /** MW.780: the app says where each step is: { has(current) → boolean, find(current) → { el (or a list, first that can be shown) } | { point: { x, y } } | { say } (may be a promise) }. */
+    setShowMe(provider) { shower = provider && typeof provider.has === 'function' && typeof provider.find === 'function' ? provider : null; render(); },
     emit: (e, d) => L.emit(e, d),
     start(id) { const r = L.start(id); if (r) P.open(); return r; },
     stop: () => L.stop(),

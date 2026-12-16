@@ -228,7 +228,8 @@ export function panelLayout(pn) {
     const o = typeof it === 'string' ? {} : (it || {});
     const kind = Array.isArray(o.split) ? 'split' : (typeof o.control === 'string' ? 'control' : 'cmd');
     const size = SIZES.includes(o.size) ? o.size : (mixed ? (i === 0 ? 'lg' : 'sm') : 'lg');
-    if (kind === 'split') return { kind, ids: o.split, size };
+    // owner 2026-12-13 (ModelCraft's Align): a split with `menu` {label} has no action of its own: its face, named by the label, only opens the list
+    if (kind === 'split') return { kind, ids: o.split, size, ...(o.menu && typeof o.menu.label === 'string' ? { menu: { label: o.menu.label } } : {}) };
     if (kind === 'control') return { kind, name: o.control, size };
     return { kind, id: typeof it === 'string' ? it : o.id, size };
   }).filter((x) => x.kind !== 'cmd' || x.id);

@@ -63,7 +63,11 @@
  *   api.log(...)           console.info with the add-on's id
  *   api.help(topics)       add compiled help topics to the help panel (done for you when addon.json has "help")
  *   api.renderEngines.register(def) / .remove(id)   (1.4, 0.8 RE.7, needs engine.run) a render engine; see ADDONS-SPEC § 16
+ *   api.tools.add / granted   (1.6, MW.599) assistant tools, only where the host page has a tool hub (window.ccAddonTools); ADDONS-SPEC § 11
  *   api.ui.panelTab · api.rules · api.model   (1.4, 0.8 REG.1 step 4) the host APIs every app shares — see sharedApi below and hostApi()
+ *   api.model.pickPoint({ prompt, signal })   (1.7, 0.14 MW.507; only where the app's model host has it: PartCraft, ModelCraft — check typeof first) asks the person
+ *                          for one click on the model → { point: [x, y, z], normal: [x, y, z] | null } in millimetres in the same axes as model.addBodies, or null
+ *                          when they press Esc or Enter, the signal is aborted, another pick starts or the add-on is switched off. normal is the clicked face's, towards the viewer.
  *   api.ownData            (1.5, 0.12 EC.23, needs library.data) the person's own data kept in their Library as kind `data`: signedIn(), list(format),
  *                          get(id), put({id?, name, description, sourceName, block}), remove(id). The host holds the sign-in; see ownDataHost below and ADDONS-SPEC § 21
  *   api.ui.busy(title, async (job) => …, opts)   (FX.647) the shell's "working on it" card (app-busy.js): job.stage / count / progress / signal; ADDONS-SPEC § 22
@@ -628,6 +632,14 @@ export function ownDataHost({ app, fetchFn = null, sessionStore = null } = {}) {
 
 // ------------------------------------------------------------------ the loader
 
+/** a > b for dotted versions ("0.1.10" > "0.1.8"); a pre-release tag after "-" is ignored. */
+function newerVersion(a, b) {
+  const p = (v) => String(v || '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+
 export class AddonLoader {
   /**
    * @param {object} o
@@ -679,6 +691,14 @@ export class AddonLoader {
     this.said = new Set();
     // a package put or removed (install, update, roll back, Remove): the caches nothing uses any more start their way out (cleanPackageCaches)
     if (typeof this.packages.watch === 'function') this.packages.watch(() => { this.cleanPackageCaches().catch(() => {}); });
+    // MW.599: assistant tools from add-ons are opt-in. A host page that has a tool hub sets window.ccAddonTools = { app, apiVersion, loader(loader), api(addonId, track) }
+    // before the loader is made; its apps then report that API version and sharedApi() offers api.tools. A page without it is unchanged.
+    const toolHost = g.ccAddonTools;
+    if (toolHost && toolHost.app === this.app) {
+      const want = apiParts(toolHost.apiVersion), have = apiParts(this.apiVersion);
+      if (want && (want[0] > have[0] || (want[0] === have[0] && want[1] > have[1]))) this.apiVersion = String(toolHost.apiVersion);
+      try { toolHost.loader(this); } catch (e) { try { console.warn('add-on tools:', e); } catch { /* no console */ } }
+    }
   }
 
   /** PERF.58: an add-on linked through blob: URLs because its cache was not there yet gets the cache written now that it is active (idle time; never blocks, never throws). */
@@ -759,7 +779,7 @@ export class AddonLoader {
   /** Every add-on found, in load order. */
   list() {
     return [...this.entries.values()].map((e) => ({ id: e.id, name: e.manifest ? e.manifest.name : e.id, version: e.manifest ? e.manifest.version : '',
-      source: e.source, state: e.state, reason: e.reason, detail: e.detail, manifest: e.manifest, reloadNeeded: !!e.reloadNeeded }));
+      source: e.source, state: e.state, reason: e.reason, detail: e.detail, manifest: e.manifest, reloadNeeded: !!e.reloadNeeded, newer: e.newer || null }));
   }
 
   /** Find, check and activate everything. Never throws. */
@@ -781,9 +801,34 @@ export class AddonLoader {
     for (const e of this.entries.values()) if (e.state === 'ready') await this.activate(e);
     this.changed();
     this.mountSettings();
+    await this.applyAddonParam();
     } finally { done(); }
     this.pkgCleanup = this.cleanPackageCaches().catch(() => null);   // PERF.58 part 2: not awaited; bounded
     return this.list();
+  }
+
+  /**
+   * "Use now (Browser)" on a Library listing opens the app as <app>?addon=<id>. When that id is one this app already lists and the person has it
+   * switched off, switch it on the way Settings does (so it is active this page load and stays their own choice), then drop the parameter from the
+   * address. Anything else (no parameter, an unknown or refused id, an unsafe id) is left alone: only what the app already lists can be switched on,
+   * so the address can never bring in code. Never throws.
+   */
+  async applyAddonParam() {
+    try {
+      if (typeof location === 'undefined') return false;
+      const q = new URLSearchParams(location.search);
+      if (!q.has('addon')) return false;
+      const id = String(q.get('addon') || '');
+      let done = false;
+      if (/^[a-z0-9][a-z0-9-]{0,40}$/.test(id)) {
+        const e = this.entries.get(id);
+        if (e && e.state === 'off') done = await this.setEnabled(id, true);
+      }
+      q.delete('addon');
+      const rest = q.toString();
+      try { history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch { /* no history */ }
+      return done;
+    } catch { return false; }
   }
 
   async discover() {
@@ -814,6 +859,11 @@ export class AddonLoader {
         e.verified = trusted;   // PERF.58 part 2: only a package that passed the check on this start may take the stable-URL path
       }
       if (e.state === 'refused' && e.reason === 'app') { notHere.push(e); continue; }
+      // Owner 2026-12-14 (BimCraft kept running Revit reader 0.1.6 after 0.1.8 was stored, reload after reload): one add-on can have two records here
+      // (its own id and a "<id>@<sha>" variant from an earlier list). First wins no longer: a usable record of a NEWER version replaces an installed one.
+      const had = this.entries.get(e.id);
+      if (had && had.source === 'installed' && e.state === 'ready' && (had.state !== 'ready' || newerVersion(e.manifest.version, had.manifest && had.manifest.version))) { this.entries.set(e.id, e); continue; }
+      if (had && e.manifest && had.manifest && newerVersion(e.manifest.version, had.manifest.version)) had.newer = { version: e.manifest.version, state: e.state, reason: e.reason || '' };   // shown by a lab version label
       add(e);
     }
     for (const e of notHere) add(e);
@@ -1332,7 +1382,221 @@ const setIcons = () => ({
 });
 
 /** The shared API on top of the loader's base API. `track(fn)` registers a cleanup for when the add-on goes off. */
-export function sharedApi(base, addon, registry) {
+/**
+ * api.model.pickPoint, the part every app shares (add-on API 1.7): `ask({ prompt, signal })` is the app's own pick in its view; `life` is aborted when the add-on
+ * is switched off. The answer is checked: three finite numbers for the point, a unit normal or none. → Promise<{ point, normal } | null>
+ */
+export function askPoint(ask, { prompt = '', signal = null } = {}, life = null) {
+  const stop = new AbortController(), ends = [signal, life].filter(Boolean);
+  const off = () => stop.abort();
+  for (const s of ends) { if (s.aborted) return Promise.resolve(null); s.addEventListener('abort', off); }
+  const three = (v) => (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) ? [v[0], v[1], v[2]] : null);
+  return Promise.resolve()
+    .then(() => ask({ prompt: String(prompt || '').slice(0, 300), signal: stop.signal }))
+    .then((hit) => {
+      const point = !stop.signal.aborted && hit ? three(hit.point) : null;
+      if (!point) return null;
+      const n = three(hit.normal), len = n ? Math.hypot(...n) : 0;
+      return { point, normal: len > 1e-9 ? n.map((v) => v / len) : null };
+    })
+    .finally(() => { for (const s of ends) s.removeEventListener('abort', off); });
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// VX.3 (owner 2026-12-15): api.workspace: a CODE add-on brings its own layout ("workspace") to the layout engine, with its own tool column, control
+// bar, menus and panels, through calls, not by reaching into the page. Every app that has the layout engine (the page carries #cc-workspace) gets it.
+// The add-on side is here; the engine's side is assets/scripts/app-workspace-addon.js. They meet in ONE store, window.ccWorkspaceCode, and the
+// event 'cc-workspace-addons'. Docs: ADDONS-SPEC § 15.
+// ------------------------------------------------------------------------------------------------------------------------------
+/** The apps that have the layout engine: a layout of an add-on that does not list all of them is for the app it runs in alone (see use()). */
+export const WORKSPACE_APPS = ['bimcraft', 'cadcraft', 'civilcraft', 'detailcraft', 'markupcraft', 'modelcraft', 'partcraft', 'takeoffcraft'];
+const WS_PART = /^[a-z0-9][a-z0-9-]{0,31}$/, WS_SLOT = /^[a-z][a-z0-9-]{0,23}$/, WS_PHONE = '(max-width: 760px)';
+const wsStore = () => {
+  const g = globalThis;
+  return (g.ccWorkspaceCode ||= { layouts: new Map(), blocks: new Map(), menus: [], items: [], runners: new Map(), prev: null });
+};
+const wsTell = (detail) => { try { const g = globalThis; if (typeof g.dispatchEvent === 'function' && typeof CustomEvent === 'function') g.dispatchEvent(new CustomEvent('cc-workspace-addons', { detail })); } catch { /* no window */ } };
+
+/**
+ * workspaceApi(base, addon, host) → the api.workspace object. host.commands = { has(name), run(name) } is the app's own "this add-on's command exists / run it"
+ * (CadCraft: the command registry and api.commands.run); an app without a command line leaves it out, and its layouts cannot name `addon:` commands.
+ */
+export function workspaceApi(base, addon, host = {}) {
+  const g = globalThis, store = wsStore(), track = (fn) => base.onDeactivate(fn);
+  const shell = () => g.ccShellWorkspace || null;
+  const appSlug = base.app && base.app.slug;
+  const PREV = 'cc-workspace-prev:' + appSlug;
+  const readPrev = () => { try { const v = g.localStorage && g.localStorage.getItem(PREV); return v || null; } catch { return null; } };
+  const choice = () => { try { return (shell() && shell().get && shell().get()) || null; } catch { return null; } };
+  /** The last choice that was not a code add-on's layout is the one to go back to, however the layout was picked (button, command, Settings). */
+  const remember = () => {
+    const now = choice();
+    if (!now || store.layouts.has(now)) return;
+    store.prev = now;
+    try { g.localStorage && g.localStorage.setItem(PREV, now); } catch { /* private window */ }
+  };
+  if (!store.watching && typeof g.addEventListener === 'function') { store.watching = true; g.addEventListener('cc-workspace', remember); }
+  const previous = () => store.prev || readPrev() || 'standard';
+  const phone = () => !!(g.matchMedia && g.matchMedia(WS_PHONE).matches);
+  const ofThisApp = (key) => store.layouts.get(key)?.addon === addon.id;
+  const covers = () => WORKSPACE_APPS.every((a) => (addon.manifest.apps || []).includes(a));
+  const flag = (key) => 'wsFollowed:' + key;
+  (store.storages ||= new Map()).set(addon.id, base.storage); track(() => { if (store.storages.get(addon.id) === base.storage) store.storages.delete(addon.id); });   // VX.8c: the engine's tool column remembers the tool used last in the add-on's own storage
+
+  const parse = (layout) => {
+    let obj = layout;
+    if (typeof layout === 'string') { try { obj = JSON.parse(layout); } catch { throw new Error('workspace.register: the layout is not JSON'); } }   // i18n-ignore (developer error)
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj) || obj.format !== 'cadcraft-workspace' || typeof obj.id !== 'string') throw new Error('workspace.register: a cadcraft-workspace layout with an id is needed');   // i18n-ignore (developer error)
+    return obj;
+  };
+
+  const out = {
+    /**
+     * register(layout, { commands }?) → { key, ok, why(), use(), leave(), isOn(), remove() }. `layout` = a cadcraft-workspace v2 object or its JSON text; it may use the `addon`
+     * block and name this add-on's commands as `addon:<COMMAND>`. `commands` = { NAME: { label, icon: 'bi-…', key } } gives those commands their words and icon in menus and tool lists.
+     * `keys: 'tools'` (VX.8, CadCraft) lets api.keys.bind({ layout: true }) bind bare letters that act only while this layout is on (docs/ADDONS-SPEC.md, Keys).
+     */
+    register(layout, info = {}) {
+      const obj = parse(layout);
+      const key = obj.id === addon.id ? 'addon:' + addon.id : 'addon:' + addon.id + '.' + obj.id;
+      const token = {};
+      const commands = {};
+      for (const [n, v] of Object.entries(info && info.commands && typeof info.commands === 'object' ? info.commands : {})) if (v && typeof v === 'object') commands[String(n).toUpperCase()] = { label: String(v.label || ''), icon: String(v.icon || ''), key: String(v.key || '') };
+      store.layouts.set(key, { key, addon: addon.id, layout: JSON.stringify(obj), commands, token, keys: info && info.keys === 'tools' ? 'tools' : '' });   // VX.8: keys: 'tools' = bare letters bound by api.keys act while this layout is on (CadCraft)
+      let state = '';
+      remember();
+      wsTell({ kind: 'layout', key, addon: addon.id });
+      try { const l = g.ccWorkspaceEngine && g.ccWorkspaceEngine.layouts && g.ccWorkspaceEngine.layouts().find((x) => x.key === key); if (l && !l.ok) state = l.error || 'invalid'; } catch { /* the engine is not up yet: it reads the layout when it is */ }
+      const handle = {
+        key,
+        get ok() { return !state; },
+        why: () => state,
+        isOn: () => (g.ccWorkspaceEngine && g.ccWorkspaceEngine.pinned && g.ccWorkspaceEngine.pinned()) === key || choice() === key,
+        use() {
+          if (store.layouts.get(key)?.token !== token) { state = 'removed'; return false; }
+          if (!shell() || !g.ccWorkspaceEngine) { state = 'no-engine'; return false; }
+          if (phone()) { state = 'narrow'; return false; }
+          { const pin = g.ccWorkspaceEngine.pinned && g.ccWorkspaceEngine.pinned(); if (pin && pin !== key) { state = 'pinned'; return false; } }   // the page address pins a layout (?workspace=): this page keeps it, so say so (why() = 'pinned')
+          state = '';
+          remember();
+          // a layout for the app it runs in alone when the add-on is not for every app: the person's choice for every app stays as it was
+          if (!covers() && shell().setPerApp && !(shell().hasOwn && shell().hasOwn())) { shell().setPerApp(true); base.storage.set(flag(key), true); }
+          shell().set(key);
+          return true;
+        },
+        leave() {
+          if (g.ccWorkspaceEngine && g.ccWorkspaceEngine.pinned && g.ccWorkspaceEngine.pinned() === key) { state = 'pinned'; return false; }   // pinned by the page address: it stays
+          if (choice() !== key) return false;
+          const followed = base.storage.get(flag(key));
+          shell().set(previous());
+          if (followed) { base.storage.set(flag(key), false); if (shell().setPerApp) shell().setPerApp(false); }
+          return true;
+        },
+        remove() {
+          if (store.layouts.get(key)?.token !== token) return;
+          if (choice() === key) handle.leave();   // the layout the person had comes back first, then the layout goes
+          store.layouts.delete(key);
+          wsTell({ kind: 'layout-removed', key, addon: addon.id });
+        },
+      };
+      track(handle.remove);
+      return handle;
+    },
+
+    /** block(slot, { render(el, ctx), destroy?() }) → remove(): the content of an `addon` block of this add-on's layout. The engine makes the container. */
+    block(slot, def = {}) {
+      if (!WS_SLOT.test(String(slot))) throw new Error('workspace.block: a slot name (a–z, 0–9, -)');   // i18n-ignore (developer error)
+      if (!def || typeof def.render !== 'function') throw new Error('workspace.block: render(el, ctx) is a function');   // i18n-ignore (developer error)
+      const k = addon.id + '\u0000' + slot, entry = { render: def.render, destroy: typeof def.destroy === 'function' ? def.destroy : null };
+      store.blocks.set(k, entry);
+      wsTell({ kind: 'block', slot, addon: addon.id });
+      const remove = () => { if (store.blocks.get(k) === entry) { store.blocks.delete(k); wsTell({ kind: 'block-removed', slot, addon: addon.id }); } };
+      track(remove);
+      return remove;
+    },
+
+    /** menu({ id, label, after?, items: [{ command, label?, key? } | { run, label, key? } | null] }) → remove(): a menu in the menu bar while a layout of THIS add-on is in use. */
+    menu(def = {}) {
+      if (!WS_PART.test(String(def.id))) throw new Error('workspace.menu: an id (a–z, 0–9, -)');   // i18n-ignore (developer error)
+      if (typeof def.label !== 'string' || !def.label.trim() || !Array.isArray(def.items)) throw new Error('workspace.menu: a label and a list of items');   // i18n-ignore (developer error)
+      const entry = { addon: addon.id, id: String(def.id), label: def.label.trim().slice(0, 40), after: def.after ? String(def.after) : '', items: cleanItems(def.items) };
+      const i = store.menus.findIndex((m) => m.addon === addon.id && m.id === entry.id);
+      if (i >= 0) store.menus[i] = entry; else store.menus.push(entry);
+      wsTell({ kind: 'menu', addon: addon.id });
+      const remove = () => { const j = store.menus.indexOf(entry); if (j >= 0) { store.menus.splice(j, 1); wsTell({ kind: 'menu', addon: addon.id }); } };
+      track(remove);
+      return remove;
+    },
+
+    /** menuItems('<menu id of the layout>', items, { at: 'start' | 'end' }) → remove(): entries in a menu the layout has (e.g. Import and Export in File). */
+    menuItems(menu, items, opts = {}) {
+      if (!WS_PART.test(String(menu)) || !Array.isArray(items)) throw new Error('workspace.menuItems: a menu id and a list of items');   // i18n-ignore (developer error)
+      const entry = { addon: addon.id, menu: String(menu), at: opts && opts.at === 'end' ? 'end' : 'start', items: cleanItems(items) };
+      store.items.push(entry);
+      wsTell({ kind: 'menu', addon: addon.id });
+      const remove = () => { const j = store.items.indexOf(entry); if (j >= 0) { store.items.splice(j, 1); wsTell({ kind: 'menu', addon: addon.id }); } };
+      track(remove);
+      return remove;
+    },
+
+    /** onChange(fn) → off: fn({ key, mine }) after the layout drawn changes; `mine` = it is one of this add-on's layouts. */
+    onChange(fn) {
+      if (typeof fn !== 'function') throw new Error('workspace.onChange: a function');   // i18n-ignore (developer error)
+      const h = (e) => { const key = (e && e.detail && e.detail.key) || 'standard'; try { fn({ key, mine: ofThisApp(key) }); } catch (err) { base.log('workspace.onChange failed', err); } };
+      g.addEventListener('cc-workspace-drawn', h);
+      const off = () => g.removeEventListener('cc-workspace-drawn', h);
+      track(off);
+      return off;
+    },
+
+    /** current() → { key, mine }: the layout drawn now ('standard' = the app's classic one). */
+    current() {
+      const key = (g.ccWorkspaceEngine && g.ccWorkspaceEngine.layout) || choice() || 'standard';
+      return { key, mine: ofThisApp(key) };
+    },
+  };
+  function cleanItems(items) {
+    const list = [];
+    for (const it of items.slice(0, 64)) {
+      if (it === null || it === undefined) { list.push(null); continue; }
+      if (!it || typeof it !== 'object') continue;
+      const o = { label: typeof it.label === 'string' ? it.label.slice(0, 60) : '', key: typeof it.key === 'string' ? it.key.slice(0, 16) : '', icon: typeof it.icon === 'string' ? it.icon : '' };
+      if (typeof it.command === 'string' && it.command.trim()) o.command = it.command.trim().toUpperCase();
+      else if (typeof it.run === 'function' && o.label) o.run = it.run;
+      else continue;
+      list.push(o);
+    }
+    return list;
+  }
+  store.runners.set(addon.id, { has: (n) => !!(host.commands && host.commands.has && host.commands.has(String(n))), run: (n) => (host.commands && host.commands.run ? host.commands.run(String(n)) : null) });
+  track(() => { if (store.runners.get(addon.id) && store.runners.get(addon.id).run) store.runners.delete(addon.id); });
+  return out;
+}
+
+/** 1.8: an exporter's declared dialog fields → the clean list (at most 12; unknown types and bad ids dropped). */
+function cleanExportOptions(list) {
+  const out = [], seen = new Set();
+  for (const o of Array.isArray(list) ? list.slice(0, 12) : []) {
+    if (!o || typeof o !== 'object' || !/^[a-zA-Z][a-zA-Z0-9_]{0,30}$/.test(String(o.id)) || seen.has(o.id) || !['checkbox', 'select', 'number'].includes(o.type)) continue;
+    const f = { id: String(o.id), label: String(o.label || o.id).slice(0, 80), type: o.type };
+    if (o.type === 'checkbox') f.default = !!o.default;
+    if (o.type === 'select') {
+      f.choices = (Array.isArray(o.choices) ? o.choices : []).slice(0, 30).map((c) => (c && typeof c === 'object' ? { value: String(c.value), label: String(c.label ?? c.value).slice(0, 80) } : { value: String(c), label: String(c) }));
+      if (!f.choices.length) continue;
+      f.default = f.choices.some((c) => c.value === String(o.default)) ? String(o.default) : f.choices[0].value;
+    }
+    if (o.type === 'number') {
+      const n = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);
+      f.min = n(o.min, null); f.max = n(o.max, null); f.step = n(o.step, null);
+      const d = n(o.default, f.min ?? 0);
+      f.default = Math.min(f.max ?? Infinity, Math.max(f.min ?? -Infinity, d));
+    }
+    seen.add(f.id); out.push(f);
+  }
+  return out;
+}
+
+export function sharedApi(base, addon, registry, host = {}) {
   const track = (fn) => base.onDeactivate(fn);
   const key = (id) => addon.id + ':' + id;
   const ui = {
@@ -1468,18 +1732,35 @@ export function sharedApi(base, addon, registry) {
   };
   const exts = (list) => (Array.isArray(list) ? list : [list]).map((e) => '.' + String(e).replace(/^\./, '').toLowerCase()).filter((e) => /^\.[a-z0-9][a-z0-9_]{0,15}(\.[a-z0-9][a-z0-9_]{0,15})?$/.test(e));   // .kicad_sch and .circuit.json are extensions too (CL.12, 2026-11-28)
   const files = {
-    importer({ id, label, extensions, read } = {}) {
+    /**
+     * importer({ id, label, extensions, read(file, job), mime?, sniff?(bytes), kind? }) (1.8, 0.15 VX.7): `mime` = more types the file may declare
+     * (['application/pdf']); `sniff(first 1024 bytes as a Uint8Array) → boolean` = the file is recognized by its content, whatever its name;
+     * `kind` 'vector' | 'image' | 'drawing' says what comes out (the app words its messages and its choice by it). All optional.
+     */
+    importer({ id, label, extensions, read, mime, sniff, kind } = {}) {
       if (!SAFE_ID.test(String(id)) || typeof read !== 'function') throw new Error('importer: id and read()');
-      const entry = { id: key(id), addon: addon.id, label: String(label || id), extensions: exts(extensions), read };
-      if (!entry.extensions.length) throw new Error('importer: extensions');
+      const entry = { id: key(id), addon: addon.id, label: String(label || id), extensions: exts(extensions), read,
+        mime: (Array.isArray(mime) ? mime : mime ? [mime] : []).map((m) => String(m).toLowerCase()).filter((m) => /^[a-z0-9.+-]+\/[a-z0-9.+*-]+$/.test(m)).slice(0, 20),
+        sniff: typeof sniff === 'function' ? sniff : null,
+        kind: ['vector', 'image', 'drawing'].includes(kind) ? kind : null };
+      if (!entry.extensions.length && !entry.sniff) throw new Error('importer: extensions');
       registry.importers.set(entry.id, entry);
       registry.changed();
       track(() => { registry.importers.delete(entry.id); registry.changed(); });
       return entry;
     },
-    exporter({ id, label, extension, mime, write } = {}) {
+    /**
+     * exporter({ id, label, extension | extensions, mime, write(doc, options, info), options?, scope? }) (1.8): `extensions` = several (the first is the
+     * file's own); `options` = a short list of fields the app shows in its export dialog, { id, label, type: 'checkbox' | 'select' | 'number',
+     * default?, choices?: [{ value, label }] (select), min?, max?, step? (number) }; their values come back as `options` ({ id: value });
+     * `scope` 'drawing' (default) | 'selection' (the exporter can write the selection only: the app offers it, and `info.selection` is the
+     * list of ids, or null for the whole drawing).
+     */
+    exporter({ id, label, extension, extensions, mime, write, options, scope } = {}) {
       if (!SAFE_ID.test(String(id)) || typeof write !== 'function') throw new Error('exporter: id and write()');
-      const entry = { id: key(id), addon: addon.id, label: String(label || id), extension: exts(extension)[0] || '', mime: typeof mime === 'string' ? mime : 'application/octet-stream', write };
+      const list = exts([...(extension ? [].concat(extension) : []), ...(extensions ? [].concat(extensions) : [])]);
+      const entry = { id: key(id), addon: addon.id, label: String(label || id), extension: list[0] || '', extensions: list, mime: typeof mime === 'string' ? mime : 'application/octet-stream', write,
+        options: cleanExportOptions(options), scope: scope === 'selection' ? 'selection' : 'drawing' };
       if (!entry.extension) throw new Error('exporter: extension');
       registry.exporters.set(entry.id, entry);
       registry.changed();
@@ -1584,6 +1865,14 @@ export function sharedApi(base, addon, registry) {
     Object.defineProperty(model, 'setVisible', { enumerable: true, get: () => (typeof mh()?.setVisible === 'function' ? setVisible : undefined) });   // present only where the app's model host can do it
   }
   model.rooms = () => { const h = mh(); return h && typeof h.rooms === 'function' ? h.rooms() : []; };
+  // 1.7 (0.14 MW.507): one click on the model. Present only where the app's model host can ask for it (pickPoint({ prompt, signal }) → { point, normal } | null).
+  { let life = null;
+    const pickPoint = (opts = {}) => {
+      if (!life) { life = new AbortController(); track(() => life.abort()); }
+      return askPoint((o) => need('pickPoint', 'pickPoint').pickPoint(o), opts, life.signal);
+    };
+    Object.defineProperty(model, 'pickPoint', { enumerable: true, get: () => (typeof mh()?.pickPoint === 'function' ? pickPoint : undefined) });
+  }
   if (!ui.panelTab) {
     ui.panelTab = ({ id, title, render } = {}) => ui.panelSection({ id, title, side: 'right', render: (body) => { if (typeof render === 'function') render(body); } });
   }
@@ -1670,7 +1959,13 @@ export function sharedApi(base, addon, registry) {
       return e && e.source === 'addon' && e.addon === addon.id ? (reg.unregister(e.id), true) : false;
     },
   };
-  return { ...base, ui, files, problems, rules, model, renderEngines, icons: setIcons() };
+  // MW.599 (add-on API 1.6): api.tools only where the host page registered a tool hub for this app (window.ccAddonTools, see the constructor)
+  const toolHost = typeof window !== 'undefined' ? window.ccAddonTools : null;
+  const tools = toolHost && toolHost.app === base.app?.slug ? { tools: toolHost.api(addon.id, track) } : {};
+  // VX.3: api.workspace only where the page has the layout engine (app-shell.inc prints #cc-workspace for it)
+  const wsOn = typeof document !== 'undefined' && typeof document.getElementById === 'function' && !!document.getElementById('cc-workspace');
+  const workspace = wsOn ? { workspace: workspaceApi(base, addon, host) } : {};
+  return { ...base, ui, files, problems, rules, model, renderEngines, icons: setIcons(), ...tools, ...workspace };
 }
 
 /**

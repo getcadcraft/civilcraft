@@ -83,10 +83,13 @@ export function cleanRecord(o, id) {
   };
 }
 export const ringOf = (pts) => (Array.isArray(pts) ? pts : []).slice(0, MAX.ring).filter((p) => p && fin(p.x) && fin(p.y) && Math.abs(p.x) < 1e9 && Math.abs(p.y) < 1e9).map((p) => ({ x: p.x, y: p.y }));
+/** A proposal's lot keeps its curved sides (b = the bulge of the side that starts at the corner). */
+const curvedOf = (pts) => (Array.isArray(pts) ? pts : []).slice(0, MAX.ring).filter((p) => ringOf([p]).length)
+  .map((p) => (fin(p.b) && p.b !== 0 && Math.abs(p.b) <= 1 ? { x: p.x, y: p.y, b: p.b } : { x: p.x, y: p.y }));
 const desig = (o) => ({ use: str(o?.use, 80), zone: str(o?.zone, 80) });
 function cleanProposal(o, id) {
   if (!o || typeof o !== 'object' || !KINDS.includes(o.kind)) return null;
-  const children = (Array.isArray(o.children) ? o.children : []).slice(0, MAX.children).map((c) => ({ name: str(c?.name, 120) || 'Lot', pts: ringOf(c?.pts), ...desig(c) })).filter((c) => c.pts.length >= 3);
+  const children = (Array.isArray(o.children) ? o.children : []).slice(0, MAX.children).map((c) => ({ name: str(c?.name, 120) || 'Lot', pts: curvedOf(c?.pts), ...desig(c) })).filter((c) => c.pts.length >= 3 || (c.pts.length === 2 && c.pts.some((p) => p.b)));
   return {
     id, kind: o.kind, title: str(o.title, 160), parents: (Array.isArray(o.parents) ? o.parents : []).slice(0, 200).map(String).filter((x) => /^r\d{1,16}$/.test(x)),
     children, from: desig(o.from), to: desig(o.to), reason: text(o.reason, 4000), status: o.status === 'applied' ? 'applied' : 'draft', made: num(o.made, 1, 1e14, 0),

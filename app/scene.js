@@ -11,7 +11,10 @@
  *     opts:  { mmPerUnit (paper mm per model unit — sets label sizes and spacing), show: {...} } — show.pointLabelText 'n' | 'nz' | 'nzd' (default): number, + elevation, + description
  *   items: { layer, kind:'poly', pts, closed, elev?, z? (3D) } | { layer, kind:'arc', c, r, a0, a1 }
  *          | { layer, kind:'text', x, y, mm (paper height), rot, text, align } | { layer, kind:'point', x, y, z }
- *          | { layer, kind:'points', table } (0.11: from POINTS_ITEM_FROM survey points with no labels: ONE item for all of them, a
+ *          | { layer, kind:'segs', segs:[[x0,y0,x1,y1]], color, width (mm) } | { layer, kind:'fill', pts, color, strength } (parcel-styles.js);
+ *            any item may carry its own color (#rrggbb) and width (mm)
+ *          | { layer, kind:'markers', marker, color, unit (model units per paper mm), x, y, z } (point-markers.js: every point drawn with one marker)
+ *          | { layer, kind:'points', table, skip? (by table row: drawn as markers) } (0.11: from POINTS_ITEM_FROM survey points with no labels: ONE item for all of them, a
  *            point-table.js PointTable; eachPoint(it, fn) gives what the 'point' items would have been, in their order)
  *   toDxfEntities(scene, mmPerUnit) → entities for writeDxf (text heights in model units)
  */
@@ -19,6 +22,8 @@
 import { t } from './i18n.js';
 import { formatStation, fixed } from './units.js';
 import { structGeom } from './structs.js';   // 0.6 WL.27: rectangular structure types
+import { splitByMarker, markerOf, markerShape } from './point-markers.js';   // 0.15: point groups' markers
+import { nearestAci } from './dwg/model.js';
 
 export const LAYERS = [
   { name: 'C-TOPO-MINR', token: 'minor', aci: 8, get label() { return t('scene.layer.minr'); } },
@@ -43,6 +48,8 @@ export const LAYERS = [
   { name: 'C-ROAD-SWPT', token: 'orange', aci: 30, get label() { return t('scene.layer.swpt'); } },   // 0.6 WL.28 swept paths (swept-ui.js adds them)   // 0.4 V14 feature lines (features-ui.js adds them)
   { name: 'V-PROP', token: 'ink2', aci: 7, get label() { return t('scene.layer.prop'); } },   // 0.4 V21 parcels (parcels-ui.js adds them)
   { name: 'V-PROP-TEXT', token: 'ink2', aci: 7, get label() { return t('scene.layer.proptext'); } },
+  { name: 'V-PROP-TABL', token: 'ink2', aci: 7, get label() { return t('scene.layer.proptable'); } },   // 0.15 MW.835: parcel and course tables (plan-tables-ui.js)
+  { name: 'V-NODE-TABL', token: 'green', aci: 3, get label() { return t('scene.layer.nodetable'); } },   // 0.15 MW.835: point tables
   { name: 'A-MASS', token: 'ink2', aci: 7, get label() { return t('scene.layer.mass'); } },   // 0.7 LC.1 building masses (massing-ui.js adds them)
   { name: 'A-MASS-ENVL', token: 'orange', aci: 30, get label() { return t('scene.layer.massenvl'); } },   // 0.7 LC.1 M3 the setback envelope
   { name: 'A-MASS-TEXT', token: 'ink2', aci: 7, get label() { return t('scene.layer.masstext'); } },
@@ -66,11 +73,13 @@ export function applyViewAttributes(scene, { construction = true, text = true, d
 }
 
 /** 0.11 (the cap lifted): from this many survey points the plan scene holds them as one 'points' item (below it, one 'point' item each, as before). */
-export const POINTS_ITEM_FROM = 2e6;
+export const POINTS_ITEM_FROM = 20000;   // PERF.81: was 2e6; below it every zoom step made one item per point (500,000 objects, then copied again for the plan and its points worker)
 /** A 'points' item's points as the 'point' items they stand for: fn(x, y, z) in the table's order (z = elevation, 0 when none). */
 export function eachPoint(it, fn) {
-  const t = it.table;
-  for (const b of t.blocks) for (let k = 0; k < b.n; k++) {
+  const t = it.table, skip = it.skip;
+  let i = 0;
+  for (const b of t.blocks) for (let k = 0; k < b.n; k++, i++) {
+    if (skip && skip[i]) continue;
     const o = b.irr && b.irr.get(k);
     if (o) { fn(o.x, o.y, o.z ?? 0); continue; }
     const z = b.z[k]; fn(b.x[k], b.y[k], z !== z ? 0 : z);
@@ -113,12 +122,25 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
     }
   }
   if (S.breaklines) for (const b of state.breaklines || []) items.push({ layer: 'C-TOPO-BRKL', kind: 'poly', pts: b.pts, z: true });
-  if (S.points && !S.pointLabels && state.pointTable && state.pointTable.length >= POINTS_ITEM_FROM) items.push({ layer: 'V-NODE', kind: 'points', table: state.pointTable });   // 0.11: millions of points are not millions of items
-  else if (S.points && !S.pointLabels && state.pointTable) eachPoint({ table: state.pointTable }, (x, y, z) => items.push({ layer: 'V-NODE', kind: 'point', x, y, z }));   // 0.11: the same items, read off the table's columns
-  else if (S.points) for (const p of state.points || []) {
-    items.push({ layer: 'V-NODE', kind: 'point', x: p.x, y: p.y, z: p.z ?? 0 });
-    if (S.pointLabels) items.push({ layer: 'V-NODE-TEXT', kind: 'text', x: p.x + 1.2 * unitPerMm, y: p.y + 0.4 * unitPerMm, rot: 0, mm: 1.5, align: 'left', text: p.n + (S.pointLabelText !== 'n' && p.z !== null ? '  ' + fixed(p.z, 2) : '') + (S.pointLabelText === 'nzd' && p.d ? '  ' + p.d : '') });
+  const split = S.points && !S.pointLabels && state.pointTable ? splitByMarker(state.pointTable, state.pointGroups) : null;
+  const markers = [];   // [{ marker, x, y, z }] for the points a group's marker draws
+  if (S.points && !S.pointLabels && state.pointTable && state.pointTable.length >= POINTS_ITEM_FROM) items.push({ layer: 'V-NODE', kind: 'points', table: state.pointTable, ...(split ? { skip: split.skip } : {}) });   // 0.11: millions of points are not millions of items
+  else if (S.points && !S.pointLabels && state.pointTable) eachPoint({ table: state.pointTable, skip: split?.skip }, (x, y, z) => items.push({ layer: 'V-NODE', kind: 'point', x, y, z }));   // 0.11: the same items, read off the table's columns
+  else if (S.points) {
+    const find = state.pointGroups?.some((g) => g.marker) ? markerOf(state.pointGroups) : null, sets = new Map();
+    for (const p of state.points || []) {
+      const m = find?.(p);
+      if (m) {
+        const k = m.kind + '|' + m.size + '|' + m.color;
+        let q = sets.get(k);
+        if (!q) { sets.set(k, (q = { marker: m, x: [], y: [], z: [] })); markers.push(q); }
+        q.x.push(p.x); q.y.push(p.y); q.z.push(p.z ?? 0);
+      } else items.push({ layer: 'V-NODE', kind: 'point', x: p.x, y: p.y, z: p.z ?? 0 });
+      if (S.pointLabels) items.push({ layer: 'V-NODE-TEXT', kind: 'text', x: p.x + 1.2 * unitPerMm, y: p.y + 0.4 * unitPerMm, rot: 0, mm: 1.5, align: 'left', text: p.n + (S.pointLabelText !== 'n' && p.z !== null ? '  ' + fixed(p.z, 2) : '') + (S.pointLabelText === 'nzd' && p.d ? '  ' + p.d : '') });
+    }
   }
+  if (split) markers.push(...split.sets);
+  for (const q of markers) items.push({ layer: 'V-NODE', kind: 'markers', marker: q.marker, color: q.marker.color, unit: unitPerMm, x: q.x, y: q.y, z: q.z });
   if (S.pads) for (const pd of state.pads || []) {
     if (pd.outlineRuns) { for (const run of pd.outlineRuns) items.push({ layer: 'C-GRAD-PADS', kind: 'poly', pts: run, elev: pd.z }); }   // FX.776: a clipped pad's outline, cut at the clip edge
     else items.push({ layer: 'C-GRAD-PADS', kind: 'poly', pts: pd.pts, closed: true, elev: pd.z });
@@ -297,8 +319,19 @@ export function toDxfEntities(scene, mmPerUnit) {
   for (const it of scene.items) {
     if (it.kind === 'poly') out.push(it.z ? { type: 'poly3d', layer: it.layer, pts: it.pts, closed: it.closed, ...(it.xdata ? { xdata: it.xdata } : {}) } : { type: 'poly', layer: it.layer, pts: it.pts, closed: it.closed, elev: it.elev || 0 });
     else if (it.kind === 'arc') out.push({ type: 'arc', layer: it.layer, c: it.c, r: it.r, a0: it.a0, a1: it.a1 });
+    else if (it.kind === 'segs') { for (const g of it.segs) out.push({ type: 'line', layer: it.layer, a: { x: g[0], y: g[1] }, b: { x: g[2], y: g[3] } }); }   // 0.15 MW.840: hatch lines ('fill', a solid tint, is not written)
     else if (it.kind === 'point') out.push({ type: 'point', layer: it.layer, x: it.x, y: it.y, z: it.z });
     else if (it.kind === 'points') eachPoint(it, (x, y, z) => out.push({ type: 'point', layer: it.layer, x, y, z }));
+    else if (it.kind === 'markers') {   // 0.15: each point stays a POINT (its place and elevation), with its marker as lines and circles around it
+      const shape = markerShape(it.marker.kind, it.marker.size * it.unit), color = nearestAci(parseInt(it.color.slice(1), 16));
+      for (let i = 0; i < it.x.length; i++) {
+        const x = it.x[i], y = it.y[i];
+        out.push({ type: 'point', layer: it.layer, x, y, z: it.z[i] });
+        for (const g of shape.segs) out.push({ type: 'line', layer: it.layer, color, a: { x: x + g[0], y: y + g[1] }, b: { x: x + g[2], y: y + g[3] } });
+        for (const r of shape.circles) out.push({ type: 'circle', layer: it.layer, color, c: { x, y }, r });
+        if (shape.disc) for (const k of [1, 0.75, 0.5, 0.25]) out.push({ type: 'circle', layer: it.layer, color, c: { x, y }, r: shape.disc * k });
+      }
+    }
     else if (it.kind === 'text') {
       const h = it.mm / mmPerUnit;
       // DXF text sits on its baseline; move a middle-anchored label down by half its height

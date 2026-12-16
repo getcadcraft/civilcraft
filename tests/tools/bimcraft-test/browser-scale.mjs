@@ -147,5 +147,171 @@ try {
   ok((await data()).walls.length === n0 - 1, 'Delete removes the picked wall', (await data()).walls.length + ' of ' + n0);
   await page.keyboard.press('Control+z'); await T.settled(); await page.waitForTimeout(400);
   ok((await data()).walls.length === n0, 'Undo brings it back');
+  console.log('== 9. Scale with what is drawn on the plan: two walls, a room tag, a dimension, a note and a picture picked by Shift+click');
+  await T.newPlan();
+  await T.tool('wall');
+  for (const [x, y] of [[0, 0], [6000, 0], [6000, 4000], [0, 4000], [0, 0]]) { await T.planClick(x, y); await T.settled(); }
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await T.tool('select');
+  await page.evaluate(async () => {
+    const E = '/assets/apps/bimcraft/dev/', load = (m) => import(E + m), ed = window.bimcraftRes.api.ed(), S = window.bimcraftPlan.state;
+    const [PA, SP, MS, MP, DR, { ModelWriter }] = await Promise.all(['plan-annos.js', 'spaces-ops.js', 'model-slabs.js', 'model-picture.js', 'drafting.js', 'model-write.js'].map(load));
+    const W = () => new ModelWriter(ed.W, ed.api, ed.mid), level = W().guidOf(S.level), view = 'plan:' + level, south = S.data.walls.find((w) => Math.abs(w.a[1]) < 1 && Math.abs(w.b[1]) < 1);
+    ed.modelChange(SP.placeTags([{ target: MS.readDerived(W()).spaces[0].guid, offset: [600, 400] }]));
+    ed.modelChange(PA.savePlanAnno({ level, view, kind: 'dim', refs: [{ k: 'w', wall: south.guid, reference: 'center', station: 0 }, { k: 'w', wall: south.guid, reference: 'center', station: 1 }], axis: 'aligned', offset: -900 }));
+    ed.modelChange(PA.savePlanAnno({ level, view, kind: 'text', p: [800, 3000], text: 'Check on site' }));
+    ed.modelChange(DR.addDrafting({ level, view, kind: 'lines', pts: [[4000, 1000], [5000, 1000]] }));
+    const c = document.createElement('canvas'); c.width = 100; c.height = 50; const g = c.getContext('2d'); g.fillStyle = '#888'; g.fillRect(0, 0, 100, 50);
+    const bytes = Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), (ch) => ch.charCodeAt(0));
+    ed.modelChange(MP.addPicture({ storey: level, bytes, name: 'site.png', patch: { x: 9000, y: 2000, mmPerPx: 15 }, embed: true }));
+    window.bimcraftPlan.refresh();
+  });
+  await page.waitForTimeout(800);
+  const drawn = () => page.evaluate(async () => {
+    const E = '/assets/apps/bimcraft/dev/', load = (m) => import(E + m), ed = window.bimcraftRes.api.ed(), S = window.bimcraftPlan.state;
+    const [PA, RB, MP, DR, MS, MW, { ModelWriter }] = await Promise.all(['plan-annos.js', 'room-bounds.js', 'model-picture.js', 'drafting.js', 'model-slabs.js', 'model-walls.js', 'model-write.js'].map(load));
+    const w = new ModelWriter(ed.W, ed.api, ed.mid), annos = PA.readPlanAnnos(w), dim = annos.find((a) => a.kind === 'dim'), note = annos.find((a) => a.kind === 'text'), pic = MP.readPictures(w)[0], tag = RB.readTags(w)[0], room = MS.readDerived(w).spaces[0], line = DR.readDrafting(w)[0], r = Math.round;
+    return { walls: MW.readWalls(w).map((x) => [r(x.a[0]), r(x.a[1]), r(x.b[0]), r(x.b[1]), r(x.t)]).sort(), dim: r(PA.annoGeometry(dim, PA.planContext(w, S.level), { units: 'mm', ratio: 50 }).value), dimOff: dim.offset, note: note.p.map(r), size: note.size || 1,
+      pic: [r(pic.x), r(pic.y), r(pic.w * pic.mmPerPx)], tag: tag.at.map(r), room: [room.guid, room.number, room.name], tagOn: tag.target === room.guid, line: line.pts.map((q) => q.map(r)) };
+  });
+  const before9 = await drawn();
+  console.log('   before: ' + JSON.stringify(before9));
+  await page.evaluate(() => window.bimcraftPlan.view.fit({ x0: -2000, y0: -2500, x1: 12000, y1: 8000 })); await page.waitForTimeout(500);
+  await page.evaluate(() => window.bimcraftVis.pick([]));
+  await T.tool('scale');
+  const shiftClick = async (x, y) => { await T.planClick(x, y, {}); };
+  await page.keyboard.down('Shift');
+  await shiftClick(2500, 0); await shiftClick(6000, 2500);   // the south and east walls
+  await shiftClick(before9.tag[0], before9.tag[1]);
+  await shiftClick(2000, -900);                              // the dimension line
+  await shiftClick(1000, 3040);                              // the note
+  await shiftClick(9300, 2100);                              // the picture
+  await page.keyboard.up('Shift');
+  await page.waitForTimeout(400);
+  const picked9 = await page.evaluate(() => ({ keys: window.bimcraftModify.selected().length, pics: window.bimcraftModify.state.pics.size, all: (document.querySelector('[data-canvas]').viewer.selection || new Set()).size }));
+  console.log('   picked: ' + JSON.stringify(picked9) + ' status: ' + await status());
+  ok(picked9.keys === 2 && picked9.pics === 1 && picked9.all === 5, 'Shift+click picks two walls, the tag, the dimension, the note and the picture', picked9);
+  await T.planClick(0, 0);
+  await shot('07-picked');
+  await page.fill('[data-scale-factor]', '2'); await page.press('[data-scale-factor]', 'Enter'); await T.settled(); await page.waitForTimeout(900);
+  const after9 = await drawn();
+  console.log('   after: ' + JSON.stringify(after9));
+  ok(after9.walls.some((x) => x[0] === 0 && x[1] === 0 && x[3] === 0 && Math.abs(x[2] - 2 * before9.walls[0][2]) <= 2), 'the south wall is twice as long', after9.walls);
+  ok(Math.abs(after9.dim - 2 * before9.dim) <= 2 && after9.dimOff === 2 * before9.dimOff, 'the dimension reads twice the length', [before9.dim, after9.dim]);
+  ok(after9.tagOn && after9.room[1] === before9.room[1] && after9.room[2] === before9.room[2], 'the tag stays on its room, which keeps its number and name', [before9.room, after9.room, after9.tag]);
+  ok(after9.note[0] === 1600 && after9.note[1] === 6000 && after9.size === 1, 'the note moved, its text height stayed', after9.note);
+  ok(after9.pic[0] === 18000 && after9.pic[1] === 4000 && after9.pic[2] === 2 * before9.pic[2], 'the picture is twice the size about the corner', after9.pic);
+  ok(JSON.stringify(after9.line) === JSON.stringify(before9.line), 'the drafting line that was not picked stayed', after9.line);
+  await page.evaluate(() => window.bimcraftPlan.view.fit({ x0: -3000, y0: -4000, x1: 21000, y1: 11000 })); await page.waitForTimeout(500);
+  await shot('08-scaled');
+  await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Control+z'); await T.settled(); await page.waitForTimeout(700);
+  ok(JSON.stringify(await drawn()) === JSON.stringify(before9), 'one Undo brings all of it back', await drawn());
+  console.log('== 10. Select all, factor 0.5, with a curtain wall that scales too');
+  await page.evaluate(async () => {
+    const E = '/assets/apps/bimcraft/dev/', ed = window.bimcraftRes.api.ed(), S = window.bimcraftPlan.state, C = await import(E + 'model-curtain.js'), { ModelWriter } = await import(E + 'model-write.js');
+    ed.modelChange(C.placeCurtain({ storey: new ModelWriter(ed.W, ed.api, ed.mid).guidOf(S.level), ...C.wallCurtain({ a: [0, 6000], b: [4000, 6000], height: 2700 }) }));
+    window.bimcraftPlan.refresh();
+  });
+  await T.tool('wall'); await T.planClick(0, 4000); await T.planClick(-1500, 4000); await T.settled(); await page.keyboard.press('Escape'); await page.waitForTimeout(1500);   // one more wall, so the 3D view is made again
+  const before10 = await drawn();
+  await T.tool('select'); await page.mouse.click(...(await T.at(-1800, -2000)));
+  await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
+  await T.tool('scale');
+  await T.planClick(0, 0);
+  await page.fill('[data-scale-factor]', '0.5'); await page.press('[data-scale-factor]', 'Enter'); await T.settled(); await page.waitForTimeout(900);
+  const said = await status(), after10 = await drawn();
+  console.log('   status: ' + said + '\n   after: ' + JSON.stringify(after10));
+  ok(after10.walls.length === before10.walls.length && after10.walls.every((x) => x.slice(0, 4).every((v) => v >= -751 && v <= 3001)), 'every wall is half as far from the corner', after10.walls);
+  ok(Math.abs(after10.dim - before10.dim / 2) <= 2 && after10.note[0] === 400 && after10.note[1] === 1500 && after10.line[1][0] === 2500, 'dimension, note and drafting line halve', after10);
+  ok(after10.pic[0] === 4500 && after10.pic[1] === 1000 && after10.pic[2] === before10.pic[2] / 2, 'the picture halves too', after10.pic);
+  ok(after10.tagOn && after10.room[2] === before10.room[2], 'the room and its tag are still there', after10.room);
+  const cw10 = await page.evaluate(async () => { const E = '/assets/apps/bimcraft/dev/', C = await import(E + 'model-curtain.js'), { ModelWriter } = await import(E + 'model-write.js'), ed = window.bimcraftRes.api.ed(); const c = C.readCurtains(new ModelWriter(ed.W, ed.api, ed.mid))[0]; return [Math.round(c.frame.o[0]), Math.round(c.frame.o[1]), Math.round(c.totals.uMax - c.totals.uMin), Math.round(c.totals.vMax)]; });
+  ok(cw10[0] === 0 && cw10[1] === 3000 && cw10[2] === 2000 && cw10[3] === 2700, 'the curtain wall is half as long at its scaled place, its height stays', cw10);
+  ok(!/Left as they are/i.test(said) && /Curtain walls keep/i.test(said), 'nothing is named as left; the message says the grid spacing was kept', said);
+  await shot('09-half');
+  await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Control+z'); await T.settled(); await page.waitForTimeout(700);
+  ok(JSON.stringify(await drawn()) === JSON.stringify(before10), 'one Undo brings the whole floor plan back', await drawn());
+  console.log('== 11. Scale sizes too and Scale text height');
+  await T.tool('select'); await page.mouse.click(...(await T.at(-1800, -2000)));
+  await page.keyboard.press('Control+a'); await page.waitForTimeout(500);
+  await T.tool('scale');
+  ok(await page.isVisible('[data-scale-sizes]') && await page.isVisible('[data-scale-text]'), 'the two tick boxes are in the Scale row');
+  await page.check('[data-scale-sizes]'); await page.check('[data-scale-text]');
+  await T.planClick(0, 0);
+  await page.fill('[data-scale-factor]', '2'); await page.press('[data-scale-factor]', 'Enter'); await T.settled(); await page.waitForTimeout(900);
+  const after11 = await drawn();
+  console.log('   status: ' + await status());
+  ok(after11.walls.every((x) => Math.abs(x[4] - 2 * before10.walls[0][4]) <= 2) && after11.size === 2, 'walls are twice as thick and the note text twice as high', [after11.walls, after11.size]);
+  await shot('10-sizes');
+  await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Control+z'); await T.settled(); await page.waitForTimeout(700);
+  ok(JSON.stringify(await drawn()) === JSON.stringify(before10), 'one Undo', await drawn());
+  await page.uncheck('[data-scale-sizes]').catch(() => {}); 
+  console.log('== 12. reference length: click a wall\'s two ends, then type 6000 mm');
+  await T.newPlan();
+  await T.tool('wall');
+  for (const [x, y] of [[0, 0], [4000, 0], [4000, 3000]]) { await T.planClick(x, y); await T.settled(); }
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await T.tool('scale'); await pickAll(); await page.waitForTimeout(300);
+  const south = (await data()).walls.find((w) => w.a[1] === 0 && w.b[1] === 0);
+  await T.planClick(south.a[0], south.a[1]); await T.planClick(south.b[0], south.b[1]);
+  await page.fill('[data-scale-factor]', '6000mm'); await page.press('[data-scale-factor]', 'Enter'); await T.settled(); await page.waitForTimeout(700);
+  const w12 = (await data()).walls.find((w) => w.g === south.g);
+  ok(Math.abs(Math.hypot(w12.b[0] - w12.a[0], w12.b[1] - w12.a[1]) - 6000) <= 1, 'the wall reads 6000 mm', w12);
+  console.log('== 13. MW.757: walls, a curtain wall, a duct run with a bend and a traced DXF; Select all, Scale 2 about a corner; Undo; save and reopen');
+  await T.newPlan();
+  await T.tool('wall');
+  for (const [x, y] of [[0, 0], [6000, 0], [6000, 4000], [0, 4000], [0, 0]]) { await T.planClick(x, y); await T.settled(); }
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  const dxf = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES',
+    ...[[0, 5000, 3000, 5000], [3000, 5000, 3000, 7000]].flatMap(([x1, y1, x2, y2]) => ['0', 'LINE', '8', 'SITE', '10', String(x1), '20', String(y1), '11', String(x2), '21', String(y2)]), '0', 'ENDSEC', '0', 'EOF', ''].join('\n');
+  await page.evaluate(() => { window.bimcraftTrace.open({ underlayOnly: true }); });
+  await page.waitForSelector('[data-trace-file]', { state: 'attached' });
+  await page.setInputFiles('[data-trace-file]', { name: 'site.dxf', mimeType: 'application/octet-stream', buffer: Buffer.from(dxf) });
+  await page.waitForSelector('[data-trace-make]:not([disabled])');
+  await page.click('[data-trace-make]'); await T.settled(); await page.waitForTimeout(800);
+  await page.evaluate(async () => {
+    const E = '/assets/apps/bimcraft/dev/', api = window.bimcraftRes.api, ed = api.ed(), S = window.bimcraftPlan.state, C = await import(E + 'model-curtain.js'), M = await import(E + 'mep-model.js'), { ModelWriter } = await import(E + 'model-write.js');
+    const level = new ModelWriter(ed.W, ed.api, ed.mid).guidOf(S.level);
+    api.commit(C.placeCurtain({ storey: level, ...C.wallCurtain({ a: [0, -2000], b: [4000, -2000], height: 2700 }) }));
+    await new Promise((r) => setTimeout(r, 1500));
+    api.commit(M.placeRun({ storey: level, ...M.runDefaults('duct', 'supply'), points: [[1000, 1000, 2600], [4000, 1000, 2600], [4000, 3000, 2600]] }));
+  });
+  await T.settled(); await page.waitForTimeout(2500);
+  const read13 = () => page.evaluate(async () => {
+    const E = '/assets/apps/bimcraft/dev/', load = (m) => import(E + m), ed = window.bimcraftLive.editor;
+    const [C, M, TR, MW, { ModelWriter }, W] = await Promise.all(['model-curtain.js', 'mep-model.js', 'model-trace.js', 'model-walls.js', 'model-write.js'].map(load));
+    const w = new ModelWriter(ed.W, ed.api, ed.mid), r = Math.round, c = C.readCurtains(w)[0], run = M.readRuns(w)[0], u = TR.readUnderlays(w)[0];
+    const count = (n) => ed.api.GetLineIDsWithType(ed.mid, ed.W[n]).size();
+    return { walls: MW.readWalls(w).map((x) => [r(x.a[0]), r(x.a[1]), r(x.b[0]), r(x.b[1]), r(x.t)]).sort(), curtain: [r(c.frame.o[0]), r(c.frame.o[1]), r(c.totals.uMax - c.totals.uMin), r(c.totals.vMax), c.plates.length], duct: run.points.map((p) => p.map(r)), size: [r(run.w), r(run.h)],
+      under: u.lines.map((l) => l.map(r)), pieces: ['IFCDUCTSEGMENT', 'IFCDUCTFITTING', 'IFCRELCONNECTSPORTS'].map(count) };
+  });
+  const b13 = await read13();
+  console.log('   before: ' + JSON.stringify(b13));
+  await page.evaluate(() => window.bimcraftPlan.view.fit({ x0: -3000, y0: -5000, x1: 13000, y1: 15000 })); await page.waitForTimeout(500);
+  await shot('11-mw757-before');
+  await T.tool('select'); await page.mouse.click(...(await T.at(-2500, -4500)));
+  await page.keyboard.press('Control+a'); await page.waitForTimeout(600);
+  await T.tool('scale'); await T.planClick(0, 0);
+  await page.fill('[data-scale-factor]', '2'); await page.press('[data-scale-factor]', 'Enter'); await T.settled(); await page.waitForTimeout(1200);
+  const said13 = await status(), a13 = await read13();
+  console.log('   status: ' + said13 + '\n   after: ' + JSON.stringify(a13));
+  await page.evaluate(() => window.bimcraftPlan.view.fit({ x0: -5000, y0: -6000, x1: 17000, y1: 16000 })); await page.waitForTimeout(600);
+  await shot('12-mw757-after');
+  ok(a13.walls.length === b13.walls.length && a13.walls.every((x, i) => x[4] === b13.walls[i][4] && [0, 1, 2, 3].every((k) => Math.abs(x[k] - 2 * b13.walls[i][k]) <= 2)), 'walls move and grow, same thickness', a13.walls);
+  ok(a13.curtain[1] === -4000 && a13.curtain[2] === 8000 && a13.curtain[3] === 2700 && a13.curtain[4] > b13.curtain[4], 'the curtain wall moves and grows, with more panels at the same spacing', a13.curtain);
+  ok(JSON.stringify(a13.duct) === JSON.stringify([[2000, 2000, 2600], [8000, 2000, 2600], [8000, 6000, 2600]]) && JSON.stringify(a13.size) === JSON.stringify(b13.size), 'the duct run moves and grows, same section', a13.duct);
+  ok(JSON.stringify(a13.pieces) === JSON.stringify(b13.pieces) && a13.pieces[1] === 1 && a13.pieces[2] > 0, 'its bend and joints stay', [b13.pieces, a13.pieces]);
+  ok(JSON.stringify(a13.under) === JSON.stringify(b13.under.map((l) => l.map((v) => v * 2))), 'the traced drawing moves and grows', a13.under);
+  ok(!/Left as they are/i.test(said13), 'nothing is named as left (there are no linked models)', said13);
+  await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Control+z'); await T.settled(); await page.waitForTimeout(900);
+  const u13 = await read13();
+  ok(JSON.stringify(u13) === JSON.stringify(b13), 'one Undo restores everything', u13);
+  await page.keyboard.press('Control+y'); await T.settled(); await page.waitForTimeout(900);
+  ok(JSON.stringify(await read13()) === JSON.stringify(a13), 'Redo scales it again');
+  const bytes = await page.evaluate(() => Array.from(window.bimcraftLive.editor.save()));
+  await T.load(Uint8Array.from(bytes), 'scaled.ifc');
+  const r13 = await read13();
+  ok(JSON.stringify(r13) === JSON.stringify(a13), 'saved and reopened: the same', r13);
+  await shot('13-mw757-reopened');
 } catch (e) { T.ok(false, 'script error: ' + (e.stack || e).toString().slice(0, 500)); }
 await T.finish();

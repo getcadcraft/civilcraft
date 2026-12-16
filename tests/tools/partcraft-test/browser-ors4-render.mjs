@@ -67,7 +67,7 @@ export async function run(h) {
   ok(/From the material: (Aluminum|Plain gray)/.test(first) && /Aluminum/.test(first), `the part's material picks the finish ("${first}")`);
   const finishes = await page.$$eval('[data-pcrender-finish] optgroup', (g) => g.map((x) => x.label + ':' + x.children.length));
   ok(finishes.length === 5 && finishes.some((x) => /^Anodized:3/.test(x)) && finishes.some((x) => /^Painted:5/.test(x)), 'finishes in groups: ' + finishes.join(', '));
-  ok((await page.$$eval('[data-pcrender-lighting] option', (o) => o.length)) === 5, 'five lighting sets');
+  ok((await page.$$eval('[data-pcrender-lighting] optgroup:first-of-type option', (o) => o.length)) === 5, 'five ready lighting sets');
 
   // tiny pictures: this server has no graphics card
   await state((S) => { S.override = { w: 120, h: 80 }; });

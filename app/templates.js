@@ -11,7 +11,7 @@ import { cleanCtl } from './point-controls.js';   // 0.13 WB.10: template point 
  * offset outward from the template's 0,0 point, z = the height above it. The left side uses the same template outward
  * to the left, so it is never mirrored by hand.
  *
- *   { id, name, kind 'pavement' | 'end' | 'terrain', note, check (true = an example, for checking by an engineer),
+ *   { id, name, kind 'pavement' | 'end' | 'terrain' | 'site', note, check (true = an example, for checking by an engineer),
  *     source 'example' | 'mine' | 'file' | 'project',
  *     params:     [{ key, value, kind 'len' | 'slope' | 'ratio' }]                            the template's own numbers
  *     points:     [{ code, from, kind, dx, dz, slope, cut, fill, top, target, name, material }]  in order; each from an earlier one
@@ -55,9 +55,12 @@ import { cleanCtl } from './point-controls.js';   // 0.13 WB.10: template point 
 export const TPL_FORMAT = 'cadcraft-corridor-templates';
 export const TPL_VERSION = 1;
 export const TPL_EXT = '.cctemplates.json';   // i18n-ignore: a file name ending
-export const TPL_KINDS = ['pavement', 'end', 'terrain'];
+export const TPL_KINDS = ['pavement', 'end', 'terrain', 'site'];   // 0.15 FX.1299: 'site' = independent grading and structure objects along a line (attaches outward like a pavement)
 export const POINT_KINDS = ['slope', 'delta', 'vertical', 'daylight', 'ground', 'wall'];
-export const COMP_KINDS = ['surface', 'binder', 'base', 'subbase', 'concrete', 'wall', 'fill', 'topsoil', 'other'];
+export const COMP_KINDS = ['surface', 'binder', 'base', 'subbase', 'concrete', 'wall', 'fill', 'topsoil',
+  // 0.15 FX.1299: more material kinds, so reports can quantify them (the name of a kind is its text in lang: tpl.ck.<kind>)
+  'barrier_block', 'barrier_concrete', 'barrier_noisewall', 'cement_stabilized_soil', 'curb_asphalt', 'curb_concrete', 'embankment_borrow', 'embankment_fill', 'excavation', 'gutter_concrete', 'null_component', 'pavement_filling', 'pavement_milling', 'piles_sheet', 'removal_pavement', 'removal_base', 'removal_structure', 'removal_subbase', 'removal_topsoil', 'rock_cut', 'sidewalk_concrete', 'sidewalk_hma', 'slope_armor', 'slope_paving', 'slope_riprap', 'structural_backfill', 'structural_base', 'structural_excavation', 'structure_concrete', 'structure_steel', 'surface_course_concrete', 'surface_course_hma', 'unsuitable', 'wall_base', 'wall_block', 'wall_concrete', 'wall_coping', 'wall_footing',
+  'other'];
 export const PARAM_KINDS = ['len', 'slope', 'ratio'];
 export const TARGET_KINDS = ['', 'width', 'elev'];
 export const MAX_POINTS = 40, MAX_COMPS = 16, MAX_PARAMS = 16, MAX_TEMPLATES = 200, MAX_REGIONS = 50, MAX_USES = 8;
@@ -225,7 +228,7 @@ export function templateProblems(tpl) {
   const tops = pts.filter((p) => p.top);
   tops.forEach((p, i) => { if (END_KINDS.has(p.kind) && i < tops.length - 1) out.push({ code: 'endnotlast', at: p.code }); });
   if (tpl.kind === 'end' && !endKind(tpl)) out.push({ code: 'endnoground' });
-  if (tpl.kind === 'pavement' && endKind(tpl)) out.push({ code: 'pavementends' });
+  if ((tpl.kind === 'pavement' || tpl.kind === 'site') && endKind(tpl)) out.push({ code: 'pavementends' });
   if (tpl.kind === 'terrain' && !(tpl.components || []).length) out.push({ code: 'terrainnocomp' });
   for (const p of pts) for (const k of ['dx', 'dz', 'slope', 'cut', 'fill']) {
     if (typeof p[k] === 'string' && !tpl.params?.some((x) => x.key === p[k].replace(/^-/, ''))) out.push({ code: 'noparam', at: p.code, vars: { key: p[k] } });
@@ -393,6 +396,18 @@ export function exampleTemplates(units = 'ft') {
       { name: 'tpl.ex.parking.base', material: 'tpl.mat.aggregate', kind: 'base', pts: ['0', 'A', 'B2', 'B1'] },
       { name: 'tpl.ex.parking.surface', material: 'tpl.mat.asphalt', kind: 'surface', pts: ['B1', 'B2', 'S2', 'S1'] },
     ]),
+    // 0.15 FX.1300: the seed for pavement designed to the finished grade: the 0,0 point is the TOP LEFT of the template (the top of the surface course),
+    // the surface course lies below it and the base course below that; cut and fill of a template on the finished grade is worked out to the bottom of the base.
+    ex('belowpave', 'terrain', [P('pave', L(5 / 12, 0.125)), P('base', L(1, 0.3))], [
+      { code: 'A', from: '0', kind: 'delta', dx: 1, dz: 0 },
+      { code: 'S1', from: '0', kind: 'vertical', dz: '-pave' },
+      { code: 'S2', from: 'A', kind: 'vertical', dz: '-pave' },
+      { code: 'B1', from: 'S1', kind: 'vertical', dz: '-base' },
+      { code: 'B2', from: 'S2', kind: 'vertical', dz: '-base' },
+    ], [
+      { name: 'tpl.ex.belowpave.surface', material: 'tpl.mat.asphalt', kind: 'surface', pts: ['0', 'A', 'S2', 'S1'] },
+      { name: 'tpl.ex.belowpave.base', material: 'tpl.mat.aggregate', kind: 'base', pts: ['S1', 'S2', 'B2', 'B1'] },
+    ]),
   ].filter(Boolean);
 }
 // ---------------------------------------------------------------------------------------------------- files
@@ -471,7 +486,7 @@ function inside(x, y, poly) { return pointInPolygon(x, y, poly); }
  * straight up and down, so a draped layer's volume is its plan area × thickness exactly; only the area is sampled).
  * → { ok, cells, cell, planArea, slopedArea, shapeArea, layers: [{ …terrainLayers row, volume, planArea, slopedArea }] }
  */
-export function terrainQuantities(surface, clip, tpl, params = {}, { cell } = {}) {
+export function terrainQuantities(surface, clip, tpl, params = {}, { cell, ground } = {}) {
   const layers = terrainLayers(tpl, params);
   if (!surface) return { ok: false, why: 'noground', layers: [] };
   const b = surface.bounds;
@@ -488,6 +503,10 @@ export function terrainQuantities(surface, clip, tpl, params = {}, { cell } = {}
   const shapeArea = poly ? Math.abs(polyArea2(poly)) : boxArea;
   if (!(shapeArea > 0)) return { ok: false, why: 'noshape', layers: [] };
   const c = cell > 0 ? cell : Math.sqrt(shapeArea / 20000);
+  // 0.15 FX.1300: with `ground` (the existing ground) and the template on the finished grade, cut and fill are worked out twice over the same cells: to the finished
+  // grade (the old figure) and to the SUBGRADE, the bottom of the template's lowest component (finished grade + the lowest bottom; a template that lies on the grade has its bottom at 0).
+  const low = layers.length ? Math.min(0, ...layers.map((L) => L.bottom)) : 0;
+  const gr = ground && ground !== surface ? { depth: -low, cutFG: 0, fillFG: 0, cutSub: 0, fillSub: 0 } : null;
   let n = 0, sloped = 0, nShape = 0;
   const h = c / 2;
   for (let y = y0 + h; y < y1; y += c) for (let x = x0 + h; x < x1; x += c) {
@@ -496,11 +515,20 @@ export function terrainQuantities(surface, clip, tpl, params = {}, { cell } = {}
     const z = surface.elevationAt(x, y);
     if (z === null || z === undefined || !Number.isFinite(z)) continue;
     n++;
+    if (gr) {
+      const zg = ground.elevationAt(x, y);
+      if (zg !== null && zg !== undefined && Number.isFinite(zg)) {
+        const dF = z - zg, dS = z + low - zg;   // + = fill, − = cut (per cell, times its area below)
+        if (dF >= 0) gr.fillFG += dF; else gr.cutFG -= dF;
+        if (dS >= 0) gr.fillSub += dS; else gr.cutSub -= dS;
+      }
+    }
     const zx1 = surface.elevationAt(x + h, y), zx0 = surface.elevationAt(x - h, y), zy1 = surface.elevationAt(x, y + h), zy0 = surface.elevationAt(x, y - h);
     const gx = Number.isFinite(zx1) && Number.isFinite(zx0) ? (zx1 - zx0) / c : 0, gy = Number.isFinite(zy1) && Number.isFinite(zy0) ? (zy1 - zy0) / c : 0;
     sloped += Math.sqrt(1 + gx * gx + gy * gy);
   }
   const planArea = n * c * c, slopedArea = sloped * c * c;
-  return { ok: n > 0, why: n > 0 ? '' : 'offground', cells: n, cell: c, planArea, slopedArea, shapeArea: R ? nShape * c * c : shapeArea,
+  if (gr) for (const k of ['cutFG', 'fillFG', 'cutSub', 'fillSub']) gr[k] *= c * c;
+  return { ok: n > 0, why: n > 0 ? '' : 'offground', ...(gr ? { grade: gr } : {}), cells: n, cell: c, planArea, slopedArea, shapeArea: R ? nShape * c * c : shapeArea,
     layers: layers.map((L) => ({ ...L, planArea, slopedArea, volume: planArea * L.t, where: L.bottom >= -1e-9 ? 'on' : L.top <= 1e-9 ? 'below' : 'both' })) };
 }

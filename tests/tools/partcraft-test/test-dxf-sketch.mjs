@@ -39,6 +39,7 @@ const dxf = (sections) => Object.entries(sections).map(([name, g]) => [[0, 'SECT
 const hdr = (units, ver = 'AC1015') => ({ HEADER: [[9, '$ACADVER'], [1, ver], ...(units === null ? [] : [[9, '$INSUNITS'], [70, units]])] });
 const L = (layer, x0, y0, x1, y1) => [[0, 'LINE'], [8, layer], [10, x0], [20, y0], [11, x1], [21, y1]];
 const run = (text, opts = {}) => { const { model } = X.dxfModelOf(enc(text)); return X.importSketch(model, opts); };
+const runSketch = (g) => run(dxf({ ...hdr(4), ENTITIES: g }));
 const loopArea = (sk) => { const pr = S.profile(sk, 256); return pr.loops ? pr.loops.map((l) => Math.abs(S.loopArea(l))) : null; };
 
 section('lines, arcs, circles: units from the file, an override, closed loops');
@@ -291,6 +292,105 @@ print(json.dumps(res))
   }
   // R12 is still what it was
   ok(/AC1009/.test(XP.dxfSketch(sk).text) && /AC1009/.test(XP.dxfLoops([sq]).text) && /AC1009/.test(XP.dxfFlat(flat).text), 'R12 export is unchanged: still AC1009 for the sketch, the loops and the flat pattern');
+}
+
+section('0.15 heights: curves in space (dxf-space.js)');
+{
+  const SPC = await import(DEV + 'dxf-space.js');
+  const N = await import(DEV + 'nurbs/index.js');
+  const read = (g, units = 4, opts = {}) => SPC.importCurves(X.dxfModelOf(enc(dxf({ ...hdr(units), ENTITIES: g }))).model, opts);
+  const heights = (g) => SPC.fileHeights(X.dxfModelOf(enc(dxf({ ...hdr(4), ENTITIES: g }))).model);
+  const len = (c) => N.curve.arcLength(c.curve);
+  const ends = (c) => { const e = N.curve.endsOf(c.curve); return [...e.start, ...e.end]; };
+  const same = (a, b, tol = 1e-9) => a.length === b.length && a.every((v, i) => near(v, b[i], tol));
+  const V3 = (layer, x, y, z) => [[0, 'VERTEX'], [8, layer], [70, 32], [10, x], [20, y], [30, z]];
+  const P3 = (layer, pts, closed = false) => [[0, 'POLYLINE'], [8, layer], [66, 1], [70, closed ? 9 : 8], [10, 0], [20, 0], [30, 0], ...pts.flatMap((p) => V3(layer, ...p)), [0, 'SEQEND']];
+  const L3 = (layer, a, b) => [[0, 'LINE'], [8, layer], [10, a[0]], [20, a[1]], [30, a[2]], [11, b[0]], [21, b[1]], [31, b[2]]];
+  const file = [...P3('SCAN', [[0, 0, 0], [20, 0, 0], [20, 0, 20]]), ...L3('RAIL', [0, 0, 5], [10, 10, 15])];
+  let r = read(file);
+  ok(r.curves.length === 2 && r.curves.map((c) => c.name).join() === 'SCAN,RAIL' && near(len(r.curves[0]), 40) && near(len(r.curves[1]), Math.sqrt(300)), '3D polyline 40 mm and line 17.32 mm, named after their layers: ' + r.curves.map((c) => c.name + ' ' + len(c)));
+  ok(same(ends(r.curves[0]), [0, 0, 0, 20, 0, 20]) && same(ends(r.curves[1]), [0, 0, 5, 10, 10, 15]), 'ends at the typed x, y, z');
+  ok(r.report.heights.min === 0 && r.report.heights.max === 20 && heights(file).varies, 'height range 0 to 20, and the file is offered Keep heights');
+  r = read(file, 1);
+  ok(near(len(r.curves[0]), 40 * 25.4, 1e-6) && same(ends(r.curves[1]), [0, 0, 127, 254, 254, 381], 1e-9) && r.report.heights.max === 508, 'inches: z is scaled like x and y');
+  r = read(file, 1, { unit: 'cm' });
+  ok(near(len(r.curves[0]), 400), 'unit override wins over the file');
+  ok(!heights(L3('A', [0, 0, 0], [5, 0, 0])).varies && !heights(L3('A', [0, 0, 7], [5, 0, 7])).varies && heights(L3('A', [0, 0, 7], [5, 0, 7])).min === 7, 'a flat file, at 0 or at 7, is not offered Keep heights');
+  r = read([...file, ...L3('OFF', [0, 0, 0], [1, 1, 1])], 4, { layers: ['RAIL'] });
+  ok(r.curves.length === 1 && r.curves[0].name === 'RAIL', 'only the ticked layers');
+  r = read([...file, [0, 'POINT'], [8, 'A'], [10, 1], [20, 2], [30, 3], [0, 'TEXT'], [8, 'A'], [10, 0], [20, 0], [40, 1], [1, 'x'], [0, 'TEXT'], [8, 'A'], [10, 0], [20, 0], [40, 1], [1, 'y']]);
+  ok(r.report.skipped.POINT === 1 && r.report.skipped.TEXT === 2 && r.curves.length === 2, 'left out and counted by kind: ' + JSON.stringify(r.report.skipped));
+
+  // joining: a run of short segments on one layer is one curve; another layer and a branch stay apart
+  const run = [...L3('S', [0, 0, 0], [1, 0, 1]), ...L3('S', [2, 0, 2], [1, 0.004, 1]), ...L3('S', [2, 0, 2], [3, 0, 3]), ...L3('T', [3, 0, 3], [4, 0, 4])];
+  r = read(run);
+  ok(r.curves.length === 2 && r.report.joined === 3 && near(len(r.curves[0]), 3 * Math.SQRT2, 0.01) && r.curves[0].curve.cvs.length === 4, 'three pieces (one the wrong way round, ends 0.004 apart) join into one polyline; layer T stays apart');
+  r = read(run, 4, { join: 0 });
+  ok(r.curves.length === 4 && r.curves.map((c) => c.name).join() === 'S 1,S 2,S 3,T', 'join 0 keeps the pieces, numbered per layer: ' + r.curves.map((c) => c.name));
+  r = read([...L3('S', [0, 0, 0], [1, 0, 0]), ...L3('S', [1, 0, 0], [2, 0, 1]), ...L3('S', [1, 0, 0], [1, 1, 1])]);
+  ok(r.curves.length === 3, 'three ends at one point: not joined through a branch');
+  r = read([...L3('S', [0, 0, 0], [1, 0, 0]), ...L3('S', [1, 0, 0], [0, 1, 1]), ...L3('S', [0, 1, 1], [0, 0, 0])]);
+  ok(r.curves.length === 1 && same(ends(r.curves[0]).slice(0, 3), ends(r.curves[0]).slice(3)), 'a closed run of three is one closed curve');
+
+  // an LWPOLYLINE goes through its own plane: elevation and extrusion, a bulge is an arc in that plane
+  r = read([[0, 'LWPOLYLINE'], [8, 'A'], [90, 2], [70, 0], [38, 4], [10, 0], [20, 0], [42, 1], [10, 10], [20, 0], [210, 0], [220, -1], [230, 0]]);
+  // extrusion -Y: the plane's x is +X, its y is +Z, its origin moves to y = -4
+  let c = r.curves[0], mid = N.curve.point(c.curve, (N.curve.domain(c.curve)[0] + N.curve.domain(c.curve)[1]) / 2);
+  ok(same(ends(c), [0, -4, 0, 10, -4, 0]) && same(mid, [5, -4, -5], 1e-9) && near(len(c), 5 * Math.PI, 1e-7), 'LWPOLYLINE at elevation 4 in a vertical plane: half circle of radius 5: ' + mid.map((v) => v.toFixed(4)));
+  r = read([[0, 'POLYLINE'], [8, 'A'], [66, 1], [70, 0], [10, 0], [20, 0], [30, 2], [0, 'VERTEX'], [8, 'A'], [10, 0], [20, 0], [0, 'VERTEX'], [8, 'A'], [10, 3], [20, 4], [0, 'SEQEND']]);
+  ok(same(ends(r.curves[0]), [0, 0, 2, 3, 4, 2]), '2D POLYLINE at its elevation');
+
+  // arcs and circles: exact, in their own plane
+  r = read([[0, 'CIRCLE'], [8, 'A'], [10, 1], [20, 2], [30, 3], [40, 5], [210, 1], [220, 0], [230, 0], [0, 'ARC'], [8, 'B'], [10, 0], [20, 0], [30, 9], [40, 2], [50, 0], [51, 90]]);
+  const circle = r.curves[0];
+  const off = Array.from({ length: 50 }, (_, i) => { const [u0, u1] = N.curve.domain(circle.curve); const p = N.curve.point(circle.curve, u0 + (u1 - u0) * i / 49); return Math.max(Math.abs(p[0] - 3), Math.abs(Math.hypot(p[1] - 1, p[2] - 2) - 5)); });
+  // extrusion +X: the plane's x is +Y, its y is +Z, its normal +X, so the centre (1, 2, 3) is at x = 3, y = 1, z = 2
+  ok(Math.max(...off) < 1e-9 && near(len(circle), 10 * Math.PI, 1e-7), 'a circle with extrusion +X stands in the plane x = 3, radius 5 (worst ' + Math.max(...off).toExponential(1) + ')');
+  ok(same(ends(r.curves[1]), [2, 0, 9, 0, 2, 9]) && near(len(r.curves[1]), Math.PI, 1e-8), 'a quarter arc at z = 9');
+  r = read([[0, 'ELLIPSE'], [8, 'A'], [10, 0], [20, 0], [30, 1], [11, 0], [21, 0], [31, 4], [210, 1], [220, 0], [230, 0], [40, 0.5], [41, 0], [42, Math.PI / 2]]);
+  ok(same(ends(r.curves[0]), [0, 0, 5, 0, -2, 1], 1e-9), 'an ellipse arc is exact and in its plane: ' + ends(r.curves[0]).map((v) => v.toFixed(3)));
+
+  // splines keep degree, knots, control points and weights
+  const spl = (knots, ctl, extra = []) => [[0, 'SPLINE'], [8, 'A'], [70, 8], [71, 3], [72, knots.length], [73, ctl.length], ...knots.map((k) => [40, k]), ...extra, ...ctl.flatMap(([x, y, z]) => [[10, x], [20, y], [30, z]])];
+  const ctl = [[0, 0, 0], [10, 0, 5], [10, 10, 10], [0, 10, 15], [0, 20, 20]];
+  r = read(spl([0, 0, 0, 0, 0.5, 1, 1, 1, 1], ctl));
+  ok(r.report.made.spline === 1 && same(r.curves[0].curve.cvs.flat(), ctl.flat()) && same(r.curves[0].curve.knots, [0, 0, 0, 0, 0.5, 1, 1, 1, 1]) && !r.curves[0].curve.w, 'a spline with z: the same curve');
+  r = read(spl([0, 0, 0, 0, 0.5, 1, 1, 1, 1], ctl, [1, 2, 1, 1, 1].map((w) => [41, w])), 1);
+  ok(r.curves[0].curve.w?.join() === '1,2,1,1,1' && near(r.curves[0].curve.cvs[4][2], 508), 'weights kept, z in inches scaled');
+  const U = [...Array(11).keys()], wrap = [[0, 0, 0], [10, 0, 2], [10, 10, 4], [0, 10, 6], [0, 0, 0], [10, 0, 2], [10, 10, 4]];
+  const cl = SPC.clampCurve(3, U, wrap, null);
+  const { findSpan, basisFuns } = await import(DEV + 'nurbs/basis.js');
+  let dev = 0;
+  for (let i = 0; i < 100; i++) {
+    const u = 3 + 4 * i / 100, k = findSpan(6, 3, u, U), Nf = basisFuns(k, u, 3, U), q = N.curve.point(cl, u);
+    for (let d = 0; d < 3; d++) dev = Math.max(dev, Math.abs(Nf.reduce((s, v, j) => s + v * wrap[k - 3 + j][d], 0) - q[d]));
+  }
+  ok(dev < 1e-12 && cl.knots.join() === '3,3,3,3,4,5,6,7,7,7,7', 'an unclamped knot vector is clamped without changing the shape (' + dev.toExponential(1) + ')');
+  r = read([[0, 'SPLINE'], [8, 'A'], [70, 8], [71, 3], ...[[0, 0, 0], [5, 0, 5], [10, 5, 5]].flatMap(([x, y, z]) => [[11, x], [21, y], [31, z]])]);
+  ok(r.curves.length === 1 && same(ends(r.curves[0]), [0, 0, 0, 10, 5, 5]) && r.report.notes.some((n) => n.key === 'dxf.sp.fit_spline'), 'fit points only: a spline through them, said so');
+
+  // block copies, moved, turned and tilted in 3D
+  const blk = X.dxfModelOf(enc(dxf({ ...hdr(4), BLOCKS: [[0, 'BLOCK'], [8, '0'], [2, 'B'], [10, 0], [20, 0], [30, 0], ...L3('0', [0, 0, 0], [10, 0, 1]), [0, 'ENDBLK']], ENTITIES: [[0, 'INSERT'], [8, 'IN'], [2, 'B'], [10, 1], [20, 2], [30, 3], [41, 2], [42, 2], [43, 2], [50, 90]] }))).model;
+  r = SPC.importCurves(blk);
+  ok(r.curves.length === 1 && r.curves[0].name === 'IN' && same(ends(r.curves[0]), [1, 2, 3, 1, 22, 5]), 'a block copy moved, turned 90 degrees and doubled: ' + ends(r.curves[0]));
+
+  // binary DXF with z
+  const bin = textToBinaryDxf(dxf({ ...hdr(4), ENTITIES: file }));
+  const bm = X.dxfModelOf(bin);
+  r = SPC.importCurves(bm.model);
+  ok(bm.binary && r.curves.length === 2 && near(len(r.curves[0]), 40) && near(len(r.curves[1]), Math.sqrt(300)), 'the same file as a binary DXF');
+
+  // caps
+  const many = Array.from({ length: SPC.MAX_SPACE_CURVES + 1 }, (_, i) => L3('A', [i * 10, 0, 0], [i * 10 + 1, 0, 1])).flat();
+  r = read(many);
+  ok(!r.curves.length && r.report.over?.key === 'dxf.sp.too_many' && r.report.over.vars.n === 1001, 'over the cap: nothing added, the count said');
+  const chain = Array.from({ length: 3000 }, (_, i) => L3('A', [i, 0, i % 2], [i + 1, 0, (i + 1) % 2])).flat();
+  r = read(chain);
+  ok(r.curves.length === 1 && r.curves[0].curve.cvs.length === 3001 && near(len(r.curves[0]), 3000 * Math.SQRT2, 1e-6), '3000 short scanner segments are one curve');
+
+  // the flat sketch of the same file is what it was
+  const flat = runSketch(file);
+  ok(flat.report.made.line === 1 && flat.report.skipped.POLYLINE_3D === 1, 'without Keep heights the sketch import is unchanged (the line, the 3D polyline left out)');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

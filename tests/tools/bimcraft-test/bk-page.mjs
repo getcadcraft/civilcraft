@@ -35,7 +35,7 @@ export async function openLab({ tag, units = 'mm', settings = null, viewport = {
     cookies = [{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }];
   }
   const problems = [], hosts = new Map();
-  const ctx = await browser.newContext({ viewport, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport, acceptDownloads: true, locale: 'en-US' });
   await ctx.addCookies(cookies);
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') { const u = m.location()?.url || ''; problems.push('console: ' + m.text() + (u ? ' [' + u + ']' : '')); } });   // the address a failed request went to (browser-house.mjs tells the test machine's own throttles from the build's errors)

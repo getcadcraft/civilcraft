@@ -5,7 +5,7 @@
  * The description-key groups (desckeys.js, project.groups) stay as they were: they are the automatic grouping of points by the first word of the
  * description, with a surface use. A POINT GROUP here is a named set the user makes, for reports, exports and bulk edits:
  *
- *   state.pointGroups = [{ id 'pg<n>', name, show (on the plan), rules, include: [number], exclude: [number] }]
+ *   state.pointGroups = [{ id 'pg<n>', name, show (on the plan), rules, include: [number], exclude: [number], marker? (point-markers.js) }]
  *   rules = { code: 'EP* TOPO'   description code (first word) patterns, space or comma separated, * any run, ? one, case-blind
  *             raw: '*CURB*; TREE *'   patterns (separated by ;) for the whole description (the raw description), same wildcards
  *             numbers: '1-100,205'   point numbers and ranges (whole-number names only)
@@ -31,6 +31,7 @@ import { t } from './i18n.js';
 import { PointTable } from './point-table.js';
 import { byNumber, writePoints } from './points.js';
 import { sourceOf } from './design-points.js';
+import { cleanMarker } from './point-markers.js';
 
 export const MAX_GROUPS = 500;
 const CTRL = /[\u0000-\u001f\u007f]/g;
@@ -65,12 +66,14 @@ export function cleanRules(o) {
 }
 export function cleanGroup(o) {
   if (!o || typeof o !== 'object') return null;
+  const marker = cleanMarker(o.marker);
   return {
     id: /^pg\d{1,16}$/.test(String(o.id)) ? String(o.id) : null,
     name: String(o.name ?? '').replace(CTRL, ' ').trim().slice(0, 120) || t('pg.name.default'),
     show: o.show !== false,
     rules: cleanRules(o.rules),
     include: lines(o.include, 20000), exclude: lines(o.exclude, 20000),
+    ...(marker ? { marker } : {}),   // 0.15: how its points are drawn (point-markers.js); none = the plain cross. Last, where a group given one later has it
   };
 }
 export function cleanGroups(list) {
@@ -134,6 +137,7 @@ export function updateGroup(project, id, patch, label) {
   project.change(label || t('pg.undo.edit'), (s) => {
     const g = find(s, id), n = cleanGroup({ ...g, ...patch, rules: patch.rules ? { ...g.rules, ...patch.rules } : g.rules, id });
     Object.assign(g, n);
+    if (!n.marker) delete g.marker;
   });
   return find(project.state, id);
 }

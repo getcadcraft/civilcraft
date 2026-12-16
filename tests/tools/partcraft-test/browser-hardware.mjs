@@ -71,7 +71,120 @@ const shellsAndGap = () => page.evaluate(() => {   // the print check's shell co
 const printCheck = () => pc(async () => { const P3 = await import('/assets/apps/partcraft/dev/print3d.js'); const r = P3.printCheck(window.partcraft.regen.mesh, {}); return { ok: r.ok, shells: r.shells, problems: r.problems.map((p) => p.kind) }; });
 const setProps = (id, props) => pc((a) => { Object.assign(window.partcraft.part.features.find((x) => x.id === a.id), a.props); window.partcraft.rebuild && window.partcraft.rebuild(); }, { id, props });
 
+// MW.468 Keep placing: the brief's five steps by real clicks. Alone: browser-hardware.mjs --keep
+async function keepPlacing() {
+  console.log('\n== MW.468 Keep placing');
+  await newPart(); await settle();
+  await pc(async () => {
+    const P = await import('/assets/apps/partcraft/dev/part.js'), S = await import('/assets/apps/partcraft/dev/sketch.js');
+    const part = P.newPart('Lid'), sk = S.newSketch(); S.addRect(sk, [-50, -30], [50, 30]);
+    const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: s.id, op: 'add', end: 'blind', depth: 8 });
+    window.partcraft.openText(P.toJSON(part), 'Lid.partcraft.json');
+  });
+  await settle();
+  const run = () => pc(() => ({ n: window.partcraft.part.features.filter((f) => f.type === 'hardware' || f.type === 'hole').map((f) => ({ ...f })), status: document.querySelector('[data-keep-prompt]')?.textContent || '', panel: !!document.querySelector('[data-keep-done]'), head: document.querySelector('[data-props]')?.closest('section, aside')?.querySelector('h2, h3')?.textContent || '' }));
+  const statusLine = () => h.statusText();
+  const clickTop = async (x, z) => { const [px, py] = await toPage([x, 8, z]); await page.mouse.move(px, py); await page.mouse.click(px, py); await settle(); };
+  /** The radius of the pocket at (x, z), measured on the built mesh: the farthest corner of its cylinder wall below the face. */
+  const radiusAt = async (x, z) => { const v = await verts(); let r = 0; for (let i = 0; i < v.length; i += 3) { const d = Math.hypot(v[i] - x, v[i + 2] - z); if (d < 8 && v[i + 1] < 7.999 && v[i + 1] > 0.001) r = Math.max(r, d); } return r; };
+  const menu = async (c) => { await page.click('.pc-tools [data-features-menu] summary'); await page.click(`.pc-tools [data-cmd="${c}"]`); await settle(); };
+  await page.keyboard.press('Escape');
+  // 1
+  await menu('keep-place-hardware');
+  ok(await pc(() => document.querySelector('[data-cmd="keep-place-hardware"]').getAttribute('aria-checked') === 'true'), 'the More menu shows Keep placing ticked');
+  await menu('hardware-magnetpocket');
+  let s = await run();
+  ok(s.panel && s.n.length === 0, 'Magnet pocket with Keep placing on: nothing is made yet, the panel has Done: ' + (await statusLine()));
+  const dia = () => page.locator('[data-props]').getByLabel(/^Magnet diameter/);
+  await dia().fill('6'); await dia().press('Enter'); await settle();
+  const spots = [[-30, -15], [30, -15], [-30, 15], [30, 15]];
+  for (const [x, z] of spots) await clickTop(x, z);
+  s = await run();
+  ok(s.n.length === 4 && s.n.every((f) => f.kind === 'magnetpocket' && f.magnetD === 6) && (await bad()).length === 0, 'four clicks: four pockets, all 6 mm');
+  ok(/^4 placed\. Click the next spot, or Done\./.test(await statusLine()), 'the prompt counts: ' + (await statusLine()));
+  const names = await page.$$eval('.pc-node', (n) => n.map((x) => x.textContent.trim()).filter((x) => /Magnet pocket/.test(x)).length);
+  ok(names === 4, 'four steps in the history');
+  await shot('mw468-1-four');
+  // 2
+  await dia().fill('10'); await dia().press('Enter'); await settle();
+  s = await run();
+  ok(s.panel && s.n.length === 4 && s.n.every((f) => f.magnetD === 6), 'typing 10 changes nothing already placed');
+  await clickTop(0, 0);
+  s = await run();
+  ok(s.n.length === 5 && s.n[4].magnetD === 10 && s.n.slice(0, 4).every((f) => f.magnetD === 6), 'the fifth is 10 mm, the first four stay 6');
+  const radii = []; for (const [x, z] of [...spots, [0, 0]]) radii.push(+(await radiusAt(x, z)).toFixed(3));
+  ok(radii.slice(0, 4).every((r) => near(r, 3.05, 0.02)) && near(radii[4], 5.05, 0.02), 'measured on the solid, radius (with 0.1 clearance on the diameter): ' + radii.join(', '));
+  await shot('mw468-2-fifth');
+  // 3
+  await page.keyboard.press('Control+z'); await settle(); await page.waitForTimeout(400);
+  s = await run();
+  ok(s.n.length === 4 && s.panel && /^4 placed/.test(await statusLine()), 'Undo once: the fifth goes, the tool is still on: ' + (await statusLine()));
+  await clickTop(-48.5, 0);
+  s = await run();
+  ok(s.n.length === 5 && s.panel && /breaks through the part\. 5 placed/.test(await statusLine()), 'at the edge the pocket says its usual warning and the tool stays on: ' + (await statusLine()));
+  await page.keyboard.press('Control+z'); await settle(); await page.waitForTimeout(400);
+  const well = page.locator('[data-props]').getByLabel(/^Glue well diameter/);
+  await well.fill('20'); await well.press('Enter'); await settle();
+  await clickTop(0, 0);
+  s = await run();
+  ok(s.n.length === 4 && s.panel && /^Not placed: .*4 placed/.test(await statusLine()), 'a refused piece is not placed, the reason is shown and the tool stays on: ' + (await statusLine()));
+  await well.fill('0'); await well.press('Enter'); await settle();
+  await clickTop(0, 0);
+  s = await run();
+  ok(s.n.length === 5 && /5 placed/.test(await statusLine()), 'the next click after a refusal places again');
+  await page.click('[data-keep-done]'); await settle();
+  s = await run();
+  ok(!s.panel && s.n.length === 5 && /^Done: 5 placed/.test(await statusLine()), 'Done ends the tool: ' + (await statusLine()));
+  // Enter and Esc end too
+  await menu('hardware-standoff'); await page.locator('.pc-viewport canvas, [data-stage] canvas, canvas').first().focus().catch(() => {});
+  ok((await run()).panel, 'Standoff arms through the same path');
+  await page.keyboard.press('Enter'); await settle();
+  ok(!(await run()).panel, 'Enter ends the run');
+  await menu('hardware-magnetpocket'); await page.keyboard.press('Escape'); await settle();
+  s = await run();
+  ok(!s.panel && s.n.length === 5, 'Esc ends the run and keeps what was placed');
+  // 5
+  await menu('keep-place-hardware'); await menu('hardware-standoff');
+  s = await run();
+  ok(!s.panel && s.n.length === 6, 'Keep placing off: one piece and the tool ends, as before');
+  await page.keyboard.press('Control+z'); await settle();
+  // 4
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await settle();
+  await clickTop(0, 18);
+  const tick = page.locator('[data-props] input[data-keep-tick="hole"]');
+  ok((await tick.count()) === 1 && !(await tick.isChecked()), 'a picked face offers Hole here with Keep placing');
+  await tick.check(); await settle();
+  s = await run();
+  ok(s.panel && s.n.length === 5, 'ticking it arms Hole');
+  await shot('mw468-4-hole-armed');
+  const pick = async (sel, v) => {   // the property grid keeps the real controls behind its rows: set the control, as a choice does
+    await pc(([sel, v]) => { const el = [...document.querySelectorAll('[data-props] select, .pc-side select, select')].find((x) => x.matches(sel) || [...x.options].some((o) => o.value === sel)); if (!el) throw new Error('no select ' + sel); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, [sel, v]);
+    await settle();
+  };
+  await pick('insert', 'insert'); await pick('[data-hole-screw]', 'M3');
+  await shot('mw468-4-hole-panel');
+  await clickTop(-15, 0);
+  await pick('[data-hole-screw]', 'M4');
+  await clickTop(15, 0);
+  s = await run();
+  const holes = s.n.filter((f) => f.type === 'hole');
+  ok(holes.length === 2 && holes.every((f) => f.kind === 'insert') && holes[0].screw === 'M3' && holes[1].screw === 'M4' && holes[1].d > holes[0].d && (await bad()).length === 0, `two Hole steps with their own sizes: ${holes.map((f) => f.screw + ' ' + f.d).join(', ')}`);
+  ok(/2 placed/.test(await statusLine()), 'the wall warning and the count: ' + (await statusLine()));
+  await shot('mw468-4-two-holes');
+  await page.keyboard.press('Escape'); await settle();
+  ok(!(await run()).panel, 'Esc ends Hole');
+  await page.click('.pc-tools [data-cmd="hole"]'); await settle();
+  ok((await run()).panel, 'with the tick on, the Hole button arms');
+  await page.locator('[data-props] input[data-keep-tick="hole"]').click(); await settle();
+  ok(!(await run()).panel && !(await pc(() => JSON.parse(localStorage.getItem('partcraft.settings')).keepPlaceHole)), 'unticking ends it and is remembered');
+  const before = (await run()).n.length;
+  await page.click('.pc-tools [data-cmd="hole"]'); await settle();
+  ok(!(await run()).panel && (await run()).n.length === before, 'Keep placing off: the Hole button does what it did before: ' + (await statusLine()));
+}
+
 try {
+  if (process.argv.includes('--keep')) await keepPlacing(); else {
   console.log('\n== MW.30 printed hardware');
   ok(await pc(() => !window.partcraft.useExact), 'the page runs the default (mesh) kernel');
   await newPart(); await settle();
@@ -695,6 +808,8 @@ try {
       await page.locator('.pc-node', { hasText: name }).first().click(); await page.waitForTimeout(250);
       ok(same && (await hasField(id, key)), `${k}: after a page reload the saved file (version ${JSON.parse(text).version}) opens the same, and a click on ${name} in the history shows its fields`);
     }
+  }
+  await keepPlacing();
   }
   const errs = h.problems.filter((x) => !/429/.test(x));
   ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ' (429 lines from the Library excused)'));

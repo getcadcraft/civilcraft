@@ -34,3 +34,33 @@ html.cc-phone .cc-vaultpanel { width: calc(100vw - 1rem); margin: auto .5rem .5r
 .cc-vault-settings textarea, .cc-vault-settings input[type=text], .cc-vault-settings input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: .15rem; }
 .cc-vaultpanel .cc-note { color: var(--ink-2); }
 .cc-vault-compare .cc-hist-items { list-style: none; margin: .3rem 0; padding: 0; }
+.cc-vault-part { display: contents; }
+.cc-vault-find { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .25rem .5rem; margin-top: .5rem; }
+.cc-vault-find[hidden] { display: none; }
+.cc-vault-find label { flex: 1 1 14rem; min-width: 0; font-size: .8125rem; }
+.cc-vault-find input { display: block; width: 100%; box-sizing: border-box; margin-top: .15rem; }
+.cc-vault-in { overflow-wrap: anywhere; }
+.cc-vault-find label.cc-vault-showarc { display: flex; flex: 1 0 100%; align-items: center; gap: .4rem; }
+.cc-vault-find label.cc-vault-showarc[hidden] { display: none; }
+.cc-vault-find label.cc-vault-showarc input { display: inline; width: auto; margin: 0; }
+.cc-vault-row.is-archived .cc-vault-name, .cc-vault-row.is-archived .cc-vault-chip { color: var(--ink-2); }
+.cc-vault-arc { flex-basis: 100%; overflow-wrap: anywhere; }
+/* back up and restore (MW.776) */
+.cc-vault-backup { margin-top: .5rem; }
+.cc-vault-restore { margin: .5rem 0; padding: .4rem .5rem; border: var(--pen-1) solid var(--line); }
+.cc-vault-restore .cc-vault-h { font-size: .875rem; margin: 0; overflow-wrap: anywhere; }
+.cc-vault-sub { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .8125rem; }
+.cc-vault-restore-list { max-height: 14rem; overflow: auto; }
+/* tick several and move them (MW.814) */
+.cc-vault-tick { flex: 0 0 auto; margin: 0; }
+.cc-vault-folderhead { padding: .6rem 0 .2rem; border-top: var(--pen-1) solid var(--line); font-size: .8125rem; font-weight: 700; overflow-wrap: anywhere; }
+.cc-vault-sel { position: sticky; bottom: 0; z-index: 1; margin-top: .5rem; padding: .4rem 0; background: var(--sheet); border-top: var(--pen-2) solid var(--line); font-size: .8125rem; }
+.cc-vault-sel[hidden] { display: none; }
+.cc-vault-selrow, .cc-vault-moveform { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.cc-vault-moveform { margin-top: .4rem; }
+.cc-vault-moveform label { display: flex; align-items: center; gap: .3rem; }
+.cc-vault-moveform label[hidden] { display: none; }
+.cc-vault-copyform p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+.cc-vault-report { max-height: 14rem; overflow: auto; overflow-wrap: anywhere; }
+.cc-vault-report ul { list-style: none; margin: 0 0 .3rem; padding: 0; }
+.cc-vault-sel progress { width: 100%; }

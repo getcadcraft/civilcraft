@@ -48,6 +48,21 @@ export async function looks3dMode({ APP }) {
   ok(L.decodeLook('oil 20').look === 'shaded' && L.decodeLook('oil 20').time === 20, 'an unknown look in a file falls back to Shaded, the time stays');
   const op = V.writeViewsOp({ views: [{ name: 'Sketch at dusk', pos: [1, 2, 3], dir: [0, 1, 0], fov: 45, look: 'sketch', time: 17.5 }, { name: 'Plain', pos: [0, 0, 1], dir: [1, 0, 0], fov: 45, look: 'shaded', time: 12 }], walks: [] });
   ok(typeof op === 'function', 'writeViewsOp builds the op');
+  console.log('== A saved 3D view on a sheet');
+  const S = await import(path.join(APP, 'res-sheets.js'));
+  const asked = [], pic = { image: { kind: 'jpeg', comps: 3, w: 945, h: 650, bytes: new Uint8Array(4) }, w: 945, h: 650, href: 'data:image/jpeg;base64,AAAAAA==' };
+  const input = { plans: [], elevations: [], sections: [], schedules: [], views3d: [{ ref: 'Toon at dusk', title: 'Toon at dusk', picture: (w, h) => { asked.push([w, h]); return pic; } }] };
+  const sheet = S.composeSheet({ number: 'A-501', title: 't', views: [{ kind: 'view3d', ref: 'Toon at dusk', x: 200, y: 150, ratio: 0, w: 160, h: 110 }] }, input, { paper: 'tabloid' });
+  const img = sheet.items.filter((i) => i.t === 'image');
+  ok(img.length === 1 && Math.abs(img[0].m[0] * img[0].w - 160) < 1e-9 && Math.abs(-img[0].m[3] * img[0].h - 110) < 1e-9 && img[0].m[4] === 120 && img[0].m[5] === 205, 'an image item the size of the box, top left at the box corner', JSON.stringify(img[0] && img[0].m));
+  ok(asked.join() === '160,110' && sheet.views.length === 1 && sheet.views[0].box.join() === '120,95,280,205' && sheet.views[0].ratio === 0 && !sheet.missing.length, 'the placed view has the box and no scale');
+  const svg = S.sheetSvg(sheet, { paper: 'tabloid' }), pdf = Buffer.from(S.setPdf([sheet], { paper: 'tabloid' })).toString('latin1');
+  ok(/<image href="data:image\/jpeg/.test(svg) && /\/Subtype \/Image \/Width 945 \/Height 650/.test(pdf) && /DCTDecode/.test(pdf), 'the SVG and the PDF carry the picture');
+  const gone = S.composeSheet({ views: [{ kind: 'view3d', ref: 'Deleted', x: 200, y: 150 }] }, input, { paper: 'tabloid' });
+  ok(!gone.items.some((i) => i.t === 'image') && gone.views.length === 1 && gone.missing.join() === '0' && gone.items.filter((i) => i.t === 'line').length >= 2, 'a deleted view leaves a framed box, counted as gone');
+  const M = await import(path.join(APP, 'views-model.js'));
+  const later = S.composeSheet({ views: [{ kind: 'hologram', ref: 'x', x: 1, y: 1 }] }, input, { paper: 'tabloid' });
+  ok(M.SHEET_KINDS.includes('view3d') && !later.views.length && later.missing.join() === '0', 'a kind this build does not know is left out (readSheets keeps only SHEET_KINDS)');
   console.log(good + ' ok, ' + bad + ' failed');
   return { bad, good };
 }

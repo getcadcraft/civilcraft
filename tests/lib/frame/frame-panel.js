@@ -76,6 +76,8 @@ const txt = (s, max = 60) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '
 const fin = (v, lo = -1e12, hi = 1e12) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const vec3 = (a) => (Array.isArray(a) && a.length === 3 && a.every((x) => fin(x) !== null) ? a.map(Number) : null);
 const six = (a) => (Array.isArray(a) && a.length === 6 ? a.map((x) => fin(x ?? 0) ?? 0) : null);
+/** A support's springs [kx, ky, kz, krx, kry, krz] (N/mm, N·mm/rad), at least one above zero, or null. */
+const springs = (a) => { if (!Array.isArray(a) || a.length !== 6) return null; const k = a.map((x) => { const v = Number(x); return Number.isFinite(v) && v > 0 ? Math.min(v, 1e15) : 0; }); return k.some((v) => v > 0) ? k : null; };
 const flags = (a) => (Array.isArray(a) && a.length === 6 ? a.map((x) => x === true || x === 1) : null);
 
 /** Untrusted analysis settings (from a model file, an IFC property, the clipboard) → clean, or null. Members are named
@@ -103,7 +105,7 @@ export function cleanAnalysis(a) {
     if (c.limit === 'strength' || c.limit === 'service') { cb.limit = c.limit; cb.clause = txt(c.clause, 120); }     // made by frame-combos.js
     out.combos.push(cb);
   }
-  for (const s of (Array.isArray(a.supports) ? a.supports : []).slice(0, 5000)) { const at = vec3(s?.at), fix = flags(s?.fix); if (at && fix) out.supports.push({ at, fix }); }
+  for (const s of (Array.isArray(a.supports) ? a.supports : []).slice(0, 5000)) { const at = vec3(s?.at), fix = flags(s?.fix); if (at && fix) { const k = springs(s?.k); out.supports.push({ at, fix, ...(k ? { k } : {}) }); } }
   for (const e of (Array.isArray(a.ends) ? a.ends : []).slice(0, 20000)) {
     const member = txt(e?.member, 40);
     if (member && (e.end === 'start' || e.end === 'end') && (e.kind === 'rigid' || e.kind === 'pinned')) out.ends.push({ member, end: e.end, kind: e.kind });
@@ -160,6 +162,19 @@ export function setEnds(a, ids, end, v, exist = null) {
   if (v === 'rule') return;
   for (const id of set) a.ends.push({ member: id, end, kind: v });
 }
+/** A round step in mm for a drag: the first of the display unit's round distances that is at least 6 px on screen (0.15 MW.547). */
+export const SNAP_STEPS = { metric: [10, 50, 100, 250, 500, 1000], imperial: [25.4, 76.2, 152.4, 304.8, 1524] };
+export function snapStep(mmPerPx, metric = true) {
+  const l = SNAP_STEPS[metric ? 'metric' : 'imperial'];
+  return l.find((v) => v >= 6 * mmPerPx) ?? l[l.length - 1];
+}
+/** A distance along a member of length L (mm) after snapping: within tol of an end, the middle or a third it takes that place; else a multiple of step. */
+export function snapAlong(s, L, { step = 100, tol = 0 } = {}) {
+  const x = Math.max(0, Math.min(L, s));
+  let best = null;
+  for (const [a, snap] of [[0, 'end'], [L / 3, 'third'], [L / 2, 'middle'], [2 * L / 3, 'third'], [L, 'end']]) if (Math.abs(x - a) <= tol && (!best || Math.abs(x - a) < Math.abs(x - best.a))) best = { a, snap };
+  return best || { a: Math.max(0, Math.min(L, Math.round(x / step) * step)), snap: 'step' };
+}
 /** The foot of a column (its lower end). */
 export function footOf(m) { return m.start[2] <= m.end[2] ? m.start : m.end; }
 const nearPt = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) <= 1;
@@ -176,6 +191,23 @@ export function setFeet(a, cols, v) {
     const foot = footOf(m);
     a.supports = a.supports.filter((q) => !nearPt(q.at, foot));
     if (fix) a.supports.push({ at: [...foot], fix: [...fix] });
+  }
+}
+/** A column's own base springs [kx, ky, kz] (N/mm) or null (0.15 MW.634). */
+export function footSpring(a, m) {
+  const s = a.supports.find((x) => nearPt(x.at, footOf(m)));
+  return s?.k ? s.k.slice(0, 3) : null;
+}
+/** Set the base springs of every listed column: a sprung direction is not held; the other directions keep the foot's own rule
+ *  (its entry if it has one, else the model's bases rule: fixed or pinned). All three zero takes the springs off. */
+export function setFeetSpring(a, cols, k3) {
+  const k = [k3[0] || 0, k3[1] || 0, k3[2] || 0, 0, 0, 0];
+  for (const m of cols) {
+    const foot = footOf(m), cur = a.supports.find((q) => nearPt(q.at, foot));
+    const base = cur ? [...cur.fix] : (a.bases === 'pinned' ? [true, true, true, false, false, true] : [true, true, true, true, true, true]);
+    a.supports = a.supports.filter((q) => !nearPt(q.at, foot));
+    if (!k.some((v) => v > 0)) continue;   // springs off: the foot goes back to the bases rule
+    a.supports.push({ at: [...foot], fix: base.map((f, i) => (k[i] > 0 ? false : f)), k });
   }
 }
 
@@ -359,6 +391,30 @@ export function framePanel(host) {
     return t('frame.ui.load-point' + u, { p: mag, dir, a: lenText(l.a) });
   }
 
+  // ---- point loads moved along their member (0.15 MW.547: typed here, or dragged in the app's view) ----
+  const atText = (a) => (L ? L.num(a) : r3(a));
+  /** Every point load: where it is stored ({ case, i, was }) and what it is. */
+  function pointLoads() {
+    const out = [];
+    for (const c of current().cases) c.loads.forEach((l, i) => { if (l.type === 'point') out.push({ case: c.id, caseName: c.name, i, member: l.member, dir: l.dir, P: l.P, a: l.a, was: JSON.stringify(l) }); });
+    return out;
+  }
+  /** Put a point load `a` mm from its member's start: one undo step; false when the load changed meanwhile or does not move. */
+  function movePoint(ref, a) {
+    const l = current().cases.find((c) => c.id === ref.case)?.loads[ref.i];
+    if (!l || JSON.stringify(l) !== ref.was || !Number.isFinite(a) || a < 0 || Math.abs(a - l.a) < 1e-6) return false;
+    return !!change(t('frame.ui.undo-load-move'), (x) => { x.cases.find((c) => c.id === ref.case).loads[ref.i].a = a; });
+  }
+  function atField(c, l, i, id) {
+    const label = L ? t('frame.ui.f-at-u', { u: L.mark() }) : t('frame.ui.f-at');
+    return el('input', { type: 'text', inputMode: 'decimal', className: C.input + ' fa-at', value: atText(l.a), 'aria-label': label, title: label, 'data-fa-point-at': c.id + ':' + i, onchange: (e) => {
+      const s = String(e.target.value).trim(), v = s === '' ? NaN : L ? L.parse(s) : Number(s.replace(',', '.'));
+      const len = lengthOf(id);
+      if (!(v >= 0) || (len && v > len + 0.5)) { host.print(t('frame.ui.load-bad-at', { L: len ? lenText(len) : '' })); rerender(); return; }
+      movePoint({ case: c.id, i, was: JSON.stringify(l) }, len ? Math.min(v, len) : v);
+    } });
+  }
+
   // ---- one total force shared over several members ----
   const lengthOf = (id) => {
     if (host.memberLength) return host.memberLength(id) || 0;
@@ -491,7 +547,7 @@ export function framePanel(host) {
       total ? note(t('frame.total.about')) : null,
       totalLoads(a),
       listed.length ? table([t('frame.ui.col-case'), t('frame.ui.col-member'), t('frame.ui.col-load'), ''], [], listed.map(({ c, l, i, id }) => el('tr', {},
-        td(c.name), td(host.member(id)?.label || id), td(loadText(l)),
+        td(c.name), td(host.member(id)?.label || id), td(l.type === 'point' ? el('span', {}, loadText(l), atField(c, l, i, id)) : loadText(l)),
         el('td', {}, link(t('frame.ui.remove'), () => change(t('frame.ui.undo-load-remove'), (x) => { x.cases.find((q) => q.id === c.id).loads.splice(i, 1); })))))) : null,
       nodeLoads(a),
       host.floorLoads ? floorBlock(a) : null,
@@ -542,6 +598,9 @@ export function framePanel(host) {
     if (cols.length) {
       const cur = footShared(a, cols);
       out.push(field(t('frame.ui.f-base'), sel(cur, withMixed(cur, ['rule', 'fixed', 'pinned', 'free'].map((v) => [v, t('frame.ui.base-' + v)])), (v) => { if (v === 'mixed') return; change(t(many ? 'frame.ui.undo-base-many' : 'frame.ui.undo-base'), (x) => setFeet(x, cols, v)); }, { 'data-fa-base': '' })));
+      // springs at the foot (0.15 MW.634): kN/mm along X, Y, Z; a sprung direction is not held; written into the IFC with the support
+      const ks = footSpring(a, cols[0]) || [0, 0, 0], same = cols.every((m) => (footSpring(a, m) || [0, 0, 0]).every((v, i) => v === ks[i]));
+      out.push(field(t('frame.ui.f-spring'), el('span', { className: 'fa-spring' }, ...[0, 1, 2].map((d) => numIn(same ? Number((ks[d] / 1000).toPrecision(6)) : '', (v) => { if (v < 0) { rerender(); return; } const k3 = same ? ks.slice() : [0, 0, 0]; k3[d] = v * 1000; change(t('frame.ui.undo-spring'), (x) => setFeetSpring(x, cols, k3)); }, { 'data-fa-spring': 'XYZ'[d], title: t('frame.ui.spring-dir', { dir: 'XYZ'[d] }), 'aria-label': t('frame.ui.spring-dir', { dir: 'XYZ'[d] }) })))));
     }
     return el('div', { className: 'fa-row' }, el('span', { className: 'fa-lead' }, many ? t('frame.ui.ends-of-many', { n: ms.length }) : t('frame.ui.ends-of', { name: ms[0].label })), ...out);
   }
@@ -855,6 +914,7 @@ export function framePanel(host) {
     runModal,
     get set() { return setKey; },
     run,
+    pointLoads, movePoint, atText, lengthOf,
     setMode(m) { if (MODES.includes(m) || PLATE_MODES.includes(m)) { mode = m; draw(); } },
     setSet(k) { setKey = k; draw(); },
   };

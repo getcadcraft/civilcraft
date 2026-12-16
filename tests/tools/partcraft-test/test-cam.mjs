@@ -35,6 +35,7 @@ export async function runCamTests({ ok, section, near, oc = null, skip = (m) => 
   const P = await import(DEV + 'part.js');
   const F = await import(path.join(HERE, 'fixtures.mjs'));
   if (process.argv.includes('--tabs-only')) { await tabTests({ ok, section, near }, { O, T, C, CP, CS, S }); return; }   // 0.14 MW.472: the tab / ramp / finish checks alone, no solid kernel
+  if (process.argv.includes('--lead-only')) { await leadDrillTests({ ok, section, near, oc }, { O, C, CP, CS, PO, B, S, P }); return; }   // 0.15 MW.742
   await sidesTests({ ok, section, near }, { O, C, CP, CS, PO });   // 0.14 MW.476: a part cut from both sides (no solid kernel)
   if (process.argv.includes('--sides-only')) return;
   await openTests({ ok, section, near }, { O, C, CP, CS, S });   // 0.14 MW.308: open lines, the steady ramp, a side for each outline (no solid kernel)
@@ -469,6 +470,127 @@ export async function runCamTests({ ok, section, near, oc = null, skip = (m) => 
   const ct = CS.cycleTime(fprog, fs2.setup);
   ok(ct.toolChanges === 3 && ct.seconds > 0 && near(ct.seconds, ct.feed + ct.rapid + 3 * fs2.setup.machine.toolChange, 1e-6), `cycle time ${(ct.seconds / 60).toFixed(1)} min (feeds + rapids at ${fs2.setup.machine.rapid} mm/min + 3 tool changes)`);
 
+  {
+    section('CAM: a manual G-code step (0.15 MW.725)');
+    const R = await import(DEV + 'cam-order.js'), W = await import(DEV + 'cam-worker.js'), P = await import(DEV + 'part.js');
+    const step = C.newOp('manual', { id: 'mg', name: 'Move the clamp', lines: ['M0'] });
+    const st = { ...fs2, ops: [...fs2.ops.slice(0, 2), step, ...fs2.ops.slice(2)] };
+    const back = C.readStudy(JSON.parse(JSON.stringify(st)));
+    ok(back.ops[2].type === 'manual' && back.ops[2].tool === null && back.ops[2].lines.join() === 'M0' && back.ops[2].name === 'Move the clamp', 'saved and read back with its name and lines');
+    const long = C.cleanManualLines(Array.from({ length: 50 }, (_, i) => 'G4 P' + i + '\u0007' + 'x'.repeat(200)));
+    ok(long.length === 40 && long.every((l) => l.length === 120 && !/[\u0000-\u001f]/.test(l)) && C.cleanManualLines('a\tb\r\n\r\nM0\r\n\r\n').join('|') === 'a b||M0', 'limits: 40 lines of 120 characters, control characters out, empty lines at the end dropped');
+    ok(['G0 X0 Y0', 'G00 Z5', 'n10g1x2', 'G3 I1', 'T2 M6', 'M06', 'M3', 'S12000', 'M5 (stop)', 'L X+0 R0 FMAX', 'TOOL CALL 2 Z'].every((l) => C.manualNotRead([l])) && !['M0', 'G4 P2', 'G10 L2 P1', 'G54', 'M8', 'M30', '(G0 S100 M3)', '; G1', 'G38.2 Z-5'].some((l) => C.manualNotRead([l])), 'the warning: motion, tool change and spindle words, not comments or other words');
+    const pg = CP.generateProgram(st, rf, { sim: new CS.Sim(C.machineModel(rf, st.setup), { cell: 0.4 }) });
+    const sec = pg.paths[2];
+    ok(sec.kind === 'manual' && sec.name === 'Move the clamp' && sec.lines[0] === 'M0' && sec.moves.length === 0 && !sec.tool && !sec.error, 'the program has a section at its place, with no moves');
+    const t0 = CS.cycleTime(fprog, fs2.setup), t1 = CS.cycleTime(pg, st.setup);
+    ok(t1.seconds === t0.seconds && t1.toolChanges === t0.toolChanges, 'time and tool changes are unchanged');
+    ok(CP.segments(pg.paths).length === CP.segments(fprog.paths).length && PO.toolpathCsv(pg) === PO.toolpathCsv(fprog), 'simulation segments and the CSV are unchanged');
+    ok(JSON.parse(PO.toolpathJson(pg)).ops.length === fs2.ops.length, 'the JSON holds the operations with moves only');
+    const Mc = await import(DEV + 'cam-machcheck.js'), Ml = await import(DEV + 'cam-machines.js');
+    const mset = C.newSetup(); Ml.machineApply(mset.machine, 'mill-generic');
+    ok(JSON.stringify(Mc.travelCheck(pg.paths, mset, pg.model.stock)) === JSON.stringify(Mc.travelCheck(fprog.paths, mset, fprog.model.stock)), 'the machine travel check skips it');
+    const wk = W.camProgram({ study: JSON.parse(JSON.stringify(st)), regen: { faces: rf.faces, edges: rf.edges, mesh: rf.mesh, stats: { bbox: rf.stats.bbox } }, cell: 1 });
+    ok(wk.paths[2].kind === 'manual' && wk.paths[2].lines[0] === 'M0' && wk.paths.every((p) => !p.error) && wk.time.seconds > 0, 'the compute worker simulates the program and passes the step through');
+    // Order by tool never carries an operation across it, and it is no tool change
+    const op = (id, tool) => C.newOp('pocket', { id, tool }), man = C.newOp('manual', { id: 'm' });
+    const ids = (l) => l.map((o) => o.id).join();
+    const list = [op('a1', 'A'), op('b1', 'B'), man, op('a2', 'A'), op('b2', 'B'), op('a3', 'A')];
+    const ro = R.orderByTool(list);
+    ok(ro.order[2] === man && ids(ro.order.slice(0, 2)) === 'a1,b1' && ids(ro.order.slice(3)) === 'a2,a3,b2' && R.toolChanges([op('a1', 'A'), man, op('a2', 'A')]) === 0, 'A after the step stays after it: ' + ids(ro.order));
+    ok(R.orderByTool([op('a1', 'A'), man, op('a2', 'A')]).moved === 0 && R.orderByTool([op('a1', 'A'), op('b1', 'B'), { ...man, suppressed: true }, op('a2', 'A')]).moved === 0, 'also while it is switched off');
+    // the file version: only a part that holds a step needs the newer reader
+    const part = (ops) => ({ features: [], studies: { manufacture: { ops } } });
+    ok(P.usesManualGcode(part(st.ops)) && !P.usesManualGcode(part(fs2.ops)) && P.fileVersion(part(st.ops)) === 86 && P.fileVersion(part(fs2.ops)) < 86, 'a part with a step needs the newer file version, one without does not');
+  }
+
+  {
+    section('CAM: a pattern of the setup (0.15 MW.727)');
+    const PT = await import(DEV + 'cam-pattern.js'), W = await import(DEV + 'cam-worker.js'), P = await import(DEV + 'part.js');
+    const Mc = await import(DEV + 'cam-machcheck.js'), Ml = await import(DEV + 'cam-machines.js');
+    const rgw = () => ({ faces: rf.faces, edges: rf.edges, mesh: rf.mesh, stats: { bbox: rf.stats.bbox } });
+    const base = { ...fs2, ops: [fs2.ops[1], fs2.ops[2]] };   // the flange's hub pocket (arcs) and its drilled holes: two tools
+    const withP = (pat, more = {}) => C.readStudy(JSON.parse(JSON.stringify({ ...base, ...more, setup: { ...base.setup, ...(more.setup || {}), ...(pat ? { pattern: pat } : {}) } })));
+    const grid = { kind: 'grid', nx: 2, ny: 2, dx: 220, dy: 210 };
+    const run = (st) => CP.generateProgram(st, rf, { sim: new CS.Sim(C.machineModel(rf, C.effectiveSetup(st)), { cell: 1 }) });
+    const one = run(withP(null)), four = run(withP(grid));
+    ok(!('pattern' in withP(null).setup) && !one.model.places, 'no pattern: nothing added to the setup or the program');
+    const st4 = withP(grid);
+    ok(JSON.stringify(C.readStudy(JSON.parse(JSON.stringify(st4))).setup.pattern) === JSON.stringify(st4.setup.pattern), 'saved and read back');
+    const bad = (p) => { try { PT.cleanPattern(p); return false; } catch { return true; } };
+    ok(bad({ nx: 51 }) && bad({ nx: 50, ny: 5, dx: 1, dy: 1 }) && bad({ nx: 2, dx: 0 }) && bad({ nx: 2, dx: 6000 }) && bad({ kind: 'list', list: [[5001, 0]] }) && bad({ nx: 1.5 }), 'limits: 1 to 50, 200 places, 5000 mm, no zero spacing, whole counts');
+    ok(!bad({ nx: 50, ny: 4, dx: 1, dy: 1 }), '200 places are allowed');
+    ok(PT.placesOf({ kind: 'list', list: [[80, 0], [0, 0], [80, 0], [80, 50]] }).map((p) => p.x + ',' + p.y).join(' ') === '0,0 80,0 80,50', 'typed places: the part where it stands first, a place typed twice once');
+    ok(PT.parsePlaces('0, 0\n80;0\n\n80 50').list.length === 3 && PT.parsePlaces('0,0\nx, 1').line === 2 && PT.parsePlaces('1,2,3').line === 1, 'the typed box: commas, semicolons or spaces; the first bad line is named');
+    ok(PT.cleanPattern({ nx: 2, dx: 5, off: [0, 1, 7] }).off.join() === '1', 'the last place cannot be switched off');
+    ok(four.paths.map((p) => p.op.id + p.place.n).join(' ') === 'po1 po2 po3 po4 dr1 dr2 dr3 dr4', 'every operation at all places: ' + four.paths.map((p) => p.op.id + p.place.n).join(' '));
+    const off = [[0, 0], [220, 0], [0, 210], [220, 210]];
+    const moved = (pg, i, k, src) => pg.paths[i].moves.every((m, j) => {
+      const a = src.moves[j], at = (p, q) => near(p[0], q[0] + off[k][0], 1e-9) && near(p[1], q[1] + off[k][1], 1e-9) && (q.length < 3 || p[2] === q[2]);
+      return m.k === a.k && (!a.p || at(m.p, a.p)) && (!a.c || at(m.c, a.c)) && (!a.holes || m.holes.every((h, n) => at(h.at, a.holes[n].at) && h.z === a.holes[n].z && h.r === a.holes[n].r));
+    });
+    ok(four.paths.length === 8 && [0, 1, 2, 3].every((k) => moved(four, k, k, one.paths[0]) && moved(four, 4 + k, k, one.paths[1])), 'the moves are the single ones shifted: lines, arcs with their centres, drill points; Z untouched');
+    ok(one.paths[0].moves.some((m) => m.k === 'arc') && one.paths[1].moves.some((m) => m.k === 'cycle'), '(the program has arcs and a drill cycle)');
+    ok(near(four.model.stock.max[0] - four.model.stock.min[0], one.model.stock.max[0] - one.model.stock.min[0] + 220, 1e-9) && near(four.model.stock.max[1] - four.model.stock.min[1], one.model.stock.max[1] - one.model.stock.min[1] + 210, 1e-9), 'the stock box grows to cover every place');
+    const t1 = CS.cycleTime(one, base.setup), t4 = CS.cycleTime(four, base.setup);
+    ok(t4.toolChanges === 1 && near(t4.feed, 4 * t1.feed, 1e-6) && near(t4.perOp.po, 4 * t1.perOp.po, 1e-6), 'time: four times the feed, one tool change');
+    const pl = run(withP({ ...grid, order: 'place' }));
+    ok(pl.paths.map((p) => p.op.id + p.place.n).join(' ') === 'po1 dr1 po2 dr2 po3 dr3 po4 dr4' && CS.cycleTime(pl, base.setup).toolChanges === 7, 'each place finished first: its operations together, 7 tool changes');
+    const three = run(withP({ ...grid, off: [2] }));
+    ok(three.paths.map((p) => p.place.n).join() === '1,2,4,1,2,4' && three.paths[0].place.of === 4 && JSON.stringify(three.model.stock) === JSON.stringify(four.model.stock), 'place 3 off: left out, the numbers and the stock stay');
+    const typed = run(withP({ kind: 'list', list: [[0, 0], [280, 0], [280, 250]] }));
+    ok(typed.paths.length === 6 && typed.paths[2].place.x === 280 && typed.paths[2].place.y === 250, 'typed places');
+    // CSV, JSON, travel check
+    const rows = (pg) => PO.toolpathCsv(pg).trim().split('\n').length - 1;
+    ok(rows(four) >= 4 * rows(one), `the toolpath CSV holds every place (${rows(four)} rows, one place ${rows(one)})`);
+    const js = JSON.parse(PO.toolpathJson(four));
+    ok(js.ops.length === 8 && js.ops.map((o) => o.place).join() === '1,2,3,4,1,2,3,4' && !('place' in JSON.parse(PO.toolpathJson(one)).ops[0]), 'the toolpath JSON holds them, with the place number');
+    const mset = C.newSetup(); Ml.machineApply(mset.machine, 'mill-generic');
+    mset.machine.def = { ...mset.machine.def, travel: [360, 1000, 1000], pockets: 1 };
+    const chk = (pg) => Mc.travelCheck(pg.paths, mset, pg.model.stock);
+    ok(!chk(one).some((l) => l.kind === 'travel' && l.axis === 'X') && chk(four).some((l) => l.kind === 'travel' && l.axis === 'X') && chk(four).filter((l) => l.kind === 'pockets').length === chk(one).filter((l) => l.kind === 'pockets').length, 'the travel check sees the copies, and lists a tool line once per operation');
+    // a manual step and a probe in the list
+    const step = C.newOp('manual', { id: 'mg', name: 'Clamp', lines: ['M0'] });
+    const probe = C.newOp('probe', { id: 'pr', tool: 'em10' });
+    const src = [{ op: { id: 'a', type: 'pocket' }, moves: [{ k: 'rapid', p: [1, 2, 3] }] }, { op: step, kind: 'manual', lines: ['M0'], moves: [] }, { op: probe, kind: 'probe', moves: [{ k: 'rapid', p: [1, 1, 1] }] }, { op: { id: 'z', type: 'drill' }, moves: [], error: 'x' }, { op: { id: 's', type: 'face' }, moves: [], suppressed: true }];
+    const places = PT.placesOf(PT.cleanPattern({ nx: 2, dx: 10, off: [0] }));
+    const all = PT.placesOf(PT.cleanPattern({ nx: 2, dx: 10 }));
+    const ids = (l) => l.map((p) => p.op.id + (p.place ? p.place.n : '')).join(' ');
+    ok(ids(PT.placeSections(src, all, 'op')) === 'a1 a2 mg pr z s', 'every operation at all places: the step and the probe once: ' + ids(PT.placeSections(src, all, 'op')));
+    ok(ids(PT.placeSections(src, all, 'place')) === 'a1 mg1 pr z s a2 mg2', 'each place first: the step per place, the probe once: ' + ids(PT.placeSections(src, all, 'place')));
+    const po = PT.placeSections(src, places, 'op');
+    ok(ids(po) === 'a2 mg pr z s' && po[2].moves[0].p.join() === '1,1,1', 'place 1 off: the probe still measures the part where it stands');
+    // refusals
+    const why = (st) => C.patternRefusal(st);
+    ok(why(withP(grid)) === null && why(withP(grid, { setup: { stock: { ...base.setup.stock, kind: 'cylinder' } } })) === 'cylinder' && why(withP(grid, { setup: { sides: { about: 'x', split: null, overlap: 0.5 } } })) === 'sides' && why(withP(grid, { setup: { machine: { ...base.setup.machine, kin: 'ac' } } })) === 'rotary', 'not offered: round stock, two sides, rotary machines');
+    ok(why({ ...st4, ops: [{ type: 'turnface' }] }) === 'turn' && why({ ...st4, ops: [{ type: 'pocket', orient: { tilt: 30, turn: 0 } }] }) === 'tilted', 'not offered: turning, a tilted operation');
+    const cyl = withP(grid, { setup: { stock: { ...base.setup.stock, kind: 'cylinder' } } });
+    ok(!C.effectiveSetup(cyl).pattern && !run(cyl).model.places && !!cyl.setup.pattern, 'a refused pattern is kept in the study and not applied');
+    // the worker: the whole plate simulated
+    const call = (st) => W.camProgram({ study: JSON.parse(JSON.stringify(st)), regen: rgw(), cell: 1 });
+    const w1 = call(withP(null)), w4 = call(withP(grid));
+    ok(!w1.pattern && w4.pattern.places.length === 4 && !w4.pattern.outside.length && !w4.pattern.overlap && w4.report.gouges === 0, 'worker: four places, inside the stock, no overlap, no gouges');
+    ok(near((w4.stock.max[0] - w4.stock.min[0]) - (w1.stock.max[0] - w1.stock.min[0]), 220, 1e-9) && near(w4.report.volume > 0 && w4.time.feed, 4 * w1.time.feed, 1e-6), 'worker: the grown stock and four times the feed time');
+    const cut = (w) => w.paths.reduce((a, p) => a + (p.sim ? p.sim.removed : 0), 0);
+    // the lowest height of the simulated stock within 2 mm of a point of one part, at each place
+    const low = (w, x, y) => { const q = w.zmap.positions; let z = Infinity; for (let i = 0; i < q.length; i += 3) if (Math.hypot(q[i] - x, q[i + 1] - y) < 2 && q[i + 2] < z) z = q[i + 2]; return z; };
+    const hole = one.paths[1].moves.find((m) => m.k === 'cycle').holes[0].at;
+    ok(off.every(([x, y]) => low(w4, hole[0] + x, hole[1] + y) <= -80.999), 'worker: the simulated plate is drilled at every one of the four places');
+    ok(cut(w4) >= 3.99 * cut(w1) && w4.paths.filter((p) => p.sim).length === 2, `worker: at least four times the single cut (${(cut(w4) / cut(w1)).toFixed(3)}; the tool also cuts the plate between the places), totals kept per operation`);
+    const w3 = call(withP({ ...grid, off: [2] }));
+    ok(low(w3, hole[0], hole[1] + 210) > -1.5 && low(w3, hole[0] + 220, hole[1] + 210) <= -80.999, 'worker: place 3 off is not cut, place 4 is');
+    const wo = call(withP({ kind: 'list', list: [[100, 0]] }));
+    ok(wo.pattern.overlap && wo.report.gouges > 0, 'places too close: a warning, and the simulation shows the cuts into the neighbour');
+    const fixed = (size) => ({ setup: { stock: { ...base.setup.stock, mode: 'fixed', size } } });
+    const fw = call(withP(grid, fixed([230, 450, base.setup.stock.size[2] > 82 ? base.setup.stock.size[2] : 90])));
+    ok(fw.pattern.outside.join() === '1,2,3,4' || fw.pattern.outside.length >= 2, 'typed stock too small: the places outside are named: ' + fw.pattern.outside.join());
+    ok(PO.post({ setup: st4.setup, model: { stock: fw.stock }, paths: run(withP(grid, fixed([230, 450, 90]))).paths }, { post: 'grbl', name: 'f' }).text.includes('Place 4 of 4'), 'and the program is still posted');
+    const big = call(withP(grid, fixed([500, 480, 90])));
+    ok(!big.pattern.outside.length, 'a typed stock large enough is centred on the places: none outside');
+    const part = (setup) => ({ features: [], studies: { manufacture: { setup, ops: [] } } });
+    ok(P.usesSetupPattern(part(st4.setup)) && P.fileVersion(part(st4.setup)) === 88 && P.fileVersion(part(base.setup)) < 88, 'only a part with a pattern needs the newer file version');
+  }
+
   // ===================================================================================
   section('CAM: posts read back');
   const parse = (text) => parseGcode(text);
@@ -515,6 +637,7 @@ export async function runCamTests({ ok, section, near, oc = null, skip = (m) => 
     ok([tf, tg, tl].every((t) => /\(Generated by PartCraft, lab build - verify before running\)/.test(t) && /G54/.test(t) && /G21/.test(t) && /G90/.test(t) && /\(Stock: box 204 x 204 x 81 mm\)/.test(t) && /M8/.test(t) && /S\d+ M3/.test(t) && /^[\x0a\x20-\x7e]*$/.test(t)), 'every post: header comments, G54 G21 G90, M3 S, coolant, ASCII only');
   }
   // the post files (cam-postdef.js): the three built-ins as text = the code above, byte for byte, on these two real programs too
+  await leadDrillTests({ ok, section, near, oc }, { O, C, CP, CS, PO, B, S, P });   // 0.15 MW.742
   await (await import('./test-cam-post.mjs')).runCamPostTests({ ok, section, near, extra: [{ program: prog, name: 'block', label: 'the block program' }, { program: fprog, name: 'flange', label: 'the flange program, canned cycles' }] });
   // 3D finishing (cam-finish.js): synthetic plane and dome meshes, closed forms and a brute-force oracle
   await (await import('./test-cam-finish.mjs')).runCamFinishTests({ ok, section, near });
@@ -986,6 +1109,114 @@ function boxMesh(x0, y0, z0, x1, y1, z1) {
   return { positions: new Float32Array(v.flat()), indices: new Uint32Array(indices) };
 }
 
+// 0.15 MW.742: lead kinds per end and a picked start, drill dwell / shrinking pecks / tip through / diameter range
+async function leadDrillTests({ ok, section, near, oc }, { O, C, CP, CS, PO, B, S, P }) {
+  section('CAM: contour leads and start, drill dwell, pecks and diameter range (0.15 MW.742)');
+  if (!oc) {
+    const { default: init } = await import(path.join(REPO, 'public_html/assets/vendor/replicad-opencascadejs/current/replicad_single.js'));
+    oc = await init({ print: () => {}, printErr: () => {} });
+  }
+  // a plate 100 x 60 x 10 with a 40 x 20 pocket 5 deep, a boss beside it and through holes 3.3, 4.2, 5, 5, 6.8 and 8
+  const part = P.newPart('Leads');
+  const add = (sk, plane, depth, op, end = 'blind') => { const f = P.addFeature(part, 'sketch', { plane, sketch: sk }); return P.addFeature(part, 'extrude', { sketch: f.id, op, end, depth }); };
+  const s1 = S.newSketch(); S.addRect(s1, [0, 0], [100, 60]);
+  const e1 = add(s1, { kind: 'base', name: 'top' }, 10, 'add');
+  const top = { kind: 'face', feature: e1.id, face: 'end' };
+  const s2 = S.newSketch(); S.addRect(s2, [30, 20], [70, 40]); add(s2, top, 5, 'cut');
+  const s3 = S.newSketch(); for (const [x, y, d] of [[8, 8, 3.3], [20, 8, 4.2], [32, 8, 5], [44, 8, 5], [56, 8, 6.8], [68, 8, 8]]) S.addCircle(s3, [x, y], d / 2);
+  add(s3, top, 10, 'cut', 'through');
+  const rg = B.regenerateBrep(part, oc);
+  const study = (ops) => { const st = C.newStudy(); st.ops = ops; return st; };
+  {
+    // a blind hole stops at its floor; a through hole and one into a hollow are drilled past
+    const bp = P.newPart('Blind');
+    const put = (sk, plane, depth, op, end = 'blind') => { const f = P.addFeature(bp, 'sketch', { plane, sketch: sk }); return P.addFeature(bp, 'extrude', { sketch: f.id, op, end, depth }); };
+    const b1 = S.newSketch(); S.addRect(b1, [0, 0], [60, 30]);
+    const be = put(b1, { kind: 'base', name: 'top' }, 40, 'add');
+    const bt = { kind: 'face', feature: be.id, face: 'end' };
+    const b2 = S.newSketch(); S.addCircle(b2, [15, 15], 2.5); put(b2, bt, 30, 'cut');
+    const b3 = S.newSketch(); S.addCircle(b3, [45, 15], 2.5); put(b3, bt, 40, 'cut', 'through');
+    const bm = C.machineModel(B.regenerateBrep(bp, oc), C.newSetup());
+    const hs = bm.holes().sort((x, y) => x.c[0] - y.c[0]);
+    ok(hs.length === 2 && hs[0].through === false && hs[1].through === true, 'a hole 30 deep in a 40 block is blind, the one right through is through');
+    const ph = CP.generateProgram(study([C.newOp('drill', { id: 'bd', tool: 'dr14', geo: { faces: [] }, params: { cycle: 'drill', diameter: 5 } })]), B.regenerateBrep(bp, oc), { model: bm }).paths[0];
+    const cyc = ph.moves.find((v) => v.k === 'cycle');
+    const zs = (cyc?.holes || []).sort((x, y) => x.at[0] - y.at[0]).map((h) => h.z);
+    ok(zs.length === 2 && near(zs[0], hs[0].bottom, 1e-9) && zs[1] < hs[1].bottom - 1, `the blind hole is drilled to its floor (${zs[0]}), the through one past the bottom (${zs[1]})`);
+  }
+  const probe = C.machineModel(rg, C.newSetup());
+  const floorI = probe.faces.findIndex((f, i) => probe.isFloor(f) && near(f.o[2], probe.top - 5, 1e-6));
+  const floor = B.faceRef(rg.faces[floorI]);
+  const loops = probe.faceLoops(floorI).loops;
+  const gen = (st) => CP.generateProgram(st, rg, { model: C.machineModel(rg, st.setup) }).paths[0];
+  const contour = (params) => study([C.newOp('contour', { id: 'co', tool: 'em6', geo: { faces: [floor] }, params: { stepdown: 10, side: 'inside', tabs: 0, ...params } })]);
+  const d = 3;
+  const cutPts = (ph) => CP.segments([ph]).filter((s) => s.k !== 'rapid').flatMap((s) => CP.segPoints(s, 0.005));
+  const clear = (ph) => cutPts(ph).every((q) => O.distToLoops(q, loops) >= d - 0.003);
+  const old = gen(contour({ side: 'outside' })), arcs = gen(contour({ side: 'outside', leadIn: 'arc', leadOut: 'arc' }));
+  ok(!old.error && old.moves.length > 4 && JSON.stringify(old.moves) === JSON.stringify(arcs.moves), 'arc both ways, chosen by name: the same moves as an old job');
+  ok(!('leadIn' in C.readStudy(JSON.parse(JSON.stringify(contour({})))).ops[0].params), 'an old job reads with no new keys');
+  const feeds = (ph) => ph.moves.filter((m) => m.k === 'feed' || m.k === 'arc');
+  const mix = gen(contour({ leadIn: 'square', leadInLen: 4, leadOut: 'arc' }));
+  const lv = mix.info.leadView[0];
+  ok(!mix.error && lv.in.kind === 'square' && near(lv.in.size, 4) && lv.out.kind === 'arc' && clear(mix), `line in (4 mm) and arc out, every cutting point at least the tool radius off the walls (${mix.error || mix.warnings.join(' ') || 'no warning'})`);
+  const tang = gen(contour({ leadIn: 'tangent', leadInLen: 4, leadOut: 'none', startAt: [[0, 0.1]] }));
+  const t1 = feeds(tang);
+  ok(!tang.error && tang.info.leadView[0].in.kind === 'tangent' && tang.info.leadView[0].out === null && clear(tang), 'a tangent line in along the wall, no lead out');
+  {
+    const i = tang.moves.findIndex((m) => m.k === 'feed'), a = tang.moves[i].p, b = tang.moves[i + 1].p, c = tang.moves[i + 2].p;
+    const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]];
+    ok(near(Math.hypot(...u), 4, 1e-9) && Math.abs(u[0] * v[1] - u[1] * v[0]) < 1e-9 && u[0] * v[0] + u[1] * v[1] > 0, 'the tangent lead is 4 long and runs on into the path');
+  }
+  const big = gen(contour({ leadIn: 'square', leadInLen: 200, leadOut: 'square', leadOutLen: 200 }));
+  ok(!big.error && clear(big) && (big.info.leadView[0].in?.size ?? 0) < 200 && big.warnings.length >= 2, 'a 200 mm lead in a 40 x 20 pocket is shortened or left out, with a warning, and nothing cuts the walls');
+  const none = gen(contour({ leadIn: 'none', leadOut: 'none' }));
+  ok(!none.error && none.info.leadView[0].in === null && none.info.leadView[0].out === null && clear(none), 'no lead either way');
+  for (const share of [0, 0.3, 0.62]) {
+    const ph = gen(contour({ startAt: [[0, share]], leadIn: 'none', leadOut: 'none' }));
+    const v = ph.info.startView[0];
+    ok(v.picked && near(v.s, share) && O.dist(v.at, [ph.moves.find((m) => m.k === 'feed').p[0], ph.moves.find((m) => m.k === 'feed').p[1]]) < 1e-6, `picked start at ${share} of the outline: the tool goes down there`);
+  }
+  const a = gen(contour({ startAt: [[0, 0.1]] })).info.startView[0].at, b = gen(contour({ startAt: [[0, 0.6]] })).info.startView[0].at;
+  ok(O.dist(a, b) > 5, 'another start moves the entry');
+  ok(gen(contour({ startAt: [[7, 0.5]] })).warnings.length === 1, 'a start on an outline that is not there is said');
+  let bad = null; try { C.readStudy(JSON.parse(JSON.stringify(contour({ leadIn: 'spiral' })))); } catch (e) { bad = e.message; }
+  ok(!!bad, 'an unknown lead kind is refused: ' + bad);
+
+  // ---- drilling
+  const drill = (params) => study([C.newOp('drill', { id: 'dr', tool: 'dr14', params })]);
+  const holes = (ph) => ph.moves.find((m) => m.k === 'cycle').holes;
+  const range = gen(drill({ diaMin: 4, diaMax: 7 }));
+  ok(!range.error && holes(range).length === 4, `range 4 to 7 mm: the 4.2, both 5 and the 6.8 (${range.error || holes(range).length})`);
+  ok(gen(drill({ diaMin: 9 })).error && gen(drill({ diaMin: 7, diaMax: 4 })).error, 'an empty range and a reversed one say so');
+  const one = gen(drill({ diameter: 3.3, peck: 3 }));
+  const study0 = drill({ diameter: 3.3 }), m0 = C.machineModel(rg, study0.setup), tip = 7 / Math.tan((59 * Math.PI) / 180);
+  ok(near(holes(one)[0].z, m0.bottom - 1 - tip, 1e-6), 'tip through: the bottom less the breakthrough less d/2 / tan(59°)');
+  ok(near(holes(gen(drill({ diameter: 3.3, fullDiameter: false })))[0].z, m0.bottom - 1, 1e-6), 'without it the tip stops at the breakthrough');
+  const peck = gen(drill({ diameter: 3.3, peck: 6, peckReduce: 1, peckMin: 2 }));
+  const cyc = peck.moves.find((m) => m.k === 'cycle');
+  cyc.holes[0].r = 2; cyc.holes[0].z = -28; cyc.init = 10;   // a 30 mm travel
+  const downs = []; { let at = 2; for (const e of CP.expandCycle(cyc)) if (e.k === 'feed') { downs.push(+(at - e.p[2]).toFixed(6)); at = e.p[2]; } }
+  ok(downs.join() === '6,5,4,3,2,2,2,2,2,2', 'peck 6 less 1 down to 2 over 30 mm: ' + downs.join());
+  const deep = Math.max(...holes(gen(drill({ diameter: 3.3, peck: 6, peckReduce: 1, peckMin: 2 }))).map((h) => h.r - h.z));
+  ok(peck.info.pecks.length > 1 && near(peck.info.pecks.reduce((x, y) => x + y, 0), deep, 0.01) && peck.info.pecks[1] === 5, 'the operation notes its pecks, down to the deepest hole: ' + peck.info.pecks.join());
+  const CY = await import(DEV + 'cam-cycle.js');
+  ok(CY.peckSteps(6, 1, 2, 30).join() === '6,5,4,3,2,2,2,2,2,2' && CY.peckSteps(6, 0, 0, 14).join() === '6,6,2', 'peckSteps: shrinking and even pecks');
+  const wait = gen(drill({ diaMin: 4, diaMax: 7, dwell: 0.5 })), w = wait.moves.find((m) => m.k === 'cycle');
+  ok(w.dwell === 0.5 && CP.expandCycle(w).filter((e) => e.k === 'dwell').length === 4, 'a dwell at the bottom of each of the four holes');
+  const secs = (ph) => CS.cycleTime({ paths: [ph] }, C.newSetup()).seconds;
+  ok(near(secs(wait) - secs(range), 2, 1e-9), 'the cycle time counts the four waits');
+  ok(CP.segments([wait]).every((s) => Array.isArray(s.b)), 'the simulation sees only moves');
+  const plain = drill({ diaMin: 4 });
+  ok(Object.keys(C.readStudy(JSON.parse(JSON.stringify(plain))).ops[0].params).join() === Object.keys(C.defaultParams('drill')).concat('diaMin').join() && !('dwell' in C.readStudy(JSON.parse(JSON.stringify(drill({ dwell: 0 })))).ops[0].params), 'only settings in use are written');
+  const pt = P.newPart('v');
+  const ver = (st) => { pt.studies = { manufacture: st }; return P.fileVersion(pt); };
+  ok(ver(drill({})) < 96 && ver(drill({ dwell: 1 })) === 96 && ver(contour({ leadIn: 'none' })) === 96 && ver(contour({ startAt: [[0, 0.5]] })) === 96 && ver(contour({})) < 96, 'only a part using them needs the newer file version');
+  const H = await import(DEV + 'cam-holes.js');
+  const sizes = H.holeSizes(m0.holes(), 4, 7);
+  ok(sizes.map((g) => g.d.toFixed(1) + 'x' + g.n + (g.inRange ? '*' : '')).join() === '3.3x1,4.2x1*,5.0x2*,6.8x1*,8.0x1' && sizes[0].threads.includes('M4') && sizes[1].threads[0] === 'M5' && sizes[2].threads[0] === 'M6' && sizes[3].threads[0] === 'M8', 'sizes, counts and tap drill threads: ' + sizes.map((g) => g.d.toFixed(1) + ' ' + g.threads.join('/')).join('; '));
+}
+
 async function sidesTests({ ok, section, near }, { C, CP, CS, PO }) {
   section('CAM: a part cut from both sides (0.14 MW.476, lane 1)');
   // a slab 80 x 50 x 20 (z 0..20) with a step 40 x 30 x 8 on top (z 20..28): an uneven part, world +Z up
@@ -1093,4 +1324,93 @@ async function sidesTests({ ok, section, near }, { C, CP, CS, PO }) {
   ok(!CP.generateProgram(noPins, regen, { model: mP }).paths.some((x) => x.op.id === 'pin-holes') && !('pins' in JSON.parse(JSON.stringify(noPins)).setup.sides), 'no pins: no pin operation and nothing written');
   let e2 = null; try { C.readStudy({ ...JSON.parse(JSON.stringify(pj)), setup: { ...JSON.parse(JSON.stringify(pj)).setup, sides: { about: 'x', pins: [[1]] } } }); } catch (e) { e2 = e; }
   ok(!!e2, 'a bad pin list is refused');
+  section('CAM: simulating the turn (0.14 MW.476, lane 3)');
+  {
+    const CS = await import(path.join(HERE, '../../public_html/assets/apps/partcraft/dev/cam-sim.js'));
+    const W = await import(path.join(HERE, '../../public_html/assets/apps/partcraft/dev/cam-worker.js'));
+    const sj = mk({ about: 'x', split: null, overlap: 0.5 });
+    const mA = C.machineModel(regen, sj.setup), mB = C.machineModel(regen, sj.setup, null, 'b');
+    const simA = new CS.Sim(mA, { cell: 1 });
+    // side A: a flat pass at z = -10 along the stock's near edge (y small), and one right through at the far edge
+    const flat = (y, z) => simA.sweep({ k: 'feed', a: [0, y, z], b: [100, y, z] }, { R: 3, h: () => 0 });
+    flat(5, -10); flat(60, -33);
+    const simB = simA.turnedSim(mB, 'x');
+    const ym = (mA.stock.min[1] + mA.stock.max[1]) / 2, floorAt = (x, y) => { const i = Math.floor((x - simB.x0) / simB.cell), j = Math.floor((y - simB.y0) / simB.cell); return simB.lo[j * simB.nx + i]; };
+    ok(near(floorAt(50, 2 * ym - 5), -32 + 10, 1e-9) && near(floorAt(50, 2 * ym - 30), -32, 1e-9), "side B's stock has side A's cut underneath, mirrored, and the rest of the stock as it was");
+    ok(near(floorAt(50, 2 * ym - 60), 0, 1e-9), 'where side A went right through there is nothing left');
+    ok(near(simB.volume(), simA.volume(), 1e-6), 'turning the stock over keeps its volume exactly (no re-sampling): ' + simB.volume().toFixed(3));
+    const before = simB.volume();
+    const hitB = simB.sweep({ k: 'feed', a: [0, 2 * ym - 5, -23], b: [100, 2 * ym - 5, -23] }, { R: 3, h: () => 0 });
+    ok(hitB > 0 && simB.volume() < before, 'side B cuts what side A left');
+    const both = CS.bothSides(simA, simB, 'x');
+    ok(both.empty > 0 && near(both.volume, simB.volume(), 1e-6), 'the two cuts meet: cells cut right through, and the volume left is side B’s stock');
+    const mesh = both.mesh(1, { colors: true });
+    ok(mesh.colors.length === mesh.positions.length && mesh.indices.length > 0, 'a mesh of the top and the underside, coloured');
+    // about Y the grid mirrors in X
+    const sy = mk({ about: 'y', split: null, overlap: 0.5 }), a2 = new CS.Sim(C.machineModel(regen, sy.setup), { cell: 0.7 });
+    a2.sweep({ k: 'feed', a: [3, 0, -12], b: [3, 70, -12] }, { R: 2, h: () => 0 });
+    const b2 = a2.turnedSim(C.machineModel(regen, sy.setup, null, 'b'), 'y');
+    ok(near(b2.volume(), a2.volume(), 1e-6), 'about Y too, with a cell that does not divide the stock');
+    // the worker's op: order, per-side times and gouges, the two stock meshes, one side unchanged
+    const rj = mk({ about: 'x', split: null, overlap: 3 });
+    const op = (side, id) => C.newOp('rough3d', { id, tool: 'em6', side, params: { stepdown: 4, stepover: 0.5 } });
+    rj.ops = [op('b', 'rb'), op('a', 'ra')];
+    const r = W.camProgram({ study: rj, regen, cell: 1 });
+    ok(r.paths.map((p) => p.op).join() === 'ra,rb', 'every side A operation is made before the turn, whatever the list order');
+    ok(near(r.time.sides.a + r.time.sides.b, r.time.seconds, 1e-6) && r.time.sides.a > 0 && r.time.sides.b > 0, `a time for each side and the total: ${r.time.sides.a.toFixed(0)} + ${r.time.sides.b.toFixed(0)} = ${r.time.seconds.toFixed(0)} s`);
+    ok(r.report.sides && r.report.sides.a + r.report.sides.b === r.report.gouges && !!r.zmapA && r.zmap.positions.length === 2 * r.zmapA.positions.length, 'gouges by side; the stock after side A and the stock cut from both sides');
+    ok(r.report.gouges === 0 && r.report.through > 0, 'no gouge; the two sides meet round the part (' + r.report.through + ' cells right through)');
+    const oj = mk(null); oj.ops = [op('a', 'ra')];
+    const r1 = W.camProgram({ study: oj, regen, cell: 1 });
+    ok(!r1.zmapA && !r1.time.sides && !r1.report.sides, 'Two sides off: the result is as before');
+    // the ball-nose warning
+    const bw = mk({ about: 'x', split: null, overlap: 0.5 }); bw.ops = [C.newOp('parallel', { id: 'f', tool: 'bm6', side: 'a', params: { stepover: 0.1, slopeTo: 90 } })];
+    const g = CP.generateProgram(bw, regen, { model: C.machineModel(regen, bw.setup) });
+    ok(g.paths[0].warnings.some((w) => /ball cutter/.test(w) || /overlap_ball/.test(w)), 'a ball with an overlap below its radius is warned about: ' + JSON.stringify([g.paths[0].error, g.paths[0].warnings]));
+    const reach = Math.min(...CP.segments(g.paths).map((q) => q.b[1]));
+    ok(reach < C.machineModel(regen, bw.setup).box.min[1] - 2, 'two sides: the finishing passes run past the outline by the tool radius (y ' + reach.toFixed(2) + ')');
+    // pins in a narrow margin, clear of a cutter of radius 3
+    const nm = mk({ about: 'x', split: null, overlap: 0.5 }), mN = C.machineModel(regen, nm.setup);
+    const pp = C.proposePins(mN, nm.setup.sides, 3, 6);
+    ok(pp.every((q) => C.pinProblem(mN, nm.setup.sides, q, 3, 6) === null), 'a 10 mm margin takes two 6 mm pins: ' + JSON.stringify(pp));
+  }
+
+  {
+    section('CAM: operations ordered by tool (0.15 MW.721)');
+    const R = await import(DEV + 'cam-order.js'), T = await import(DEV + 'cam-tools.js');
+    const op = (id, tool, more = {}) => ({ ...C.newOp('pocket', { id, tool }), ...more });
+    const ids = (l) => l.map((o) => o.id).join();
+    const five = [op('a1', 'A'), op('b1', 'B'), op('a2', 'A'), op('b2', 'B'), op('a3', 'A')];
+    ok(R.toolChanges(five) === 4, 'A B A B A: 4 tool changes');
+    const r = R.orderByTool(five);
+    ok(ids(r.order) === 'a1,a2,a3,b1,b2' && r.before === 4 && r.after === 1 && r.moved === 4 && ids(five) === 'a1,b1,a2,b2,a3', 'grouped in the order of first use, stable, the list given is not touched: ' + ids(r.order));
+    const best = R.orderByTool(r.order);
+    ok(best.moved === 0 && best.after === best.before && ids(best.order) === ids(r.order), 'already the best order: nothing to gain, nothing moves');
+    const off = [op('a1', 'A'), op('x', 'B', { suppressed: true }), op('b1', 'B'), op('n', null), op('a2', 'A'), op('f', 'B'), op('b2', 'B')];
+    const skip = (o) => o.id === 'f';
+    ok(R.toolChanges(off, { skip }) === 3, 'switched off, no tool and failed are not counted');
+    const ro = R.orderByTool(off, { skip });
+    ok(ids(ro.order) === 'a1,x,a2,n,b1,f,b2' && ro.after === 1, 'and keep their places: ' + ids(ro.order));
+    // a rest pass never goes before the operation it follows
+    const rest = [op('a1', 'A'), op('b1', 'B'), op('p', 'B'), op('r', 'A', { restOf: 'p' }), op('a2', 'A')];
+    const rr = R.orderByTool(rest), at = (l, id) => l.findIndex((o) => o.id === id);
+    ok(at(rr.order, 'r') > at(rr.order, 'p') && rr.after === 1 && rr.before === 2, 'rest pass with A after its parent with B, A loaded once by starting it later: ' + ids(rr.order));
+    const r4 = R.orderByTool([op('a1', 'A'), op('p', 'B'), op('r', 'A', { restOf: 'p' }), op('a2', 'A'), op('b', 'B')]);
+    ok(at(r4.order, 'r') > at(r4.order, 'p'), 'and with more work for both tools: ' + ids(r4.order));
+    const offParent = [op('a1', 'A'), op('b1', 'B'), op('p', 'B', { suppressed: true }), op('r', 'A', { restOf: 'p' })];
+    const rp = R.orderByTool(offParent);
+    ok(at(rp.order, 'r') > at(rp.order, 'p'), 'a rest pass does not cross its switched-off parent: ' + ids(rp.order));
+    const fix = [op('a1', 'A'), op('b1', 'B'), { ...C.newOp('probe', { id: 'm', tool: 'P' }) }, op('a2', 'A'), op('b2', 'B'), op('a3', 'A')];
+    const rf = R.orderByTool(fix);
+    ok(at(rf.order, 'm') === 2 && ids(rf.order.slice(0, 2)) === 'a1,b1' && ids(rf.order.slice(3)) === 'a2,a3,b2', 'nothing is carried across a probing operation: ' + ids(rf.order));
+    const sided = [op('a1', 'A'), op('k', 'B', { side: 'b' }), op('b1', 'B'), op('j', 'A', { side: 'b' }), op('a2', 'A')];
+    const rs = R.orderByTool(sided, { sides: true });
+    ok(ids(rs.order) === 'a1,k,a2,j,b1' && rs.before === 4 && rs.after === 2, 'two sides: each side ordered on its own: ' + ids(rs.order) + ' ' + rs.before + '→' + rs.after);
+    // the posted program of the new order has one tool change after the first tool call
+    const tools = ['A', 'B'].map((id, i) => ({ ...T.newTool('flat', { id, number: i + 1 }) }));
+    const paths = r.order.map((o) => ({ op: o, tool: tools.find((x) => x.id === o.tool), speeds: { rpm: 8000 }, warnings: [], moves: [{ k: 'rapid', p: [0, 0, 5] }, { k: 'feed', p: [1, 0, 0], f: 100 }] }));
+    const pg = { setup: C.newSetup(), model: { stock: { kind: 'box', min: [0, 0, 0], max: [10, 10, 5] } }, tools, paths };
+    const text = PO.post(pg, { post: 'fanuc', name: 'order' }).text;
+    ok((text.match(/\bM6\b/g) || []).length === 2 && text.indexOf('T1 M6') < text.indexOf('T2 M6'), 'the posted program: T1, then one change to T2');
+  }
 }

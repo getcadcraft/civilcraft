@@ -9,23 +9,32 @@ import { bulgeThrough, flatten as flattenFl } from './featureline.js';
 import { measure } from './measure.js';
 import { t } from './i18n.js';
 import { fixed, areaText, bearing } from './units.js';
+import { LAYERS } from './scene.js';
+import { readHandlesSetting, layerHandleColor } from './handles-layer-cv.js';   // 0.15 VX.9: selection and grips in the plan layer's color
 
 export function mountOverlay(mc) {
   const { ST, units, syncDraftBar } = mc;
+  // 0.15 VX.9: Settings > Global handlesLayer (shared entry cc-settings-global), on by default; the shell sends cc-handles-setting on a change
+  let byLayer = readHandlesSetting(localStorage), lastView = null;
+  window.addEventListener('cc-handles-setting', () => { byLayer = readHandlesSetting(localStorage); lastView?.invalidate(); });
 
   // ------------------------------------------------------------------ overlay
   function drawOverlay(ctx, v) {
     syncDraftBar();   // every change to the draft redraws the overlay, so the bar follows it here
     const C = v.colors;
+    lastView = v;
+    const HC = (layer) => layerHandleColor(LAYERS, layer, byLayer, C.bg, (tok) => v.colorOf(tok), C.action);   // the color the plan draws that layer in
     const S = (p) => v.toScreen(p.x, p.y);
     const path = (pts, close) => { ctx.beginPath(); pts.forEach((p, i) => { const q = S(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); if (close) ctx.closePath(); };
-    const grip = (p, hot) => { const q = S(p); ctx.fillStyle = hot ? C.action : C.bg; ctx.strokeStyle = C.action; ctx.lineWidth = 1.5; ctx.fillRect(q.x - 4.5, q.y - 4.5, 9, 9); ctx.strokeRect(q.x - 4.5, q.y - 4.5, 9, 9); };
+    const grip = (p, hot, col = C.action) => { const q = S(p); ctx.fillStyle = hot ? col : C.bg; ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.fillRect(q.x - 4.5, q.y - 4.5, 9, 9); ctx.strokeRect(q.x - 4.5, q.y - 4.5, 9, 9); };
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     mc.svUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // MW.284: the volume surfaces, colored by depth, with their legend
     mc.drUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.4 V19/V20: catchments, flooded structures
     mc.pcUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.4 V21: the selected parcel
+    mc.ptUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.15 MW.835: the selected table's frame
     mc.sfUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.13.1 s-2582: the selected surface boundary; the surface edits in red
     mc.cpUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // MW.485: the points Create points will place
+    mc.abUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // MW.866: the points and falls the As-built check failed
     mc.soUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.13.1 s-2578: the point the typed station and offset make
     mc.msUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.7 LC.1: the selected mass
     for (const f of mc.gisReg.overlay) f(ctx, v, ST.sel);   // GIS: the picked feature
@@ -42,24 +51,27 @@ export function mountOverlay(mc) {
     mc.geoUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.8 EG.10/CV.1 (civil-geo_PART_3): junctions, striping, signs, crossings, turnouts
     mc.wmUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.8 LC.16: water nodes, pipes, pressures
     mc.rvUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.8 SU.957: rivers, cut lines, the flood extent when shown
+    mc.fcUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel, ST.tool);   // MW.377: the fence whose points are being edited
     mc.dpUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, LABEL_FONT, v.viewBounds());   // 0.12 CV.7: design points, diamonds with their number, elevation and description
-    mc.flUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel, LABEL_FONT);   // 0.4 V14: the selected feature line, its elevations and grades
+    mc.flUi.overlay(ctx, (x, y) => v.toScreen(x, y), { ...C, action: HC('C-GRAD-FEAT') }, ST.sel, LABEL_FONT);   // 0.4 V14: the selected feature line, its elevations and grades
     const a = mc.selAl();
     if (a) {
       const al = ST.project.alignment(a);
-      ctx.strokeStyle = mix(C.action, C.bg, 0.25); ctx.lineWidth = 5; ctx.globalAlpha = 0.45;
+      const hc = HC('C-ROAD-CNTR');
+      ctx.strokeStyle = mix(hc, C.bg, 0.25); ctx.lineWidth = 5; ctx.globalAlpha = 0.45;
       path(al.ok ? al.polyline(Infinity, Math.PI / 180) : a.pis); ctx.stroke(); ctx.globalAlpha = 1;
-      ctx.strokeStyle = C.action; ctx.lineWidth = 1; ctx.setLineDash([5, 4]); path(a.pis); ctx.stroke(); ctx.setLineDash([]);
-      a.pis.forEach((p) => grip(p, false));
+      ctx.strokeStyle = hc; ctx.lineWidth = 1; ctx.setLineDash([5, 4]); path(a.pis); ctx.stroke(); ctx.setLineDash([]);
+      a.pis.forEach((p) => grip(p, false, hc));
     }
     const d = mc.selPad();
     if (d) {
-      ctx.strokeStyle = C.action; ctx.lineWidth = 3; ctx.globalAlpha = 0.5; path(d.pts, true); ctx.stroke(); ctx.globalAlpha = 1;
-      d.pts.forEach((p) => grip(p, false));
+      const hc = HC('C-GRAD-PADS');
+      ctx.strokeStyle = hc; ctx.lineWidth = 3; ctx.globalAlpha = 0.5; path(d.pts, true); ctx.stroke(); ctx.globalAlpha = 1;
+      d.pts.forEach((p) => grip(p, false, hc));
     }
     const st = mc.selStruct(), pp = mc.selPipe();
-    if (st) { const q = S(st); ctx.strokeStyle = C.action; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y, 11, 0, Math.PI * 2); ctx.stroke(); grip(st, false); }
-    if (pp) { const a = mc.findStruct(pp.from), b = mc.findStruct(pp.to); if (a && b) { ctx.strokeStyle = C.action; ctx.lineWidth = 6; ctx.globalAlpha = 0.45; path([a, b]); ctx.stroke(); ctx.globalAlpha = 1; } }
+    if (st) { const q = S(st), hc = HC('C-STRM-STRC'); ctx.strokeStyle = hc; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y, 11, 0, Math.PI * 2); ctx.stroke(); grip(st, false, hc); }
+    if (pp) { const a = mc.findStruct(pp.from), b = mc.findStruct(pp.to); if (a && b) { ctx.strokeStyle = HC('C-STRM-PIPE'); ctx.lineWidth = 6; ctx.globalAlpha = 0.45; path([a, b]); ctx.stroke(); ctx.globalAlpha = 1; } }
     if (ST.picked.size) {
       const vb = v.viewBounds();
       ctx.strokeStyle = C.action; ctx.lineWidth = 2; ctx.beginPath();

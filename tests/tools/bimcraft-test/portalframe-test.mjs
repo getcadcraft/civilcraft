@@ -70,6 +70,7 @@ ok(lonelyT === 0, 'truss ends all meet on axes', String(lonelyT));
 const fl = P.build({ ...base, roof: 'truss', chord: 'flat', web: 'warren' });
 ok(near(fl.stats.ridge, 5500) && fl.members.some((m) => m.role === 'Web'), 'flat top chord: ridge = eave + depth; warren webs');
 ok(P.slopeFromText('1 in 6') > 9.4 && P.slopeFromText('1 in 6') < 9.5 && P.slopeFromText('12') === 12 && P.slopeFromText('x') === null, 'slope text: degrees or 1 in n');
+ok(P.outline(base).length === 5 * 2 * 2 + 4 * 3 && P.outline({ ...base, span: 100 }).length === 0, 'the 3D outline: columns, rafters, eaves and ridge', String(P.outline(base).length));
 ok(P.clean({ ...base, span: 100 }) === null && P.clean({ ...base, bays: 0 }) === null, 'a number out of range is refused');
 ok(JSON.stringify(P.clean(JSON.parse(JSON.stringify(P.clean(base))))) === JSON.stringify(P.clean(base)), 'the record round-trips');
 const turned = P.build({ ...base, origin: [1000, 2000], angle: 90 });
@@ -119,6 +120,8 @@ async function suite(label, getEditor) {
   const n = ps[0].parts.length;
   ed.modelChange(PB.releasePortal(ps[0].guid));
   const after = AB.readFrameElements(WebIFC, ed.api, ed.mid);
+  const sch = PB.portalSchedule(W());
+  ok(sch.columns.length === 12 && sch.columns.every((c) => near(c.h, 4000, 1) && c._s.area > 0 && c._s.material === 'steel') && sch.beams.length === after.elements.filter((e) => e.type === 'beam').length && sch.beams.every((b) => b.netLen > 0 && b.typeName), 'the schedules list the released columns and beams with lengths', JSON.stringify([sch.columns.length, sch.beams.length, sch.columns[0]]));
   ok(PB.readPortals(W()).length === 0 && after.elements.filter((e) => e.type === 'column').length === 12, 'release: no building, 12 loose columns remain', String(n));
   { const bad = dangling(new TextDecoder().decode(ed.save())); ok(bad.length === 0, 'no dangling reference after release', bad.slice(0, 5).join() + ' ' + (bad.length ? new TextDecoder().decode(ed.save()).split('\n').filter((l) => new RegExp('#' + bad[0] + '\\b').test(l)).slice(0, 3).join(' | ').slice(0, 300) : '')); }
   // timber

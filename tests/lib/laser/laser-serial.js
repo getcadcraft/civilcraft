@@ -18,7 +18,7 @@
  *   link.connect() → Promise<{ ok }>        asks for a port (call it from a click handler) and opens it
  *   link.sendLines(lines, { confirmed, onProgress }) → Promise<{ ok, sent, error?, line?, alarm? }>
  *   link.hold() · link.resume() · link.stop() · link.unlock() ($X) · link.home() ($H) · link.status() (?) · link.disconnect()
- *   link.state → { connected, running, hold, state ('Idle', 'Run', 'Hold', 'Alarm', …), x, y, error }
+ *   link.state → { connected, running, atStop (MW.383: the program waits at an M0: press resume), hold, state ('Idle', 'Run', 'Hold', 'Alarm', …), x, y, error }
  *   link.readWork() → Promise<{ ok, x, y } | { ok: false, error: 'not-connected' | 'no-answer' | 'no-zero' }>   MW.104: where the head is from the WORK zero (the zero a job
  *       runs in): a WPos report as it is, or MPos less the last WCO the controller sent (GRBL sends it every few reports, so this asks until it has one)
  *   parseStatus('<Idle|MPos:1.000,2.000,0.000|FS:0,0>') → { state, x, y, feed, s, pos?: 'M' | 'W', wco?: [x, y] }
@@ -94,7 +94,7 @@ export class GrblLink {
     const st = parseStatus(line);
     if (st) { if (st.wco) this.wco = st.wco; this._set({ state: st.state, x: st.x, y: st.y, hold: /^Hold/.test(st.state) }); for (const f of this.waiting.splice(0)) f(st); return; }
     const j = this.job;
-    if (/^ok$/i.test(line)) { if (j && j.inflight.length) { j.inflight.shift(); j.done++; this.onProgress({ sent: j.next, done: j.done, total: j.lines.length }); j.onProgress?.({ sent: j.next, done: j.done, total: j.lines.length }); this._pump(); } return; }
+    if (/^ok$/i.test(line)) { if (j && j.inflight.length) { j.inflight.shift(); j.done++; this._set({ atStop: j.lines[j.done] === 'M0' }); this.onProgress({ sent: j.next, done: j.done, total: j.lines.length }); j.onProgress?.({ sent: j.next, done: j.done, total: j.lines.length }); this._pump(); } return; }
     const err = /^error:(\d+)/i.exec(line);
     if (err) { if (j) this._finish({ ok: false, error: 'error:' + err[1], line: j.lines[j.done] ?? '', sent: j.next }); return; }
     const al = /^ALARM:(\d+)/i.exec(line);
@@ -122,7 +122,7 @@ export class GrblLink {
     const j = this.job;
     if (!j) return;
     this.job = null;
-    this._set({ running: false });
+    this._set({ running: false, atStop: false });
     j.resolve({ sent: j.next, ...result });
   }
 
@@ -142,7 +142,7 @@ export class GrblLink {
   }
 
   async hold() { if (this.writer) { await this._write('!'); this._set({ hold: true }); } }
-  async resume() { if (this.writer) { await this._write('~'); this._set({ hold: false }); } }
+  async resume() { if (this.writer) { await this._write('~'); this._set({ hold: false, atStop: false }); } }
   async status() { if (this.writer) await this._write('?'); }
 
   /** MW.104: the head's place from the work zero. */

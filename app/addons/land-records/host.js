@@ -35,8 +35,10 @@ export function makeHost(api) {
     hasCrs: () => !!st()?.crs,
     crsName: () => st()?.crs?.name || '',
     parcels() {
-      return (st()?.parcels || []).filter((p) => Array.isArray(p.pts) && p.pts.length >= 3).map((p) => ({ id: p.id, name: p.name, ring: flatten(p.pts, 0.01), area: parcelArea(p.pts), curved: p.pts.some((q) => q.b) }));
+      return (st()?.parcels || []).filter((p) => Array.isArray(p.pts) && p.pts.length >= 3).map((p) => ({ id: p.id, name: p.name, ring: flatten(p.pts, 0.01), pts: p.pts.map((q) => ({ ...q })), area: parcelArea(p.pts), curved: p.pts.some((q) => q.b) }));
     },
+    /** 0.15 MW.846: the next free lot numbers of the numbering in use (the parcels panel's own rule), or null where it cannot say. */
+    lotNames(n) { try { return window.civilcraft.lotNames(n); } catch { return null; } },
     book: () => cleanBook(st()?.land),
     /** The building model on the site: CivilCraft's masses (footprint, floors, height and gross floor area in project units). */
     buildings: () => (st()?.masses || []).filter((m) => Array.isArray(m.pts) && m.pts.length >= 3).map((m) => ({ id: m.id, name: m.name || '', use: m.use || '', ring: m.pts.map((q) => ({ x: q.x, y: q.y })), floors: m.floors, height: massHeight(m), gfa: massGfa(m) })),
@@ -71,7 +73,7 @@ export function makeHost(api) {
         const book = cleanBook(s.land);
         fn({
           book,
-          addParcel(name, ring) { const id = 'r' + s.seq++; (s.parcels = s.parcels || []).push({ id, name: String(name).slice(0, 120) || 'Parcel', pts: ring.map((q) => ({ x: q.x, y: q.y })) }); return id; },
+          addParcel(name, ring) { const id = 'r' + s.seq++; (s.parcels = s.parcels || []).push({ id, name: String(name).slice(0, 120) || 'Parcel', pts: ring.map((q) => (q.b ? { x: q.x, y: q.y, b: q.b } : { x: q.x, y: q.y })) }); return id; },
           addNote({ title, text = '', x, y, parcel = null, parcelName = '', status = 'open', comments = [] }) {
             if ((s.issues || []).length >= ISSUE_LIMITS.issues) return null;
             const it = makeIssue({ id: 'i' + s.seq++, title, description: text, type: 'Note', from: 'land-records', pin: pinAt(x, y, { ref: parcel ? { id: parcel, name: parcelName } : null }) });

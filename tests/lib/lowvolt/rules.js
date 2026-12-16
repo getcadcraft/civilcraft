@@ -4,16 +4,19 @@
  *
  * A pack is data: { format: 'cadcraft-lowvolt-rules', version: 1, id, name, region, sources: [{ key, title, edition, held }], values: [...], notes }
  * where each value is { key, value, unit, standard (a sources key), clause, read: 'none' | 'secondary' | 'standard', where (what it was read in), note }.
+ * A pack may also carry `systems`, `wireTypes` (systems.js) and `demand` { occupancies, noncoincident: { clause, read }, rules } (demand.js).
  * `key` is a setting of the calculation (REQUIREMENTS / DEFAULT_SETTINGS), or `lightingMaxDropPct` (a drop limit put on circuits whose loads are all
  * lighting and that have no limit of their own). The side add-ons (lowvolt-rules-*) put their packs on globalThis.ccLowvoltRules; a person can also
  * load a pack file of their own. A pack never ships a cable capacity table.
  *
  *   readPack(raw)                → { ok, pack, errors }   unknown keys are kept as notes, not applied; out-of-range values are refused
- *   applyPack(project, pack)     → { project, changes: [{ key, from, to }], circuits: n, unread: n }   applying changes settings only (and the lighting limit)
+ *   applyPack(project, pack)     → { project, changes: [{ key, from, to }], circuits: n, unread: n }   applying changes settings (and the lighting limit), fills the systems and wire types and replaces the demand rules
  *   packFromSettings(project, { id, name, region })   → a pack of the person's current settings (read: 'none'), to share
  */
 import { DEFAULT_SETTINGS, REQUIREMENTS, cleanProject } from './model.js';
 import { msg } from './words.js';
+import { cleanSystem, cleanWireType } from './systems.js';
+import { cleanDemand, cleanRule } from './demand.js';
 
 export const FORMAT = 'cadcraft-lowvolt-rules';
 export const READ = ['none', 'secondary', 'standard'];
@@ -40,9 +43,18 @@ export function readPack(raw) {
     if (!Number.isFinite(value) || value < lo || value > hi) { errors.push({ key: 'range', about: key }); continue; }
     values.push({ key, value, unit: str(v.unit, 10), standard: str(v.standard, 40), clause: str(v.clause, 120), read: READ.includes(v.read) ? v.read : 'none', where: str(v.where, 300), note: str(v.note, 400) });
   }
-  if (!values.length) errors.push({ key: 'empty' });
+  const systems = (Array.isArray(r.systems) ? r.systems : []).slice(0, 30).map((x, i) => cleanSystem({ ...x, from: id }, i));
+  const wireTypes = (Array.isArray(r.wireTypes) ? r.wireTypes : []).slice(0, 30).map((x, i) => cleanWireType({ ...x, from: id }, i));
+  let demand = null;
+  if (r.demand && typeof r.demand === 'object') {
+    const all = Array.isArray(r.demand.rules) ? r.demand.rules : [], unreadable = all.filter((x) => !cleanRule(x)).length;
+    if (unreadable) errors.push({ key: 'range', about: 'demand' });
+    const d = cleanDemand({ rules: all, occupancies: r.demand.occupancies, noncoincidentRule: r.demand.noncoincident });
+    demand = { rules: d.rules, occupancies: d.occupancies, noncoincidentRule: d.noncoincidentRule, note: str(r.demand.note, 400) };
+  }
+  if (!values.length && !systems.length && !wireTypes.length && !(demand && demand.rules.length)) errors.push({ key: 'empty' });
   const bad = errors.filter((e) => e.key === 'json' || e.key === 'format' || e.key === 'id' || e.key === 'empty');
-  return { ok: bad.length === 0, pack: bad.length ? null : { id, name: str(r.name, 80) || id, region: str(r.region, 20), sources, values, notes: (Array.isArray(r.notes) ? r.notes : []).map((n) => str(n, 400)).slice(0, 12), researched: str(r.researched, 20) }, errors };
+  return { ok: bad.length === 0, pack: bad.length ? null : { id, name: str(r.name, 80) || id, region: str(r.region, 20), sources, values, systems, wireTypes, demand, notes: (Array.isArray(r.notes) ? r.notes : []).map((n) => str(n, 400)).slice(0, 12), researched: str(r.researched, 20) }, errors };
 }
 
 export function applyPack(project, pack) {
@@ -58,11 +70,23 @@ export function applyPack(project, pack) {
     if (p.settings[v.key] !== v.value) changes.push({ key: v.key, from: p.settings[v.key], to: v.value });
     p.settings[v.key] = v.value;
   }
-  return { project: cleanProject(p), changes, circuits, unread };
+  // systems and wire types: the pack's replace those of an earlier pack; ones in use or the person's own stay
+  let filled = 0;
+  const inUse = new Set([p.source.system, ...p.boards.map((b) => b.system)]), wireUse = new Set(p.circuits.map((c) => c.cable.wireType));
+  const fill = (mine, theirs, used) => {
+    const kept = mine.filter((x) => used.has(x.id) || !x.from || !theirs.length);
+    for (const x of theirs) { const at = kept.findIndex((y) => y.id === x.id); if (at >= 0) kept[at] = x; else kept.push(x); filled++; }
+    return kept;
+  };
+  p.systems = fill(p.systems, pack.systems || [], inUse);
+  p.wireTypes = fill(p.wireTypes, pack.wireTypes || [], wireUse);
+  if (pack.demand) p.demand = cleanDemand({ ...p.demand, from: pack.id, name: pack.name, rules: pack.demand.rules, occupancies: pack.demand.occupancies, noncoincidentRule: pack.demand.noncoincidentRule });
+  return { project: cleanProject(p), changes, circuits, unread, filled };
 }
 
 export function packFromSettings(project, { id = 'my-rules', name = 'My rules', region = '' } = {}) {
   const p = cleanProject(project), values = [];
   for (const k of Object.keys(DEFAULT_SETTINGS)) if (PACK_KEYS.includes(k)) values.push({ key: k, value: p.settings[k], unit: REQUIREMENTS[k] ? REQUIREMENTS[k].unit : '', standard: '', clause: '', read: 'none', where: '', note: '' });
-  return { format: FORMAT, version: 1, id, name, region, sources: [], values, notes: [msg('lowvolt.lib.rules.fromproject')] };
+  const demand = p.demand.rules.length ? { rules: p.demand.rules, occupancies: p.demand.occupancies, noncoincident: p.demand.noncoincidentRule } : undefined;
+  return { format: FORMAT, version: 1, id, name, region, sources: [], values, systems: p.systems.map((x) => ({ ...x, from: '' })), wireTypes: p.wireTypes.map((x) => ({ ...x, from: '' })), ...(demand ? { demand } : {}), notes: [msg('lowvolt.lib.rules.fromproject')] };
 }

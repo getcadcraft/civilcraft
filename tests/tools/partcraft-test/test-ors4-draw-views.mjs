@@ -483,6 +483,10 @@ export async function runDrawViewTests({ ok, section, M = null, oc = null }) {
     const x = BD.drawingViews(bp, oc, dx);
     ok(x.missing.includes(st) && x.missing.includes(wk) && !x.views[st], 'a stepped section and a rectangle window are reported as not made on the exact kernel, not drawn wrong');   // MW.193
     ok(data.breakouts[k] && rel(segArea(data.breakouts[k]), area(mesh.breakouts[k].cut), 5e-3), 'exact broken-out section matches the mesh one');
+    // MW.752: a removed section on the exact kernel: the cut shape alone, the same area as the mesh one
+    const dc = fresh(), rs = DM.addView(dc, { type: 'section', of: 'top', line: [[30, -5], [30, 55]], cross: 'removed' });
+    const ex = BD.drawingViews(bp, oc, dc), ms = dataFor(br.mesh, dc);
+    ok(ex.views[rs] && !ex.views[rs].visible.length && rel(segArea(ex.views[rs]), 880, 2e-3) && rel(area(ms.views[rs].cut), 880, 1e-6), `exact removed section: 880 mm², nothing behind it (hatch estimate ${ex.views[rs] && segArea(ex.views[rs]).toFixed(1)})`);
     // a real flat pattern through the existing sheet metal interface
     try {
       const SF = await import(DEV + 'sheet-flat.js');

@@ -44,7 +44,7 @@ export async function runJointTests({ ok, section, M }) {
 
   section('joints: cylindrical, planar, ball, pin-slot (assembly.js)');
   {
-    ok(Object.keys(A.JOINT_TYPES).join() === 'rigid,revolute,slider,cylindrical,planar,ball,pinslot' && A.JOINT_DOF.planar.join() === 'dx,dy,angle' && A.JOINT_DOF.ball.join() === 'angle,tiltX,tiltY' && A.JOINT_DOF.pinslot.join() === 'slide,angle', 'seven joint types; their moving values');
+    ok(Object.keys(A.JOINT_TYPES).join() === 'rigid,revolute,slider,cylindrical,planar,ball,pinslot,tangent' && A.JOINT_DOF.planar.join() === 'dx,dy,angle' && A.JOINT_DOF.ball.join() === 'angle,tiltX,tiltY' && A.JOINT_DOF.pinslot.join() === 'slide,angle', 'eight joint types (tangent: test-tangent-joint.mjs); their moving values');
     // cylindrical = rigid at the same angle and offset
     const c = setup('cylindrical', { angle: 30, offset: 5 });
     const r = setup('rigid', { angle: 30, offset: 5 });
@@ -148,8 +148,8 @@ export async function runJointTests({ ok, section, M }) {
     ok(rb.problems.some((p) => p.joint === bad.j.id && /not parallel/.test(p.message)) && (!rb.world.get(bad.i2.id) || near(V.applyMat(rb.world.get(bad.i2.id), [0, 0, 0])[0], 300, 1e-9)), 'the joint is in the problems list and the part stays where it was');
     // file
     const txt = A.toJSON(m.asm), back = A.readAssembly(txt);
-    ok(JSON.parse(txt).version === 15 && A.VERSION === 15 && JSON.stringify(back.joints[0].a.plane2) === JSON.stringify(m.j.a.plane2) && JSON.stringify(back.joints[0].b.plane2) === JSON.stringify(m.j.b.plane2), 'a file with a second face is version 15 and reads back with both faces');
-    ok(/newer PartCraft/.test((() => { const o = JSON.parse(txt); o.version = 16; try { A.readAssembly(JSON.stringify(o)); return ''; } catch (e) { return e.message; } })()), 'an earlier reader (version limit) refuses the newer file');
+    ok(JSON.parse(txt).version === 15 && A.VERSION >= 15 && JSON.stringify(back.joints[0].a.plane2) === JSON.stringify(m.j.a.plane2) && JSON.stringify(back.joints[0].b.plane2) === JSON.stringify(m.j.b.plane2), 'a file with a second face is version 15 and reads back with both faces');
+    ok(/newer PartCraft/.test((() => { const o = JSON.parse(txt); o.version = A.VERSION + 1; try { A.readAssembly(JSON.stringify(o)); return ''; } catch (e) { return e.message; } })()), 'an earlier reader (version limit) refuses the newer file');
     const old = setup('rigid');
     ok(JSON.parse(A.toJSON(old.asm)).version === 2 && !A.toJSON(old.asm).includes('plane2'), 'a file with no Center joint is written with its old version number');
     const bad2 = JSON.parse(txt); bad2.joints[0].a.plane2 = { kind: 'nope' };
@@ -195,6 +195,31 @@ export async function runJointTests({ ok, section, M }) {
     const S = await import(DEV + 'asm-states.js');
     const cap = S.captureState ? S.captureState(r.asm) : null;
     ok(!cap || !JSON.stringify(cap).includes('rest'), 'a captured assembly state holds values only, not the rest');
+  }
+
+  section('joints: X and Y offsets (0.15 MW.743)');
+  {
+    for (const type of ['rigid', 'revolute', 'slider', 'cylindrical']) {
+      const base = setup(type, { angle: 30, offset: 5 }), off = setup(type, { angle: 30, offset: 5 });
+      off.j.ox = 10; off.j.oy = -3;
+      const W0 = base.place(), W1 = off.place(), d = V.sub(V.applyMat(W1, [0, 0, 0]), V.applyMat(W0, [0, 0, 0]));
+      ok(near(V.dot(d, off.x), 10, 1e-9) && near(V.dot(d, off.y), -3, 1e-9) && near(V.dot(d, off.z), 0, 1e-9) && [0, 1, 2, 4, 5, 6, 8, 9, 10].every((k) => near(W0[k], W1[k], 1e-12)), `${type}: ox 10, oy −3 shift the part 10 along X and −3 along Y of the joint, without turning it`);
+    }
+    const r = setup('revolute'); r.j.ox = 10;
+    // turning is about the shifted axis: the point on it (A frame origin + 10 x) stays where it is in B at every angle
+    const onAxis = V.add(r.o, V.mul(r.x, 10));
+    const inB = (W) => { const inv = A.rigidInverse(W); return V.applyMat(inv, onAxis); };
+    const p0 = inB(r.place()); r.j.angle = 75; const p1 = inB(r.place());
+    ok(V.len(V.sub(p0, p1)) < 1e-9, 'revolute with X 10: it turns about the same direction, the axis moved 10 mm');
+    const text = A.toJSON(r.asm), back = A.readAssembly(text);
+    ok(back.joints[0].ox === 10 && back.joints[0].oy === undefined && JSON.parse(text).version === 27, 'saved and reopened: ox kept, version 27');
+    const plain = setup('revolute');
+    ok(JSON.parse(A.toJSON(plain.asm)).version === 2 && !('ox' in plain.j), 'a joint with no offset is written as before');
+    const bad = JSON.parse(text); bad.joints[0].ox = 'x';
+    ok(throws(() => A.readAssembly(JSON.stringify(bad)), /./), 'a damaged offset is refused');
+    const AP = await import(DEV + 'asm-params.js');
+    r.j.expr = { ox: '4*3' }; AP.applyFormulas(r.asm);
+    ok(r.j.ox === 12, 'a formula gives X offset like Offset');
   }
 }
 

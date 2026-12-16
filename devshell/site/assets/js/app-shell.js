@@ -595,3 +595,30 @@
     });
   };
 })();
+
+/* Owner 2026-12-14 ("full screen, bug reporting, help, settings (far right)"): on the app bar, Report a problem, Help, Settings and Full screen
+ * are the last four buttons, whatever the shell and the apps add later (they insert in front of Settings). Report and Help are moved to sit
+ * just before Settings; Settings and Full screen keep their places. The phone bar orders itself (app-phone.js) and is left alone. */
+(function () {
+  'use strict';
+  var bar = document.querySelector('.app-bar');
+  if (!bar || typeof MutationObserver === 'undefined') return;
+  var SEL = ['.app-bar-report', '.app-bar-help', '.app-bar-settings', '.app-bar-fs'];
+  var busy = false;
+  function keep() {
+    busy = false;
+    if (document.documentElement.classList.contains('cc-phone')) return;
+    var four = [];
+    SEL.forEach(function (s) { var n = bar.querySelector(':scope > ' + s); if (n) four.push(n); });
+    if (four.length < 2) return;
+    var last = four[four.length - 1], inside = false, stray = false;
+    for (var n = four[0]; n && n !== last; n = n.nextElementSibling) {
+      if (four.indexOf(n) >= 0) { inside = true; continue; }
+      if (inside && n.tagName === 'BUTTON' && !n.hidden) { stray = true; break; }
+    }
+    if (!stray) return;
+    for (var i = 0; i < four.length - 1; i++) bar.insertBefore(four[i], last);   // in order, just before the last of the four
+  }
+  new MutationObserver(function () { if (!busy) { busy = true; (window.requestAnimationFrame || setTimeout)(keep); } }).observe(bar, { childList: true });
+  keep();
+})();

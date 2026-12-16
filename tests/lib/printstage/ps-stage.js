@@ -8,7 +8,7 @@
  * undo step of the stage's own history (`undo()`, `redo()`), a `batch` is one step however many changes it holds.
  *
  *   createStage({ select }) → stage
- *   stage.place(name, tris, { scale, at: [x, y], src }) → id        tris mm [[ [x,y,z] ×3 ] …], standing on 0 and centred on the origin
+ *   stage.place(name, tris, { scale, at: [x, y], src, colors }) → id  tris mm [[ [x,y,z] ×3 ] …], standing on 0 and centred on the origin; colors: '#rrggbb' | null for each triangle (kept as tri.color in plate())
  *   stage.objects() → [{ id, name, min, max, src }]                 world boxes, mm, in the order they were placed
  *   stage.plate() → [[ [x,y,z] ×3 ] …]                              every triangle that prints, world mm
  *   stage.moveTo(id, x, y) · drop(id) · rescale(id, f) · scaleOf(id) · remove(id) · select(id) · batch(label, fn)
@@ -17,7 +17,7 @@
  *   stage.layFlat(id) → { area, n } | null                          the largest flat face that can carry it goes down; null if it was already so
  *   stage.baseFaces(id) → [{ n, area, R }]                          the faces it can rest on, largest first
  *   stage.rename(id, name)
- *   stage.replaceMesh(id, tris) · stage.setSrc(id, src)             the host's thing changed under the layout: new triangles, same placement (no undo step)
+ *   stage.replaceMesh(id, tris, colors?) · stage.setSrc(id, src)             the host's thing changed under the layout: new triangles, same placement (no undo step)
  *   stage.tris(id) · forget(id) · resetHistory()                   one object's triangles; drop one whose source is gone; start the history here
  *   stage.undo() · redo() · depth() (steps that can be undone) · labels()
  *   stage.version                                                   counts every change, including undo and redo
@@ -32,6 +32,8 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const finTris = (tris) => Array.isArray(tris) && tris.length > 0 && tris.every((t) => Array.isArray(t) && t.length === 3 && t.every((p) => Array.isArray(p) && p.length === 3 && p.every(fin)));
 
 /** Triangles → one Float64Array (9 numbers per triangle). */
+/** The color of each triangle ('#rrggbb' | null), kept with the base mesh, or null when no triangle has one (MW.882). */
+const colorList = (c, n) => (Array.isArray(c) && c.length === n && c.some((x) => typeof x === 'string') ? c.map((x) => (typeof x === 'string' ? x : null)) : null);
 const pack = (tris) => { const a = new Float64Array(tris.length * 9); tris.forEach((t, i) => { for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) a[i * 9 + k * 3 + j] = t[k][j]; }); return a; };
 
 /** The faces of a triangle soup that something can rest on: planar clusters whose plane has the whole thing on one side. */
@@ -110,11 +112,11 @@ export function createStage({ select } = {}) {
 
   const stage = {
     get version() { return version; },
-    place(name, tris, { scale = 1, at = [0, 0], src = null } = {}) {
+    place(name, tris, { scale = 1, at = [0, 0], src = null, colors = null } = {}) {
       if (!finTris(tris) || !fin(scale) || scale <= 0 || !Array.isArray(at) || !fin(at[0]) || !fin(at[1])) return null;
       record('place');
       const id = 'o' + nextId++;
-      objs.set(id, { id, name: String(name || 'Object').slice(0, 120), geom: { base: pack(tris) }, orient: I3.map((r) => r.slice()), yaw: 0, s: scale, t: [at[0], at[1], 0], src });
+      objs.set(id, { id, name: String(name || 'Object').slice(0, 120), geom: { base: pack(tris), colors: colorList(colors, tris.length) }, orient: I3.map((r) => r.slice()), yaw: 0, s: scale, t: [at[0], at[1], 0], src });
       bump();
       return id;
     },
@@ -126,6 +128,7 @@ export function createStage({ select } = {}) {
         for (let i = 0; i < b.length; i += 9) {
           const tri = [];
           for (let k = 0; k < 3; k++) { const x = b[i + k * 3], y = b[i + k * 3 + 1], z = b[i + k * 3 + 2]; tri.push([m[0][0] * x + m[0][1] * y + m[0][2] * z + o.t[0], m[1][0] * x + m[1][1] * y + m[1][2] * z + o.t[1], m[2][0] * x + m[2][1] * y + m[2][2] * z + o.t[2]]); }
+          const c = o.geom.colors?.[i / 9]; if (c) tri.color = c;
           out.push(tri);
         }
       }
@@ -180,9 +183,9 @@ export function createStage({ select } = {}) {
       stage.orient(id, R);
       return { area: f.area, n: f.n };
     },
-    replaceMesh(id, tris) {
+    replaceMesh(id, tris, colors = null) {
       const o = get(id); if (!o || !finTris(tris)) return false;
-      o.geom.base = pack(tris);   // shared with every history step that holds this object
+      o.geom.base = pack(tris); o.geom.colors = colorList(colors, tris.length);   // shared with every history step that holds this object
       for (const h of [...past, ...future]) { const q = h.state.get(id); if (q) q.geom = o.geom; }
       bump(); return true;
     },
@@ -215,6 +218,8 @@ export function hostOf(stage, extra = {}) {
   return {
     objects: () => stage.objects().map(({ id, name, min, max }) => ({ id, name, min, max })),
     plate: () => stage.plate(),
+    objectTris: (id) => stage.tris(id),
+    revision: () => stage.version,
     place: (name, tris, opts) => stage.place(name, tris, opts),
     moveTo: (id, x, y) => stage.moveTo(id, x, y),
     drop: (id) => stage.drop(id),

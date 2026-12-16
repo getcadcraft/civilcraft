@@ -57,6 +57,23 @@ export function commit(x) {
 }
 export function drop(x) { delete x.pend; }
 
+/** 0.15 FX.1088 (pads and corridors): what a live object holds without the bookkeeping, copied (taken before an edit, handed to rebase after it). */
+export const snapBody = (x) => clone(body(x));
+/**
+ * 0.15 FX.1088: an edit that was made straight on an object that also has pending changes (its name, a corner dragged on the plan, a switch that is
+ * never held back): what that edit changed is carried into the pending copy too, so Apply does not undo it. `before` = snapBody(x) taken before the
+ * edit; `adjust(key, value, x)` may reshape a value on its way in. When the two copies end up equal the pending copy goes away.
+ */
+export function rebase(x, before, adjust = null) {
+  if (!x?.pend) return;
+  const now = body(x);
+  for (const k of new Set([...Object.keys(before), ...Object.keys(now)])) {
+    if (same(before[k] ?? null, now[k] ?? null)) continue;
+    if (now[k] === undefined) delete x.pend[k]; else x.pend[k] = adjust ? adjust(k, clone(now[k]), x) : clone(now[k]);
+  }
+  if (same(now, x.pend)) delete x.pend;
+}
+
 /** The file's drafts: [{…draft fields}] without the flag (the project puts it back on load). */
 export function splitDrafts(list) {
   const keep = [], drafts = [];

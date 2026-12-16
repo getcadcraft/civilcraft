@@ -1154,6 +1154,16 @@
     "Thicken option: thicken against the surface's normal.",
     null
   ],
+  "nurbs.ui.opt.second": [
+    "Second thickness, other side (mm)",
+    "Thicken option: thickness grown on the opposite side too; 0 = none.",
+    null
+  ],
+  "nurbs.ui.opt.symmetric": [
+    "Symmetric (half the thickness each side)",
+    "Thicken option: the thickness is shared equally by the two sides.",
+    null
+  ],
   "nurbs.ui.solid.fillet_done": [
     "Fillet radius {r} mm: {n} sections, the lofted surface within {dev} mm of the rolling ball, meeting both faces within {angle}°.",
     "After a fillet: what was measured.",
@@ -1167,6 +1177,11 @@
   "nurbs.ui.solid.thicken_done": [
     "{what}: {t} mm thick, volume {volume} mm³; the offset face is within {off} mm of the thickness everywhere it was measured (tolerance {tol} mm).",
     "After thicken: what was measured.",
+    null
+  ],
+  "nurbs.ui.solid.thicken_done_two": [
+    "{what}: {a} mm on one side and {b} mm on the other, volume {volume} mm³; both offset faces are within {off} mm of their thickness everywhere they were measured (tolerance {tol} mm).",
+    "After thicken to both sides: what was measured.",
     null
   ],
   "nurbs.ui.exported_shells": [
@@ -1858,5 +1873,360 @@
     "formulas",
     "Meta text on a curve made from formulas.",
     "fórmulas"
+  ],
+  "nurbs.ui.points.ref_add": [
+    "Add a reference or sketch point…",
+    "Dropdown: add a point of the part to the point list.",
+    "Agregar un punto de referencia o de boceto…"
+  ],
+  "nurbs.ui.points.snap": [
+    "{name} added.",
+    "Status: a click snapped to a named point.",
+    "Se agregó {name}."
+  ],
+  "nurbs.ui.points.ref_name": [
+    "{name} (reference point)",
+    "Dropdown row: a reference point.",
+    "{name} (punto de referencia)"
+  ],
+  "nurbs.ui.points.sketch_name": [
+    "{sketch}, point {n}",
+    "Dropdown row: a sketch point.",
+    "{sketch}, punto {n}"
+  ],
+  "nurbs.ui.path.done": [
+    "Path made. Straight runs: {lines}. Exact arcs: {arcs}, radius {r} mm. Length {len} mm.",
+    "Result of Path with corner radii.",
+    "Trayectoria creada. Tramos rectos: {lines}. Arcos exactos: {arcs}, radio {r} mm. Longitud {len} mm."
+  ],
+  "nurbs.ui.path.sharp": [
+    "Path made with sharp corners. Straight runs: {lines}. Length {len} mm.",
+    "Result of a path with no arcs.",
+    "Trayectoria creada con esquinas vivas. Tramos rectos: {lines}. Longitud {len} mm."
+  ],
+  "nurbs.ui.path.closed": [
+    "It is closed.",
+    "After a path result.",
+    "Está cerrada."
+  ],
+  "nurbs.ui.join.hint": [
+    "Pick curves in any order: curves of this panel, edges of the part and lines, arcs, circles or splines of a sketch (click again to drop one).",
+    "Hint of the Join command.",
+    "Elija curvas en cualquier orden: curvas de este panel, aristas de la pieza y líneas, arcos, círculos o splines de un boceto (haga clic de nuevo para quitar una)."
+  ],
+  "nurbs.ui.join.sketch_add": [
+    "Add a sketch curve…",
+    "Dropdown: take a sketch curve into Join.",
+    "Agregar una curva de boceto…"
+  ],
+  "nurbs.ui.join.sketch_name": [
+    "{sketch}, {kind} {n}",
+    "A sketch curve picked for Join.",
+    "{sketch}, {kind} {n}"
+  ],
+  "nurbs.ui.join.kind.line": [
+    "line",
+    "Sketch curve kind.",
+    "línea"
+  ],
+  "nurbs.ui.join.kind.arc": [
+    "arc",
+    "Sketch curve kind.",
+    "arco"
+  ],
+  "nurbs.ui.join.kind.circle": [
+    "circle",
+    "Sketch curve kind.",
+    "círculo"
+  ],
+  "nurbs.ui.join.kind.spline": [
+    "spline",
+    "Sketch curve kind.",
+    "spline"
+  ],
+  "nurbs.ui.join.kind.ellipse": [
+    "ellipse",
+    "Sketch curve kind.",
+    "elipse"
+  ],
+  "nurbs.ui.join.kind.conic": [
+    "conic",
+    "Sketch curve kind.",
+    "cónica"
+  ],
+  "nurbs.ui.join.done": [
+    "Joined {n} curves into one; the originals are kept.",
+    "Result of Join.",
+    "Se unieron {n} curvas en una; las originales se conservan."
+  ],
+  "nurbs.ui.join.closed": [
+    "It is closed.",
+    "After a join result.",
+    "Está cerrada."
+  ],
+  "nurbs.ui.join.fitted": [
+    "A curved edge was fitted within {mm} mm.",
+    "After a join result.",
+    "Una arista curva se ajustó a {mm} mm."
+  ],
+  "nurbs.ui.join.smoothed": [
+    "Corners rounded: {n}. The greatest distance moved is {mm} mm.",
+    "Result of Smooth the corners.",
+    "Esquinas redondeadas: {n}. La mayor distancia movida es {mm} mm."
+  ],
+  "nurbs.ui.join.no_corners": [
+    "There was no sharp corner to round.",
+    "Result of Smooth the corners.",
+    "No había ninguna esquina viva que redondear."
+  ],
+  "nurbs.ui.join.kept": [
+    "Corners that fold back and stay sharp: {n}.",
+    "After a smooth result.",
+    "Esquinas que se pliegan hacia atrás y siguen vivas: {n}."
+  ],
+  "nurbs.ui.opt.smooth": [
+    "Smooth the corners",
+    "Option of Join.",
+    "Suavizar las esquinas"
+  ],
+  "nurbs.ui.opt.smooth_tol": [
+    "Corners may move (mm)",
+    "Option of Join.",
+    "Las esquinas pueden moverse (mm)"
+  ],
+  "nurbs.ui.g.on_surface": [
+    "Curves on a surface",
+    "Panel group heading: draw a curve on a surface and offset it along the surface.",
+    "Curvas sobre una superficie"
+  ],
+  "nurbs.ui.need.on_surface": [
+    "Click places on a surface or a face of the part, in order: {have} so far (at least 2).",
+    "Curve on surface: what is still missing.",
+    "Haga clic en puntos de una superficie o de una cara de la pieza, en orden: {have} hasta ahora (al menos 2)."
+  ],
+  "nurbs.ui.onsurf.ready": [
+    "{have} points. Click to add more, drag one to move it, then press Make.",
+    "Curve on surface: enough points are placed.",
+    "{have} puntos. Haga clic para añadir más, arrastre uno para moverlo y pulse Crear."
+  ],
+  "nurbs.ui.onsurf.hint": [
+    "All points go on one surface. Click the first point again to close the curve. After it is made, drag its points in the view to edit it.",
+    "Curve on surface: how it works.",
+    "Todos los puntos van en una sola superficie. Haga clic de nuevo en el primer punto para cerrar la curva. Una vez creada, arrastre sus puntos en la vista para editarla."
+  ],
+  "nurbs.ui.onsurf.drop": [
+    "Remove last point",
+    "Button: take back the last clicked point.",
+    "Quitar el último punto"
+  ],
+  "nurbs.ui.onsurf.free": [
+    "Free",
+    "Curve on surface: this end follows no other curve.",
+    "Libre"
+  ],
+  "nurbs.ui.onsurf.match.G0": [
+    "Position",
+    "Curve on surface: meet the other curve's end.",
+    "Posición"
+  ],
+  "nurbs.ui.onsurf.match.G1": [
+    "Position and tangent",
+    "Curve on surface: meet the other curve's end in its direction.",
+    "Posición y tangente"
+  ],
+  "nurbs.ui.onsurf.match.G2": [
+    "Position, tangent and curvature",
+    "Curve on surface: meet the other curve's end in its direction and with its curvature.",
+    "Posición, tangente y curvatura"
+  ],
+  "nurbs.ui.onsurf.joint": [
+    "{side} joint: curvature {k} 1/mm (radius {r} mm), within {pct} % of the other curve's.",
+    "Result of Curve on surface with a curvature match, measured. {side} = Start or End.",
+    "Unión en {side}: curvatura {k} 1/mm (radio {r} mm), a menos del {pct} % de la de la otra curva."
+  ],
+  "nurbs.ui.onsurf.joint_straight": [
+    "{side} joint: both curves are straight there (no curvature).",
+    "Result of Curve on surface with a curvature match where neither curve bends.",
+    "Unión en {side}: ambas curvas son rectas ahí (sin curvatura)."
+  ],
+  "nurbs.ui.onsurf.name": [
+    "Curve on {surface}",
+    "Name given to a new curve drawn on a surface.",
+    "Curva en {surface}"
+  ],
+  "nurbs.ui.onsurf.offset_name": [
+    "{curve} offset {mm}",
+    "Name given to an offset curve.",
+    "{curve} desfasada {mm}"
+  ],
+  "nurbs.ui.onsurf.done": [
+    "Curve on the surface: {n} points, {len} mm long, at most {mm} mm from the surface (tolerance {tol}).",
+    "Result of Curve on surface.",
+    "Curva sobre la superficie: {n} puntos, {len} mm de longitud, como máximo a {mm} mm de la superficie (tolerancia {tol})."
+  ],
+  "nurbs.ui.onsurf.closed": [
+    "The curve is closed.",
+    "Result of Curve on surface.",
+    "La curva es cerrada."
+  ],
+  "nurbs.ui.onsurf.face_added": [
+    "The face of the part was added to the surfaces so the curve has something to lie on; it does not follow later changes of the part.",
+    "Result of Curve on surface drawn on a part face.",
+    "La cara de la pieza se añadió a las superficies para que la curva tenga dónde apoyarse; no sigue los cambios posteriores de la pieza."
+  ],
+  "nurbs.ui.onsurf.offset_hint": [
+    "The distance is measured along the surface. A positive distance goes to the left of the curve's direction, seen from the front of the surface; a negative one to the right.",
+    "Offset along surface: what the sign means.",
+    "La distancia se mide sobre la superficie. Una distancia positiva va a la izquierda del sentido de la curva, vista desde el frente de la superficie; una negativa, a la derecha."
+  ],
+  "nurbs.ui.onsurf.offset_done": [
+    "Offset {d} mm along the surface: {len} mm long, within {mm} mm (tolerance {tol}).",
+    "Result of Offset curve on surface.",
+    "Desfase de {d} mm sobre la superficie: {len} mm de longitud, con una diferencia de {mm} mm como máximo (tolerancia {tol})."
+  ],
+  "nurbs.ui.onsurf.no_surface": [
+    "That click is not on the surface the curve is on. All points go on one surface.",
+    "Curve on surface: a click elsewhere.",
+    "Ese clic no está en la superficie de la curva. Todos los puntos van en una sola superficie."
+  ],
+  "nurbs.ui.onsurf.miss": [
+    "Click on a surface or on a face of the part.",
+    "Curve on surface: a click on nothing.",
+    "Haga clic en una superficie o en una cara de la pieza."
+  ],
+  "nurbs.ui.onsurf.no_face": [
+    "That face cannot be taken as a surface here: use a flat or round face, or make a surface first.",
+    "Curve on surface: an unsupported part face.",
+    "Esa cara no se puede tomar como superficie: use una cara plana o redonda, o cree primero una superficie."
+  ],
+  "nurbs.ui.onsurf.moved": [
+    "Point moved. The curve is still on the surface.",
+    "After dragging a point of a curve on a surface.",
+    "Punto movido. La curva sigue sobre la superficie."
+  ],
+  "nurbs.ui.onsurf.gone": [
+    "The surface this curve was drawn on is no longer there, so its points cannot be moved.",
+    "Dragging after the surface was deleted.",
+    "La superficie sobre la que se dibujó esta curva ya no está, así que sus puntos no se pueden mover."
+  ],
+  "nurbs.ui.opt.closed": [
+    "Closed",
+    "Option: the curve returns to its first point.",
+    "Cerrada"
+  ],
+  "nurbs.ui.opt.start_to": [
+    "Start at",
+    "Option: begin at an end of another curve.",
+    "Empezar en"
+  ],
+  "nurbs.ui.opt.start_match": [
+    "Start match",
+    "Option: how closely the start follows the other curve.",
+    "Ajuste inicial"
+  ],
+  "nurbs.ui.opt.end_to": [
+    "End at",
+    "Option: finish at an end of another curve.",
+    "Terminar en"
+  ],
+  "nurbs.ui.opt.end_match": [
+    "End match",
+    "Option: how closely the end follows the other curve.",
+    "Ajuste final"
+  ],
+  "nurbs.ui.onsurf.face_name": [
+    "Face {n}",
+    "Name of a surface made from a face of the part.",
+    "Cara {n}"
+  ],
+  "nurbs.ui.poles.title": [
+    "Move points",
+    "Heading in the Control net card.",
+    "Mover puntos"
+  ],
+  "nurbs.ui.poles.show": [
+    "Show the net to pick its control points in the view.",
+    "Note when the net is hidden.",
+    "Muestre la red para elegir sus puntos de control en la vista."
+  ],
+  "nurbs.ui.poles.hint": [
+    "Click a control point in the view (Shift adds). Then drag an arrow, or type a distance.",
+    "Note with no point picked.",
+    "Haga clic en un punto de control en la vista (Mayús agrega). Luego arrastre una flecha o escriba una distancia."
+  ],
+  "nurbs.ui.poles.picked": [
+    "Points picked: {n}. Drag the U, V or N arrow, or type a distance.",
+    "Note with points picked. {n} = count.",
+    "Puntos elegidos: {n}. Arrastre la flecha U, V o N, o escriba una distancia."
+  ],
+  "nurbs.ui.poles.row": [
+    "Row",
+    "Table heading: row of the control point.",
+    "Fila"
+  ],
+  "nurbs.ui.poles.col": [
+    "Column",
+    "Table heading: column of the control point.",
+    "Columna"
+  ],
+  "nurbs.ui.poles.weight": [
+    "Weight",
+    "Table heading: weight of the control point.",
+    "Peso"
+  ],
+  "nurbs.ui.poles.dir": [
+    "Direction",
+    "Field: the direction to move in (U, V, N, X, Y, Z).",
+    "Dirección"
+  ],
+  "nurbs.ui.poles.dist": [
+    "Distance (mm)",
+    "Field: how far to move.",
+    "Distancia (mm)"
+  ],
+  "nurbs.ui.poles.move": [
+    "Move",
+    "Button.",
+    "Mover"
+  ],
+  "nurbs.ui.poles.clear": [
+    "Clear picks",
+    "Button: unpick the control points.",
+    "Quitar selección"
+  ],
+  "nurbs.ui.poles.done": [
+    "Control points moved: {n}, by {d} mm along {dir}. The surface moved at most {max} mm.",
+    "Result line. {n} = count, {d} = distance, {dir} = U V N X Y Z, {max} = greatest movement of the surface.",
+    "Puntos de control movidos: {n}, {d} mm en {dir}. La superficie se movió como máximo {max} mm."
+  ],
+  "nurbs.ui.opt.passes": [
+    "Most passes",
+    "Fair surface option: the most smoothing passes.",
+    "Máximo de pasadas"
+  ],
+  "nurbs.ui.fair.done": [
+    "Faired in {n} passes. The surface moved at most {moved} mm (limit {tol} mm). Roughness (how fast the bending changes, 1/m²): {before} before, {after} after, {pct} % less.",
+    "Status line after Fair surface: measured numbers.",
+    "Suavizada en {n} pasadas. La superficie se movió como máximo {moved} mm (límite {tol} mm). Rugosidad (qué tan rápido cambia la flexión, 1/m²): {before} antes, {after} después, {pct} % menos."
+  ],
+  "nurbs.ui.fair.none": [
+    "Nothing to fair within {tol} mm: the surface stayed as it was. Roughness (1/m²): {before}.",
+    "Status line after Fair surface when no step fit.",
+    "Nada que suavizar dentro de {tol} mm: la superficie quedó igual. Rugosidad {before}."
+  ],
+  "nurbs.ui.fair.stop.passes": [
+    "It stopped at the number of passes asked for.",
+    "Fair surface: why it stopped.",
+    "Se detuvo en el número de pasadas pedido."
+  ],
+  "nurbs.ui.fair.stop.tolerance": [
+    "It stopped because the next pass would leave the tolerance.",
+    "Fair surface: why it stopped.",
+    "Se detuvo porque la siguiente pasada saldría de la tolerancia."
+  ],
+  "nurbs.ui.fair.stop.converged": [
+    "It stopped because another pass gains nothing.",
+    "Fair surface: why it stopped.",
+    "Se detuvo porque otra pasada no mejora nada."
   ]
 }

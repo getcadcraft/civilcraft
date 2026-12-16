@@ -6,6 +6,9 @@
  * Ø200 rim picked), toolpaths and the stock simulated in the compute worker with no gouges, playback, the stock
  * overlay, GRBL G-code downloaded and read back by test-cam.mjs's parser (hole points at the bolt circle, depths,
  * arcs), the study saved in the part, one toolbar row at 1440 px, back to Design, no console errors.
+ *   node tools/partcraft-test/browser-manufacture.mjs --order   (0.15 MW.721: operations ordered by tool, on the lab URL)
+ *   node tools/partcraft-test/browser-manufacture.mjs --manual  (0.15 MW.725: a manual G-code step between operations, on the lab URL)
+ *   node tools/partcraft-test/browser-manufacture.mjs --pattern (0.15 MW.727: a setup's operations cut again at more places, on the lab URL)
  *   node tools/partcraft-test/browser-manufacture.mjs [--state /tmp/claude-0/pc-browser-state.json] [--out dir]
  */
 import fs from 'node:fs';
@@ -508,12 +511,456 @@ export async function runTabs(h) {
   ok(h.problems.length === 0, 'tabs: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
 }
 
+/** 0.15 MW.721: the operations ordered by tool. Run with --order (against the lab URL). */
+export async function runOrder(h) {
+  const { page, ok, pc, built, tool, shot, F } = h;
+  const ops = () => pc(() => window.partcraft.part.studies.manufacture.ops.map((o) => o.tool).join(' '));
+  const names = () => pc(() => window.partcraft.part.studies.manufacture.ops.map((o) => o.name).join(' | '));
+  const changes = async () => (await page.textContent('[data-mchanges]')).trim();
+  const idle = () => page.waitForFunction(() => !/Generating/.test(document.querySelector('[data-status]')?.textContent || '') && !!document.querySelector('[data-mprogram]'), null, { timeout: 180000 }).then(() => page.waitForTimeout(700)).then(() => page.waitForFunction(() => !/Generating/.test(document.querySelector('[data-status]')?.textContent || ''), null, { timeout: 180000 }));
+  const addOp = async (type, toolId) => {
+    const n = await pc(() => window.partcraft.part.studies.manufacture.ops.length);
+    await tool('manufacture-' + type);
+    await page.waitForFunction((n) => window.partcraft.part.studies.manufacture.ops.length === n + 1, n);
+    await page.locator('select:has(option[value="em6"])').first().selectOption(toolId);
+    await page.waitForFunction(([n, t]) => window.partcraft.part.studies.manufacture.ops[n].tool === t, [n, toolId]);
+  };
+  const fresh = async () => {
+    await pc((t) => window.partcraft.openText(t, 'Flange.partcraft.json'), JSON.stringify(F.flange().part));
+    await built();
+    await page.selectOption('[data-workspace]', 'manufacture');
+    await page.click('[data-mtab="ops"]').catch(() => {});
+    await page.click('[data-mnew]');
+    await page.waitForFunction(() => !!window.partcraft.part.studies?.manufacture);
+    await page.click('[data-mtab="ops"]');
+  };
+  await pc(() => window.partcraft.exactReady());
+  console.log('\n== 1: five operations with tools A B A B A');
+  await fresh();
+  for (const t of ['em6', 'em3', 'em6', 'em3', 'em6']) await addOp('face', t);
+  await idle();
+  ok(await changes() === 'Tool changes: 4', '1: the list reads "' + await changes() + '"');
+  await shot('order-1-before');
+  console.log('\n== 2: Order by tool');
+  const was = await names();
+  await page.click('[data-morder]');
+  await page.waitForSelector('[data-morderbox]');
+  const rows = await page.$$eval('[data-morderlist] li', (l) => l.map((x) => x.textContent));
+  ok(rows.map((r) => r.split(' · ')[1].split(' ')[0]).join(' ') === 'T1 T1 T1 T2 T2', '2: the box lists ' + rows.join(' / '));
+  ok((await page.textContent('[data-mordersaving]')) === 'Tool changes: 4 → 1', '2: "' + await page.textContent('[data-mordersaving]') + '"');
+  await shot('order-2-box');
+  await page.click('[data-mordercancel]');
+  ok(await ops() === 'em6 em3 em6 em3 em6' && !(await page.$('[data-morderbox]')), '2: Cancel changes nothing');
+  await page.click('[data-morder]');
+  await page.click('[data-morderok]');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[1].tool === 'em6');
+  await idle();
+  ok(await ops() === 'em6 em6 em6 em3 em3' && await changes() === 'Tool changes: 1', '2: OK: the list is in that order, ' + await changes());
+  await shot('order-2-after');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-mpost]')]);
+  const file = path.join(h.OUT, 'order.nc');
+  await dl.saveAs(file);
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  const calls = lines.filter((l) => /^(N\d+ )?T\d+( M6)?$/.test(l)), stops = lines.filter((l) => /^(N\d+ )?M0$/.test(l));
+  ok(calls.join() === 'T1,T2' && stops.length === 1, '2: the saved program (' + dl.suggestedFilename() + ') calls ' + calls.join(', ') + ' with ' + stops.length + ' tool-change stop');
+  console.log('\n== 3: Undo once');
+  await page.locator('[data-mtab="ops"]').focus();
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[1].tool === 'em3', null, { timeout: 10000 });
+  await idle();
+  ok(await ops() === 'em6 em3 em6 em3 em6' && await changes() === 'Tool changes: 4' && await names() === was, '3: one Undo: the old order is back, ' + await changes());
+  console.log('\n== 5: already the best order');
+  await page.click('[data-morder]');
+  await page.click('[data-morderok]');
+  await idle();
+  const best = await pc(() => JSON.stringify(window.partcraft.part.studies.manufacture));
+  await page.click('[data-morder]');
+  await page.waitForTimeout(300);
+  ok(!(await page.$('[data-morderbox]')) && /Nothing to gain/.test(await page.textContent('[data-status]')) && await pc(() => JSON.stringify(window.partcraft.part.studies.manufacture)) === best, '5: "' + (await page.textContent('[data-status]')).trim() + '", nothing changed');
+  console.log('\n== 6: save and reload');
+  const saved = await pc(() => JSON.stringify(window.partcraft.part));
+  await pc((t) => window.partcraft.openText(t, 'Flange.partcraft.json'), JSON.stringify(F.flange().part));
+  await built();
+  await pc((t) => window.partcraft.openText(t, 'Flange.partcraft.json'), saved);
+  await built();
+  ok(await ops() === 'em6 em6 em6 em3 em3', '6: saved and reopened: ' + await ops());
+  console.log('\n== 4: a rest pass of tool A after a parent of tool B');
+  await fresh();
+  await addOp('face', 'em6');
+  await addOp('face', 'bn8');
+  await addOp('pocket', 'bn8');
+  await page.waitForSelector('[data-mpick][aria-pressed="true"]');
+  const at = await page.evaluate(() => {
+    const pcw = window.partcraft, view = pcw.view, THREE = pcw.host.THREE, rg = pcw.regen, rect = view.canvas.getBoundingClientRect();
+    const i = rg.faces.findIndex((f) => f.name === 'f2.side:l17');
+    for (const [r, a] of [[62, -90], [62, 90], [62, 0], [62, 180], [88, -60], [88, 120]]) {
+      const v = new THREE.Vector3(r * Math.cos(a * Math.PI / 180), rg.faces[i].o[1], r * Math.sin(a * Math.PI / 180)).project(view.camera);
+      const x = rect.left + (v.x + 1) / 2 * rect.width, y = rect.top + (1 - v.y) / 2 * rect.height;
+      const hit = view.pickAt(x, y, { edges: false });
+      if (hit && hit.face === i) return { x, y };
+    }
+    return null;
+  });
+  await page.mouse.click(at.x, at.y);
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[2].geo.faces.length === 1);
+  await page.click('[data-mpick]');
+  await page.selectOption('[data-mdetail]', 'em6');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops.length === 4);
+  await addOp('face', 'em6');
+  await idle();
+  ok(await ops() === 'em6 bn8 bn8 em6 em6' && await changes() === 'Tool changes: 2', '4: face A, face B, pocket B, its rest pass A, face A: ' + await changes());
+  await page.click('[data-morder]');
+  await page.click('[data-morderok]');
+  await idle();
+  const got = await pc(() => window.partcraft.part.studies.manufacture.ops.map((o) => ({ id: o.id, tool: o.tool, restOf: o.restOf || null })));
+  const rest = got.findIndex((o) => o.restOf), parent = got.findIndex((o) => o.id === got[rest].restOf);
+  ok(await ops() === 'bn8 bn8 em6 em6 em6' && rest > parent && await changes() === 'Tool changes: 1', '4: ' + await names() + ' — the rest pass stays after its parent, ' + await changes());
+  await shot('order-4-rest');
+  ok(h.problems.length === 0, 'order: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
+}
+
+/** 0.15 MW.725: the person's own lines between two operations. Run with --manual (against the lab URL). */
+export async function runManual(h) {
+  const { page, ok, pc, built, tool, shot, F } = h;
+  const list = () => pc(() => window.partcraft.part.studies.manufacture.ops.map((o) => (o.type === 'manual' ? 'M' : o.tool)).join(' '));
+  const idle = async () => {
+    const quiet = () => !/Generating/.test(document.querySelector('[data-status]')?.textContent || '') && !!document.querySelector('[data-mtime]');
+    await page.waitForTimeout(600);
+    await page.waitForFunction(quiet, null, { timeout: 180000 });
+    await page.waitForTimeout(700);
+    await page.waitForFunction(quiet, null, { timeout: 180000 });
+  };
+  const addFace = async (toolId) => {
+    const n = await pc(() => window.partcraft.part.studies.manufacture.ops.length);
+    await tool('manufacture-face');
+    await page.waitForFunction((n) => window.partcraft.part.studies.manufacture.ops.length === n + 1, n);
+    await page.locator('select:has(option[value="em6"])').first().selectOption(toolId);
+    await page.waitForFunction(([n, t]) => window.partcraft.part.studies.manufacture.ops[n].tool === t, [n, toolId]);
+  };
+  const addStep = async () => {
+    const n = await pc(() => window.partcraft.part.studies.manufacture.ops.length);
+    await tool('manufacture-more');
+    await page.click('[data-madd="manual"]');
+    await page.waitForFunction((n) => window.partcraft.part.studies.manufacture.ops.length === n + 1, n);
+    await page.click('[data-maddclose]');
+  };
+  const type = async (sel, text) => { await page.fill(sel, text); await page.locator(sel).evaluate((e) => e.blur()); };
+  const control = async (kind) => {
+    await page.locator('select:has(option[value="heidenhain"])').first().selectOption(kind);
+    await page.waitForFunction((k) => window.partcraft.part.studies.manufacture.setup.machine.post === k, kind);
+    await idle();
+  };
+  const post = async (name) => {
+    const [dl] = await Promise.all([page.waitForEvent('download'), tool('manufacture-post')]);
+    const file = path.join(h.OUT, name + path.extname(dl.suggestedFilename()));
+    await dl.saveAs(file);
+    return fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  };
+  const time = async () => [await page.getAttribute('[data-mtime]', 'data-mtime'), await page.getAttribute('[data-mplay]', 'max')].join(' / ');
+  const selectStep = async () => { await page.click('[data-mtab="ops"]'); await page.locator('.pc-list [data-mop]').nth((await list()).split(' ').indexOf('M')).click(); };
+  await pc(() => window.partcraft.exactReady());
+  await pc((t) => window.partcraft.openText(t, 'Flange.partcraft.json'), JSON.stringify(F.flange().part));
+  await built();
+  await page.selectOption('[data-workspace]', 'manufacture');
+  await page.click('[data-mtab="ops"]').catch(() => {});
+  await page.click('[data-mnew]');
+  await page.waitForFunction(() => !!window.partcraft.part.studies?.manufacture);
+  await page.click('[data-mtab="ops"]');
+  await addFace('em6'); await addFace('em3');
+  await idle();
+  const time0 = await time();
+  const plain = await post('plain');
+  console.log('\n== 1: Add > Manual G-code');
+  await addStep();
+  await type('#pc-mname', 'Move the clamp');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[2].name === 'Move the clamp');
+  await type('[data-mlines]', 'M0');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[2].lines.join() === 'M0');
+  await idle();
+  ok(await list() === 'em6 em3 M' && (await page.textContent('.pc-list')).includes('Move the clamp') && (await page.textContent('.pc-list')).includes('lines: 1'), '1: it stands in the list: "' + (await page.locator('.pc-list [data-mop]').nth(2).textContent()).trim() + '"');
+  ok(await page.locator('[data-mmanualwarn]').isHidden(), '1: M0 gives no warning');
+  await page.click('[data-mup]');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[1].type === 'manual');
+  await idle();
+  ok(await list() === 'em6 M em3', '1: Up puts it between the two operations');
+  await shot('manual-1-list');
+  console.log('\n== 2: Post');
+  const names = await pc(() => window.partcraft.part.studies.manufacture.ops.map((o) => o.name));
+  const between = (lines, c, label) => {
+    const bare = lines.map((l) => (label === 'heidenhain' ? l.replace(/^\d+ /, '') : l));
+    const at = bare.indexOf(c);
+    const a = bare.findIndex((l) => l.includes(names[0])), b = bare.findIndex((l) => l.includes(names[2]));
+    const after = bare.slice(b).join('\n');
+    ok(a >= 0 && at > a && b > at && bare[at + 1] === 'M0', `2: ${label}: "${bare.slice(at, at + 2).join('" then "')}" between "${names[0]}" and "${names[2]}"`);
+    ok(label === 'heidenhain' ? /TOOL CALL \d+ Z S\d+/.test(after) && /\bM3\b/.test(after) && / F\d+/.test(after) : /S\d+ M3/.test(after) && /F\d+/.test(after) && /G54/.test(after), `2: ${label}: the second operation states spindle and feed again: ${bare.slice(b, b + 7).join(' | ')}`);
+  };
+  between(await post('grbl'), '(Move the clamp)', 'GRBL');
+  await control('fanuc');
+  between(await post('fanuc'), '(Move the clamp)', 'fanuc');
+  await control('heidenhain');
+  between(await post('heidenhain'), '; Move the clamp', 'heidenhain');
+  await control('grbl');
+  console.log('\n== 3: Suppress');
+  await selectStep();
+  await page.click('[data-msuppress]');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[1].suppressed === true);
+  await idle();
+  ok((await post('suppressed')).join('\n') === plain.join('\n'), '3: switched off: the posted file is the same as with no step');
+  await page.click('[data-msuppress]');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[1].suppressed === false);
+  await idle();
+  console.log('\n== 4: a motion line');
+  await selectStep();
+  await type('[data-mlines]', 'G0 X0 Y0');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[1].lines[0] === 'G0 X0 Y0');
+  await idle();
+  await selectStep();
+  const warn = page.locator('[data-mmanualwarn]');
+  ok(await warn.isVisible() && (await warn.textContent()) === 'The simulation and the time do not read these lines.', '4: the warning shows: "' + await warn.textContent() + '"');
+  await shot('manual-4-warning');
+  ok((await post('motion')).includes('G0 X0 Y0'), '4: Post still works and writes the line');
+  console.log('\n== 5: Simulate');
+  await tool('manufacture-simulate');
+  await idle();
+  ok(await time() === time0, '5: time and moves as before the step: ' + await time() + ' (was ' + time0 + ')');
+  await page.locator('[data-mplay]').evaluate((e) => { e.value = e.max; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok((await page.textContent('[data-mwhere]')).includes(names[2]), '5: playback ends in the second operation: ' + await page.textContent('[data-mwhere]'));
+  console.log('\n== 6: Order by tool, A B | step | A');
+  await addFace('em6');
+  await idle();
+  await selectStep();
+  await page.click('[data-mdown]');
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[2].type === 'manual');
+  await idle();
+  ok(await list() === 'em6 em3 M em6', '6: the list is A B | step | A');
+  await page.click('[data-morder]');
+  await page.waitForTimeout(300);
+  ok(!(await page.$('[data-morderbox]')) && await list() === 'em6 em3 M em6' && /Nothing to gain/.test(await page.textContent('[data-status]')), '6: the A after the step stays after it: "' + (await page.textContent('[data-status]')).trim() + '"');
+  ok((await page.textContent('[data-mchanges]')).trim() === 'Tool changes: 2', '6: the step is not counted as a tool change: ' + await page.textContent('[data-mchanges]'));
+  console.log('\n== 7: Undo, save and reload');
+  const undo = async (n) => { for (let k = 0; k < n; k++) { await page.locator('[data-mtab="ops"]').focus(); await page.keyboard.press('Control+z'); await page.waitForTimeout(350); } };
+  const before = await pc(() => JSON.stringify(window.partcraft.part.studies.manufacture.ops));
+  let n = 0;
+  while ((await list()).includes('M') && n < 20) { await undo(1); n++; }
+  ok(!(await list()).includes('M'), '7: Undo takes the step out (' + n + ' presses back to before it): ' + await list());
+  for (let k = 0; k < n; k++) { await page.locator('[data-mtab="ops"]').focus(); await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(350); }
+  ok(await pc(() => JSON.stringify(window.partcraft.part.studies.manufacture.ops)) === before, '7: Redo brings it back');
+  await selectStep();
+  await page.click('[data-mdelete]');
+  await page.waitForFunction(() => !window.partcraft.part.studies.manufacture.ops.some((o) => o.type === 'manual'));
+  await undo(1);
+  ok(await pc(() => JSON.stringify(window.partcraft.part.studies.manufacture.ops)) === before, '7: Delete, then one Undo: the step is back');
+  const saved = await pc(() => JSON.stringify(window.partcraft.part));
+  await pc((t) => window.partcraft.openText(t, 'Flange.partcraft.json'), JSON.stringify(F.flange().part));
+  await built();
+  await pc((t) => window.partcraft.openText(t, 'Flange.partcraft.json'), saved);
+  await built();
+  ok(await pc(() => JSON.stringify(window.partcraft.part.studies.manufacture.ops)) === before && await list() === 'em6 em3 M em6', '7: saved and reopened: ' + await list());
+  await page.selectOption('[data-workspace]', 'manufacture');
+  await idle();
+  await selectStep();
+  await shot('manual-7-reopened');
+  ok(h.problems.length === 0, 'manual: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
+}
+
+/** 0.15 MW.727: the same part at more places. Run with --pattern (against the lab URL). */
+export async function runPattern(h) {
+  const { page, ok, pc, built, tool, shot } = h;
+  const idle = async () => {
+    const quiet = () => !/Generating/.test(document.querySelector('[data-status]')?.textContent || '') && !/Generating/.test(document.querySelector('[data-mprogram]')?.textContent || '');
+    for (let k = 0; k < 2; k++) { await page.waitForTimeout(700); await page.waitForFunction(quiet, null, { timeout: 180000 }); }
+  };
+  const tab = async (k) => { await page.click(`[data-mtab="${k}"]`); await page.waitForTimeout(150); };
+  const setup = () => pc(() => JSON.parse(JSON.stringify(window.partcraft.part.studies.manufacture.setup)));
+  const post = async (name) => {
+    await tab('ops');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-mpost]')]);
+    const file = path.join(h.OUT, name + path.extname(dl.suggestedFilename()));
+    await dl.saveAs(file);
+    return fs.readFileSync(file, 'utf8');
+  };
+  const pick = async (key, v) => { await tab('setup'); await page.selectOption(`[data-mpattern="${key}"]`, v); await idle(); };
+  const type = async (key, v) => { await tab('setup'); const el = page.locator(`[data-mpattern="${key}"]`); await el.fill(String(v)); await el.press('Tab'); await idle(); };
+  const seconds = async () => { await tab('ops'); return Number(await page.getAttribute('[data-mtime]', 'data-mtime')); };
+  const overlay = (id) => pc((id) => { const o = window.partcraft.view.overlays.get(id); if (!o) return null; let lines = 0, light = 0; o.traverse((c) => { if (c.isLineSegments) { lines++; if (c.userData.places === 'copy') light++; } }); return { lines, light }; }, id);
+  const lines = (g) => g.split('\n');
+  const notes = (g) => lines(g).filter((l) => /^\(Place /.test(l)).map((l) => l.slice(1, -1).replace('Place ', '').replace(/ of \d+,/, ':'));
+  const changes = (g) => lines(g).filter((l) => l === 'M0').length;
+  const arcs = (g) => lines(g).filter((l) => /^G[23]\b/.test(l)).map((l) => (l.match(/I-?[\d.]+ J-?[\d.]+/) || [''])[0]);
+
+  console.log('\n== a 50 x 35 x 10 bracket with a 20 x 19 pocket and a drilled hole');
+  const json = await pc(() => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Bracket');
+    const a = S.newSketch(); S.addRect(a, [0, 0], [50, 35]);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: a });
+    const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10 });
+    const b = S.newSketch(); S.addRect(b, [6, 8], [26, 27]); S.addCircle(b, [38, 17.5], 3);
+    const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: b });
+    P.addFeature(part, 'extrude', { sketch: s2.id, op: 'cut', end: 'blind', depth: 10 });
+    return JSON.stringify(part);
+  });
+  await pc(() => window.partcraft.exactReady());
+  await pc((t) => window.partcraft.openText(t, 'Bracket.partcraft.json'), json);
+  await built();
+  // the pocket is 5 deep, the hole goes through: cut separately so each has its own depth
+  const part2 = await pc(() => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Bracket');
+    const a = S.newSketch(); S.addRect(a, [0, 0], [50, 35]);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: a });
+    const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10 });
+    const b = S.newSketch(); S.addRect(b, [6, 8], [26, 27]);
+    const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: b });
+    P.addFeature(part, 'extrude', { sketch: s2.id, op: 'cut', end: 'blind', depth: 5 });
+    const c = S.newSketch(); S.addCircle(c, [38, 17.5], 3);
+    const s3 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: c });
+    P.addFeature(part, 'extrude', { sketch: s3.id, op: 'cut', end: 'blind', depth: 10 });
+    return JSON.stringify(part);
+  });
+  await pc((t) => window.partcraft.openText(t, 'Bracket.partcraft.json'), part2);
+  await built();
+  await page.selectOption('[data-workspace]', 'manufacture');
+  await page.click('[data-mnew]');
+  await page.waitForFunction(() => !!window.partcraft.part.studies?.manufacture);
+  // the two operations (6 mm end mill, 6 mm drill) with the pocket floor and the hole picked by their names
+  const withOps = await pc(() => {
+    const rg = window.partcraft.regen, part = JSON.parse(JSON.stringify(window.partcraft.part)), st = part.studies.manufacture;
+    const up = rg.faces.filter((f) => f.type === 'plane' && f.n && f.n[1] > 0.9);
+    const floor = up.find((f) => Math.abs(f.at[1] - Math.max(...up.map((g) => g.at[1])) + 5) < 1e-3);
+    const holes = rg.faces.filter((f) => f.type === 'cylinder' && Math.abs(f.r - 3) < 1e-6);
+    const ref = (f) => ({ name: f.name, at: f.at.slice() });
+    const drill = { ...st.tools.find((x) => x.kind === 'drill'), id: 'dr6', number: 9, d: 6, name: '' };
+    st.tools.push(drill);
+    st.ops = [
+      { id: 'po', type: 'pocket', name: 'Pocket', tool: 'em6', geo: { faces: [ref(floor)], edges: [] }, params: {} },
+      { id: 'dr', type: 'drill', name: 'Hole', tool: 'dr6', geo: { faces: holes.map(ref), edges: [] }, params: {} },
+    ];
+    return JSON.stringify(part);
+  });
+  await pc((t) => window.partcraft.openText(t, 'Bracket.partcraft.json'), withOps);
+  await built();
+  await page.selectOption('[data-workspace]', 'manufacture');
+  await idle();
+  await tab('ops');
+  const t1 = await seconds(), g1 = Number(await page.getAttribute('[data-mgouges]', 'data-mgouges'));
+  const plain = await post('plain');
+  ok(!(await setup()).pattern && !notes(plain).length && changes(plain) === 1, `0: one part: two operations, one tool change, ${t1} s, no place lines`);
+
+  console.log('\n== 1: Setup, Pattern of the setup, Rows and columns 2 x 2 at 60 and 45 mm');
+  await pick('kind', 'grid');
+  await type('nx', 2); await type('ny', 2); await type('dx', 60); await type('dy', 45);
+  const s1 = (await setup()).pattern;
+  ok(s1.kind === 'grid' && s1.nx === 2 && s1.ny === 2 && s1.dx === 60 && s1.dy === 45, '1: kept in the setup: ' + JSON.stringify(s1));
+  ok(await page.locator('[data-mplace]').count() === 4 && (await page.textContent('[data-mplacecount]')).includes('4 of 4'), '1: four places listed with a switch each');
+  const ov = await overlay('manufacture-paths'), plate = await overlay('manufacture-plate');
+  ok(ov && ov.light > 0 && plate && plate.lines === 1, `1: the view draws the other places lighter (${ov?.light} light line sets of ${ov?.lines}) and the outline of the whole stock`);
+  const size = async () => { await tab('setup'); return (await page.locator('.pc-dl').filter({ hasText: 'Stock' }).first().textContent()).trim(); };
+  const stock = await size();
+  ok(/114 × 84|1\d\d(\.\d)? × 8\d/.test(stock), '1: the stock covers the four: ' + stock);
+  await shot('pattern-1-setup');
+
+  console.log('\n== 2: Simulate');
+  await tab('ops');
+  const t4 = await seconds(), g4 = Number(await page.getAttribute('[data-mgouges]', 'data-mgouges'));
+  ok(Math.abs((t4 - 15) - 4 * (t1 - 15)) <= 4, `2: four times the machining time of one part, with the one tool change of 15 s: ${t4} s against ${t1} s`);
+  ok(Math.abs(g4 - 4 * g1) <= Math.max(8, g1) && !(await page.$('[data-mpatternwarn]')), `2: no overlap or outside warning; gouge cells ${g4} (one part ${g1})`);
+  await page.locator('[data-mshowstock]').check(); await idle();
+  await shot('pattern-2-stock');
+  await page.click('[data-msimwin-open]');
+  await page.waitForSelector('[data-msimwin-canvas]');
+  await page.locator('[data-msimwin-bar]').evaluate((e) => { e.value = e.max; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForTimeout(800);
+  await shot('pattern-2-simwindow');
+  await page.click('[data-msimwin-close]');
+  await page.locator('[data-mshowstock]').uncheck();
+
+  console.log('\n== 3: Post (GRBL), every operation at all places');
+  const a = await post('all-places');
+  const want = ['1: X0 Y0', '2: X60 Y0', '3: X0 Y45', '4: X60 Y45'];
+  ok(notes(a).join('|') === [...want, ...want].join('|') && changes(a) === 1, `3: pocket four times then the hole four times, one tool change: ${notes(a).join(' | ')}`);
+  const ar = arcs(a), one = arcs(plain);
+  ok(one.length > 0 && ar.length === 4 * one.length && ar.every((v, i) => v === one[i % one.length]), `3: arcs keep I and J at every place (${one.length} per part, ${ar.length} in all; ${one[0]})`);
+  const block = (g, n) => { const l = lines(g); const at = l.map((x, i) => (/^\(Place /.test(x) ? i : -1)).filter((i) => i >= 0); return l.slice(at[n] + 1, at[n + 1] ? at[n + 1] - 1 : undefined); };
+  const xy = (b) => { const xs = [], ys = []; let m = false; for (const l of b) { const x = l.match(/X(-?[\d.]+)/), y = l.match(/Y(-?[\d.]+)/); if (/^G[23]\b|^G1\b|^X|^Y/.test(l)) { if (x) xs.push(+x[1]); if (y) ys.push(+y[1]); } } return [Math.min(...xs), Math.min(...ys)]; };
+  const m0 = xy(block(a, 0)), m3 = xy(block(a, 3));
+  ok(Math.abs(m3[0] - m0[0] - 60) < 0.002 && Math.abs(m3[1] - m0[1] - 45) < 0.002, `3: place 4's pocket is the first one moved by 60 and 45: ${m0} -> ${m3}`);
+
+  console.log('\n== 4: each place finished first');
+  await pick('order', 'place');
+  const b = await post('each-place');
+  const each = ['1: X0 Y0', '1: X0 Y0', '2: X60 Y0', '2: X60 Y0', '3: X0 Y45', '3: X0 Y45', '4: X60 Y45', '4: X60 Y45'];
+  ok(notes(b).join('|') === each.join('|') && changes(b) === 7, `4: pocket and hole of place 1, then place 2 …, ${changes(b)} tool changes`);
+  await pick('order', 'op');
+
+  console.log('\n== 5: place 3 switched off');
+  await tab('setup');
+  await page.click('[data-mplace="3"]'); await idle();
+  await tab('setup');
+  ok((await page.textContent('[data-mplacecount]')).includes('3 of 4'), '5: three of four places');
+  await shot('pattern-5-off');
+  const c = await post('three');
+  ok(notes(c).join('|') === ['1: X0 Y0', '2: X60 Y0', '4: X60 Y45', '1: X0 Y0', '2: X60 Y0', '4: X60 Y45'].join('|'), '5: three parts in the file: ' + notes(c).join(' | '));
+  const t3 = await seconds();
+  ok(Math.abs((t3 - 15) - 3 * (t1 - 15)) <= 4, `5: three parts in the simulation: ${t3} s`);
+  console.log('\n== 9: Undo steps back one change');
+  await page.locator('[data-mtab="ops"]').focus(); await page.keyboard.press('Control+z'); await idle();
+  ok(!(await setup()).pattern.off.length && (await setup()).pattern.dy === 45, '9: one Undo puts place 3 back and changes nothing else');
+  await page.locator('[data-mtab="ops"]').focus(); await page.keyboard.press('Control+Shift+z'); await idle();
+  ok((await setup()).pattern.off.join() === '2', '9: Redo switches it off again');
+
+  console.log('\n== 6: typed places');
+  await pick('kind', 'list');
+  ok((await setup()).pattern.list.length === 4 && await page.locator('[data-mplace]').count() === 4, '6: switching to typed places starts from the places of the rows and columns');
+  await pick('kind', 'list');
+  await tab('setup');
+  await page.fill('[data-mpattern="list"]', '0, 0\n80, 0\n80, 50'); await page.locator('[data-mpattern="list"]').evaluate((e) => e.blur()); await idle();
+  const d = await post('typed');
+  ok(notes(d).slice(0, 3).join('|') === ['1: X0 Y0', '2: X80 Y0', '3: X80 Y50'].join('|') && notes(d).length === 6, '6: three places at the typed offsets: ' + notes(d).join(' | '));
+  await tab('setup');
+  await page.fill('[data-mpattern="list"]', '0, 0\nx 80'); await page.locator('[data-mpattern="list"]').evaluate((e) => e.blur()); await page.waitForTimeout(500);
+  ok(/Line 2/.test(await page.textContent('[data-status]')) && (await setup()).pattern.list.length === 3, '6: a line that cannot be read is named and nothing changes: ' + (await page.textContent('[data-status]')).trim());
+  await tab('ops'); await tab('setup');
+  await shot('pattern-6-typed');
+
+  console.log('\n== 7: a typed stock too small');
+  await page.locator('.pc-props select:has(option[value="fixed"])').selectOption('fixed'); await idle();
+  await tab('setup');
+  const warn = (await page.locator('[data-mpatternwarn="outside"]').textContent().catch(() => '')).trim();
+  ok(/place 1, 2, 3\./.test(warn), '7: the places outside are named: "' + warn + '"');
+  await shot('pattern-7-small-stock');
+  const e = await post('small-stock');
+  ok(notes(e).length === 6 && /^M30$/m.test(e), '7: Post still works');
+  await tab('setup');
+  await page.locator('.pc-props select:has(option[value="fixed"])').selectOption('offset'); await idle();
+
+  console.log('\n== saved and reopened; 8: pattern off');
+  const before = JSON.stringify((await setup()).pattern), saved = await pc(() => JSON.stringify(window.partcraft.part));
+  await pc((t) => window.partcraft.openText(t, 'Bracket.partcraft.json'), json);
+  await built();
+  await pc((t) => window.partcraft.openText(t, 'Bracket.partcraft.json'), saved);
+  await built();
+  await page.selectOption('[data-workspace]', 'manufacture');
+  await idle(); await tab('setup');
+  ok(JSON.stringify((await setup()).pattern) === before && await page.locator('[data-mplace]').count() === 3, '9: saved and reopened, the pattern is kept: ' + before);
+  await pick('kind', '');
+  const off = await post('off');
+  ok(!(await setup()).pattern && off === plain, '8: Pattern Off: the posted file is byte for byte the one-part file');
+  ok(!(await overlay('manufacture-plate')), '8: the stock outline is gone');
+
+  console.log('\n== not offered with round stock');
+  await tab('setup');
+  await page.locator('.pc-props select:has(option[value="cylinder"])').selectOption('cylinder'); await idle(); await tab('setup');
+  ok(!!(await page.$('[data-mpatternno="cylinder"]')) && !(await page.$('[data-mpattern="kind"]')), 'the panel says why: ' + (await page.textContent('[data-mpatternno]')).trim());
+  ok(h.problems.length === 0, 'pattern: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if ((process.argv.includes('--tabs') || process.argv.includes('--open')) && process.argv.includes('--remote')) {   // the workstation: tools/gpu-remote/run.sh --session mw472 --lab -- tools/partcraft-test/browser-manufacture.mjs --tabs --remote --exact
+  if (process.argv.includes('--pattern') || process.argv.includes('--manual') || process.argv.includes('--order') || ((process.argv.includes('--tabs') || process.argv.includes('--open')) && process.argv.includes('--remote'))) {   // the workstation: tools/gpu-remote/run.sh --session mw472 --lab -- tools/partcraft-test/browser-manufacture.mjs --tabs --remote --exact
     const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
     const { launch, labCookie, BASE, machine } = await import('../gpu-remote/browser.mjs');
     const { exactInit, quietInit } = await import('./browser-harness.mjs');
-    const OUT = path.join(REPO, 'tmp/shots/partcraft-tabs'); fs.mkdirSync(OUT, { recursive: true });
+    const OUT = path.join(REPO, process.argv.includes('--pattern') ? 'tmp/shots/partcraft-pattern' : process.argv.includes('--manual') ? 'tmp/shots/partcraft-manual' : process.argv.includes('--order') ? 'tmp/shots/partcraft-order' : 'tmp/shots/partcraft-tabs'); fs.mkdirSync(OUT, { recursive: true });
     let pass = 0, fail = 0;
     const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
     const browser = await launch({ webgl: true });
@@ -527,10 +974,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     await page.goto(BASE + '/lab/partcraft', { waitUntil: 'networkidle' });
     await page.waitForFunction(() => window.partcraft && window.partcraft.regen, null, { timeout: 60000 });
     await page.evaluate(() => window.partcraft.exactReady());
-    const h = { page, ok, problems, OUT, BASE, pc: (fn, a) => page.evaluate(fn, a), built: () => page.evaluate(() => window.partcraft.built()),
+    const h = { page, ok, problems, OUT, BASE, F: await import('./fixtures.mjs'), pc: (fn, a) => page.evaluate(fn, a), built: () => page.evaluate(() => window.partcraft.built()),
       shot: async (n) => { await page.waitForTimeout(150); await page.screenshot({ path: path.join(OUT, n + '.png') }); },
       tool: (c) => page.click(`.pc-tools [data-cmd="${c}"]`), statusText: () => page.textContent('[data-status]') };
-    try { console.log('machine: ' + await machine(await browser.newPage())); await (process.argv.includes('--open') ? runOpen(h) : runTabs(h)); } catch (e) { fail++; console.log('  FAIL ' + (e.stack || e.message)); await page.screenshot({ path: path.join(OUT, 'zz-failure.png') }).catch(() => {}); }
+    try { console.log('machine: ' + await machine(await browser.newPage())); await (process.argv.includes('--pattern') ? runPattern(h) : process.argv.includes('--manual') ? runManual(h) : process.argv.includes('--order') ? runOrder(h) : process.argv.includes('--open') ? runOpen(h) : runTabs(h)); } catch (e) { fail++; console.log('  FAIL ' + (e.stack || e.message)); await page.screenshot({ path: path.join(OUT, 'zz-failure.png') }).catch(() => {}); }
     await browser.close();
     console.log(`\n${pass} passed, ${fail} failed`);
     process.exit(fail ? 1 : 0);

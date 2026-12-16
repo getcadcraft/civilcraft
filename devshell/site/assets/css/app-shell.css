@@ -781,6 +781,26 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 @media (prefers-reduced-motion: reduce) { .shell-recent-spin { animation-duration: 2.4s; } }
 .shell-recent-msg { grid-column: 1 / -1; margin: 0 0 .4rem; font-size: var(--fs-sm); color: var(--ink-2); }
 .shell-recent-msg:empty { display: none; }
+/* MW.670: the same list as tiles with a small picture of each file (host.js recentPicture); the switch sits on the heading's line */
+.shell-recent-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.shell-recent-views { display: inline-flex; gap: .25rem; }
+.shell-recent-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); gap: .5rem; padding-top: .5rem; border-top: var(--pen-1) solid var(--line); }
+.shell-recent-tiles .shell-recent-row { position: relative; margin: 0; grid-template-columns: minmax(0, 1fr); align-content: start; border: var(--pen-1) solid var(--line); }
+.shell-recent-tiles .shell-recent-open { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "n" "w" "p"; padding: .25rem .25rem .45rem; }
+.shell-recent-thumb { grid-area: t; display: block; aspect-ratio: 4 / 3; overflow: hidden; background: var(--sheet-2); margin-bottom: .25rem; }
+.shell-recent-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.shell-recent-tiles .shell-recent-open .bi { grid-area: t; place-self: center; font-size: 1.75rem; }
+.shell-recent-tiles .shell-recent-thumb:has(img) ~ .bi:not(.shell-recent-spin) { display: none; }
+.shell-recent-tiles .shell-recent-open[aria-busy="true"] .bi { position: relative; z-index: 1; }
+.shell-recent-tiles .shell-recent-when, .shell-recent-tiles .shell-recent-where { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shell-recent-tiles .shell-recent-rm { position: absolute; inset-block-start: .25rem; inset-inline-end: .25rem; background: var(--sheet); }
+.shell-recent-tiles .shell-recent-msg { padding: 0 .25rem; }
+/* MW.670: the description line under a tile or row, the same height as the box that types it */
+.shell-recent-note, .shell-recent-note-input { grid-column: 1 / -1; width: 100%; min-width: 0; height: 1.75rem; margin: 0 0 .25rem; font: inherit; font-size: var(--fs-sm); text-align: start; }
+.shell-recent-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .25rem; color: var(--ink); background: transparent; border: 0; cursor: text; }
+.shell-recent-note-add { color: var(--ink-2); cursor: pointer; }
+.shell-recent-note:hover, .shell-recent-note:focus-visible { text-decoration: underline; }
+@media (pointer: coarse) { .shell-recent-note, .shell-recent-note-input { height: 2.5rem; } }
 .shell-recent-clear { justify-self: start; padding: 0; font: inherit; font-size: var(--fs-sm); color: var(--ink-2); background: none; border: 0; text-decoration: underline; cursor: pointer; }
 .shell-recent-clear:hover { color: var(--ink); }
 
@@ -1567,21 +1587,54 @@ body.shell-lab .shell-addon-section-grip { order: -1; }
   width: min(30rem, calc(100vw - 2rem)); pointer-events: none; }
 .shell-busy { pointer-events: auto; display: flex; align-items: center; gap: .85rem; padding: .75rem .9rem; color: var(--ink); background: var(--sheet-2, var(--sheet));
   border: var(--pen-2, 2px) solid var(--ink); border-radius: var(--radius, .25rem); box-shadow: 0 .4rem 1.2rem color-mix(in srgb, var(--ink) 22%, transparent); font-size: .875rem; }
-.shell-busy-spin { flex: none; width: 1.6rem; height: 1.6rem; border: .2rem solid color-mix(in srgb, var(--action) 25%, transparent); border-top-color: var(--action); border-radius: 50%; animation: app-boot-spin .8s linear infinite; }
+.shell-busy-spin { flex: none; width: 1.6rem; height: 1.6rem; border: .2rem solid color-mix(in srgb, var(--action) 25%, transparent); border-top-color: var(--action); border-radius: 50%; animation: shell-busy-spin-burst 9.5s linear infinite; }
 .shell-busy-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
 .shell-busy-title { font-weight: 700; }
 .shell-busy-stage { color: var(--ink-2); overflow-wrap: anywhere; }
 .shell-busy-meta { display: flex; flex-wrap: wrap; gap: 0 .9rem; color: var(--ink-2); font-size: .8125rem; font-variant-numeric: tabular-nums; }
-.shell-busy-bar { position: relative; display: block; height: .35rem; margin-top: .3rem; overflow: hidden; background: color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 1rem; }
-.shell-busy-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--action); border-radius: inherit; transition: width .2s linear; }
-.shell-busy-bar[data-indeterminate] .shell-busy-fill { width: 35%; transition: none; animation: shell-busy-slide 1.1s ease-in-out infinite; }
+.shell-busy-detail { margin-inline-start: auto; }
+/* owner 2026-12-14: a striped "barber pole" bar (the reference: Bootstrap's animated striped progress bar). Unknown length = the stripes run across the
+   full width; a known share = the striped fill grows. The stripes move by transform only (::after, wider than the fill by one stripe period), which the
+   browser runs off the page's thread, so they keep moving while the page is busy. */
+.shell-busy-bar { position: relative; display: block; height: .6rem; margin-top: .35rem; overflow: hidden; background: color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 1rem; }
+.shell-busy-fill { position: absolute; inset: 0 auto 0 0; width: 0; overflow: hidden; background: var(--action); border-radius: inherit; transition: width .2s linear; }
+.shell-busy-fill::after { content: ""; position: absolute; inset: 0 0 0 calc(-124 * var(--pole-w, 1rem)); background-image: linear-gradient(45deg, rgba(255, 255, 255, .28) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, .28) 50%, rgba(255, 255, 255, .28) 75%, transparent 75%, transparent); background-size: var(--pole-w, 1rem) var(--pole-w, 1rem); animation: shell-busy-burst 9.5s linear infinite;   /* owner 2026-12-14: 50 stripes a second, steady (the burst rhythm was not noticeable) */ }
+.shell-busy-bar[data-indeterminate] .shell-busy-fill { width: 100%; transition: none; }
+.shell-busy-bar.js-pole .shell-busy-fill::after { animation: none; transform: translateX(var(--pole-x, 0px)); }   /* app-busy.js moves it where the browser left the CSS animation still */
 .shell-busy-stop { flex: none; }
 .shell-busy-act { flex: none; display: flex; flex-direction: column; align-items: center; gap: .2rem; }   /* MW.489: Stop with the Esc hint under it */
 .shell-busy-esc { font: inherit; font-size: .6875rem; color: var(--ink-2); }
 .shell-busy-esc[hidden] { display: none; }
 .shell-busy-stop[hidden], .shell-busy-stage[hidden], .shell-busy-count[hidden] { display: none; }
-@keyframes shell-busy-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
-@media (prefers-reduced-motion: reduce) { .shell-busy-spin { animation-duration: 2.4s; } .shell-busy-bar[data-indeterminate] .shell-busy-fill { animation: none; width: 100%; opacity: .5; } }
+.shell-busy-act[hidden], .shell-busy-hide[hidden] { display: none; }
+/* MW.867: hidden jobs are one pill at the bottom right, above the status bar; its list and the end notes stack over it. Only those parts take the pointer. */
+.shell-busy-bg { position: fixed; z-index: 1089; inset-inline-end: .75rem; bottom: 3.25rem; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: .4rem; width: min(22rem, calc(100vw - 1.5rem)); pointer-events: none; }
+.shell-busy-pill { pointer-events: auto; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; column-gap: .5rem; max-width: 100%; padding: .4rem .75rem; font-size: .8125rem; color: var(--ink); background: var(--sheet-2, var(--sheet)); border: 1px solid var(--line-2, var(--line)); border-radius: 1.2rem; box-shadow: 0 .5rem 1.5rem color-mix(in srgb, #000 30%, transparent); cursor: pointer; }
+.shell-busy-pill[hidden] { display: none; }
+.shell-busy-pill .shell-busy-spin { width: 1rem; height: 1rem; border-width: .15rem; }
+.shell-busy-pill-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: start; }
+.shell-busy-pill-amount { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.shell-busy-pill .shell-busy-bar { grid-column: 1 / -1; height: .25rem; margin-top: .25rem; }
+.shell-busy-list { pointer-events: auto; display: flex; flex-direction: column; width: 100%; max-height: 45vh; overflow: auto; color: var(--ink); background: var(--sheet-2, var(--sheet)); border: 1px solid var(--line-2, var(--line)); border-radius: .5rem; box-shadow: 0 .5rem 1.5rem color-mix(in srgb, #000 30%, transparent); }
+.shell-busy-list[hidden] { display: none; }
+.shell-busy-row { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; }
+.shell-busy-row + .shell-busy-row { border-top: 1px solid var(--line); }
+.shell-busy-row .shell-busy-title { overflow-wrap: anywhere; }
+.shell-busy-notes { display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; }
+.shell-busy-note { padding: .4rem .75rem; font-size: .8125rem; overflow-wrap: anywhere; color: var(--ink); background: var(--sheet-2, var(--sheet)); border: 1px solid var(--line-2, var(--line)); border-radius: .5rem; box-shadow: 0 .5rem 1.5rem color-mix(in srgb, #000 30%, transparent); }
+.shell-busy-note[data-shell-busy-note="failed"] { border-color: var(--action); border-width: 2px; }
+.shell-busy-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Owner 2026-12-14 (tuned on /lab/busy-test; "25 a second might be a little too fast -- maybe 20 a second for 5 seconds"): the spinner and the
+   stripes share one 9.5 s rhythm: fast 2 s, extra fast 1 s, fast 1.5 s, ultra fast 5 s. Stripes: 3, 13, 3 and 20 a second (124 stripes a round, so
+   the loop is seamless; ::after reaches 124 stripes left of the fill). Spinner: 1.25, 3.125, 1.25 and 4.1 turns a second (28 whole turns a round).
+   --pole-w = one stripe's repeat. [data-steady] (the test page's sample card) runs at one speed instead: --pole-dur a stripe, --spin-dur a turn. */
+@keyframes shell-busy-burst { 0% { transform: translateX(0); } 21.053% { transform: translateX(calc(6 * var(--pole-w, 1rem))); } 31.579% { transform: translateX(calc(19 * var(--pole-w, 1rem))); } 47.368% { transform: translateX(calc(23.5 * var(--pole-w, 1rem))); } 100% { transform: translateX(calc(124 * var(--pole-w, 1rem))); } }
+@keyframes shell-busy-spin-burst { 0% { transform: rotate(0deg); } 21.053% { transform: rotate(900deg); } 31.579% { transform: rotate(2025deg); } 47.368% { transform: rotate(2700deg); } 100% { transform: rotate(10080deg); } }
+@keyframes shell-busy-pole { from { transform: translateX(0); } to { transform: translateX(var(--pole-w, 1rem)); } }
+.shell-busy[data-steady] .shell-busy-fill::after { animation: shell-busy-pole var(--pole-dur, .02s) linear infinite; }
+.shell-busy[data-steady] .shell-busy-spin { animation: app-boot-spin var(--spin-dur, .8s) linear infinite; }
+/* owner 2026-12-14: the busy card's spinner and stripes run at the same speed with reduced motion asked (his Windows asks; the slower speeds there made
+   "it really is not going that fast" and the /lab/busy-test controls did nothing). A small progress mark, not motion across the page. */
 /* MW.11 (lab): search in Settings (assets/js/app-settings-search.js). The box sits under the tab row; while it holds text the dialog is
    .shell-searching: the section list steps aside, every tab's sections run one after another, and what does not match is .shell-find-off. */
 .shell-search { position: relative; display: flex; align-items: center; gap: .5rem; padding: .5rem 1rem; border-bottom: var(--pen-1) solid var(--line); background: var(--sheet); }
@@ -1627,3 +1680,11 @@ body.shell-dlg-compact dialog[open] :has(> label) > :is(.btn-plot, .btn-line, .b
 }
 body.shell-dlg-compact dialog[open] [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.25rem; height: 1.25rem; min-width: 1.25rem; min-height: 1.25rem; padding: 0; font-size: var(--shell-dlg-fs); line-height: 1; }
 @media (pointer: coarse) { body.shell-dlg-compact dialog[open] [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; } }
+
+/* FX.1150: White Label, the company name beside the app name (assets/scripts/app-white-label.js). The logo mark and the app name stay; the company is added before the name and
+   shortens with an ellipsis, never wider than a share of the bar, so nothing in the header is pushed off. */
+.cc-wl { display: inline-flex; align-items: baseline; flex: 0 1 auto; min-width: 0; max-width: min(11em, 15vw); font-weight: 700; white-space: nowrap; }
+.cc-wl-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-wl-bar { flex: none; margin-inline: .4em; opacity: .55; font-weight: 400; }
+/* a bar narrower than this has no room beside the app name and its buttons: the name is not drawn there (the tab and window title still carry it), so it can never collide with anything (FX.1150) */
+@media (max-width: 1279.98px) { .cc-wl { display: none; } }

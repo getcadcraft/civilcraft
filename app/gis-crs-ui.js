@@ -19,6 +19,7 @@
 import { el } from './ui-util.js';
 import { search, suggest, byCode, crsFromEntry, crsFromPrj, crsProblem, frame, axisNames, localFromPairs, groundLocal, loadGrid, gridInfo, suggestGrids, GRID_CDN } from './crs.js';
 import { t } from './i18n.js';   // 0.4 V11
+import { unitFlip, projectIsEmpty } from './crs-units.js';
 import { systemsThatFit, describe, latLonText, parseLatLon, gridOf, misclosure, groundFactor, reprojectProject, unitWords } from './crs-pick.js';
 
 const sameBase = (a, b) => !!a && !!b && a.proj4 === b.proj4 && (a.code ?? null) === (b.code ?? null);
@@ -31,9 +32,11 @@ let uid = 0;
 export function install(host) {
   const { reg } = host;
   const units = () => host.project.state.units;
+  units.confirmed = false;   // FX.1211: set for the one apply that follows the 'change the project units' button
 
   // ---------------------------------------------------------------- latitude / longitude in the status bar
-  const out = host.root.querySelector('[data-latlon]');
+  const out0 = host.root.querySelector('[data-latlon]');
+  let out = out0;   // FX.1212: a layout may have moved or rebuilt the status bar since: look the live one up when this one left the page
   let fr = null, frKey = null;
   const frameNow = () => {
     // 0.4 V11: the key changes once the project's grid shift file loads
@@ -42,6 +45,7 @@ export function install(host) {
     return fr;
   };
   function showLatLon(cur) {
+    if (!out?.isConnected) out = document.querySelector('[data-latlon]') || out0;
     if (!out) return;
     const f = frameNow();
     out.hidden = !f;
@@ -68,7 +72,7 @@ export function install(host) {
 
   // ---------------------------------------------------------------- registry
   reg.commands.set('crs', () => openDialog({ mode: 'project' }));
-  reg.pickCrs = ({ reason = '', near = null, purpose = 'project' } = {}) => openDialog({ mode: 'pick', reason, near, purpose });
+  reg.pickCrs = ({ reason = '', near = null, purpose = 'project', allowUnitFlip = false } = {}) => openDialog({ mode: 'pick', reason, near, purpose, allowUnitFlip });   // allowUnitFlip (FX.1211): the caller changes an EMPTY project's units with the system
   reg.openers.push({
     accepts: (files) => files.length === 1 && /\.prj$/i.test(files[0].name),
     open: (files) => openDialog({ mode: 'project', prjFile: files[0] }),
@@ -82,10 +86,12 @@ export function install(host) {
     return openNow;
   }
 
-  function runDialog({ mode, reason = '', near = null, purpose = 'project', prjFile = null }, resolve) {
+  function runDialog({ mode, reason = '', near = null, purpose = 'project', prjFile = null, allowUnitFlip = false }, resolve) {
     const p = host.project, s = p.state, id = 'cv-crs-' + (++uid);
     const pick = mode === 'pick';
     const forProject = !pick || purpose !== 'source';
+    const flipOk = pick && allowUnitFlip && projectIsEmpty(p);   // FX.1211: a system in the other unit is fine here: the caller changes the empty project's units with it
+    const probOf = (c) => { const pr = crsProblem(c, units()); return pr && flipOk && unitFlip(c, units()) ? null : pr; };
     let current = s.crs;   // (0.4 V11: a grid added in the dialog changes it)
     let chosen = !pick && current ? { crs: { ...current, local: null }, entry: current.code != null ? safeByCode(current.code) : null, notes: [] } : null;
     let done = false, picking = null;
@@ -106,6 +112,8 @@ export function install(host) {
     const prjIn = el('input', { type: 'file', accept: '.prj,.txt,.wkt', className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true' });
     const chosenBox = el('div', { className: 'cv-crs-chosen', 'aria-live': 'polite' });
     const problemBox = el('p', { className: 'cv-crs-problem', role: 'alert', hidden: true });
+    const offerBox = el('div', { className: 'cv-crs-offer', dataset: { crsOffer: '' }, hidden: true, 'aria-live': 'polite' });   // FX.1211: a system in the other unit
+    const word = (u) => t(u === 'm' ? 'crs.u.word.m' : 'crs.u.word.ft');
     const applyBtn = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { crsApply: '' } }, pick ? t('vec.ask.go') : t('crs.d.apply'));
 
     // grid / ground / local (project mode)
@@ -245,7 +253,7 @@ export function install(host) {
               el('button', { type: 'button', className: 'cv-linkbtn', dataset: { crsMore: '' }, title: t('crs.d.more.help') }, t('crs.d.more'))),
             el('p', { className: 'cv-note', dataset: { crsMoreHelp: '' } }, t('crs.d.more.help')),   // 0.8 D8.9 (crs-share_PART_3): the shared picker
             listHead, list),
-          el('section', { className: 'cv-crs-sec' }, el('h3', { className: 'cv-h3' }, t('crs.d.chosen')), chosenBox, problemBox),
+          el('section', { className: 'cv-crs-sec' }, el('h3', { className: 'cv-h3' }, t('crs.d.chosen')), chosenBox, problemBox, offerBox),
           gglPanel),
         el('div', { className: 'cv-dlg-foot' },
           !pick && current ? el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-crs-remove', dataset: { crsRemove: '' } }, t('crs.d.remove')) : null,
@@ -336,12 +344,22 @@ export function install(host) {
         } catch { kids.push(el('p', { className: 'cv-note' }, t('crs.d.mid.cannot'))); }
       }
       chosenBox.replaceChildren(...kids);
-      const prob = forProject ? crsProblem(chosen.crs, units()) : (!chosen.crs.proj4 ? t('crs.p.nodef') : null);
-      if (prob) { problemBox.textContent = prob; problemBox.hidden = false; }
+      const prob = forProject ? probOf(chosen.crs) : (!chosen.crs.proj4 ? t('crs.p.nodef') : null);
+      offerBox.hidden = true; offerBox.replaceChildren();
+      if (flipOk && !prob && crsProblem(chosen.crs, units())) { offerBox.replaceChildren(el('p', { className: 'cv-note' }, t('crs.u.empty', { crs: chosen.crs.name, unit: word(unitFlip(chosen.crs, units())), have: word(units()) }))); offerBox.hidden = false; }
+      const flip = forProject && !pick && prob ? unitFlip(chosen.crs, units()) : null;
+      if (flip) {   // FX.1211: the only thing wrong is the unit family
+        const names = { crs: chosen.crs.name, unit: word(flip), have: word(units()) };
+        if (projectIsEmpty(p)) {
+          offerBox.replaceChildren(el('p', { className: 'cv-note' }, t('crs.u.empty', names)),
+            el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { crsSwitch: flip } }, t('crs.u.go', { unit: word(flip) })));
+          offerBox.hidden = false;
+        } else { problemBox.textContent = t('crs.u.has', names); problemBox.hidden = false; }
+      } else if (prob) { problemBox.textContent = prob; problemBox.hidden = false; }
       updateApply();
     }
     function updateApply() {
-      const prob = !chosen ? t('crs.d.pickfirst') : forProject ? crsProblem(chosen.crs, units()) : null;
+      const prob = !chosen ? t('crs.d.pickfirst') : forProject ? probOf(chosen.crs) : null;
       applyBtn.disabled = pick ? !!prob : false;
       applyBtn.title = pick && prob ? prob : '';
     }
@@ -504,7 +522,7 @@ export function install(host) {
     async function apply() {
       if (pick) {
         if (!chosen) return;
-        const prob = forProject ? crsProblem(chosen.crs, units()) : null;
+        const prob = forProject ? probOf(chosen.crs) : null;
         if (prob) { problemBox.textContent = prob; problemBox.hidden = false; return; }
         finish({ ...chosen.crs, local: null });
         return;
@@ -515,8 +533,14 @@ export function install(host) {
       if (L.error) { problemBox.textContent = L.error; problemBox.hidden = false; if (gmode === 'ground') csf.focus(); return; }
       const next = { ...base, local: L.local };
       if (current?.grid && sameBase(current, base)) next.grid = current.grid; else delete next.grid;   // 0.4 V11: a grid belongs to its system
-      const prob = crsProblem(next, units());
-      if (prob) { problemBox.textContent = prob; problemBox.hidden = false; return; }
+      let prob = crsProblem(next, units());
+      const flip = prob ? unitFlip(next, units()) : null;
+      let switchTo = null;
+      if (flip && projectIsEmpty(p)) {   // FX.1211: units and system in ONE undo step, only for a project with nothing in it
+        if (!units.confirmed) { problemBox.textContent = t('crs.u.press', { unit: word(flip) }); problemBox.hidden = false; offerBox.querySelector('button')?.focus(); return; }
+        switchTo = flip; prob = null;
+      }
+      if (prob) { problemBox.textContent = flip ? t('crs.u.has', { crs: next.name, unit: word(flip), have: word(units()) }) : prob; problemBox.hidden = false; return; }
       if (current && JSON.stringify(current) === JSON.stringify(next)) { finish(null); return; }
       let convert = false;
       if (current && !sameBase(current, base) && (p.points.length || s.alignments.length || s.pads.length || s.network)) {
@@ -536,6 +560,9 @@ export function install(host) {
         try { p.editPointTable(t('crs.d.undo.convert', { crs: next.name }), (ed, st) => { res = reprojectProject(st, ed.table, map); if (res.refused) return null; st.crs = next; ed.setXY(res.xs, res.ys); }); } catch (e) { err = e.message; }   // 0.11: the step keeps the old x and y only
         if (err || res?.refused) { problemBox.textContent = err || res.refused; problemBox.hidden = false; return; }
         host.say(t('crs.d.converted', { count: res.moved.toLocaleString('en-US'), crs: next.name }));
+      } else if (switchTo) {
+        p.change(t('crs.u.undo', { crs: next.name }), (st) => { st.units = switchTo; st.crs = next; });
+        host.say(t('crs.u.done', { unit: word(switchTo), crs: next.name }));
       } else {
         p.change(t('crs.d.undo.set', { crs: next.name }), (st) => { st.crs = next; });
         host.say(t(next.local ? (gmode === 'ground' ? 'crs.d.set.ground' : 'crs.d.set.local') : 'crs.d.set', { crs: next.name, f: next.local?.scale }));
@@ -575,6 +602,7 @@ export function install(host) {
       if (btn.dataset.crsCompute !== undefined) { computeFactor(); return; }
       if (btn.dataset.crsUseFactor) { csf.value = btn.dataset.crsUseFactor; csf.focus(); return; }
       if (btn.dataset.crsPickPlan) { pickOnPlan(btn.dataset.crsPickPlan); return; }
+      if (btn.dataset.crsSwitch) { units.confirmed = true; apply().finally(() => { units.confirmed = false; }); return; }
       if (btn.dataset.crsRemove !== undefined) { removeSystem(); return; }
       if (btn === applyBtn) { apply(); }
     });

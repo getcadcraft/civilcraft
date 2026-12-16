@@ -107,8 +107,135 @@ export async function run(h) {
   await page.keyboard.press('Escape');
   await tool('exit-sketch');
   await built(h);
+  await arcLength(h, { clickSk, moveSk, sketch, status, method, sk2page });
   ok(h.problems.length === 0, 'sketch arcs: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
 }
+/** MW.718: the Arc length dimension, by clicks and typed values. */
+async function arcLength(h, { clickSk, sketch, status, method, sk2page }) {
+  const { page, ok, pc, tool, shot, near } = h;
+  const PI = Math.PI;
+  const arc = async () => { const sk = await sketch(); const a = sk.entities.find((e) => e.type === 'arc'); const g = (id) => sk.entities.find((e) => e.id === id); const c = g(a.c), s = g(a.s), e = g(a.e); const r = Math.hypot(s.x - c.x, s.y - c.y); let sw = Math.atan2(e.y - c.y, e.x - c.x) - Math.atan2(s.y - c.y, s.x - c.x); while (sw <= 1e-12) sw += 2 * PI; while (sw > 2 * PI) sw -= 2 * PI; return { id: a.id, r, sw, len: r * sw, c: [c.x, c.y], s: [s.x, s.y], e: [e.x, e.y], eid: a.e, sid: a.s }; };
+  const dim = async (type) => (await sketch()).constraints.find((c) => c.type === type);
+  const panel = () => page.locator('[data-props]');
+  const panelButton = (name) => panel().getByRole('button', { name, exact: true });
+  const select = async (p) => { await pc(() => { window.partcraft.editor.setTool('select'); window.partcraft.editor.sel.clear(); }); await clickSk(p); await page.waitForTimeout(150); };
+  const onArc = async (t = 0.5) => { const a = await arc(); const a0 = Math.atan2(a.s[1] - a.c[1], a.s[0] - a.c[0]); return [a.c[0] + a.r * Math.cos(a0 + a.sw * t), a.c[1] + a.r * Math.sin(a0 + a.sw * t)]; };
+  const enter = async (v) => { await page.waitForSelector('[data-dim-input]:not([hidden])'); await page.fill('[data-dim-input]', String(v)); await page.press('[data-dim-input]', 'Enter'); await page.waitForTimeout(150); };
+  const box = async (id) => pc((id) => { const e = window.partcraft.editor; e.draw(); const b = e.dimBoxes.find((q) => q.id === id); const r = e.canvas.getBoundingClientRect(); return b && [r.left + b.x + b.w / 2, r.top + b.y + b.h / 2]; }, id);
+  const edit = async (type, v) => { const k = await dim(type); await select([5, -30]); const [x, y] = await box(k.id); await page.mouse.dblclick(x, y); await enter(v); };
+
+  console.log('\n== sketch arcs: arc length (MW.718)');
+  await page.click('[data-cmd="new"]');
+  if (await page.$('dialog[open]')) await page.click('dialog[open] button[data-key="discard"]');
+  await page.waitForFunction(() => window.partcraft.part.features.length === 0);
+  await page.click('[data-plane="front"]');
+  await tool('sketch');
+  await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+  await pc(() => window.partcraft.editor.setView({ cx: 62, cy: 14, s: 6 }));
+  await method('3p'); await clickSk([60, 10]); await clickSk([40 + 20 * Math.SQRT1_2, 10 + 20 * Math.SQRT1_2]); await clickSk([40, 30]);
+  await select(await onArc(0.4));
+  ok(await panelButton('Radius').count() === 1 && await panelButton('Arc length').count() === 1, 'a selected arc offers Radius and Arc length');
+  await panelButton('Arc length').click();
+  await enter(40);
+  let a = await arc();
+  ok(near(a.len, 40, 1e-6), 'typed 40: the arc is 40 long (' + a.len.toFixed(6) + ')');
+  await select([5, -30]);
+  ok(/Arc length 40/.test(await panel().textContent()), 'the list reads Arc length 40');
+  ok((await pc(() => window.partcraft.lastSolve.status)) === 'under' && (await pc(() => window.partcraft.lastSolve.conflicts.length)) === 0, 'the sketch state updates, no conflicts');
+  await shot('sk-arclength-1');
+
+  await select(await onArc(0.4)); await panelButton('Radius').click(); await enter(30);
+  a = await arc();
+  ok(near(a.r, 30, 1e-6) && near(a.len, 40, 1e-6) && near(a.sw * 180 / PI, 76.394, 0.001), `with Radius 30 both hold: r ${a.r.toFixed(4)}, length ${a.len.toFixed(4)}, ${(a.sw * 180 / PI).toFixed(2)} degrees`);
+  await edit('radius', 20);
+  a = await arc();
+  ok(near(a.r, 20, 1e-6) && near(a.len, 40, 1e-6), `radius 20: length still ${a.len.toFixed(4)}, ${(a.sw * 180 / PI).toFixed(2)} degrees`);
+  await edit('arclength', 70);   // past half a turn
+  a = await arc();
+  ok(near(a.len, 70, 1e-6) && a.sw > PI, `length 70 at radius 20 (${(a.sw * 180 / PI).toFixed(1)} degrees)`);
+  await shot('sk-arclength-200');
+  await edit('arclength', 40);
+  ok(near((await arc()).len, 40, 1e-6), 'and back to 40');
+
+  for (const bad of [0, -5]) {
+    await edit('arclength', bad);
+    const k = await dim('arclength');
+    ok(k.value === 40 && near((await arc()).len, 40, 1e-6) && /above zero|more than zero|positive/i.test((await status()) + (await page.locator('body').textContent()).match(/[^.]*(above zero|more than zero|positive)[^.]*\./i)?.[0]), `${bad} is refused in words: ${await status()}`);
+    await page.keyboard.press('Escape');
+  }
+
+  const before = JSON.stringify((await sketch()).entities);
+  await edit('arclength', 200);
+  ok(JSON.stringify((await sketch()).entities) === before && (await pc(() => window.partcraft.lastSolve.status)) === 'over' && (await pc(() => window.partcraft.lastSolve.conflicts.length)) > 0, 'longer than a full turn at radius 20: a conflict, the sketch stays as it was: ' + (await panel().textContent()).match(/Conflict[^.]*\./i)?.[0]);
+  await shot('sk-arclength-conflict');
+  await edit('arclength', 40);
+  ok((await pc(() => window.partcraft.lastSolve.conflicts.length)) === 0, 'back to 40: the conflict clears');
+
+  // the label drags like any dimension
+  { const k = await dim('arclength'); await select([5, -30]); const [x, y] = await box(k.id); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 40, y - 30, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(150);
+    const [x2, y2] = await box(k.id); ok(near(x2, x + 40, 4) && near(y2, y - 30, 4), 'the number drags'); await shot('sk-arclength-dragged'); }
+
+  // a full circle
+  await pc(() => window.partcraft.editor.setView({ cx: 62, cy: 14, s: 6 }));
+  await pc(() => window.partcraft.editor.setTool('circle')); await clickSk([0, 0]); await clickSk([8, 0]); await page.keyboard.press('Escape');
+  await select([0, 8]);
+  ok(await panelButton('Radius').count() === 1 && await panelButton('Arc length').count() === 0, 'a full circle: Radius, no Arc length');
+  await page.keyboard.press('Delete'); await page.waitForTimeout(150);
+  ok(!(await sketch()).entities.some((e) => e.type === 'circle'), 'the circle removed again');
+
+  // reference: brackets, follows a dragged end
+  await select([5, -30]);
+  await panel().locator('li', { hasText: 'Arc length' }).getByRole('button', { name: 'Make reference' }).click();
+  await page.waitForTimeout(200);
+  ok((await dim('arclength')).driven === true && /\(40\)|Arc length 40/.test(await panel().textContent()), 'Make reference: ' + (await status()));
+  a = await arc();
+  { const [x, y] = await sk2page(a.e); const [tx, ty] = await sk2page([a.c[0] - a.r, a.c[1]]); await pc(() => window.partcraft.editor.setTool('select')); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(tx, ty, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(200); }
+  const moved = await arc(), ref = await dim('arclength');
+  ok(Math.abs(moved.len - 40) > 1 && near(ref.value, moved.len, 1e-6), `a dragged end: the reference follows (${ref.value.toFixed(3)} = ${moved.len.toFixed(3)})`);
+  await select([5, -30]);
+  ok(/\(/.test((await panel().locator('li', { hasText: 'Arc length' }).textContent())), 'in brackets in the list');
+  await shot('sk-arclength-reference');
+  await panel().locator('li', { hasText: 'Arc length' }).getByRole('button', { name: 'Make driving' }).click();
+  await page.waitForTimeout(200);
+  await edit('arclength', 40);
+  ok(near((await arc()).len, 40, 1e-6) && !(await dim('arclength')).driven, 'Make driving, 40 again');
+
+  // close the profile with a chord, save, reload
+  a = await arc();
+  await pc(() => window.partcraft.editor.setTool('line')); await clickSk(a.s); await clickSk(a.e); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  await tool('exit-sketch'); await built(h);
+  const json = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  ok(JSON.parse(json).version === 83, 'the part file says version ' + JSON.parse(json).version);
+  await h.open();
+  if (await page.$('dialog[open]')) await page.click('dialog[open] button[data-key="discard"]');
+  await page.setInputFiles('[data-file]', { name: 'arclength.partcraft.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+  await page.waitForFunction(() => window.partcraft.part.features.length === 1);
+  await built(h);
+  await pc(() => window.partcraft.editSketch(window.partcraft.part.features[0].id));
+  await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+  ok((await dim('arclength'))?.value === 40 && near((await arc()).len, 40, 1e-6), 'saved and opened again: the dimension is back');
+  await pc(() => window.partcraft.editor.setView({ cx: 62, cy: 14, s: 6 }));
+  await edit('arclength', 45);
+  ok(near((await arc()).len, 45, 1e-6), 'and still drives (45)');
+  await shot('sk-arclength-reloaded');
+  await edit('arclength', '=2*25');
+  ok(near((await arc()).len, 50, 1e-6), 'an equation drives it: =2*25 gives ' + (await arc()).len.toFixed(4));
+
+  await tool('exit-sketch'); await built(h);
+  await tool('extrude'); await built(h);
+  const st = await pc(() => ({ bad: [...window.partcraft.regen.results].filter(([, x]) => x.status !== 'ok').map(([k, x]) => k + ': ' + x.message), vol: window.partcraft.regen.stats?.volume }));
+  ok(st.bad.length === 0 && st.vol > 0, `Extrude builds: volume ${st.vol?.toFixed(1)} ${st.bad.join(' ')}`);
+  await shot('sk-arclength-extrude');
+
+  // a drawing of this part: the dimension is left out of "From the part", nothing throws
+  await tool('drawing');
+  await page.waitForFunction(() => window.partcraft.mode === 'drawing' && window.partcraft.drawing?.sheet, null, { timeout: 30000 });
+  await pc(() => document.querySelector('[data-props] [data-dim="modeldims"], [data-cmd="dr-modeldims"]').click());
+  await page.waitForTimeout(900);
+  ok(true, 'drawing, dimensions from the part: ' + (await status()));
+  await shot('sk-arclength-drawing');
+}
+
 const built = (h) => h.built();
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

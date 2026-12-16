@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { Camera, VIEWS, VIEW_LABELS } from './camera.js';
 import { invert } from './vec.js';
 import { buildSite3D, siteInput, pickSite, SHOW_DEFAULTS, EXAGGERATIONS, declutterLabels, cutFillFor } from './site3d.js';
+import { wheelAlwaysZoom } from './input-mouse.js';   // 0.15 FX.1298
 import { exportGLB, exportOBJ } from './site3d-export.js';
 import { expandInstances } from './site3d-landscape.js';   // 0.7.1 71.19: plants are instances on screen, meshes in the files
 import { mountViewCube, mountAxisIcon } from './viewcube.js';
@@ -37,7 +38,8 @@ import { lerp3 } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/
 
 const STORE = 'civilcraft.view3d';
 const SHOW_LABELS = [   // [what, language key]: looked up when the bar is built
-  ['eg', 'surface.eg'], ['fg', 'surface.fg'], ['terrains', 'tn.v3d.show'], ['triangles', 'v3d.show.triangles'], ['contours', 'v3d.show.contours'], ['boundary', 'scene.layer.bndy'],
+  ['eg', 'surface.eg'], ['fg', 'surface.fg'], ['proposed', 'v3d.show.proposed'], ['egclip', 'v3d.show.egclip'], ['mapeg', 'v3d.show.mapeg'], ['mapclip', 'v3d.show.mapclip'],   // proposed, egclip: 0.15 FX.1021
+   ['terrains', 'tn.v3d.show'], ['triangles', 'v3d.show.triangles'], ['contours', 'v3d.show.contours'], ['boundary', 'scene.layer.bndy'],
   ['breaklines', 'scene.layer.brkl'], ['alignments', 'v3d.show.alignments'], ['corridors', 's3.corridors'], ['pads', 'v3d.show.pads'],
   ['pipes', 'v3d.show.pipes'], ['points', 'scene.layer.node'], ['gis', 'v3d.show.gis'],   // gis: 0.4 V4
   ['labels', 'v3d.show.labels'],   // 0.5 WL.22
@@ -720,7 +722,7 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
     e.preventDefault();
     cubeOpts.stop();
     tip.hidden = true;
-    if (!e.ctrlKey && looksLikePad(e)) {
+    if (!e.ctrlKey && !wheelAlwaysZoom() && looksLikePad(e)) {   // 0.15 FX.1298: Settings › CivilCraft › Mouse: the wheel always zooms
       const k = e.deltaMode === 1 ? 16 : 1;
       if (e.shiftKey) view.cam.pan(-e.deltaX * k, -e.deltaY * k); else view.cam.orbit(-e.deltaX * k * 0.6, -e.deltaY * k * 0.6);
       view.invalidate();

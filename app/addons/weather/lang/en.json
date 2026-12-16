@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "wx.name": "Weather files",
  "wx.notice": "A typical weather year for a station near your model. It is what the weather is usually like, not a forecast and not the worst case. A compliance calculation may require its own weather file: use the one your authority names.",
  "wx.sec.place": "Where the model stands",

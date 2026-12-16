@@ -165,6 +165,28 @@ export default async function energyPart({ APP, WebIFC, ok, near, saved, open })
     ok(readIn().size === 0, 'MW.617: all cleared: the set is gone, the room uses the project\'s again');
     live.ed.undo?.();
     ok(readIn().get(room.id)?.ach === 1, 'MW.617: Undo brings the values back');
+    // MW.617: the standard set Pset_SpaceThermalRequirements next to CadCraft_RoomLoads; either is read back; Fahrenheit boxes; rooms of a linked model, read only
+    {
+      const STDN = 'Pset_SpaceThermalRequirements', wr = () => new MWr(WebIFC, live.ed.api, live.ed.mid);
+      live.ed.modelChange(E.roomInputsOp([{ guid: room.guid, key: 'ti', value: 24 }, { guid: room.guid, key: 'tiCool', value: 26 }, { guid: room.guid, key: 'ach', value: 1.5 }, { guid: room.guid, key: 'wLights', value: 12 }]), { label: 'x' });
+      const std = wr().readPset(room.id, STDN);
+      ok(std && std.SpaceTemperatureWinterMin === 24 && std.SpaceTemperatureSummerMax === 26 && std.MechanicalVentilationRate === 1.5 && !('LightsWattsPerArea' in std), 'MW.617: heating, cooling temperature and air changes are also in Pset_SpaceThermalRequirements (standard names), lighting only in CadCraft_RoomLoads', std);
+      ok(wr().readPset(room.id, E.ROOM_PSET)?.HeatingTemperature === 24 && readIn().get(room.id).tiCool === 26, 'MW.617: both sets are there and the inputs read back');
+      live.ed.modelChange(E.roomInputsOp(['ti', 'tiCool', 'ach', 'wLights'].map((key) => ({ guid: room.guid, key, value: '' }))), { label: 'x' });
+      ok(wr().readPset(room.id, STDN) === null && wr().readPset(room.id, E.ROOM_PSET) === null && readIn().size === 0, 'MW.617: cleared: both sets are gone');
+      live.ed.modelChange((ed) => { const w = new MWr(ed.W, ed.api, ed.mid); return w.run(() => { w.upsertPset(room.id, STDN, [['SpaceTemperatureWinterMin', 'IFCTHERMODYNAMICTEMPERATUREMEASURE', 22], ['MechanicalVentilationRate', 'IFCCOUNTMEASURE', 2]]); return { id: room.id }; }); }, { label: 'x' });
+      const rd = readIn().get(room.id);
+      ok(rd && rd.ti === 22 && rd.ach === 2 && Object.keys(rd).length === 2, 'MW.617: a file that has only the standard set (another program) is read: heating 22, air changes 2', rd);
+      const R9 = E.loads(live.e, live.u, {}, { roomInputs: readIn() })[0];
+      ok(R9.inputs.ti === 22 && R9.own.has('ach'), 'MW.617: the loads use them');
+      const scF = RS.roomLoadsSchedule([R9], { t: t2, fmtArea: fa, fahrenheit: true });
+      ok(/rl.col.ti.f/.test(scF.head[3]) && /rl.col.tiCool.f/.test(scF.head[4]) && scF.rows[0][3] === '71.6' && scF.inputCols[0].lim.join() === '41,95' && scF.inputCols[0].fromBox(71.6) === 22 && scF.inputCols[2].lim.join() === '0,20', 'MW.617: Fahrenheit: headings, 22 C shown as 71.6, limits 41 to 95 F, a typed value goes back to Celsius, other columns unchanged', [scF.head.slice(3, 5), scF.rows[0][3], scF.inputCols[0].lim]);
+      const lk = [{ name: 'Office', level: 'Level 1', areaMm2: 20e6, own: { ti: 23 }, linkName: 'arch.ifc' }];
+      const scL = RS.roomLoadsSchedule([R9], { t: t2, fmtArea: fa, linked: lk, project: { ...E.INPUTS } });
+      ok(scL.rows.length === 2 && scL.data[1].link === 'arch.ifc' && scL.data[1].guid === null && scL.rows[1][0] === 'Office (arch.ifc)' && scL.rows[1][3] === '23' && scL.rows[1][4] === String(E.INPUTS.tiCool) && scL.rows[1][9] === '-' && scL.ids[1] === null && scL.data[1].own.join() === 'ti', 'MW.617: a room of a linked model is a read-only row: its own 23 C, the project\'s for the rest, loads left to that model', scL.rows[1]);
+      ok(scL.total[9] === String(Math.round(R9.heat.total)), 'MW.617: the total counts only this model\'s rooms');
+      live.ed.undo?.(); live.ed.undo?.(); live.ed.undo?.();
+    }
     // U-values pasted into the Envelope schedule: several in ONE undo step
     {
       const piece = (re) => live.res0 ? null : live.e.rooms[0].parts.filter((x) => re.test(x.cls));

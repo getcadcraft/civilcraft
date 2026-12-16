@@ -11,6 +11,7 @@
  *   labels    nzd (default) / nz / n: what a point label shows on the plan and in DXF, DWG and PDF
  *   corner    cube (default) / axes / none: the corner indicator of the plan and the 3D view (viewcube.js)
  *   exag      2 (default) / 1 / 3 / 5 / 10: the 3D view's vertical exaggeration (its bar has the same list)
+ *   rightEnter / wheelZoom (0.15 FX.1298): checkboxes, default off: a right click on the plan is Enter; the wheel always zooms (never a swipe)
  *   latlon    dms (default) / dd: latitude and longitude in the status bar (GIS, gis-crs-ui.js)
  *   internet  off (default) / on: map layers from the internet (GIS, gis-map-ui.js) — off, no map server is ever asked
  *   cvAssist, cvAssistRead, cvAssistEdit, cvAssistSave, cvAssistExport   AI assistants and scripts (0.4 X.12, AGENTS-SPEC §7;
@@ -66,6 +67,13 @@
     <label><input type="radio" name="cvExag" value="10"> 10×</label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.exag.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="view" class="shell-set">
+  <legend><?= Lang::e('set.mouse') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="cvRightEnter"> <?= Lang::e('set.mouse.right') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('set.mouse.right.hint') ?></p>
+  <label class="shell-check"><input type="checkbox" name="cvWheelZoom"> <?= Lang::e('set.mouse.wheel') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('set.mouse.wheel.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="view" class="shell-set">
   <legend><?= Lang::e('set.apply') ?></legend>

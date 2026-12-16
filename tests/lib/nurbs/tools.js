@@ -16,7 +16,7 @@
  *   solid.fillet_edges: several edges at once (pairs of faces picked in turn; blend.js filletEdges, spherical corners where three meet)
  *   solid.fillet / solid.thicken (0.9 SU.747c, blend.js): a rolling-ball fillet between two faces of one solid (radius2 > 0: the radius
  *     changes linearly along the edge; MW.413: points [{ t, radius }] + law 'smooth' | 'linear' = radii at places along the edge, width = a
- *     constant chord between the touch points; fillet_edges also takes perEdge [{ points, law, width }]), a surface thickened into a solid (flip: against the surface normal)
+ *     constant chord between the touch points; fillet_edges also takes perEdge [{ points, law, width }]), a surface thickened into a solid (flip: against the surface normal; second: mm on the other side too; symmetric: thickness shared by both sides)
  *   run(doc, id, args, env) — env.manifold = the mesh engine (manifold-3d) the solid Booleans need (0.9 DC.54, solid.js); a command
  *     that needs one says `engine: 'manifold'`; `more: kind` = it takes any number of extra picks of that kind (none = all of them)
  *
@@ -41,11 +41,14 @@ import * as PJ from './project.js';   // MW.409
 import * as UN from './unroll.js';   // MW.285
 import * as AN from './analysis.js';   // MW.349
 import * as FM from './formula.js';   // MW.424
+import * as OS from './onsurface.js';   // MW.755
+import { greville } from './basis.js';   // MW.772
 
 const { fail } = C;
 
 export const COMMANDS = Object.freeze({
   'curve.points': { label: 'nurbs.cmd.curve_points', needs: [{ kind: 'points', n: 2 }], options: { degree: 3 } },
+  'curve.path': { label: 'nurbs.cmd.curve_path', needs: [{ kind: 'points', n: 2 }], options: { radius: 5 } },   // 0.15 MW.739: straights and exact corner arcs
   'curve.formula': { label: 'nurbs.cmd.curve_formula', needs: [], options: { x: '20*cos(t)', y: '20*sin(t)', z: '2*t + 0.05*t^2', t0: '0', t1: '6*pi', names: '', tol: 0.01 } },   // MW.424
   'curve.cvs': { label: 'nurbs.cmd.curve_cvs', needs: [{ kind: 'points', n: 2 }], options: { degree: 3 } },
   'curve.insertKnot': { label: 'nurbs.cmd.insert_knot', needs: [{ kind: 'curve', n: 1 }], options: { at: 0.5, times: 1 } },
@@ -59,10 +62,14 @@ export const COMMANDS = Object.freeze({
   // 0.14 MW.409: a curve onto a surface, along a direction (along = x | y | z | -x | -y | -z | view | typed; dir is the typed one) or by the nearest point
   'curve.project': { label: 'nurbs.cmd.curve_project', needs: [{ kind: 'curve', n: 1 }, { kind: 'surface', n: 1 }], options: { along: '-z', dir: [0, 0, -1], both: false, tol: 0.01 } },
   'curve.pull': { label: 'nurbs.cmd.curve_pull', needs: [{ kind: 'curve', n: 1 }, { kind: 'surface', n: 1 }], options: { tol: 0.01 } },
+  // 0.15 MW.755: a curve through places clicked on a surface (args.uv; args.surface, or args.face = a surface the host made of a part face), and its offset along the surface
+  'curve.onSurface': { label: 'nurbs.cmd.curve_on_surface', needs: [{ kind: 'points', n: 2 }], options: { closed: false, startTo: '', startMatch: 'G1', endTo: '', endMatch: 'G1', tol: 0.01 } },
+  'curve.offsetSurface': { label: 'nurbs.cmd.curve_offset_surface', needs: [{ kind: 'curve', n: 1 }, { kind: 'surface', n: 1 }], options: { distance: 5, tol: 0.01 } },
   'curve.match': { label: 'nurbs.cmd.match_curve', needs: [{ kind: 'end', n: 2 }], options: { continuity: 'G2' } },
   'curve.blend': { label: 'nurbs.cmd.blend_curve', needs: [{ kind: 'end', n: 2 }], options: { continuity: 'G2', continuityB: 'same', bulge: [1, 1] } },   // MW.421: G0–G4, per end ('same' = as the first end)
   'curve.tween': { label: 'nurbs.cmd.curve_tween', needs: [{ kind: 'curve', n: 2 }], options: { copies: 3, match: 'param', refit: false, tol: 0.01 } },   // DC.131
-  'curve.join': { label: 'nurbs.cmd.join', needs: [{ kind: 'curve', n: 2 }], options: { tol: 0.01 } },
+  // 0.15 MW.739: in any order; env.join = a host's body edges and sketch curves taken into the same join; smooth rounds the sharp corners
+  'curve.join': { label: 'nurbs.cmd.join', needs: [{ kind: 'curve', n: 2 }], more: 'curve', options: { tol: 0.01, smooth: false, smoothTol: 0.5 } },
   'curve.split': { label: 'nurbs.cmd.split', needs: [{ kind: 'curve', n: 1 }], options: { at: 0.5 } },
   'surface.loft': { label: 'nurbs.cmd.loft', needs: [{ kind: 'curve', n: 2 }], options: { degree: 3, startKind: 'free', startDir: [0, 0, 1], startStrength: 1, endKind: 'free', endDir: [0, 0, 1], endStrength: 1 } },   // 0.14 MW.408: end conditions
   'surface.ruled': { label: 'nurbs.cmd.ruled', needs: [{ kind: 'curve', n: 2 }], options: {} },
@@ -86,6 +93,8 @@ export const COMMANDS = Object.freeze({
   'surface.trimCircle': { label: 'nurbs.cmd.trim_circle', needs: [{ kind: 'surface', n: 1 }], options: { u: 0.5, v: 0.5, r: 0.25, hole: true } },
   // 0.13 ORS4.37: turn the surface's normal round (the parametrisation runs the other way along u: the same shape, the other side is the front)
   'surface.reverseNormal': { label: 'nurbs.cmd.reverse_normal', needs: [{ kind: 'surface', n: 1 }], options: {} },
+  // 0.15 ORS4.37: fair a surface within a tolerance (analysis.js fairSurface): the net is smoothed, the edges stay, report.fair = measured before / after
+  'surface.fair': { label: 'nurbs.cmd.fair_surface', needs: [{ kind: 'surface', n: 1 }], options: { tol: 0.1, passes: 40 } },
   // 0.13 MW.41: a flat face from closed flat curves (outer curves start faces, curves inside are holes), trim.js planarFill
   'surface.planar': { label: 'nurbs.cmd.planar', needs: [{ kind: 'curve', n: 1 }], more: 'curve', options: { tol: 0.01 } },
   // 0.13 MW.118: keep the curve of a surface at a typed place as a curve of its own (dir 'u' = a curve that RUNS along u, i.e. v is fixed)
@@ -109,12 +118,13 @@ export const COMMANDS = Object.freeze({
   // fillets and thickening (0.9 SU.747c, blend.js)
   'solid.fillet': { label: 'nurbs.cmd.solid_fillet', needs: [{ kind: 'surface', n: 2 }], engine: 'manifold', options: { radius: 5, radius2: 0, section: 'circular', rho: 0.5, distance2: 0, points: null, law: 'smooth', width: 0, tol: B.TOL } },
   'solid.fillet_edges': { label: 'nurbs.cmd.solid_fillet_edges', needs: [], more: 'surface', engine: 'manifold', options: { radius: 5, radius2: 0, section: 'circular', rho: 0.5, distance2: 0, points: null, law: 'smooth', width: 0, perEdge: null, corners: true, tol: B.TOL } },
-  'solid.thicken': { label: 'nurbs.cmd.solid_thicken', needs: [{ kind: 'surface', n: 1 }], options: { thickness: 2, flip: false, tol: B.TOL } },
+  'solid.thicken': { label: 'nurbs.cmd.solid_thicken', needs: [{ kind: 'surface', n: 1 }], options: { thickness: 2, second: 0, symmetric: false, flip: false, tol: B.TOL } },
   // reverse engineering (0.9 SU.1082, reverse.js): env.scan = the scan mesh { positions (mm), indices }; scan.solid sews every shown face not in a solid
   'scan.fit': { label: 'nurbs.cmd.scan_fit', needs: [], scan: true, options: { tol: 0.2, minShare: 0.01, maxPatches: 48 } },
   'scan.solid': { label: 'nurbs.cmd.scan_solid', needs: [], options: { gap: 0.5 } },
   // SubD cages that are exact NURBS (0.9 D9.8, cage.js): env.cage = { verts (mm), quads } of the selected mesh; one surface per regular quad
   'cage.surfaces': { label: 'nurbs.cmd.cage_surfaces', needs: [], cage: true, options: {} },
+  'surface.movePoles': { label: 'nurbs.cmd.move_poles', needs: [{ kind: 'surface', n: 1 }], options: { poles: [], dir: 'n', distance: 0 } },   // MW.772: args.poles = [[i, j], …]
   'solid.ungroup': { label: 'nurbs.cmd.solid_ungroup', needs: [{ kind: 'solid', n: 1 }], options: {} },
 });
 
@@ -250,6 +260,18 @@ export function run(doc, id, args = {}, env = {}) {
       if (!ids.length) fail(silhouette ? 'nurbs.err.project_silhouette' : 'nurbs.err.project_miss');
       report = { project: { pull, pieces: ids.length, deviation: worst, tol: o.tol, silhouette, missed } }; break;
     }
+    case 'curve.onSurface': { const r = onSurfaceCurve(doc, o, env.names || {}); out = r.doc; ids = [r.id]; report = { onSurface: r.report }; break; }   // MW.755
+    case 'curve.offsetSurface': {
+      const cid = (o.curves || [])[0], it = cid ? D.item(doc, cid) : null;
+      if (!it || it.kind !== 'curve') fail('nurbs.err.need', { kind: 'curve', n: 1 });
+      const sid = (o.surfaces || [])[0] || (it.on && it.on.surface);
+      if (!sid) fail('nurbs.err.need', { kind: 'surface', n: 1 });
+      const r = OS.offsetOnSurface(geo(doc, sid, 'surface'), it.curve, o.distance, { tol: o.tol });
+      const names = { offset: '{curve} offset {mm}', ...(env.names || {}) };
+      const x = D.add(doc, 'curve', r.curve, { name: o.name || names.offset.replace('{curve}', it.name || it.id).replace('{mm}', String(round(o.distance))) });
+      out = D.setOn(x.doc, x.id, { surface: sid }); ids = [x.id];
+      report = { surfaceOffset: { mm: o.distance, deviation: r.deviation, tol: o.tol, closed: r.closed, length: r.length } }; break;
+    }
     case 'curve.match': { const r = M.matchCurve(geo(doc, o.curve, 'curve'), o.end, geo(doc, o.target, 'curve'), o.targetEnd, { continuity: o.continuity }); out = replaced(doc, o.curve, r.curve); report = r.report; break; }
     case 'curve.blend': { const r = M.blendCurve(geo(doc, o.a, 'curve'), o.endA, geo(doc, o.b, 'curve'), o.endB, { continuity: o.continuityB && o.continuityB !== 'same' ? [o.continuity, o.continuityB] : o.continuity, bulge: o.bulge }); [out, ids[0]] = addNew(doc, 'curve', r.curve, o.name); report = r.report; break; }
     case 'curve.tween': {   // DC.131: count new curves between the two picked ones (both stay)
@@ -258,7 +280,10 @@ export function run(doc, id, args = {}, env = {}) {
       r.curves.forEach((c, i) => { const x = D.add(out, 'curve', c, { name: (o.name || 'Tween') + ' ' + (i + 1) }); out = x.doc; ids.push(x.id); });
       report = { tween: { count: r.curves.length, match: r.match, reversed: r.reversed, deviation: r.deviation } }; break;
     }
-    case 'curve.join': { const c = C.join(curves(2), o.tol); [out, ids[0]] = addNew(doc, 'curve', c, o.name); break; }
+    case 'curve.path': { const r = C.path(o.points, o.radius); [out, ids[0]] = addNew(doc, 'curve', r.curve, o.name); report = { path: { lines: r.lines, arcs: r.arcs.length, radius: r.arcs.length ? r.arcs[0] : 0, length: r.length, closed: r.closed } }; break; }
+    case 'curve.join': {
+      const j = joinCurves(doc, o, env.join || null); [out, ids[0]] = addNew(doc, 'curve', j.curve, o.name); report = { join: j.report }; break;
+    }
     case 'curve.split': { const [c] = curves(1); const [a, b] = C.split(c, at(c, o.at)); out = replaced(doc, o.curves[0], a); [out, ids[0]] = addNew(out, 'curve', b, o.name); break; }
     case 'surface.loft': {
       // MW.408: start / end = { kind, dir, surface (item id), edge, strength }; the panel's flat options (startKind …) mean the same
@@ -328,6 +353,12 @@ export function run(doc, id, args = {}, env = {}) {
       if (it.trim) out = D.setTrim(out, o.surface, { outer: it.trim.outer ? it.trim.outer.map(flip) : null, holes: (it.trim.holes || []).map((h) => h.map(flip)) });
       report = { flipped: true };
       break;
+    }
+    case 'surface.fair': {
+      const hit = B.solidOf(doc, o.surface);
+      if (hit) fail('nurbs.err.fair_solid', { id: o.surface, solid: hit.id });   // the faces of a solid must keep meeting
+      const r = AN.fairSurface(geo(doc, o.surface, 'surface'), { tol: o.tol, passes: o.passes });
+      out = replaced(doc, o.surface, r.surface); report = { fair: r.report }; break;
     }
     case 'surface.isocurve': {
       const s = geo(doc, o.surface, 'surface'), it = D.item(doc, o.surface);
@@ -423,7 +454,7 @@ export function run(doc, id, args = {}, env = {}) {
       out = r.doc; report = r.report; ids = B.solid(out, r.id).faces; break;
     }
     case 'solid.thicken': {
-      const r = BL.thicken(doc, o.surface, { thickness: o.thickness, side: o.flip ? -1 : 1, tol: o.tol, name: o.name });
+      const r = BL.thicken(doc, o.surface, { thickness: o.thickness, side: o.flip ? -1 : 1, second: o.second, symmetric: !!o.symmetric, tol: o.tol, name: o.name });
       out = r.doc; report = r.report; ids = B.solid(out, r.id).faces; break;
     }
     case 'scan.fit': {
@@ -456,10 +487,114 @@ export function run(doc, id, args = {}, env = {}) {
       break;
     }
     case 'solid.ungroup': { out = B.removeSolid(doc, o.solid); break; }
+    case 'surface.movePoles': {   // MW.772: weights unchanged; a trim lives in (u, v), so it follows
+      const s = geo(doc, o.surface, 'surface'), it = D.item(doc, o.surface), hit = B.solidOf(doc, o.surface);
+      if (hit) fail('nurbs.err.pole_solid', { id: it.name || it.id, solid: hit.name || hit.id });
+      const r = movePoles(s, o.poles, o.dir, o.distance);
+      out = replaced(doc, o.surface, r.surface); report = { poles: r.report }; break;
+    }
     default: fail('nurbs.err.no_command', { id });
   }
   const cont = D.continuity(out);
   return { doc: out, ids, report, problems: cont.problems };
+}
+
+// ------------------------------------------------------------------------------------------------ MW.772: moving control points
+
+export const POLE_DIRS = Object.freeze(['u', 'v', 'n', 'x', 'y', 'z']);
+const AXIS = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+
+/** The picked poles, and with each the poles that lie on it (a cone's tip): they move together. → [{ picked: [[i, j]], members: [[i, j]] }] */
+function poleGroups(s, poles) {
+  const nu = s.cvs.length, nv = s.cvs[0].length;
+  if (!Array.isArray(poles) || !poles.length) fail('nurbs.err.pole_none');
+  const tol = 1e-9 * S.size(s), taken = new Map(), groups = [];
+  for (const p of poles) {
+    const i = p && p[0], j = p && p[1];
+    if (!Number.isInteger(i) || !Number.isInteger(j) || i < 0 || j < 0 || i >= nu || j >= nv) fail('nurbs.err.pole_bad');
+    const had = taken.get(i + ',' + j);
+    if (had) { if (!had.picked.some((q) => q[0] === i && q[1] === j)) had.picked.push([i, j]); continue; }
+    const g = { picked: [[i, j]], members: [] };
+    for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) if (V.dist(s.cvs[a][b], s.cvs[i][j]) <= tol && !taken.has(a + ',' + b)) { g.members.push([a, b]); taken.set(a + ',' + b, g); }
+    groups.push(g);
+  }
+  return groups;
+}
+
+/** The unit direction of one pole, read off the surface as it is; null when the net has none there. u, v = along the net to the neighbours; n = the normal at the pole's Greville parameter. */
+function poleDir(s, i, j, dir) {
+  if (AXIS[dir]) return AXIS[dir].slice();
+  if (dir === 'n') return S.normal(s, greville(s.knotsU, s.degU, s.cvs.length)[i], greville(s.knotsV, s.degV, s.cvs[0].length)[j]);
+  const a = dir === 'u' ? s.cvs[Math.min(i + 1, s.cvs.length - 1)][j] : s.cvs[i][Math.min(j + 1, s.cvs[0].length - 1)];
+  const b = dir === 'u' ? s.cvs[Math.max(i - 1, 0)][j] : s.cvs[i][Math.max(j - 1, 0)];
+  const d = V.sub(a, b);
+  return V.len(d) > 1e-9 * S.size(s) ? V.norm(d) : null;
+}
+
+/** One direction for a group: the mean of its poles' directions (they stay together). */
+function groupDir(s, g, dir) {
+  let sum = [0, 0, 0];
+  for (const [i, j] of g.members) { const d = poleDir(s, i, j, dir); if (d) sum = V.add(sum, d); }
+  return V.len(sum) > 1e-9 ? V.norm(sum) : null;
+}
+
+/** Where a handle for these poles sits and which way its arrows point: { origin, u, v, n } (a direction is null where there is none). */
+export function poleFrame(s, poles) {
+  const groups = poleGroups(s, poles);
+  let origin = [0, 0, 0];
+  for (const g of groups) origin = V.add(origin, s.cvs[g.picked[0][0]][g.picked[0][1]]);
+  const out = { origin: V.mul(origin, 1 / groups.length) };
+  for (const dir of ['u', 'v', 'n']) {
+    let sum = [0, 0, 0];
+    for (const g of groups) { const d = groupDir(s, g, dir); if (d) sum = V.add(sum, d); }
+    out[dir] = V.len(sum) > 1e-9 ? V.norm(sum) : null;
+  }
+  return out;
+}
+
+/**
+ * Move the picked control points by `distance` mm along dir = u | v | n | x | y | z; every direction is taken before anything moves.
+ * → { surface, report: { picked, moved, dir, distance, max (mm, the furthest the surface itself moved, at the same u, v) } }
+ */
+export function movePoles(s, poles, dir, distance) {
+  if (!POLE_DIRS.includes(dir)) fail('nurbs.err.pole_bad');
+  const d = Number(distance);
+  if (!Number.isFinite(d) || Math.abs(d) > 1e6) fail('nurbs.err.pole_value');
+  const groups = poleGroups(s, poles), cvs = s.cvs.map((row) => row.map((p) => p.slice()));
+  const moved = [];
+  for (const g of groups) {
+    const u = groupDir(s, g, dir);
+    if (!u) fail('nurbs.err.pole_dir', { dir: dir.toUpperCase() });
+    for (const [i, j] of g.members) { cvs[i][j] = V.add(s.cvs[i][j], V.mul(u, d)); moved.push([i, j]); }
+  }
+  const surface = { ...s, cvs };
+  return { surface, report: { picked: groups.reduce((n, g) => n + g.picked.length, 0), moved: moved.length, dir, distance: d, max: maxMove(s, surface, moved) } };
+}
+
+/** The furthest a point of the surface moved: sampled over the part the moved poles reach, then the best place searched again. */
+function maxMove(a, b, moved) {
+  const span = (U, p, idx) => [U[Math.min(...idx)], U[Math.max(...idx) + p + 1]];
+  const [u0, u1] = span(a.knotsU, a.degU, moved.map((m) => m[0])), [v0, v1] = span(a.knotsV, a.degV, moved.map((m) => m[1]));
+  const at = (u, v) => V.dist(S.point(a, u, v), S.point(b, u, v));
+  const places = (U, lo, hi) => {   // 16 places in every knot span inside [lo, hi] (at most 96 in all)
+    const k = [...new Set([lo, ...U.filter((x) => x > lo && x < hi), hi])], n = Math.max(2, Math.min(16, Math.ceil(96 / (k.length - 1)))), out = [];
+    for (let i = 0; i + 1 < k.length; i++) for (let q = 0; q < n; q++) out.push(k[i] + (k[i + 1] - k[i]) * q / n);
+    out.push(hi);
+    return out;
+  };
+  const us = places(a.knotsU, u0, u1), vs = places(a.knotsV, v0, v1);
+  let best = 0, bu = u0, bv = v0;
+  for (const u of us) for (const v of vs) { const e = at(u, v); if (e > best) { best = e; bu = u; bv = v; } }
+  let hu = (u1 - u0) / 32, hv = (v1 - v0) / 32;
+  for (let it = 0; it < 80; it++) {
+    let went = false;
+    for (const [du, dv] of [[hu, 0], [-hu, 0], [0, hv], [0, -hv]]) {
+      const u = Math.max(u0, Math.min(u1, bu + du)), v = Math.max(v0, Math.min(v1, bv + dv)), e = at(u, v);
+      if (e > best) { best = e; bu = u; bv = v; went = true; }
+    }
+    if (!went) { hu /= 2; hv /= 2; }
+  }
+  return best;
 }
 
 // ------------------------------------------------------------------------------------------------ MW.259: curves from edges and borders
@@ -536,6 +671,80 @@ function edgeCurves(doc, o, host) {
   const ids = made.map((m) => { const x = D.add(out, 'curve', m.curve, { name: m.name }); out = x.doc; return x.id; });
   const closed = made.filter((m) => { const e = C.endsOf(m.curve); return V.dist(e.start, e.end) <= joinTol; }).length;
   return { doc: out, ids, report: { count: ids.length, closed, edges, radii: [...new Set(radii)], fitted: fitted.length, maxDeviation: fitted.length ? Math.max(...fitted) : 0, holesLeft: left } };
+}
+
+/**
+ * MW.755: 'curve.onSurface'. The surface is o.surface, or a part face handed over as o.face = { surface, trim?, name } (added to the set
+ * in the same step). o.curve = an item made this way: it is rebuilt in place (a point was moved).
+ */
+function onSurfaceCurve(doc, o, words) {
+  const names = { curve: 'Curve on {surface}', ...words };
+  let out = doc, sid = o.surface, face = false;
+  if (!sid && o.face) {
+    const x = D.add(out, 'surface', o.face.surface, { name: o.face.name || 'Face' });
+    out = o.face.trim ? D.setTrim(x.doc, x.id, o.face.trim) : x.doc; sid = x.id; face = true;
+  }
+  if (!sid) fail('nurbs.err.need', { kind: 'surface', n: 1 });
+  const surf = geo(out, sid, 'surface');
+  const end = (to, cont) => {
+    if (!to) return null;
+    const [id, sub] = String(to).split('.');
+    if (id === o.curve || (sub !== 'start' && sub !== 'end')) fail('nurbs.err.onsurf_match_self');
+    return { curve: geo(out, id, 'curve'), end: sub, cont: cont === 'G0' || cont === 'G2' ? cont : 'G1' };
+  };
+  const r = OS.fitOnSurface(surf, o.uv, { tol: o.tol, closed: !!o.closed, start: end(o.startTo, o.startMatch), end: end(o.endTo, o.endMatch) });
+  let id = o.curve && D.item(out, o.curve) && D.item(out, o.curve).kind === 'curve' ? o.curve : null;
+  if (id) out = replaced(out, id, r.curve);
+  else [out, id] = addNew(out, 'curve', r.curve, o.name || names.curve.replace('{surface}', D.item(out, sid).name || sid));
+  out = D.setOn(out, id, { surface: sid, uv: r.uv, closed: r.closed, tol: o.tol, startTo: o.startTo, startMatch: o.startMatch, endTo: o.endTo, endMatch: o.endMatch });
+  return { doc: out, id, report: { points: r.uv.length, closed: r.closed, deviation: r.deviation, tol: o.tol, length: r.length, face, joints: r.joints || [] } };
+}
+
+/**
+ * MW.739: the picked curves of the set, then the host's: host = { edges: [edge as curve.edges takes it], curves: [{ curve, name }],
+ * names }. Taken in the order given when each touches the next (as before), else put in order here.
+ */
+function joinCurves(doc, o, host) {
+  const list = (o.curves || []).map((id) => ({ curve: geo(doc, id, 'curve'), name: D.item(doc, id).name || id }));
+  const words = { line: 'Line', arc: 'Arc', circle: 'Circle', fit: 'Edge curve', ...((host && host.names) || {}) };
+  let fitted = 0;
+  for (const c of (host && host.curves) || []) list.push({ curve: c.curve, name: c.name });
+  for (const e of (host && host.edges) || []) {
+    const p = edgeCurveOf(e, o.tol);
+    if (p.kind === 'fit') fitted = Math.max(fitted, p.deviation);
+    list.push({ curve: p.curve, name: e.name || words[p.kind] });
+  }
+  if (list.length < 2) fail('nurbs.err.need', { kind: 'curve', n: 2 });
+  const curves = list.map((x) => x.curve);
+  let curve;
+  try { curve = C.join(curves, o.tol); } catch (e) {
+    if (!e || e.code !== 'nurbs.err.join_gap') throw e;
+    const runs = C.chain(curves, o.tol);
+    if (runs.length > 1) {
+      const E = curves.flatMap((c, i) => { const x = C.endsOf(c); return [{ i, p: x.start }, { i, p: x.end }]; });
+      for (const q of E) {
+        const meet = E.filter((r) => V.dist(q.p, r.p) <= o.tol);
+        if (meet.length > 2) fail('nurbs.err.join_branch', { a: list[meet[0].i].name, b: list[meet[2].i].name });
+      }
+      // the nearest two free ends between the first run and the rest: that is the gap to name
+      const of = (run) => { const x = C.endsOf(run.curve); return [x.start, x.end].map((p) => ({ p, i: run.members.find((i) => { const y = C.endsOf(curves[i]); return V.dist(y.start, p) <= o.tol || V.dist(y.end, p) <= o.tol; }) })); };
+      let best = null;
+      for (let k = 1; k < runs.length; k++) for (const a of of(runs[0])) for (const b of of(runs[k])) {
+        const gap = V.dist(a.p, b.p);
+        if (!best || gap < best.gap) best = { gap, a: a.i, b: b.i };
+      }
+      fail('nurbs.err.join_apart', { a: list[best.a].name, b: list[best.b].name, gap: round(best.gap), tol: o.tol });
+    }
+    curve = runs[0].curve;
+  }
+  const ends = C.endsOf(curve);
+  const report = { count: list.length, closed: V.dist(ends.start, ends.end) <= o.tol, fitted, smooth: false };
+  if (o.smooth) {
+    const r = F.roundCorners(curve, o.smoothTol);
+    curve = r.curve;
+    Object.assign(report, { smooth: true, rounded: r.rounded, kept: r.kept, moved: r.maxDeviation, tol: o.smoothTol });
+  }
+  return { curve, report };
 }
 
 function clamped(n, p) { const U = new Array(p + 1).fill(0); for (let i = 1; i < n - p; i++) U.push(i / (n - p)); for (let i = 0; i <= p; i++) U.push(1); return U; }

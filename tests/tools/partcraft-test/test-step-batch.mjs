@@ -20,6 +20,7 @@ const A = await import(DEV + 'assembly.js');
 const P = await import(DEV + 'part.js');
 const K = await import(DEV + 'kernel.js');
 const V = await import(DEV + 'vec.js');
+const { twoSolids, namedAssembly } = await import('./step-names-fixture.mjs');
 const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));
 const M = await Module(); M.setup();
 const facts = JSON.parse(fs.readFileSync(path.join(FIX, 'facts.json'), 'utf8'));
@@ -142,6 +143,45 @@ section('many files together: files, a folder\'s names, a zip');
   ok(new Set(Object.values(out.asm.parts).map((p) => p.name)).size <= Object.keys(out.asm.parts).length, 'parts keep the names from the files');
 }
 
+section('MW.792: part names by the product, by the solid or by the file');
+{
+  const names = (r) => r.parts.map((p) => p.name).join('|');
+  const labels = (r) => r.parts.flatMap((p) => p.instances.map((i) => i.label)).join('|');
+  const read3 = (bytes, file) => Object.fromEntries(B.PART_NAMES.map((k) => [k, B.readFileEntry(bytes, file, { partNames: k })]));
+
+  const one = read3(twoSolids('Left arm', 'Right arm'), 'bracket.step');
+  ok(one.auto.result.solids === 2 && one.auto.parts.length === 1 && names(one.auto) === 'box 1', 'one product, two solids, Automatic: one part, the product\'s name: ' + names(one.auto));
+  ok(names(one.solid) === 'Left arm', 'the solid\'s own name: the first solid of the part: ' + names(one.solid));
+  ok(names(one.file) === 'bracket', 'the file\'s name, one part, no number: ' + names(one.file));
+  ok(one.solid.parts[0].number === one.auto.parts[0].number && one.solid.parts[0].description === one.auto.parts[0].description, 'part number and description unchanged');
+
+  const two = read3(namedAssembly('Base', 'Pin'), 'jig.step');
+  ok(names(two.auto) === 'Plate|Peg', 'assembly, Automatic: ' + names(two.auto));
+  ok(names(two.solid) === 'Base|Pin', 'assembly, solid names: ' + names(two.solid));
+  ok(names(two.file) === 'jig (1)|jig (2)', 'assembly, file name numbered in file order: ' + names(two.file));
+  ok(labels(two.solid) === 'Pegboard / Base|Pegboard / Pin|Pegboard / Pin', 'placed copies keep "assembly / part": ' + labels(two.solid));
+  ok(labels(two.file) === 'Pegboard / jig (1)|Pegboard / jig (2)|Pegboard / jig (2)', 'and with the file name: ' + labels(two.file));
+  const same = B.readFileEntry(namedAssembly('Body', 'Body'), 'jig.step', { partNames: 'solid' });
+  ok(names(same) === 'Body|Body', 'two products whose solids share a name stay two parts: ' + names(same));
+
+  for (const [label, bytes] of [['no names', read('assembly.step')], ['blank names', namedAssembly('  ', '')]]) {
+    const r = read3(bytes, 'jig.step');
+    ok(names(r.solid) === names(r.auto) && labels(r.solid) === labels(r.auto) && r.solid.parts.every((p) => p.name), 'fallback (' + label + '): the same names as Automatic, none empty: ' + names(r.solid));
+  }
+  const unnamed = read3(twoSolids('', 'Right arm'), 'bracket.step');
+  ok(names(unnamed.solid) === 'box 1', 'the first solid unnamed: as Automatic: ' + names(unnamed.solid));
+  const def = B.readFileEntry(read('assembly.step'), 'assembly.step');
+  ok(names(def) === 'Plate|Peg' && JSON.stringify(def) === JSON.stringify(B.readFileEntry(read('assembly.step'), 'assembly.step', { partNames: 'auto' })), 'no option = Automatic, the whole answer the same');
+
+  const inputs = ['a', 'b'].map((d) => ({ name: d + '/jig.step', bytes: () => namedAssembly('Base', 'Pin') }));
+  for (const k of B.PART_NAMES) {
+    const out = await B.openMany(inputs, { partNames: k, pause: async () => {} });
+    const got = Object.values(out.asm.parts).map((p) => p.name);
+    ok(out.counts.parts === 4 && got[0] === got[2] && got[1] === got[3], `openMany ${k}: two files with the same names are still ${out.counts.parts} parts: ${got}`);
+    ok(A.readAssembly(A.toJSON(out.asm)).instances.length === 6, 'and the project opens again');
+  }
+}
+
 section('limits are said, never silent');
 {
   const files = [];
@@ -150,6 +190,22 @@ section('limits are said, never silent');
   ok(r.counts.parts === 180 && r.results[2].status === 'failed' && r.results[2].why.key === 'step.batch.too_many_parts', 'the file that would pass 200 parts is marked failed, the others stay: ' + JSON.stringify(r.counts));
   const none = B.buildProject([{ name: 'x', result: { name: 'x', status: 'failed' }, parts: [] }]);
   ok(none.asm === null, 'nothing opened: no project');
+}
+
+section('MW.722: each file keeps its own material');
+{
+  const SE = await import(DEV + 'step-exact.js'), S = await import(DEV + 'sketch.js');
+  const part = P.newPart('block');
+  const sk = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' } });
+  S.addRect(sk.sketch, [0, 0], [30, 20]);
+  P.addFeature(part, 'extrude', { sketch: sk.id, depth: 10, op: 'add' });
+  const regen = K.regenerate(part, M);
+  const file = (name, material) => ({ name, bytes: new TextEncoder().encode(SE.stepExact(regen, name, { material }).text) });
+  const got = [file('a.step', { name: 'Steel', density: 7.85 }), file('b.step', { name: 'Aluminum 6061', density: 2.7 }), file('c.step')].map((f) => B.readFileEntry(f.bytes, f.name));
+  ok(got[0].parts[0].part.material.name === 'Steel' && got[1].parts[0].part.material.density === 2.7 && got[2].parts[0].part.material === undefined, 'each part has its file’s material');
+  const built = B.buildProject(got.map((g, i) => ({ name: 'f' + i, result: g.result, parts: g.parts })));
+  const ms = Object.values(built.asm.parts).map((p) => p.material?.name || '-');
+  ok(ms.join(',') === 'Steel,Aluminum 6061,-' && A.readAssembly, 'and the parts list of the project has them: ' + ms.join(','));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

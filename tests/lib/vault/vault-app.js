@@ -5,7 +5,7 @@
  * CadCraft has its own adapter (cadcraft/dev/vault-ui.js: xrefs, title blocks, revision block, compare). Everything else is
  * vault-panel.js; this file only maps the app's three small calls onto the panel's `app` adapter.
  *
- *   installVaultPanel({ stage, el, t, print, focusCommandLine, fileHost, kinds, openFile, currentFile, getRef, setRef, afterCheckin, saveBlob })
+ *   installVaultPanel({ stage, el, t, print, focusCommandLine, fileHost, kinds, kindIcon, openFile, currentFile, getRef, setRef, afterCheckin, saveBlob })
  *     kinds         the vault kinds the app opens: PartCraft ['part', 'assembly'], BimCraft ['ifc']
  *     openFile(File)             open it in the app (a tab, a model: the app's own way)
  *     currentFile(rec)           → { bytes } the open file as the app saves it (nothing is downloaded), { wrong: true } when what is open is
@@ -20,9 +20,10 @@ import { createVaultPanel } from './vault-panel.js';
 
 const base = (p) => String(p).split('/').pop();
 
-export function installVaultPanel({ stage, el, t, print, focusCommandLine, fileHost, kinds, openFile, currentFile, getRef, setRef, afterCheckin, saveBlob }) {
+export function installVaultPanel({ stage, el, t, print, focusCommandLine, fileHost, kinds, kindIcon, openFile, currentFile, getRef, setRef, afterCheckin, saveBlob }) {
   const app = {
     kinds,
+    kindIcon,
     saveBlob,
     async open(rec, bytes, folder) {
       await openFile(new File([bytes], base(rec.path)));

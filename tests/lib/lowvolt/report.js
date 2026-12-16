@@ -12,7 +12,7 @@ export const COLUMNS = ['board', 'number', 'name', 'poles', 'ib', 'in', 'size', 
 
 export function tableRows(result, t) {
   const boards = new Map(result.boards.map((b) => [b.id, b]));
-  return result.circuits.map((r) => [boards.get(r.board)?.tag || boards.get(r.board)?.name || '', r.number, r.name, r.poles, n(r.ib), n(r.in), r.mm2 ? n(r.mm2, 2) + (r.picked ? ' *' : '') : '', n(r.lengthM), r.iz === null || r.iz === undefined ? t('lowvolt.r.unchecked') : n(r.iz),
+  return result.circuits.map((r) => [boards.get(r.board)?.tag || boards.get(r.board)?.name || '', r.number, r.name, r.poles, n(r.ib), n(r.in), r.mm2 ? (r.sizeLabel && !/^[\d.]+$/.test(r.sizeLabel) ? r.sizeLabel : n(r.mm2, 2)) + (r.picked ? ' *' : '') : '', n(r.lengthM), r.iz === null || r.iz === undefined ? t('lowvolt.r.unchecked') : n(r.iz),
     n(r.dropPct, 2), n(r.dropTotalPct, 2), n(r.ikMaxBoard, 0), n(r.ik1Min, 0), r.tTrip === null || r.tTrip === undefined ? '' : Number.isFinite(r.tTrip) ? n(r.tTrip, 2) + (r.byRcd ? ' ' + t('lowvolt.r.rcd') : '') : t('lowvolt.r.never'), n(r.tLimit, 2),
     r.selectivity ? t('lowvolt.sel.' + r.selectivity.verdict) + (r.selectivity.limitA ? ' ' + n(r.selectivity.limitA, 0) + ' A' : '') : '', t('lowvolt.status.' + r.status)]);
 }
@@ -90,6 +90,25 @@ export function reportHtml(result, t, extra = {}) {
   H.push('<section><h2>' + hx(t('lowvolt.rep.assumptions')) + '</h2><ul>' + result.notes.map((m) => '<li>' + hx(t(m.key)) + '</li>').join('') + '<li>' + hx(t('lowvolt.rep.aid')) + '</li></ul></section>');
   H.push('</body></html>');
   return H.join('\n');
+}
+
+const DEMAND_HEAD = ['board', 'kind', 'units', 'load', 'factor', 'clause', 'demand', 'how'];
+/** The rows of one demand table (a board or the building): [kind, units, load VA, factor %, clause, demand VA, how]. */
+export function demandRows(part, t) {
+  return part.lines.map((l) => [t('lowvolt.dm.kind.' + l.kind) + (l.joined && l.joined.length ? ' (' + t('lowvolt.dm.with', { kinds: l.joined.map((k) => t('lowvolt.dm.kind.' + k)).join(', ') }) + ')' : ''),
+    n(l.units, 2), n(l.loadVA, 1), n(l.factorPct, 2), l.own ? t('lowvolt.dm.own') : l.clause || t('lowvolt.dm.noclause'), n(l.demandVA, 1),
+    t(l.how.key, l.how.vars || {}) + (l.parts && l.parts.length > 1 ? ': ' + l.parts.map((q) => n(q.va, 1) + ' VA × ' + n(q.pct, 1) + ' %').join(' + ') : '')]);
+}
+export function demandCsv(d, t, system = () => '') {
+  const out = [[t('lowvolt.notice')], [t('lowvolt.dm.scope')], [t('lowvolt.dm.pack'), d.pack || t('lowvolt.dm.nopack')], [], DEMAND_HEAD.map((h) => t('lowvolt.dm.col.' + h))];
+  const block = (name, part) => {
+    for (const r of demandRows(part, t)) out.push([name, ...r]);
+    out.push([name, t('lowvolt.dm.total') + (part.system ? ' (' + system(part.system) + ')' : ''), '', n(part.loadVA, 1), '', '', n(part.demandVA, 1), part.amps === null ? '' : n(part.amps, 1) + ' A']);
+  };
+  for (const b of d.boards) block((b.tag ? b.tag + ' ' : '') + b.name, b);
+  block(t('lowvolt.dm.building'), d.building);
+  if (d.noKind.length) { out.push([], [t('lowvolt.dm.nokind')]); for (const x of d.noKind) out.push([x.board, x.circuit, x.name, n(x.va, 1)]); }
+  return out.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
 /** Numbers in a problem's vars as short text. */

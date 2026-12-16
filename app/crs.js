@@ -203,11 +203,10 @@ function unitFromDef(def, text) {
   if (u) return u;
   const m = text.match(/UNIT\["([^"]+)",\s*([\d.eE+-]+)\]\s*(,\s*AXIS|,\s*AUTHORITY|\]\s*$)/i) || text.match(/UNIT\["([^"]+)",\s*([\d.eE+-]+)/gi)?.slice(-1)[0]?.match(/UNIT\["([^"]+)",\s*([\d.eE+-]+)/i);
   const k = m ? Number(m[2]) : (def.to_meter || 1);
-  if (Math.abs(k - 1) < 1e-12) return 'm';
-  if (Math.abs(k - 0.3048) < 1e-10) return 'ft';
-  if (Math.abs(k - 1200 / 3937) < 1e-10) return 'ftUS';
-  return null;
+  // an OGC text whose units carry their own AUTHORITY can give the degree here: then the projection's own linear unit
+  return unitOfMetres(k) || (/^PROJ/i.test(text) && def.to_meter ? unitOfMetres(def.to_meter) : null);
 }
+const unitOfMetres = (k) => (Math.abs(k - 1) < 1e-12 ? 'm' : Math.abs(k - 0.3048) < 1e-10 ? 'ft' : Math.abs(k - 1200 / 3937) < 1e-10 ? 'ftUS' : null);
 // three points inside the zone, as lon/lat (for matching a .prj to the catalog): on the central meridian, between the
 // standard parallels when there are two, else at the latitude of origin (UTM: 45°, so the false northing is exercised)
 function probePoints(def, geographic) {
@@ -226,7 +225,7 @@ export function crsProblem(crs, projectUnits = 'ft') {
   if (crs.unit === 'deg') return t('crs.p.deg');
   if (!METRES_PER[crs.unit]) return t('crs.p.unit');
   const fam = crs.unit === 'm' ? 'm' : 'ft';
-  if (fam !== projectUnits) return projectUnits === 'm' ? t('crs.p.units.m') : t('crs.p.units.ft');
+  if (fam !== projectUnits) return projectUnits === 'm' ? t('crs.p.units.where.m') : t('crs.p.units.where.ft');   // FX.1211: names the place
   const l = crs.local;
   if (l && !(l.scale > 0 && Number.isFinite(l.scale) && Number.isFinite(l.rotation) && [...l.from, ...l.to].every(Number.isFinite))) return t('crs.p.local');
   try { proj4(WGS84, crs.proj4); } catch { return t('crs.p.use'); }

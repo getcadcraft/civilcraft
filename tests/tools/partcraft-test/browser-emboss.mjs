@@ -205,6 +205,27 @@ try {
     ok(g2.engine === 'mesh' && g2.fb && g2.chip === 'fallback' && g2.vol > 0, `Exact Solids on, an Emboss: the mesh kernel builds it (engine ${g2.engine}, fallback "${g2.fb}", chip ${g2.chip}, volume ${g2.vol && g2.vol.toFixed(2)}); status: "${g2.status.slice(0, 120)}"`);
     await shot('ors426-5-exact-fallback');
   }
+  // 0.15 MW.690: an Emboss that takes its pattern from a picture parameter, in the sketch's box
+  {
+    mk = await makePart({ plate: true });
+    await openPart(mk.json);
+    await pc(() => window.partcraft.view.view('front')); await page.waitForTimeout(400);
+    await clickAt([25, 10, 6]); await more('emboss');
+    const E4 = await idAt(-1);
+    await select(0, mk.ids.rect);
+    const plain = (await state1()).vol;
+    ok(await page.locator('[data-pic-source]').count() === 0, 'a part with no picture parameter shows no Source row');
+    await pc(async (id) => {
+      const P = await import('/assets/apps/partcraft/dev/part.js'), part = P.readPart(P.toJSON(window.partcraft.part));
+      part.picParams = [{ name: 'logo', chosen: 0, items: [{ name: 'tri', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 10H10L0 0Z"/></svg>' }] }];
+      await window.partcraft.openText(P.toJSON(part), 'e.partcraft.json');
+      window.partcraft.selectFeature(id);
+    }, E4);
+    await settle();
+    await page.locator(`[data-pic-source="${E4}"]`).selectOption('logo'); await settle();
+    s = await state1();
+    ok(!s.bad.length && s.closed && near(plain - s.vol, 200 - 50, 1e-3), `Source: Picture: logo: the 10 x 10 triangle in the 20 x 10 box replaces the rectangle (${plain.toFixed(1)} to ${s.vol.toFixed(1)}, closed)`);
+  }
   ok(!h.problems.filter((p) => !/429/.test(p)).length, 'no console or page errors' + (h.problems.length ? ': ' + h.problems.slice(0, 3).join(' | ') : ''));
 } catch (e) { await h.failed(e); }
 await h.finish();

@@ -30,13 +30,15 @@
  *   rollingBall(A, B, E, T, r, σ, { uvA, uvB, sA, sB }) → { c, pA, pB, uvA, uvB } | null   (one station; exported for tests)
  *
  * Thicken:
- *   thicken(doc, surfaceId, { thickness, side (1 along the surface normal Su × Sv, −1 against it), tol, fitTol, name })
- *     → { doc, id, report }   the surface, its offset (construct.offset: fitted, deviation measured) carrying the same trim, and
- *     ruled side walls along every boundary (none along a seam or a pole) sewn into one solid.
- *     report = { thickness, side, fit (offset's fitted deviation), offset (largest | distance to the surface − thickness | measured at
- *     points between the fitting samples), minRadius (tightest curvature on the offset side), volume, area, closed, faces }
- *     Refused, naming the surface: `nurbs.err.thicken_fold` (the surface curves tighter than the thickness towards the offset side: the
- *     offset folds) and `nurbs.err.thicken_self` (another part of the surface lies closer than the thickness: the offset would cross it).
+ *   thicken(doc, surfaceId, { thickness, side (1 along the surface normal Su × Sv, −1 against it), second (mm on the other side of the
+ *     surface, 0 = none), symmetric (thickness shared, half on each side; second and side are not used), tol, fitTol, name })
+ *     → { doc, id, report }   one side: the surface, its offset (construct.offset: fitted, deviation measured) carrying the same trim;
+ *     two sides: an offset on each side; then ruled side walls along every boundary (none along a seam or a pole) sewn into one solid.
+ *     report = { thickness, side, second, symmetric, sides (two-sided only: [mm on `side`, mm on the other]), fit (offset's fitted
+ *     deviation, the worse), offset (largest | distance to the surface − that side's thickness | measured at points between the fitting
+ *     samples, both sides), minRadius (tightest curvature on an offset side), volume, area, closed, faces }
+ *     Refused, naming the surface: `nurbs.err.thicken_fold` (the surface curves tighter than the thickness towards an offset side: that
+ *     offset folds) and `nurbs.err.thicken_self` (another part of the surface lies closer than the thickness: the offsets would cross).
  */
 import * as C from './curve.js';
 import * as S from './surface.js';
@@ -757,39 +759,35 @@ function indexLine(pts) {
   return { deg: 1, knots: K, cvs: pts.map((p) => p.slice(0, 3)), w: null };
 }
 
-export function thicken(doc, surfaceId, { thickness = 2, side = 1, tol = B.TOL, fitTol = null, name = '' } = {}) {
+export function thicken(doc, surfaceId, { thickness = 2, side = 1, second = 0, symmetric = false, tol = B.TOL, fitTol = null, name = '' } = {}) {
   const it = doc.items.find((i) => i.id === surfaceId);
   if (!it || it.kind !== 'surface') fail('nurbs.err.no_item', { id: surfaceId });
   if (!(Number.isFinite(thickness) && thickness > 0)) fail('nurbs.err.thicken_size');
+  if (!symmetric && !(Number.isFinite(second) && second >= 0)) fail('nurbs.err.thicken_second');
   if (B.solidOf(doc, surfaceId)) fail('nurbs.err.solid_taken', { id: surfaceId, solid: B.solidOf(doc, surfaceId).name || B.solidOf(doc, surfaceId).id });
   const s = it.surface, trim = it.trim || null, nm = it.name || it.id;
-  const d = (side < 0 ? -1 : 1) * thickness;
+  const sg = side < 0 ? -1 : 1;
+  // the sides that move: signed distance along the surface normal. Symmetric: the thickness shared equally.
+  const moves = symmetric ? [thickness / 2, -thickness / 2] : second > 0 ? [sg * thickness, -sg * second] : [sg * thickness];
+  const reach = (sign) => { const m = moves.find((x) => Math.sign(x) === sign); return m === undefined ? 0 : Math.abs(m); };
+  const far = Math.max(...moves.map(Math.abs));
   const [ua, ub] = S.domainU(s), [va, vb] = S.domainV(s), size = S.size(s);
   const inside = (u, v) => T.contains(s, trim, u, v);
-  // 1. the offset folds where the surface bends towards it tighter than the thickness
+  // 1. an offset folds where the surface bends towards it tighter than its distance
   const G = 32;
-  let minRadius = Infinity, where = null;
-  for (let i = 0; i <= G; i++) for (let j = 0; j <= G; j++) {
-    const u = ua + (ub - ua) * i / G, v = va + (vb - va) * j / G;
-    if (!inside(u, v)) continue;
-    const k = S.curvature(s, u, v), kk = d > 0 ? k.k1 : -k.k2;   // towards +n: the largest k; towards −n: the most negative
-    if (kk > 1e-12 && 1 / kk < minRadius) { minRadius = 1 / kk; where = S.point(s, u, v); }
+  let minRadius = Infinity;
+  for (const d of moves) {
+    let low = Infinity, where = null;
+    for (let i = 0; i <= G; i++) for (let j = 0; j <= G; j++) {
+      const u = ua + (ub - ua) * i / G, v = va + (vb - va) * j / G;
+      if (!inside(u, v)) continue;
+      const k = S.curvature(s, u, v), kk = d > 0 ? k.k1 : -k.k2;   // towards +n: the largest k; towards −n: the most negative
+      if (kk > 1e-12 && 1 / kk < low) { low = 1 / kk; where = S.point(s, u, v); }
+    }
+    if (low <= Math.abs(d) * (1 + 1e-9)) fail('nurbs.err.thicken_fold', { name: nm, radius: Math.round(low * 1e4) / 1e4, thickness: Math.abs(d), at: where.map((x) => Math.round(x * 100) / 100).join(', ') });
+    minRadius = Math.min(minRadius, low);
   }
-  if (minRadius <= thickness * (1 + 1e-9)) fail('nurbs.err.thicken_fold', { name: nm, radius: Math.round(minRadius * 1e4) / 1e4, thickness, at: where.map((x) => Math.round(x * 100) / 100).join(', ') });
-  // 2. the offset surface (fitted), measured independently between its fitting samples
-  const off = K.offset(s, d, { tol: fitTol ?? Math.min(tol / 5, 0.01) });
-  const O = off.surface, [oa, ob] = S.domainU(O), [oc, od] = S.domainV(O);
-  const toO = (u, v) => [oa + (ob - oa) * (u - ua) / (ub - ua), oc + (od - oc) * (v - va) / (vb - va)];
-  let offDev = 0;
-  const M2 = 41, samples = [];
-  for (let i = 0; i <= M2; i++) for (let j = 0; j <= M2; j++) {
-    const u = ua + (ub - ua) * (i + 0.37) / (M2 + 1), v = va + (vb - va) * (j + 0.61) / (M2 + 1);
-    if (!inside(u, v)) continue;
-    const q = S.point(O, ...toO(u, v)), r = S.closestPoint(s, q, { uv0: [u, v] });
-    offDev = Math.max(offDev, Math.abs(r.d - thickness));
-    samples.push({ q, u, v });
-  }
-  // 3. another part of the surface closer than the thickness: the offset would run into it
+  // points of the surface in a grid, for the closeness check
   const pts = [];
   const NS = 64;
   for (let i = 0; i <= NS; i++) for (let j = 0; j <= NS; j++) {
@@ -801,27 +799,51 @@ export function thicken(doc, surfaceId, { thickness = 2, side = 1, tol = B.TOL, 
     const u = ua + (ub - ua) * i / NS, v = va + (vb - va) * i / NS;
     spacing = Math.max(spacing, V.dist(S.point(s, u, v), S.point(s, u + (ub - ua) * a / NS, v + (vb - va) * b / NS)));
   }
-  const h = thickness + spacing, grid = new Map(), gk = (p) => Math.floor(p[0] / h) + ',' + Math.floor(p[1] / h) + ',' + Math.floor(p[2] / h);
+  const h = far + spacing, grid = new Map(), gk = (p) => Math.floor(p[0] / h) + ',' + Math.floor(p[1] / h) + ',' + Math.floor(p[2] / h);
   for (const p of pts) { const k = gk(p.p); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(p); }
-  for (const sm of samples) {
-    const foot = S.point(s, sm.u, sm.v);
-    const c = sm.q.map((x) => Math.floor(x / h));
-    let worst = null;
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
-      for (const p of grid.get((c[0] + dx) + ',' + (c[1] + dy) + ',' + (c[2] + dz)) || []) {
-        const dd = V.dist(p.p, sm.q);
-        // another part of the surface (not the offset point's own foot and its neighbours) near the offset point
-        if (dd < thickness + spacing && V.dist(p.p, foot) > 1.5 * thickness + spacing && (!worst || dd < worst.dd)) worst = { dd, p };
-      }
+  const sides = moves.map((d) => {
+    const thick = Math.abs(d);
+    // 2. the offset surface (fitted), measured independently between its fitting samples
+    const off = K.offset(s, d, { tol: fitTol ?? Math.min(tol / 5, 0.01) });
+    const O = off.surface, [oa, ob] = S.domainU(O), [oc, od] = S.domainV(O);
+    const toO = (u, v) => [oa + (ob - oa) * (u - ua) / (ub - ua), oc + (od - oc) * (v - va) / (vb - va)];
+    let offDev = 0;
+    const M2 = 41, samples = [];
+    for (let i = 0; i <= M2; i++) for (let j = 0; j <= M2; j++) {
+      const u = ua + (ub - ua) * (i + 0.37) / (M2 + 1), v = va + (vb - va) * (j + 0.61) / (M2 + 1);
+      if (!inside(u, v)) continue;
+      const q = S.point(O, ...toO(u, v)), r = S.closestPoint(s, q, { uv0: [u, v] });
+      offDev = Math.max(offDev, Math.abs(r.d - thick));
+      samples.push({ q, u, v });
     }
-    if (!worst) continue;
-    const r = S.closestPoint(s, sm.q, { uv0: [worst.p.u, worst.p.v] });
-    if (r.d < thickness * (1 - 1e-3) - tol && inside(r.u, r.v)) fail('nurbs.err.thicken_self', { name: nm, gap: Math.round(r.d * 1e4) / 1e4, thickness, at: r.point.map((x) => Math.round(x * 100) / 100).join(', ') });
-  }
-  // 4. the faces: the surface, its offset with the same trim, a ruled wall along every boundary
-  const list = [{ surface: s, trim, name: nm }];
-  const otrim = trim ? { outer: trim.outer ? trim.outer.map((p) => toO(...p)) : null, holes: trim.holes.map((L) => L.map((p) => toO(...p))) } : null;
-  list.push({ surface: O, trim: otrim, name: nm });
+    // 3. another part of the surface closer than the thickness: the offset would run into it (or into that part's own offset,
+    //    which reaches `reach` of the side it turns towards this point)
+    for (const sm of samples) {
+      const foot = S.point(s, sm.u, sm.v);
+      const c = sm.q.map((x) => Math.floor(x / h));
+      let worst = null;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        for (const p of grid.get((c[0] + dx) + ',' + (c[1] + dy) + ',' + (c[2] + dz)) || []) {
+          const dd = V.dist(p.p, sm.q);
+          // another part of the surface (not the offset point's own foot and its neighbours) near the offset point
+          if (dd < far + spacing && V.dist(p.p, foot) > 1.5 * far + spacing && (!worst || dd < worst.dd)) worst = { dd, p };
+        }
+      }
+      if (!worst) continue;
+      const r = S.closestPoint(s, sm.q, { uv0: [worst.p.u, worst.p.v] });
+      if (!inside(r.u, r.v)) continue;
+      let limit = thick;
+      if (moves.length > 1) limit = Math.max(thick, reach(V.dot(V.sub(sm.q, r.point), S.normal(s, r.u, r.v)) < 0 ? -1 : 1));
+      if (r.d < limit * (1 - 1e-3) - tol) fail('nurbs.err.thicken_self', { name: nm, gap: Math.round(r.d * 1e4) / 1e4, thickness: thick, at: r.point.map((x) => Math.round(x * 100) / 100).join(', ') });
+    }
+    return { O, toO, offDev, fit: off.report.deviation };
+  });
+  // 4. the faces: the surface (or the offset on each side), the offset with the same trim, a ruled wall along every boundary
+  const moved = (w) => ({ surface: w.O, trim: trim ? { outer: trim.outer ? trim.outer.map((p) => w.toO(...p)) : null, holes: trim.holes.map((L) => L.map((p) => w.toO(...p))) } : null, name: nm });
+  const two = sides.length > 1;
+  const A = two ? sides[1] : null, Z = sides[0];   // walls run from the face A (two sides) or the surface itself to the face Z
+  const O = Z.O, toO = Z.toO;
+  const list = [two ? moved(A) : { surface: s, trim, name: nm }, moved(Z)];
   const closedDir = (dir) => [0, 0.37, 0.71, 1].every((x) => (dir === 'u'
     ? V.dist(S.point(s, ua, va + (vb - va) * x), S.point(s, ub, va + (vb - va) * x))
     : V.dist(S.point(s, ua + (ub - ua) * x, va), S.point(s, ua + (ub - ua) * x, vb))) < 1e-9 * size);
@@ -831,7 +853,8 @@ export function thicken(doc, surfaceId, { thickness = 2, side = 1, tol = B.TOL, 
     for (const q of on) if (!keep.length || V.dist(keep[keep.length - 1].p, q.p) > 1e-9 * size) keep.push(q);
     if (keep.length > 1 && V.dist(keep[0].p, keep[keep.length - 1].p) <= 1e-9 * size) keep.pop();
     keep.push(keep[0]);
-    return { surface: K.ruled(indexLine(keep.map((q) => q.p)), indexLine(keep.map((q) => S.point(O, ...toO(q.uv[0], q.uv[1]))))).surface };
+    const first = keep.map((q) => (two ? S.point(A.O, ...A.toO(q.uv[0], q.uv[1])) : q.p));
+    return { surface: K.ruled(indexLine(first), indexLine(keep.map((q) => S.point(O, ...toO(q.uv[0], q.uv[1]))))).surface };
   };
   if (!trim || !trim.outer) {
     const cu = closedDir('u'), cv = closedDir('v');
@@ -839,7 +862,7 @@ export function thicken(doc, surfaceId, { thickness = 2, side = 1, tol = B.TOL, 
       if ((e[0] === 'u' && cu) || (e[0] === 'v' && cv)) continue;
       const a = S.edgeCurve(s, e);
       if (C.arcLength(a) <= 1e-9 * size) continue;   // a pole
-      list.push({ surface: K.ruled(a, S.edgeCurve(O, e)).surface });
+      list.push({ surface: K.ruled(two ? S.edgeCurve(A.O, e) : a, S.edgeCurve(O, e)).surface });
     }
   } else list.push(wall(trim.outer));
   if (trim) for (const hl of trim.holes) list.push(wall(hl));
@@ -849,6 +872,6 @@ export function thicken(doc, surfaceId, { thickness = 2, side = 1, tol = B.TOL, 
   const out = { ...made.doc, items: made.doc.items.filter((i) => i.id !== surfaceId), links: made.doc.links.filter((l) => l.a !== surfaceId && l.b !== surfaceId) };
   return {
     doc: out, id: made.id,
-    report: { thickness, side: d > 0 ? 1 : -1, fit: off.report.deviation, offset: offDev, minRadius: Number.isFinite(minRadius) ? minRadius : null, volume: made.report.volume, area: made.report.area, closed: made.report.closed, faces: list.length, tol },
+    report: { thickness, side: sg, second: symmetric ? 0 : second, symmetric: !!symmetric, sides: two ? moves.map(Math.abs) : null, fit: Math.max(...sides.map((w) => w.fit)), offset: Math.max(...sides.map((w) => w.offDev)), minRadius: Number.isFinite(minRadius) ? minRadius : null, volume: made.report.volume, area: made.report.area, closed: made.report.closed, faces: list.length, tol },
   };
 }

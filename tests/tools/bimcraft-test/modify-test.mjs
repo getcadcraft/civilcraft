@@ -125,6 +125,61 @@ export async function modifyMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   let err = null;
   try { ed.modelChange(MM.moveElements([{ guid: 'nope', dx: 1, dy: 1 }])); } catch (e) { err = e; }
   ok(err && err.key === 'model.move.err.kind', 'an unknown element is refused');
+  // 6. MW.819: up and down (dz), and the axis and guide maths of the 3D pick
+  {
+    const AX = await import(path.join(APP, 'pick3d-axis.js')), MR = await import(path.join(APP, 'model-raise.js'));
+    const ray = (o, to) => ({ o, d: to.map((v, i) => v - o[i]) });
+    const base = [1000, 1000, 0];
+    ok(AX.AXIS_OF_KEY.ArrowRight === 'x' && AX.AXIS_OF_KEY.ArrowLeft === 'y' && AX.AXIS_OF_KEY.ArrowUp === 'z', 'Right, Left and Up hold x, y and z');
+    ok(near(AX.alongAxis(ray([2200, -5000, 8000], [2200, 1000, 0]), base, 'x'), 1200, 1e-6), 'x: the point of the axis under the pointer');
+    ok(near(AX.alongAxis(ray([1000, -5000, 500], [1000, 1000, 500]), base, 'z'), 500, 1e-6), 'z: a level view reads a height');
+    ok(AX.alongAxis(ray([1000, 1000, 9000], [1000, 1000, 0]), base, 'z') === null, 'z seen end on (from above): refused, not sent far away');
+    ok(AX.alongAxis(ray([1000, 1000, 9000], [1100, 1000, 0]), base, 'z') === null, 'nearly end on: refused too');
+    ok(AX.alongAxis(ray([9000, 1000, 100], [1000, 1000, 0]), base, 'x') === null, 'x seen end on: refused');
+    ok(AX.alongAxis({ o: [0, -5000, 0], d: [0, -1, 0.5] }, base, 'x') === null, 'a point behind the eye: refused');
+    ok(AX.typedAlong(1200, 300, 'x') === 1200 && AX.typedAlong(1200, -300, 'x') === -1200 && AX.typedAlong(500, -300, 'z') === 500, 'a typed length follows the pointer side on x and y, and goes up on z');
+    ok(AX.onAxis(base, 'y', 250).join() === '1000,1250,0', 'a point on the y axis');
+    const ds = AX.dashes([0, 0], [1000, 0], 150, 100);
+    ok(ds.length === 4 && near(ds[1][0], 250) && near(ds[3][2], 900) && AX.dashes([0, 0], [1e9, 0]).length <= 200 && AX.dashes([5, 5], [5, 5]).length === 0, 'the guide is drawn as separate dashes, capped');
+
+    const col = MC.readColumns(W())[0], wl = walls().find((x) => x.guid === w0.guid), flo = MF.readDrawnFloors(W())[0];
+    const len = (g) => { const c = MC.readColumns(W()).find((x) => x.guid === g); return [c.baseOffset, c.height - c.baseOffset]; };
+    const l0 = len(col.guid);
+    let n = ed.changes.length;
+    ed.modelChange(MM.moveElements([{ guid: col.guid, dz: 500 }]), { label: 'Move up' });
+    const c1 = MC.readColumns(W()).find((x) => x.guid === col.guid);
+    ok(ed.changes.length === n + 1 && near(len(col.guid)[0], l0[0] + 500) && near(len(col.guid)[1], l0[1]) && near(c1.at[0], col.at[0]) && near(c1.at[1], col.at[1]), 'a column goes up 500: base offset up, length and plan place kept, one step', JSON.stringify([l0, len(col.guid)]));
+    ed.undo();
+    ok(near(len(col.guid)[0], l0[0]), 'one undo takes it back');
+    const nc = MC.readColumns(W()).length;
+    ed.modelChange(MM.moveElements([{ guid: col.guid, dz: 500 }], { copy: true }));
+    const after = MC.readColumns(W()), made = after.find((x) => near(x.baseOffset, l0[0] + 500) && near(x.at[0], col.at[0]) && near(x.at[1], col.at[1]));
+    ok(after.length === nc + 1 && made && made.guid !== col.guid && near(len(col.guid)[0], l0[0]), 'Copy up: a higher copy, the original stays');
+    ed.undo();
+
+    const d0w = MO.readOpenings(W())[0], h0 = wl.height;
+    ed.modelChange(MM.moveElements([{ guid: w0.guid, dz: 500 }]));
+    const wl1 = walls().find((x) => x.guid === w0.guid), d1w = MO.readOpenings(W())[0];
+    ok(near(wl1.baseOffset, wl.baseOffset + 500) && near(wl1.height, h0) && near(wl1.a[0], wl.a[0]) && near(wl1.a[1], wl.a[1]), 'a wall goes up 500: base offset up, height and plan line kept', JSON.stringify([wl1.baseOffset, wl1.height, h0]));
+    ok(near(d1w.sill, d0w.sill + 500) && near(d1w.offset, d0w.offset), 'its door rides up with it', JSON.stringify([d0w.sill, d1w.sill]));
+    ed.undo();
+    const nw = walls().length, no = MO.readOpenings(W()).length;
+    ed.modelChange(MM.moveElements([{ guid: w0.guid, dz: 3000 }], { copy: true }));
+    const up = walls().find((x) => x.guid !== w0.guid && near(x.baseOffset, wl.baseOffset + 3000));
+    ok(walls().length === nw + 1 && MO.readOpenings(W()).length === no + 1 && up && near(up.height, h0) && near(walls().find((x) => x.guid === w0.guid).baseOffset, wl.baseOffset), 'Copy up: a wall with its door, the original stays');
+    ed.undo();
+
+    ed.modelChange(MM.moveElements([{ guid: flo.guid, dz: -200 }]));
+    ok(near(MF.readDrawnFloors(W())[0].offset, flo.offset - 200), 'a drawn floor: its height offset changes');
+    ed.undo();
+    const rail = RLm.readRailings(W())[0], roof = RFm.readRoofPlanes(W())[0], dev = ELm.readDevices(W())[0];
+    ed.modelChange(MM.moveElements([rail, roof, dev].map((e) => ({ guid: e.guid, dz: 100 }))));
+    ok(near(RLm.readRailings(W())[0].base, rail.base + 100) && near(RFm.readRoofPlanes(W())[0].base, roof.base + 100) && near(ELm.readDevices(W())[0].height, dev.height + 100), 'railing base, roof eave and device height go up', JSON.stringify([RLm.readRailings(W())[0].base, RFm.readRoofPlanes(W())[0].base, ELm.readDevices(W())[0].height, dev.height]));
+    ed.undo();
+    const list = MM.movables(W());
+    const no2 = MR.heightless(W(), list).map((e) => e.kind);
+    ok(no2.includes('ramp') && no2.includes('stair') === list.some((e) => e.kind === 'stair') && !no2.includes('wall') && !no2.includes('column'), 'ramps and stairs have no height setting; walls and columns do', no2.join());
+  }
   bad += await (await import('./xform-test.mjs')).xformMode({ APP, ROOT, WebIFC, IfcModel, quiet });   // 0.12.2 FX.716: Rotate, Mirror, Pin, Array, copies
   console.log(bad ? `\n${bad} FAILED` : '\nall ok');
   return bad ? 1 : 0;

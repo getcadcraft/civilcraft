@@ -16,6 +16,7 @@
  *   remove(rel)          → true when something was removed (no file → false). Adapters that cannot delete write a tombstone.
  *   list(dir)            → [{ name, dir }] in one folder (no recursion); [] when the folder is missing
  *   stat(rel)            → { size, mtime } | null      (optional)
+ *   mkdir(rel)           make a folder, also an empty one (optional: memory and desktop folders do not have it)
  *
  *   memoryFs()                            a folder in memory (tests, the panel's demo)
  *   nodeFs(root, { fsp, path })           Node: fsp = (await import('node:fs/promises')), path = (await import('node:path'))
@@ -91,6 +92,7 @@ export function nodeFs(root, { fsp, path }) {
       return true;
     },
     async append(rel, b) { const p = abs(rel); await fsp.mkdir(path.dirname(p), { recursive: true }); await fsp.appendFile(p, toU8(b)); },
+    async mkdir(rel) { await fsp.mkdir(abs(rel), { recursive: true }); },
     async remove(rel) { try { await fsp.unlink(abs(rel)); return true; } catch (e) { if (missing(e)) return false; throw e; } },
     async list(dir) {
       try {
@@ -143,6 +145,7 @@ export function browserFs(dirHandle, { settleMs = 40 } = {}) {
     },
     async write(rel, b) { const { d, name } = await walk(rel, true); const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(toU8(b)); await w.close(); },
     async create(rel, b) { return lookWriteVerify(fsx, rel, b, pause(settleMs)); },
+    async mkdir(rel) { let d = dirHandle; for (const p of cleanRel(rel).split('/')) d = await d.getDirectoryHandle(p, { create: true }); },
     async remove(rel) { try { const { d, name } = await walk(rel, false); await d.removeEntry(name); return true; } catch (e) { if (gone(e)) return false; throw e; } },
     async list(dir) {
       let d = dirHandle;

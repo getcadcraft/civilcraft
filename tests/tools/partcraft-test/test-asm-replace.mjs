@@ -163,5 +163,32 @@ const again = (points, d) => planFor(copy(D.asm), D.br1.id, F.redrilled(points, 
   ok(back.patterns.length === 1 && back.instances.filter((i) => back.parts[i.part].name === 'Block').length === 3, 'the pattern still reads from the file');
 }
 
+// ---- MW.854: a joint face that is no longer as it was is listed; nothing else is altered
+{
+  const holeOf = (part) => part.features.filter((f) => f.type === 'hole')[1];   // the base's 8 mm hole, the pin sits in it
+  const again = (part) => P.readPart(JSON.parse(P.toJSON(part)));
+  const P = await import(DEV + 'part.js');
+  const basePid = D.base.part;
+  const run = (edit) => { const asm = copy(D.asm), part = again(asm.parts[basePid].part); edit(part); return { asm, part, plan: planFor(asm, D.base.id, part, { all: true }) }; };
+  const wider = run((p) => { holeOf(p).d = 6; });
+  ok(wider.plan.changed.length === 1 && wider.plan.changed[0].joint === D.pinJoint, 'a smaller hole: the pin joint is listed, no other: ' + JSON.stringify(wider.plan.changed.map((r) => r.name)));
+  const c = wider.plan.changed[0]?.changes;
+  ok(c?.length === 1 && c[0].kind === 'radius' && Math.abs(c[0].from - 4) < R.RADIUS_TOL && Math.abs(c[0].to - 3) < R.RADIUS_TOL, 'radius 4 to 3: ' + JSON.stringify(c));
+  ok(counts(wider.plan) === wider.plan.kept.length + '/0/0' && wider.plan.kept.some((r) => r.joint === D.pinJoint), 'the joint is kept as before');
+  const slight = run((p) => { holeOf(p).d = 8.004; });
+  ok(!slight.plan.changed.length, 'a radius within the tolerance says nothing');
+  const rib = run((p) => { p.name = 'Base 2'; });
+  ok(!rib.plan.changed.length, 'the faces as they were: nothing listed');
+  const gone = run((p) => { const h = holeOf(p); p.features = p.features.filter((f) => f.id !== h.id && f.id !== h.sketch); });
+  const g = gone.plan.changed.find((r) => r.joint === D.pinJoint);
+  ok(g?.changes[0]?.kind === 'shape' && g.changes[0].from === 'round' && g.changes[0].to === 'flat' && Math.abs(g.changes[0].r - 4) < R.RADIUS_TOL, 'the hole taken out: was round (radius 4), now flat: ' + JSON.stringify(g?.changes));
+  ok(gone.plan.lost.some((r) => r.joint === D.pinJoint), 'and still counted as needing a place');
+  const flat = { shape: 'flat', n: [0, 0, 1] }, round = { shape: 'round', r: 5, d: [0, 0, 1], n: [0, 0, 1] };
+  ok(R.faceChanges(flat, round)[0].kind === 'shape' && !R.faceChanges(null, round).length && !R.faceChanges(flat, null).length, 'shape is compared only when both sides are known');
+  const tilt = (deg) => [0, Math.sin(deg * Math.PI / 180), Math.cos(deg * Math.PI / 180)];
+  ok(!R.faceChanges(flat, { shape: 'flat', n: tilt(0.02) }).length && Math.abs(R.faceChanges(flat, { shape: 'flat', n: tilt(0.5) })[0].deg - 0.5) < 1e-9, 'a face turned 0.5 degrees is said, 0.02 is not');
+  ok(!R.faceChanges(round, { ...round, d: [0, 0, -1] }).length, 'an axis the other way round is the same axis');
+}
+
 console.log(`test-asm-replace: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

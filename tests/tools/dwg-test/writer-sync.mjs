@@ -50,6 +50,9 @@ export const TARGETS = {
   [`${APPS}/takeoffcraft/dev/dwg`]: READER_FILES,
 };
 
+/** Files an app owns inside its dwg/ folder (not in lib/dwg): the sync never removes them. proxy-graphics.js: CadCraft's MW.513 reader of other programs' saved pictures, lost twice (2026-12-12, 2026-12-16) to this tool's cleanup. */
+export const APP_OWNED = { [`${APPS}/cadcraft/dev/dwg`]: ['proxy-graphics.js'] };
+
 /** Copy (or with `check` only compare) every target, or the targets of `apps`. → number of files that differ. */
 export function sync(check, apps = []) {
   let differ = 0;
@@ -68,7 +71,7 @@ export function sync(check, apps = []) {
       }
     }
     for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
-      if (!f.endsWith('.js') || files.includes(f)) continue;
+      if (!f.endsWith('.js') || files.includes(f) || (APP_OWNED[t] || []).includes(f)) continue;
       differ++;
       if (check) console.log('not needed:', path.join(t, f));
       else { fs.unlinkSync(path.join(dir, f)); console.log('removed:', path.join(t, f)); }

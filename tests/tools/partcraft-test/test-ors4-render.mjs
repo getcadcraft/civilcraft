@@ -119,6 +119,75 @@ export async function runOrs4RenderTests({ ok, section }) {
     ok(g.w === 480 && g.h === 320 && g.fps === 15 && g.frames === 60 && g2.w === 300 && g2.h === 600 && g2.fps === 12 && g2.frames === 96, 'GIF longer side at most the chosen width, at most 15 frames a second, one turn as long as set');
   }
 
+  section('MW.422: built-in sky pictures, lamps of your own and saved lighting sets');
+  {
+    const RL = await import(DEV + 'render-lighting.js'), SKY = await import(DEV + 'render/pt-sky.js');
+    const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    ok(RL.SKY_PICTURES.join() === 'softboxes,clear,overcast,sunset', 'four built-in skies');
+    for (const id of RL.SKY_PICTURES) {
+      const img = RL.skyImage(id);
+      let good = img.width === 512 && img.height === 256 && img.data.length === 512 * 256 * 4, up = 0, down = 0;
+      for (let j = 0; j < 256; j++) for (let i = 0; i < 512; i++) {
+        const o = (j * 512 + i) * 4, c = [img.data[o], img.data[o + 1], img.data[o + 2]];
+        if (!c.every((v) => Number.isFinite(v) && v >= 0)) good = false;
+        const e = (lum(c) * Math.sin((Math.PI * (j + 0.5)) / 256) * (Math.PI / 256) * ((2 * Math.PI) / 512)) * Math.abs(Math.cos((Math.PI * (j + 0.5)) / 256));
+        if (j < 128) up += e; else down += e;
+      }
+      ok(good && up > 0.7 && up < 12 && down < up, `${id}: finite, not negative, light mostly from above (irradiance from above ${up.toFixed(2)}, below ${down.toFixed(2)})`);
+    }
+    ok(lum(RL.skyRadiance('clear', 38, 40)) > 500 && lum(RL.skyRadiance('clear', -90, 40)) < 2 && lum(RL.skyRadiance('sunset', 72, 7)) > 100 && lum(RL.skyRadiance('softboxes', -42, 42)) > 5 && lum(RL.skyRadiance('softboxes', 20, 20)) < 0.5, 'the sun and the soft boxes are where they are said to be');
+    ok(Math.abs(RL.skyRadiance('overcast', 0, 90)[0] - 3 * RL.skyRadiance('overcast', 0, 0.001)[0]) < 0.01, 'overcast: three times as bright overhead as at the horizon');
+    // the whole chain: a direction `a` from the camera, with the sky turned `turn`, shows what the sky has at a − turn
+    let off = 0;
+    for (const camDeg of [0, 45, -130, 170]) for (const turn of [0, 90, -60]) for (const [a, e] of [[-42, 42], [68, 18], [158, 34], [5, 10]]) {
+      const img = RL.skyImage('softboxes'), world = ((camDeg + a) * Math.PI) / 180, el = (e * Math.PI) / 180;
+      const dir = [Math.sin(world) * Math.cos(el), Math.sin(el), Math.cos(world) * Math.cos(el)];
+      const [x, y] = SKY.envPixel(dir, 512, 256, [0, 1, 0], (RL.skyRotation((camDeg * Math.PI) / 180, turn) * Math.PI) / 180);
+      const o = (Math.floor(y) * 512 + Math.floor(x)) * 4, want = RL.skyRadiance('softboxes', a - turn, e);
+      off = Math.max(off, Math.abs(img.data[o] - want[0]) / Math.max(1, want[0]));
+    }
+    ok(off < 0.1, 'the sky keeps its place around the camera and turns by the typed angle', off.toFixed(3));
+    ok(RL.skyRotation(Math.PI * 0.75, 90) === -135 && RL.skyRotation(0, -180) === -180, 'rotation is wrapped to -180 … 180');
+    // the WebGL engine's copy: each of its pixels looks where three.js will look it up
+    const src = RL.skyImage('softboxes'), three = SKY.equirectForThree(src, 512, 256, [0, 1, 0], 0.5);
+    let worst = 0;
+    for (const [i, j] of [[10, 200], [130, 170], [400, 140], [300, 60]]) {
+      const elv = ((j + 0.5) / 256 - 0.5) * Math.PI, az = ((i + 0.5) / 512 - 0.5) * 2 * Math.PI;
+      const [x, y] = SKY.envPixel([Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)], 512, 256, [0, 1, 0], 0.5);
+      worst = Math.max(worst, Math.abs(three[(j * 512 + i) * 4] - src.data[(Math.floor(y) * 512 + Math.floor(x)) * 4]));
+    }
+    ok(worst < 1e-6, 'the WebGL engine\'s environment has the same directions as the WebGPU engine\'s');
+
+    const lamp = RL.cleanLamp({ shape: 'x', w: -3, lumens: 1e9, color: 'red', dist: 'a', el: 200, az: -999, from: 'z' });
+    ok(lamp.shape === 'rect' && lamp.w === 0.05 && lamp.lumens === 20000 && lamp.color === '#ffffff' && lamp.dist === 2.5 && lamp.el === 89 && lamp.az === -180 && lamp.from === 'part' && lamp.on, 'a lamp from a file is cleaned');
+    ok(RL.cleanLamps(new Array(30).fill({})).length === RL.MAX_LAMPS && RL.cleanLamps('no').length === 0, 'at most eight lamps');
+    const two = [{ shape: 'rect', w: 1, h: 2, lumens: 500, az: 90, el: 0, dist: 3, from: 'part' }, { shape: 'round', w: 0.5, lumens: 500, az: 0, el: 0, dist: 2, from: 'view' }, { on: false }];
+    const fast = RL.lampRig(two, Math.PI / 2, [0, 1, 0]), hq = RL.lampRig(two, Math.PI / 2, [0, 1, 0], { hq: true });
+    ok(fast.length === 2 && fast[0].kind === 'area' && near(fast[0].p[0], 3) && near(fast[0].p[1], 1) && near(fast[0].dir[0], -1) && fast[0].size.join() === '1,2' && fast[0].lumens === 500, 'a rectangle stays with the part, aimed at its middle; a switched-off lamp is left out');
+    ok(fast[1].kind === 'point' && hq[1].kind === 'disc' && hq[1].lumens === 2000 && near(fast[1].p[0], 2) && near(fast[1].p[2], 0), 'a round lamp: a disc when path traced, a ball in the fast engine; its angle from the view follows the camera');
+
+    const set = { name: ' Rim ', lighting: 'dark-studio', sky: 'own', skyFile: 'room.hdr', skyTurn: 400, brightness: 0.7, ground: false, lamps: two.slice(0, 1), data: new Array(9).fill(1) };
+    const got = RL.readSets([set, { name: '' }, null, { name: 'Rim', sky: 'sunset', skyFile: 'x' }]);
+    ok(got.length === 1 && got[0].sky === 'sunset' && got[0].skyFile === '', 'sets are read by name, the later one wins, nameless ones are dropped');
+    const one = RL.cleanSet(set);
+    ok(one.name === 'Rim' && one.skyTurn === 180 && one.brightness === 0.5 && one.ground === false && one.lamps.length === 1 && one.skyFile === 'room.hdr' && !('data' in one), 'a set keeps the lighting, sky name, turn, brightness, ground and lamps, never the picture');
+    const back = RL.readSetsFile(RL.setsFile([one]));
+    ok(JSON.stringify(back) === JSON.stringify([one]), 'a set saved to a file reads back the same');
+    let code = '';
+    try { RL.readSetsFile('{"kind":"other"}'); } catch (e) { code = e.code; }
+    ok(code === 'lighting_file', 'a foreign file is refused');
+    const c = WSR.cleanChoices({ engine: 'hq', sky: 'clear', skyTurn: 30, brightness: 1, lamps: [two[0]], set: 'Rim' });
+    const s = WSR.renderSettingsFor(c, { envExposure: 3 }, { sky: true, az: 0 });
+    ok(c.sky === 'clear' && c.lamps.length === 1 && c.set === 'Rim' && s.sky === 'hdri' && s.envRotation === 30 && s.envExposure === 0 && s.exposure === 1 && s.ground, 'High quality with a sky: the renderer gets the sky picture kind and the typed turn');
+    ok(WSR.renderSettingsFor(WSR.cleanChoices({ sky: 'clear', engine: 'fast' })).sky === 'white', 'without a sky picture (Fast) the ready set lights the picture');
+    ok(WSR.skyActive(c) && !WSR.skyActive(c, 'fast') && !WSR.skyActive(WSR.cleanChoices({ engine: 'hq', sky: 'own' })) && !WSR.skyActive(WSR.cleanChoices({ engine: 'hq' })), 'only High quality reads a sky; your own needs its picture loaded');
+    ok(WSR.cleanChoices({}).sky === '' && WSR.cleanChoices({}).lamps.length === 0 && WSR.cleanChoices({ sky: 'moon', lamps: 7 }).sky === '', 'choices kept before open as before');
+    // the path tracer's own pack reads the picture and the lamps
+    const PK2 = await import(DEV + 'render/pt-pack.js');
+    const parts = PK2.appLightParts({ up: [0, 1, 0], sun: null, lights: RL.lampRig(two, 0, [0, 1, 0], { hq: true }) }, s, 1, { hdri: RL.skyImage('clear') });
+    ok(parts.env.map && !parts.sun && !parts.notes.length && parts.lamps.length === 2 && near(parts.env.rotation, Math.PI / 6), 'the scene handed to the path tracer holds the sky picture, its turn and both lamps');
+  }
+
   section('ORS4.21: the scene (mesh kernel shapes)');
   {
     const cube = SC.smoothNormals(...(({ positions, indices }) => [positions, indices])(box(10, 10, 10)));

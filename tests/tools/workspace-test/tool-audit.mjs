@@ -31,12 +31,21 @@ const SHOTS = arg('--shots', ''), MODES = process.argv.includes('--modes');
 const FILE = arg('--file', ''); let FILE_ID = '', FILE_TEXT = '';
 if (FILE) { FILE_TEXT = fs.readFileSync(FILE, 'utf8'); FILE_ID = String(JSON.parse(FILE_TEXT).id || ''); if (!/^[a-z][a-z0-9-]{1,39}$/.test(FILE_ID)) { console.error('--file: the layout has no usable id'); process.exit(1); } }
 const WANT = FILE ? 'file:' + FILE_ID : arg('--layouts', '');
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = AREA === 'lab' ? JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimres'], { encoding: 'utf8' })) : null;
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// On the workstation (tools/gpu-remote/run.sh --lab) the browser and the signed-in lab cookie come from gpu-remote/browser.mjs.
+const REMOTE = process.env.CC_GPU_REMOTE === '1';
+let minted = null, browser;
+if (REMOTE) {
+  const gpu = await import('../gpu-remote/browser.mjs');
+  if (AREA === 'lab') minted = gpu.labCookie()[0];
+  browser = await gpu.launch({ webgl: true });
+} else {
+  const { chromium } = await import('playwright-core');
+  const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+  const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+  const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+  minted = AREA === 'lab' ? JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimres'], { encoding: 'utf8' })) : null;
+  browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+}
 
 /** Runs in the page: the reading tools (window.__aud). */
 function install() {
@@ -304,6 +313,32 @@ for (const slug of APPS) {
         await page.keyboard.press('Escape'); await page.waitForTimeout(150);
         if (await page.evaluate((k) => document.querySelector('[data-aud-pop="' + k + '"]')?.getAttribute('aria-expanded') === 'true', i)) await page.click('[data-aud-pop="' + i + '"]', { timeout: 2000 }).catch(() => {});
         await page.evaluate((k) => document.querySelector('[data-aud-pop="' + k + '"]')?.removeAttribute('data-aud-pop'), i);
+      }
+      // the tool rail and the tool wheel (app-launch.js) hold their tools and panels until asked: open every set, palette and wheel page
+      for (const key of await page.$$eval('[data-launch]', (bs) => bs.map((b) => b.dataset.launch).filter((k) => /^(set:|pal:|other$)/.test(k)))) {
+        await page.click('[data-launch="' + key + '"]', { timeout: 2000 }).catch(() => {}); await page.waitForTimeout(200);
+        eng.push(...await page.evaluate((n) => { window.__aud.touch(); return window.__aud.engineNow(n); }, key));
+        await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+      }
+      if (await page.$('.ws-wheel-btn')) {
+        await page.evaluate(() => document.querySelector('.ws-wheel-btn').click()); await page.waitForTimeout(300);   // a script click: a card over the button must not leave the wheel unread
+        for (const id of await page.$$eval('[data-launch-set]', (bs) => bs.map((b) => b.dataset.launchSet))) {
+          await page.evaluate((v) => document.querySelector('[data-launch-set="' + CSS.escape(v) + '"]')?.click(), id); await page.waitForTimeout(150);
+          for (let i = 0; i < 8; i++) {
+            eng.push(...await page.evaluate((n) => { window.__aud.touch(); return window.__aud.engineNow(n); }, id));
+            const next = await page.$('[data-launch-next]'); if (!next) break;
+            const [at, of] = ((await next.textContent()) || '1/1').split('/').map(Number);
+            await next.click().catch(() => {}); await page.waitForTimeout(100); if (at === of) break;
+          }
+        }
+        await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+      }
+      // the rail's and the wheel's own File entry (the engine's File menu)
+      for (const sel of ['[data-launch="file"]', '[data-launch-file]']) {
+        if (!(await page.$(sel))) continue;
+        if (sel === '[data-launch-file]') { await page.evaluate(() => document.querySelector('.ws-wheel-btn').click()); await page.waitForTimeout(250); }
+        await page.evaluate((s) => document.querySelector(s)?.click(), sel); await page.waitForTimeout(250);
+        eng.push(...(await page.evaluate(() => window.__aud.engineNow('File'))).filter((x) => x.block === 'file')); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
       }
       // the layout's panel tabs (a palette behind another): open each once
       for (let i = 0; i < 16; i++) {

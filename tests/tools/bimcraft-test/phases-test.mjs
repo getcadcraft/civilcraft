@@ -180,6 +180,71 @@ export async function phasesMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(fills(draw({ phase: 'result', pale: true })) === 2 && draw({ phase: 'result', pale: true }).filter((i) => i.t === 'line' && i.g === 0.7 && i.w === 0.13).length === 1, 'result + pale: the demolished wall as a thin grey outline');
   }
 
+  console.log('== Other phases hide / pale (0.14 MW.548)');
+  {
+    const V = await import(path.join(APP, 'views-bim.js'));
+    const PS = await import(path.join(APP, 'phase-scene.js'));
+    const PV = await import(path.join(APP, 'projected-views.js'));
+    const RS = await import(path.join(APP, 'res-sheets.js'));
+    const cam = (name, phase, pale) => ({ name, pos: [1, 2, 3], dir: [0, 1, 0], fov: 50, ...(phase ? { phase } : {}), ...(pale ? { pale } : {}) });
+    ed.modelChange(V.writeViewsOp({ views: [cam('Pale', 'result', true), cam('Hide', 'result'), cam('NoMode', null, true)], walks: [] }), { label: 'views' });
+    ed.modelChange(PV.setProjectedView('elevation:south', { phase: 'demo', pale: true }), { label: 'elev' });
+    ed.modelChange(PV.setProjectedView('elevation:north', { phase: 'bogus', pale: true }), { label: 'elev' });
+    const bytes = ed.save();
+    const e5 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((x) => e5.load(x))(bytes);
+    const ed5 = new IfcEditor(WebIFC, e5), vs = V.readViews(ed5.api, ed5.mid).views, by = (n) => vs.find((v) => v.name === n);
+    ok(by('Pale').pale === true && by('Pale').phase === 'result' && by('Hide').pale === undefined && by('NoMode').pale === undefined, 'saved views keep hide / pale through Save as IFC and open');
+    const rows = ed5.api.GetLineIDsWithType(ed5.mid, WebIFC.IFCPROPERTYSINGLEVALUE);
+    for (let i = 0; i < rows.size(); i++) { const l = ed5.api.GetLine(ed5.mid, rows.get(i), false); if (l.Name.value === 'Pale: Pale') { l.NominalValue.value = 'sparkly'; ed5.api.WriteLine(ed5.mid, l); } }
+    ok(V.readViews(ed5.api, ed5.mid).views.find((v) => v.name === 'Pale').pale === undefined, 'an unknown value reads as hide');
+    const w5 = new ModelWriter(ed5.W, ed5.api, ed5.mid);
+    const so = PV.readProjectedView(w5, 'elevation:south'), no = PV.readProjectedView(w5, 'elevation:north');
+    ok(so.phase === 'demo' && so.pale === true && no.phase === undefined && no.pale === undefined && !no.issue, 'an elevation keeps its phase view; an unknown one is Everything');
+    const view = { lines: [[0, 0, 1, 0, 1], [0, 1, 1, 1, 2], [0, 2, 1, 2, 3], [0, 3, 1, 3]], cuts: [{ key: 2, loops: [[0, 0, 1, 0, 1, 1]] }, { key: 3, loops: [[0, 0, 1, 0, 1, 1]] }], bounds: { x0: 0, x1: 1, y0: 0, y1: 3 } };
+    const ph = (k) => ({ 1: 'existing', 2: 'demolish', 3: 'new' }[k]);
+    const hide = PS.phaseProjection(view, ph, 'result'), pale = PS.phaseProjection(view, ph, 'result', { pale: true }), demo = PS.phaseProjection(view, ph, 'demo');
+    ok(hide.lines.length === 3 && hide.cuts.length === 1 && !hide.fadedLines.length && !hide.demoLines.length, 'elevation, result + hide: the demolished element is gone');
+    ok(pale.fadedLines.length === 1 && pale.fadedCuts.length === 1 && pale.lines.length === 3, 'elevation, result + pale: it is drawn pale');
+    ok(demo.demoLines.length === 1 && demo.demoCuts.length === 1 && demo.fadedLines.length === 1 && demo.lines.length === 1, 'elevation, what comes out: demolition dashed, existing pale, new out (a line of no element stays)');
+    ok(PS.phaseProjection(view, ph, 'all') === view && view.lines.length === 4, 'Everything leaves the view alone, and the source is never edited');
+    const items = RS.viewItems(demo, (q) => q);
+    ok(items.some((it) => it.t === 'line' && it.dash && it.color === '#bf382b') && items.some((it) => it.t === 'line' && it.g === 0.7 && it.w === 0.13), 'on paper: dashed demolition and thin grey');
+    const sc = { walls: [{ guid: 'e', phase: 'existing', poly: [[0, 0], [1, 0]] }, { guid: 'd', phase: 'demolish', poly: [[0, 1], [1, 1]] }], symbols: [{ guid: 's', phase: 'demolish', lines: [[0, 0, 1, 1]] }], wallEdges: [['joined']] };
+    const r = PS.phaseSceneOf(sc, 'result');
+    ok(r.wallEdges.length === 1 && r.wallEdges[0] === sc.walls[0].poly && sc.wallEdges[0][0] === 'joined', 'the joined outline is made again without the walls left out');
+    ok(PS.phaseSceneOf(sc, 'existing').symbols[0].demo === true, 'a demolished door is marked to draw dashed');
+    const marks = { walls: sc.walls, symbols: [{ key: 'elevmark:north', mark: true, lines: [] }] };
+    ok(PS.phaseSceneOf(marks, 'demo').symbols[0] === marks.symbols[0] && PS.phaseSceneOf(marks, 'result', { pale: true }).symbols[0] === marks.symbols[0], 'elevation marks stay as they are in every phase view');
+  }
+
+  console.log('== DWG and DXF of a phase view (0.15 MW.548)');
+  {
+    const CAD = await import(path.join(APP, 'plan-cad.js')), PS = await import(path.join(APP, 'phase-scene.js'));
+    const sq = (x, y) => [[x, y], [x + 1000, y], [x + 1000, y + 500], [x, y + 500]];
+    const sc0 = { walls: [{ guid: 'e', phase: 'existing', poly: sq(0, 0) }, { guid: 'd', phase: 'demolish', poly: sq(0, 1000) }, { guid: 'n', phase: 'new', poly: sq(0, 2000) }], symbols: [{ guid: 'ds', phase: 'demolish', lines: [[0, 0, 500, 500]] }], scale: 50 };
+    const ents = (m) => (m.blocks || []).flatMap((b) => b.entities || []);
+    const cnt = (m, layer, type) => ents(m).filter((e) => e.layer === layer && (!type || e.type === type)).length;
+    const mk = (extra) => CAD.planCad({ ...sc0, ...extra }, { units: 'mm', ratio: 50 }), M = (r) => r.model || r;
+    const all = M(mk({}));
+    ok(cnt(all, 'A-PALE') === 0, 'Everything: no pale layer is written');
+    const hide = M(mk({ phaseView: 'result' }));
+    ok(cnt(hide, 'A-WALL-PHAS') === 2 && cnt(hide, 'A-PALE') === 0, 'result, hide: the demolished wall is not in the file');
+    const pale = M(mk({ phaseView: 'result', phasePale: true }));
+    ok(cnt(pale, 'A-PALE') >= 1 && cnt(pale, 'A-WALL-PHAS') === 2, 'result, pale: the demolished wall is on the pale layer, thin, with no fill');
+    ok(ents(pale).filter((e) => e.layer === 'A-PALE').every((e) => e.type !== 'HATCH'), 'the pale layer holds outlines only, no fill');
+    const demo = M(mk({ phaseView: 'demo' }));
+    ok(cnt(demo, 'A-WALL-PHAS') >= 1, 'what comes out: the demolition pen layer is written');
+    ok(cnt(demo, 'A-PALE') >= 1, 'what comes out: the existing wall is pale');
+    const twice = M(CAD.planCad(PS.phaseSceneOf({ ...sc0, phaseView: 'result', phasePale: true }, 'result', { pale: true }), { units: 'mm', ratio: 50 }));
+    ok(cnt(twice, 'A-PALE') === cnt(pale, 'A-PALE'), 'a plan already through its phase view is not put through it twice');
+    const dxf = new TextDecoder().decode(CAD.cadFile(pale, 'dxf').bytes);
+    ok(dxf.includes('A-PALE'), 'the DXF names the pale layer');
+    const view = { lines: [[0, 0, 1, 0, 2]], fadedLines: [[0, 1, 1, 1]], demoLines: [[0, 2, 1, 2, 2]], fadedCuts: [{ key: 1, loops: [[0, 0, 1, 0, 1, 1]] }], demoCuts: [{ key: 2, loops: [[0, 0, 1, 0, 1, 1]] }], bounds: { x0: 0, x1: 1, y0: 0, y1: 3 }, scale: 50 };
+    const sv = M(CAD.setCad({ plans: [], elevations: [{ title: 'South', view }], sections: [] }, { units: 'mm' }));
+    ok(cnt(sv, 'A-PALE') === 2 && cnt(sv, 'A-WALL-PHAS') === 2, 'an elevation: pale lines and a pale cut on the pale layer, demolition lines and cut dashed');
+  }
+
   console.log('== Clear');
   ed.modelChange(P.phaseOp([inner.guid], null), { label: 'Phase' });
   ok(P.readPhase(W(), W().byGuid(inner.guid)) === null, 'cleared: back to no phase');

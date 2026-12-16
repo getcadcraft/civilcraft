@@ -40,6 +40,7 @@ export const MESSAGES = {
   'ccacis.app.blocks': '{n} of them are inside blocks: they are drawn wherever the block is placed.',
   'ccacis.app.plan': '{n} 3D solids, surfaces and meshes are drawn in the plan view as a wireframe seen from above (not editable; saving as DWG keeps the solids and meshes as they are, surfaces are not saved).',
   'ccacis.app.drawn': '3D solids: {solids} drawn, {faces} faces.',
+  'ccacis.app.left': 'Limit reached: {n} copies of solids inside blocks are not drawn.',
   'ccacis.app.dxf': '{n} 3D solids and meshes are not in this DXF: CadCraft writes them into DWG only. Save as DWG to keep them.',
   'ccacis.app.import': '{n} 3D solids came in ({closed} closed, as solids).',
   // how finely curved faces are drawn (MW.88)

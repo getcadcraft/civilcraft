@@ -442,6 +442,96 @@ export function rebuildToTolerance(c, tol, { degree = 3, maxPoints = 400 } = {})
   return { curve, points: curve.cvs.length, maxDeviation: Math.max(...done.map((x) => x.maxDeviation)) };
 }
 
+// ------------------------------------------------------------------------------------------------ 0.15 MW.739: round the sharp corners
+
+/** A quintic Bézier that leaves `a` and arrives at `b` with their positions, directions and curvature (handles of length `s`). */
+function cornerBlend(A, ua, B, ub, s) {
+  const p0 = C.point(A, ua), p5 = C.point(B, ub);
+  const t0 = V.norm(C.derivs(A, ua, 1)[1]), t1 = V.norm(C.derivs(B, ub, 1)[1]);
+  const k0 = V.mul(C.curvatureVector(A, ua), s * s), k1 = V.mul(C.curvatureVector(B, ub), s * s);
+  const p1 = V.add(p0, V.mul(t0, s / 5)), p4 = V.sub(p5, V.mul(t1, s / 5));
+  const p2 = V.add(V.mul(k0, 1 / 20), V.sub(V.mul(p1, 2), p0)), p3 = V.add(V.mul(k1, 1 / 20), V.sub(V.mul(p4, 2), p5));
+  return { deg: 5, knots: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], cvs: [p0, p1, p2, p3, p4, p5], w: null };
+}
+
+/** How far the blend and the two cut-off ends it replaces are apart, both ways (the corner itself included). */
+function blendGap(tailA, headB, blend, S) {
+  let max = 0;
+  const near = (c, p) => C.closestParam(c, p).d;
+  for (let i = 0; i <= S; i++) {
+    const [b0, b1] = C.domain(blend), q = C.point(blend, b0 + (b1 - b0) * i / S);
+    max = Math.max(max, Math.min(near(tailA, q), near(headB, q)));
+    for (const c of [tailA, headB]) { const [a, b] = C.domain(c); max = Math.max(max, near(blend, C.point(c, a + (b - a) * i / S))); }
+  }
+  return max;
+}
+
+/**
+ * Round every sharp corner of a joined curve so that no place moves more than `tol`: each corner is cut back on both sides and a
+ * blend that keeps direction and curvature takes its place. The rest of the curve is left exactly as it was. A corner that folds
+ * back on itself stays sharp. → { curve, rounded, kept, maxDeviation }
+ */
+export function roundCorners(c, tol) {
+  if (!(tol > 0)) fail('nurbs.err.smooth_tol', { tol });
+  const cuts = corners(c);
+  const pieces = [];
+  let rest = c;
+  for (const u of cuts) { const [l, r] = C.split(rest, u); pieces.push(l); rest = r; }
+  pieces.push(rest);
+  const n = pieces.length;
+  const ends = C.endsOf(c);
+  const turnAt = (A, B) => {
+    const d0 = V.norm(C.derivs(A, C.domain(A)[1], 1)[1]), d1 = V.norm(C.derivs(B, C.domain(B)[0], 1)[1]);
+    return Math.atan2(V.len(V.cross(d0, d1)), V.dot(d0, d1));
+  };
+  const seam = V.dist(ends.start, ends.end) <= 1e-6 && turnAt(pieces[n - 1], pieces[0]) > 1e-3;
+  const joints = [];   // [piece before, piece after]
+  for (let i = 0; i + 1 < n; i++) joints.push([i, i + 1]);
+  if (seam) joints.push([n - 1, 0]);
+  const L = pieces.map((p) => C.arcLength(p));
+  const count = new Array(n).fill(0);
+  for (const [i, j] of joints) { count[i]++; count[j]++; }
+  const cut = pieces.map(() => ({ from: 0, to: 0 }));   // length taken off each end
+  const blends = [];
+  let kept = 0, maxDeviation = 0, rounded = 0;
+  for (const [i, j] of joints) {
+    const A = pieces[i], B = pieces[j];
+    if (turnAt(A, B) > Math.PI * 17 / 18) { kept++; blends.push(null); continue; }
+    const room = (k) => L[k] * (count[k] > 1 ? 0.495 : 0.9);
+    const most = Math.min(room(i), room(j));
+    const make = (d) => {
+      const ua = C.paramAtLength(A, L[i] - d), ub = C.paramAtLength(B, d);
+      return { ua, ub, curve: cornerBlend(A, ua, B, ub, 2 * d), tail: C.split(A, ua)[1], head: C.split(B, ub)[0] };
+    };
+    let d = most, got = make(d), gap = blendGap(got.tail, got.head, got.curve, 24);
+    if (gap > tol) {
+      let lo = 0, hi = most;
+      for (let k = 0; k < 28; k++) {
+        const mid = (lo + hi) / 2, t = make(mid);
+        if (blendGap(t.tail, t.head, t.curve, 24) > tol * 0.999) hi = mid; else lo = mid;
+      }
+      d = lo || most * 1e-6; got = make(d);
+    }
+    gap = blendGap(got.tail, got.head, got.curve, 96);
+    maxDeviation = Math.max(maxDeviation, gap);
+    cut[i].to = d; cut[j].from = d; blends.push(got.curve); rounded++;
+  }
+  if (!rounded) return { curve: c, rounded: 0, kept, maxDeviation: 0 };
+  const trimmed = pieces.map((p, k) => {
+    let q = p;
+    if (cut[k].to > 0) q = C.split(q, C.paramAtLength(q, L[k] - cut[k].to))[0];
+    if (cut[k].from > 0) q = C.split(q, C.paramAtLength(q, cut[k].from))[1];
+    return q;
+  });
+  const list = [];
+  for (let k = 0; k < n; k++) {
+    list.push(trimmed[k]);
+    const at = joints.findIndex(([i]) => i === k);
+    if (at >= 0 && blends[at]) list.push(blends[at]);
+  }
+  return { curve: C.join(list, 1e-6), rounded, kept, maxDeviation };
+}
+
 export function curveFromPolyline(points, tol, { corner = Math.PI / 6 } = {}) {
   const Q = [];
   for (const p of points) if (!Q.length || V.dist(p, Q[Q.length - 1]) > 1e-9) Q.push([p[0], p[1], p.length > 2 ? p[2] : 0]);

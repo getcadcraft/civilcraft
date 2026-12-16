@@ -479,21 +479,21 @@
     "key": "generic-windsock-3-5-m-pole-2-5-m-sock",
     "name": "Generic windsock, 3.5 m pole, 2.5 m sock",
     "file": "generic-windsock-3-5-m-pole-2-5-m-sock.item.json",
-    "sha256": "ebc62af6c351616a27af07c380679a332b2a2aa7f0fb329f3f937ab3be329973",
+    "sha256": "81ab419cc04197a63ed3d2596bfebed483fa73ff33de51806c2062b2e52f2085",
     "changelog": "Metric-sized version of \"Generic windsock, 12 ft pole, 8 ft sock\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-windsock-4-5-m-pole-3-m-sock",
     "name": "Generic windsock, 4.5 m pole, 3 m sock",
     "file": "generic-windsock-4-5-m-pole-3-m-sock.item.json",
-    "sha256": "48824ca317340022a0af1d8eca9f2bd390bd7815e47b0060bfd36e1989cbad2e",
+    "sha256": "df26ee99799fbfdf8deb7bca57d03c6479066ba006c6a5c258656ae3ebe4a0b0",
     "changelog": "Metric-sized version of \"Generic windsock, 15 ft pole, 10 ft sock\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-windsock-6-m-pole-3-5-m-sock",
     "name": "Generic windsock, 6 m pole, 3.5 m sock",
     "file": "generic-windsock-6-m-pole-3-5-m-sock.item.json",
-    "sha256": "5ac35fdb51b022147f3e51212e0131508c8a7a4b6a84ce2d0b30a1916fd0f32b",
+    "sha256": "f8e9e6a8ead0b5d98b1c8005c203efe3b960c09b265ea95e478a26b1444bd62f",
     "changelog": "Metric-sized version of \"Generic windsock, 20 ft pole, 12 ft sock\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
@@ -528,21 +528,21 @@
     "key": "generic-apron-floodlight-mast-18-m-6-lamps",
     "name": "Generic apron floodlight mast, 18 m, 6 lamps",
     "file": "generic-apron-floodlight-mast-18-m-6-lamps.item.json",
-    "sha256": "95a80b4d7dec53a97631e6389fecd46e06236db9e59dd3d54b417c1767a2021d",
+    "sha256": "b73b81d4b9c28699a48b594ce09c7b2ec47e9d5474f6b69e2eed586d64f431de",
     "changelog": "Metric-sized version of \"Generic apron floodlight mast, 60 ft, 6 lamps\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-apron-floodlight-mast-25-m-8-lamps",
     "name": "Generic apron floodlight mast, 25 m, 8 lamps",
     "file": "generic-apron-floodlight-mast-25-m-8-lamps.item.json",
-    "sha256": "ab996d9c35250a1cf25ff383d8b56a0797ffb2ee69fa22be87d63a6b80dc08ef",
+    "sha256": "39d8950ad81f4b1598ed2357f8a6373c4390e715538a4b1955e6b3890f8b778d",
     "changelog": "Metric-sized version of \"Generic apron floodlight mast, 80 ft, 8 lamps\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-apron-floodlight-mast-30-m-12-lamps",
     "name": "Generic apron floodlight mast, 30 m, 12 lamps",
     "file": "generic-apron-floodlight-mast-30-m-12-lamps.item.json",
-    "sha256": "5acd901e3bf61b15cfee1877d91b33693d4dfc79088cffc2dd6dd0097b534eb9",
+    "sha256": "ddcc6ffd9a60a4eaf85e2dd0bf7e9768ef1b8547a9c679a08ddbd8a612da1b82",
     "changelog": "Metric-sized version of \"Generic apron floodlight mast, 100 ft, 12 lamps\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
@@ -598,35 +598,35 @@
     "key": "generic-patio-dining-set-600-mm-table-2-chairs",
     "name": "Generic patio dining set, 600 mm table, 2 chairs",
     "file": "generic-patio-dining-set-600-mm-table-2-chairs.item.json",
-    "sha256": "ade95598e96b89119ac3ffc0f144538d2857dea0938b11609c13871b0b653cfd",
+    "sha256": "83a1e1809d0b5af4dbc25977b39d5406f521f946cffd906da8d1a3f9755fedcd",
     "changelog": "Metric-sized version of \"Generic patio dining set, 24 in table, 2 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-patio-dining-set-750-mm-table-2-chairs",
     "name": "Generic patio dining set, 750 mm table, 2 chairs",
     "file": "generic-patio-dining-set-750-mm-table-2-chairs.item.json",
-    "sha256": "10810d56b629e5a57682f3b887cc4881b102ab6798dc385039a04e3ac5bfca0e",
+    "sha256": "2702125f0a1873abaa9e2dc3a197bd562462c889bc0a7c9d5c0b7ca6de13e572",
     "changelog": "Metric-sized version of \"Generic patio dining set, 30 in table, 2 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-patio-dining-set-900-mm-table-4-chairs",
     "name": "Generic patio dining set, 900 mm table, 4 chairs",
     "file": "generic-patio-dining-set-900-mm-table-4-chairs.item.json",
-    "sha256": "9ea9174326cdc235c683ca1f70ee066b6c1b8fdfdb9b291eaae40220a615288b",
+    "sha256": "b0426971222dd733e336803cfb46ab6053b9905092858276198e21e2222caa80",
     "changelog": "Metric-sized version of \"Generic patio dining set, 36 in table, 4 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-patio-dining-set-1-m-table-4-chairs",
     "name": "Generic patio dining set, 1 m table, 4 chairs",
     "file": "generic-patio-dining-set-1-m-table-4-chairs.item.json",
-    "sha256": "3ce1c8ec15f717d16017fbfff525c0779690177e2f117843bdf5f545d66adb28",
+    "sha256": "a7f181cbfd8a6f1bc3dca42fb06297e7ab2b8ce9b87a8aa646d72c303389d509",
     "changelog": "Metric-sized version of \"Generic patio dining set, 42 in table, 4 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-patio-dining-set-1-2-m-table-6-chairs",
     "name": "Generic patio dining set, 1.2 m table, 6 chairs",
     "file": "generic-patio-dining-set-1-2-m-table-6-chairs.item.json",
-    "sha256": "48c015e35c8b5636e242c85b3c1cbc24e9158134cdfa65ae4e64de9f79eb1623",
+    "sha256": "e1f1d4376ce9a916f5edc9c993214a164da34b39146455d52271f7b49f967584",
     "changelog": "Metric-sized version of \"Generic patio dining set, 48 in table, 6 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
@@ -654,21 +654,21 @@
     "key": "generic-gas-fire-table-750-mm-square",
     "name": "Generic gas fire table, 750 mm square",
     "file": "generic-gas-fire-table-750-mm-square.item.json",
-    "sha256": "aa6ffae7368788c63a4b20677ff9d6ceb7e57ae4701a8b236a693e29147f6448",
+    "sha256": "ffccd0fad705c390b0b03fc244434262730daffe2d0817eadbd58cf3c1c4f935",
     "changelog": "Metric-sized version of \"Generic gas fire table, 30 in square\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-gas-fire-table-900-mm-square",
     "name": "Generic gas fire table, 900 mm square",
     "file": "generic-gas-fire-table-900-mm-square.item.json",
-    "sha256": "48d5e7f1e369d446f2d004eb23af6436aa8a6a3144fd35fcf5c63db3b182beb5",
+    "sha256": "d685fea136b11adf2957cc7c90f9d1d20af6395105ab7266fc3359e2ffb8e385",
     "changelog": "Metric-sized version of \"Generic gas fire table, 36 in square\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-gas-fire-table-1-2-x-0-6-m-rectangular",
     "name": "Generic gas fire table, 1.2 x 0.6 m rectangular",
     "file": "generic-gas-fire-table-1-2-x-0-6-m-rectangular.item.json",
-    "sha256": "7f541b517fca5bb6d14648fee6e8ab9e1358a2a358fec409e020c915459b7213",
+    "sha256": "e7dae2983ebf7463bc4b4048618887e99902b607c7044f1a2f925050af178efc",
     "changelog": "Metric-sized version of \"Generic gas fire table, 48 x 24 in rectangular\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
@@ -906,28 +906,28 @@
     "key": "generic-hospital-rooftop-helipad-9-m-touchdown",
     "name": "Generic hospital rooftop helipad, 9 m touchdown",
     "file": "generic-hospital-rooftop-helipad-9-m-touchdown.item.json",
-    "sha256": "ac6ea2a3740dbb5b1ff9e988aba20afaf6f5152ae744c1d222469bed0f85d8c5",
+    "sha256": "e4e34e358cbcd06a6b5ee2f7732ff18c28ab90c13f17e6bfe4cb41cf4c7696b8",
     "changelog": "Metric-sized version of \"Generic hospital rooftop helipad, 30 ft touchdown\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-hospital-rooftop-helipad-12-m-touchdown",
     "name": "Generic hospital rooftop helipad, 12 m touchdown",
     "file": "generic-hospital-rooftop-helipad-12-m-touchdown.item.json",
-    "sha256": "b8b2916ddca216f8ece0a62439e61866a589177a09147753d8e7b11e0b5ff656",
+    "sha256": "9c417e7dd2af84c14590b17970745819caf2e3d98fa4d9b9fe502389aaefc9d3",
     "changelog": "Metric-sized version of \"Generic hospital rooftop helipad, 40 ft touchdown\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-hospital-rooftop-helipad-15-m-touchdown",
     "name": "Generic hospital rooftop helipad, 15 m touchdown",
     "file": "generic-hospital-rooftop-helipad-15-m-touchdown.item.json",
-    "sha256": "3e1ca7726b5ad74dc2425b77b65b83144c47d8d8e160d21d3f642ca2d0b706a8",
+    "sha256": "e3e50eea26139691564cf5e271811c7d4c056a776682240cdb0012936a61288b",
     "changelog": "Metric-sized version of \"Generic hospital rooftop helipad, 50 ft touchdown\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-hospital-rooftop-helipad-18-m-touchdown",
     "name": "Generic hospital rooftop helipad, 18 m touchdown",
     "file": "generic-hospital-rooftop-helipad-18-m-touchdown.item.json",
-    "sha256": "2dced13b9f9756fa19f8bc43266f1755edf20ef9af9a6a517189988e743c8414",
+    "sha256": "f3ef0decf72c9f666a12d387cc4a62da5adf5c2839bb97f87cbbbb8e360cf093",
     "changelog": "Metric-sized version of \"Generic hospital rooftop helipad, 60 ft touchdown\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
@@ -1025,28 +1025,28 @@
     "key": "generic-tower-crane-mast-and-ballasted-base-1-5-m-mast-2-sections",
     "name": "Generic tower crane mast and ballasted base, 1.5 m mast, 2 sections",
     "file": "generic-tower-crane-mast-and-ballasted-base-1-5-m-mast-2-sections.item.json",
-    "sha256": "2315357718483775f08f6414d17dddabe975cb4a0be33d087ce995fa3341639e",
+    "sha256": "66ce333041d92e73c56c878812ba1f4afb5c18373a5c71bc8e75fa9d0be5b784",
     "changelog": "Metric-sized version of \"Generic tower crane mast and ballasted base, 4.5 ft mast, 2 sections\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-tower-crane-mast-and-ballasted-base-1-5-m-mast-3-sections",
     "name": "Generic tower crane mast and ballasted base, 1.5 m mast, 3 sections",
     "file": "generic-tower-crane-mast-and-ballasted-base-1-5-m-mast-3-sections.item.json",
-    "sha256": "d82213087e4b77326e913e0237f7561c4a5ef5d69d6139216b2dc10e1aa22980",
+    "sha256": "87d537065960ca3f2822ca9b38beb9b2f3519afbc6a60ad6e31c7bd354c65ddf",
     "changelog": "Metric-sized version of \"Generic tower crane mast and ballasted base, 4.5 ft mast, 3 sections\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-tower-crane-mast-and-ballasted-base-1-8-m-mast-3-sections",
     "name": "Generic tower crane mast and ballasted base, 1.8 m mast, 3 sections",
     "file": "generic-tower-crane-mast-and-ballasted-base-1-8-m-mast-3-sections.item.json",
-    "sha256": "b06dc87f29c6a668c701392fa5ce9327f753885fe92bf334555a532b368cc163",
+    "sha256": "f8a4fab4e8796a93523f131b5da7910fb7edbda9826d0a59f88c6e8a143dda17",
     "changelog": "Metric-sized version of \"Generic tower crane mast and ballasted base, 6 ft mast, 3 sections\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-tower-crane-mast-and-ballasted-base-2-5-m-mast-3-sections",
     "name": "Generic tower crane mast and ballasted base, 2.5 m mast, 3 sections",
     "file": "generic-tower-crane-mast-and-ballasted-base-2-5-m-mast-3-sections.item.json",
-    "sha256": "919329a9a6d5692bf409383c4821f6c30231cb9996b5b42d9cb5f9b533a53422",
+    "sha256": "04422031e8b5f3928242f3ffd825ffae719ce5f1144f16ccca6ba185791289d8",
     "changelog": "Metric-sized version of \"Generic tower crane mast and ballasted base, 7.5 ft mast, 3 sections\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
@@ -1291,21 +1291,21 @@
     "key": "generic-site-debris-chute-6-m-long",
     "name": "Generic site debris chute, 6 m long",
     "file": "generic-site-debris-chute-6-m-long.item.json",
-    "sha256": "d4a9b31e8f3bb97481c3f268527cf1a64d6444853580f09231e93a7bb7e29fb3",
+    "sha256": "ac2d9d7d07fc16f994dc980d3add9f979e886ec517eb827ee42f448cbd35f59e",
     "changelog": "Metric-sized version of \"Generic site debris chute, 20 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-site-debris-chute-9-m-long",
     "name": "Generic site debris chute, 9 m long",
     "file": "generic-site-debris-chute-9-m-long.item.json",
-    "sha256": "653e87f3e5392f407825390054ea92e8d64fd48fcb13404306c3ab58ad1b2bf0",
+    "sha256": "06081f082cf1664eea5a4f15d687a04464454a46ce1e33a4db045ea11f758191",
     "changelog": "Metric-sized version of \"Generic site debris chute, 30 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-site-debris-chute-12-m-long",
     "name": "Generic site debris chute, 12 m long",
     "file": "generic-site-debris-chute-12-m-long.item.json",
-    "sha256": "9201e0d6f6b86eff414fe0bbd5e30ef753a1dc564670e1b4be212b853bd2e0c0",
+    "sha256": "fc84f7ed54c01cb6ab03aa2868a161ef5f215d24979e3dbbb8e81281ba2dd8f1",
     "changelog": "Metric-sized version of \"Generic site debris chute, 40 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
@@ -1648,56 +1648,56 @@
     "key": "generic-airfield-control-tower-18-m-tall",
     "name": "Generic airfield control tower, 18 m tall",
     "file": "generic-airfield-control-tower-18-m-tall.item.json",
-    "sha256": "7da0a89cac51a859de2fd0769fe10650b0845200059b01ec8a97b1a31283b985",
+    "sha256": "a2c85cbb5ac2bba6afafc9b2032ddcf099e45768113aa499c73c209af6f7d50c",
     "changelog": "Metric-sized version of \"Generic airfield control tower, 60 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-airfield-control-tower-30-m-tall",
     "name": "Generic airfield control tower, 30 m tall",
     "file": "generic-airfield-control-tower-30-m-tall.item.json",
-    "sha256": "537f14382da9cbef5c80aae14cef62c5e37e25a30e82e193457e86eb74277d3b",
+    "sha256": "0c3505c03058ce909c798b0e7c1d508f9381dc2b19b027e38742deb48fcef8b7",
     "changelog": "Metric-sized version of \"Generic airfield control tower, 90 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-airfield-control-tower-35-m-tall",
     "name": "Generic airfield control tower, 35 m tall",
     "file": "generic-airfield-control-tower-35-m-tall.item.json",
-    "sha256": "64773ad96d753da4761ca7c03db253c673e2b64e4410e5d0cf0630f10e2faf2b",
+    "sha256": "0b05403de5dae9576ee1ec1d96a72b269c86916c4e059fcda99dad0823eee3db",
     "changelog": "Metric-sized version of \"Generic airfield control tower, 120 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-airfield-control-tower-45-m-tall",
     "name": "Generic airfield control tower, 45 m tall",
     "file": "generic-airfield-control-tower-45-m-tall.item.json",
-    "sha256": "718b7890de9c5315e1f323339027021e84320205ad69410932c007a514441284",
+    "sha256": "4f7448db8d183c92156def72c8a7caa004fe6d5948d5222a203116e1f3127cf6",
     "changelog": "Metric-sized version of \"Generic airfield control tower, 150 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-airfield-windsock-mast-3-5-m-pole",
     "name": "Generic airfield windsock mast, 3.5 m pole",
     "file": "generic-airfield-windsock-mast-3-5-m-pole.item.json",
-    "sha256": "08b8648594ba591e59386f1803408ecce030d9dae4b285e879ffc261e10b9c61",
+    "sha256": "849293bb310259c609dbabd194ebc873f08e9669c48b9c96b625121e4038d221",
     "changelog": "Metric-sized version of \"Generic airfield windsock mast, 12 ft pole\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-airfield-windsock-mast-6-m-pole",
     "name": "Generic airfield windsock mast, 6 m pole",
     "file": "generic-airfield-windsock-mast-6-m-pole.item.json",
-    "sha256": "c99d41dac4f14554358bd56106e02332b629d46697a0d70c75becf3503020921",
+    "sha256": "92a28cac414ef322a343130dcb6aa1294bf4db13f012cd6df922787532d09a96",
     "changelog": "Metric-sized version of \"Generic airfield windsock mast, 20 ft pole\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-airfield-windsock-mast-9-m-pole-frangible",
     "name": "Generic airfield windsock mast, 9 m pole, frangible",
     "file": "generic-airfield-windsock-mast-9-m-pole-frangible.item.json",
-    "sha256": "4f990212834e7c43821fff037f31b4cf54f6d5404c418a3c62c6442dadf731e3",
+    "sha256": "36e59a98d82bb39722d9a178a7cb5d6281c246142a4138ce6e49321c8cebaed4",
     "changelog": "Metric-sized version of \"Generic airfield windsock mast, 30 ft pole, frangible\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-airfield-windsock-mast-6-m-pole-with-lit-ring",
     "name": "Generic airfield windsock mast, 6 m pole with lit ring",
     "file": "generic-airfield-windsock-mast-6-m-pole-with-lit-ring.item.json",
-    "sha256": "fd5f3e59bb12638531a446e90788d717289bf5fa770fb3c979d6df90dbf7c091",
+    "sha256": "2d417a32e14283c23a714237e4ede8e6a871cfa93888b7b5f8dc8e949263bf27",
     "changelog": "Metric-sized version of \"Generic airfield windsock mast, 20 ft pole with lit ring\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
@@ -1753,21 +1753,21 @@
     "key": "generic-airfield-navigation-antenna-station-9-m-ground-plane",
     "name": "Generic airfield navigation antenna station, 9 m ground plane",
     "file": "generic-airfield-navigation-antenna-station-9-m-ground-plane.item.json",
-    "sha256": "8324592f7384770be732c89ae3956d4f7565cf5055f40f449a1c919948a740d5",
+    "sha256": "8011995ffd1067157b39055cbf063c1ae7c0356d744977f6e334a2430c65b9d0",
     "changelog": "Metric-sized version of \"Generic airfield navigation antenna station, 30 ft ground plane\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-airfield-navigation-antenna-station-15-m-ground-plane",
     "name": "Generic airfield navigation antenna station, 15 m ground plane",
     "file": "generic-airfield-navigation-antenna-station-15-m-ground-plane.item.json",
-    "sha256": "771d2af0338271394a6b97d184dd1ad2b5425955a76736432955d0a9a347f83b",
+    "sha256": "ebe0ca0bb71579774399e76274006242236d0976fd3b5d1dff77ed4e748c5979",
     "changelog": "Metric-sized version of \"Generic airfield navigation antenna station, 50 ft ground plane\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {
     "key": "generic-airfield-navigation-antenna-station-30-m-ground-plane",
     "name": "Generic airfield navigation antenna station, 30 m ground plane",
     "file": "generic-airfield-navigation-antenna-station-30-m-ground-plane.item.json",
-    "sha256": "232b4c78ed5b6a7b92aa826618625e6fba3bc9d349cd8df366237370edb31377",
+    "sha256": "858560c4335a80ccf14c4825d482ecdd308d0769d1cd452f9e014688e5a95b28",
     "changelog": "Metric-sized version of \"Generic airfield navigation antenna station, 100 ft ground plane\": sizes rounded to the metric series, plan and 3D scaled to them."
   },
   {

@@ -25,7 +25,7 @@ export async function run(h) {
   ok(await page.isVisible('[data-unit-switch]'), 'the status bar has a unit switch');
   ok((await page.inputValue('[data-unit-switch]')) === 'mm' && (await units()) === null, 'a new part is in millimeters, the switch says so');
   const choices = await page.$$eval('[data-unit-switch] option', (o) => o.map((x) => x.value + '=' + x.textContent.trim()));
-  ok(choices.join() === 'mm=Millimeters,cm=Centimeters,m=Meters,in=Inches (decimal),infrac=Inches (fractions),ftin=Feet and inches', 'six choices: ' + choices.join(' | '));
+  ok(choices.join() === 'mm=Millimeters,cm=Centimeters,m=Meters,ft=Decimal feet,in=Inches (decimal),infrac=Inches (fractions),ftin=Feet and inches,own-new=Your own unit…', 'eight choices: ' + choices.join(' | '));
   await page.selectOption('[data-unit-switch]', 'cm'); await wait();
   ok((await units())?.unit === 'cm', 'one click on the switch: the part is in centimeters ' + JSON.stringify(await units()));
   ok((await page.inputValue('[data-part-units]')) === 'cm', 'the Part panel follows: ' + await page.inputValue('[data-part-units]'));
@@ -116,6 +116,7 @@ export async function run(h) {
   ok((await units())?.unit === 'cm' && (await page.inputValue('[data-unit-switch]')) === 'cm', 'a file in centimeters opens in centimeters, the switch follows');
   await tool('view-measure').catch(async () => { await page.keyboard.press('m'); });
   await page.waitForSelector('[data-measure]', { timeout: 10000 });
+  await page.uncheck('[data-measure-both]');   // MW.736: this test reads one unit system
   ok((await page.inputValue('[data-measure-units]')) === 'cm', 'Measure\'s unit choice says Centimeters until one is made');
   await page.setViewportSize({ width: 1700, height: 1300 }); await wait(500);
   await pc(() => window.partcraft.view.view('iso')); await wait(600);
@@ -165,6 +166,7 @@ export async function run(h) {
   // Measure
   await tool('view-measure').catch(async () => { await page.keyboard.press('m'); });
   await page.waitForSelector('[data-measure]', { timeout: 10000 });
+  await page.uncheck('[data-measure-both]');   // MW.736: this test reads one unit system
   await page.setViewportSize({ width: 1700, height: 1300 }); await wait(500);
   await pc(() => window.partcraft.view.view('iso')); await wait(600);
   const rows6 = await measure([0, 0, 0], [100, 0, 0]);
@@ -189,13 +191,164 @@ export async function run(h) {
   ok((await units())?.places === 3 && (await page.inputValue('[data-unit-places]')) === '3' && (await showBox()) === '2.540', 'reopened: unit cm, places 3, box 2.540');
   await pc((t) => window.partcraft.openText(t, 'Old.partcraft.json'), JSON.stringify({ ...JSON.parse(saved6), sizeUnits: undefined })); await built(); await wait(300);
   ok((await units()) === null && (await page.inputValue('[data-unit-places]')) === '' && (await showBox()) === '25.4', 'an old file (no unit) opens as before: mm, 25.4');
+  console.log('\n== 7. decimal feet (batch 10): box, history, sketch grid');
+  const fresh = async () => { await page.click('[data-cmd="new"]'); if (await page.$('dialog[open]')) await page.click('dialog[open] button[data-key="discard"]'); await wait(300); };
+  const openPart = async (json, name) => { await pc(([t, n]) => window.partcraft.openText(t, n), [json, name]); await built(); await wait(300); };
+  const depthBox = async () => { const f = await partFeature('extrude'); await page.click(`.pc-tree [data-id="${f.id}"]`); await wait(300); return page.inputValue(`[data-param-key="${f.id}.depth"]`).catch(() => 'missing'); };
+  const rowOf = async () => { const f = await partFeature('extrude'); return pc((id) => document.querySelector(`.pc-tree [data-id="${id}"]`)?.textContent.replace(/\s+/g, ' ').trim(), f.id); };
+  const toSketch = async () => { await page.click('[data-plane="top"]'); await tool('sketch'); await page.waitForFunction(() => window.partcraft.mode === 'sketch'); await wait(200); };
+  const leaveSketch = async () => { await page.keyboard.press('Escape'); await tool('exit-sketch'); await built(); await wait(200); };
+  await openPart(await blockJson(100, 40, 304.8), 'Feet.partcraft.json');
+  await page.selectOption('[data-unit-places]', ''); await page.selectOption('[data-unit-switch]', 'ft'); await wait(300);
+  ok((await units())?.unit === 'ft' && (await depthBox()) === '1', 'ft: a 304.8 mm extrude reads 1 ' + JSON.stringify(await units()));
+  ok(/1 ft/.test(await rowOf()), 'the history row reads 1 ft: ' + await rowOf());
+  await fresh(); await toSketch();
+  if ((await page.getAttribute('[data-sketch-grid]', 'aria-pressed')) === 'false') await page.click('[data-sketch-grid]');
+  await pc(() => { const e = window.partcraft.editor; e.setView({ cx: 0, cy: 0, s: 0.04 }); e.draw(); }); await wait(150);
+  ok((await pc(() => window.partcraft.editor.gridStep())) === 304.8, 'zoomed to a room, the grid steps 1 ft: ' + await pc(() => window.partcraft.editor.gridStep()));
+  await shot('mw620-07-feet');
+  await leaveSketch();
+
+  console.log('\n== 8. a grid spacing of your own: 1/16 in');
+  await fresh(); await page.selectOption('[data-unit-switch]', 'infrac'); await wait(200); await toSketch();
+  await page.click('[data-sketch-grid-spacing]'); await page.waitForSelector('dialog[open] [data-grid-spacing]');
+  await page.fill('dialog[open] [data-grid-spacing]', '1/16'); await page.fill('dialog[open] [data-grid-every]', '16');
+  await shot('mw620-08-spacing-dialog');
+  await page.click('dialog[open] button[data-key="ok"]'); await wait(300);
+  ok((await pc(() => window.partcraft.part.sketchGrid?.step)) === 1.5875, 'kept with the part: 1.5875 mm ' + JSON.stringify(await pc(() => window.partcraft.part.sketchGrid)));
+  const gbtn = (await page.textContent('[data-sketch-grid]')).trim();
+  ok(/1\/16 in/.test(gbtn) && (await page.getAttribute('[data-sketch-grid]', 'aria-pressed')) === 'true', 'Grid on, the button says 1/16 in: ' + gbtn);
+  await pc(() => { const e = window.partcraft.editor; e.setView({ cx: 10, cy: 10, s: 12 }); e.draw(); }); await wait(100);
+  await page.keyboard.press('l'); await clickSk([4.9, 3.3]); await clickSk([20.7, 12.9]); await page.keyboard.press('Escape'); await wait(100);
+  const pts = await pc(() => window.partcraft.editor.sk.entities.filter((e) => e.type === 'point' && e.id !== 'O').map((e) => [e.x, e.y]));
+  const sixteenth = (v) => Math.abs(v / 1.5875 - Math.round(v / 1.5875)) < 1e-9;
+  ok(pts.length >= 2 && pts.every(([x, y]) => sixteenth(x) && sixteenth(y)) && pts.some(([x, y]) => x === 4.7625 && y === 3.175), 'the points landed on sixteenths: ' + JSON.stringify(pts));
+  await shot('mw620-08-sixteenths');
+  const withGrid = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  ok(JSON.parse(withGrid).sketchGrid?.step === 1.5875, 'the saved file carries the spacing');
+  await page.click('[data-sketch-grid-spacing]'); await page.waitForSelector('dialog[open]'); await page.click('dialog[open] button[data-key="auto"]'); await wait(200);
+  ok((await pc(() => window.partcraft.part.sketchGrid ?? null)) === null, 'Automatic: the spacing is gone');
+  await leaveSketch();
+  await fresh(); await openPart(withGrid, 'Grid.partcraft.json');
+  ok((await pc(() => window.partcraft.part.sketchGrid?.step)) === 1.5875, 'reopened: the spacing is kept');
+
+  console.log('\n== 9. Compare, curvature and hairs in the part unit');
+  const rodJson = (r, h, unit) => pc(([r, h, unit]) => {
+    const { P, S } = window.partcraft; const part = P.newPart('Rod');
+    const a = S.newSketch(); S.addCircle(a, [0, 0], r);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: a });
+    P.addFeature(part, 'extrude', { sketch: s1.id, depth: h });
+    if (unit) part.sizeUnits = { unit };
+    return P.toJSON(part);
+  }, [r, h, unit]);
+  const menu = (cmd) => pc((c) => document.querySelector(`[data-cmd="${c}"]`).click(), cmd);
+  await fresh(); await openPart(await rodJson(10, 25.4, 'cm'), 'Rod.partcraft.json');
+  await menu('view-hairs'); await page.waitForSelector('[data-hairs-note]');
+  let note = await page.textContent('[data-hairs-note]');
+  ok(/radius of [\d.]+ cm/.test(note), 'Hairs reads in cm: ' + note);
+  await page.selectOption('[data-unit-switch]', 'in'); await wait(400);
+  note = await page.textContent('[data-hairs-note]');
+  ok(/radius of [\d.]+ in/.test(note), 'the switch changes the open Hairs card: ' + note);
+  await shot('mw620-09-hairs');
+  await menu('view-hairs'); await page.selectOption('[data-unit-switch]', 'cm'); await wait(200);
+  await menu('view-curvature'); await page.waitForSelector('[data-draft] .pc-note'); await wait(300);
+  const cnote = await page.textContent('[data-draft] .pc-note');
+  ok(/1\/cm/.test(cnote) && !/1\/mm/.test(cnote), 'the curvature map reads in cm: ' + cnote);
+  await shot('mw620-09-curvature');
+  await menu('view-curvature'); await wait(200);
+  const other = await rodJson(10, 27.94, 'mm');
+  await menu('view-compare'); await page.waitForSelector('[data-compare]');
+  await page.setInputFiles('[data-compare-file]', { name: 'Longer.partcraft.json', mimeType: 'application/json', buffer: Buffer.from(other) });
+  await page.waitForFunction(() => !document.querySelector('[data-compare-run]').disabled, null, { timeout: 30000 });
+  ok((await page.textContent('[data-compare-unit]')) === 'cm' && (await page.inputValue('[data-compare-tol]')) === '0.005', 'the tolerance box is in cm: ' + await page.inputValue('[data-compare-tol]'));
+  await page.click('[data-compare-run]'); await page.waitForSelector('[data-compare-verdict]', { timeout: 60000 }); await wait(400);
+  const card = await page.textContent('[data-compare]');
+  ok(/within 0\.005 cm/.test(card) && /Size Y, cm|Size Z, cm/.test(card) && /Volume, cm³/.test(card) && /0\.25\d* cm/.test(card) && !/ mm\b/.test(card), 'Compare reads in cm: ' + card.replace(/\s+/g, ' ').slice(0, 600));
+  await shot('mw620-09-compare');
+  await page.selectOption('[data-unit-switch]', 'mm'); await wait(400);
+  const card2 = await page.textContent('[data-compare]');
+  ok(/within 0\.05 mm/.test(card2) && /Volume, mm³/.test(card2), 'back in mm the card reads as before');
+  await page.click('[data-compare-close]');
+
+  console.log('\n== 9b. the part facts panel in the part unit');
+  await openPart(await blockJson(100, 40, 25.4), 'Facts.partcraft.json');
+  const facts = () => pc(() => [...document.querySelectorAll('dl')].map((d) => d.textContent).find((s) => /Volume/.test(s)) || '');
+  ok(/101\.6 cm³/.test(await facts()) && /cm²/.test(await facts()) && /10 × [\d.]+ × [\d.]+ cm/.test(await facts()), 'volume, area and size in cm: ' + await facts());
+  await page.selectOption('[data-unit-switch]', 'mm'); await wait(300);
+  ok(/101600 mm³/.test(await facts()), 'in mm as before: ' + await facts());
+
+  console.log('\n== 10. a drawing in centimeters');
+  await fresh(); await openPart(await blockJson(100, 40, 25.4), 'Draw.partcraft.json');
+  await tool('drawing-onestep'); await page.waitForSelector('[data-sheet] svg text', { timeout: 60000 }); await built(); await wait(1200);
+  const sheetText = () => pc(() => [...document.querySelectorAll('[data-sheet] svg text')].map((x) => x.textContent));
+  if (!(await page.$('[data-draw="units"]'))) { await page.keyboard.press('Escape'); await wait(300); }
+  await page.selectOption('[data-draw="units"]', 'cm'); await wait(1500);
+  const tx = await sheetText();
+  ok(tx.includes('2.54') && tx.includes('10') && !tx.includes('25.4'), 'the 25.4 mm dimension reads 2.54: ' + tx.filter((s) => /^[\d.ØR ]+$/.test(s)).join(' | '));
+  ok(tx.some((s) => /Units: centimeters/.test(s)), 'the title block says centimeters: ' + tx.filter((s) => /Units/.test(s)).join(' | '));
+  await shot('mw620-10-drawing-cm');
+  const drawn = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  ok(JSON.parse(drawn).drawing?.units?.unit === 'cm' && JSON.parse(drawn).version === (await pc(() => window.partcraft.P.VERSION)), 'saved with the newer file version: ' + JSON.parse(drawn).version);
+  await page.selectOption('[data-workspace]', 'design').catch(() => {}); await fresh(); await openPart(drawn, 'Drawn.partcraft.json');
+  ok((await pc(() => window.partcraft.part.drawing?.units?.unit)) === 'cm', 'reopened: the drawing is still in cm');
+
+  console.log('\n== 11. a unit of your own: hand = 101.6 mm');
+  await fresh(); await openPart(await blockJson(100, 40, 203.2), 'Hand.partcraft.json');
+  await page.selectOption('[data-unit-switch]', 'own-new'); await page.waitForSelector('dialog[open] [data-own-name]');
+  await page.fill('dialog[open] [data-own-name]', 'Hand'); await page.fill('dialog[open] [data-own-mark]', 'hand'); await page.fill('dialog[open] [data-own-mm]', '4in');
+  await shot('mw620-11-own-dialog');
+  await page.click('dialog[open] button[data-key="ok"]'); await wait(400);
+  ok((await units())?.unit === 'own' && (await units())?.mm === 101.6 && (await page.inputValue('[data-unit-switch]')) === 'own', 'the part is in hands ' + JSON.stringify(await units()));
+  ok((await depthBox()) === '2' && /2 hand/.test(await rowOf()), 'box 2, history 2 hand: ' + await rowOf());
+  const f = await partFeature('extrude'); const hb = page.locator(`[data-param-key="${f.id}.depth"]`);
+  await hb.fill('3'); await hb.press('Enter'); await built(); await wait(200);
+  ok((await partFeature('extrude')).depth === 304.8, '3 typed is 304.8 mm');
+  await hb.fill('2 hand'); await hb.press('Enter'); await built(); await wait(200);
+  ok((await partFeature('extrude')).depth === 203.2, '"2 hand" typed is 203.2 mm');
+  await page.selectOption('[data-unit-switch]', 'mm'); await wait(200);
+  ok((await depthBox()) === '203.2' && (await page.$$eval('[data-unit-switch] option', (o) => o.map((x) => x.textContent))).includes('Hand'), 'in mm 203.2, and Hand stays in the list');
+  await page.selectOption('[data-unit-switch]', 'own'); await wait(200);
+  ok((await units())?.unit === 'own' && (await depthBox()) === '2', 'back to Hand in one click');
+  const handSaved = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  await fresh(); await openPart(handSaved, 'HandAgain.partcraft.json');
+  ok((await units())?.name === 'Hand' && (await depthBox()) === '2', 'reopened: still Hand, box 2');
+  await openPart(JSON.stringify({ ...JSON.parse(handSaved), sizeUnits: undefined, ownUnit: undefined }), 'Old2.partcraft.json');
+  ok((await units()) === null && (await depthBox()) === '203.2' && !(await page.$('[data-unit-switch] option[value="own"]')), 'an old file opens as before: mm, no Hand');
+  await shot('mw620-11-end');
   const real = h.problems.filter((p) => !/status of 429/.test(p));
   ok(real.length === 0, 'metric units: no console errors' + (real.length ? ':\n    ' + real.join('\n    ') : ''));
 }
 
+/* On the GPU workstation (tools/gpu-remote/run.sh --lab): the same run() with the Windows Chrome and the lab cookie. */
+async function remoteHarness() {
+  const { launch, labCookie, BASE, machine } = await import('../gpu-remote/browser.mjs');
+  const fs = await import('node:fs');
+  const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../tmp/mw620');
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await launch({ webgl: true });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  await ctx.addCookies(labCookie());
+  await ctx.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('cc-addons:partcraft', JSON.stringify({ off: { print3d: 'user' } })); } catch { /* no storage */ } });
+  const page = await ctx.newPage();
+  const problems = [];
+  page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+  page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+  let pass = 0, fail = 0;
+  const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+  await page.goto(BASE + '/lab/partcraft', { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.partcraft && window.partcraft.regen, null, { timeout: 60000 });
+  await page.evaluate(() => window.partcraft.built());
+  console.log(await machine(page));
+  return { page, ok, problems, pc: (fn, a) => page.evaluate(fn, a), built: () => page.evaluate(() => window.partcraft.built()),
+    tool: (cmd) => page.click(`.pc-tools [data-cmd="${cmd}"]`), shot: async (name) => { await page.waitForTimeout(150); await page.screenshot({ path: path.join(out, name + '.png') }); },
+    failed: async (err) => { ok(false, 'stopped: ' + err.message); await page.screenshot({ path: path.join(out, 'mw620-failed.png') }).catch(() => {}); },
+    finish: async () => { console.log(`${pass} passed, ${fail} failed`); await browser.close(); process.exitCode = fail ? 1 : 0; } };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { startHarness, cliArgs } = await import('./browser-harness.mjs');
-  const h = await startHarness(cliArgs());
+  let h;
+  if (process.env.CC_GPU_REMOTE === '1') h = await remoteHarness();
+  else { const { startHarness, cliArgs } = await import('./browser-harness.mjs'); h = await startHarness(cliArgs()); }
   try { await run(h); } catch (err) { await h.failed(err); }
   await h.finish();
 }

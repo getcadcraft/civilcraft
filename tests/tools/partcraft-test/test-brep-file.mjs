@@ -247,7 +247,7 @@ add('flange', F.flange().part, { volume: PI * 302160, faces: 14, surfaces: { Pla
   const cb = K.regenerate(C, M);
   const top = cb.edges.filter((e) => e.type === 'line' && Math.abs(e.a[1] - 50) < 1e-4 && Math.abs(e.b[1] - 50) < 1e-4);
   P.addFeature(C, 'fillet', { edges: [{ faces: [...top[0].faces], at: top[0].at }], r: 5 });
-  P.addFeature(C, 'chamfer', { edges: [{ faces: [...top[2].faces], at: top[2].at }], d: 4 });
+  P.addFeature(C, 'chamfer', { edges: [{ faces: [...top[2].faces], at: top[2].at }], d: 4, run: false });   // MW.817: carrying on would follow the tangent arc the fillet leaves
   // the fillet takes the first 5 mm of the chamfered edge, so the chamfer runs 45 mm and ends in a small flat step
   add('cube-fillet-chamfer', C, { volume: 125000 - (25 - PI * 25 / 4) * 50 - 8 * 45, surfaces: { Cylinder: 1 }, allExact: true, noSpline: true });
 }

@@ -7,6 +7,7 @@
  *     format, newer version, too many tools, a bad number, too big);
  *   · merging: the same tool twice is skipped, a taken T number moves to the next free one, ids stay unique;
  *   · my saved library lives in browser storage and survives a missing, full or corrupted store;
+ *   · tool cribs (0.15 MW.863): save, replace, rename, delete, export and import, T number clashes, limits, a damaged store;
  *   · the simulation on a small block: facing to the model's top leaves green on the model and the colour of uncut stock round it,
  *     facing 0.5 mm too deep is red, the colour ramp has the right ends, the mesh carries one colour per vertex = the cell's colour.
  *   Tiny sizes only (a 12 × 12 mm block, cell 0.5).
@@ -45,7 +46,7 @@ export async function runCamLibraryTests({ ok, section, near }) {
     try { T.readLibrary(JSON.stringify({ format: 'something-else', version: 1, tools: [] })); } catch (e) { e2 = e.message; }
     try { T.readLibrary('x'.repeat(T.LIBRARY_BYTES + 1)); } catch (e) { e3 = e.message; }
     ok(e1 && e2 && e3 && e1 !== e2 && e2 !== e3, 'not JSON, another format, too big: each refused with its own message');
-    ok(bad((x) => { x.version = 2; }) && bad((x) => { x.version = 0; }) && bad((x) => { x.tools = 'many'; }) && bad((x) => { x.tools = Array(501).fill(x.tools[0]); }), 'a newer or older version, a tool list that is not a list, more than 500 tools: refused');
+    ok(bad((x) => { x.version = 3; }) && bad((x) => { x.version = 0; }) && bad((x) => { x.tools = 'many'; }) && bad((x) => { x.tools = Array(501).fill(x.tools[0]); }), 'a newer or older version, a tool list that is not a list, more than 500 tools: refused');
     ok(bad((x) => { x.tools[0].d = -3; }) && bad((x) => { x.tools[1].kind = 'laser'; }) && bad((x) => { x.tools[2].flutes = 2.5; }) && bad((x) => { x.tools[0].number = 1000; }) && bad((x) => { x.tools[4].angle = 5; }), 'a tool with a negative size, an unknown kind, half a flute, T1000 or a 5° drill point: refused');
   }
   {
@@ -77,6 +78,55 @@ export async function runCamLibraryTests({ ok, section, near }) {
     ok(T.savedLibrary(st).length === 0, 'a corrupted store reads as empty and does not throw');
     const full = { getItem: () => null, setItem: () => { throw new Error('quota'); } };
     ok(T.saveToLibrary([lib[0]], full).ok === false && T.savedLibrary(null).length === 0 && T.saveToLibrary([lib[0]], null).ok === false, 'a full or missing store: saving says it did not work; nothing throws');
+  }
+
+  // ===================================================================================
+  section('CAM tool cribs: named sets (0.15 MW.863)');
+  {
+    const mem = () => { const o = {}; return { getItem: (k) => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = v; }, _o: o }; };
+    const st = mem();
+    const held = T.newTool('flat', { id: 'a', number: 3, d: 6, flutes: 3, holder: { name: 'Collet', stickout: 25, segments: [{ h: 30, d0: 20, d1: 25 }] } });
+    const two = [held, T.newTool('drill', { id: 'b', number: 4, d: 5 })];
+    ok(T.savedCribs(st).list.length === 0 && !T.savedCribs(st).damaged, 'no cribs at first');
+    const s1 = T.saveCrib('  Mill 1 ', two, st);
+    const c1 = T.savedCribs(st).list;
+    ok(s1.ok && s1.name === 'Mill 1' && c1.length === 1 && c1[0].tools.length === 2 && JSON.stringify(c1[0].tools[0].holder) === JSON.stringify(T.readTool(held).holder) && c1[0].tools[0].number === 3, 'saving a crib keeps the tools, their T numbers and the holder');
+    const into = T.mergeTools([], c1[0].tools);
+    ok(into.added.length === 2 && !into.renumbered.length && into.tools[0].holder, 'added to an empty part: both tools and the holder arrive');
+    const clash = T.mergeTools([T.newTool('ball', { id: 'x', number: 3, d: 10 })], c1[0].tools);
+    ok(clash.added.length === 2 && clash.renumbered.length >= 1 && clash.renumbered[0].from === 3 && new Set(clash.tools.map((x) => x.number)).size === 3, 'a taken T number moves and is reported');
+    ok(T.saveCrib('', two, st).why === 'name' && T.saveCrib('E', [], st).why === 'empty' && T.saveCrib('mill 1', [two[1]], st).why === 'exists', 'no name, no tools, a name already used: refused');
+    ok(T.saveCrib('mill 1', [two[1]], st, { replace: true }).ok && T.savedCribs(st).list.length === 1 && T.savedCribs(st).list[0].tools.length === 1, 'replace overwrites that crib only');
+    T.saveCrib('Mill 1', two, st, { replace: true });
+    ok(T.saveCrib('Lathe', [two[1]], st).ok && T.renameCrib('Lathe', 'Mill 1', st).why === 'exists' && T.renameCrib('Lathe', 'Lathe 2', st).ok && T.renameCrib('Lathe', 'x', st).why === 'gone' && T.renameCrib('Lathe 2', ' ', st).why === 'name', 'rename: taken, gone and empty names refused');
+    ok(T.renameCrib('Lathe 2', 'LATHE 2', st).ok && T.savedCribs(st).list[1].name === 'LATHE 2', 'a crib can be renamed to another case of its own name');
+    ok(T.deleteCrib('lathe 2', st) && T.savedCribs(st).list.length === 1 && !T.deleteCrib('lathe 2', st), 'delete once');
+    const file = T.exportLibrary(c1[0].tools, 'Mill 1'), J = JSON.parse(file);
+    ok(J.format === T.LIBRARY_FORMAT && J.version === 1 && J.name === 'Mill 1' && T.readLibrary(file).length === 2, 'an exported crib is an ordinary version 1 tool library file');
+    T.deleteCrib('Mill 1', st);
+    const i1 = T.importCrib(file, 'other', st);
+    ok(i1.ok && i1.name === 'Mill 1' && i1.count === 2 && T.savedCribs(st).list[0].tools[0].holder, 'import brings it back with the holder');
+    ok(T.importCrib(file, 'other', st).name === 'Mill 1 (2)' && T.savedCribs(st).list.length === 2, 'a taken name gets a number; nothing is overwritten');
+    ok(T.importCrib(T.exportLibrary(two), 'From file', st).name === 'From file', 'a file without a name takes the file name');
+    let e = null; try { T.importCrib('{no', 'x', st); } catch (x) { e = x.message; }
+    ok(e && T.importCrib(T.exportLibrary([]), 'x', st).why === 'empty', 'a bad file throws its reason; a file without tools is refused');
+    // limits
+    const many = Array.from({ length: T.LIBRARY_MAX + 1 }, (_, i) => T.newTool('flat', { id: 'm' + i, number: 1 + (i % 999), d: 6 }));
+    ok(T.saveCrib('Big', many, st).why === 'many', 'more than 500 tools in a crib: refused');
+    const st2 = mem();
+    for (let i = 0; i < T.CRIB_MAX; i++) T.saveCrib('c' + i, [two[1]], st2);
+    ok(T.savedCribs(st2).list.length === T.CRIB_MAX && T.saveCrib('one more', two, st2).why === 'full' && T.importCrib(file, 'x', st2).why === 'full' && T.saveCrib('c0', two, st2, { replace: true }).ok, `at most ${T.CRIB_MAX} cribs; replacing one is still possible`);
+    // damaged store
+    const st3 = mem(); st3.setItem(T.CRIB_KEY, '{broken');
+    ok(T.savedCribs(st3).list.length === 0 && T.savedCribs(st3).damaged, 'a damaged store reads as empty, says so, does not throw');
+    ok(T.saveCrib('New', two, st3).ok && st3._o[T.CRIB_KEY + '.damaged'] === '{broken' && !T.savedCribs(st3).damaged, 'saving then keeps the unreadable text aside');
+    st3.setItem(T.CRIB_KEY, JSON.stringify({ version: 1, cribs: [{ name: 'bad', tools: [{ kind: 'laser' }] }, null, { name: 'good', tools: [{ ...two[1], id: undefined }] }] }));
+    const d = T.savedCribs(st3);
+    ok(d.damaged && d.list.length === 1 && d.list[0].name === 'good', 'one unreadable crib is left out of the list');
+    T.saveCrib('third', two, st3);
+    ok(JSON.parse(st3._o[T.CRIB_KEY]).cribs.length === 4, 'and is not dropped from the store by a later save');
+    const full = { getItem: () => null, setItem: () => { throw new Error('quota'); } };
+    ok(T.saveCrib('a', two, full).why === 'storage' && T.saveCrib('a', two, null).why === 'storage' && T.savedCribs(null).list.length === 0 && T.importCrib(file, 'x', full).why === 'storage', 'storage full or off: says so, never throws');
   }
 
   // ===================================================================================

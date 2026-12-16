@@ -14,7 +14,7 @@ const tag = typeof document !== 'undefined' ? document.getElementById('cc-addons
 
 /**
  * The account's own add-ons that are not in this browser yet: fetch each (signature and hash checked by acc.ensure), then start it in this page.
- * Only free code add-ons the edition may download, that the build does not carry and the loader does not hold. A package made for another app is
+ * Only free code add-ons the edition may download (and interface styles, kind 'workspace', owner 2026-12-14), that the build does not carry and the loader does not hold. A package made for another app is
  * dropped again and remembered by version, so it is not fetched on every sync. → ids started.
  */
 export async function fetchListed(acc, ccAddons, app) {
@@ -26,7 +26,9 @@ export async function fetchListed(acc, ccAddons, app) {
   let skip = {}; try { skip = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { skip = {}; }
   const got = [];
   for (const it of acc.items || []) {
-    if (!it || it.kind !== 'addon' || it.class !== 'code' || it.how !== 'download' || !it.available || it.enabled === false || it.paid || !it.package || !it.package.version) continue;
+    // owner 2026-12-14: an interface style (kind 'workspace', content: a layout file and a hand-off) starts the same way, so an added layout reaches the app
+    const startable = (it && it.kind === 'addon' && it.class === 'code' && it.how === 'download') || (it && it.kind === 'workspace' && it.class === 'content' && (it.how === 'download' || it.how === 'content'));
+    if (!startable || !it.available || it.enabled === false || it.paid || !it.package || !it.package.version) continue;
     if (loader.entries.has(it.id) || skip[it.id] === it.package.version) continue;
     let r = null;
     if (acc.storeOnly) {   // 0.14 Studio: this window only reads what the hub downloaded (one download for all eight windows); nothing here fetches
@@ -74,7 +76,8 @@ export async function mountAccount(cfg, ccAddons) {
     acc.refreshDesk().then(() => { acc.reload(); return listed(); }).catch(() => {});
     try { const bc = new BroadcastChannel('cc-studio-addons'); bc.onmessage = () => { acc.reload(); listed(); }; } catch { /* no BroadcastChannel: the next start reads the store */ }
   } else if (!acc.signedIn() && !cfg.site) acc.autoConnect().then((r) => { if (r && r.ok && !r.already) { try { acc.autoUpdate(); } catch { /* later */ } } return listed(); }).catch(() => {});   // already signed in to the site: no second sign-in (FX.43)
-  else if (acc.due()) acc.sync().then((r) => { if (r && r.ok) return acc.autoUpdate(); }).then(listed).catch(() => {});   // AL.11: the automatic ones, together; the rest wait for a yes in Settings
+  // Owner 2026-12-14 (a Revit reader fix still not in his tab hours later): every app start asks the site, not only every SYNC_EVERY_MS; the timer covers a tab left open.
+  else if (acc.due() || acc.startDue?.()) acc.sync().then((r) => { if (r && r.ok) return acc.autoUpdate(); }).then(listed).catch(() => {});   // AL.11: the automatic ones, together; the rest wait for a yes in Settings
   else listed();
   // AL.6: the seam an app calls when it opens/saves a file: ccAddonsFile.stamp(doc, ids) before saving, ccAddonsFile.offer(doc, bannerEl) after opening.
   window.ccAddonsFile = {

@@ -5,8 +5,11 @@
  * (copied to fence/index.js with node tools/fence/sync.mjs civilcraft; lib/fence/test/fence.test.mjs, bin/test-civilcraft-sitegen.mjs). Every change is one undo step
  * (state.fences); the layout is worked out again from the record each time.
  *
- *   createFence(ctx) → { command(c) → handled, sceneItems(mm), layouts() → [{ rec, layout }], open(), refreshWindow() }
- *   ctx = { root, el, project, units, say, refocus, download(name, blob), fileStem(), selected() → { kind, id, name, pts, closed? } | null, groundAt(x, y), refresh() }
+ *   createFence(ctx) → { command(c) → handled, sceneItems(mm), layouts() → [{ rec, layout }], open(), refreshWindow(), grip(s), overlay(g, S, C, sel, tool) }
+ *   ctx = { root, el, project, units, say, refocus, download(name, blob), fileStem(), selected() → { kind, id, name, pts, closed? } | null, groundAt(x, y), refresh(),
+ *           editStart(), toScreen(p), gripR(), surface() → the plan element }
+ *   Grips (MW.377): a fence card's "Edit points" shows the fence's points on the plan. Drag a square to move a point, a round handle to add one; a clicked
+ *   point goes with Delete or its right-click menu; Esc ends. One undo step each; a gate keeps its distance from its segment's start or the change is refused.
  */
 import { t } from './i18n.js';
 import { LAYERS } from './scene.js';
@@ -25,6 +28,71 @@ export function createFence(ctx) {
   const zAt = (x, y) => { const z = ctx.groundAt(x, y); return Number.isFinite(z) ? z : null; };
   let dlg = null, form = { style: 'panel', terrain: 'raked' }, item = null, types = null;   // item: the Library fence type chosen in the window (0.11 SU.1814b, lib/fence typeFromItem)
   const layoutOf = (rec) => F.build(rec, { zAt, units: U() });
+
+  // ------------------------------------------------------------------ MW.377: grips on a placed fence
+  let editing = null;   // { id, corner, temp } while a fence's points are on the plan
+  const current = () => (editing ? list().find((r) => r.id === editing.id) : null);
+  const middles = (rec) => { const c = F.clean(rec, U()); return c ? F.pathSegs(c).map((g) => g.pt(0.5)) : []; };
+  const near = (p, s, r) => { const q = ctx.toScreen(p); return Math.abs(q.x - s.x) <= r && Math.abs(q.y - s.y) <= r; };
+  /** The fence on a new path: false (with the reason said) when a point lands on its neighbour or a gate has no straight part left. */
+  function reshape(id, pts, how) {
+    const rec = list().find((r) => r.id === id);
+    if (!rec) return false;
+    const min = U() === 'm' ? 0.15 : 0.5, closed = rec.closed === true;
+    if (pts.some((p, i) => (closed || i + 1 < pts.length) && Math.hypot(pts[(i + 1) % pts.length].x - p.x, pts[(i + 1) % pts.length].y - p.y) < min)) { ctx.say(t('fc.err.close'), true); return false; }
+    const next = { ...rec, pts };
+    next.gates = F.carryGates(rec, next, how);
+    if (layoutOf(next).problems.some((q) => /^gate\./.test(q.code))) { ctx.say(t('fc.err.gatefit'), true); return false; }
+    edit(t('fc.undo.edit'), (l) => { Object.assign(l.find((x) => x.id === id), { pts: next.pts, gates: next.gates }); });
+    render(); ctx.refresh();
+    return true;
+  }
+  function removePoint(i) {
+    const rec = current();
+    if (!rec || i >= rec.pts.length) return;
+    if (rec.pts.length <= (rec.closed ? 3 : 2)) { ctx.say(t('fc.err.min'), true); return; }
+    editing.corner = null;
+    if (reshape(rec.id, rec.pts.filter((_, k) => k !== i).map((p) => ({ ...p })), { remove: i })) ctx.say(t('fc.edit.gone'));
+  }
+  /** The handle under the screen point, in the shape pointer-ui drags: { list, i, label, apply(i, x, y) }. */
+  function grip(s) {
+    const rec = current();
+    if (!rec) return null;
+    const R = ctx.gripR(), i = rec.pts.findIndex((p) => near(p, s, R));
+    editing.temp = null;
+    if (i >= 0) {
+      editing.corner = i;
+      return { list: rec.pts, i, label: t('fc.undo.edit'), apply: (k, x, y) => { editing && (editing.corner = null); reshape(rec.id, rec.pts.map((p, n) => (n === k ? { x, y } : { ...p })), {}); } };
+    }
+    editing.corner = null;
+    const m = middles(rec), j = m.findIndex((p) => near(p, s, R));
+    if (j < 0) return null;
+    editing.temp = { x: m[j].x, y: m[j].y };
+    return { list: [editing.temp], i: 0, label: t('fc.undo.edit'), apply: (_, x, y) => { if (editing) editing.temp = null; const pts = rec.pts.map((p) => ({ ...p })); pts.splice(j + 1, 0, { x, y }); reshape(rec.id, pts, { insert: j + 1 }); } };
+  }
+  /** Draws the handles; another tool, a picked object or a removed fence ends the editing. */
+  function overlay(g, S, C, sel, tool) {
+    const rec = current();
+    if (!rec || tool !== 'select' || sel) { editing = null; return; }
+    g.lineWidth = 1.5; g.strokeStyle = C.action;
+    g.setLineDash([5, 4]); g.beginPath(); rec.pts.forEach((p, i) => { const q = S(p.x, p.y); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); if (rec.closed) g.closePath(); g.stroke(); g.setLineDash([]);
+    for (const p of middles(rec)) { const q = S(p.x, p.y); g.fillStyle = C.bg; g.beginPath(); g.arc(q.x, q.y, 4, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    [...rec.pts, ...(editing.temp ? [editing.temp] : [])].forEach((p, i) => { const q = S(p.x, p.y); g.fillStyle = i === editing.corner ? C.action : C.bg; g.fillRect(q.x - 4.5, q.y - 4.5, 9, 9); g.strokeRect(q.x - 4.5, q.y - 4.5, 9, 9); });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!editing || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '') || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape') { editing = null; ctx.say(t('fc.edit.off')); ctx.refresh(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && editing.corner != null) { e.preventDefault(); e.stopImmediatePropagation(); removePoint(editing.corner); }
+  }, true);
+  window.addEventListener('contextmenu', (e) => {   // a point's menu, for a screen with no Delete key too
+    const rec = current(), box = ctx.surface(), menu = window.ccWindows?.menu;
+    if (!rec || !box || !box.contains(e.target) || typeof menu !== 'function') return;
+    const r0 = box.getBoundingClientRect(), i = rec.pts.findIndex((p) => near(p, { x: e.clientX - r0.left, y: e.clientY - r0.top }, 12));
+    if (i < 0) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const r = { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0, x: e.clientX, y: e.clientY };
+    menu({ ownerDocument: document, getBoundingClientRect: () => r, setAttribute() {}, focus() {}, contains: () => false }, t('fc.edit'), [[t('fc.edit.delete'), 'bi-x-lg', () => removePoint(i)]]);
+  }, true);
 
   function longestMiddle(pts, closed, width) {
     const P2 = closed ? [...pts, pts[0]] : pts;
@@ -67,7 +135,8 @@ export function createFence(ctx) {
         el('div', { className: 'cv-row' }, sel(rec, 'style', F.STYLES), sel(rec, 'terrain', F.TERRAIN), el('label', {}, t('fc.f.height', { u }), ' ', num(rec, 'height')), el('label', {}, t('fc.f.post-spacing', { u }), ' ', num(rec, 'postSpacing'))),
         el('p', { className: 'cv-note', 'data-fc-sum': '' }, t('fc.sum', { len: fixed(S.length, 1), u, posts: lay.posts.length, kinds, panels: lay.panels.length, gates: lay.gates.length, steps: S.steps, area: fixed(S.panelArea, 1) })),
         lay.problems.length ? el('ul', { className: 'cv-note', 'data-fc-problems': '' }, ...lay.problems.map((p) => el('li', {}, problemText(p, lay)))) : '',
-        el('div', { className: 'cv-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fc-gate': rec.id, onclick: () => { const w = F.defaults(u).gateWidth, s = longestMiddle(rec.pts, rec.closed, w); if (s === null) { ctx.say(t('fc.err.gate')); return; } edit(t('fc.undo.edit'), (l) => { const r = l.find((x) => x.id === rec.id); r.gates = [...(r.gates || []), { s, width: w, name: '' }].slice(0, 200); }); render(); ctx.refresh(); } }, t('fc.addgate')),
+        el('div', { className: 'cv-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fc-edit': rec.id, onclick: () => { ctx.editStart(); editing = { id: rec.id, corner: null, temp: null }; dlg.close(); ctx.say(t('fc.edit.on')); ctx.refresh(); } }, t('fc.edit')),
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fc-gate': rec.id, onclick: () => { const w = F.defaults(u).gateWidth, s = longestMiddle(rec.pts, rec.closed, w); if (s === null) { ctx.say(t('fc.err.gate')); return; } edit(t('fc.undo.edit'), (l) => { const r = l.find((x) => x.id === rec.id); r.gates = [...(r.gates || []), { s, width: w, name: '' }].slice(0, 200); }); render(); ctx.refresh(); } }, t('fc.addgate')),
           rec.gates.length ? el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', 'data-fc-nogate': rec.id, onclick: () => { edit(t('fc.undo.edit'), (l) => { l.find((x) => x.id === rec.id).gates = []; }); render(); ctx.refresh(); } }, t('fc.nogates')) : '',
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fc-csv': rec.id, onclick: () => csv(rec) }, t('fc.csv'))));
     });
@@ -130,6 +199,6 @@ export function createFence(ctx) {
     command(c) { if (c === 'fences') { open(); return true; } return false; },
     layouts: () => list().map((rec) => ({ rec, layout: layoutOf(rec) })),
     sceneItems: (mm) => list().flatMap((rec) => F.planItems(layoutOf(rec), { mmPerUnit: mm })),
-    open, refreshWindow: () => render(),
+    open, refreshWindow: () => render(), grip, overlay,
   };
 }

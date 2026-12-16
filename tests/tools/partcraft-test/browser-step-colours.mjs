@@ -35,7 +35,10 @@ const snap = () => pc(() => {
 });
 const menuSave = async (cmd) => {
   await page.click('[data-export-menu] summary');
-  const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click(`[data-export-menu] [data-cmd="${cmd}"]`)]);
+  const dl = page.waitForEvent('download', { timeout: 60000 });
+  await page.click(`[data-export-menu] [data-cmd="${cmd}"]`);
+  if (cmd === 'export-3mf') await page.click('.pc-dialog button[data-key="export"]');   // 0.14 MW.319: the 3MF colors window
+  const d = await dl;
   const f = path.join(TMP, d.suggestedFilename()); await d.saveAs(f);
   return f;
 };

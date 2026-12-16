@@ -24,6 +24,14 @@
 .fa-table tr.fp-ok td:nth-child(2) { color: var(--layer-green); }
 .fa-table tr.fp-missing td, .fa-table tr.fp-extra td { color: var(--ink-2); }
 
+/* point load: its distance field in the Loads list, and its handle on the member in the 3D view (0.15 MW.547) */
+.fa-table .fa-at { display: block; width: 6rem; margin-top: .2rem; }
+.fa-load-handle { position: absolute; z-index: 6; width: 1.125rem; height: 1.125rem; margin: -.5625rem 0 0 -.5625rem; padding: 0; border-radius: 50%; border: 2px solid var(--layer-red); background: var(--sheet-2, #fff); cursor: grab; touch-action: none; }
+.fa-load-handle::before { content: ''; position: absolute; left: 50%; top: 50%; width: 2px; height: 2rem; margin-left: -1px; background: var(--layer-red); transform-origin: 50% 0; transform: rotate(var(--fa-arrow, 180deg)); pointer-events: none; }
+.fa-load-handle::after { content: ''; position: absolute; left: 50%; top: 50%; width: .25rem; height: .25rem; margin: -.125rem 0 0 -.125rem; border-radius: 50%; background: var(--layer-red); }
+.fa-load-handle.no-arrow::before { display: none; }
+.fa-load-handle.dragging { cursor: grabbing; background: var(--layer-ochre); }
+
 /* utilisation chip of the design table (0.7 SU.878): the colour comes from frame-design.js utilRamp */
 .fa-util { border-left: 0.6rem solid var(--fa-util, currentColor); padding-left: 0.35rem; }
 

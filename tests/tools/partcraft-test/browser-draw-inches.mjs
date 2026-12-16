@@ -136,6 +136,7 @@ export async function run(h) {
   await pc(() => window.partcraft.leaveDrawing()); await built(); await wait(600);
   await tool('view-measure').catch(async () => { await page.keyboard.press('m'); });
   await page.waitForSelector('[data-measure]', { timeout: 10000 });
+  await page.uncheck('[data-measure-both]');   // MW.736: this test reads one unit system
   await page.selectOption('[data-measure-units]', 'infrac'); await wait(300);
   // a taller window and a view from the front, so that the Measure card covers none of the corners to be picked
   await page.setViewportSize({ width: 1700, height: 1300 }); await wait(500);

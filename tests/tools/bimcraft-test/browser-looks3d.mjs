@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
+// time-limit: 400
+// gpu-with: tools/bimcraft-test/_mw346-files
 /**
  * browser-looks3d.mjs — MW.353 (0.14): looks and moods of the 3D view, in the lab. Screenshot per look on the sample house, each different
  * from Shaded and equal to itself on a second run; moods and the time slider; a saved view keeps look and time. Run as root, one at a time.
@@ -16,7 +19,6 @@
  *      cut, off; paper and model screenshots.
  * Fails on any console error.
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +27,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BASE = 'https://getcadcraft.com';
 const DWG = path.join(REPO, 'tools/bimcraft-test/fixtures/dwg3d-acad2000.dwg');
 const KITCHEN = path.join(REPO, 'fixtures/dwg/kitchen-equipment.dwg');   // public fixture (fixtures/README.md)
-const IFC = '/var/www/CADCRAFT/testfiles/samples/Ifc4_SampleHouse.ifc';
+const IFC = path.join(REPO, 'tools/bimcraft-test/_mw346-files/Ifc4_SampleHouse.ifc');   // a copy kept with the tests, so the workstation gets it
 const si = process.argv.indexOf('--shots');
 const SHOTS = si > 0 ? process.argv[si + 1] : path.join(REPO, 'tmp/shots/bimcraft-looks3d');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -34,14 +36,8 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
 const shot = async (page, name) => { await page.screenshot({ path: path.join(SHOTS, name + '.png') }); console.log('         shot ' + path.join(SHOTS, name + '.png')); };
 
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const adminPhp = path.join(REPO, 'tools/bimcraft-test/admin.php');
-const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'up'], { encoding: 'utf8' }));
-
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const { launch, labCookie } = await import('../gpu-remote/browser.mjs');
+const browser = await launch({ webgl: true });
 
 // BimCraft opens drawings in 3D by default (Settings › BimCraft › Drawings open in); these checks are written for the 2D view,
 // so every page starts with "2D" unless the test itself sets bimcraft.settings.dwgStart.
@@ -52,6 +48,7 @@ const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbo
   browser.newPage = async (...a) => { const p = await np(...a); await p.addInitScript(pin2d); return p; };
 }
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true });
+await ctx.addCookies(labCookie());
 const problems = [];
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
@@ -82,10 +79,6 @@ const setSpace = async (space) => {
 const hash = () => page.evaluate(() => { const u = document.querySelector('[data-canvas]').viewer.snapshot(); let h = 5381; for (let i = 0; i < u.length; i += 7) h = ((h * 33) ^ u.charCodeAt(i)) >>> 0; return h + ':' + u.length; });
 const setLook = async (v) => { await page.selectOption('[data-look-set]', v); await page.waitForTimeout(700); };
 try {
-  await page.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' });
-  await page.fill('input[name="email"]', admin.email);
-  await page.fill('input[name="password"]', admin.password);
-  await Promise.all([page.waitForNavigation(), page.click('form button[type="submit"]')]);
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
   await page.setInputFiles('[data-file]', IFC);
   await waitStatus(/^Opened /);
@@ -156,7 +149,6 @@ try {
 } finally {
   ok(!problems.length, 'no console errors' + (problems.length ? ': ' + problems.slice(0, 5).join(' | ') : ''));
   await browser.close();
-  execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'down']);
   console.log(`\n${pass} passed, ${fail} failed (screenshots in ${SHOTS})`);
   process.exit(fail ? 1 : 0);
 }

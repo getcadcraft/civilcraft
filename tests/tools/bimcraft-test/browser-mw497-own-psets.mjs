@@ -171,9 +171,17 @@ try {
   await page.click('[data-act="undo"]'); await page.waitForTimeout(800);
   n = 0; for (const g of doors) if (await setOf(g, 'Site')) n++;
   ok(n === 0, 'one Undo takes the set off all ten', n);
-  await page.click('[data-act="redo"]').catch(() => {}); await page.waitForTimeout(800);
-  const typeOpt = scopes.find((x) => /^t:/.test(x));
-  console.log('  info  type option:', typeOpt);
+  const typeOpt = scopes.find((x) => /^t:.*door/i.test(x));
+  ok(!!typeOpt && /\(10\)$/.test(typeOpt), 'the list of types offers the door type with 10 elements', scopes);
+  await call('selection_set', { guids: [wall] }); await page.waitForTimeout(500);
+  await page.evaluate((v) => { const d = document.querySelector('[data-ops-block]'); d.open = true; d.querySelector('[data-ops-pick]').value = 'Site'; d.querySelector('[data-ops-scope]').value = v; }, typeOpt.split('|')[0]);
+  await page.click('[data-ops-putall]'); await page.waitForTimeout(800);
+  n = 0; for (const g of doors) if (prop(await setOf(g, 'Site'), 'Zone') === 'A') n++;
+  ok(n === 10 && !(await setOf(wall, 'Site')), 'every door of the type has the set Site, the wall does not', n);
+  await page.click('[data-act="undo"]'); await page.waitForTimeout(800);
+  n = 0; for (const g of doors) if (await setOf(g, 'Site')) n++;
+  ok(n === 0, 'one Undo takes the set of the type off all ten', n);
+  await select([wall]); await shot('scopes');
 
   console.log('== 9: the spreadsheet round trip keeps the own-set fields');
   await page.evaluate((k) => window.bimcraftVis.pick(k), []).catch(() => {});

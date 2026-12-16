@@ -12,6 +12,7 @@ import { fixed } from './units.js';
 import { lassoMode, thin } from './lasso-core.js';
 import { lassoPoints } from './points.js';
 import { pointInPoly } from './tin.js';
+import { pointGrid, POINT_GRID_FROM } from './point-grid.js';   // PERF.81
 
 export function mountPick(ctx) {
   const { ST, ui, SNAP_TOOLS, snapsTool, view, refresh, commitPaste, measureText, finishDraft, say, is3D } = ctx;
@@ -92,6 +93,7 @@ export function mountPick(ctx) {
       if (d.shift) {
         // Shift+click adds a survey point to the selection, or takes it out
         const pt = nearestPoint(s, 8, false);
+        if (!pt) { const pc = ctx.pcUi.pick(w); if (pc) ctx.pcUi.toggle(pc.id); return; }   // 0.15 MW.840: Shift+click adds a parcel to the selection, or takes it out
         if (pt) { if (ST.picked.has(pt.n)) ST.picked.delete(pt.n); else ST.picked.add(pt.n); ST.sel = null; ST.selPvi = -1; refresh(); say(t('cv.pts.selected', { n: ST.picked.size, count: num(ST.picked.size) })); }
         return;
       }
@@ -205,6 +207,19 @@ export function mountPick(ctx) {
     // 0.11 (the cap lifted): walked as the table's columns (every mouse move: no object a point); the nearest one comes back as a point object
     let bb = null, bk = -1, bd = px;
     const vb = view.viewBounds(), T = ST.project.pointTable;
+    if (T.count >= POINT_GRID_FROM) {
+      // PERF.81: on a big table only the points in the grid cells around the pointer are tested (same rule, same order)
+      const g = pointGrid(T), w = view.toWorld(s.x, s.y), rows = g.near(w.x, w.y, px / view.zoom);
+      for (let i = 0; i < rows.length; i++) {
+        const b = T.blocks[g.bi[rows[i]]], k = g.k[rows[i]];
+        const o = b.irr && b.irr.get(k), x = o ? o.x : b.x[k], y = o ? o.y : b.y[k];
+        if (needZ && (o ? o.z === null : b.z[k] !== b.z[k])) continue;
+        if (x < vb.minX || x > vb.maxX || y < vb.minY || y > vb.maxY) continue;
+        const q = view.toScreen(x, y), d = Math.hypot(q.x - s.x, q.y - s.y);
+        if (d < bd) { if (skipN !== null && (o ? o.n : T.rowName(b, k)) === skipN) continue; bd = d; bb = b; bk = k; }
+      }
+      return bb ? T.rowGet(bb, bk) : null;
+    }
     for (const b of T.blocks) for (let k = 0; k < b.n; k++) {
       const o = b.irr && b.irr.get(k), x = o ? o.x : b.x[k], y = o ? o.y : b.y[k];
       if (needZ && (o ? o.z === null : b.z[k] !== b.z[k])) continue;
@@ -219,6 +234,8 @@ export function mountPick(ctx) {
   function gripAt(s) {
     const a = ctx.selAl(), d = ctx.selPad();
     const R = ctx.gripR();
+    const fc = ctx.fcUi.grip(s);   // MW.377: the fence whose points are being edited
+    if (fc) return fc;
     const test = (list, label, get, keys = null) => { for (let i = 0; i < list.length; i++) { const q = view.toScreen(list[i].x, list[i].y); if (Math.abs(q.x - s.x) <= R && Math.abs(q.y - s.y) <= R) return { list, i, label, get, keys }; } return null; };   // keys: 0.11 PERF.21 hint for the move's undo step
     if (a) return test(a.pis, t('cv.undo.pi.move'), () => ctx.findAl(a.id)?.pis, ST.project.keysOf('alignments', a.id));
     const pg = ctx.plUi.grip(ST.sel);   // 0.7 PL: supports, route vertices, equipment, obstacles
@@ -229,6 +246,8 @@ export function mountPick(ctx) {
     if (sg) { const h = test(sg.list, sg.label, sg.get); return h ? { ...h, apply: sg.apply } : null; }
     const fg = ctx.flUi.grip(ST.sel);   // 0.4 V14: a feature line's vertices
     if (fg) { const h = test(fg.list, fg.label, fg.get, fg.keys || null); return h && fg.apply ? { ...h, apply: fg.apply } : h; }   // apply: 0.12 SU.2168, a line with tangent curves is moved by its PIs (features-edit-ui.js)
+    const pc = ST.sel?.kind === 'parcel' ? ctx.pcUi.find(ST.sel.id) : null;   // 0.15 MW.835: a selected parcel's corners drag like a pad's
+    if (pc) return test(pc.pts, t('pc.undo.corner'), () => ctx.pcUi.find(pc.id)?.pts, ST.project.keysOf('parcels', pc.id));
     if (d) return test(d.pts, t('cv.undo.pad.corner'), () => ctx.findPad(d.id)?.pts, ST.project.keysOf('pads', d.id));
     const st = ctx.selStruct();
     if (st && test([st], '', null)) { const list = ctx.net().structures; return { list, i: list.indexOf(st), label: t('cv.undo.st.move'), get: () => ctx.net()?.structures, keys: ['k:network'] }; }
@@ -244,6 +263,7 @@ export function mountPick(ctx) {
     const w = view.toWorld(s.x, s.y), tol = 7 / view.zoom;
     if (ctx.lsUi.active()) { const h = ctx.lsUi.pick(w, tol); if (h) return h; }   // 0.7 LD: in the Landscape workspace the plants come first
     if (ctx.plUi.active()) { const h = ctx.plUi.pick(w, tol); if (h) return h; }   // 0.7 PL: in the Power lines workspace supports and spans come first
+    { const tb = ctx.ptUi.hit(w); if (tb) return tb; }   // 0.15 MW.835: a table is drawn over the plan, so it is picked first
     const st = structAt(s);
     if (st) return { kind: 'structure', id: st.id };
     let best = null, bd = tol;

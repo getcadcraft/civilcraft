@@ -181,6 +181,176 @@ try {
   ok(await page.evaluate(() => !window.cadcraft.host.objMenu.active() && document.querySelector('[data-objmenu-toggle]').getAttribute('aria-pressed') === 'false'), 'Off in Settings: inactive and the OBJ button follows');
   await closeSettings();
 
+  console.log('\n== MW.709: arcs, circles, splines, tables, pictures');
+  await open();
+  await page.click('[data-objmenu-toggle]'); await settle(150);
+  await typeCmd('ARC'); await typeCmd('30,0'); await typeCmd('#0,30'); await typeCmd('#-30,0');   // # = absolute
+  await typeCmd('CIRCLE'); await typeCmd('100,10'); await typeCmd('20');
+  await typeCmd('SPLINE'); await typeCmd('-30,70'); await typeCmd('#10,100'); await typeCmd('#50,70'); await typeCmd('#90,100'); await page.keyboard.press('Enter'); await settle(150);
+  for (let i = 0; i < 3 && await page.evaluate(() => !!window.cadcraft.engine.busy); i++) { await page.keyboard.press('Enter'); await settle(150); }
+  await typeCmd('TABLE'); await typeCmd('3'); await typeCmd('3'); await typeCmd('5'); await typeCmd('-30,-20');
+  const png = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#2a8'; g.fillRect(0, 0, 80, 60); g.fillStyle = '#fc3'; g.fillRect(10, 10, 40, 30); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+  const chooser = page.waitForEvent('filechooser', { timeout: 10000 });
+  await typeCmd('IMAGEATTACH');
+  await (await chooser).setFiles({ name: 'site.png', mimeType: 'image/png', buffer: png });
+  await settle(500);
+  await typeCmd('150,-60'); await typeCmd('40'); await typeCmd('0');
+  await typeCmd('ZOOM'); await typeCmd('E'); await settle(400);
+  // the first-drawing tutorial card lies over part of the drawing: close it
+  await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (/^Step \d+ of \d+$/.test(el.textContent.trim()) && !el.children.length) { let c = el; for (let i = 0; i < 5 && c.parentElement; i++) { if (c.querySelector('button')) break; c = c.parentElement; } c.querySelector('button')?.click(); break; } });
+  await settle(300);
+  const one = (type) => page.evaluate((type) => { const d = window.cadcraft.doc, m = window.cadcraft.host.objMenu; return d.all().filter((e) => m.kindOf(e) === type).map((e) => ({ ...e })); }, type);
+  const kinds = await page.evaluate(() => window.cadcraft.doc.all().map((e) => window.cadcraft.host.objMenu.kindOf(e)).sort().join());
+  ok(kinds === 'arc,circle,picture,spline,table', 'one of each was drawn', kinds);
+  const menuCmds = () => page.evaluate(() => [...document.querySelectorAll('.oc-menu .oc-item')].map((b) => b.dataset.cmd));
+  const menuKind = () => page.evaluate(() => document.querySelector('.oc-menu')?.dataset.objmenu || '');
+  const menuText = () => page.evaluate(() => document.querySelector('.oc-menu')?.innerText || '');
+  const undo = async () => { await page.keyboard.press('Escape'); await settle(100); await typeCmd('U'); await settle(250); };
+  async function openOn(x, y) {
+    await page.keyboard.press('Escape'); await settle(100);
+    await page.evaluate(() => window.cadcraft.host.setSelection(new Set()));
+    await restOn(x, y);
+    if (!(await marks())) return false;
+    const b = await page.locator('.oc-mark').boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 }); await settle(350);
+    return (await menus()) === 1;
+  }
+  const typeField = async (id, v) => { await page.click('#' + id); await page.keyboard.press('Control+A'); await page.keyboard.type(v); await page.keyboard.press('Enter'); await settle(300); };
+
+  // arc
+  ok(await openOn(0, 30), 'resting on the arc opens its menu');
+  ok(await menuKind() === 'arc', 'it is the arc panel', await menuKind());
+  let cmds = await menuCmds();
+  ok(['LENGTHEN', 'JOIN'].every((c) => cmds.includes(c)) && ['cc-om-r', 'cc-om-a0', 'cc-om-a1'].length === await page.locator('#cc-om-r, #cc-om-a0, #cc-om-a1').count(), 'arc: radius and angle fields, Lengthen, Join', cmds.join());
+  await shot('menu-arc');
+  await typeField('cc-om-r', '45');
+  ok((await one('arc'))[0].r === 45, 'a new radius changes the arc', String((await one('arc'))[0].r));
+  ok(await menus() === 1 && await page.inputValue('#cc-om-r').then((v) => /^45/.test(v)), 'the menu stays and shows the new radius');
+  await undo();
+  ok(Math.abs((await one('arc'))[0].r - 30) < 1e-9, 'one Undo restores it', String((await one('arc'))[0].r));
+  ok(await openOn(0, 30), 'arc menu again');
+  await page.click('.oc-menu .oc-item[data-cmd="JOIN"]'); await settle(300);
+  ok(await page.evaluate(() => window.cadcraft.engine.running === 'JOIN' && !!window.cadcraft.engine.waiting), 'Join with one arc asks what to join to it');
+  await page.keyboard.press('Escape'); await settle(150);
+
+  // circle
+  ok(await openOn(120, 10) && await menuKind() === 'circle', 'the circle panel', await menuKind());
+  cmds = await menuCmds();
+  ok(['BREAK', 'OFFSET'].every((c) => cmds.includes(c)) && await page.locator('#cc-om-r, #cc-om-d').count() === 2, 'circle: radius and diameter fields, Break, Offset', cmds.join());
+  await shot('menu-circle');
+  await typeField('cc-om-d', '50');
+  ok((await one('circle'))[0].r === 25, 'a new diameter changes the circle', String((await one('circle'))[0].r));
+  ok(await page.inputValue('#cc-om-r').then((v) => /^25/.test(v)), 'the radius field follows');
+  await undo();
+  ok((await one('circle'))[0].r === 20, 'one Undo restores it');
+  ok(await openOn(120, 10), 'circle menu again');
+  await typeField('cc-om-r', '12.5');
+  ok((await one('circle'))[0].r === 12.5, 'a new radius changes the circle');
+  await undo();
+
+  // spline
+  ok(await openOn(-30, 70) && await menuKind() === 'spline', 'the spline panel', await menuKind());
+  let txt = await menuText();
+  ok(['Edit fit points', 'Edit control points', 'Close', 'Convert to polyline'].every((w) => txt.includes(w)), 'spline: fit points, control points, Close, Convert to polyline', txt);
+  await shot('menu-spline');
+  await page.click('.oc-menu .oc-item[data-cmd="SPLINEDIT O X"]'); await settle(300);
+  ok((await one('spline'))[0].closed === true && await page.evaluate(() => !window.cadcraft.engine.busy), 'Close closes the spline and the command is over');
+  ok(await openOn(-30, 70), 'spline menu again');
+  ok((await menuText()).includes('Open'), 'a closed spline offers Open');
+  await undo();
+  ok(!(await one('spline'))[0].closed, 'one Undo opens it again');
+  ok(await openOn(-30, 70), 'spline menu for converting');
+  await page.click('.oc-menu .oc-item[data-cmd="SPLINEDIT P"]'); await settle(300);
+  for (let i = 0; i < 4 && await page.evaluate(() => !!window.cadcraft.engine.busy); i++) { await page.keyboard.press('Enter'); await settle(250); }
+  const conv = await page.evaluate(() => window.cadcraft.doc.all().map((e) => e.type));
+  ok(!conv.includes('spline') && conv.includes('poly'), 'Convert to polyline works', conv.join());
+  await undo();
+  ok((await one('spline')).length === 1, 'one Undo gives the spline back');
+
+  // table
+  const tb = (await one('table'))[0];
+  ok(await openOn(tb.x, tb.y - 3) && await menuKind() === 'table', 'the table panel', await menuKind());
+  txt = await menuText();
+  ok(['Edit cell', 'Insert row', 'Insert column', 'Merge cells', 'Export'].every((w) => txt.includes(w)), 'table: Edit cell, Insert row and column, Merge cells, Export', txt);
+  await shot('menu-table');
+  const ys = () => page.evaluate(() => { const d = window.cadcraft.doc, e = d.all().find((x) => window.cadcraft.host.objMenu.kindOf(x) === 'table'); const l = d.blocks.get(e.block).entities.filter((x) => x.type === 'line'); return { w: Math.max(...l.map((x) => Math.max(x.x1, x.x2))), h: -Math.min(...l.map((x) => Math.min(x.y1, x.y2))) }; });
+  const size0 = await ys();
+  await page.click('.oc-menu .oc-item[data-cmd="TABLEDIT R I"]'); await settle(400);
+  const cellPt = await screenOf(tb.x + 3, tb.y - size0.h + 3);
+  await page.mouse.click(cellPt.x, cellPt.y); await settle(300);
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('Enter'); await settle(250); }
+  for (let i = 0; i < 2 && await page.evaluate(() => !!window.cadcraft.engine.busy); i++) { await page.keyboard.press('Escape'); await settle(200); }
+  const size1 = await ys();
+  ok(size1.h > size0.h + 1e-9 && size1.w === size0.w, 'Insert row adds a row', JSON.stringify([size0, size1, (await hist()).slice(-300)]));
+  await shot('table-row');
+  await undo();
+  ok(Math.abs((await ys()).h - size0.h) < 1e-9, 'one Undo takes the row away', JSON.stringify(await ys()));
+  ok(await openOn(tb.x, tb.y - 3), 'table menu for export');
+  const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+  await page.click('.oc-menu .oc-item[data-cmd="TABLEEXPORT"]');
+  const file = await dl;
+  ok(!!file && /\.csv$/.test(file.suggestedFilename()), 'Export saves a CSV', file?.suggestedFilename());
+
+  // the other table and spline entries
+  const stop = async () => { for (let i = 0; i < 4 && await page.evaluate(() => !!window.cadcraft.engine.busy); i++) { await page.keyboard.press('Escape'); await settle(200); } };
+  const cellClick = async (dx, dy) => { const p = await screenOf(tb.x + dx, tb.y - dy); await page.mouse.click(p.x, p.y); await settle(300); };
+  ok(await openOn(tb.x, tb.y - 3), 'table menu for a column');
+  await page.click('.oc-menu .oc-item[data-cmd="TABLEDIT C I"]'); await settle(400);
+  await cellClick(3, size0.h - 3);
+  for (let i = 0; i < 2; i++) { await page.keyboard.press('Enter'); await settle(250); }
+  await stop();
+  ok((await ys()).w > size0.w + 1e-9, 'Insert column adds a column', JSON.stringify(await ys()));
+  await undo();
+  ok(await openOn(tb.x, tb.y - 3), 'table menu for merging');
+  await page.click('.oc-menu .oc-item[data-cmd="TABLEDIT M"]'); await settle(400);
+  await cellClick(3, size0.h - 3); await cellClick(size0.w - 3, size0.h - 3);
+  await stop();
+  ok(/merged/i.test((await hist()).slice(-400)), 'Merge cells merges two picked cells', (await hist()).slice(-300));
+  await undo();
+  ok(await openOn(tb.x, tb.y - 3), 'table menu for a cell');
+  await page.click('.oc-menu .oc-item[data-cmd="TABLEDIT"]'); await settle(400);
+  await cellClick(3, size0.h - 3);
+  ok(await page.locator('[data-tables-cell-edit]').count() === 1, 'Edit cell opens the cell editor');
+  await page.keyboard.press('Escape'); await settle(200); await stop();
+  for (const [cmd, say] of [['SPLINEDIT F', 'fit points'], ['SPLINEDIT E', 'control points']]) {
+    ok(await openOn(-30, 70), 'spline menu for ' + say);
+    await page.click(`.oc-menu .oc-item[data-cmd="${cmd}"]`); await settle(300);
+    ok(await page.evaluate(() => window.cadcraft.engine.running === 'SPLINEDIT' && !!window.cadcraft.engine.waiting), 'Edit ' + say + ' is waiting for the next choice', (await hist()).slice(-200));
+    await stop();
+  }
+
+  // picture
+  const pic = (await one('picture'))[0];
+  const fade = () => page.evaluate(() => { const d = window.cadcraft.doc, e = d.all().find((x) => window.cadcraft.host.objMenu.kindOf(x) === 'picture'); return d.blocks.get(e.block).entities.find((x) => x.pic).pic.fade || 0; });
+  ok(await openOn(pic.x + 20, pic.y) && await menuKind() === 'picture', 'the picture panel', await menuKind());
+  txt = await menuText();
+  ok(['Transparency (%)', 'Clip', 'Adjust', 'Picture files'].every((w) => txt.includes(w)), 'picture: Transparency, Clip, Adjust, Picture files', txt);
+  await typeField('cc-om-transparency', '60');
+  ok(await fade() === 60, 'Transparency changes the picture', String(await fade()));
+  await shot('menu-picture');
+  await undo();
+  ok(await fade() === 0, 'one Undo restores it', String(await fade()));
+  ok(await openOn(pic.x + 20, pic.y), 'picture menu for Clip');
+  await page.click('.oc-menu .oc-item[data-cmd="IMAGECLIP"]'); await settle(300);
+  await page.keyboard.press('Enter'); await settle(200);
+  await typeCmd(`#${pic.x + 5},${pic.y + 5}`); await typeCmd(`#${pic.x + 25},${pic.y + 20}`);
+  ok(await page.evaluate(() => { const d = window.cadcraft.doc; return d.all().some((e) => e.type === 'insert' && d.blocks.get(e.block)?.entities.some((x) => x.pic?.clipped)); }), 'Clip clips the selected picture without picking it again');
+  await undo();
+
+  // a mixed pick
+  await page.evaluate(() => window.cadcraft.host.setSelection(new Set(window.cadcraft.doc.all().map((e) => e.id)))); await settle(100);
+  await typeCmd('OBJMENU'); await settle(300);
+  txt = await menuText();
+  ok(await menuKind() === 'mixed' && ['1 Arc', '1 Circle', '1 Spline', '1 Table', '1 Picture'].every((w) => txt.includes(w)) && await page.locator('.oc-values').count() === 0, 'a mixed pick: the general panel with a count of each kind', txt);
+  await shot('menu-mixed-709');
+  await page.click('.oc-menu [data-narrow="table"]'); await settle(200);
+  ok(await page.evaluate(() => [...window.cadcraft.host.selection].map((id) => window.cadcraft.host.objMenu.kindOf(window.cadcraft.doc.get(id))).join()) === 'table', 'a click on "1 Table" keeps only the table');
+  await page.evaluate(() => window.cadcraft.host.setSelection(new Set()));
+  await settingsOpen('select[name="ccObjKind"]');
+  const kindsListed = await page.evaluate(() => [...document.querySelector('dialog[open] select[name="ccObjKind"]').options].map((o) => o.textContent));
+  ok(['Arc', 'Circle', 'Spline', 'Table', 'Picture'].every((k) => kindsListed.includes(k)), 'Settings can edit the five new panels', kindsListed.join());
+  await closeSettings();
+
   console.log('\n== touch: a long press');
   const tctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', storageState: await ctx.storageState() });
   page = await tctx.newPage(); watch(page);

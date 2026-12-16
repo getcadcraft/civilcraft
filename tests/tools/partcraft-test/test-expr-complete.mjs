@@ -50,6 +50,31 @@ export async function runExprCompleteTests({ ok, section }) {
   ok(names('s', es, 3).length === 3, 'the list is cut at the limit');
   ok(names('qqq', es).length === 0, 'nothing matches → empty');
   ok(names('pi', es)[0] === 'pi', 'an exact name comes first');
+
+  section('a name that is no parameter yet (MW.830)');
+  const N = await import(DEV + 'name-offer.js');
+  const P = await import(DEV + 'params.js');
+  const U = await import(DEV + 'part-units.js');
+  const have = { vars: [{ name: 'wall', expr: '3' }], links: [] };
+  const read = (text) => U.read(text, 'length');
+  const plan = (s, p = have) => N.planOffer(p, s, read);
+  ok(plan('height')?.names.join() === 'height' && plan('height').expr === 'height', 'one unknown name is offered');
+  ok(plan('2 * depth + gap').names.join() === 'depth,gap', 'two unknown names, in the order written');
+  ok(plan('wall + gap').names.join() === 'gap', 'a known name is not offered');
+  ok(plan('height + 5mm').names.join() === 'height' && plan('max(a, pi)').names.join() === 'a', 'units, functions and pi are not names');
+  for (const bad of ['sin', '1abc', '2 * sin + gap', 'mm', 'pi', 'deg * 2', 'constructor', 'wall', 'wall +', 'gap +', '3 mm', 'a'.repeat(41)]) ok(plan(bad) === null, `no offer for "${bad.slice(0, 20)}"`);
+  const set = plan('width = 40');
+  ok(set.expr === 'width' && set.given.get('width') === 40, 'width = 40 creates width with 40');
+  ok(plan('width = 1in').given.get('width') === 25.4 && plan('wall = 40') === null && plan('width = tall') === null && plan('width == 40')?.expr === 'width == 40', 'only a new name and a plain size; == stays a comparison');
+  ok(N.literalFor(10, 'length') === '10mm' && N.literalFor(30, 'angle') === '30deg' && N.literalFor(4, 'count') === '4' && N.literalFor(-0, 'length') === '0mm', 'the first value is written in the box\'s kind');
+  const q = { vars: [], links: [] };
+  ok(P.setVar(q, 'h', N.literalFor(25.4 / 3, 'length')).ok && Math.abs(P.evaluateVars(q).values.get('h') - 25.4 / 3) < 1e-14, 'the value reads back to 15 digits');
+  ok(P.setVar(q, 'a', N.literalFor(-12.5, 'angle')).ok && P.evaluateVars(q).values.get('a') === -12.5, 'a negative angle reads back');
+  const cfg = { rows: [{ name: 'S', values: { wall: 2 } }, { name: 'L', values: {}, off: ['f3'] }], active: 'S' };
+  const more = N.withValues(cfg, new Map([['gap', 10]]));
+  ok(more.rows.every((r) => r.values.gap === 10) && more.rows[0].values.wall === 2 && more.rows[1].off[0] === 'f3' && more.active === 'S' && cfg.rows[0].values.gap === undefined, 'every configuration gets the new value');
+  ok(N.withValues(null, new Map()) === null, 'no configurations, none made');
+  ok(N.canCreate(have, 'gap') && !N.canCreate(have, 'wall') && !N.canCreate(have, 'sin') && !N.canCreate(have, 'SIN'), 'canCreate follows the Parameters panel rules');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

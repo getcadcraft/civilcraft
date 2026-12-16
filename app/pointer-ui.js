@@ -6,13 +6,15 @@
  */
 import { t } from './i18n.js';
 import { num } from './ui-util.js';
-import { panButton, wheelFactor } from './input-mouse.js';
+import { panButton, wheelFactor, wheelAlwaysZoom } from './input-mouse.js';
 import { fixed } from './units.js';
 import { movePoint } from './point-edit.js';
 import { PadDetector } from './wheel-pad.js';
+import { roadHover } from './gis-road-hover.js';   // 0.14 MW.585: a street's name under the pointer
 
 export function mountPointer(ctx) {
   const { ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say } = ctx;
+  const hover = roadHover({ host: ui.over, project: () => ST.project, view });
 
   ui.over.addEventListener('pointerdown', (e) => {
     ui.over.focus({ preventScroll: true });
@@ -39,9 +41,12 @@ export function mountPointer(ctx) {
         }
       }, LONG_MS);
     }
+    if (e.button === 2 && ctx.settings.rightEnter && !ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: false, rightEnter: true }; return; }   // 0.15 FX.1298: Settings › CivilCraft › Mouse: a right click is Enter; a right drag still pans (it starts panning once it moves)
     if ((e.button !== 0 && panButton(e.button)) || ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: true }; ui.over.classList.add('is-panning'); return; }   // IP.3: the style's pan buttons (middle and right unless changed)
     if (e.button !== 0) return;   // a middle or right button the style took off panning does nothing
     if (ST.tool === 'select' && !ST.pickJob && !ST.mounts.job) {   // 0.9 WB.15 (0.12 SW.4: nor a job that drives the plan): a waiting Pick button takes the click, even on a grip
+      // 0.15 MW.835: the selected table drags from anywhere inside it
+      if (ST.sel?.kind === 'ptable' && !e.shiftKey && e.button === 0 && ctx.ptUi.hit(w)?.id === ST.sel.id) { ST.drag = { kind: 'ptable', id: ST.sel.id, s, last: s, moved: false }; ctx.ptUi.drag.start(ST.sel.id, w); return; }
       const g = gripAt(s);
       if (g) { ST.drag = { kind: 'grip', g, s, last: s, moved: false, orig: JSON.stringify(g.list[g.i]) }; return; }
       // 0.4 V2: the one selected survey point is a grip too — drag it to move it (one undo step on release)
@@ -72,15 +77,17 @@ export function mountPointer(ctx) {
     ST.snapHit = !e.altKey && (ST.pickJob || (ST.drag?.kind === 'grip' && ST.drag.moved) || dragPt || ST.mounts.job || snapsTool(ST.tool)) ? snapHere(s, ST.drag?.kind === 'grip' ? ST.drag.g.list[ST.drag.g.i] : null, dragPt ? ST.drag.pt.n : null, ST.drag?.kind === 'grip' ? (ST.drag.g.list[ST.drag.g.i - 1] || ST.drag.g.list[ST.drag.g.i + 1] || null) : null) : null;   // FX.846: perpendicular to the neighbouring vertex
     if (ST.snapHit) ST.cursor = { x: ST.snapHit.x, y: ST.snapHit.y };
     if (ST.drag) {
-      if (!ST.drag.moved && Math.hypot(s.x - ST.drag.s.x, s.y - ST.drag.s.y) > slack(e)) { clearTimeout(ST.longTimer); ST.drag.moved = true; if (ST.drag.kind === 'maybe') { ST.drag.kind = 'pan'; ui.over.classList.add('is-panning'); } else if (ST.drag.kind === 'maybe-box') ST.drag.kind = 'box'; }
+      if (!ST.drag.moved && Math.hypot(s.x - ST.drag.s.x, s.y - ST.drag.s.y) > slack(e)) { clearTimeout(ST.longTimer); ST.drag.moved = true; if (ST.drag.kind === 'maybe') { ST.drag.kind = 'pan'; ui.over.classList.add('is-panning'); } else if (ST.drag.kind === 'maybe-box') ST.drag.kind = 'box'; else if (ST.drag.rightEnter) ui.over.classList.add('is-panning'); }
       if (ST.drag.kind === 'pan' && ST.drag.moved) { view.panBy(s.x - ST.drag.last.x, s.y - ST.drag.last.y); ST.drag.last = s; }
       else if (ST.drag.kind === 'box' || ST.drag.kind === 'lasso') { ST.drag.last = s; ST.drag.path.push(s); lassoTrack(ST.drag); }
       else if (ST.drag.kind === 'grip' && ST.drag.moved) { const g = ST.drag.g; g.list[g.i].x = ST.cursor.x; g.list[g.i].y = ST.cursor.y; view.invalidateScene(); ST.project.cache.clear(); }
+      else if (ST.drag.kind === 'ptable' && ST.drag.moved) ctx.ptUi.drag.move(view.toWorld(s.x, s.y));
       else if (ST.drag.kind === 'point' && ST.drag.moved) { ST.drag.at = { x: ST.cursor.x, y: ST.cursor.y }; say(t('pt.drag', { n: ST.drag.pt.n, e: fixed(ST.cursor.x, 3), nn: fixed(ST.cursor.y, 3) })); }
     }
     if (ST.mounts.job?.move) { try { ST.mounts.job.move({ x: ST.cursor.x, y: ST.cursor.y }, e); } catch { /* the add-on's job is its own */ } }   // 0.12 SW.4: a job that drives the plan follows the pointer
     ST.snapPt = ST.tool === 'breakline' ? nearestPoint(s, 14, true) : null;
     ST.hoverPt = ST.tool === 'select' && !ST.drag ? nearestPoint(s, 6, false) : null;
+    if (ST.tool === 'select' && !ST.drag && e.pointerType !== 'touch') hover.move(e, s); else hover.hide();
     updateStatus();
     view.invalidate();
   });
@@ -90,7 +97,9 @@ export function mountPointer(ctx) {
     if (ST.pinch) { if (pointers.size < 2) ST.pinch = null; ST.drag = null; return; }
     const d = ST.drag; ST.drag = null;
     ui.over.classList.remove('is-panning');
-    if (!d || e.type === 'pointercancel') return;
+    if (!d || e.type === 'pointercancel') { ctx.ptUi.drag.cancel(); return; }
+    if (d?.rightEnter) { if (!d.moved && e.type === 'pointerup') ui.over.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return; }   // 0.15 FX.1298: the same Enter the keyboard sends (finish the line, end a pick, place a paste)
+    if (d?.kind === 'ptable') { if (d.moved) ctx.ptUi.drag.end(); else ctx.ptUi.drag.cancel(); view.invalidate(); return; }
     if (d.kind === 'grip') {
       if (d.moved) {
         const g = d.g, now = { ...g.list[g.i] };
@@ -117,7 +126,7 @@ export function mountPointer(ctx) {
   const padDetector = new PadDetector();
   ui.over.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (padDetector.isSwipe(e)) { view.panBy(-e.deltaX, -e.deltaY); return; }   // D7.56: two fingers pan (the plan follows them); a pinch and a mouse wheel zoom
+    if (!wheelAlwaysZoom() && padDetector.isSwipe(e)) { view.panBy(-e.deltaX, -e.deltaY); return; }   // D7.56: two fingers pan (the plan follows them); a pinch and a mouse wheel zoom
     const s = local(e);
     view.zoomAt(s.x, s.y, Math.pow(1.0015, -e.deltaY * (e.deltaMode === 1 ? 16 : 1) * (e.ctrlKey ? 1 : wheelFactor())));   // IP.3: the style's wheel (a pinch stays as it is)
   }, { passive: false });

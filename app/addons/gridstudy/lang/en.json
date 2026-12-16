@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "gridstudy.name": "Grid study",
  "gridstudy.notice": "A study aid. It is not an approval, a certificate or a protection setting: an engineer must check every result against the real equipment data and the rules that apply. We accept no liability for what is built or set from it.",
  "gridstudy.aid": "An aid, not an approval or a certificate. Check every figure before you rely on it.",

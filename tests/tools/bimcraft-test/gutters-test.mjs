@@ -91,6 +91,15 @@ export async function guttersMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     const pup0 = un(pb, 1, Math.min), pup1 = un(pb, 1, Math.max);
     ok(pup0 < gup0 - 0.3 && pup1 <= gup1 + 0.05, 'the downpipes start at the gutters\' low end and stand well below them (down to ' + pup0.toFixed(2) + ')', [pup0, pup1, gup0, gup1]);
     ok(pb.every((b) => b[0][1] - b[0][0] < 0.2 && b[2][1] - b[2][0] < 0.2), 'each downpipe is a slim column (under 20 cm across)');
+    // the elevation and section views (res-views.js), made from those shapes as Sheets makes them
+    const V = await imp('res-views.js'), P = await imp('model-plan.js');
+    const Mx = P.viewerToPlan(eng2.api.GetCoordinationMatrix(m.modelID), new ModelWriter(WebIFC, eng2.api, m.modelID).storeyWorld(L1.id));
+    const els = V.modelTriangles(m, Mx, {}), isG = new Set(g1.map((x) => (m.keyBase || 0) + x.expressID)), isP = new Set(p1.map((x) => (m.keyBase || 0) + x.expressID));
+    const seen = (keys, set) => new Set(keys.filter((k) => set.has(k))).size;
+    const south = V.projectView(els, { dir: V.elevationDirs.south }), sl = south.lines.map((l) => l[4]);
+    ok(seen(sl, isG) >= 2 && seen(sl, isP) >= 2, 'the south elevation draws the gutter profiles and the downpipes', [seen(sl, isG), seen(sl, isP)]);
+    const sec = V.projectView(els, { dir: [1, 0], cut: { o: [4000, 3000] } });
+    ok(seen(sec.cuts.map((c) => c.key), isG) >= 2 && seen(sec.lines.map((l) => l[4]), isP) >= 1, 'a section across the middle cuts the two long gutters and draws a downpipe beyond', [seen(sec.cuts.map((c) => c.key), isG), seen(sec.lines.map((l) => l[4]), isP)]);
   }
   console.log('== Off, undo');
   const nOff = ed.changes.length;
@@ -100,8 +109,25 @@ export async function guttersMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ok(classCount('IFCPIPESEGMENT') === 8 && roofs()[0].gutters !== null, 'Undo brings them back');
   const txt = new TextDecoder().decode(ed.save());
   ok(/IFCPIPESEGMENT\(.*\.GUTTER\.\)/.test(txt) && /\.RIGIDSEGMENT\./.test(txt), 'the file has IfcPipeSegment GUTTER and RIGIDSEGMENT');
+  const nKind0 = (k) => UT.ids(ed.api, ed.mid, 'IFCPIPESEGMENT').filter((id) => ed.api.GetLine(ed.mid, id, false).PredefinedType?.value === k).length;
   console.log('== Glazing on one plane of a gable roof, and the overhang of a barrel roof');
   ed.modelChange(OPS.changeDerived([r0.guid], { gutters: null }));
+  console.log('== Glazing on several picked planes of a hip roof (lane 2026-12-13)');
+  {
+    const pl0 = classCount('IFCPLATE'), sl0 = classCount('IFCSLAB'), planes = (e) => { const n0 = classCount('IFCPLATE'); ed.modelChange(OPS.changeDerived([r0.guid], { glazing: { on: true, edges: e } }), { label: 'Glazing ' + JSON.stringify(e) }); return classCount('IFCPLATE') - n0; };
+    const one = planes([0]), nOne = classCount('IFCPLATE'), sOne = classCount('IFCSLAB');
+    const two = planes([0, 2]);
+    const sTwo = classCount('IFCSLAB');
+    ok(one > 10 && sOne === sl0 - 1, 'a hip roof, one plane glazed: its panes, 3 tiled slabs left', [one, sOne, sl0]);
+    ok(sTwo === sl0 - 2 && classCount('IFCPLATE') > nOne + 10, 'two ticked planes: two planes are panes, two stay tiled', [sTwo, classCount('IFCPLATE')]);
+    ok(JSON.stringify(roofs()[0].glazing.edges) === '[0,2]', 'both planes are kept on the roof as the list [0,2]', roofs()[0].glazing);
+    const memb = UT.ids(ed.api, ed.mid, 'IFCMEMBER').filter((id) => W().readPset(id, 'CadCraft_GlazingBars')).length;
+    ok(memb === 2, 'one bar member for each glazed plane', memb);
+    const nUndo = ed.changes.length; ed.undo();
+    ok(ed.changes.length === nUndo - 1 && JSON.stringify(roofs()[0].glazing.edges) === '[0]', 'one Undo goes back to the one plane');
+    ed.modelChange(OPS.changeDerived([r0.guid], { glazing: null }));
+    ok(classCount('IFCPLATE') === pl0 && classCount('IFCSLAB') === sl0, 'glazing off: no panes, the four tiled slabs again', [classCount('IFCPLATE'), classCount('IFCSLAB')]);
+  }
   ed.modelChange(OPS.changeDerived([r0.guid], { gables: [1, 3], edges: ' ' }), { label: 'Gable' });
   const plates0 = classCount('IFCPLATE'), slabs0 = classCount('IFCSLAB');
   const nG = ed.changes.length;
@@ -122,6 +148,23 @@ export async function guttersMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const bsl = UT.ids(ed.api, ed.mid, 'IFCSLAB').map((id) => ed.api.GetLine(ed.mid, id, false));
   const rr = roofs()[0];
   ok(rr.shape?.kind === 'barrel' && Math.abs(rr.overhang - 400) < 1e-6 && rr.parts.length >= 1, 'a barrel with a 400 mm overhang is made');
+  console.log('== A glazed barrel with an eave overhang (lane 2026-12-13)');
+  {
+    const base = classCount('IFCPLATE');
+    ed.modelChange(OPS.changeDerived([r0.guid], { shape: { kind: 'barrel', rise: 1500, barsAlong: 1000, barsAcross: 800, barW: 50, barD: 80 }, overhang: 0 }), { label: 'Glazed barrel, no overhang' });
+    const n0 = classCount('IFCPLATE'), rs0 = roofs()[0];
+    ed.modelChange(OPS.changeDerived([r0.guid], { overhang: 500 }), { label: 'Glazed barrel, 500 overhang' });
+    const n1 = classCount('IFCPLATE'), rs1 = roofs()[0], cols = 9;
+    ok(rs0.shape?.kind === 'barrel' && n0 > base, 'a glazed barrel is made (' + (n0 - base) + ' panes)', [base, n0]);
+    ok(n1 - n0 === 2 * cols, 'with the overhang there is one more row of panes on each side: ' + (n1 - n0) + ' more', [n0, n1]);
+    ok(Math.abs(rs1.overhang - 500) < 1e-6, 'the overhang is kept', rs1.overhang);
+    const pk = UT.ids(ed.api, ed.mid, 'IFCPLATE').map((id) => W().readPset(id, 'CadCraft_RoofPane')).filter(Boolean);
+    ok(pk.length === n1 - base, 'every pane says its width and height', pk.length);
+    ed.modelChange(OPS.changeDerived([r0.guid], { gutters: { on: true, edges: 'all' } }), { label: 'Gutters on the glazed barrel' });
+    ok(nKind0('GUTTER') === 2 && nKind0('RIGIDSEGMENT') === 2, 'gutters on the glazed barrel with overhang: two gutters, two downpipes', [nKind0('GUTTER'), nKind0('RIGIDSEGMENT')]);
+    ed.modelChange(OPS.changeDerived([r0.guid], { gutters: null, shape: { kind: 'barrel', rise: 1500, barsAlong: 0, barsAcross: 0 }, overhang: 400 }), { label: 'Plain barrel again' });
+    ok(classCount('IFCPLATE') === base, 'back to the plain barrel: no panes left', [classCount('IFCPLATE'), base]);
+  }
   console.log('== Gutters on a barrel roof and a mansard roof (lane 2026-12-12)');
   const gutPieces = () => UT.ids(ed.api, ed.mid, 'IFCPIPESEGMENT').map((id) => ed.api.GetLine(ed.mid, id, false));
   const nKind = (k) => gutPieces().filter((x) => x.PredefinedType?.value === k).length;
@@ -151,6 +194,36 @@ export async function guttersMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ed.modelChange(OPS.placeRoof({ storey: L1.guid, seed: [4000, 3000], pitch: 30, overhang: 600, fascia: 150, typeKey: ty0.key }), { label: 'Roof of the type' });
   const rn = roofs().find((x) => x.typeKey === ty0.key);
   ok(rn && rn.gutters && rn.gutters.profile === 'box' && rn.gutters.width === 150, 'a new roof of that type starts with the type\'s gutters', rn?.gutters);
+  console.log('== A hip corner that is not square (lane 2026-12-13)');
+  {
+    const eng2 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => eng2.load(b))(new TextEncoder().encode(N.newBuilding({ name: 'Skew', levels: N.stackLevels(3, 3000, (i) => 'Level ' + (i + 1)), fileName: 's.ifc', now: new Date('2026-12-12T12:00:00Z') })));
+    const e2 = new IfcEditor(WebIFC, eng2), W2 = () => new ModelWriter(WebIFC, e2.api, e2.mid);
+    const lv = OPS.snapshotModel(e2).levels[0];
+    // a parallelogram: the corners are 70 and 110 degrees
+    const sk = 2200, pts = [[0, 0], [9000, 0], [9000 + sk, 6000], [sk, 6000]];
+    e2.modelChange(OPS.drawWalls({ storey: lv.guid, segs: pts.map((a, i) => ({ a, b: pts[(i + 1) % 4] })), typeKey: 'ext-2x6', height: 2700, extSide: 'right' }));
+    e2.modelChange(OPS.placeRoof({ storey: lv.guid, seed: [4500 + sk / 2, 3000], pitch: 30, overhang: 600, fascia: 150, gutters: { on: true } }), { label: 'Skew roof' });
+    const rk = MS.readDerived(W2()).roofs[0];
+    const segs2 = UT.ids(e2.api, e2.mid, 'IFCPIPESEGMENT').map((id) => e2.api.GetLine(e2.mid, id, false)), kd = (x) => x.PredefinedType?.value;
+    ok(!!rk && segs2.filter((x) => kd(x) === 'GUTTER').length === 4 && segs2.filter((x) => kd(x) === 'RIGIDSEGMENT').length === 4, 'a skewed hip roof: four gutters and four downpipes', [segs2.length]);
+    // the plan of the fascia runs: each run ends where the next begins and all four are level
+    const R = await imp('res-roof.js'), L = await imp('model-rooms.js');
+    const snap = OPS.snapshotModel(e2), wl = snap.levels.find((l) => l.guid === rk.walls), o = L.loopAt(OPS.loopsOf(e2, wl.id).outlines, rk.seed);
+    const plan = R.roofGeometry(o.poly, R.edgeKinds(o.poly, snap.walls.filter((w) => w.storey === wl.id), rk), { thickness: rk.thickness, fascia: rk.fascia, soffit: rk.soffit });
+    const runs = G.gutterRuns(plan, rk.gutters);
+    const gap = (i) => { const a = runs[i], b = runs[(i + 1) % runs.length]; return Math.hypot(a.b[0] - b.a[0], a.b[1] - b.a[1]); };
+    ok(runs.length === 4 && [0, 1, 2, 3].every((i) => gap(i) < 1), 'the four runs meet corner to corner (each ends where the next starts)', [0, 1, 2, 3].map(gap));
+    const ang = runs.map((r, i) => { const q = runs[(i + 1) % 4]; return Math.round(Math.acos(Math.max(-1, Math.min(1, r.u[0] * q.u[0] + r.u[1] * q.u[1]))) * 180 / Math.PI); });
+    ok(ang.some((x) => x !== 90) && ang.every((x) => x === 70 || x === 110), 'the corners turn 70 and 110 degrees, none square', ang);
+    // plan footprint of each gutter (a strip beside the fascia) and each downpipe (a square): a downpipe never stands in a neighbouring gutter
+    const fas = 38.1, wd = rk.gutters.width, ps = rk.gutters.pipeSize;
+    const inStrip = (pt, r) => { const dx = pt[0] - r.a[0], dy = pt[1] - r.a[1], s = dx * r.u[0] + dy * r.u[1], d = dx * r.out[0] + dy * r.out[1]; return s > 0 && s < r.len && d > fas + 1 && d < fas + wd - 1; };
+    const pipes = G.outletPoints(plan, rk.gutters);
+    const clash = pipes.filter((pp) => runs.some((r) => r.edge !== pp.edge && inStrip(pp.c, r)));
+    ok(pipes.length === 4 && clash.length === 0, 'no downpipe stands inside another eave\'s gutter at the corners', clash.map((c) => c.edge));
+    ok(runs.every((r) => Math.abs(r.a[2] - runs[0].a[2]) < 1e-6 && Math.abs(r.b[2] - runs[0].a[2]) < 1e-6), 'all four eaves are level and at one height, so the gutters meet round the corners');
+  }
   console.log('== The schedule');
   const SCH = await imp('res-gutter-schedule.js');
   const sc = SCH.gutterSchedule(roofs(), OPS.snapshotModel(ed).levels, { fmtLen: (mm) => Math.round(mm) + ' mm', t: (k) => k });
