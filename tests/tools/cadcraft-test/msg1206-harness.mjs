@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { launch, labCookie, remote } from '../gpu-remote/browser.mjs';
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const BASE = 'https://getcadcraft.com';
 export const results = { pass: 0, fail: 0 };
@@ -11,12 +12,17 @@ export const ok = (c, m, extra = '') => { if (c) { results.pass++; console.log('
 export const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
 export const problems = [];
 export async function start(tag, lane) {
-  const { chromium } = await import('playwright-core');
-  const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-  const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-  const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-  const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', tag], { encoding: 'utf8' }));
-  const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
+  // on the workstation (tools/gpu-remote/run.sh --lab): its own Chrome and the session run.sh minted
+  let admin, browser;
+  if (remote) { admin = labCookie()[0]; browser = await launch({}); }
+  else {
+    const { chromium } = await import('playwright-core');
+    const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+    const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+    const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+    admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', tag], { encoding: 'utf8' }));
+    browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
+  }
   const SHOTS = path.join(REPO, 'tmp/shots/msg1206-' + lane); fs.mkdirSync(SHOTS, { recursive: true });
   async function open({ lunits = 2, ctx: sharedCtx = null, storage = null, url = '/lab/cadcraft', fresh = true } = {}) {
     const ctx = sharedCtx || await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });

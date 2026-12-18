@@ -308,6 +308,11 @@ e3 = max(abs(r3.ux(2, 2:ny-1) - ua)) / max(ua); s3 = r3.steps; c3 = r3.converged
 
   // ───────────────────────────────────────────────────────────── the examples
   section('Library: examples run');
+  // the shape examples (the Examples gallery): each shows one closed mesh
+  for (const ex of ['example_bracket', 'example_flange', 'example_vase', 'example_spring', 'example_knob', 'example_gyroid', 'example_lattice']) {
+    const w = await craft(ex, fs.readFileSync(path.join(LIB, ex + '.craft'), 'utf8'));
+    if (w) ok(w.displays.filter((d) => d.show === 'mesh').length === 1, `${ex} runs: a shape on the canvas (${(w.ms / 1000).toFixed(1)} s)`);
+  }
   for (const ex of ['example_cantilever', 'example_mbb', 'example_capacitor', 'example_channel', 'example_electromagnet', 'example_magnet']) {
     const w = await craft(ex, fs.readFileSync(path.join(LIB, ex + '.craft'), 'utf8'));
     if (w) ok(w.displays.some((d) => d.show === 'field') && w.displays.some((d) => d.plot), `${ex} runs: a field on the canvas and a plot (${(w.ms / 1000).toFixed(1)} s)`);

@@ -20,6 +20,8 @@ export const LEVELS = Object.freeze(['read', 'suggest', 'edit', 'save', 'export'
 const LADDER = { edit: ['suggest', 'read'], suggest: ['read'] };
 
 const levels = (v) => (Array.isArray(v) ? v : []).filter((x) => LEVELS.includes(x));
+/** The app's own record also keeps the window permission ('interface'): it is not a level and no project rule sets it. */
+const appLevels = (v) => (Array.isArray(v) && v.includes('interface') ? [...levels(v), 'interface'] : levels(v));
 const stripSlash = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
 const folders = (v) => [...new Set((Array.isArray(v) ? v : []).map(stripSlash).filter(Boolean))].slice(0, 50);
 
@@ -56,7 +58,7 @@ export const editMode = (eff) => (allows(eff, 'edit') ? 'edit' : allows(eff, 'su
  * later change to the app's ceiling can only narrow the project further, never reveal what it once held.
  */
 export function setProject(record, project, rule) {
-  const r = { enabled: !!(record && record.enabled), groups: levels(record && record.groups), folders: folders(record && record.folders), projects: { ...((record && record.projects) || {}) } };
+  const r = { enabled: !!(record && record.enabled), groups: appLevels(record && record.groups), folders: folders(record && record.folders), projects: { ...((record && record.projects) || {}) } };
   const key = String(project || '').slice(0, 120);
   if (!key) throw Object.assign(new Error('A project needs a key.'), { code: 'bad_project' });
   if (rule === null || rule === undefined) { delete r.projects[key]; return r; }
@@ -78,7 +80,7 @@ export function clean(record) {
       projects[k] = { groups: levels(v.groups), folders: folders(v.folders), note: String(v.note || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 300) };
     }
   }
-  return { enabled: !!r.enabled, groups: levels(r.groups), folders: folders(r.folders), projects };
+  return { enabled: !!r.enabled, groups: appLevels(r.groups), folders: folders(r.folders), projects };
 }
 
 /** FNV-1a, 32 bit, hex: a short stable hash of a relative path (a key, not a secret). */

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// gpu-with: public_html/assets/apps/partcraft/dev public_html/assets/scripts public_html/assets/vendor/manifold-3d
 /**
  * browser-extrude-dir.mjs — 0.14 MW.549 on the lab page: Extrude and Cut, Direction: Along a line, driven through the panel.
  * A plate; a front sketch with a line at 30 degrees; a circle on the plate; Extrude, Direction Along a line, pick the line, depth 40
  * (a leaning boss 40 long along the line); the line to 45 degrees (the boss follows); Depth square to the sketch (the top is 40 above
  * the plate); a Cut, Through all, along the line (an angled hole right through); a line in the sketch plane (refused in words);
- * then Exact Solids on (the part is built whole on the mesh kernel, same volume).
+ * then Exact Solids on (0.16: the add-on builds it too: a round leaning boss on its second engine).
  *   PC_EXACT=0 node tools/partcraft-test/browser-extrude-dir.mjs [--state <file>] [--out <dir>]
  */
 import { startHarness, cliArgs } from './browser-harness.mjs';
@@ -83,7 +84,7 @@ try {
   const bb = await bbox();
   ok(Math.abs(bb.max[1] - (10 + 40 * c30)) < 1e-3 && await vertex([6 + 40 * s30, 10 + 40 * c30, 0], 0.1), `top at ${bb.max[1].toFixed(3)} (10 + 34.641), the rim of the top stands at x 26`);
   const t = await panel();
-  ok(/Depth square to the sketch/.test(t) && /follow/.test(t) && /Exact Solids hands/.test(t), 'the panel offers Depth square to the sketch and says what the line does');
+  ok(/Depth square to the sketch/.test(t) && /follow/.test(t) && !/Exact Solids hands/.test(t), 'the panel offers Depth square to the sketch and says what the line does');
   await shot('mw549-1-boss30');
 
   console.log('\n== 2. the line to 45 degrees: the boss follows after the rebuild');
@@ -126,7 +127,7 @@ try {
   await open(saved, 'Again');
   ok((await last()).dir?.kind === 'line' && nearRel(await vol(), v0, 1e-9), 'reopened: same direction, same volume');
 
-  console.log('\n== 7. Exact Solids on: the part is built whole on the mesh kernel, the same shape');
+  console.log('\n== 7. Exact Solids on: the add-on builds it, the same shape');
   await open(await partJson(false, 30), 'Boss');
   await direction('Along a line'); await pickLine(); await typeDepth(40);
   const mesh = await vol();
@@ -135,8 +136,8 @@ try {
   await page.waitForFunction(() => !!window.ccExactSolids && window.partcraft.regen.krn, null, { timeout: 90000 });
   await settle();
   r = await last();
-  ok(r.status === 'ok' && r.krn?.fallback && /mesh kernel builds it/.test(r.warning), `with Exact Solids on: ${r.status}, "${r.warning}"`);
-  ok(nearRel(await vol(), mesh, 1e-9), `same volume ${await vol()} (${mesh})`);
+  ok(r.status === 'ok' && r.krn && !r.krn.fallback, `with Exact Solids on: ${r.status}, no fallback "${r.warning}"`);
+  ok(nearRel(await vol(), mesh, 3e-3), `same volume to the facets ${await vol()} (${mesh})`);
   await shot('mw549-7-exact-on');
 
   if (h.problems.length) console.log('  console problems:\n    ' + h.problems.join('\n    '));

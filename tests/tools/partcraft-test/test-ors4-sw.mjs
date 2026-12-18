@@ -55,7 +55,7 @@ export async function runSldprtTests({ ok, section, M, skip = (m) => console.log
   for (const [name, text] of expected()) ok(fs.readFileSync(path.join(TARGETS.partcraft, name), 'utf8') === text, `partcraft/dev/sldprt/${name} is the library's byte for byte`);
   {
     const used = new Set();
-    for (const f of ['sldprt-part.js', 'sldprt-ui.js', 'files-ui.js', 'sldprt/container.js', 'sldprt/read.js', 'sldprt/shape.js', 'sldprt/xt.js']) for (const m of fs.readFileSync(DEV + f, 'utf8').matchAll(/'(ccsw\.[a-z]+\.[a-z_]+)'/g)) used.add(m[1]);
+    for (const f of ['sldprt-part.js', 'sldprt-ui.js', 'files-ui.js', 'sldprt/container.js', 'sldprt/read.js', 'sldprt/shape.js', 'sldprt/xt.js', 'history-imported-ui.js']) for (const m of fs.readFileSync(DEV + f, 'utf8').matchAll(/'(ccsw\.[a-z]+\.[a-z_]+)'/g)) used.add(m[1]);
     // not shown by themselves: every xt_ error is worded as one sentence, and these four tessellator notes are gathered
     const inside = new Set(['ccsw.note.edge_lost', 'ccsw.note.edge_no_curve', 'ccsw.note.face_failed', 'ccsw.note.face_surface']);
     const lost = [...used].filter((k) => !k.startsWith('ccsw.err.xt_') && !inside.has(k) && !(k in en));
@@ -86,7 +86,7 @@ export async function runSldprtTests({ ok, section, M, skip = (m) => console.log
     ok(report.features.map((x) => x.name).join('|') === 'Boss & base|Fillet1', 'the feature list: the folders and default planes left out, in the order of their numbers');
     ok(report.features[0].dims[0].value === '⌀6' && report.features[1].dims[0].value === 'R0.4', 'dimension values as the file writes them, with the diameter sign');
     const rows = UI.reportRows(report);
-    ok(rows.features[1] === 'Fillet1 (Fillet): D1 = R0.4' && /2018-03-04/.test(rows.about[0]) && rows.notes.at(-1) === en['ccsw.note.always'] && !JSON.stringify(rows).includes('ccsw.'), 'the report is worded, and always says that nothing is exact');
+    ok(rows.features[1] === 'Fillet1 (Fillet): D1 = R0.4' && /2018-03-04/.test(rows.about[0]) && rows.notes.at(-1) === en['ccsw.note.always_history'] && !JSON.stringify(rows).includes('ccsw.'), 'the report is worded, and always says that nothing is exact');
   }
   {
     const bytes = FX.part(null, { local: [FX.boxNodes(0.01, 0.02, 0.03), FX.cylinderNodes(0.005, 0.01).map((n) => ({ ...n }))], config: 3 });

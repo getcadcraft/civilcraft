@@ -1,13 +1,13 @@
 ---
-title: 與 Live TeamWork 共同設計同一場地
-summary: 在 CadCraft Studio 的 Live TeamWork 工作階段中，CivilCraft 會有哪些變化：每個人的測量點、路線、平台與地籍都在同一專案中，曲面會在每個視窗中建立，各自的復原，以及從同一網路的瀏覽器加入。
+title: 與 TeamWork 共同設計同一場地
+summary: 在 CadCraft Studio 的 TeamWork 工作階段中，CivilCraft 會有哪些變化：每個人的測量點、路線、平台與地籍都在同一專案中，曲面會在每個視窗中建立，各自的復原，以及從同一網路的瀏覽器加入。
 keywords: live, live teamwork, studio live, 共同, 協作, 工作階段, 即時分享, 加入, 測量點, 路線, 曲面, TIN, 游標, 指標, 彼此可見, 名稱, 顏色, 選取, 復原, 主持人
-from: 7202bfc4
+from: fba25658
 ---
 
 ## 你將學到什麼
 
-多人同時處理同一專案時會發生什麼事。CadCraft Studio 負責啟動與加入 Live TeamWork 工作階段（即時分享、加入）；本頁說明的是專案本身的變化。
+多人同時處理同一專案時會發生什麼事。CadCraft Studio 負責啟動與加入 TeamWork 工作階段（即時分享、加入）；本頁說明的是專案本身的變化。
 
 ## 所有人同時作業
 

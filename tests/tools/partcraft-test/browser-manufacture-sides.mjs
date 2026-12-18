@@ -60,7 +60,10 @@ export async function run(h) {
   const files = [];
   page.on('download', (d) => files.push(d));
   await page.click('[data-mpost]');
-  await page.waitForFunction(() => true);
+  // 0.16 MW.901: these two finishing passes have open findings of the check, so Post holds them: say what, and post anyway
+  await page.waitForTimeout(900);
+  const held = page.locator('dialog [data-mhold]');
+  if (await held.count()) { console.log('  note held: ' + (await held.textContent())); await page.click('dialog button[data-key="anyway"]'); }
   const t0 = Date.now(); while (files.length < 2 && Date.now() - t0 < 15000) await page.waitForTimeout(200);
   const names = files.map((d) => d.suggestedFilename());
   ok(names.length === 2 && /-side-a\./.test(names[0]) && /-side-b\./.test(names[1]), 'Post: two files: ' + names.join(', '));

@@ -17,7 +17,7 @@ const src = fs.readFileSync(new URL('partcraft.js', D), 'utf8');
 const line = src.split('\n').find((l) => l.includes('const SET_DEFAULTS = {'));
 const own = line.slice(line.indexOf('{ ...VIEW_DEFAULTS,') + 19, line.lastIndexOf('};')).replace(/\/\/.*$/, '');
 const names = [...own.matchAll(/(?:^|,)\s*(\w+):/g)].map((m) => m[1]);
-const DEF = { ...VIEW_DEFAULTS, ownButtons: { ...VIEW_DEFAULTS.ownButtons }, orbit: 'left', scroll: 'auto', autoRel: true, offerDefine: true, corner: 'cube', threads: 'auto', bed: null, wallMin: 0.8, planes: true, stampLine: false, thinLines: false, readableNotes: false, dimDraw: true, lightDisplay: false, markMenu: false, markOpen: 'right', markRings: {}, socketReach: null, stepHidden: false, stepPreview: true, newDesignDefaults: null, sketchMarks: true, checkAfterRebuild: true };
+const DEF = { ...VIEW_DEFAULTS, ownButtons: { ...VIEW_DEFAULTS.ownButtons }, codePause: 1000, codeDock: 'bottom', orbit: 'left', scroll: 'auto', graphicsCard: 'auto', autoRel: true, offerDefine: true, corner: 'cube', threads: 'auto', bed: null, wallMin: 0.8, planes: true, stampLine: false, thinLines: false, readableNotes: false, dimDraw: true, lightDisplay: false, markMenu: false, markOpen: 'right', markRings: {}, socketReach: null, stepHidden: false, stepPreview: true, newDesignDefaults: null, sketchMarks: true, checkAfterRebuild: true, chordTol: 0.05, hoverEdge: 0, hiddenHover: false, stepPartNames: 'auto', splitSeeThrough: false };
 ok(names.length >= 20 && names.every((n) => n in DEF) && Object.keys(DEF).filter((k) => !(k in VIEW_DEFAULTS)).every((k) => names.includes(k)), 'the test defaults match partcraft.js: ' + names.join(','));
 
 // ---- the keys carried: all of the defaults, none that looks like a credential

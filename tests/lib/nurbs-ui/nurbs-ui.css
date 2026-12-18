@@ -31,3 +31,18 @@
 .nui-edges th, .nui-edges td { text-align: left; padding: .15rem .25rem; border-bottom: var(--pen-1) solid var(--line); }
 .nui-edges th { color: var(--ink-2); font-weight: 600; }
 .nui-edges tr[data-ok="0"] td:nth-child(3) { color: var(--layer-red); font-weight: 700; }
+/* 0.16 MW.945: Unfold body */
+.nui-unfold { width: min(72rem, 96vw); max-height: 94vh; padding: .75rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); font-size: .875rem; }
+.nui-unfold[open] { display: flex; flex-direction: column; gap: .5rem; }
+.nui-unfold-head { justify-content: space-between; }
+.nui-unfold .select-cc { width: auto; }
+.nui-unfold .nui-num { width: 5rem; }
+.nui-net { width: 100%; height: 56vh; min-height: 14rem; flex: 0 1 auto; background: #fff; border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.nui-net * { vector-effect: non-scaling-stroke; }
+.nui-net-cut { fill: none; stroke: #000; stroke-width: 1.4; }
+.nui-net-fold { stroke: #0057b8; stroke-width: 1; stroke-dasharray: 6 3; }
+.nui-net-valley { stroke: #c0392b; stroke-width: 1; stroke-dasharray: 8 2 2 2; }
+.nui-net-bend { stroke: #b0b0b0; stroke-width: .6; }
+.nui-net-num { fill: #404040; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.nui-net-hit { stroke: transparent; stroke-width: 9; cursor: pointer; }
+.nui-net-hit:hover, .nui-net-hit:focus-visible { stroke: rgba(230, 126, 34, .65); outline: none; }

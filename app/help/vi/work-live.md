@@ -1,13 +1,13 @@
 ---
-title: Thiết kế một công trường cùng nhau với Live TeamWork
-summary: Những gì thay đổi trong CivilCraft khi bạn đang ở trong phiên Live TeamWork từ CadCraft Studio: điểm, tuyến, nền và thửa đất của mọi người trong một dự án, bề mặt được dựng trong mọi cửa sổ, hoàn tác riêng của bạn, và tham gia từ trình duyệt trên cùng mạng.
+title: Thiết kế một công trường cùng nhau với TeamWork
+summary: Những gì thay đổi trong CivilCraft khi bạn đang ở trong phiên TeamWork từ CadCraft Studio: điểm, tuyến, nền và thửa đất của mọi người trong một dự án, bề mặt được dựng trong mọi cửa sổ, hoàn tác riêng của bạn, và tham gia từ trình duyệt trên cùng mạng.
 keywords: live, live teamwork, studio live, cùng nhau, cộng tác, phiên, chia sẻ live, tham gia, điểm, tuyến, bề mặt, tin, con trỏ, pointer, thấy nhau, tên, màu, vùng chọn, hoàn tác, máy chủ
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Bạn sẽ học được gì
 
-Điều gì xảy ra với một dự án khi nhiều người cùng làm việc trên đó. CadCraft Studio khởi động và tham gia phiên Live TeamWork (Chia sẻ Live, Tham gia); trang này nói về chính dự án.
+Điều gì xảy ra với một dự án khi nhiều người cùng làm việc trên đó. CadCraft Studio khởi động và tham gia phiên TeamWork (Chia sẻ Live, Tham gia); trang này nói về chính dự án.
 
 ## Mọi người làm việc cùng lúc
 

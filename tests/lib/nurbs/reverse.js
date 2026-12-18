@@ -12,7 +12,8 @@
  *      the model that covers the largest connected area, refined by least squares (PCA plane; cylinder axis from the normals, circle by Kasa,
  *      then Gauss-Newton on the vertex distances; sphere algebraic + Gauss-Newton; cone axis from the plane the normals lie on, apex from the
  *      tangent planes). 0.9 round 2: a second pass over what is left looks for small round features (cylinders and spheres up to
- *      `blendMax`) at a tighter tolerance, leftover triangles within the tolerance of a neighbouring primitive join it, and a small
+ *      `blendMax`) at a tighter tolerance; a TORUS anywhere (bent tube, ring) is found from the normals when no simpler surface explains
+ *      as much (MW.931), leftover triangles within the tolerance of a neighbouring primitive join it, and a small
  *      cylinder or sphere that runs tangent into two or more other faces is reported as a FILLET with its radius (`report.fillets`);
  *   3. what remains is cut into connected pieces; a piece that is a height field over its own best plane is fitted by ONE tensor
  *      B-spline patch (least squares, control net grown until the deviation is within the tolerance or a cap is reached); a piece that
@@ -396,6 +397,67 @@ function torRefine(M, tris, m0) {
     if (!improved) break;
   }
   return m;
+}
+
+// ------------------------------------------------------------------------------------------------ torus anywhere (bent tubes, rings)
+
+/** The torus a set of triangles lies on, with no axis known. Every normal line of a surface of revolution meets its axis: for a point p with
+ *  normal n and an axis through q along a that reads a . (p x n) + n . (q x a) = 0, linear in a and b = q x a (line geometry, Pottmann and
+ *  Wallner). The least-squares a is the smallest eigenvector of a 3x3 matrix; in the plane through the axis the points then lie on the tube's
+ *  circle (Kasa), and torRefine takes all seven numbers to the least-squares torus. null when the normals do not fix an axis. */
+function torFromRegion(M, tris, tol) {
+  if (tris.length < 8) return null;
+  if (tris.length > 4000) { const k = Math.ceil(tris.length / 4000); tris = tris.filter((_, i) => i % k === 0); }
+  let o = [0, 0, 0], ws = 0; for (const t of tris) { o = V.add(o, V.mul(cn(M, t), M.area[t])); ws += M.area[t]; }
+  o = V.mul(o, 1 / ws);
+  let sc = 0; for (const t of tris) sc += M.area[t] * V.dot(V.sub(cn(M, t), o), V.sub(cn(M, t), o));
+  sc = Math.sqrt(sc / ws); if (!(sc > 0)) return null;
+  const Aa = zero3(), Ab = zero3(), Bb = zero3();
+  for (const t of tris) {
+    const n = nv(M, t), m = V.cross(V.mul(V.sub(cn(M, t), o), 1 / sc), n), w = M.area[t] / ws;
+    outer3(Aa, m, w); outer3(Bb, n, w);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) Ab[i][j] += w * m[i] * n[j];
+  }
+  const X = V.solve(Bb, [0, 1, 2].map((i) => [Ab[0][i], Ab[1][i], Ab[2][i]]));   // Bb^-1 Ab'
+  if (!X) return null;
+  const Sm = zero3(); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) Sm[i][j] = Aa[i][j] - (Ab[i][0] * X[0][j] + Ab[i][1] * X[1][j] + Ab[i][2] * X[2][j]);
+  const a = V.norm(eigen3(Sm).vectors[0]), b = [0, 1, 2].map((i) => -(X[i][0] * a[0] + X[i][1] * a[1] + X[i][2] * a[2]));
+  const q = V.add(o, V.mul(V.cross(a, b), sc));
+  const mer = vertsOf(M, tris).map((i) => { const m = meridian({ c: q, a }, pt(M, i)); return [m.rho, m.h, 0]; });
+  const ci = circleFit(mer, [0, 0, 1], [0, 0, 0]);
+  if (!ci || !(ci.c[0] > ci.r) || !(ci.r > 3 * tol) || ci.c[0] > 10 * M.size) return null;
+  const m = torRefine(M, tris, { kind: 'torus', a, c: V.add(q, V.mul(a, ci.c[1])), R: ci.c[0], r: ci.r });
+  return m && m.r > 3 * tol && m.r <= M.size && m.R <= 10 * M.size ? m : null;
+}
+/** A real bend or ring turns well round both its circles; a gently curved sheet that a huge or flat torus happens to hug does not. */
+function torTurns(M, m, tris) {
+  const { e1, e2 } = cylFrame(m.a), ring = [], tube = [];
+  for (const i of vertsOf(M, tris)) {
+    const d = V.sub(pt(M, i), m.c), h = V.dot(d, m.a), x = V.dot(d, e1), y = V.dot(d, e2);
+    ring.push(Math.atan2(y, x)); tube.push(Math.atan2(h, Math.hypot(x, y) - m.R));
+  }
+  return angularSpan(ring).span >= 20 * RAD && angularSpan(tube).span >= 60 * RAD;
+}
+/** The whole piece as one torus: every vertex within the tolerance, and no plane-free simpler surface (cylinder, sphere, cone) does that. */
+function torWhole(M, tris, tol, cosA) {
+  const m = torFromRegion(M, tris, tol);
+  if (!m) return null;
+  const vs = vertsOf(M, tris), within = (d, x) => vs.every((i) => d(x, pt(M, i)) <= tol);
+  if (!within(torDist, m) || !torTurns(M, m, tris)) return null;
+  const inSet = new Uint8Array(M.nt), out = new Uint8Array(M.nt); for (const t of tris) inSet[t] = 1;
+  torInliers(M, m, tol, cosA, inSet, out);
+  let a = 0, got = 0; for (const t of tris) { a += M.area[t]; if (out[t]) got += M.area[t]; }
+  if (got < 0.98 * a) return null;
+  const sph = sphRefine(M, tris, null); if (sph && within(sphDist, sph)) return null;
+  const cyl = cylRefine(M, tris, { a: [0, 0, 1], c: planeFit(M, tris).o }); if (cyl && within(cylDist, cyl)) return null;
+  const cone = coneRefine(M, tris, null); if (cone && within(coneDist, cone)) return null;
+  return m;
+}
+/** A patch of neighbouring triangles round `seed`, without crossing a sharp edge (over 35 degrees). */
+function smoothPatch(M, seed, inSet, max) {
+  const list = [seed], seen = new Set(list), c = Math.cos(35 * RAD);
+  for (let h = 0; h < list.length && list.length < max; h++) for (const n of M.nb[list[h]]) if (inSet[n] && !seen.has(n) && V.dot(nv(M, n), nv(M, list[h])) >= c) { seen.add(n); list.push(n); }
+  return list;
 }
 
 // ------------------------------------------------------------------------------------------------ boundary loops and (u, v)
@@ -811,6 +873,11 @@ export function fit(mesh, opts = {}) {
     if (kinds.includes('sphere')) for (let i = 0; i < trials * 3; i++) tryModel('sphere', sphFromTwo(M, pick1(), pick1(), M.size, tolU));
     if (kinds.includes('cone')) for (let i = 0; i < trials * 3; i++) tryModel('cone', coneFromThree(M, pick1(), pick1(), pick1(), M.size, tolU));
     if (kinds.includes('torus')) for (const ax of axes) for (let i = 0; i < trials * 2; i++) tryModel('torus', torFromTwo(M, ax, pick1(), pick1(), tolU, rcap || rmax));
+    // a torus anywhere: from patches of neighbouring triangles of three sizes, kept only when the patch itself lies on it
+    if (kinds.includes('freetorus')) for (let i = 0; i < 36; i++) {
+      const patch = smoothPatch(M, pick1(), free, [60, 200, 700][i % 3]), m = torFromRegion(M, patch, tolU);
+      if (m && vertsOf(M, patch).every((v) => torDist(m, pt(M, v)) <= tolU)) tryModel('torus', m);
+    }
     const refine = { plane: (tris) => planeFit(M, tris), cylinder: (tris, m) => cylRefine(M, tris, m), sphere: (tris, m) => sphRefine(M, tris, m), cone: (tris, m) => coneRefine(M, tris, m), torus: (tris, m) => torRefine(M, tris, m) };
     const full = (kind, m0) => {
       let m = m0;
@@ -838,6 +905,7 @@ export function fit(mesh, opts = {}) {
       flags.fill(0); INL[kind](M, m, tolU, cosA, free, flags);
       const comps = components(M, flags); if (!comps.length) return null;
       const set = new Uint8Array(M.nt); for (const t of comps[0].tris) set[t] = 1;
+      if (kind === 'torus' && kinds.includes('freetorus') && !torTurns(M, m, comps[0].tris)) return null;
       return { kind, m, piece: comps[0], set };
     };
     const out = [];
@@ -854,7 +922,11 @@ export function fit(mesh, opts = {}) {
   const finish = (pc) => {
     const set = new Uint8Array(M.nt); let area = 0; for (const t of pc.tris) { set[t] = 1; area += M.area[t]; }
     const pick = { kind: pc.kind, m: pc.m, piece: { tris: pc.tris, area }, set };
+    const kept = (pc.snap || []).map(([i]) => [i, pt(M, i)]);
+    const put = (list) => { for (const [i, p] of list) { M.P[i * 3] = p[0]; M.P[i * 3 + 1] = p[1]; M.P[i * 3 + 2] = p[2]; } };
+    put(pc.snap || []);
     const built = build(pick);
+    put(kept);
     if (!built) { unfitted.push({ tris: pc.tris.length, area, reason: 'small' }); return; }
     const vs = vertsOf(M, pc.tris);
     patches.push({ kind: pc.kind, name: name(pc.kind), surface: built.surface, trim: built.trim, tris: pc.tris.length, area, model: built.model, note: built.note, stats: measure(M, built.surface, vs, built.uvOf, o.tol, 4000, pc.tris), triList: pc.tris, fromBlendPass: pc.blend });
@@ -870,6 +942,8 @@ export function fit(mesh, opts = {}) {
         let best = -1, bd = Infinity;
         for (const n of M.nb[t]) {
           const ow = own[n] - 1; if (ow < 0) continue;
+          // across a sharp edge is another face, even with every corner on this one (the flat end of a hole or a boss: MW.941)
+          if (V.dot(nv(M, t), nv(M, n)) < Math.cos(35 * RAD)) continue;
           const m = pieces[ow].m; let d = 0;
           for (let k = 0; k < 3; k++) d = Math.max(d, primDist(m, pt(M, M.tri[t * 3 + k])));
           if (d <= o.tol && d < bd) { bd = d; best = ow; }
@@ -909,6 +983,12 @@ export function fit(mesh, opts = {}) {
     const P = pool(); if (P.length < 1) break;
     // a smooth sheet is ONE face: if the largest free piece is a height field that one patch fits within the tolerance (and a plane does
     // not), take it whole instead of cutting it into plane and cylinder strips
+    // a free piece that is one torus (a ring, an open bend) is taken whole, before a free-form patch or cylinder strips can cut it up
+    if (o.tori) {
+      const comp = components(M, freeFlags())[0];
+      const m = comp && comp.area >= minArea && comp.tris.length >= 8 ? torWhole(M, comp.tris, o.tol, cosA) : null;
+      if (m) { add({ kind: 'torus', m, piece: comp }, false); continue; }
+    }
     if (o.freeform && !smoothTried.has(round)) {
       const comp = components(M, freeFlags())[0];
       if (comp && comp.area >= minArea && comp.tris.length >= 8) {
@@ -951,6 +1031,11 @@ export function fit(mesh, opts = {}) {
     // a curved primitive must cover a real share of the surface (a gently curved free-form sheet is otherwise cut into dozens of strips)
     // and beat the simpler model by a margin
     for (const c of cs) if (c.kind !== 'plane' && c.piece.area >= Math.max(minArea, o.cylShare * M.total) && (!pick || c.piece.area > 1.05 * pick.piece.area)) pick = c;
+    // a torus is looked for after the simpler surfaces, and taken only when it explains clearly more than any of them does
+    if (o.tori && P.reduce((a, t) => a + M.area[t], 0) >= Math.max(minArea, o.cylShare * M.total)) {
+      const tor = candidates(P, ['freetorus'], 0)[0] || null;
+      if (tor && tor.piece.area >= Math.max(minArea, o.cylShare * M.total) && (!pick || tor.piece.area > 1.3 * pick.piece.area)) pick = tor;
+    }
     if (!pick || pick.piece.area < minArea) break;
     add(pick, false);
   }
@@ -972,6 +1057,33 @@ export function fit(mesh, opts = {}) {
   }
 
   grow();
+  // a straight leg runs tangent into its bend, so the surface found first reaches a little way into the other. The two meet on the section
+  // of the tube through the torus's centre: triangles are shared out by the side of it they are on, and the vertices between the two are
+  // stood on it while the faces are built, so both end on the same circle (the errors are measured on the scan as it is)
+  for (const to of pieces) {
+    if (to.kind !== 'torus') continue;
+    for (const cy of pieces) {
+      if (cy.kind !== 'cylinder' || Math.abs(cy.m.r - to.m.r) > o.tol || Math.abs(V.dot(cy.m.a, to.m.a)) > 0.05) continue;
+      const zOf = (p) => V.dot(V.sub(p, cy.m.c), cy.m.a), zj = zOf(to.m.c);
+      const foot = V.add(cy.m.c, V.mul(cy.m.a, zj));
+      if (Math.abs(V.dist(foot, to.m.c) - to.m.R) > Math.max(o.tol, 0.005 * to.m.R)) continue;   // not tangent to this bend
+      const a = new Set(cy.tris), b = new Set(to.tris);
+      if (!cy.tris.some((t) => M.nb[t].some((n) => b.has(n)))) continue;
+      let mean = 0; for (const t of cy.tris) mean += M.area[t] * (zOf(cn(M, t)) - zj);
+      const side = mean < 0 ? -1 : 1, on = (m, t) => [0, 1, 2].every((k) => primDist(m, pt(M, M.tri[t * 3 + k])) <= o.tol);
+      for (let pass = 0; pass < 200; pass++) {
+        const toBend = [...a].filter((t) => side * (zOf(cn(M, t)) - zj) < 0 && on(to.m, t) && M.nb[t].some((n) => b.has(n)));
+        for (const t of toBend) { a.delete(t); b.add(t); }
+        const toLeg = [...b].filter((t) => side * (zOf(cn(M, t)) - zj) > 0 && on(cy.m, t) && M.nb[t].some((n) => a.has(n)));
+        for (const t of toLeg) { b.delete(t); a.add(t); }
+        if (!toBend.length && !toLeg.length) break;
+      }
+      if (a.size < 8 || b.size < 8) continue;
+      to.tris = [...b]; cy.tris = [...a];
+      const mine = new Set(vertsOf(M, to.tris));
+      for (const i of vertsOf(M, cy.tris)) if (mine.has(i)) { const at = V.add(pt(M, i), V.mul(cy.m.a, zj - zOf(pt(M, i)))); (cy.snap ||= []).push([i, at]); (to.snap ||= []).push([i, at]); }
+    }
+  }
   for (const pc of pieces) finish(pc);
 
   // what is left: connected pieces as free-form patches; a piece that runs tangent into two or more fitted faces is first tried as a
@@ -990,6 +1102,11 @@ export function fit(mesh, opts = {}) {
   let ignoredArea = 0, ignoredTris = 0;
   for (const c of rest) {
     if (c.area < minArea || c.tris.length < 8) { ignoredArea += c.area; ignoredTris += c.tris.length; if (c.area >= minArea * 0.25) unfitted.push({ tris: c.tris.length, area: c.area, reason: 'small' }); continue; }
+    const tm = o.tori && count() < o.maxPatches ? torWhole(M, c.tris, o.tol, cosA) : null;
+    if (tm) {
+      const built = torusPatch(M, c.tris, tm, set);
+      if (built) { patches.push({ kind: 'torus', name: name('torus'), surface: built.surface, trim: built.trim, tris: c.tris.length, area: c.area, model: built.model, note: built.note, stats: measure(M, built.surface, vertsOf(M, c.tris), built.uvOf, o.tol, 4000, c.tris), triList: c.tris }); continue; }
+    }
     if (!o.freeform || count() >= o.maxPatches) { unfitted.push({ tris: c.tris.length, area: c.area, reason: 'small' }); continue; }
     const set = new Uint8Array(M.nt); for (const t of c.tris) set[t] = 1;
     if (o.varFillets && Date.now() - t0 <= o.budgetMs && tangentInto(c.tris)) {
@@ -1010,6 +1127,7 @@ export function fit(mesh, opts = {}) {
   const fillets = [];
   patches.forEach((p, i) => {
     if ((p.kind !== 'cylinder' && p.kind !== 'sphere' && p.kind !== 'torus' && p.kind !== 'varfillet') || !(p.model.r <= rmax)) return;
+    if (p.kind === 'torus' && p.model.tubeDeg > 200) return;   // a bent tube or a ring, not a rounded edge
     let edges = 0, tangent = 0; const nbr = new Map();
     for (const t of p.triList) for (const n of M.nb[t]) {
       const ow = owner[n]; if (ow === i + 1) continue;

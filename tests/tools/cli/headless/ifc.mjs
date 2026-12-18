@@ -6,7 +6,10 @@
  *   const s = await IfcSession.open(bytes, 'House.ifc');
  *   s.summary()                              → {schema, project, storeys[], classes{}, elements}
  *   s.query({cls: 'IfcWall', storey, name, property: {set, name, equals|contains}, offset, limit})
+ *                                              (property may be a list: all must match)
  *   await s.properties(id)                   → attributes + property sets + quantities (type sets included)
+ *   await s.sets(id)                         → the element's sets with its type's under them (own values win)
+ *   s.byGuid(guid)                           → line id or null (one scan, kept until the next edit)
  * IFC edits (0.6 DF.25, session `bim-draw`): BimCraft's own Draw ops, through its build's IfcEditor (apps.mjs, never a copy):
  *   await IfcSession.blank({ name, levels, height })  a new building as BimCraft's File › New building makes it
  *   await s.editor()                         → the IfcEditor on this model (made on first use)
@@ -151,6 +154,16 @@ export class IfcSession {
       for (const x of f.attr(r, 'RelatedObjects') || []) if (x && x.ref && t && t.ref) typeOf.set(x.ref, t.ref);
     }
     this.typeOf = typeOf;
+    this.guids = null;
+  }
+
+  /** GlobalId → line id, for everything that has one (elements, levels, types …). */
+  byGuid(guid) {
+    if (!this.guids) {
+      this.guids = new Map();
+      for (const id of this.f.ofType('IFCROOT', true)) { const g = this.attrText(id, 'GlobalId'); if (g) this.guids.set(g, id); }
+    }
+    return this.guids.get(guid) ?? null;
   }
 
   row(id) {
@@ -217,10 +230,20 @@ export class IfcSession {
     const line = this.ifc.GetLine(this.mid, id, false);
     const attributes = {};
     for (const [k, v] of Object.entries(line)) if (!['expressID', 'type'].includes(k)) attributes[k] = val(v);
-    const own = await this.psets(id);
+    let own = await this.psets(id);
+    // a type keeps its sets on itself, not through a relation
+    if (Array.isArray(line.HasPropertySets)) own = { ...(await this.typeSets(id)), ...own };
     const ty = this.typeOf.get(id);
     const typeSets = ty ? await this.typeSets(ty) : {};
     return { ...this.row(id), attributes, propertySets: own, typePropertySets: typeSets };
+  }
+
+  /** The element's sets over its type's: what a property question sees. */
+  async sets(id) {
+    const sets = { ...(await this.psets(id)) };
+    const ty = this.typeOf.get(id);
+    if (ty) for (const [k, v] of Object.entries(await this.typeSets(ty))) sets[k] = { ...v, ...(sets[k] || {}) };
+    return sets;
   }
 
   /** A type's own HasPropertySets. */
@@ -255,25 +278,21 @@ export class IfcSession {
       hits.push(id);
     }
     let ids = hits;
-    if (property && property.name) {
-      const pn = String(property.name).toLowerCase(), ps = property.set ? String(property.set).toLowerCase() : null;
-      const match = (v) => {
-        if (property.equals !== undefined) return String(v).toLowerCase() === String(property.equals).toLowerCase() || (typeof v === 'number' && Number(property.equals) === v);
-        if (property.contains !== undefined) return String(v).toLowerCase().includes(String(property.contains).toLowerCase());
-        return v !== undefined;
+    const conds = (Array.isArray(property) ? property : [property]).filter((c) => c && c.name);
+    if (conds.length) {
+      const test = (c, sets) => {
+        const pn = String(c.name).toLowerCase(), ps = c.set ? String(c.set).toLowerCase() : null;
+        const match = (v) => {
+          if (c.equals !== undefined) return String(v).toLowerCase() === String(c.equals).toLowerCase() || (typeof v === 'number' && Number(c.equals) === v);
+          if (c.contains !== undefined) return String(v).toLowerCase().includes(String(c.contains).toLowerCase());
+          return v !== undefined;
+        };
+        return Object.entries(sets).some(([sn, vals]) => (!ps || sn.toLowerCase() === ps) && Object.entries(vals).some(([k, v]) => k.toLowerCase() === pn && match(v)));
       };
       const keep = [];
       for (const id of ids) {
-        const sets = { ...(await this.psets(id)) };
-        const ty = this.typeOf.get(id);
-        if (ty) for (const [k, v] of Object.entries(await this.typeSets(ty))) sets[k] = { ...v, ...(sets[k] || {}) };
-        let ok = false;
-        for (const [sn, vals] of Object.entries(sets)) {
-          if (ps && sn.toLowerCase() !== ps) continue;
-          for (const [k, v] of Object.entries(vals)) if (k.toLowerCase() === pn && match(v)) { ok = true; break; }
-          if (ok) break;
-        }
-        if (ok) keep.push(id);
+        const sets = await this.sets(id);
+        if (conds.every((c) => test(c, sets))) keep.push(id);
       }
       ids = keep;
     }

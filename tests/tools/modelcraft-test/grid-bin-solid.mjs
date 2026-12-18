@@ -6,6 +6,7 @@
  *   run({ok, close, section, APP})                      from bin/test-modelcraft.mjs
  */
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -208,6 +209,53 @@ export async function run({ ok, close, section, APP }) {
   ok(bin({ u: 1, v: 1, n: 3, shelf: true }).stats.volume === bin({ u: 1, v: 1, n: 3, label: 'shelf' }).stats.volume && !bin({ u: 1, v: 1, n: 3 }).stats.slot, 'the old shelf setting makes the same shelf');
   ok(throws(() => bin({ u: 1, v: 1, n: 1, label: 'slot-front' }), 'slot') && throws(() => bin({ u: 1, v: 1, n: 3, ny: 4, label: 'slot-back' }), 'slot'), 'too low or too shallow for a slot: refused in words');
 
+  // label pocket in the outside of the front or back wall (MW.905)
+  const pb0 = { u: 2, v: 1, n: 3 }, none = bin(pb0), thinTris = (tris) => tris.reduce((k, t) => k + (new Set(t.map((q) => q.map((x) => Math.round(x * 1e3)).join(','))).size < 3 ? 1 : 0), 0);
+  // x, y, z extents and triangle sets to compare
+  const sameBox = (a, b) => [0, 1, 2].every((k) => close(a.stats.lo[k], b.stats.lo[k], 1e-6) && close(a.stats.hi[k], b.stats.hi[k], 1e-6));
+  for (const side of ['front', 'back']) {
+    const r = bin({ ...pb0, label: 'pocket-' + side }), q = r.stats.pocket, c = check(r.tris), sg = side === 'front' ? -1 : 1, face = 20.75;
+    ok(c.bad === 0 && c.vol > 0 && thinTris(r.tris) === 0 && r.stats.label === 'pocket-' + side && q.side === side && q.closedTop, 'pocket ' + side + ': one closed skin, no slivers, ' + q.w.toFixed(2) + ' × ' + q.h.toFixed(2) + ' plate');
+    ok(sameBox(r, none), 'pocket ' + side + ': the bounding box is that of the bin with no label');
+    // section through the middle of the wall: s runs in from the outside face
+    const at = (s, z, x = 0.013) => solidAt(r.tris, [x, sg * (face - s), z]);
+    ok(!at(0.4, 12.017) && !at(1.6, 12.017) && at(2.6, 12.017) && at(3.3, 12.017) && !at(3.6, 12.017), 'pocket ' + side + ': recess 2.2 deep, 1.2 of wall behind it, pad to 3.4 inside');
+    ok(at(0.4, 12.017, q.w / 2) && !at(1.6, 12.017, q.w / 2), 'pocket ' + side + ': the side lip covers the end of the plate, the channel runs behind it');
+    // pad beyond the wall (2.2 deep, pocket width + two rails, floor to H − 0.6) less lip opening and channel
+    const pw = q.w + 2 * q.gap, hp = 21 - 1.2 - (B.FOOT_HEIGHT + G.pocketBase), pad = 2.2 * (pw + 2 * G.slotRail) * (21 - G.slotBase - 7);
+    const hole = (pw - 2 * G.slotOver) * G.slotLip * hp + pw * (G.labelT + q.gap) * hp, got = (r.stats.volume - none.stats.volume) * 1000;
+    ok(Math.abs(got - (pad - hole)) < 0.01 * Math.abs(pad - hole), 'pocket ' + side + ': volume changes by pad less pocket (' + got.toFixed(1) + ' against ' + (pad - hole).toFixed(1) + ' mm³)');
+    ok(close(q.w, Math.min(83.5 - 2.4 - 8, 80) - 2 * q.gap) && close(q.t, G.labelT), 'pocket ' + side + ': plate width is the pocket less two gaps, ' + G.labelT + ' thick');
+    const lab = B.labelSolid({ ...L, pocket: q, font, lines: ['M3 screws'], height: 6 });
+    ok(check(lab.tris).bad === 0 && close(lab.stats.width, q.w, 1e-4) && close(lab.stats.depth, q.h, 1e-4) && !lab.stats.shrunk, 'pocket ' + side + ': one closed plate ' + lab.stats.width.toFixed(2) + ' × ' + lab.stats.depth.toFixed(2) + ' with 6 mm letters');
+    // stood upright at stats.pocket.at, letters facing out
+    const stood = lab.tris.map((t) => t.map(([x, y, z]) => [-sg * x + q.at[0], q.at[1] + sg * (z - q.t / 2), q.at[2] - q.h / 2 + y]));
+    ok(B.volume(stood) > 0 && Math.abs(shared(r.tris, stood)) < 1e-3, 'pocket ' + side + ': the plate stood in place does not cut the bin');
+    ok(shared(r.tris, shifted(stood, 0, sg * 0.5, 0)) > 1, 'pocket ' + side + ': pulled straight out it meets the lips');
+    // a second bin still sits on the lip: nothing differs from 0.6 under the rim up
+    const top = (t) => B.volume(cut(t, B.loft([[-1, [[-99, -99], [99, -99], [99, 99], [-99, 99]]], [21 - 0.6 + 1e-4, [[-99, -99], [99, -99], [99, 99], [-99, 99]]]])));
+    ok(close(top(r.tris), top(none.tris), 1e-3), 'pocket ' + side + ': the rim and lip are as without a label');
+  }
+  const four = bin({ u: 2, v: 1, n: 3, layout: B.evenLayout(2, 2), label: 'pocket-front' });
+  ok(check(four.tris).bad === 0 && thinTris(four.tris) === 0 && four.stats.compartments === 4 && four.stats.pocket && !four.stats.slot, 'four drawn compartments: still one pocket, closed');
+  for (const o of [{ scoop: true }, { floor: 5.35 }, { nx: 4 }, { u: 8, v: 8, n: 6, layout: B.evenLayout(12, 12), scoop: true, holes: 'both' }]) {
+    const r = bin({ ...pb0, ...o, label: 'pocket-front' });
+    ok(check(r.tris).bad === 0 && thinTris(r.tris) === 0 && r.tris.length <= B.MAX_TRIS, 'pocket with ' + Object.keys(o).join(', ') + ': closed, no slivers');
+  }
+  const open = bin({ u: 2, v: 1, n: 3, lip: false, label: 'pocket-front' });
+  ok(check(open.tris).bad === 0 && !open.stats.pocket.closedTop && !solidAt(open.tris, [0.013, -20.75 + 1.6, 20.9]) && solidAt(bin({ u: 2, v: 1, n: 3, label: 'pocket-front' }).tris, [0.013, -20.75 + 0.4, 20.5]), 'with no lip the pocket is open at the rim; under a lip it is closed at the top');
+  const tray2 = bin({ kind: 'open', u: 2, v: 2, height: 30, layout: B.evenLayout(2, 2), label: 'pocket-back' });
+  ok(check(tray2.tris).bad === 0 && tray2.stats.pocket, 'an open tray with a drawn layout takes a pocket');
+  const why = (o) => { try { bin(o); } catch (e) { return [e.code, e.why, e.min]; } return []; };
+  const tooLow = why({ u: 2, v: 1, n: 1, label: 'pocket-front' }), deep = why({ u: 1, v: 1, n: 3, ny: 8, label: 'pocket-back' });
+  ok(tooLow[0] === 'pocket' && close(tooLow[2], 13.35), 'a bin 1 unit high is refused, naming the height needed (' + tooLow[2] + ')');
+  ok(deep[0] === 'pocket' && deep[1] === 'deep' && close(deep[2], 4.6), 'too shallow compartments at that wall refused (' + deep[2] + ' deep needed)');
+  ok(throws(() => B.pocketWords('M3, M4'), 'labels') && B.pocketWords('M3|screws')[0].length === 2 && B.pocketWords('')[0].length === 0, 'the pocket takes one name (two lines with |), "M3, M4" refused');
+  // the older choices make the same triangles as before this row
+  const hash = (o) => createHash('sha256').update(JSON.stringify(bin(o).tris.map((t) => t.map((p) => p.map((v) => Math.round(v * 1e5)))))).digest('hex').slice(0, 16);
+  const before = { shelf: '01ca86046bac4701', 'slot-front': 'e44d01128b364943', 'slot-back': '06fa2b89d3fec4bf' };
+  for (const [label, h] of Object.entries(before)) ok(hash({ u: 2, v: 1, n: 3, nx: 2, scoop: true, label }) === h, label + ': the same triangles as before the pocket (' + h + ')');
+
   // baseplates
   const plate = (o) => B.baseplateSolids({ ...L, ...o });
   const p = plate({ u: 3, v: 2 });
@@ -270,6 +318,107 @@ export async function run({ ok, close, section, APP }) {
   const bigp = plate({ u: 10, v: 10, floor: 3.4, holes: 'magnet', bed: { w: 220, d: 220 }, tabs: true });
   ok(bigp.every((q) => q.tris.length <= B.MAX_TRIS), 'a 10 × 10 plate split to 220: ' + bigp.length + ' pieces, the largest ' + Math.max(...bigp.map((q) => q.tris.length)) + ' triangles');
   ok(throws(() => plate({ u: B.MAX_PLATE_UNITS, v: B.MAX_PLATE_UNITS, floor: 3.4, holes: 'both' }), 'size'), 'a 12 × 12 unsplit plate with holes is over the triangle limit and said so');
+  // pull ridges on the outside of the walls
+  section('Grid bin: pull ridges');
+  {
+  const P = { u: 2, v: 1, n: 3 }, noR = bin(P);
+  const extra = (h, out, len) => len * (h * out - out * out / 2) / 1000;
+  const zero = bin({ ...P, ridge: { front: 0, back: 0, left: 0, right: 0 } });
+  ok(zero.tris.length === noR.tris.length && close(zero.stats.volume, noR.stats.volume, 1e-9) && !zero.stats.ridges, 'every ridge 0: the same triangles (' + noR.tris.length + ') as without');
+  const one = bin({ ...P, ridge: { front: 5 } }), rg = one.stats.ridges;
+  ok(check(one.tris).bad === 0 && close(one.stats.depth, 44.5, 1e-4) && close(one.stats.width, 83.5, 1e-4) && close(one.stats.lo[1], -23.75, 1e-4) && close(one.stats.hi[1], 20.75, 1e-4), 'front 5: one closed skin, 83.5 wide, 44.5 deep, the ridge on the -y side');
+  ok(rg.length === 1 && rg[0].side === 'front' && rg[0].out === 3 && close(rg[0].len, 74) && close(rg[0].z0, 5.75), 'front 5: reach 3, 74 long, from z 5.75');
+  ok(close(one.stats.volume - noR.stats.volume, extra(5, 3, 74), 1e-3), 'front 5: the volume grows by the ridge (' + (one.stats.volume - noR.stats.volume).toFixed(4) + ' cm³)');
+  const at = one.tris.flat().filter((p) => p[1] < -20.75 - 1e-3);
+  ok(at.every((p) => p[2] >= 5.75 - 1e-4 && p[2] <= 10.75 + 1e-4 && -p[1] - 20.75 <= p[2] - 5.75 + 1e-4 && Math.abs(p[0]) <= 37 + 1e-4), 'front 5: from z 5.75 to 10.75, the underside no flatter than 45 degrees, within 74');
+  const four = bin({ ...P, ridge: { front: 5, back: 5, left: 5, right: 5 } });
+  ok(check(four.tris).bad === 0 && close(four.stats.width, 89.5, 1e-4) && close(four.stats.depth, 47.5, 1e-4) && four.stats.ridges.length === 4, 'four walls 5: 89.5 x 47.5, one closed skin');
+  ok(close(four.stats.volume - noR.stats.volume, 2 * extra(5, 3, 74) + 2 * extra(5, 3, 32), 2e-3), 'four walls: the volume grows by the four ridges');
+  for (const side of ['back', 'left', 'right']) { const r = bin({ ...P, ridge: { [side]: 5 } }); ok(check(r.tris).bad === 0 && close(r.stats.volume - noR.stats.volume, extra(5, 3, side === 'back' ? 74 : 32), 1e-3) && close(side === 'back' ? r.stats.hi[1] : side === 'left' ? -r.stats.lo[0] : r.stats.hi[0], side === 'back' ? 23.75 : 44.75, 1e-4), side + ' ridge alone: on its own side'); }
+  ok(bin({ ...P, ridge: { front: 2.5 } }).stats.ridges[0].out === 1.5, 'front 2.5: the reach is 1.5, an upright face of 1 is kept');
+  ok(bin({ ...P, ridge: { front: 5 }, fit: { ridgeOut: 5 } }).stats.ridges[0].out === 4 && close(bin({ ...P, ridge: { front: 8 }, fit: { ridgeOut: 5 } }).stats.depth, 46.5, 1e-4), 'reach 5 on the Fit page: height 5 keeps 4, height 8 stands out 5 (46.5 deep)');
+  ok(B.cleanFit({ ridgeOut: 99 }).ridgeOut === 6 && B.cleanFit().ridgeOut === 3, 'cleanFit: ridge reach 1 to 6, 3 as given');
+  const why = (o) => { try { bin(o); return null; } catch (e) { return e; } };
+  for (const h of [1, 30, -3, 'x']) { const e = why({ ...P, ridge: { front: h } }); ok(e?.code === 'ridge' && !e.why && e.min === 2 && e.max === 15, 'front ' + h + ': refused with 2 to 15'); }
+  const low = why({ u: 2, v: 1, n: 1, ridge: { front: 5 } });
+  ok(low?.code === 'ridge' && low.why === 'low' && low.min === 2, '1 unit high with front 5: refused, least height 2 units');
+  ok(bin({ u: 2, v: 1, n: 2, ridge: { front: 5 } }).stats.ridges.length === 1, '2 units high with front 5: made');
+  const lowbox = why({ kind: 'open', u: 1, v: 1, height: 11, ridge: { left: 5 } });
+  ok(lowbox?.why === 'lowopen' && close(lowbox.min, 11.75), 'open box 11 high with a ridge of 5: refused, least 11.75');
+  const box = bin({ kind: 'open', u: 1, v: 1, height: 30, ridge: { left: 5 } });
+  ok(check(box.tris).bad === 0 && close(box.stats.width, 44.5, 1e-4), 'open box with a left ridge: closed, 44.5 wide');
+  // with a label pocket on the same wall the pocket starts above the ridge
+  const pf = bin({ ...P, label: 'pocket-front' }), pr = bin({ ...P, label: 'pocket-front', ridge: { front: 5 } }), pb = bin({ ...P, label: 'pocket-back', ridge: { front: 5 } });
+  const floorOf = (p) => p.at[2] - p.h / 2 - p.gap;
+  ok(check(pr.tris).bad === 0 && close(floorOf(pr.stats.pocket), 11.75) && close(floorOf(pf.stats.pocket), 5.75) && close(pf.stats.pocket.h - pr.stats.pocket.h, 6), 'pocket and ridge at the front: the pocket floor moves from 5.75 to 11.75 and the plate is 6 shorter');
+  const pb0 = bin({ ...P, label: 'pocket-back' });
+  ok(check(pb.tris).bad === 0 && JSON.stringify(pb.stats.pocket) === JSON.stringify(pb0.stats.pocket), 'pocket at the back, ridge at the front: the pocket is where it was');
+  const p2 = why({ u: 2, v: 1, n: 2, label: 'pocket-front', ridge: { front: 5 } });
+  ok(p2?.code === 'pocket' && p2.min > why({ u: 2, v: 1, n: 1, label: 'pocket-front' }).min, '2 units high: the pocket says the rim must be ' + p2?.min?.toFixed(2) + ' high');
+  const big = bin({ u: 8, v: 8, n: 3, holes: 'both', nx: 4, ny: 4, scoop: true, label: 'shelf', ridge: { front: 5, back: 5, left: 5, right: 5 } });
+  ok(big.tris.length <= B.MAX_TRIS && check(big.tris).bad === 0, '8 x 8 with everything and four ridges: ' + big.tris.length + ' triangles'); 
+  // finger scoops on any side (with a radius) and the sloped holder outside a wall
+  {
+    const wy = (o) => { try { bin(o); return null; } catch (e) { return e; } };
+    const tri = (o) => JSON.stringify(bin(o).tris);
+    const P4 = { u: 2, v: 2, n: 3, nx: 2, ny: 2 };
+    ok(tri({ ...P4, scoop: true }) === tri({ ...P4, scoops: { front: true } }), 'scoop: true and Front alone give the same triangles');
+    const hz = bin({ u: 2, v: 1, n: 3, nx: 2, scoops: { front: true }, label: 'none' });
+    const hzo = bin({ u: 2, v: 1, n: 3, nx: 2, scoop: true, label: 'none' });
+    ok(JSON.stringify(hz.tris) === JSON.stringify(hzo.tris), 'two compartments, Front alone: unchanged');
+    const none = bin(P4), F = bin({ ...P4, scoops: { front: true }, scoopR: 8 }), L = bin({ ...P4, scoops: { left: true }, scoopR: 8 }), FL = bin({ ...P4, scoops: { front: true, left: true }, scoopR: 8 });
+    const d = (x) => x.stats.volume - none.stats.volume;
+    ok(check(FL.tris).bad === 0 && check(F.tris).bad === 0 && check(L.tris).bad === 0, 'Front, Left and both, radius 8: closed');
+    ok(d(FL) > d(F) && d(FL) > d(L) && d(FL) <= d(F) + d(L) + 1e-6 && d(FL) > 0.9 * (d(F) + d(L)) && !FL.stats.scoop, 'Front + Left add the two fills (' + d(F).toFixed(3) + ' + ' + d(L).toFixed(3) + ' cm3, together ' + d(FL).toFixed(3) + ')');
+    for (const s of ['back', 'left', 'right']) { const r = bin({ ...P4, scoops: { [s]: true }, scoopR: 8 }); ok(check(r.tris).bad === 0 && close(d(r), s === 'back' ? d(F) : d(L), 2e-3), s + ' alone: closed, the same volume as its twin'); }
+    const all = bin({ u: 1, v: 1, n: 3, scoops: { front: true, back: true, left: true, right: true }, scoopR: 12 });
+    ok(check(all.tris).bad === 0 && all.stats.scoop?.asked === 12 && all.stats.scoop.r < 12 && close(all.stats.scoop.r, all.stats.inside[0] / 4), 'all four, radius 12 on 1 x 1: cut to ' + all.stats.scoop?.r.toFixed(3) + ' and said so');
+    ok(wy({ ...P4, scoops: { back: true }, label: 'shelf' })?.why === 'shelf', 'back scoop with the shelf: refused');
+    ok(!wy({ ...P4, scoops: { front: true }, label: 'shelf' }) && !wy({ ...P4, scoops: { back: true }, label: 'slot-back' }), 'front scoop with shelf, back scoop with back slot: made');
+    ok(wy({ u: 1, v: 1, n: 3, nx: 9, scoops: { left: true, right: true } })?.why === 'narrow', 'opposite scoops in compartments under 4 mm: refused');
+    const drawn = bin({ u: 2, v: 2, n: 3, layout: B.joinCells(B.evenLayout(3, 3), [0, 0], [1, 1]), scoops: { front: true, right: true }, scoopR: 6 });
+    ok(check(drawn.tris).bad === 0, 'drawn layout with two sides: closed');
+    const huge = bin({ u: 8, v: 8, n: 3, holes: 'both', nx: 4, ny: 4, scoops: { front: true, back: true, left: true, right: true } });
+    ok(huge.tris.length <= B.MAX_TRIS && check(huge.tris).bad === 0, '8 x 8, 16 compartments, four scoops: ' + huge.tris.length + ' triangles');
+    let many = null; try { many = bin({ u: 8, v: 8, n: 3, nx: 12, ny: 12, scoops: { front: true, back: true, left: true, right: true } }).tris.length; } catch (e) { many = e.code; }
+    ok(many === 'size' || many <= B.MAX_TRIS, '8 x 8, 144 compartments, four scoops: ' + many);
+
+    const Q = { u: 2, v: 1, n: 4 }, plain = bin(Q);
+    const flattest = (r) => {   // the most downward a face of the holder looks, the undersides of the slot lips left out
+      const { side, angle } = r.stats.wedge, low = side === 'front' || side === 'left', axis = side === 'front' || side === 'back' ? 1 : 0;
+      const face = Math.abs((low ? plain.stats.lo : plain.stats.hi)[axis]), sin = Math.sin(angle * Math.PI / 180);
+      let worst = 0;
+      for (const t of r.tris) {
+        if (!t.every((p) => (low ? -p[axis] : p[axis]) >= face - 1e-4) || !t.some((p) => (low ? -p[axis] : p[axis]) > face + 1e-3)) continue;
+        const e1 = [0, 1, 2].map((k) => t[1][k] - t[0][k]), e2 = [0, 1, 2].map((k) => t[2][k] - t[0][k]);
+        const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(...n);
+        if (l < 1e-9) continue;
+        const z = n[2] / l, out = (low ? -n[axis] : n[axis]) / l;
+        if (z < 0 && !(Math.abs(z + sin) < 1e-3 && out < 0)) worst = Math.max(worst, -z);
+      }
+      return worst;
+    };
+    for (const [side, angle] of [['front', 45], ['front', 30], ['front', 60], ['back', 45], ['left', 45], ['right', 45]]) {
+      const r = bin({ ...Q, label: 'wedge-' + side, wedgeAngle: angle }), w = r.stats.wedge, axis = side === 'front' || side === 'back' ? 1 : 0, low = side === 'front' || side === 'left';
+      const grew = low ? plain.stats.lo[axis] - r.stats.lo[axis] : r.stats.hi[axis] - plain.stats.hi[axis];
+      const other = low ? r.stats.hi[axis] - plain.stats.hi[axis] : plain.stats.lo[axis] - r.stats.lo[axis];
+      const top = Math.max(...r.tris.flat().filter((p) => (low ? -p[axis] : p[axis]) > Math.abs((low ? plain.stats.lo : plain.stats.hi)[axis]) + 1e-3).map((p) => p[2]));
+      ok(check(r.tris).bad === 0 && close(grew, w.out, 1e-4) && close(other, 0, 1e-6) && close(r.stats.height, plain.stats.height, 1e-6), side + ' ' + angle + ': closed, grows by ' + w.out.toFixed(2) + ' on its side only');
+      ok(close(top, 28 - 1, 1e-4) && w.z0 >= B.FOOT_HEIGHT + 1 - 1e-6, side + ' ' + angle + ': top 1 under the rim, bottom at ' + w.z0.toFixed(2) + ' above the foot');
+      ok(flattest(r) <= Math.SQRT1_2 + 1e-4, side + ' ' + angle + ': no face flatter than 45 degrees (' + flattest(r).toFixed(4) + ')');
+    }
+    const fw = bin({ ...Q, label: 'wedge-front' }).stats.wedge, lw = bin({ ...Q, label: 'wedge-left' }).stats.wedge;
+    ok(fw.w <= 80 && fw.slot.w < fw.w && close(fw.slot.w, fw.w - 3.2 - 0.4) && fw.slot.d === 12 && lw.w < fw.w, 'front holder ' + fw.w.toFixed(1) + ' wide, plate ' + fw.slot.w.toFixed(1) + ' x ' + fw.slot.d);
+    ok(wy({ u: 2, v: 1, n: 2, label: 'wedge-front' })?.why === 'low' && wy({ u: 2, v: 1, n: 2, label: 'wedge-front' }).min === 4, '2 units high: refused, least height 4 units');
+    ok(wy({ kind: 'open', u: 1, v: 1, height: 20, label: 'wedge-left' })?.why === 'lowopen' && !wy({ kind: 'open', u: 1, v: 1, height: 35, label: 'wedge-left' }), 'open box: refused when low, made at 35');
+    ok(wy({ ...Q, label: 'wedge-front', ridge: { front: 5 } })?.why === 'ridge' && !wy({ ...Q, label: 'wedge-front', ridge: { back: 5 } }), 'ridge on the same wall refused, on another wall made');
+    ok(!wy({ ...Q, label: 'wedge-front', lip: false }) && !wy({ ...Q, label: 'wedge-front', nx: 2, ny: 2, scoops: { front: true, left: true } }), 'with no lip, and with compartments and scoops: made');
+    const font = { strokes: () => ({ lines: [[[0, 0], [1, 1]]], missing: 0 }), solid: (t2, h) => B.loft([[0, [[0, 0], [h, 0], [h, h], [0, h]]], [1, [[0, 0], [h, 0], [h, h], [0, h]]]]) };
+    const mk = (lines) => B.labelSolid({ cut, join, slot: fw.slot, lines, style: 'raised', height: 6, weight: 0.14, font });
+    const a = mk(['M3']), b = mk(['M4 x 12']);
+    ok(check(a.tris).bad === 0 && check(b.tris).bad === 0 && close(a.stats.width, fw.slot.w, 1e-4) && close(b.stats.width, fw.slot.w, 1e-4) && close(b.stats.depth, 12, 1e-4), 'a holder plate made again with new text: closed, the same size');
+  }
+  }
 }
 const close = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

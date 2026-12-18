@@ -21,6 +21,9 @@
  *       d0, d1 (a TAPERED prism): how far the section is drawn in from the profile at z0 and at z0 + h (negative = out), linear
  *         between. A line then sweeps a tilted plane and an arc a cone; corners between lines are mitred; an arc must meet its
  *         neighbours tangentially (else the side between them would be a conic the records do not hold: refused `taper_profile`).
+ *       lean (a SHEARED prism, 0.16): a world vector square to n, how far the section moves sideways per unit of height; level z
+ *         is the outline moved by z · lean. Loops of lines only (every side stays a plane); an arc or a circle would sweep an
+ *         elliptic cylinder, which the records do not hold: refused `lean_round`. Not together with a taper.
  *   revolved(loops, A, U, N, name, { angle = 2π })
  *       loops = [poly, …]: closed polygons of (r, z) points in the half plane r ≥ 0, the first counter-clockwise, holes clockwise
  *         (material on the left). poly[i] = { p: [r, z], arc?: { c: [r, z], ccw } }: the segment from poly[i] to poly[i + 1] is a
@@ -90,10 +93,13 @@ function drawnIn(segs, d, scale) {
   return { pts, geo };
 }
 
-export function prism(group, frame, z0, h, name, { d0 = 0, d1 = 0 } = {}) {
+export function prism(group, frame, z0, h, name, { d0 = 0, d1 = 0, lean = null } = {}) {
   if (!(h > 0)) refuse('depth');
   const n = frame.n, vertices = [], edges = [], faces = [], taper = d0 !== 0 || d1 !== 0;
-  const W = (p, z) => add(add(add(frame.o, mul(frame.x, p[0])), mul(frame.y, p[1])), mul(n, z));
+  if (lean && (taper || [group.outer, ...group.holes].some((l) => l.segs.some((s) => s.type !== 'line')))) refuse('lean_round');
+  // the way the outline travels per unit of height: the normal, or the normal plus the lean
+  const rise = lean ? add(n, lean) : n, riseLen = lean ? len(rise) : 1, u = lean ? mul(rise, 1 / riseLen) : n;
+  const W = (p, z) => add(add(add(frame.o, mul(frame.x, p[0])), mul(frame.y, p[1])), mul(rise, z));
   const dir = (d) => add(mul(frame.x, d[0]), mul(frame.y, d[1]));
   const vtx = (p) => { vertices.push(p); return vertices.length - 1; };
   const edge = (c, t, v) => { edges.push({ c, t, v }); return edges.length; };   // the co-edge number (index + 1)
@@ -125,7 +131,7 @@ export function prism(group, frame, z0, h, name, { d0 = 0, d1 = 0 } = {}) {
     const m = segs.length, lo = drawnIn(segs, d0, scale), hi = taper ? drawnIn(segs, d1, scale) : lo;
     const vb = lo.pts.map((p) => vtx(W(p, z0))), vt = hi.pts.map((p) => vtx(W(p, z0 + h)));
     const ev = segs.map((s, i) => {
-      if (!taper) return edge({ kind: 'line', p: vertices[vb[i]], d: n }, [0, h], [vb[i], vt[i]]);
+      if (!taper) return edge({ kind: 'line', p: vertices[vb[i]], d: u }, [0, h * riseLen], [vb[i], vt[i]]);
       const dd = sub(vertices[vt[i]], vertices[vb[i]]), L = len(dd);
       return edge({ kind: 'line', p: vertices[vb[i]], d: mul(dd, 1 / L) }, [0, L], [vb[i], vt[i]]);
     });
@@ -137,7 +143,7 @@ export function prism(group, frame, z0, h, name, { d0 = 0, d1 = 0 } = {}) {
         eb.push(edge({ kind: 'line', p: vertices[vb[i]], d }, [0, g.len], [vb[i], vb[j]]));
         et.push(edge({ kind: 'line', p: vertices[vt[i]], d }, [0, gh.len], [vt[i], vt[j]]));
         // the plane through the bottom edge and the top edge: square to the frame when the prism is not tapered
-        const y = taper ? norm(add(mul(dir(g.nl), d1 - d0), mul(n, h))) : n;
+        const y = taper ? norm(add(mul(dir(g.nl), d1 - d0), mul(n, h))) : lean ? norm(sub(u, mul(d, dot(u, d)))) : n;
         faces.push({ name: name('side', s), s: { kind: 'plane', o: vertices[vb[i]], x: d, y, n: cross(d, y) }, out: 1, loops: [[eb[i], ev[j], -et[i], -ev[i]]] });
       } else {
         const t0 = g.sg * g.aa, x = frame.x, y = mul(frame.y, g.sg);

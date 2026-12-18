@@ -44,7 +44,7 @@ This is what changed in CivilCraft 0.9, compared with 0.8.1. CivilCraft 0.9 is p
 
 ### Working together
 
-- In a Live session you see each other's cursors and names in the plan. Library plants: CivilCraft Landscape starts from its default Library collection, {{ui:CivilCraft landscape}}.
+- In a TeamWork session you see each other's cursors and names in the plan. Library plants: CivilCraft Landscape starts from its default Library collection, {{ui:CivilCraft landscape}}.
 
 ## In every app
 
@@ -106,7 +106,7 @@ See [Soils, junctions, survey adjustment, pits, radio links and turnouts](topic:
 - **Toolbar rows.** {{ui:Settings}} › {{ui:General}} › {{ui:Toolbar rows}}: Wrap (as before), 2 rows or 1 row. CivilCraft's Ribbon shows the most used tool large, the next ones small, and the rest behind the group name's arrow.
 - **Input devices.** Trackpad, pen, 3D mouse, controller and MIDI can drive the apps.
 - **Problems.** A Problems panel that warns in every app, with checks that read regulation packs.
-- **Live.** A view of who is where in a Live session.
+- **Live.** A view of who is where in a TeamWork session.
 - **Add-ons.** An add-on listing, with lighting add-ons.
 - **Connect your AI.** Any assistant you connect can drive CivilCraft's tools. It ships with a note that one-click connecting inside CadCraft Studio and the hosted connector are not ready yet. See [Let an AI assistant work with your site](topic:assistants).
 

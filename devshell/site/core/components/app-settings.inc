@@ -292,6 +292,14 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         </div>
         <p class="shell-hint-text"><?= Lang::e('shell.settings.theme.hint') ?></p>
       </fieldset>
+<?php if (!empty($__build['is_dev'])): /* lab: a theme of one's own from the named colors (app-theme-editor.js fills it; kept in cc-settings-global).
+         English words stand in until the tree is released (no new key in lang/shell/en.json for a lab-only change). */ ?>
+      <fieldset data-sec-group="interface" class="shell-set" data-theme-editor<?= $__secOrd(1) ?>>
+        <!-- i18n-ignore: lab-only English stand-in (owner rule: no new key in lang/shell/en.json for a lab-only change) -->
+        <legend>Color theme</legend>
+        <div data-theme-box></div>
+      </fieldset>
+<?php endif; ?>
 <?php if (count($__langs) > 1): ?>
 
       <fieldset data-sec-group="language" class="shell-set" data-lang-set>

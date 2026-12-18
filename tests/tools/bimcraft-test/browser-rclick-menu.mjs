@@ -8,9 +8,10 @@
  * ends the chain and shows no menu; a right-button drag opens nothing; a right-click on an element in the 3D view shows the menu;
  * Esc closes it.
  *   nice -n 10 timeout 600 node tools/bimcraft-test/browser-rclick-menu.mjs [--shots <dir>]      run as root (a test admin session)
- * Wrap in:  flock /var/lock/cmp-browser.lock ...
+ * FX.1326: a wall now lists Replace… first (a group of its own above a separator). Run on the workstation:
+ *   flock -w 1500 /var/lock/cmp-browser.lock tools/gpu-remote/run.sh --session fx1326b --lab -- tools/bimcraft-test/browser-rclick-menu.mjs
  */
-import { execFileSync } from 'node:child_process';
+import { launch, labCookie } from '../gpu-remote/browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,15 +23,10 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimrclick'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launch({ webgl: true });   // FX.1326: through tools/gpu-remote/browser.mjs, so the same test runs on the workstation (run.sh --lab) or here
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+await ctx.addCookies(labCookie());
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
@@ -70,9 +66,9 @@ try {
   await page.waitForSelector(MENU, { timeout: 5000 });
   ok(await menuKind() === 'object', 'a menu opens at the pointer on a right-click on the wall');
   const cmds = await menuCmds();
-  ok(cmds.join() === 'modify.move,modify.copy,modify.rotate,modify.mirror,modify.align,modify.array,wall.split,edit.delete,edit.duplicate,edit.create-similar,edit.match-props,edit.copy-levels,modify.pin', 'Move, Copy, Rotate, Mirror, Align, Array, Split, Delete, Duplicate, Create similar, Match properties, Copy to levels, Pin (' + cmds.join(', ') + ')');
+  ok(cmds.join() === 'modify.replace,display.halftone,display.seethrough,display.normal,modify.move,modify.copy,modify.rotate,modify.scale,modify.mirror,modify.align,modify.array,wall.split,edit.delete,edit.duplicate,edit.create-similar,edit.match-props,edit.copy-levels,modify.pin', 'Replace, the three Display entries (MW.486, added after this test was written), Move, Copy, Rotate, Scale, Mirror, Align, Array, Split, Delete, Duplicate, Create similar, Match properties, Copy to levels, Pin (' + cmds.join(', ') + ')');
   const texts = await menuTexts();
-  ok(texts[0] === 'Move' && texts.includes('Split wall') && texts.includes('Delete'), 'the labels are the commands\' own (' + texts.join(', ') + ')');
+  ok(texts[0] === 'Replace…' && texts.includes('Move') && texts.includes('Split wall') && texts.includes('Delete'), 'the labels are the commands\' own (' + texts.join(', ') + ')');
   ok(await page.evaluate(() => document.querySelector('[data-canvas]').viewer.selection.size) === 1, 'the wall under the pointer was picked first');
   const box = await page.$eval(MENU, (u) => { const r = u.getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; });
   ok(box.l >= 0 && box.t >= 0 && box.l + box.w <= 1440 && box.t + box.h <= 900, 'the menu is inside the window', box);
@@ -145,6 +141,5 @@ try {
 const real = problems.filter((p) => !(throttled.size && /429/.test(p)));
 ok(real.length === 0, 'no console errors', real.slice(0, 5));
 await browser.close();
-try { execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'down', 'bimrclick'], { encoding: 'utf8' }); } catch (e) { /* none */ }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

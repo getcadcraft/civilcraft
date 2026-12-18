@@ -553,6 +553,74 @@ export async function runPart13SketchTests({ ok, section, M = null }) {
       ok(Math.abs(vol - 5 * a) < 5 * a * 2e-3, name + ': extruded 5 → volume ' + (Number.isFinite(vol) ? vol.toFixed(3) : 'none') + ' (expected ' + (5 * a).toFixed(3) + ', mesh within 0.2 %)');
     }
   }
+  // ------------------------------------------------------------------------------------------------ 0.16 MW.1017
+  section('MW.1017: Midpoint for arcs and between two curves');
+  {
+    const E = await import(DEV + 'sketch-edit.js');
+    const SC = await import(DEV + 'script.js');
+    const met = (sk, a, b) => dist(S.middleOf(sk, S.byId(sk, a)), S.middleOf(sk, S.byId(sk, b)));
+    const solve = (sk) => solveSketch(sk);
+    const arcOf = (sk, deg0, deg1, c = [0, 0], r = 20) => S.addArc(sk, c, [c[0] + r * Math.cos(deg0 * PI / 180), c[1] + r * Math.sin(deg0 * PI / 180)], [c[0] + r * Math.cos(deg1 * PI / 180), c[1] + r * Math.sin(deg1 * PI / 180)]);
+    {
+      const sk = S.newSketch(), a = S.addLine(sk, [0, 0], [40, 0]), b = S.addLine(sk, [10, 10], [30, 30]);
+      const before = solve(sk).dof;
+      ok(E.fitRelation(sk, [a.id, b.id]) !== 'midpoint', 'middles far apart: the proposal of before stays');
+      S.addConstraint(sk, 'midpoint', [a.id, b.id]);
+      const r = solve(sk);
+      ok(r.ok && met(sk, a.id, b.id) < 1e-7, 'two lines: the middles meet');
+      ok(before - r.dof === 2, 'two lines: two freedoms fewer (' + before + ' -> ' + r.dof + ')');
+      ok(E.fitRelation(sk, [a.id, b.id]) === 'midpoint', 'middles together: Midpoint is proposed first');
+      S.addConstraint(sk, 'midpoint', [b.id, a.id]);
+      const r2 = solve(sk);
+      ok(r2.redundant.length > 0, 'the same Midpoint twice is reported as redundant (' + r2.redundant.join() + ')');
+    }
+    {
+      const sk = S.newSketch(), a = arcOf(sk, 0, 90), p = S.addPoint(sk, 3, 25);
+      for (const q of [a.c, a.s, a.e]) S.addConstraint(sk, 'fix', [q]);
+      S.addConstraint(sk, 'midpoint', [p, a.id]);
+      let r = solve(sk);
+      let at = S.pointXY(sk, p);
+      ok(r.ok && near(at[0], 20 * Math.SQRT1_2, 1e-6) && near(at[1], 20 * Math.SQRT1_2, 1e-6), 'point and arc 0-90: the point is at 45 degrees (' + at + ')');
+      const e = S.byId(sk, a.e); e.x = 0; e.y = -20;   // the arc now ends at 270 degrees
+      sk.constraints.find((k) => k.type === 'fix' && k.refs[0] === a.e).value = [0, -20];
+      r = solve(sk); at = S.pointXY(sk, p);
+      ok(r.ok && near(at[0], -20 * Math.SQRT1_2, 1e-6) && near(at[1], 20 * Math.SQRT1_2, 1e-6), 'a 270 degree sweep: the point is at 135, on the drawn arc (' + at + ')');
+      ok(throws(() => S.addConstraint(sk, 'midpoint', [a.c, a.id])) === null && !S.applicable(sk, [a.c, a.id]).includes('midpoint'), 'the arc\'s own centre is not offered');
+    }
+    {
+      const sk = S.newSketch(), l = S.addLine(sk, [30, 0], [50, 10]), a = arcOf(sk, 20, 140);
+      S.addConstraint(sk, 'midpoint', [a.id, l.id]);
+      ok(solve(sk).ok && met(sk, l.id, a.id) < 1e-7, 'a line and an arc: the middles meet');
+      const b = arcOf(sk, 200, 300, [60, 40], 12);
+      S.addConstraint(sk, 'midpoint', [a.id, b.id]);
+      ok(solve(sk).ok && met(sk, a.id, b.id) < 1e-7 && met(sk, l.id, a.id) < 1e-7, 'two arcs: the middles meet');
+      const P2 = P.newPart(); P.addFeature(P2, 'sketch', { plane: { kind: 'base', name: 'top' } }).sketch = sk;
+      ok(P.fileVersion(P2) === 136 && P.VERSION >= 136, 'the file says version 136');
+      const back = S.readSketch(JSON.parse(JSON.stringify(sk)));
+      ok(back.constraints.filter((k) => k.type === 'midpoint').length === 2 && solve(back).ok, 'written and read back, both hold');
+      const { text } = SC.partToScript(P2), read = SC.scriptToPart(text);
+      const sk2 = (read.part || read).features.find((f) => f.type === 'sketch').sketch;
+      ok(sk2.constraints.filter((k) => k.type === 'midpoint').length === 2, 'the part script writes them and reads them back');
+    }
+    {
+      const sk = S.newSketch(), c = S.addCircle(sk, [0, 0], 10), p = S.addPoint(sk, 3, 3), l = S.addLine(sk, [20, 0], [30, 0]);
+      ok(!S.applicable(sk, [p, c.id]).includes('midpoint') && !S.applicable(sk, [l.id, c.id]).includes('midpoint'), 'a full circle: Midpoint is not offered');
+      ok(throws(() => S.addConstraint(sk, 'midpoint', [p, c.id])) === 'model.sketch.midpoint_needs', 'and is refused with the words');
+      const P2 = P.newPart(); P.addFeature(P2, 'sketch', { plane: { kind: 'base', name: 'top' } }).sketch = sk;
+      const text = SC.partToScript(P2).text.trimEnd() + '\n  midpoint ' + p + ' ' + c.id + '\n';
+      let said = '';
+      try { const r = SC.scriptToPart(text); said = (r.errors || []).map((x) => x.message).join(); } catch (e) { said = (e.errors || []).map((x) => x.message).join() || e.message; }
+      ok(said === 'model.sketch.midpoint_needs', 'typed in a script it is refused with the words (' + said + ')');
+      const pl = S.newSketch(), q = S.addPoint(pl, 1, 1), m = S.addLine(pl, [0, 0], [10, 0]);
+      S.addConstraint(pl, 'midpoint', [q, m.id]);
+      const P3 = P.newPart(); P.addFeature(P3, 'sketch', { plane: { kind: 'base', name: 'top' } }).sketch = pl;
+      ok(!P.usesCurveMidpoint(P3), 'a point and a line alone needs no newer version');
+      const z = S.newSketch(), za = S.addLine(z, [5, 5], [5, 5]), zb = arcOf(z, 10, 10.0000001);
+      S.addConstraint(z, 'midpoint', [za.id, zb.id]);
+      const rz = solve(z);
+      ok(z.entities.every((e) => e.type !== 'point' || (Number.isFinite(e.x) && Number.isFinite(e.y))) && !!rz, 'a zero-length line and a near-zero arc: no division by zero');
+    }
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

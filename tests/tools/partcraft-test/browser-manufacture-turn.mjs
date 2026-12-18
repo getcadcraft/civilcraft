@@ -60,6 +60,9 @@ const waitCard = () => page.waitForFunction(() => !!document.querySelector('[dat
 const post = async (n, name) => {
   downloads.length = 0;
   await page.click('[data-mpost]');
+  // 0.16 MW.901: when the check has open findings Post holds the program: say what, and post anyway
+  await page.waitForTimeout(900);
+  if (await page.locator('dialog [data-mhold]').count()) { console.log('  note held: ' + (await page.textContent('dialog [data-mhold]'))); await page.click('dialog button[data-key="anyway"]'); }
   const t0 = Date.now(); while (downloads.length < n && Date.now() - t0 < 30000) await page.waitForTimeout(200);
   await page.waitForTimeout(600);
   const texts = [];

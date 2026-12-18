@@ -223,6 +223,22 @@ export async function runDrawViewTests({ ok, section, M = null, oc = null }) {
     ok(compose(data, m5).maps.right && !m5.layout, 'and brought back');
   }
 
+  section('MW.1011 drawings: a typed scale');
+  {
+    const table = [['1:3', 1 / 3], ['3:1', 3], ['1/3', 1 / 3], ['0.3', 0.3], ['0,3', 0.3], ['3', 3], [' 1 : 2.54 ', 1 / 2.54], ['2,5:1', 2.5], ['100:1', 100], ['1:1000', 0.001]];
+    ok(table.every(([text, v]) => near(DM.parseScale(text), v, 1e-12)), 'the forms a person types are read');
+    ok(['abc', '0', '1:0', '2000', '', '1:', ':3', '-2', '1:3:4', '1e3', '1:2000'].every((x) => DM.parseScale(x) === null), 'nonsense, zero and out of range are not');
+    ok(DM.validScale(1 / 3) && DM.validScale(3) && !DM.validScale(0) && !DM.validScale(-1) && !DM.validScale(101) && !DM.validScale(0.0009) && !DM.validScale(NaN) && !DM.validScale('1'), 'validScale keeps any number from 0.001 to 100');
+    ok([10, 5, 2, 1, 0.5, 1 / 2.5, 1 / 25, 1 / 75, 1 / 1000].map(D.scaleLabel).join() === '10:1,5:1,2:1,1:1,1:2,1:2.5,1:25,1:75,1:1000', 'standard scales print as before');
+    ok([1 / 3, 1 / 2.54, 2.5, 0.3, 1.25, 1 / 1.25].map(D.scaleLabel).join() === '1:3,1:2.54,2.5:1,1:3.333,1.25:1,1:1.25', 'a typed scale prints as typed');
+    const part = block();
+    part.drawing = { section: null, detail: null, notes: [], scale: 1 / 2.54, layout: { front: { scale: 1 / 3 } } };
+    const text = P.toJSON(part), back = P.readPart(text).drawing;
+    ok(P.fileVersion(part) === 137 && back.scale === 1 / 2.54 && back.layout.front.scale === 1 / 3, 'kept through save and open, in a version 137 file');
+    const sh = compose(dataFor(br.mesh, back), back);
+    ok(near(sh.maps.front.s, 1 / 3, 1e-12) && near(sh.maps.top.s, 1 / 2.54, 1e-12) && sh.texts.some((q) => /\(1:3\)/.test(q.text)) && sh.texts.some((q) => q.text === '1:2.54'), 'the view is a third of full size, said under it; the rest and the title block say 1:2.54');
+  }
+
   section('ORS4.12 drawings: several sheets, copy and move, one PDF');
   {
     const d = fresh(); d.section = { of: 'front', at: -20 };
@@ -283,7 +299,7 @@ export async function runDrawViewTests({ ok, section, M = null, oc = null }) {
     const refused = (fn) => { const j = JSON.parse(text); fn(j.drawing); try { P.readPart(JSON.stringify(j)); return false; } catch { return true; } };
     const bad = [
       (x) => { x.views[0].of = 'v99'; }, (x) => { x.views[0].of = x.views[1].id; }, (x) => { x.views[0].line = [[0, 0], [0, 0]]; }, (x) => { x.views[1].id = x.views[0].id; }, (x) => { x.views[0].type = 'pictorial'; },
-      (x) => { x.sheets[0].id = 's1'; }, (x) => { x.sheets[0].size = 'b5'; }, (x) => { x.scale = 3; }, (x) => { x.projection = 'second'; }, (x) => { x.breaks[0].to = x.breaks[0].from; },
+      (x) => { x.sheets[0].id = 's1'; }, (x) => { x.sheets[0].size = 'b5'; }, (x) => { x.scale = 0; }, (x) => { x.scale = -2; }, (x) => { x.scale = 1000; }, (x) => { x.scale = '1:3'; }, (x) => { x.projection = 'second'; }, (x) => { x.breaks[0].to = x.breaks[0].from; },
       (x) => { x.breakouts[0].r = -1; }, (x) => { x.layout.iso.at = [1, 'x']; }, (x) => { x.layout.iso.sheet = 's9'; }, (x) => { x.layout.nothing = {}; }, (x) => { x.layout.iso.align = { to: 'iso', axis: 'h' }; },
       (x) => { x.views[0].letter = '<b>'; }, (x) => { x.nextId = -1; }, (x) => { x.views = 'x'; }, (x) => { x.notes[0].view = 'x1'; },
     ];

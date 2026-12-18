@@ -1,13 +1,13 @@
 ---
-title: Diseñe un solo sitio en conjunto con Live TeamWork
-summary: Qué cambia en CivilCraft mientras está en una sesión de Live TeamWork desde CadCraft Studio: los puntos, alineaciones, plataformas y parcelas de todos en un mismo proyecto, la superficie construida en cada ventana, su propio deshacer y la unión desde un navegador en la misma red.
+title: Diseñe un solo sitio en conjunto con TeamWork
+summary: Qué cambia en CivilCraft mientras está en una sesión de TeamWork desde CadCraft Studio: los puntos, alineaciones, plataformas y parcelas de todos en un mismo proyecto, la superficie construida en cada ventana, su propio deshacer y la unión desde un navegador en la misma red.
 keywords: live, live teamwork, studio live, juntos, colaborar, sesión, compartir en vivo, unirse, puntos, alineación, superficie, tin, cursor, puntero, verse, nombres, color, selección, deshacer, anfitrión
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Lo que aprenderá
 
-Qué le pasa a un proyecto mientras varias personas trabajan en él al mismo tiempo. CadCraft Studio inicia y se une a la sesión de Live TeamWork (Compartir en vivo, Unirse); esta página trata del proyecto en sí.
+Qué le pasa a un proyecto mientras varias personas trabajan en él al mismo tiempo. CadCraft Studio inicia y se une a la sesión de TeamWork (Compartir en vivo, Unirse); esta página trata del proyecto en sí.
 
 ## Todos trabajan al mismo tiempo
 

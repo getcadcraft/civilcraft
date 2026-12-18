@@ -6,7 +6,8 @@
  *   RACEPATH    draw the line you drove into the drawing, in three colors of speed, with a ring at each braking point
  *   RACESHEET   put your race on a NEW SHEET (an A3 layout): the circuit with every line driven, numbered corners, results, laps, a speed trace
  * The game is drawn on a canvas laid exactly over the drawing area, or in a window of its own; from the driver's seat, from behind the car,
- * or top-down over your real drawing (Tab). Keyboard, or a gamepad or racing wheel when the person switches that on. Nothing is sent anywhere.
+ * or top-down over your real drawing (Tab). Keyboard, or a gamepad or racing wheel when the person switches that on. In a TeamWork
+ * session, "Race the people in this session" races the others (lib/together.js): each car's position goes to the session, nothing else.
  * The engine is lib/ (no DOM, tested by bin/test-racer.mjs). Off until the person switches it on (Settings › Add-ons).
  */
 import { buildTrack } from './lib/track.js';
@@ -15,6 +16,7 @@ import { drawFrame, drawPlan } from './lib/render.js';
 import { drawDemo, drawPath, drawSheet, demoEntities, TRACK_NAMES } from './lib/ents.js';
 import { readPad, firstPad, ease, merge, PAD_DEFAULTS } from './lib/input.js';
 import { civilHost, HILLS } from './host-civil.js';
+import { raceConfig, readyIds, startMessage, findStart, packCar, applyOthers } from './lib/together.js';
 
 const MM = { millimeters: 1, centimeters: 10, meters: 1000, kilometers: 1e6, inches: 25.4, feet: 304.8, yards: 914.4 };
 const DEFAULTS = { mode: 'race', track: 'drawing', laps: 3, rivals: 5, difficulty: 'normal', width: 12, look: 'neon', camera: 'cockpit', display: 'canvas', sound: true, minimap: true, hills: 2, ...PAD_DEFAULTS };
@@ -54,8 +56,10 @@ export function activate(api) {
   const zoomTo = (doc) => { try { api.zoomTo({ min: { x: 0, y: 0 }, max: { x: 450 * upm(doc), y: 320 * upm(doc) } }); } catch { /* the view stays */ } };
 
   /** The circuit for a race: the drawing's own, or a demo (drawn into a drawing with no outline, else driven from memory). → { track, virtual, name } */
-  function circuit(doc, s, note) {
+  function circuit(doc, s, note, shared = false) {
     let track = trackOf(doc, s.width);
+    // a shared race never draws into everyone's file: with no outline, the demo circuit is driven from memory
+    if (shared && !track) { const name = TRACK_NAMES.includes(s.track) ? s.track : TRACK_NAMES[0]; return { track: buildTrack(demoEntities(1, name, s.width), { width: s.width }), virtual: true, name: t('track.' + name) }; }
     if (s.track === 'drawing' || !TRACK_NAMES.includes(s.track)) {
       if (!track) { const n = drawDemo(doc, upm(doc), 'flow', s.width); note(t('demo.drawn', { n })); zoomTo(doc); track = trackOf(doc, s.width); }
       return { track, virtual: false, name: track ? t('track.drawing') : '' };
@@ -120,6 +124,7 @@ export function activate(api) {
       look: select('race-look', [['neon', t('look.neon')], ['blueprint', t('look.blueprint')]], s.look),
       camera: select('race-camera', [['cockpit', t('camera.cockpit')], ['chase', t('camera.chase')], ['plan', t('camera.plan')]], s.camera),
       display: select('race-display', [['canvas', t('display.canvas')], ['window', t('display.window')]], s.display),
+      together: el('input', { id: 'race-together', type: 'checkbox', checked: false }),
       sound: el('input', { id: 'race-sound', type: 'checkbox', checked: !!s.sound }),
       mini: el('input', { id: 'race-mini', type: 'checkbox', checked: !!s.minimap }),
       pad: el('input', { id: 'race-pad', type: 'checkbox', checked: !!s.pad }),
@@ -127,6 +132,7 @@ export function activate(api) {
       steerAxis: select('race-steeraxis', nums(0, 7), s.steerAxis), throttleAxis: select('race-throttleaxis', nums(0, 7), s.throttleAxis), brakeAxis: select('race-brakeaxis', nums(0, 7), s.brakeAxis),
       rest: select('race-rest', [['min', t('rest.min')], ['max', t('rest.max')], ['zero', t('rest.zero')]], s.pedalRest),
     };
+    const who = el('p', { class: 'race-controls', 'aria-live': 'polite' });
     const info = el('p', { class: 'race-stats' }), note = el('p', { class: 'race-controls' }), padLive = el('p', { class: 'race-controls' });
     const play = el('button', { type: 'button', class: 'btn-plot btn-sm-cc', textContent: t('start.play') });
     const again = el('button', { type: 'button', class: 'btn-line btn-sm-cc', textContent: t('start.new'), hidden: true });
@@ -137,6 +143,7 @@ export function activate(api) {
     const xBtn = el('button', { type: 'button', 'aria-label': t('close') }, el('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     const card = el('div', { class: 'race-card dlg-cc', role: 'group' },
       el('p', { textContent: t(host ? 'civil.lead' : 'start.lead') }), info,
+      row(t('start.together'), f.together, 'race-together'), who,
       row(t('start.mode'), f.mode, 'race-mode'), row(t('start.track'), f.track, 'race-track'), row(t('civil.hills'), f.hills, 'race-hills'), row(t('start.laps'), f.laps, 'race-laps'), row(t('start.rivals'), f.rivals, 'race-rivals'),
       row(t('start.skill'), f.skill, 'race-skill'), row(t('start.width'), f.width, 'race-width'), row(t('start.look'), f.look, 'race-look'), row(t('start.camera'), f.camera, 'race-camera'),
       row(t('start.display'), f.display, 'race-display'), row(t('start.sound'), f.sound, 'race-sound'), row(t('start.minimap'), f.mini, 'race-mini'),
@@ -152,9 +159,9 @@ export function activate(api) {
 
     const audio = makeAudio();
     const st = { race: null, track: null, virtual: false, name: '', paused: true, playing: false, menu: true, over: false, quit: false, surface: null, camera: s.camera, look: s.look, keys: new Set(), steerKey: 0, kb: { steer: 0, throttle: 0, brake: 0, hand: 0 },
-      resetLatch: false, minimap: !!s.minimap, sound: !!s.sound, cfg: { ...PAD_DEFAULTS }, banner: '', bannerUntil: 0, display: s.display, raf: 0, prev: 0, res: 1, slow: 0, ms: 16, topSpeed: 0, planFit: null };
+      resetLatch: false, minimap: !!s.minimap, sound: !!s.sound, cfg: { ...PAD_DEFAULTS }, banner: '', bannerUntil: 0, display: s.display, live: null, seen: new Set(), heard: new Map(), say: '', raf: 0, prev: 0, res: 1, slow: 0, ms: 16, topSpeed: 0, planFit: null };
     ui = { dlg, st, card, canvas };
-    window.ccRacer = { race: () => st.race, track: () => st.track, state: st, open, surface: () => st.surface, step: (secs, input) => { for (let x = 0; x < secs; x += 0.05) step(st.race, 0.05, { ...(input || {}) }); st.race.events.length = 0; } };
+    window.ccRacer = { live: () => st.live, race: () => st.race, track: () => st.track, state: st, open, surface: () => st.surface, step: (secs, input) => { for (let x = 0; x < secs; x += 0.05) step(st.race, 0.05, { ...(input || {}) }); st.race.events.length = 0; } };
 
     const cur = () => ({ mode: f.mode.value, track: f.track.value, hills: Number(f.hills.value), laps: Number(f.laps.value), rivals: Number(f.rivals.value), difficulty: f.skill.value, width: Number(f.width.value), look: f.look.value, camera: f.camera.value, display: f.display.value, sound: f.sound.checked, minimap: f.mini.checked,
       pad: f.pad.checked, padMode: f.padmode.value, steerAxis: Number(f.steerAxis.value), throttleAxis: Number(f.throttleAxis.value), brakeAxis: Number(f.brakeAxis.value), pedalRest: f.rest.value, steerRange: 1 });
@@ -165,9 +172,10 @@ export function activate(api) {
       for (const k of ['padmode']) card.querySelector(`[data-for="race-${k}"]`).hidden = !on;
       for (const k of ['steeraxis', 'throttleaxis', 'brakeaxis', 'rest']) card.querySelector(`[data-for="race-${k}"]`).hidden = !(on && wheel);
       card.querySelector('[data-for="race-hills"]').hidden = !host;
+      if (f.together.checked) for (const k of ['mode', 'rivals', 'skill']) card.querySelector(`[data-for="race-${k}"]`).hidden = true;
       padLive.hidden = !on; dlg.dataset.display = f.display.value;
     };
-    for (const k of ['mode', 'display', 'pad', 'padmode']) f[k].addEventListener('change', syncRows);
+    for (const k of ['mode', 'display', 'pad', 'padmode', 'together']) f[k].addEventListener('change', syncRows);
     syncRows();
     // the controller read-out: which number is which axis, live, so a wheel's pedals can be found
     const padTimer = setInterval(() => {
@@ -230,6 +238,45 @@ export function activate(api) {
       return merge({ ...st.kb }, pad);
     };
 
+    // -- racing the other people in a TeamWork session ------------------------------------------------------------------------------
+    const live = api.live || null;
+    const inSession = () => { if (!live) return false; const x = live.status(); return x.session && x.on && x.canSend; };
+    const together = () => f.together.checked && inSession();
+    let lobby = '';
+    /** What I share now: ready while the box is ticked, my start, and my car while I am in a race. */
+    function publish() {
+      if (!live) return;
+      if (!f.together.checked) { live.state.clear(); return; }
+      const x = { r: st.live && st.playing ? 0 : 1 };
+      if (st.live) { x.in = st.live.id; if (st.live.start && st.playing) x.g = st.live.start; if (st.race) x.c = packCar(st.race.player); }
+      live.state.set(x);
+    }
+    /** The window's row and names, redrawn when the session or its people change. */
+    function syncLobby() {
+      const line = card.querySelector('[data-for="race-together"]');
+      const x = live ? live.status() : null;
+      const off = !!x && x.session && !x.on;
+      line.hidden = !inSession();
+      if (line.hidden && f.together.checked) { f.together.checked = false; syncRows(); }
+      let text = off ? t('live.off') : '';
+      if (together()) {
+        const all = live.players(), ready = all.filter((p) => p.same && p.state && p.state.r).map((p) => p.name || t('live.someone'));
+        const old = all.filter((p) => p.version && !p.same).map((p) => p.name || t('live.someone'));
+        text = ready.length ? t('live.ready', { names: ready.join(', ') }) : t('live.waiting');
+        if (old.length) text += ' ' + t('live.version', { names: old.join(', ') });
+      }
+      if (text === lobby) return;
+      lobby = text; who.textContent = text; who.hidden = !text;
+      if (!st.playing) play.textContent = together() ? t('live.start') : st.over ? t('start.again') : t('start.play');
+    }
+    f.together.addEventListener('change', () => { publish(); lobby = null; syncLobby(); });
+    /** A start from someone else: take it if I am waiting for one. */
+    function watchStart() {
+      if (!together() || st.playing) return;
+      const g = findStart(live.players(), live.status().me.id, st.seen);
+      if (g) begin(g);
+    }
+
     // -- the race
     function say(text, secs = 2.2) { st.banner = text; st.bannerUntil = performance.now() + secs * 1000; }
     function showMenu(title) {
@@ -237,7 +284,8 @@ export function activate(api) {
       if (st.playing && !st.over) st.paused = true;
       const over = st.over, running = !!st.race && st.playing && !over;
       play.textContent = running ? t('start.resume') : over ? t('start.again') : t('start.play');
-      again.hidden = !running; again.textContent = t('start.new');
+      again.hidden = !running || !!st.live; again.textContent = t('start.new');
+      if (!running && together()) play.textContent = t('live.start');
       sheetBtn.disabled = pathBtn.disabled = !last || !!host;
       card.hidden = false; audio.silence();
       if (title !== undefined) info.textContent = title;
@@ -247,32 +295,46 @@ export function activate(api) {
     function hideMenu() { st.menu = false; if (f.display.value === 'canvas' || !dlg.open) { if (dlg.open) dlg.close(); } else card.hidden = true; }
     function pause() {
       if (!st.playing || st.over || st.menu) return;
-      st.paused = true; st.keys.clear();
+      st.paused = true;   // in a shared race the others keep going: only your car waits st.keys.clear();
       showMenu(t('paused'));
     }
     function resume() { st.paused = false; st.prev = 0; hideMenu(); (st.surface?.canvas || canvas).focus(); }
-    function begin() {
-      const s2 = cur(); save(s2);
+    function begin(start = null) {
+      let s2 = cur(); save(s2);
+      st.live = null;
+      if (start) {   // a race someone started: their circuit and laps, my own looks and controls
+        s2 = { ...s2, ...start.cfg, mode: 'race' };
+        st.seen.add(start.id);
+      }
       st.sound = s2.sound; st.minimap = s2.minimap; st.camera = s2.camera; st.look = s2.look; st.display = s2.display; st.cfg = { ...PAD_DEFAULTS, ...s2 };
       const notes = [];
       let c;
-      try { c = host ? host.circuit(s2, (m) => { notes.push(m); out(m); }) : circuit(doc, s2, (m) => { notes.push(m); out(m); }); } catch (err) { out(t('loading.err', { why: String(err && err.message || err) })); return; }
+      try { c = host ? host.circuit(s2, (m) => { notes.push(m); out(m); }) : circuit(doc, s2, (m) => { notes.push(m); out(m); }, !!start); } catch (err) { out(t('loading.err', { why: String(err && err.message || err) })); return; }
       if (!c.track) { out(t('loading.err', { why: t('loading.no-track') })); return; }
       st.track = c.track; st.virtual = c.virtual; st.onPlan = host ? !!c.onPlan : !c.virtual; st.name = c.name; st.topSpeed = 0;
-      st.race = createRace(c.track, { mode: s2.mode, laps: s2.laps, rivals: s2.rivals, difficulty: s2.difficulty, seed: (Date.now() & 0xffff) || 1, start: 'back' });
+      let grid = {};
+      if (start) {
+        const me = live.status().me.id, names = new Map(live.players().map((p) => [p.id, p.name || t('live.someone')]));
+        grid = { others: start.grid.filter((x) => x !== me).map((peer) => ({ peer, name: names.get(peer) || t('live.someone') })), mySlot: start.grid.indexOf(me) };
+        st.live = { id: start.id, start: start.mine ? { id: start.id, grid: start.grid, cfg: start.cfg } : null };
+        st.heard.clear();
+      }
+      st.race = createRace(c.track, { mode: s2.mode, laps: s2.laps, rivals: s2.rivals, difficulty: s2.difficulty, seed: (Date.now() & 0xffff) || 1, start: 'back', ...grid });
       last = st.race; lastMeta = { trackName: c.name, track: c.track };
       dropSurface(); st.surface = makeSurface(s2.display);
       st.playing = true; st.over = false; st.paused = false; st.prev = 0; st.keys.clear(); st.kb = { steer: 0, throttle: 0, brake: 0, hand: 0 };
       info.textContent = ''; note.textContent = notes.join(' ') || t('start.padoff');
       dlg.dataset.display = s2.display; hideMenu(); (document.activeElement && document.activeElement.blur) && document.activeElement.blur();
       st.surface.canvas.focus(); audio.drive(st.race.player, false);
+      publish();
     }
+    const table = () => summary(st.race).table.map((r) => `${r.place}. ${r.you ? t('hud.you') : r.name}  ${fmt(r.best)}  ${r.total ? fmt(r.total) : ''}`).join('\n');
     function finish() {
       const S = summary(st.race), p = st.race.player;
       const text = st.race.mode === 'time' ? t('trial', { best: fmt(S.best) }) : p.finished ? (S.place === 1 ? t('win', { time: fmt(S.total) }) : t('place', { place: S.place, of: S.of, time: fmt(S.total) })) : t('dnf', { place: S.place, of: S.of });
-      const table = S.table.map((r) => `${r.place}. ${r.you ? t('hud.you') : r.name}  ${fmt(r.best)}  ${r.total ? fmt(r.total) : ''}`).join('\n');
       st.over = true; st.playing = false; st.keys.clear();
-      showMenu(`${text}  ${t('stats', { top: Math.round(st.topSpeed * 3.6) })}\n${table}`);
+      st.say = `${text}  ${t('stats', { top: Math.round(st.topSpeed * 3.6) })}`;
+      showMenu(`${st.say}\n${table()}`);
     }
     function endSurface() { st.playing = false; st.paused = true; st.keys.clear(); dropSurface(); }
     function mapSheet() {
@@ -287,11 +349,18 @@ export function activate(api) {
     const frame = (now) => {
       st.raf = requestAnimationFrame(frame);
       const g = st.race, sf = st.surface;
+      if (live) { syncLobby(); watchStart(); }   // before the surface: the lobby has none yet
       if (!sf) return;
       const dt = st.prev ? Math.min(0.1, (now - st.prev) / 1000) : 0; st.prev = now;
       st.ms = st.ms * 0.95 + dt * 1000 * 0.05;
-      if (g && st.playing && !st.paused && !st.menu) {
-        const inp = readInput(dt);
+      // others still on the road after my finish: their cars and the results table keep moving
+      if (g && st.live) {
+        applyOthers(g, live.players(), st.live.id, now, dt, st.heard);
+        if (st.over) { const text = `${st.say}\n${table()}`; if (info.textContent !== text) info.textContent = text; }
+      }
+      const held = !!st.live && st.playing && (st.paused || st.menu);
+      if (g && st.playing && (held || (!st.paused && !st.menu))) {
+        const inp = held ? { steer: 0, throttle: 0, brake: 1, hand: 0 } : readInput(dt);
         if (st.resetLatch) { st.resetLatch = false; const p = g.player; place(p, g.track, p.s, 0); p.prog = p.prog; say(t('banner.reset'), 1.2); }
         step(g, dt, inp);
         st.topSpeed = Math.max(st.topSpeed, Math.abs(g.player.speed));
@@ -304,6 +373,7 @@ export function activate(api) {
         g.events.length = 0;
         if (g.over) finish();
       } else if (g) g.events.length = 0;
+      if (st.live) publish();
       if (st.ms > 26) { st.slow++; if (st.slow > 90 && st.res > 0.5) { st.res = Math.max(0.5, st.res * 0.8); st.slow = 0; sf.place(); } } else st.slow = 0;
       const c2 = sf.ctx;
       if (!g) { c2.fillStyle = '#04030c'; c2.fillRect(0, 0, sf.w, sf.h); return; }
@@ -317,14 +387,20 @@ export function activate(api) {
       } else drawFrame(c2, g, { t, theme: st.look, camera: st.camera, width: sf.w, height: sf.h, paused: st.paused && st.playing, minimap: st.minimap, message });
     };
 
-    play.addEventListener('click', () => { if (st.race && st.playing && !st.over && st.paused) resume(); else begin(); });
-    again.addEventListener('click', begin);
+    play.addEventListener('click', () => {
+      if (st.race && st.playing && !st.over && st.paused) { resume(); return; }
+      if (!together()) { begin(); return; }
+      const me = live.status().me.id, id = me + '-' + Date.now().toString(36);
+      begin({ ...startMessage(me, live.players(), cur(), id), mine: true });
+    });
+    again.addEventListener('click', () => begin());
     sheetBtn.addEventListener('click', mapSheet);
     pathBtn.addEventListener('click', () => { if (!last) { out(t('draw.none')); return; } out(t('path.done', { n: drawPath(doc, last, lastMeta.track) })); });
     const quit = () => { st.quit = true; if (dlg.open) dlg.close(); else cleanup(); };
     closeBtn.addEventListener('click', quit); xBtn.addEventListener('click', quit);
     window.addEventListener('keydown', keyDown, true); window.addEventListener('keyup', keyUp, true); window.addEventListener('blur', blur);
     function cleanup() {
+      if (live) live.state.clear();
       cancelAnimationFrame(st.raf); clearInterval(padTimer); audio.close(); dropSurface();
       window.removeEventListener('keydown', keyDown, true); window.removeEventListener('keyup', keyUp, true); window.removeEventListener('blur', blur);
       dlg.remove(); ui = null; if (window.ccRacer && window.ccRacer.state === st) delete window.ccRacer;
@@ -334,6 +410,7 @@ export function activate(api) {
     ui.close = () => { st.quit = true; if (dlg.open) dlg.close(); else cleanup(); };
     ui.show = () => { if (st.playing && !st.over && !st.menu) pause(); else showMenu(); };
     showMenu();
+    syncLobby();
     st.raf = requestAnimationFrame(frame);
   }
 

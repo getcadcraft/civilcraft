@@ -130,7 +130,12 @@ export function openMenu(btn, label, items) {
   const d = btn.ownerDocument;
   const ul = d.createElement('ul'); ul.className = 'shell-panel-menu'; ul.setAttribute('role', 'menu'); ul.setAttribute('aria-label', label);
   const m = { ul, onClose: null, close: () => { if (!ul.isConnected) return; ul.remove(); btn.setAttribute('aria-expanded', 'false'); d.removeEventListener('pointerdown', away, true); m.onClose?.(); } };
-  for (const [text, ic, run] of items) {
+  // FX.1326: an item that is null (or '-') is a separator line; never first, never last, never doubled (a flat list has none, so it is as before)
+  const shown = []; for (const it of items) { if (it === null || it === '-') { if (shown.length && shown[shown.length - 1] !== null) shown.push(null); } else shown.push(it); }
+  while (shown.length && shown[shown.length - 1] === null) shown.pop();
+  for (const it of shown) {
+    if (it === null) { const sep = d.createElement('li'); sep.setAttribute('role', 'separator'); sep.className = 'shell-panel-menu-sep'; ul.append(sep); continue; }
+    const [text, ic, run] = it;
     const li = d.createElement('li'); li.setAttribute('role', 'none');
     const b = d.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.tabIndex = -1;
     b.append(blockIcon({ bi: ic, block: 'popout' }), ' ' + text);

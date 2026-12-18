@@ -164,5 +164,14 @@ ok(throws(() => P.readPart(bad2)), 'too many references are refused when reading
 section('without the add-on: the stored shape stays');
 const noPrep = K.regenerate(back, M);   // no prepare(): nobody builds the add-on features, the kernel reads the stored shapes
 ok(['rod', 'pad', 'dot'].every((k) => noPrep.results.get(back.features.find((f) => f.kind === k).id).status === 'ok') && noPrep.faces.some((f) => f.name.includes('.addon:')), 'the part with reference inputs builds from the stored shapes alone');
+section('MW.922: the names of a script (topo-names.js) lead to the same records');
+{
+  const TN = await import(DEV + 'topo-names.js');
+  const t = TR.tables(regen), all = TN.namedTopology(part, regen);
+  ok(all.faces.length === t.faces.length && all.edges.length === t.edges.length, 'one name per referable face and edge');
+  ok(all.faces.every((f) => TR.find('face', t, f.ref)?.name === f.ref.name) && all.edges.every((e) => TR.find('edge', t, { name: [...e.ref.faces].sort().join('|'), at: e.ref.at })), 'every ref is found again');
+  const side = all.faces.find((f) => /\.side:L1$/.test(f.name));
+  ok(side && TN.faceByName(part, regen, side.name).name === side.ref.name && TN.faceByName(part, regen, side.ref.name).name === side.ref.name, 'by shown name and by internal name');
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -1,8 +1,8 @@
 ---
-title: Ein Gelände gemeinsam planen mit Live TeamWork
+title: Ein Gelände gemeinsam planen mit TeamWork
 summary: Was sich in CivilCraft ändert, während Sie in einer Live-TeamWork-Sitzung aus CadCraft Studio sind: die Punkte, Trassen, Plattformen und Flurstücke aller in einem Projekt, die Oberfläche in jedem Fenster, Ihr eigenes Rückgängig und der Beitritt aus einem Browser im selben Netz.
 keywords: live, live teamwork, studio live, gemeinsam, zusammenarbeiten, Sitzung, Live teilen, beitreten, Punkte, Trasse, Oberfläche, TIN, Cursor, Zeiger, einander sehen, Namen, Farbe, Auswahl, Rückgängig, Host
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Was Sie lernen

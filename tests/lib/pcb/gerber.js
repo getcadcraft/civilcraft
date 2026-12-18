@@ -4,15 +4,19 @@
  * Layer Format Specification structure: %FSLAX46Y46*%, %MOMM*%, apertures C/R/O, G36/G37 regions, %LPD/LPC polarity, X2 attributes
  * (TF.FileFunction, FilePolarity, SameCoordinates, GenerationSoftware, CreationDate, ProjectId; TA.AperFunction; TO.N / TO.P / TO.C).
  * Copper pours are drawn the Gerber way: the region first, the other nets' copper cleared by the pour clearance with clear polarity, then every
- * object drawn dark again (solid connection, no thermal reliefs). Arcs are not written (pads and tracks are straight/flash). No text is written
- * on the legend layer (a stroke font is not built): the legend carries the footprints' silk lines and, optionally, courtyards.
+ * object drawn dark again (solid connection, no thermal reliefs). A curved board edge (board.outlinePath) is written with circular interpolation
+ * (G75 multi-quadrant, G02 / G03 with I J); pads and tracks are straight or flashed. The legend layer carries the footprints' silk lines, every
+ * part's reference in the stroke lettering of strokefont.js (tagged TO.C) and, optionally, courtyards.
  */
-import { bbox } from './geom.js';
+import { bbox, arcPoints, pathEdges, outlinePathOf, pointInPoly, polyArea, rotPt } from './geom.js';
+import { textStrokes, textSize } from './strokefont.js';
 import { problem } from './board.js';
 import { msg as say } from './messages.js';
 
 const SOFTWARE = '%TF.GenerationSoftware,CadCraft,lib-pcb,1.0*%';
 const um = (v) => Math.round(v * 1e6);
+/** A name as an attribute value can hold it (the separators of the format are taken out). */
+export const attrText = (s) => String(s).replace(/[*%,\\]/g, '_');
 const coord = (x, y) => 'X' + um(x) + 'Y' + um(y);
 const f6 = (v) => (+v).toFixed(6).replace(/\.?0+$/, '') || '0';
 function uuidFor(name) { // deterministic RFC-4122-shaped id from the name (FNV-1a, version-5 style bits); not a security id
@@ -34,11 +38,21 @@ class Writer {
   select(code) { if (this.cur !== code) { this.body.push(code + '*'); this.cur = code; } }
   setNet(net, ref, pad) { // object attributes
     const tag = net + '|' + (ref || '') + '|' + (pad || ''); if (this.net === tag) return; if (this.net !== undefined) this.body.push('%TD*%');
-    this.net = tag; if (net) this.body.push('%TO.N,' + net + '*%'); else this.body.push('%TO.N,N/C*%'); if (ref) { this.body.push('%TO.P,' + ref + ',' + pad + '*%'); this.body.push('%TO.C,' + ref + '*%'); }
+    this.net = tag; if (net) this.body.push('%TO.N,' + attrText(net) + '*%'); else this.body.push('%TO.N,N/C*%'); if (ref) { this.body.push('%TO.P,' + attrText(ref) + ',' + attrText(pad) + '*%'); this.body.push('%TO.C,' + attrText(ref) + '*%'); }
   }
   clearAttrs() { if (this.net !== undefined) { this.body.push('%TD*%'); this.net = undefined; } }
   flash(code, x, y) { this.select(code); this.body.push(coord(x, y) + 'D03*'); }
   draw(code, pts) { this.select(code); this.body.push(coord(pts[0][0], pts[0][1]) + 'D02*'); for (const p of pts.slice(1)) this.body.push(coord(p[0], p[1]) + 'D01*'); }
+  outline(code, board) { // the board edge, its arcs as arcs
+    const path = outlinePathOf(board); if (!path) { this.draw(code, [...board.outline, board.outline[0]]); return; }
+    this.select(code); const edges = pathEdges(path); let mode = 'G01';
+    this.body.push(coord(edges[0].a[0], edges[0].a[1]) + 'D02*');
+    for (const e of edges) {
+      const want = e.c ? (e.cw ? 'G02' : 'G03') : 'G01'; if (mode !== want) { this.body.push(want + '*'); mode = want; }
+      this.body.push(coord(e.b[0], e.b[1]) + (e.c ? 'I' + um(e.c[0] - e.a[0]) + 'J' + um(e.c[1] - e.a[1]) : '') + 'D01*');
+    }
+    if (mode !== 'G01') this.body.push('G01*');
+  }
   region(poly) { this.body.push('G36*'); this.body.push(coord(poly[0][0], poly[0][1]) + 'D02*'); for (const p of poly.slice(1)) this.body.push(coord(p[0], p[1]) + 'D01*'); this.body.push(coord(poly[0][0], poly[0][1]) + 'D01*'); this.body.push('G37*'); }
   polarity(p) { this.body.push('%LP' + p + '*%'); }
   text() {
@@ -49,6 +63,7 @@ class Writer {
 
 /** Draw a pad (or its grown copy for mask/clear) with the right aperture or a region. grow in mm per side. */
 function drawPad(W, pad, grow, fn, attrs = true) {
+  if (pad.pts) { if (attrs) W.setNet(pad.net, pad.ref, pad.num); W.region(grow ? grown(pad.pts, grow) : pad.pts); return; }
   const rot = ((Math.round(pad.rot) % 360) + 360) % 360, ortho = Math.abs(pad.rot - Math.round(pad.rot / 90) * 90) < 1e-9, sw = rot === 90 || rot === 270;
   if (attrs) W.setNet(pad.net, pad.ref, pad.num);
   if (pad.shape === 'circle') { W.flash(W.aperture('C', pad.w + 2 * grow, 0, fn), pad.x, pad.y); return; }
@@ -58,7 +73,34 @@ function drawPad(W, pad, grow, fn, attrs = true) {
   W.region([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => [pad.x + x * c - y * s, pad.y + x * s + y * c]));
 }
 
-/** Generate every file. Returns {files: {name: text}, job: object, problems}. opts: date (ISO string; default fixed so output is repeatable), revision, tentVias (true), silkCourtyard, pasteMargin. */
+/** A drawn pad outline moved out by g on every side (each corner along its bisector; sharp corners are held to 4 g). */
+function grown(pts, g) {
+  const s = polyArea(pts) < 0 ? -1 : 1, n = pts.length, unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [s * (b[1] - a[1]) / l, -s * (b[0] - a[0]) / l]; };
+  return pts.map((p, i) => { const u = unit(pts[(i + n - 1) % n], p), v = unit(p, pts[(i + 1) % n]), d = Math.max(0.25, 1 + u[0] * v[0] + u[1] * v[1]); return [p[0] + g * (u[0] + v[0]) / d, p[1] + g * (u[1] + v[1]) / d]; });
+}
+
+const LEGEND_PEN = 0.15, LEGEND_H = 1;
+/**
+ * Where each part's reference goes on the legend of one side ('Top' | 'Bot'), and its strokes: above the part's courtyard, else below, right or left of it,
+ * the first of those that is inside the board and crosses no pad and no earlier reference (above when none is free). On the underside the text is mirrored.
+ */
+export function legendRefs(board, side) {
+  const bottom = side === 'Bot', layer = board.layers[bottom ? board.layers.length - 1 : 0];
+  const taken = board.items().filter((i) => i.kind === 'pad' && i.layers.includes(layer)).map((i) => (i.prim.k === 'poly' ? bbox(i.prim.pts) : [Math.min(i.prim.a[0], i.prim.b[0]) - i.prim.r, Math.min(i.prim.a[1], i.prim.b[1]) - i.prim.r, Math.max(i.prim.a[0], i.prim.b[0]) + i.prim.r, Math.max(i.prim.a[1], i.prim.b[1]) + i.prim.r]));
+  const out = [];
+  for (const p of board.parts.filter((q) => (q.side === 'bottom') === bottom)) {
+    const [w, h] = textSize(p.ref, LEGEND_H), [x0, y0, x1, y1] = bbox(board.courtyardWorld(p)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, g = 0.25;
+    const at = [[cx, y1 + g + h / 2], [cx, y0 - g - h / 2], [x1 + g + w / 2, cy], [x0 - g - w / 2, cy]];
+    const box = ([x, y]) => [x - w / 2 - LEGEND_PEN, y - h / 2 - LEGEND_PEN, x + w / 2 + LEGEND_PEN, y + h / 2 + LEGEND_PEN];
+    const free = (c) => { const b = box(c); return [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].every((q) => pointInPoly(q, board.outline)) && !taken.some((t) => t[0] < b[2] && t[2] > b[0] && t[1] < b[3] && t[3] > b[1]); };
+    const hit = at.find(free), where = hit || at[0];
+    taken.push(box(where));
+    out.push({ ref: p.ref, at: where, h: LEGEND_H, width: LEGEND_PEN, clear: !!hit, strokes: textStrokes(p.ref, { x: where[0], y: where[1], h: LEGEND_H, mirror: bottom }) });
+  }
+  return out;
+}
+
+/** Generate every file. Returns {files: {name: text}, job: object, problems}. opts: date (ISO string; default fixed so output is repeatable), revision, tentVias (true), silkCourtyard, silkRefs (true), pasteMargin. */
 export function writeGerber(board, opts = {}) {
   const files = {}, problems = [], R = board.rules, tent = opts.tentVias !== false, nameBase = (opts.prefix || board.name).replace(/[^A-Za-z0-9_.-]/g, '_');
   const items = board.items(), layerFiles = [];
@@ -66,8 +108,10 @@ export function writeGerber(board, opts = {}) {
   // copper
   board.layers.forEach((layer) => {
     const W = new Writer(board, layerFn(board, layer), 'Positive', opts), here = items.filter((i) => i.layers.includes(layer));
-    const zs = here.filter((i) => i.kind === 'zone');
+    const zs = here.filter((i) => i.kind === 'zone'), poured = board.fillsCurrent();
     for (const z of zs) {
+      const fill = poured && board.zones[z.zone].fill;   // the pour as a board file already had it, while the copper is as it was read
+      if (fill) { W.clearAttrs(); W.setNet(z.net); for (const f of fill) W.region(f); W.clearAttrs(); continue; }
       W.clearAttrs(); W.setNet(z.net); W.region(z.prim.pts); W.clearAttrs();
       W.polarity('C');
       for (const o of here) {
@@ -77,7 +121,7 @@ export function writeGerber(board, opts = {}) {
         else if (o.kind === 'pad') drawPad(W, o.pad, z.clearance, undefined, false);
       }
       for (const h of board.drills()) if (h.kind === 'hole' && !h.plated) W.flash(W.aperture('C', h.drill + 2 * z.clearance), h.x, h.y);
-      if (R.edgeClearance) W.draw(W.aperture('C', 2 * R.edgeClearance), [...board.outline, board.outline[0]]);
+      if (R.edgeClearance) W.outline(W.aperture('C', 2 * R.edgeClearance), board);
       W.polarity('D');
     }
     for (const o of here) {
@@ -104,9 +148,17 @@ export function writeGerber(board, opts = {}) {
       for (const l of p.silk) if (l.length > 1) S.draw(line, l.map(wp));
       if (opts.silkCourtyard) S.draw(line, [...board.courtyardWorld(p), board.courtyardWorld(p)[0]]);
     }
+    if (opts.silkRefs !== false) {
+      const refs = legendRefs(board, side);
+      if (refs.length) { const pen = S.aperture('C', LEGEND_PEN); for (const r of refs) { S.body.push('%TO.C,' + attrText(r.ref) + '*%'); for (const l of r.strokes) S.draw(pen, l); S.body.push('%TD*%'); } }
+    }
+    for (const t of board.texts || []) if (t.layer === (side === 'Bot' ? 'B.SilkS' : 'F.SilkS') && !t.s.includes('${')) {   // free text of a board file, in our capitals
+      const pen = S.aperture('C', LEGEND_PEN); S.clearAttrs();
+      for (const l of textStrokes(t.s.toUpperCase(), { x: 0, y: 0, h: t.h, mirror: !!t.mirror })) S.draw(pen, l.map((p) => { const r = rotPt(p, t.rot); return [t.x + r[0], t.y + r[1]]; }));
+    }
     S.clearAttrs(); put(tag + '_Silkscreen.gbr', S, 'Legend,' + side, 'Positive');
   }
-  const E = new Writer(board, 'Profile,NP', 'Positive', opts); E.draw(E.aperture('C', 0.1), [...board.outline, board.outline[0]]); put('Edge_Cuts.gbr', E, 'Profile,NP', 'Positive');
+  const E = new Writer(board, 'Profile,NP', 'Positive', opts); E.outline(E.aperture('C', 0.1), board); for (const c of board.cutouts || []) E.draw(E.aperture('C', 0.1), [...c, c[0]]); put('Edge_Cuts.gbr', E, 'Profile,NP', 'Positive');
   // drills
   const d = writeDrill(board, opts); Object.assign(files, Object.fromEntries(Object.entries(d.files).map(([k, v]) => [nameBase + '-' + k, v])));
   const job = gerberJob(board, layerFiles.map((l) => ({ ...l, name: l.name })), d, opts, nameBase);
@@ -139,7 +191,7 @@ function gerberJob(board, layerFiles, drill, opts, nameBase) {
 }
 
 // ---- reader -----------------------------------------------------------------------------------------------------------
-/** Read a Gerber file (the subset written above, plus common RS-274X: C/R/O apertures, regions, polarity, X2 attributes, straight draws). Arcs and macros are named, not drawn. */
+/** Read a Gerber file (the subset written above, plus common RS-274X: C/R/O apertures, regions, polarity, X2 attributes, straight draws). Multi-quadrant arcs are read as arcs; macros are named, not drawn. */
 export function readGerber(text) {
   const problems = [], res = { units: null, fs: null, apertures: {}, objects: [], fileAttrs: {}, bbox: null, problems, ended: false };
   const blocks = []; let i = 0;
@@ -149,7 +201,7 @@ export function readGerber(text) {
     else if (c === '\n' || c === '\r' || c === ' ') i++;
     else { const j = text.indexOf('*', i); if (j < 0) { problems.push(problem('gerber.read.unterminated', say('boardlink.m.gerber.a_command_is_not_closed'))); break; } blocks.push({ ext: false, t: text.slice(i, j).trim() }); i = j + 1; }
   }
-  let ap = null, x = 0, y = 0, pol = 'D', inRegion = false, region = null, attrs = {}, interp = 'G01', scale = 1e-6;
+  let ap = null, x = 0, y = 0, pol = 'D', inRegion = false, region = null, attrs = {}, interp = 'G01', scale = 1e-6, single = false;
   const grow = (px, py, r) => { if (pol !== 'D') return; const b = res.bbox ||= [Infinity, Infinity, -Infinity, -Infinity]; b[0] = Math.min(b[0], px - r); b[1] = Math.min(b[1], py - r); b[2] = Math.max(b[2], px + r); b[3] = Math.max(b[3], py + r); };
   const half = (a) => (a ? Math.max(a.w, a.h || 0) / 2 : 0);
   for (const { ext, t } of blocks) {
@@ -172,11 +224,19 @@ export function readGerber(text) {
     if (t === 'M02') { res.ended = true; continue; }
     if (t === 'G36') { inRegion = true; region = []; continue; }
     if (t === 'G37') { if (region && region.length) { res.objects.push({ type: 'region', pts: region, polarity: pol, attrs: { ...attrs } }); for (const p of region) grow(p[0], p[1], 0); } inRegion = false; region = null; continue; }
-    if (/^G0?[123]$/.test(t) || t === 'G74' || t === 'G75') { if (/^G0?[23]$/.test(t)) { interp = t; problems.push(problem('gerber.read.arc', say('boardlink.m.gerber.circular_interpolation_is_read_but', { t }), { severity: 'warning' })); } else if (/^G0?1$/.test(t)) interp = 'G01'; continue; }
-    let m = /^(?:G0?1)?(?:X(-?\d+))?(?:Y(-?\d+))?(?:I(-?\d+))?(?:J(-?\d+))?(?:D0?([123]))?$/.exec(t);
+    if (/^G0?[123]$/.test(t) || t === 'G74' || t === 'G75') { if (/^G0?[23]$/.test(t)) interp = 'G0' + t.slice(-1); else if (/^G0?1$/.test(t)) interp = 'G01'; else single = t === 'G74'; continue; }
+    const lead = /^G0?([123])(?=[XYIJD])/.exec(t); if (lead) interp = 'G0' + lead[1];
+    let m = /^(?:G0?[123])?(?:X(-?\d+))?(?:Y(-?\d+))?(?:I(-?\d+))?(?:J(-?\d+))?(?:D0?([123]))?$/.exec(t);
     if (m && (m[1] !== undefined || m[2] !== undefined || m[5])) {
       const nx = m[1] !== undefined ? +m[1] * scale : x, ny = m[2] !== undefined ? +m[2] * scale : y, d = m[5];
       if (d === '2') { if (inRegion && region.length) { /* a region contour restarts */ } x = nx; y = ny; if (inRegion) region = region.length ? [...region] : []; if (inRegion) region.push([x, y]); continue; }
+      if (d === '1' && interp !== 'G01') {
+        if (single) { problems.push(problem('gerber.read.arc', say('boardlink.m.gerber.circular_interpolation_is_read_but', { t: interp }), { severity: 'warning' })); x = nx; y = ny; continue; }
+        const c = [x + (m[3] ? +m[3] * scale : 0), y + (m[4] ? +m[4] * scale : 0)], cw = interp === 'G02', pts = arcPoints([x, y], [nx, ny], c, cw);
+        if (inRegion) region.push(...pts.slice(1));
+        else { const a = res.apertures[ap]; res.objects.push({ type: 'arc', a: [x, y], b: [nx, ny], c, cw, aperture: ap, polarity: pol, width: a ? a.w : 0, attrs: { ...attrs } }); for (const p of pts) grow(p[0], p[1], half(a)); }
+        x = nx; y = ny; continue;
+      }
       if (d === '1') { if (inRegion) { region.push([nx, ny]); } else if (interp === 'G01') { const a = res.apertures[ap]; res.objects.push({ type: 'draw', a: [x, y], b: [nx, ny], aperture: ap, polarity: pol, width: a ? a.w : 0, attrs: { ...attrs } }); grow(x, y, half(a)); grow(nx, ny, half(a)); } x = nx; y = ny; continue; }
       if (d === '3') { const a = res.apertures[ap]; if (!a) problems.push(problem('gerber.read.no-aperture', say('boardlink.m.gerber.a_flash_at_uses_an', { nx, ny }))); res.objects.push({ type: 'flash', at: [nx, ny], aperture: ap, shape: a?.shape, w: a?.w, h: a?.h, polarity: pol, attrs: { ...attrs } }); grow(nx, ny, half(a)); x = nx; y = ny; continue; }
       x = nx; y = ny; continue;

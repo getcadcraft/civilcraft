@@ -1,13 +1,13 @@
 ---
-title: Projetar um mesmo terreno em conjunto com o Live TeamWork
-summary: O que muda no CivilCraft enquanto você está em uma sessão Live TeamWork do CadCraft Studio: os pontos, alinhamentos, plataformas e lotes de todos em um só projeto, a superfície construída em todas as janelas, o seu próprio desfazer e a entrada a partir de um navegador na mesma rede.
+title: Projetar um mesmo terreno em conjunto com o TeamWork
+summary: O que muda no CivilCraft enquanto você está em uma sessão TeamWork do CadCraft Studio: os pontos, alinhamentos, plataformas e lotes de todos em um só projeto, a superfície construída em todas as janelas, o seu próprio desfazer e a entrada a partir de um navegador na mesma rede.
 keywords: live, live teamwork, studio live, juntos, colaborar, sessão, compartilhar live, entrar, pontos, alinhamento, superfície, tin, cursor, ponteiro, ver uns aos outros, nomes, cor, seleção, desfazer, anfitrião
-from: 7202bfc4
+from: fba25658
 ---
 
 ## O que você vai aprender
 
-O que acontece com um projeto enquanto várias pessoas trabalham nele ao mesmo tempo. O CadCraft Studio inicia e entra na sessão Live TeamWork (Compartilhar live, Entrar); esta página trata do próprio projeto.
+O que acontece com um projeto enquanto várias pessoas trabalham nele ao mesmo tempo. O CadCraft Studio inicia e entra na sessão TeamWork (Compartilhar live, Entrar); esta página trata do próprio projeto.
 
 ## Todos trabalham ao mesmo tempo
 

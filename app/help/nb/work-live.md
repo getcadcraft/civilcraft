@@ -1,13 +1,13 @@
 ---
-title: Tegn ett område sammen med Live TeamWork
-summary: Hva som endres i CivilCraft mens du er i en Live TeamWork-økt fra CadCraft Studio: alles punkter, linjer, byggeplater og eiendommer i ett prosjekt, terrengflaten bygget i hvert vindu, egen angring, og å bli med fra en nettleser på samme nettverk.
+title: Tegn ett område sammen med TeamWork
+summary: Hva som endres i CivilCraft mens du er i en TeamWork-økt fra CadCraft Studio: alles punkter, linjer, byggeplater og eiendommer i ett prosjekt, terrengflaten bygget i hvert vindu, egen angring, og å bli med fra en nettleser på samme nettverk.
 keywords: live, live teamwork, studio live, sammen, samarbeid, økt, del live, bli med, punkter, linje, terrengmodell, tin, markør, peker, se hverandre, navn, farge, utvalg, angre, vert
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Hva du lærer
 
-Hva som skjer med et prosjekt når flere jobber med det samtidig. CadCraft Studio starter og blir med i Live TeamWork-økten (**Del live**, **Bli med**); denne siden handler om selve prosjektet.
+Hva som skjer med et prosjekt når flere jobber med det samtidig. CadCraft Studio starter og blir med i TeamWork-økten (**Del live**, **Bli med**); denne siden handler om selve prosjektet.
 
 ## Alle jobber samtidig
 

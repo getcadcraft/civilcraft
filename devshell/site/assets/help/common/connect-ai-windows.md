@@ -246,6 +246,20 @@ This path comes from the AI app's public guides. If it does not match your insta
 This path comes from the AI app's public guides. If it does not match your install, use Studio's Connect, which looks first.
 :::
 
+## One line in a terminal (in the lab)
+
+Instead of one card at a time, this connects every AI app it finds on this computer, and asks about each one before it writes. It needs Node.js.
+
+```sh
+npx @getcadcraft/mcp setup --all
+```
+
+`--dry-run` shows the plan and writes nothing; `npx @getcadcraft/mcp unsetup --all` takes it out again. The CadCraft help topic **Use CadCraft with an AI assistant** lists the apps and the other options.
+
+:::note
+The package you can download today (0.15.0) does not have `--all` yet: it answers `Unknown option`. This line comes with a later package.
+:::
+
 ## Browser AI and phones
 
 AI apps in a web browser, and on phones and tablets, cannot read a settings file on your computer. They use the **hosted connector** instead (needs CadCraft Studio open on a computer). Studio › Connect your AI shows the link.

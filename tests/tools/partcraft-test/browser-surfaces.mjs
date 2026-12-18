@@ -10,15 +10,16 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEV = path.join(HERE, '../../public_html/assets/apps/partcraft/dev/');
 
 export async function run(h) {
   const { page, ok, pc, built, shot } = h;
+  await h.open('/lab/partcraft?workspace=standard');   // the classic layout these checks click through, whatever the lab's default is
   console.log('\n== SU.747b Surfaces workspace');
-  const P = await import(DEV + 'part.js');
+  const P = await import(pathToFileURL(DEV + 'part.js').href);   // a file URL: the workstation is Windows
   await pc((t) => window.partcraft.openText(t, 'Empty.partcraft.json'), P.toJSON(P.newPart('Skin')));
   await built();
   const wss = await page.$$eval('[data-workspace] option', (o) => o.map((x) => x.value));
@@ -27,7 +28,7 @@ export async function run(h) {
   await page.waitForSelector('[data-nurbs-panel]');
   ok(await page.isVisible('[data-nurbs-empty]'), 'the panel says the part has no curves or surfaces yet');
   const tb = await page.$$eval('.pc-tools [data-cmd^="surfaces-"]', (b) => b.filter((x) => x.offsetParent).map((x) => x.dataset.cmd));
-  ok(tb.length === 8, 'the toolbar has the Surfaces group: ' + tb.join(', '));   // 0.9 DC.54 added surfaces-bake
+  ok(tb.length === 9, 'the toolbar has the Surfaces group: ' + tb.join(', '));   // 0.9 DC.54 added surfaces-bake; MW.941 surfaces-mesh
   await page.click('.pc-tools [data-cmd="surfaces-loft"]');
   ok(await page.isVisible('[data-nurbs-cmd="surface.loft"]'), 'its Loft button starts a loft in the panel');
   await page.click('.pc-tools [data-cmd="surfaces-loft"]');
@@ -105,7 +106,7 @@ export async function run(h) {
   await shot('surfaces-fair');
   // 0.8 EG.26 (D7.45, decided 2026-10-29): surfaces to solid — the patches of a barge float; an open set is refused in words
   {
-    const NN = await import(path.join(HERE, '../../lib/nurbs/index.js'));
+    const NN = await import(pathToFileURL(path.join(HERE, '../../lib/nurbs/index.js')).href);
     const Lb = 10000, Bb = 3000, Db = 2000, quad = (a, b, c, d) => NN.construct.planarPatch([a, b, c, d]);
     const faces = [quad([0, 0, -1500], [Lb, 0, -1500], [Lb, 0, 1500], [0, 0, 1500]), quad([0, 0, 1500], [Lb, 0, 1500], [Lb, Db, 1500], [0, Db, 1500]), quad([0, 0, -1500], [Lb, 0, -1500], [Lb, Db, -1500], [0, Db, -1500]),
       quad([0, 0, -1500], [0, 0, 1500], [0, Db, 1500], [0, Db, -1500]), quad([Lb, 0, -1500], [Lb, 0, 1500], [Lb, Db, 1500], [Lb, Db, -1500])];

@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CLIENTS, card, TEST_PROMPT } from './clients.mjs';
+import { STUDIO_CLIENTS, card, TEST_PROMPT } from './clients.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const PLATFORMS = {
@@ -31,7 +31,7 @@ export function cardsFor(platform) {
   const P = PLATFORMS[platform];
   if (!P) throw new Error('unknown platform ' + platform);
   if (!P.env) return [];
-  return CLIENTS.filter((c) => !c.os || c.os.includes(P.env.platform)).map((c) => ({ ...card(c, P.env), name: c.name, kind: c.kind, install: c.install || null, unverified: !!c.unverified }));
+  return STUDIO_CLIENTS.filter((c) => !c.os || c.os.includes(P.env.platform)).map((c) => ({ ...card(c, P.env), name: c.name, kind: c.kind, install: c.install || null, unverified: !!c.unverified }));
 }
 
 const fence = (s, lang) => '```' + (lang || '') + '\n' + s.replace(/\n$/, '') + '\n```';
@@ -53,6 +53,7 @@ export function helpTopic(platform) {
     out.push('', fence(c.paste, c.paste.startsWith('[') ? 'toml' : c.paste.startsWith('{') ? 'json' : 'sh'), '', '**Undo:** ' + c.undo, '');
     if (c.unverified) out.push(':::tip', 'This path comes from the AI app\'s public guides. If it does not match your install, use Studio\'s Connect, which looks first.', ':::', '');
   }
+  out.push('## One line in a terminal (in the lab)', '', 'Instead of one card at a time, this connects every AI app it finds on this computer, and asks about each one before it writes. It needs Node.js.', '', fence('npx @getcadcraft/mcp setup --all', 'sh'), '', '`--dry-run` shows the plan and writes nothing; `npx @getcadcraft/mcp unsetup --all` takes it out again. The CadCraft help topic **Use CadCraft with an AI assistant** lists the apps and the other options.', '', ':::note', 'The package you can download today (0.15.0) does not have `--all` yet: it answers `Unknown option`. This line comes with a later package.', ':::', '');
   out.push('## Browser AI and phones', '', 'AI apps in a web browser, and on phones and tablets, cannot read a settings file on your computer. They use the **hosted connector** instead (needs CadCraft Studio open on a computer). Studio › Connect your AI shows the link.', '');
   out.push('## If it does not work', '', '- **The AI app does not list CadCraft:** restart it fully (quit, not just close the window), then check the entry is in its settings.', '- **"Could not reach CadCraft Studio":** open Studio and the app you want; each app has Settings › Assistants to turn on.', '- **It can look but not change:** Edit, Save and Export are separate permissions you turn on per app in Studio.', '');
   return out.join('\n');

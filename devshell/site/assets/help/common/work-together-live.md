@@ -1,19 +1,19 @@
 ---
-title: Work together live
-summary: Share the file open in an app so teammates edit it with you on your own network with a short code, and join someone else's session. Invite links over the internet are not open yet.
+title: TeamWork: work together live
+summary: TeamWork shares the file open in an app so teammates edit it with you on your own network with a short code, and join someone else's session. Invite links over the internet are not open yet.
 section: tasks
 order: 90
-keywords: live, studio live, work together, collaborate, share live, join, code, qr, invite link, link, host, approve, guest, network, relay, license, many people, limit, allow anyway, slow, recent edits, edit log, who changed, history
+keywords: teamwork, team work, live, studio live, work together, collaborate, share live, join, code, qr, invite link, link, host, approve, guest, network, relay, license, many people, limit, allow anyway, slow, recent edits, edit log, who changed, history
 ---
 
 ## What you will learn
 
-How to share a file live from CadCraft Studio, let people in, and join a session someone else shares. What you see in the drawing itself while you work together is on the app's own page about live sessions.
+TeamWork is the name for working on one file together, live: the {{ui:TeamWork}} button in every app's bar opens it. This page shows how to share a file live from CadCraft Studio, let people in, and join a session someone else shares. What you see in the drawing itself while you work together is on the app's own page about live sessions.
 
 ## Share the file you have open
 
 1. Open the file in its app inside CadCraft Studio on a computer.
-2. Choose {{ui:Live}} in the app's bar, type the name others should see, then choose {{ui:Share live}}.
+2. Choose {{ui:TeamWork}} in the app's bar, type the name others should see, then choose {{ui:Share live}}.
 3. Studio shows a code like `K7-Q4M2X` with a picture to scan and the computer's address. Give the code to the people you want to invite.
 
 Your file stays on your computer. Only you save it, and everyone sees your saves.
@@ -51,7 +51,7 @@ Sessions on your own network are free, for everyone.
 
 ## Invite links over the internet: not open yet
 
-Invite links aren't open yet. Sessions on your own network are free. Today the {{ui:Over the internet}} part of the {{ui:Live}} panel says so in a plain sentence instead of offering a link.
+Invite links aren't open yet. Sessions on your own network are free. Today the {{ui:Over the internet}} part of the {{ui:TeamWork}} panel says so in a plain sentence instead of offering a link.
 
 When invite links open, this is how they will work:
 
@@ -70,7 +70,7 @@ Making an invite link will need you signed in, with a commercial license in forc
 
 Without Studio, scan the picture under the host's code with a device on the same network: the app opens in the browser.
 
-In CadCraft, if you already have the same file open in a Studio window, you can join from that window instead: choose {{ui:Live}}, then under {{ui:Join with the drawing open here}} type the code or the address and code, and choose {{ui:Join here}}. Only the changes made since the file was opened travel. If the host's drawing is a different one, it replaces the one in that window; your file on disk stays as it is.
+In CadCraft, if you already have the same file open in a Studio window, you can join from that window instead: choose {{ui:TeamWork}}, then under {{ui:Join with the drawing open here}} type the code or the address and code, and choose {{ui:Join here}}. Only the changes made since the file was opened travel. If the host's drawing is a different one, it replaces the one in that window; your file on disk stays as it is.
 
 :::note
 Guest, hotel and school Wi-Fi often keep devices apart, so a code can't find the host there. Use a network that lets devices see each other, such as the office network. Invite links, for when you are not on the same network, are not open yet.
@@ -78,7 +78,7 @@ Guest, hotel and school Wi-Fi often keep devices apart, so a code can't find the
 
 ## Who changed what: Recent edits
 
-The Live panel lists **Recent edits**: who made each change and what it was (the step's name, such as Line or Move), newest first, with how long ago. {{ui:Show more}} lists more of them. With something selected in CadCraft or MarkupCraft, the panel also says who changed it last, and {{ui:Only what is selected}} keeps just the edits that touched it.
+The TeamWork panel lists **Recent edits**: who made each change and what it was (the step's name, such as Line or Move), newest first, with how long ago. {{ui:Show more}} lists more of them. With something selected in CadCraft or MarkupCraft, the panel also says who changed it last, and {{ui:Only what is selected}} keeps just the edits that touched it.
 
 The list is made in your own window from the session's edits while the session runs. It is gone when the session ends: it is never saved in the file or sent anywhere. Everyone in the session can see who made each change. If you joined after people had started, or were away for a while, the edits from before are not in your list, and the panel says so.
 

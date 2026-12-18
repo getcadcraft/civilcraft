@@ -1,13 +1,13 @@
 ---
-title: Egy telephely közös tervezése Live TeamWork munkamenetben
-summary: Mi változik a CivilCraftban, amikor a CadCraft Studio Live TeamWork munkamenetében dolgozik: mindenki pontjai, tengelyei, platói és telkei egy projektben, a felület minden ablakban felépítve, a saját visszavonás, és csatlakozás böngészőből ugyanazon a hálózaton.
+title: Egy telephely közös tervezése TeamWork munkamenetben
+summary: Mi változik a CivilCraftban, amikor a CadCraft TeamWork TeamWork munkamenetében dolgozik: mindenki pontjai, tengelyei, platói és telkei egy projektben, a felület minden ablakban felépítve, a saját visszavonás, és csatlakozás böngészőből ugyanazon a hálózaton.
 keywords: live, live teamwork, studio live, együtt, közös munka, munkamenet, megosztás élőben, csatlakozás, pontok, tengely, felület, tin, kurzor, mutató, egymás látása, nevek, szín, kijelölés, visszavonás, házigazda
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Amit megtanul
 
-Mi történik a projekttel, amikor többen egyszerre dolgoznak rajta. A CadCraft Studio indítja és csatlakoztatja a Live TeamWork munkamenetet (Megosztás élőben, Csatlakozás); ez az oldal magáról a projektről szól.
+Mi történik a projekttel, amikor többen egyszerre dolgoznak rajta. A CadCraft Studio indítja és csatlakoztatja a TeamWork munkamenetet (Megosztás élőben, Csatlakozás); ez az oldal magáról a projektről szól.
 
 ## Mindenki egyszerre dolgozik
 

@@ -530,6 +530,90 @@ export function jobsHost(urlFor, { workerUrl = null, makeWorker = null } = {}) {
 // ------------------------------------------------------------------ api.ownData (add-on API 1.5, 0.12 EC.23)
 
 /**
+ * FX.1331 (ADDONS-SPEC § TeamWork): api.live for one add-on, over whatever TeamWork session this window is in. Safe to call with
+ * no session (everything answers false / empty). Other people's state and messages reach the add-on only when they run the
+ * same version of it; the rest are listed by players() with same:false. `source` = () → the window's host.live (tests pass one).
+ */
+export const LIVE_PERMISSION = 'live';
+export function liveHost(e, source = null) {
+  const id = e.id, version = String(e.manifest.version);
+  const find = source || (() => (typeof window !== 'undefined' ? window.ccLive : null));
+  const subs = new Map(), offs = [];
+  let client = null, unwatch = null, pending = false;
+  const emit = (type, data) => { for (const fn of subs.get(type) || []) { try { fn(data); } catch (err) { console.warn('[' + id + '] live ' + type, err); } } };
+  const players = () => {
+    if (!client) return [];
+    const out = [];
+    for (const p of client.peers.values()) {
+      if (p.c === client.c || p.role === 'assistant' || p.role === 'replica' || p.state === 'gone' || p.state === 'removed' || p.state === 'left') continue;
+      const pr = client.presence.get(p.c), a = pr && pr.ad && pr.ad[id];
+      const same = !!a && a.v === version;
+      out.push({ id: p.c, name: p.name || '', role: p.role, version: a ? a.v : null, same, state: same ? a.s : null });
+    }
+    return out;
+  };
+  // several changes in one frame tell the add-on once
+  const changedSoon = () => { if (pending) return; pending = true; Promise.resolve().then(() => { pending = false; emit('players'); }); };
+  const bind = (c) => {
+    if (c === client) return;
+    for (const off of offs.splice(0)) off();
+    client = c || null;
+    if (client) {
+      offs.push(client.on('addon-state', changedSoon), client.on('peer', changedSoon));
+      offs.push(client.on('addon-message', (m) => {
+        if (m.id !== id || m.v !== version) return;
+        const p = client.peers.get(m.c);
+        emit('message', { from: m.c, mine: m.c === client.c, name: (p && p.name) || '', data: m.d, private: !!m.to });
+      }));
+      offs.push(client.on('addon-data', (m) => { if (m.id === id && m.v === version) emit('data', { key: m.k, value: m.val, rev: m.rev, from: m.c }); }));
+      offs.push(client.on('addon-refuse', (m) => { if (m.id === id) emit('refused', { reason: m.reason, key: m.k }); }));
+      offs.push(client.on('welcome', () => emit('change')), client.on('addons', () => emit('change')), client.on('status', () => emit('change')));
+    }
+    emit('change');
+  };
+  const watch = () => {
+    const lv = find();
+    if (lv && !unwatch) { unwatch = lv.on(bind); bind(lv.client); }
+    return client && !client.final ? client : null;
+  };
+  const table = () => { const c = watch(), t = c && c.addons && c.addons.data[id]; return t && t.v === version ? t.keys : {}; };
+  // the session's window may appear after the add-on (Studio wires Live on first use): look again while someone listens
+  let timer = null;
+  e.cleanups.push(() => {
+    if (timer) clearInterval(timer);
+    if (client) client.setAddonState(id, version, null);
+    for (const off of offs.splice(0)) off();
+    if (unwatch) unwatch();
+    subs.clear(); client = null; unwatch = null;
+  });
+  return {
+    status() {
+      const c = watch();
+      const on = !!c && !(c.addons && !c.addons.on);
+      return { session: !!c, on, canSend: !!c && c.addonsMaySend, messages: !!(c && c.addons), me: c ? { id: c.c, role: c.role, name: (c.o && c.o.name) || '' } : null };
+    },
+    players: () => { watch(); return players(); },
+    state: {
+      set: (s) => { const c = watch(); return !!c && c.setAddonState(id, version, s); },
+      clear: () => { const c = watch(); if (c) c.setAddonState(id, version, null); },
+    },
+    send: (data, opts = {}) => { const c = watch(); return !!c && c.sendAddon(id, version, data, opts.to || 0); },
+    data: {
+      get: (k) => { const r = table()[k]; return r ? { value: r[0], rev: r[1] } : null; },
+      keys: () => Object.keys(table()),
+      set: (k, value, opts = {}) => { const c = watch(); return !!c && c.setAddonData(id, version, k, value, opts.rev); },
+    },
+    on(type, fn) {
+      if (!subs.has(type)) subs.set(type, new Set());
+      subs.get(type).add(fn);
+      watch();
+      if (!unwatch && !timer && typeof window !== 'undefined') timer = setInterval(() => { if (watch() || unwatch) { clearInterval(timer); timer = null; } }, 1000);
+      return () => subs.get(type) && subs.get(type).delete(fn);
+    },
+  };
+}
+
+/**
  * "Your own data": a set an add-on keeps for the person is a private Library item of kind `data`. The host does the talking, with the page's own Library
  * sign-in (sessionStorage `<app>.library.token`, kept by the app's Library panel); the add-on never sees the token, the base path or any other kind of item.
  * Given to an add-on only when its manifest lists the permission `library.data` (AddonLoader.baseApi).
@@ -667,6 +751,7 @@ export class AddonLoader {
     this.packages = o.packages || packageStore();
     this.storage = o.storage !== undefined ? o.storage : (() => { try { return g.localStorage || null; } catch { return null; } })();
     this.hostBase = String(o.hostBase || new URL('../', this.base));   // where the app's own modules (host:) and its bundled engines (engine:) live: the build folder
+    this.liveSource = o.liveSource || null;   // () → host.live; window.ccLive without it (FX.1331)
     if (!this.hostBase.endsWith('/')) this.hostBase += '/';
     this.ownDataOpts = { fetchFn: typeof o.fetchFn === 'function' ? o.fetchFn : null, sessionStore: o.sessionStore || null };   // api.ownData (tests pass a fake fetch and sessionStorage)
     // api.jobs (FX.647): the worker script is this file's neighbour (every build carries both); tests may pass makeJobWorker, or null for "no worker"
@@ -956,6 +1041,8 @@ export class AddonLoader {
       help: (topics) => { try { if (typeof window !== 'undefined' && window.cadcraftHelp && window.cadcraftHelp.addTopics) window.cadcraftHelp.addTopics(e.id, topics); } catch { /* help panel */ } },
       // 1.5, 0.12 EC.23: only an add-on whose manifest lists "library.data"; without it the property is absent
       ...((e.manifest.permissions || []).includes(OWNDATA_PERMISSION) ? { ownData: ownDataHost({ app: this.app, ...this.ownDataOpts }) } : {}),
+      // FX.1331: only an add-on whose manifest lists "live": this window's TeamWork session (liveHost below)
+      ...((e.manifest.permissions || []).includes(LIVE_PERMISSION) ? { live: liveHost(e, this.liveSource) } : {}),
       // FX.647: only an add-on whose manifest lists "jobs.run"; its own modules in a worker (addon-job-worker.js beside this file)
       ...((e.manifest.permissions || []).includes(JOBS_PERMISSION) ? { jobs: jobsHost((p) => this.urlOf(e, p), { workerUrl: this.jobWorkerUrl, makeWorker: this.makeJobWorker }) } : {}),
     };
@@ -1203,7 +1290,7 @@ export class AddonLoader {
     const box = el('input', { type: 'checkbox', id, 'data-addon-toggle': a.id, disabled: a.state === 'refused' });
     box.checked = on;
     box.addEventListener('change', async () => { box.disabled = true; await this.setEnabled(a.id, box.checked); });
-    const perms = (m.permissions || []).map((p) => { const k = 'shell.addons.perm.' + p; const v = T(k); return v === k ? p : v; });
+    const perms = (m.permissions || []).map((p) => { const k = 'shell.addons.perm.' + p; const v = T(k); return v === k ? (p === LIVE_PERMISSION ? 'TeamWork' : p) : v; });   // a product name: no new shell words while it is lab-only
     return el('li', { class: 'shell-addon', 'data-addon': a.id, 'data-state': a.state },
       el('label', { class: 'shell-check', for: id }, box, ' ', el('strong', {}, a.name), ' ', el('span', { class: 'shell-addon-ver' }, a.version)),
       el('ul', { class: 'meta-items shell-addon-meta' },

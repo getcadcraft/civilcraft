@@ -25,8 +25,8 @@ const HELP = `cadcraft-mcp ${PACKAGE_VERSION} — CadCraft's tools for an AI ass
 
   cadcraft-mcp --root <folder> [--root <folder> …] [--allow read,edit,save,export] [--log <file.jsonl>] [--standards <file.json>] [--verbose]
   cadcraft-mcp connect          the bridge to CadCraft Studio (what an AI app's settings launch; no token in them)
-  cadcraft-mcp setup [--client <id>] [--yes] [--dry-run]    add CadCraft to the AI apps found on this computer (asks first)
-  cadcraft-mcp unsetup [--client <id>] [--yes]              take it out again
+  cadcraft-mcp setup [--all] [--yes] [--dry-run] [--update]  add CadCraft to the AI apps found on this computer (asks first)
+  cadcraft-mcp unsetup [--all] [--yes]                      take it out again (--client <id> picks one; --skills)
 
   --root     a folder the assistant may open files in and write to (repeat for more). Without one, no file is reachable.
   --allow    permission groups (default read):

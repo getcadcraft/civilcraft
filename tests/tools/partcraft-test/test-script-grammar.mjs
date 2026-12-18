@@ -74,6 +74,101 @@ export const ANSWER = {
   ],
 };
 
+/** A standoff: a ring on the top plane, extruded. */
+export const COMPONENTS = `pcscript 1
+component Standoff(height = 10 in 2..80, bore = 4, lid = no)
+sketch Ring
+  on top
+  point c 0, 0
+  circle outer c 5
+  circle inner c bore / 2
+extrude Body
+  sketch Ring
+  depth = height
+sketch Cap
+  on face Body end
+  point c 0, 0
+  circle top c 5
+extrude Lid
+  sketch Cap
+  depth 1
+  buildWhen "lid"
+end
+use Standoff(height = 8) at (0, 0, 0)
+use Standoff(height = 8) at (20, 0, 0)
+use Standoff(height = 16) at (40, 0, 0)
+use Standoff(height = 16, lid = yes) at (60, 0, 0) turned (0, 0, 90)
+`;
+export const NESTED = `pcscript 1
+param gap = 30
+component Post(height = 12)
+sketch S
+  on top
+  point c 0, 0
+  circle r c 3
+extrude E
+  sketch S
+  depth = height
+end
+component Pair(spread = 20, height = 6)
+use Post(height = height) at (0, 0, 0)
+use Post(height = height * 2) at (spread, 0, 0)
+end
+use Pair(spread = gap) at (0, 0, 25)
+`;
+
+export function componentChecks({ ok, SC, P, gbnf }) {
+  const same = (a, b) => JSON.stringify(a, (k, v) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 + 0 : v)) === JSON.stringify(b, (k, v) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 + 0 : v));
+  const bad = (text, re, what, opts) => { let m = ''; try { SC.scriptToPart(text, opts); } catch (e) { m = e.message; } ok(re.test(m), `${what}: ${m.slice(0, 90)}`); };
+  const grammar = compile(gbnf);
+  const acc = (t) => { const r = grammar.accepts ? grammar.accepts(t) : grammar.match(t); return r === true || !!r?.ok; };
+  ok(acc(COMPONENTS) && acc(NESTED), 'the grammar takes component definitions and uses');
+  const a = SC.scriptToPart(COMPONENTS).part;
+  ok(a.folders.length === 4 && a.features.length === 16 && a.folders.every((f) => f.use && !f.open), 'four uses: four folded steps of the history');
+  ok(a.folders.map((f) => f.name).join() === 'Standoff1,Standoff2,Standoff3,Standoff4' && a.features.every((f) => /^Standoff\d\./.test(f.name)), 'inner steps carry the instance name');
+  ok(a.features.filter((f) => f.type === 'extrude' && f.name.endsWith('.Body')).map((f) => f.depth).join() === '8,8,16,16', 'two heights');
+  ok(a.features.filter((f) => f.name.endsWith('.Lid')).map((f) => !!f.suppressed).join() === 'true,true,true,false', 'a yes/no input switches a step');
+  const before = JSON.stringify(a.features.filter((f) => !a.folders[1].use.ids.includes(f.id)));
+  SC.setComponentInstance(a, a.folders[1].id, { args: { height: '30' } });
+  ok(a.features[5].depth === 30 && before === JSON.stringify(a.features.filter((f) => !a.folders[1].use.ids.includes(f.id))) && a.features.map((f) => f.id).join() === Array.from({ length: 16 }, (_, i) => 'f' + (i + 1)).join(), 'one instance edited: that one changes, ids stay');
+  let threw = '';
+  try { SC.setComponentInstance(a, a.folders[1].id, { args: { height: '300' } }); } catch (e) { threw = e.message; }
+  ok(/300/.test(threw) && a.features[5].depth === 30, 'a value outside its range is refused and nothing changes');
+  const text = SC.partToScript(a).text;
+  ok(/^component Standoff\(/m.test(text) && (text.match(/^use Standoff\(/gm) || []).length === 4 && !/^extrude/m.test(text.slice(text.lastIndexOf('\nend\n'))), 'to script: the component and its four uses');
+  const b = SC.scriptToPart(text).part;
+  ok(same(a.features, b.features) && same(a.folders, b.folders), 'to script rebuilds the same part');
+  const saved = P.readPart(JSON.stringify(a));
+  ok(same(saved.features, a.features) && same(saved.folders, a.folders) && saved.components.length === 1, 'saved and opened again: components and instances kept');
+  const n = SC.scriptToPart(NESTED).part;
+  ok(n.folders.length === 1 && n.features.length === 4 && n.features[1].name === 'Pair1.Post1.E' && n.features[3].depth === 12, 'a component that uses another');
+  ok(same(n.features[2].plane, { kind: 'fixed', o: [0, 0, 0], n: [0, 1, 0] }) && same(n.features[2].sketch.entities.find((e) => e.id === 'c'), { id: 'c', type: 'point', x: 30, y: -25 }), 'placed: at (30, 0, 25) on the top plane');
+  const n2 = SC.scriptToPart(SC.partToScript(P.readPart(JSON.stringify(n))).text).part;
+  ok(same(n.features, n2.features) && /use Pair\(spread = gap\) at \(0, 0, 25\)/.test(SC.partToScript(n).text), 'nested: save, reopen, to script rebuilds the same part, the parameter still written');
+  n.params.vars[0].expr = '50';
+  ok(SC.refreshComponents(n).length === 0 && n.features[2].sketch.entities.find((e) => e.id === 'c').x === 50, 'a parameter change builds the instance again');
+  n.features[1].depth = 99;
+  const edited = SC.partToScript(n).text;
+  ok(!/^use Pair/m.test(edited) && SC.scriptToPart(edited).part.features[1].depth === 99, 'a step changed by hand is written out in full, not lost');
+  const lib = NESTED.slice(NESTED.indexOf('component Post'), NESTED.indexOf('component Pair'));
+  const viaFile = SC.scriptToPart('import "posts.pcscript"\nuse Post(height = 4)\n', { readFile: () => lib }).part;
+  ok(viaFile.features.length === 2 && viaFile.components[0].name === 'Post', 'import takes the components of a file');
+  const old = SC.scriptToPart('sketch end\n  point c 0, 0\n  circle r c 3\nextrude use\n  sketch end\n  end mid\n  depth 4\n').part;
+  ok(old.features.length === 2 && old.features[1].end === 'mid' && !old.components && !old.folders, 'the words count only at the left edge');
+  const CH = 'component Pin(style = round in round|square, r = 3)\nsketch S\n  on top\n  point c 0, 0\n  circle k c r\nextrude E\n  sketch S\n  depth = 4 + style\nsketch T\n  on top\n  point c 20, 0\n  circle k c 1\nextrude Flag\n  sketch T\n  depth 1\n  buildWhen "style_square"\nend\n';
+  const ch = SC.scriptToPart(CH + 'use Pin()\nuse Pin(style = square) at (40, 0, 0)\n').part;
+  ok(ch.features[1].depth === 4 && ch.features[3].suppressed === true && ch.features[5].depth === 5 && !ch.features[7].suppressed && grammar.match(CH + 'use Pin(style = square)\n').ok, 'a choice input');
+  ok(same(SC.scriptToPart(SC.partToScript(ch).text).part.features, ch.features), 'a choice: to script and back');
+  bad(CH + 'use Pin(style = star)\n', /round, square/, 'a word that is not a choice');
+  bad('use Nothing()\n', /Nothing/, 'an unknown component');
+  bad('component A()\nuse A()\nend\nuse A()\n', /uses itself/, 'a component that uses itself');
+  bad('component A()\nsketch S\n  on top\n', /not closed/, 'no end');
+  bad('end\n', /no component is open/, 'end alone');
+  bad(COMPONENTS.replace('height = 8)', 'heigth = 8)'), /heigth/, 'a misspelled input');
+  bad('component A(h = 1)\nsketch S\n  on top\n  point c 0, 0\n  circle r c nope\nend\nuse A()\n', /line 5/i, 'an error inside a component names its line');
+  bad('import "x.pcscript"\n', /both files/, 'a library without the file');
+}
+
 export async function runScriptGrammarTests({ ok, section, log = () => {} }) {
   const I18N = await import(DEV + 'i18n.js');
   I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8')) });
@@ -105,8 +200,11 @@ export async function runScriptGrammarTests({ ok, section, log = () => {} }) {
   ok(Object.entries(S.CONSTRAINTS).every(([k, d]) => G.GRAMMAR_DIMENSIONS.includes(k) === !!d.dim), 'dimensions are the relations that take a value');
   ok(kinds.features.every((k) => k === 'sketch' || Object.keys(PP.PARAM_FIELDS[k] || {}).every((f) => gbnf.split('\n').find((l) => l.startsWith(`num-${k} ::= `))?.includes(`"${f}"`))), 'every number setting an equation may drive takes "= expression"');
   const schemaKinds = Object.values(schema.$defs).map((d) => d.properties?.kind?.const).filter(Boolean);
-  ok(!missing([...kinds.features, ...kinds.top.filter((k) => k !== 'pcscript')], schemaKinds), `the schema has an object for every statement (${schemaKinds.length})`);
+  ok(!missing([...kinds.features, ...kinds.top.filter((k) => !['pcscript', 'component', 'use', 'end'].includes(k))], schemaKinds), `the schema has an object for every statement (${schemaKinds.length})`);
   ok(schema.$schema === 'https://json-schema.org/draft/2020-12/schema', 'the schema says draft 2020-12');
+
+  section('script grammar: components (MW.933)');
+  componentChecks({ ok, SC, P, gbnf });
 
   section('script grammar: scripts that must be accepted');
   const texts = [];
@@ -158,6 +256,11 @@ export async function runScriptGrammarTests({ ok, section, log = () => {} }) {
   log(`accepted ${accepted} / ${texts.length}; test parts: ${parts.map((x) => x[0]).join(', ')}`);
   ok(accepts('part x\r\nextrude E\r\n  sketch S\r\n'), 'CRLF line ends');
 
+  // 0.16 MW.935: the one-line chain, as typed and as the writer writes it
+  const chains = ['box 40 30 10 | round 2 | shell 1.5 | cut (cylinder 5 20 | move 10 0 0)', 'param w = 40\nbox w 30 10 "Base | plate" | round 1.5 top | bevel 0.5 vertical | shell 1 open top or bottom out', 'box 60 30 8 | cut (cylinder 4 20 | move -20 0 0 | turn 30) | row 3 20 x | ring 4 180 | mirror z', 'prism 0,0 40,0 20,30 10 | scale 2 | hole 4 20 10 | cut (cylinder 4 20 | scale 2 | ring 4)'];
+  const refusedChains = chains.flatMap((c) => [c + '\n', SC.partToScript(SC.scriptToPart(chains[0]).part, { chain: true }).text]).filter((c) => !accepts(c));
+  ok(!refusedChains.length, 'chain lines are accepted' + (refusedChains.length ? ': ' + refusedChains.join(' | ') : ''));
+
   section('script grammar: refused, and accepted on purpose');
   const good = 'sketch S\n  on top\n  point p1 0, 0\nextrude E\n  sketch S\n  depth = 2 * (3 + 1)\n';
   ok(accepts(good), 'the base script of the refusals is accepted');
@@ -208,6 +311,21 @@ export async function runScriptGrammarTests({ ok, section, log = () => {} }) {
   ];
   ok(inject.every((x) => { try { G.scriptFromJson(x); return false; } catch { return true; } }), 'a value cannot start a line or a comment of its own; unknown kinds and an empty list are refused');
   ok(validate(schema, { statements: [{ kind: 'extrude', name: 'E' }] }).length && validate(schema, { statements: [{ kind: 'wobble' }] }).length, 'the schema refuses an extrude without a sketch and an unknown kind');
+
+  section('script: the kernel line');
+  {
+    const src = 'kernel exact\npart "K"\n\nsketch S\n  on top\n  circle c O 5\n  point O 0, 0\n';
+    const base = 'part "K"\n';
+    const named = SC.scriptToPart('kernel exact\n' + base).part;
+    ok(named.kernel === 'exact' && SC.scriptToPart('kernel mesh\n' + base).part.kernel === 'mesh' && SC.scriptToPart(base).part.kernel === undefined, 'a first line kernel exact|mesh is the part\'s kernel; without it the part names none');
+    const back = SC.partToScript(named).text;
+    ok(/^kernel exact$/m.test(back) && SC.scriptToPart(back).part.kernel === 'exact' && !/^kernel /m.test(SC.partToScript(SC.scriptToPart(base).part).text), 'the line is written back, and not written for a part that names none');
+    ok(SC.looksLikeScript('kernel mesh\n' + base), 'a text that starts with the kernel line is a script');
+    const why = (t) => { try { SC.scriptToPart(t); return ''; } catch (e) { return e.message; } };
+    ok(/nurbs/.test(why('kernel nurbs\n' + base)) && /exact, mesh/.test(why('kernel nurbs\n' + base)), 'an unknown kernel is refused and the kernels are listed: ' + why('kernel nurbs\n' + base));
+    ok(why('kernel mesh\nkernel exact\n' + base) !== '', 'two kernel lines are refused');
+    ok(validate(schema, { statements: [{ kind: 'kernel', name: 'exact' }] }).length === 0 && /^kernel exact$/m.test(G.scriptFromJson({ statements: [{ kind: 'kernel', name: 'exact' }, { kind: 'part', name: 'K' }] })), 'the schema and its writer have the kernel statement');
+  }
 
   // 0.15 MW.435: the bracket on the "Coming from other code CAD" page is run from the page itself, so the page cannot drift
   section('script grammar: the part script on the code CAD page builds the bracket');

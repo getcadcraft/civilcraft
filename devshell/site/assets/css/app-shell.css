@@ -568,6 +568,7 @@ body.shell-panel-dragging, body.shell-panel-dragging * { cursor: grabbing !impor
 .shell-panel-menu button { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .35rem .75rem; font: inherit; text-align: left; color: var(--ink); background: transparent; border: 0; border-left: var(--pen-3) solid transparent; }
 .shell-panel-menu button:hover, .shell-panel-menu button:focus { background: var(--sheet); border-left-color: var(--layer); outline: none; }
 .shell-panel-menu .bi { color: var(--layer); }
+.shell-panel-menu .shell-panel-menu-sep { height: 0; margin: .25rem .5rem; padding: 0; border-top: var(--pen-1, 1px) solid var(--rule, var(--ink)); opacity: .45; list-style: none; }
 
 /* 0.7 PANEL-COMPACT item 3: panels grouped as tabs in one frame. The tab strip replaces the name in the showing panel's bar. */
 body.app-shell > main > aside.shell-tab-off { display: none !important; }
@@ -803,6 +804,8 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 @media (pointer: coarse) { .shell-recent-note, .shell-recent-note-input { height: 2.5rem; } }
 .shell-recent-clear { justify-self: start; padding: 0; font: inherit; font-size: var(--fs-sm); color: var(--ink-2); background: none; border: 0; text-decoration: underline; cursor: pointer; }
 .shell-recent-clear:hover { color: var(--ink); }
+.shell-recent-foot { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }   /* MW.1003: Save list beside Clear */
+.shell-recent-said:empty { display: none; }
 
 /* Add-ons' shared UI (assets/js/app-addons.js, 0.4 item A.6): a run of buttons in a toolbar without groups, and a
    section at the end of a side panel. */
@@ -883,17 +886,19 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 .shell-assist-entry[data-outcome="refused"] .shell-assist-outcome,
 .shell-assist-entry[data-outcome="error"] .shell-assist-outcome { color: var(--layer-red); font-weight: 600; }
 .app-bar-assist { border-color: var(--layer-orange); }
-.app-bar-assist .bi { color: var(--layer-orange); }
+.app-bar-assist .app-bar-assist-mark { width: 1.15em; height: 1.15em; vertical-align: -0.2em; color: var(--layer-orange); }
 .app-bar-assist[hidden] { display: none; }
 /* AC.19: the light. A dot on the plug icon; the state is also in the title and the click menu (never colour alone). */
-.app-bar-assist { position: relative; }
-.app-bar-assist-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--bs-secondary-color, #8a8f98); box-shadow: 0 0 0 1px var(--bs-body-bg, #fff); }
-.app-bar-assist[data-assist-state="connected"] .app-bar-assist-dot { background: var(--layer-green, #2e9e5b); }
-.app-bar-assist[data-assist-state="listening"] .app-bar-assist-dot { background: var(--layer-green, #2e9e5b); opacity: .55; }
-.app-bar-assist[data-assist-state="waiting"] .app-bar-assist-dot { background: var(--layer-orange, #e08a00); }
-.app-bar-assist[data-assist-state="failed"] .app-bar-assist-dot { background: var(--layer-red, #d33b3b); }
+.app-bar-assist { position: relative; padding-right: 15px; }
+.app-bar-assist-dot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; background: transparent; border: 1.5px solid var(--bs-secondary-color, #8a8f98); }
+/* Three answers (owner 2026-12-17): green = an assistant is connected; red = set up, not connected; grey outline = not set up. */
+.app-bar-assist[data-assist-state="connected"] .app-bar-assist-dot { border: 0; background: var(--layer-green, #2e9e5b); box-shadow: 0 0 0 1px var(--bs-body-bg, #fff); }
+.app-bar-assist:is([data-assist-state="listening"], [data-assist-state="waiting"], [data-assist-state="failed"]) .app-bar-assist-dot { border: 0; background: var(--layer-red, #d33b3b); box-shadow: 0 0 0 1px var(--bs-body-bg, #fff); }
+.app-bar-assist-copy[hidden] { display: none; }
+/* FX.1343: in a layout's own title bar the mark takes that bar's ink (its gray did not show on the dark bar) */
+.app-bar-assist.ws-shell-btn[data-assist-state] .app-bar-assist-mark { color: inherit; }
 .app-bar-assist[data-assist-state="off"] { border-color: transparent; }
-.app-bar-assist[data-assist-state="off"] .bi, .app-bar-assist[data-assist-state="listening"] .bi, .app-bar-assist[data-assist-state="waiting"] .bi { color: var(--bs-secondary-color, #8a8f98); }
+.app-bar-assist:is([data-assist-state="off"], [data-assist-state="listening"], [data-assist-state="waiting"]) .app-bar-assist-mark { color: var(--bs-secondary-color, #8a8f98); }
 
 /* ==== Phones and fold phones (assets/js/app-phone.js; 0.5 Track PH, session `phones`, owner 2026-10-15) ====
  * Every rule below hangs off a class only app-phone.js sets (html.cc-phone, cc-compact, cc-land, cc-tb-closed, cc-tb-bottom,
@@ -1486,6 +1491,16 @@ body.app-shell [class*="-tool-label"] { color: var(--layer, var(--action)); font
 .nh-dots li.on { background: var(--ink, #111); }
 .nh-dots li.past { opacity: .5; background: var(--ink, #111); }
 .nh-foot { display: flex; gap: .4rem; align-items: center; }
+/* choose your layout (app-newhere.js): four drawn screens, two across; currentColor, so they read on the plain card and on the colored toast */
+.nh-looks { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.nh-look { display: flex; flex-direction: column; gap: .25rem; margin: 0; padding: .35rem; border: var(--pen-1, 1px) solid var(--rule, #888); cursor: pointer; }
+.nh-look:has(input:checked) { border: var(--pen-2, 2px) solid currentColor; padding: calc(.35rem - 1px); background: var(--sheet-2, #eee); }
+.nh-look svg { width: 100%; height: auto; border: 1px solid currentColor; }
+.nh-look-name { display: flex; gap: .3rem; align-items: center; font-size: .85rem; line-height: 1.2; }
+.nh-look .nh-s-bar { fill: currentColor; fill-opacity: .22; stroke: currentColor; stroke-width: .6; }
+.nh-look .nh-s-panel { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: .6; }
+.nh-look .nh-s-tool { fill: currentColor; fill-opacity: .7; }
+.nh-look .nh-s-part { fill: none; stroke: currentColor; stroke-width: 1; stroke-linejoin: round; }
 .nh-grow { flex: 1; }
 .newhere-ring { position: fixed; inset: auto; margin: 0; padding: 0; background: transparent; border: 3px solid var(--ink, #111); border-radius: 4px; box-shadow: 0 0 0 3px var(--sheet, #fff), 0 0 0 6px var(--ink, #111); pointer-events: none; overflow: visible; }
 .newhere-ring:not(:popover-open) { display: none; }
@@ -1688,3 +1703,25 @@ body.shell-dlg-compact dialog[open] [class*="-head"] button:has(> .bi-x-lg:only-
 .cc-wl-bar { flex: none; margin-inline: .4em; opacity: .55; font-weight: 400; }
 /* a bar narrower than this has no room beside the app name and its buttons: the name is not drawn there (the tab and window title still carry it), so it can never collide with anything (FX.1150) */
 @media (max-width: 1279.98px) { .cc-wl { display: none; } }
+
+/* ==== Settings > Global > Color theme (app-theme-editor.js; lab builds). The preview reads the theme's own tokens, so it follows each change. */
+.shell-theme-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: .25rem .75rem; }
+.shell-theme-color { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.shell-theme-color input[type="color"] { flex: none; width: 2.25rem; height: 1.5rem; padding: 0; }
+.shell-theme-preview { border: 1px solid var(--line); margin: .5rem 0; background: var(--sheet); }
+.shell-theme-pv-title { display: block; padding: .25rem .5rem; background: var(--pro-title, var(--sheet-2)); color: var(--pro-title-ink, var(--ink)); }
+.shell-theme-pv-panel { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: .5rem; padding: .5rem; background: var(--sheet-2); color: var(--ink); border: 1px solid var(--line); }
+.shell-theme-pv-second { color: var(--ink-2); }
+.shell-theme-pv-btn { padding: .125rem .5rem; background: var(--action); color: var(--on-action); }
+.shell-theme-pv-select { padding: .125rem .5rem; border: 2px solid var(--select, var(--action)); }
+.shell-theme-pv-warn { color: var(--warn, var(--ink)); }
+.shell-theme-check ul { margin: 0 0 .5rem; padding-inline-start: 1.25rem; }
+.shell-theme-check p { margin-bottom: .25rem; }
+/* a pair is hard to read: the section's own words and fields take the built-in colors (the script sets the tokens here) */
+.shell-theme-safe { background: var(--sheet-2); color: var(--ink); }
+.shell-theme-safe :is(legend, h3, label, p, li, input, select, .shell-theme-color span) { color: var(--ink); }
+.shell-theme-safe .shell-theme-preview .shell-theme-pv-panel > span:first-child { color: var(--ink); }
+.shell-theme-safe .shell-theme-pv-second { color: var(--ink-2); }
+.shell-theme-safe .shell-theme-pv-btn:not(.shell-theme-pv-select) { color: var(--on-action); }
+.shell-theme-safe .shell-theme-pv-title { color: var(--pro-title-ink, var(--ink)); }
+.shell-theme-safe .shell-theme-pv-warn { color: var(--warn, var(--ink)); }

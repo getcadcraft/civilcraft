@@ -2,7 +2,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 // lane: browser
 /**
- * browser-screen-tour.mjs: 0.15 MW.874 on the lab pages /lab/partcraft and /lab/modelcraft (one script for both apps).
+ * browser-screen-tour.mjs: 0.15 MW.874, 0.16 MW.972 on the lab pages of the eight apps (one script; argv[2] may name some of them, comma-separated).
+ *   Also: Rail and Focus walk only what they show.
  *   1. Help, Tour of the screen: the pointer goes to each stop in turn; Back returns; Esc and Close remove it
  *   2. a second layout (pro-cad1 against the classic one): every stop lands on something on screen; none points at nothing
  *   3. a phone width: the card stays on screen and clear of its target
@@ -27,11 +28,14 @@ async function open(app, q, { w = 1440, h = 900, reduced = false, newhere = true
   page.on('console', (m) => { if (m.type() === 'error') { if (/429/.test(m.text())) limited++; else problems.push(app + ' console: ' + m.text()); } });
   page.on('pageerror', (e) => problems.push(app + ' pageerror: ' + e.message));
   await page.goto(`${BASE}/lab/${app}${q}`, { waitUntil: 'load', timeout: 120000 });
-  await page.waitForFunction((a) => window[a] && window.ccScreenTour, app, { timeout: 90000 });
+  await page.waitForFunction(() => window.ccScreenTour && window.ccScreenTour.has(), null, { timeout: 90000 });
   await page.waitForTimeout(2500);
   return { ctx, page };
 }
-const dirty = (page, app) => page.evaluate((a) => (a === 'modelcraft' ? window.modelcraft.model.dirty : window.partcraft.dirty), app);
+// PartCraft and ModelCraft say it themselves; the others mark a changed file in the tab title, so an unchanged title stands for "not changed"
+const dirty = (page, app) => page.evaluate((a) => (a === 'modelcraft' ? window.modelcraft.model.dirty : a === 'partcraft' ? window.partcraft.dirty : document.title), app);
+const clean = (app) => (app === 'partcraft' || app === 'modelcraft' ? false : null);
+const APPS = (process.argv[2] || 'partcraft,modelcraft,bimcraft,cadcraft,civilcraft,detailcraft,markupcraft,takeoffcraft').split(',');
 const stopState = (page) => page.evaluate(() => {
   const card = document.querySelector('[data-cc-screen-tour]'), ring = document.querySelector('[data-cc-stour-ring]'), ptr = document.querySelector('[data-cc-pointer]');
   if (!card) return null;
@@ -71,7 +75,7 @@ async function walk(page, label) {
 }
 
 try {
-  for (const app of ['partcraft', 'modelcraft']) {
+  for (const app of APPS) {
     console.log(`\n== ${app}: classic layout`);
     let { ctx, page } = await open(app, '?workspace=classic');
     ok(await page.evaluate(() => window.ccScreenTour.has()), 'the tour has stops on this screen');
@@ -81,7 +85,8 @@ try {
     let s = await stopState(page);
     ok(s && /^1 of \d+$/.test(s.count), 'Help, Tour of the screen opens at stop 1', s?.count);
     const ids = await walk(page, 'classic');
-    ok(ids.length >= 4 && ids[0] === 'tools' && ids.includes('view'), `the stops in order: ${ids.join(', ')}`);
+    const toolsFirst = app !== 'bimcraft';   // BimCraft's classic screen has no tool bar
+    ok(ids.length >= 4 && (!toolsFirst || ids[0] === 'tools') && ids.includes('view') && ids.includes('search') && ids.includes('help'), `the stops in order: ${ids.join(', ')}`);
     await page.screenshot({ path: `tmp/mw874/${app}-classic-last.png` });
     // Back returns
     const before = (await stopState(page)).id;
@@ -97,7 +102,7 @@ try {
     await openFromHelp(page);
     await page.click('[data-tour-k="close"]'); await page.waitForTimeout(150);
     ok(await page.evaluate(() => !document.querySelector('[data-cc-screen-tour]') && !document.querySelector('[data-cc-pointer]')), 'Close removes it');
-    ok((await dirty(page, app)) === d0 && d0 === false, 'the file is not marked changed');
+    ok((await dirty(page, app)) === d0 && (clean(app) === null || d0 === false), 'the file is not marked changed');
     await ctx.close();
 
     console.log(`\n== ${app}: another layout (pro-cad1)`);
@@ -107,8 +112,19 @@ try {
     ok(ids2.length >= 3 && ids2.includes('view'), `stops in this layout: ${ids2.join(', ')} (the classic one had ${ids.join(', ')})`);
     await page.screenshot({ path: `tmp/mw874/${app}-pro-last.png` });
     await page.keyboard.press('Escape');
-    ok((await dirty(page, app)) === false, 'still not marked changed');
+    ok(clean(app) === null || (await dirty(page, app)) === false, 'still not marked changed');
     await ctx.close();
+
+    for (const ws of ['rail', 'focus']) {
+      console.log(`\n== ${app}: ${ws}`);
+      ({ ctx, page } = await open(app, `?workspace=${ws}`));
+      ok(await page.evaluate(() => window.ccScreenTour.open()), `${ws}: the tour opens`);
+      await page.waitForTimeout(300);
+      const idsW = await walk(page, ws);
+      ok(idsW.includes('view'), `stops in ${ws}: ${idsW.join(', ')}`);
+      await page.screenshot({ path: `tmp/mw874/${app}-${ws}.png` });
+      await ctx.close();
+    }
 
     console.log(`\n== ${app}: phone width, reduced motion, start card`);
     ({ ctx, page } = await open(app, '?workspace=classic', { w: 390, h: 800, reduced: true }));

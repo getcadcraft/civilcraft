@@ -2,25 +2,19 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-newhere.mjs — "I'm new…" (assets/js/app-newhere.js, assets/layouts/elements/app-newhere.inc) in an app's dev build:
- *   - /use (release builds) never loads it
+ *   - /use (release builds) never reads the lab's script (releases load their own locked copy, from 0.12.1)
  *   - first visit: the one-line offer appears; "No thanks" remembers (cc-newhere = skipped) and it does not come back
  *   - tours switched off in Settings: no offer
- *   - Help › I'm new… opens the card; five steps (welcome, apps, settings, help, done) with Back / Next
+ *   - Help › I'm new… opens the card; six steps (welcome, choose your layout, apps, settings, help, done) with Next (MW.973: browser-newhere-layout.mjs covers the layout step)
  *   - the apps step lists all eight, marks this one "You are here" and suggests the one picked in step 1
  *   - the settings step: the tours checkbox writes cc-tours; "Open Settings" steps the card aside and it returns when Settings closes
  *   - the help step: "Show me" opens the Help panel
  *   - Finish remembers (cc-newhere = done); Esc closes without changing a finished tour
  *
  *   node tools/shell-test/browser-newhere.mjs [--apps cadcraft,bimcraft]
- * Run as root (a session minted for the shell's test admin). One app at a time.
+ * Run on the workstation (tools/gpu-remote/run.sh --lab) or as root here. One app at a time.
  */
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const BASE = 'https://getcadcraft.com';
+import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const APPS = (opt('--apps') || 'cadcraft').split(',');
@@ -28,26 +22,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
 
-const curl = (url, cookie) => execFileSync('curl', ['-sk', '--resolve', 'getcadcraft.com:443:127.0.0.1', ...(cookie ? ['-b', cookie] : []), url], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/shell-test/admin.php'), 'session'], { encoding: 'utf8' }));
+const browser = await launch({ webgl: true });
+const newCtx = async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  await ctx.addCookies(labCookie());
+  return ctx;
+};
 
 console.log('== the release gate');
 for (const slug of APPS) {
-  ok(curl(`${BASE}/lab/${slug}`, minted.cookie).includes('app-newhere.js'), `${slug}: /lab (dev) loads app-newhere.js`);
-  ok(!curl(`${BASE}/use/${slug}`).includes('app-newhere.js'), `${slug}: /use (release) does not`);
+  const lab = await newCtx(), pub = await browser.newContext();
+  ok((await (await lab.request.get(`${BASE}/lab/${slug}`)).text()).includes('app-newhere.js'), `${slug}: /lab (dev) loads app-newhere.js`);
+  ok(!(await (await pub.request.get(`${BASE}/use/${slug}`)).text()).includes('assets/scripts/app-newhere.js'), `${slug}: /use (release) does not read the lab's script`);
+  await lab.close(); await pub.close();
 }
 
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const pw = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, pw, s)).find((p) => fs.existsSync(p));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const [cn, cv] = minted.cookie.split('=');
-const newCtx = async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
-  await ctx.addCookies([{ name: cn, value: cv, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
-  return ctx;
-};
 const open = async (ctx, slug) => { const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('  pageerror: ' + e.message)); await p.goto(`${BASE}/lab/${slug}`, { waitUntil: 'load' }); await p.waitForFunction(() => !!window.cadcraftNewHere, null, { timeout: 15000 }); return p; };
 const card = (p) => p.evaluate(() => { const c = document.querySelector('[data-newhere]'); return !!c && c.matches(':popover-open'); });
 const title = (p) => p.evaluate(() => document.querySelector('[data-newhere-title]').textContent);
@@ -83,14 +72,16 @@ try {
     ok((await title(page)) === 'Welcome', 'step 1: Welcome');
     await page.selectOption('#nh-task', '1');          // building models → BimCraft
     await press(page, '[data-newhere-next]');
-    ok((await title(page)) === 'The eight apps', 'step 2: the eight apps');
+    ok((await title(page)) === 'Choose your layout' && (await page.evaluate(() => document.querySelectorAll('.nh-look').length)) === 4, 'step 2: choose your layout, four previews');
+    await press(page, '[data-newhere-next]');
+    ok((await title(page)) === 'The eight apps', 'step 3: the eight apps');
     const apps = await page.evaluate(() => ({ n: document.querySelectorAll('.nh-app').length, here: document.querySelector('.nh-here .nh-app-name')?.firstChild.textContent, pick: document.querySelector('.nh-rec .nh-app-name')?.firstChild.textContent }));
     ok(apps.n === 8, 'all eight apps are listed');
     ok(apps.here && apps.pick === 'BimCraft', `this app is marked; the suggestion follows step 1 (${apps.pick})`);
     ok((await page.evaluate(() => document.querySelector('[data-newhere-next]').textContent)) === 'Next', 'the Next button has its words (no raw key)');
     ok(await page.evaluate(() => [...document.querySelectorAll('.newhere .nh-foot button')].filter((b) => b.getClientRects().length).map((b) => b.dataset.newhereNext !== undefined).join() === 'true' && !!document.querySelector('[data-newhere-close]').getClientRects().length), 'one button, Next: no Back or Skip, the X closes (owner 2026-11-12)');
     await press(page, '[data-newhere-next]');
-    ok((await title(page)) === 'Settings', 'step 3: Settings');
+    ok((await title(page)) === 'Settings', 'step 4: Settings');
     await page.evaluate(() => document.querySelector('.newhere .nh-check input').click());
     ok((await store(page, 'cc-tours')) === null, 'the tours checkbox (turned on) removes cc-tours');
     await press(page, '[data-k="settings"]'); await sleep(500);
@@ -99,12 +90,12 @@ try {
     ok(await card(page), 'Settings closed: the card is back on the same step');
     ok((await title(page)) === 'Settings', '… still on Settings');
     await press(page, '[data-newhere-next]');
-    ok((await title(page)) === 'Help and information', 'step 4: Help and information');
+    ok((await title(page)) === 'Help and information', 'step 5: Help and information');
     await press(page, '.nh-row .nh-btn');              // the first row: Help panel
     await sleep(400);
     ok(await page.evaluate(() => !document.querySelector('[data-help-panel]').hidden), 'Show me opens the Help panel');
     await press(page, '[data-newhere-next]');
-    ok((await title(page)) === "You're set", 'step 5: done');
+    ok((await title(page)) === "You're set", 'step 6: done');
     ok((await page.evaluate(() => document.querySelector('[data-newhere-next]').textContent)) === 'Finish', 'the last step says Finish');
     await press(page, '[data-newhere-next]');
     ok(!(await card(page)) && (await store(page, 'cc-newhere')) === 'done', 'Finish: closed, remembered as done');

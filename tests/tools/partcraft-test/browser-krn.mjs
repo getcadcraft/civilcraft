@@ -21,14 +21,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startHarness, cliArgs } from './browser-harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
 const { PARTS, REFUSED, P, holes100, thirty, dimensioned, mergedRef, variableFillet } = await import('./krn-parts.mjs');
-const { readStep } = await import(path.join(REPO, 'lib/step/read.js'));
-const S = await import(path.join(REPO, 'public_html/assets/apps/partcraft/dev/sketch.js'));
+const { readStep } = await import(pathToFileURL(path.join(REPO, 'lib/step/read.js')).href);
+const S = await import(pathToFileURL(path.join(REPO, 'public_html/assets/apps/partcraft/dev/sketch.js')).href);
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const PERF = process.argv.includes('--perf'), ONLY = arg('--only'), SKIP_SUITES = process.argv.includes('--skip-suites');
 const PY = path.join(HERE, 'venv/bin/python');
@@ -71,6 +71,68 @@ const regen = () => pc(() => {
 const table = [];
 const fmtE = (x) => (x === null || x === undefined ? '—' : x === 0 ? '0' : x.toExponential(2));
 
+// ------------------------------------------------------------------ a part that names its kernel (--only kernel-line)
+async function kernelLine() {
+  console.log('\n== the kernel a script names');
+  await setAddon(false); reqs.length = 0; await h.open();
+  const script = (kernel) => `pcscript 1\nkernel ${kernel}\npart "Kernel plate"\n  resolution 256\n\nsketch Sketch1\n  on top\n  point p1 0, 0\n  point p2 80, 0\n  point p3 80, 50\n  point p4 0, 50\n  line l1 p1 p2\n  line l2 p2 p3\n  line l3 p3 p4\n  line l4 p4 p1\n  point c 20, 25\n  circle h c 3\n\nextrude Extrude1\n  sketch Sketch1\n  depth = 10\n`;
+  const want = (80 * 50 - Math.PI * 9) * 10;
+  const state = () => pc(() => { const w = window.partcraft, g = w.regen, c = document.querySelector('[data-kernel]'); return { named: w.part.kernel || null, on: !!window.ccExactSolids?.on, krn: g?.krn ? g.krn.engine + (g.krn.fallback ? ' FALLBACK' : '') : null, volume: g?.stats?.volume, chip: c.textContent, kind: c.dataset.krn || '', status: document.querySelector('[data-status]').textContent, undo: w.undoDepth }; });
+  const openScript = async (kernel, until) => {
+    await page.click('#pc-tab-params'); await page.waitForTimeout(300);
+    await page.setInputFiles('input[data-script-file]', { name: 'plate.pcscript', mimeType: 'text/plain', buffer: Buffer.from(script(kernel)) });
+    await page.waitForFunction(([k, e]) => { const w = window.partcraft; return w.part.kernel === k && !!w.regen?.stats && (e ? !!w.regen.krn : !w.regen.krn); }, [kernel, until], { timeout: 60000 }).catch(() => {});
+    await built(); await page.waitForTimeout(700);
+    return state();
+  };
+  let a = await openScript('exact', true);
+  console.log('  ' + JSON.stringify(a));
+  ok(a.named === 'exact' && a.on && a.krn === 'nurbs' && a.kind === 'nurbs', `kernel exact: the Exact Solids add-on was off, is switched on, and builds the part (${a.krn}, chip "${a.chip}")`);
+  ok(/Exact Solids/.test(a.status), 'the status line says so: ' + a.status);
+  ok(rel(a.volume, want) < 1e-9, `exact volume ${a.volume} against ${want}`);
+  await page.screenshot({ path: path.join(args.out, 'kernel-exact.png') });
+  const b = await openScript('mesh', false);
+  console.log('  ' + JSON.stringify(b));
+  ok(b.named === 'mesh' && b.on && b.krn === null && b.kind === '' && b.chip === 'Mesh kernel', `kernel mesh: the same part on the default kernel, the add-on still on (chip "${b.chip}")`);
+  ok(rel(b.volume, want) < 1e-4, `mesh volume ${b.volume} agrees to 4 digits (${fmtE(rel(b.volume, want))})`);
+  await page.screenshot({ path: path.join(args.out, 'kernel-mesh.png') });
+  // the menu changes the part's own line, one undo step
+  await page.click('[data-kernel]');
+  await page.getByRole('menuitem', { name: /Exact Solids/ }).or(page.locator('li, button', { hasText: /^\s*Exact Solids\s*$/ })).first().click();
+  await page.waitForFunction(() => !!window.partcraft.regen?.krn, null, { timeout: 30000 }).catch(() => {});
+  const c = await state();
+  ok(c.named === 'exact' && c.krn === 'nurbs' && c.undo === b.undo + 1, `the kernel menu changes the part's line and rebuilds (${c.named}, ${c.krn}, undo ${b.undo} → ${c.undo})`);
+  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => window.partcraft.part.kernel === 'mesh' && !window.partcraft.regen?.krn, null, { timeout: 30000 }).catch(() => {});
+  const d = await state();
+  ok(d.named === 'mesh' && d.krn === null && d.chip === 'Mesh kernel' && d.kind === '', 'Undo takes the choice back: ' + d.named + ', chip ' + d.chip);
+  // switched off by hand, it is not switched on again by the same part
+  await openScript('exact', true);
+  await pc(() => window.ccAddons.loader ? window.ccAddons.loader.setEnabled('exact-solids', false) : window.ccAddons.setEnabled('exact-solids', false));
+  await page.waitForTimeout(1500);
+  const e = await state();
+  ok(e.named === 'exact' && !e.on && e.krn === null && e.chip === 'Mesh kernel', `the add-on switched off by hand stays off; the chip says the mesh kernel builds (${e.chip})`);
+  // Python: cadcraft.part.kernel
+  await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}), python: true }; localStorage.setItem(k, JSON.stringify(p)); });
+  await h.open();
+  await page.waitForSelector('.pyp-ta', { state: 'attached', timeout: 60000 });
+  await openScript('exact', true);
+  await pc(() => { const ta = document.querySelector('.pyp-ta'); ta.value = 'import cadcraft\nprint("was", cadcraft.part.kernel())\ncadcraft.part.kernel("mesh")\nprint("now", cadcraft.part.kernel())\n'; ta.dispatchEvent(new Event('input')); document.querySelector('.pyp-con').textContent = ''; [...document.querySelectorAll('.pyp-bar .pyp-b')].find((x) => x.textContent.trim() === 'Run').click(); });
+  await page.waitForFunction(() => /Done in|Traceback|Error/.test(document.querySelector('.pyp-con').textContent), null, { timeout: 90000 }).catch(() => {});
+  await built(); await page.waitForTimeout(700);
+  const out = await pc(() => document.querySelector('.pyp-con').textContent), f = await state();
+  ok(/was exact/.test(out) && /now mesh/.test(out) && f.named === 'mesh' && f.krn === null, `Python cadcraft.part.kernel: ${out.replace(/\n/g, ' | ').slice(0, 200)}`);
+  await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); delete p.on.python; localStorage.setItem(k, JSON.stringify(p)); });
+  const errs = h.problems.filter((x) => !/exact-solids\/help\/help\.js/.test(x));
+  ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.join(' | ').slice(0, 600) : ''));
+}
+if (ONLY === 'kernel-line') {
+  try { await kernelLine(); } catch (err) { await h.failed(err); }
+  await setAddon(false).catch(() => {});
+  await h.finish();
+  process.exit(process.exitCode || 0);
+}
+
 try {
   // ------------------------------------------------------------------ off: the shipped default
   console.log('\n== the add-on is off (the default): nothing of the kernel is loaded');
@@ -80,7 +142,8 @@ try {
   await openPart(plate.make().part);
   let g = await regen();
   ok(!g.krn && g.named && rel(g.stats.volume, plate.volume) > 1e-6, `off: the plate is the mesh kernel's (volume ${g.stats.volume}, ${fmtE(rel(g.stats.volume, plate.volume))} from the closed form: facets)`);
-  ok(!fetched(/\/dev\/kernel(-smlib)?\/|krn-worker|krn-build|krn-tools|vendor\/smlib|addons\/exact-solids\/(main|surfaces)/).length, 'off: no file of the contract, the engines or the add-on\'s code was fetched: ' + (fetched(/\/dev\/kernel(-smlib)?\/|krn-worker|krn-build|krn-tools|vendor\/smlib|addons\/exact-solids\/(main|surfaces)/).join(', ') || 'none'));
+  const exactFiles = /\/dev\/kernel(-smlib)?\/(?!index\.js|engine-mesh\.js)|krn-worker|krn-build|krn-tools|vendor\/smlib|addons\/exact-solids\/(main|surfaces)/;
+  ok(!fetched(exactFiles).length, 'off: no file of the exact engines or the add-on\'s code was fetched: ' + (fetched(exactFiles).join(', ') || 'none'));
   const listed = await pc(() => (window.ccAddons.list().find((a) => a.id === 'exact-solids') || {}).state);
   ok(listed === 'off', 'off: Exact Solids is in the add-on list, off (' + listed + ')');
 
@@ -369,6 +432,7 @@ try {
   for (const r of table) console.log(`| ${r.part} | ${r.expected} | ${r.measured} | ${fmtE(r.rel)} | ${r.engine}${r.fallback ? ' FALLBACK ' + r.fallback : ''} | ${r.method}${r.by ? ' (' + r.by + ')' : ''} | ${r.ms ?? '—'} | ${r.build ?? '—'} | ${r.faces} / ${r.edges} / ${r.tris} |`);
   const errs = h.problems.filter((x) => !/exact-solids\/help\/help\.js/.test(x));
   ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.join(' | ').slice(0, 600) : ''));
+  await kernelLine();
 } catch (err) { await h.failed(err); }
 await setAddon(false).catch(() => {});
 await h.finish();

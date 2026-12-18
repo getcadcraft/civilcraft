@@ -1,13 +1,13 @@
 ---
-title: Bitta obyektni Live TeamWork bilan birga loyihalash
-summary: CadCraft Studio dagi Live TeamWork sessiyasida nima oʻzgarishini: hamma nuqtalari, trassalari, platformalari va parcellari bitta loyihada, har bir oynada qurilgan yuza, sizning shaxsiy ortga qaytarishingiz va bir xil tarmoqdagi brauzerdan qoʻshilish.
+title: Bitta obyektni TeamWork bilan birga loyihalash
+summary: CadCraft Studio dagi TeamWork sessiyasida nima oʻzgarishini: hamma nuqtalari, trassalari, platformalari va parcellari bitta loyihada, har bir oynada qurilgan yuza, sizning shaxsiy ortga qaytarishingiz va bir xil tarmoqdagi brauzerdan qoʻshilish.
 keywords: live, live teamwork, studio live, birga, hamkorlik, sessiya, jonli ulashish, qoʻshilish, nuqtalar, trassa, yuza, tin, kursor, koʻrsatkich, bir-birini koʻrish, nomlar, rang, tanlov, ortga qaytarish, xost
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Nimani oʻrganasiz
 
-Bir vaqtda bir nechta odam bir loyiha ustida ishlaganda unga nima boʻladi. CadCraft Studio Live TeamWork sessiyasini boshlaydi va unga qoʻshiladi (Jonli ulashish, Qoʻshilish); bu sahifa loyihaning oʻzi haqida.
+Bir vaqtda bir nechta odam bir loyiha ustida ishlaganda unga nima boʻladi. CadCraft TeamWork TeamWork sessiyasini boshlaydi va unga qoʻshiladi (Jonli ulashish, Qoʻshilish); bu sahifa loyihaning oʻzi haqida.
 
 ## Hammasi birga ishlaydi
 

@@ -56,27 +56,46 @@ export const CLIENTS = [
   { id: 'claude-desktop', name: 'Claude Desktop', kind: 'chat', format: 'json', key: 'mcpServers', unverified: false,
     dirs: { win32: '{appdata}/Claude', darwin: '{home}/Library/Application Support/Claude', linux: '{xdgConfig}/Claude' },
     file: 'claude_desktop_config.json', restart: true, install: 'https://claude.ai/download' },
-  { id: 'claude-code', name: 'Claude Code', kind: 'cli', format: 'cli', cmd: 'claude', unverified: false,
+  { id: 'claude-code', skills: '{home}/.claude/skills', name: 'Claude Code', kind: 'cli', format: 'cli', cmd: 'claude', unverified: false,
     addArgs: (entry = ENTRY) => ['mcp', 'add', SERVER_NAME, '--scope', 'user', '--', entry.command, ...entry.args], removeArgs: () => ['mcp', 'remove', SERVER_NAME, '--scope', 'user'], listArgs: ['mcp', 'list'], install: 'https://claude.com/product/claude-code' },
-  { id: 'cursor', name: 'Cursor', kind: 'editor', format: 'json', key: 'mcpServers', unverified: true,
+  { id: 'cursor', skills: '{home}/.cursor/skills', name: 'Cursor', kind: 'editor', format: 'json', key: 'mcpServers', unverified: true,
     dirs: { win32: '{home}/.cursor', darwin: '{home}/.cursor', linux: '{home}/.cursor' }, file: 'mcp.json', install: 'https://cursor.com/downloads' },
-  { id: 'windsurf', name: 'Windsurf', kind: 'editor', format: 'json', key: 'mcpServers', unverified: true,
+  { id: 'windsurf', skills: '{home}/.codeium/windsurf/skills', name: 'Windsurf', kind: 'editor', format: 'json', key: 'mcpServers', unverified: true,
     dirs: { win32: '{home}/.codeium/windsurf', darwin: '{home}/.codeium/windsurf', linux: '{home}/.codeium/windsurf' }, file: 'mcp_config.json', install: 'https://windsurf.com' },
   { id: 'vscode', name: 'Visual Studio Code', kind: 'editor', format: 'json', key: 'servers', typed: true, unverified: true,
     dirs: { win32: '{appdata}/Code/User', darwin: '{home}/Library/Application Support/Code/User', linux: '{xdgConfig}/Code/User' },
     file: 'mcp.json', install: 'https://code.visualstudio.com' },
-  { id: 'codex', name: 'OpenAI Codex CLI', kind: 'cli', format: 'toml', unverified: true,
+  { id: 'codex', skills: '{home}/.codex/skills', name: 'OpenAI Codex CLI', kind: 'cli', format: 'toml', unverified: true,
     dirs: { win32: '{home}/.codex', darwin: '{home}/.codex', linux: '{home}/.codex' }, file: 'config.toml', cmd: 'codex', install: 'https://github.com/openai/codex' },
   { id: 'antigravity', name: 'Google Antigravity', kind: 'editor', format: 'json', key: 'mcpServers', unverified: true,
     dirs: { win32: '{home}/.gemini/config', darwin: '{home}/.gemini/config', linux: '{home}/.gemini/config' }, file: 'mcp_config.json', cmd: 'antigravity', install: 'https://antigravity.google' },
-  { id: 'gemini', name: 'Google Gemini CLI', kind: 'cli', format: 'json', key: 'mcpServers', unverified: true,
+  { id: 'gemini', skills: '{home}/.gemini/skills', name: 'Google Gemini CLI', kind: 'cli', format: 'json', key: 'mcpServers', unverified: true,
     dirs: { win32: '{home}/.gemini', darwin: '{home}/.gemini', linux: '{home}/.gemini' }, file: 'settings.json', cmd: 'gemini', install: 'https://github.com/google-gemini/gemini-cli' },
   // OpenCode (GH.20): its own shape, not mcpServers. Settings: ~/.config/opencode/opencode.json, or opencode.jsonc (comments allowed).
   // Written in the long-standing form mcp.<name> = {type:'local', command:[...], enabled:true}, which OpenCode 2 still reads; a file
   // that already uses OpenCode 2's mcp.servers.<name> gets the entry there. A file with comments is never rewritten (see withEntry).
-  { id: 'opencode', name: 'OpenCode', kind: 'cli', format: 'json', shape: 'opencode', key: 'mcp', unverified: true,
+  { id: 'opencode', skills: '{xdgConfig}/opencode/skills', name: 'OpenCode', kind: 'cli', format: 'json', shape: 'opencode', key: 'mcp', unverified: true,
     dirs: { win32: '{xdgConfig}/opencode', darwin: '{xdgConfig}/opencode', linux: '{xdgConfig}/opencode' }, file: 'opencode.json', alt: ['opencode.jsonc'], cmd: 'opencode', install: 'https://opencode.ai' },
+  // MW.940: the apps below are written by `cadcraft-mcp setup` only (`terminalOnly`): Studio's native file list (connect.rs) does not
+  // hold them until a Studio build adds them, so Studio's Connect your AI and the paste cards leave them out. `extra` = keys the
+  // app wants beside command and args. All are unverified: not yet seen on a real install.
+  { id: 'copilot', name: 'GitHub Copilot CLI', kind: 'cli', format: 'json', key: 'mcpServers', extra: { type: 'local', tools: ['*'] }, unverified: true, terminalOnly: true,
+    dirs: { win32: '{home}/.copilot', darwin: '{home}/.copilot', linux: '{home}/.copilot' }, file: 'mcp-config.json', cmd: 'copilot', skills: '{home}/.copilot/skills', install: 'https://github.com/features/copilot/cli' },
+  { id: 'cline', name: 'Cline', kind: 'editor', format: 'json', key: 'mcpServers', unverified: true, terminalOnly: true,
+    dirs: { win32: '{appdata}/Code/User/globalStorage/saoudrizwan.claude-dev/settings', darwin: '{home}/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings', linux: '{xdgConfig}/Code/User/globalStorage/saoudrizwan.claude-dev/settings' },
+    file: 'cline_mcp_settings.json', skills: '{home}/.cline/skills', install: 'https://cline.bot' },
+  { id: 'goose', name: 'Goose', kind: 'cli', format: 'yaml', unverified: true, terminalOnly: true,
+    dirs: { win32: '{appdata}/Block/goose/config', darwin: '{home}/.config/goose', linux: '{xdgConfig}/goose' }, file: 'config.yaml', cmd: 'goose', skills: '{home}/.config/goose/skills', install: 'https://github.com/block/goose' },
+  { id: 'kiro', name: 'Kiro', kind: 'editor', format: 'json', key: 'mcpServers', unverified: true, terminalOnly: true,
+    dirs: { win32: '{home}/.kiro/settings', darwin: '{home}/.kiro/settings', linux: '{home}/.kiro/settings' }, file: 'mcp.json', cmd: 'kiro', skills: '{home}/.kiro/skills', install: 'https://kiro.dev' },
+  { id: 'qwen', name: 'Qwen Code', kind: 'cli', format: 'json', key: 'mcpServers', unverified: true, terminalOnly: true,
+    dirs: { win32: '{home}/.qwen', darwin: '{home}/.qwen', linux: '{home}/.qwen' }, file: 'settings.json', cmd: 'qwen', skills: '{home}/.qwen/skills', install: 'https://github.com/QwenLM/qwen-code' },
+  { id: 'droid', name: 'Factory Droid', kind: 'cli', format: 'json', key: 'mcpServers', typed: true, unverified: true, terminalOnly: true,
+    dirs: { win32: '{home}/.factory', darwin: '{home}/.factory', linux: '{home}/.factory' }, file: 'mcp.json', cmd: 'droid', skills: '{home}/.factory/skills', install: 'https://factory.ai' },
 ];
+
+/** The clients Studio's own Connect your AI can write (its native file list holds them); the rest are for `cadcraft-mcp setup`. */
+export const STUDIO_CLIENTS = CLIENTS.filter((c) => !c.terminalOnly);
 
 /** A path template ({home}, {appdata}, {xdgConfig}) on this OS: the folder separators of that OS. Studio's native side holds the same templates (a test compares them). */
 export const resolveDir = (c, env) => {
@@ -97,7 +116,7 @@ export const entryWithFile = (entry, env) => {
 };
 
 const entryFor = (c, entry, v2) => {
-  if (c.shape !== 'opencode') return c.typed ? { type: 'stdio', ...entry } : { ...entry };
+  if (c.shape !== 'opencode') return c.typed ? { type: 'stdio', ...entry } : { ...(c.extra || {}), ...entry };
   return { type: 'local', command: [entry.command, ...entry.args], ...(entry.env ? { environment: entry.env } : {}), ...(v2 ? {} : { enabled: true }) };
 };
 
@@ -140,9 +159,64 @@ const fileFor = async (c, env, io) => {
   for (const a of c.alt) { const f = join(env, resolveDir(c, env), a); if (await io.exists(f)) return f; }
   return file;
 };
+/**
+ * Goose keeps its servers as a block mapping under `extensions:` in YAML. Like the TOML tables, only our own block is edited as
+ * text; every other line stays as it was. Anything the reader cannot be sure of (tabs, a one-line `extensions: {…}`) is refused.
+ */
+function yamlParts(text) {
+  const lines = String(text).split('\n');
+  const at = lines.findIndex((l) => /^extensions[ \t]*:/.test(l));
+  if (at < 0) return { lines, at, mine: null, indent: 2 };
+  const inline = lines[at].replace(/^extensions[ \t]*:/, '').replace(/(^|[ \t])#.*$/, '').trim();
+  if (inline && inline !== '{}') throw new Error(YAML_REFUSED);
+  let indent = 0, end = lines.length, mine = null;
+  for (let i = at + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l.trim() || /^\s*#/.test(l)) continue;
+    const n = l.length - l.trimStart().length;
+    if (/^ *\t/.test(l)) throw new Error(YAML_REFUSED);
+    if (n === 0) { end = i; break; }
+    if (!indent) indent = n;
+    if (n === indent && new RegExp('^ +(["\']?)' + SERVER_NAME + '\\1[ \\t]*:').test(l)) {
+      let j = i + 1, last = i;
+      for (; j < lines.length; j++) { const m = lines[j]; if (!m.trim()) continue; if (m.length - m.trimStart().length <= indent) break; last = j; }
+      mine = { from: i, to: last + 1 };
+    }
+  }
+  if (inline === '{}' && indent) throw new Error(YAML_REFUSED);
+  return { lines, at, mine, indent: indent || 2, end };
+}
+const YAML_REFUSED = 'CadCraft cannot safely rewrite this YAML settings file (tabs, or "extensions" written on one line). Add the entry by hand.';
+function yamlBlock(entry, indent) {
+  const p = ' '.repeat(indent), q = ' '.repeat(indent * 2);
+  return [p + SERVER_NAME + ':', q + 'name: CadCraft', q + 'type: stdio', q + 'enabled: true', q + 'cmd: ' + JSON.stringify(entry.command), q + 'args: ' + JSON.stringify(entry.args), q + 'timeout: 300', ...(entry.env ? [q + 'envs: ' + JSON.stringify(entry.env)] : [])];
+}
+function yamlWith(text, entry) {
+  const y = yamlParts(text), block = yamlBlock(entry, y.indent);
+  if (y.at < 0) return (text && !text.endsWith('\n') ? text + '\n' : text) + 'extensions:\n' + block.join('\n') + '\n';
+  const lines = y.lines.slice();
+  if (y.mine) lines.splice(y.mine.from, y.mine.to - y.mine.from, ...block);
+  else { lines[y.at] = lines[y.at].replace(/^(extensions[ \t]*:)[ \t]*\{\}/, '$1'); lines.splice(y.at + 1, 0, ...block); }
+  const out = lines.join('\n');
+  return out.endsWith('\n') ? out : out + '\n';
+}
+function yamlWithout(text) {
+  const y = yamlParts(text);
+  if (!y.mine) return text;
+  y.lines.splice(y.mine.from, y.mine.to - y.mine.from);
+  return y.lines.join('\n');
+}
+/** The text of our own table (TOML) or block (YAML), or null. */
+function ownText(c, text) {
+  if (c.format === 'yaml') { const y = yamlParts(text); return y.mine ? y.lines.slice(y.mine.from, y.mine.to).join('\n') : null; }
+  const m = new RegExp('^\\[mcp_servers\\.' + SERVER_NAME + '\\][\\s\\S]*?(?=^\\[|(?![\\s\\S]))', 'm').exec(text);
+  return m ? m[0] : null;
+}
+const AS_TEXT = (c) => c.format === 'toml' || c.format === 'yaml';
+
 /** The `cadcraft` entry object in a settings file text (null when none). */
 export function entryIn(c, text) {
-  if (c.format === 'toml' || !String(text).trim()) return null;
+  if (AS_TEXT(c) || !String(text).trim()) return null;
   const j = c.shape === 'opencode' ? parseLoose(text) : JSON.parse(text);
   if (c.shape === 'opencode') { const m = j && j[c.key]; return (isV2(m) ? m.servers[SERVER_NAME] : m && m[SERVER_NAME]) || null; }
   return (j && j[c.key] && j[c.key][SERVER_NAME]) || null;
@@ -172,9 +246,8 @@ export async function detect(c, env, io) {
 /** The "cadcraft" entry in a settings file: null (none), 'ours' or 'other' (another product's). Throws on a file that is not valid. */
 function entryKind(c, text) {
   let entry = null;
-  if (c.format === 'toml') {
-    const m = new RegExp('^\\[mcp_servers\\.' + SERVER_NAME + '\\][\\s\\S]*?(?=^\\[|(?![\\s\\S]))', 'm').exec(text);
-    entry = m ? m[0] : null;
+  if (AS_TEXT(c)) {
+    entry = ownText(c, text);
   } else if (text.trim()) {
     const e = entryIn(c, text);
     entry = e ? JSON.stringify(e) : null;
@@ -185,11 +258,19 @@ const has = (c, text) => entryKind(c, text) === 'ours';
 
 /** The new text of the settings file with CadCraft added or replaced. Throws when the file is not valid (nothing is guessed). */
 export function withEntry(c, text, entry = ENTRY) {
+  if (c.format === 'yaml') return yamlWith(text || '', entry);
   if (c.format === 'toml') {
     const env = entry.env ? 'env = { ' + Object.entries(entry.env).map(([k, v]) => k + ' = ' + JSON.stringify(v)).join(', ') + ' }\n' : '';
     const block = '[mcp_servers.' + SERVER_NAME + ']\ncommand = ' + JSON.stringify(entry.command) + '\nargs = ' + JSON.stringify(entry.args) + '\n' + env;
     const re = new RegExp('^\\[mcp_servers\\.' + SERVER_NAME + '\\][\\s\\S]*?(?=^\\[|(?![\\s\\S]))', 'm');
-    if (re.test(text)) return text.replace(re, () => block + '\n').replace(/\n{3,}/g, '\n\n');
+    if (re.test(text)) return text.replace(re, (old) => {
+      // blank lines and comments after our keys belong to what follows: they stay as they were
+      const lines = old.split('\n');
+      let n = lines.length;
+      while (n > 1 && /^\s*(#.*)?$/.test(lines[n - 1])) n--;
+      const tail = lines.slice(n).join('\n');
+      return block + (n < lines.length ? tail : '');
+    });
     return (text && !text.endsWith('\n') ? text + '\n' : text) + (text.trim() ? '\n' : '') + block;
   }
   const ind = indentOf(text || '');
@@ -202,6 +283,7 @@ export function withEntry(c, text, entry = ENTRY) {
 }
 
 export function withoutEntry(c, text) {
+  if (c.format === 'yaml') return yamlWithout(text);
   if (c.format === 'toml') {
     const re = new RegExp('\\n?^\\[mcp_servers\\.' + SERVER_NAME + '\\][\\s\\S]*?(?=^\\[|(?![\\s\\S]))', 'm');
     return text.replace(re, '').replace(/\n{3,}/g, '\n\n');
@@ -282,6 +364,6 @@ export function card(c, env = { platform: 'linux', home: '~', appdata: '%APPDATA
   const snippet = c.format === 'cli' && !c.dirs ? [c.cmd, ...c.addArgs()].join(' ') : withEntry(c, '', entryWithFile(ENTRY, env));
   const steps = c.format === 'cli' && !c.dirs
     ? ['Open a terminal.', 'Run the command below.', 'Start ' + c.name + ' and ask it the test prompt.']
-    : ['Open ' + file + ' (it is made if it does not exist; keep anything already in it' + (c.alt ? '; if you use ' + c.alt.join(' or ') + ' instead, open that one' : '') + ').', 'Add the CadCraft entry below (inside "' + (c.key || 'mcp_servers') + '" if the file has one).', c.restart ? 'Restart ' + c.name + ' completely, then ask it the test prompt.' : 'Start ' + c.name + ' and ask it the test prompt.'];
+    : ['Open ' + file + ' (it is made if it does not exist; keep anything already in it' + (c.alt ? '; if you use ' + c.alt.join(' or ') + ' instead, open that one' : '') + ').', 'Add the CadCraft entry below (inside "' + (c.key || (c.format === 'yaml' ? 'extensions' : 'mcp_servers')) + '" if the file has one).', c.restart ? 'Restart ' + c.name + ' completely, then ask it the test prompt.' : 'Start ' + c.name + ' and ask it the test prompt.'];
   return { id: c.id, title: 'Connect ' + c.name, steps, paste: snippet, file, test: TEST_PROMPT, undo: c.format === 'cli' && !c.dirs ? [c.cmd, ...c.removeArgs()].join(' ') : 'Delete the "' + SERVER_NAME + '" entry from ' + file + '.', install: c.install, note: 'CadCraft Studio must be open. Nothing in this entry is a password: Studio keeps the connection secret in a file only you can read.' };
 }

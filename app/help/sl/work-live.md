@@ -1,13 +1,13 @@
 ---
-title: Skupno oblikovanje enega mesta z Live TeamWork
-summary: Kaj se spremeni v CivilCraft med sejo Live TeamWork iz CadCraft Studio: točke, trase, ploščadi in parcele vseh v enem projektu, površje, zgrajeno v vsakem oknu, vaša lastna razveljavitev ter pridružitev iz brskalnika na istem omrežju.
+title: Skupno oblikovanje enega mesta z TeamWork
+summary: Kaj se spremeni v CivilCraft med sejo TeamWork iz CadCraft Studio: točke, trase, ploščadi in parcele vseh v enem projektu, površje, zgrajeno v vsakem oknu, vaša lastna razveljavitev ter pridružitev iz brskalnika na istem omrežju.
 keywords: live, live teamwork, studio live, skupaj, sodelovanje, seja, deli v živo, pridruži se, točke, trasa, površje, tin, kazalec, medsebojni ogled, imena, barva, izbor, razveljavitev, gostitelj
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Kaj se boste naučili
 
-Kaj se zgodi s projektom, medtem ko več ljudi dela nanj hkrati. CadCraft Studio zažene in se pridruži seji Live TeamWork (Deli v živo, Pridruži se); ta stran govori o samem projektu.
+Kaj se zgodi s projektom, medtem ko več ljudi dela nanj hkrati. CadCraft Studio zažene in se pridruži seji TeamWork (Deli v živo, Pridruži se); ta stran govori o samem projektu.
 
 ## Vsi delajo hkrati
 

@@ -54,7 +54,7 @@ const read = (text) => page.evaluate((text) => {
   const out = { err: !!err, layers: layers.map((g) => ({ id: g.id, label: g.getAttribute('inkscape:label'), objs: [...g.children].map((o) => o.getAttribute('data-name')), paths: g.querySelectorAll('path').length })) };
   const box = layers.find((g) => g.id === 'faces')?.querySelector('g[data-name="Box"]');
   out.boxPaths = box ? box.querySelectorAll('path').length : -1;
-  out.dashed = layers.filter((g) => g.id === 'edges' || g.id === 'outline').some((g) => g.querySelector('[stroke-dasharray]'));
+  out.dashed = layers.filter((g) => g.id === 'hidden').some((g) => g.querySelector('[stroke-dasharray]'));
   out.vb = doc.documentElement.getAttribute('viewBox'); out.w = doc.documentElement.getAttribute('width');
   return out;
 }, text);
@@ -82,8 +82,8 @@ ok(Math.abs(edgeH.w - camInfo.w * 100) < 0.5 && Math.abs(edgeH.h - camInfo.h * 1
 r = await save(async () => { await page.selectOption('[data-vs="hidden"]', 'dashed'); await page.uncheck('#mc-vs-shadows'); });
 fs.copyFileSync(r.file, path.join(OUT, '443-view-dashed-noshadow.svg'));
 info = await read(r.text);
-ok(info.dashed, 'dashed lines appear in the edges layer when hidden edges are dashed');
-ok(info.layers.map((l) => l.id).join() === 'faces,edges,outline', 'shadows off: no shadow layer', info.layers.map((l) => l.id).join());
+ok(info.dashed, 'dashed lines appear in the hidden layer when hidden edges are dashed');
+ok(info.layers.map((l) => l.id).join() === 'faces,edges,outline,hidden', 'shadows off: no shadow layer', info.layers.map((l) => l.id).join());
 // 6: perspective, A4
 await ev(() => { const mc = window.modelcraft; mc.cam.persp = true; mc.cam.eye = [8, -9, 5]; mc.view.invalidate(); });
 await frame();

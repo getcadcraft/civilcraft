@@ -68,7 +68,7 @@ try {
     const closed = await page.getAttribute('[data-mesh-closed]', 'data-mesh-closed');
     ok(closed === '1', `${family}: ${name}: the import dialog opens and the solids close (${ms} ms incl. fetching the ${mod} reader)`);
     ok(fetched.filter((m) => m === mod).length === before + 1, `${family}: the ${mod} module was fetched once for it (a cross-format write also fetches the step module) (the page's fetches so far: ${fetched.join(', ')})`);
-    ok(/conversion engine/.test(text) && /feature history, sketches, colors and names are not carried/.test(text), `${family}: the dialog says what the reader leaves out`);
+    ok(/conversion engine/.test(text) && /feature history, sketches, colors and names are not carried|feature history and sketches are not carried/.test(text), `${family}: the dialog says what the reader leaves out`);
     ok(/public files; \d+ of them hold solid faces/.test(text), `${family}: the dialog says how far the reader was tested`);
     ok(!/the solids shown add up to/.test(text), `${family}: no volume warning (the volumes agree)`);
     if (name.endsWith('.CATPart')) ok(/could be shown as solids/.test(text), `${family}: the dialog says only some of the ${bodies} bodies are solids`);

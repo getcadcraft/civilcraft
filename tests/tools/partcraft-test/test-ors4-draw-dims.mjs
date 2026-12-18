@@ -119,6 +119,36 @@ export async function runDrawDimTests({ ok, section, M = null, oc = null }) {
   // an angle is read on the side the figure is put
   const ang2 = clone(drawing); ang2.dims = [clone(DD.dimById(drawing, dAng))];
   { const m = ang2.dims[0]; m.off = [-12, 12]; const q = build(part, ang2).sheet.dims[0]; ok(near(q.value, 90), 'the other side of the corner reads its own angle'); }
+  // MW.1011: Flip to the other angle, and an angle to a line drawn in the view
+  { const lines = [[[0, 0], [10, 0]], [[0, 0], [5, 5 * Math.sqrt(3)]]], at = (o) => DD.angleOf(lines, o).value;
+    const place = [20 * Math.cos(Math.PI / 6), 20 * Math.sin(Math.PI / 6)];
+    const once = DD.flipAngle({ off: place }, { lines }), twice = DD.flipAngle({ off: once }, { lines });
+    ok(near(at(place), 60) && near(at(once), 120) && near(at(twice), 60), 'flip: 60° reads 120°, and 60° again');
+    ok(near(Math.hypot(...once), 20, 1e-3) && near(Math.atan2(once[1], once[0]) * 180 / Math.PI, -60, 1e-2) && near(twice[0], place[0], 1e-3) && near(twice[1], place[1], 1e-3), 'on the next sector\'s bisector, at the same distance, and back');
+    const sq = [[[0, 0], [10, 0]], [[0, 0], [0, 10]]], f90 = DD.flipAngle({ off: [5, 5] }, { lines: sq });
+    ok(near(DD.angleOf(sq, f90).value, 90) && near(f90[0], 5, 1e-3) && near(f90[1], -5, 1e-3), 'a right angle stays 90° and still moves');
+    ok(DD.flipAngle({ off: [1, 1] }, { lines: [[[0, 0], [1, 0]], [[0, 1], [1, 1]]] }) === null, 'parallel lines have no other angle');
+    const map = b.maps.top, e = st(bot), [p, q] = [map.project(e.a), map.project(e.b)].sort((m, n) => m[0] - n[0]);
+    const from = [p[0] + 10, p[1] + 5], to = [from[0] + 10, from[1] + 10 * Math.sqrt(3)];
+    const item = { id: 'a1', kind: 'sketch', view: 'top', shape: 'line', pts: [from, to], pen: 'visible', ends: 'none' };
+    const hit = A.drawnLineAt([item], 'top', [], [from[0] + 5, from[1] + 5 * Math.sqrt(3)], 1);
+    ok(hit?.anchor.k === 'il' && hit.anchor.item === 'a1' && hit.anchor.seg === 0, 'a line drawn on the view is taken hold of');
+    const d4 = fresh(); d4.items = [item];
+    const off = [15, 8];
+    const id = DD.addDim(d4, { view: 'top', type: 'angle', refs: [e, A.stored(hit.anchor)], off });
+    const read = (d) => { const w = build({ ...part, drawing: d }, d); return { w, q: w.sheet.dims.find((x) => x.id === id) }; };
+    let r = read(d4);
+    ok(r.q && !r.q.lost && near(r.q.value, 60, 1e-3), `an edge and a drawn line read ${r.q?.value?.toFixed(3)}°`);
+    const back = P.readPart(P.toJSON({ ...part, drawing: d4 })).drawing;
+    ok(JSON.stringify(back.dims[0].refs) === JSON.stringify(d4.dims[0].refs) && back.items[0].id === 'a1' && P.fileVersion({ ...part, drawing: d4 }) === 137, 'it is saved and read back, and the file says version 137');
+    const gone = clone(d4); gone.items = [];
+    ok(read(gone).q.lost === true, 'with the drawn line deleted the dimension is lost');
+    const moved = clone(d4); moved.items[0].pts[1] = [from[0] + 10, from[1] + 10];
+    r = read(moved); ok(!r.q.lost && near(r.q.value, 45, 1e-3), `it follows the drawn line when that is moved (${r.q.value.toFixed(3)}°)`);
+    const curve = Array.from({ length: 12 }, (_, i) => { const a0 = i * Math.PI / 24, a1 = (i + 1) * Math.PI / 24; return [50 * Math.cos(a0), 50 * Math.sin(a0), 50 * Math.cos(a1), 50 * Math.sin(a1)]; });
+    ok(A.drawnLineAt([], 'top', curve, [(curve[5][0] + curve[5][2]) / 2, (curve[5][1] + curve[5][3]) / 2], 1) === null, 'a piece of a curve is not a line');
+    ok(A.drawnLineAt([], 'top', [[0, 0, 30, 0]], [15, 0.2], 1)?.anchor.item === undefined, 'a straight drawn segment of the view is');
+  }
   // a view scaled and broken still prints true sizes
   { const d2 = clone(drawing); d2.scale = 0.5; DM.addBreak(d2, { of: 'front', axis: 'u', from: 40, to: 60 });
     const q = build(part, d2).sheet; ok(near(item(dW, q).value, 100) && item(dW, q).text === '100' && near(Math.abs(item(dW, q).s[1][0] - item(dW, q).s[0][0]), 80 * 0.5 + 6, 1e-6), 'a view at 1:2 and broken still reads 100 although it is drawn 46 mm long'); }

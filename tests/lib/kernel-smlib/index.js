@@ -134,7 +134,7 @@ export function createSmlibEngine({ load, nurbs = null, id = 'smlib' } = {}) {
   const solids = new Map();   // n → { h (the module's handle), name, topo, rows }
 
   const engine = {
-    id, contract: CONTRACT, loaded: false, caps: capsOf(false, !!nurbs),
+    id, kernel: 'exact', contract: CONTRACT, loaded: false, caps: capsOf(false, !!nurbs),
     ready, primitive, boolean, tessellate, measure, faces, edges, toStep, fromStep, exportSolid, importSolid, feature, transform, dispose,
     /** Not in the contract: how many solids the module holds (the leak check of the gate). */
     live: () => ({ handles: solids.size, native: M ? M.liveCount() : 0 }),

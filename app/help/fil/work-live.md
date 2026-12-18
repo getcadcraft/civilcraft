@@ -1,13 +1,13 @@
 ---
-title: Magdisenyo ng iisang site nang sabay-sabay gamit ang Live TeamWork
-summary: Ang nagbabago sa CivilCraft habang nasa Live TeamWork session ka mula sa CadCraft Studio: ang mga point, alignment, pad at parcel ng lahat sa iisang project, ang surface na binubuo sa bawat window, ang sarili mong undo, at pagsali mula sa browser sa parehong network.
+title: Magdisenyo ng iisang site nang sabay-sabay gamit ang TeamWork
+summary: Ang nagbabago sa CivilCraft habang nasa TeamWork session ka mula sa CadCraft Studio: ang mga point, alignment, pad at parcel ng lahat sa iisang project, ang surface na binubuo sa bawat window, ang sarili mong undo, at pagsali mula sa browser sa parehong network.
 keywords: live, live teamwork, studio live, magkasama, collaborate, session, ibahagi nang live, sumali, points, alignment, surface, tin, cursor, pointer, makita ang isa't isa, pangalan, kulay, pagpili, undo, host
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Ang matututunan mo
 
-Ang nangyayari sa isang project habang maraming tao ang sabay na nagtatrabaho dito. Sinisimulan at sinasalihan ng CadCraft Studio ang Live TeamWork session (I-share nang live, Sumali); ang pahinang ito ay tungkol sa mismong project.
+Ang nangyayari sa isang project habang maraming tao ang sabay na nagtatrabaho dito. Sinisimulan at sinasalihan ng CadCraft Studio ang TeamWork session (I-share nang live, Sumali); ang pahinang ito ay tungkol sa mismong project.
 
 ## Sabay-sabay ang lahat
 

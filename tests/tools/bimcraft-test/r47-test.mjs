@@ -187,7 +187,7 @@ export async function r47Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] })
     const { loadTeamModels } = await imp('team-models.js');
     const uu = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
     const added = [];
-    const addModel = async (f) => { const ent = { name: f.name }; added.push(ent); return ent; };
+    const addModel = async (f, o = {}) => { const ent = { name: f.name, offset: o.offset, rot: o.rot }; added.push(ent); return ent; };
     const asked = [];
     const request = async (p) => { asked.push(p); if (p.includes(uu(4))) return { status: 404, bytes: async () => new Uint8Array() }; return { status: 200, bytes: async () => new Uint8Array([1, 2, 3]) }; };
     const tw = { drawing: uu(1), model: async () => ({ ok: true, hidden: 2, models: [
@@ -200,7 +200,7 @@ export async function r47Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] })
     const r = await loadTeamModels({ tw, addModel, request, have: () => [], FileCtor: class { constructor(parts, name) { this.name = name; this.parts = parts; } } });
     ok(r.ok && r.added.join() === 'structure.ifc', 'only the other BimCraft/IFC models are opened (not this file, not a .dwg)', JSON.stringify(r));
     ok(Math.abs(added[0].offset[0] - 2.5) < 1e-9 && Math.abs(added[0].offset[1] + 1) < 1e-9 && Math.abs(added[0].offset[2] - 0.3) < 1e-9, 'offsets: millimetres in the team model, metres here', JSON.stringify(added[0].offset));
-    ok(r.turned === 1 && r.hidden === 2, 'a turned model is opened unturned and counted; hidden ones are counted', JSON.stringify({ turned: r.turned, hidden: r.hidden }));
+    ok(r.turned === 1 && added[0].rot === 15 && r.hidden === 2, 'the project\'s turn goes to addModel and is counted; hidden ones are counted', JSON.stringify({ turned: r.turned, hidden: r.hidden }));
     ok(r.skipped.some((x) => x.name === 'gone.ifc' && /404/.test(x.why)) && r.skipped.some((x) => x.name === 'site.dwg') && r.skipped.some((x) => x.name === 'off.ifc'), 'unreadable, non-IFC and hidden ones are listed as skipped', JSON.stringify(r.skipped));
     ok(asked.every((p) => p.startsWith('/api/v1/sync/open?drawing=') && /version=\d/.test(p)), 'each file is fetched with the version the project names', asked.join(' '));
     const r2 = await loadTeamModels({ tw, addModel, request, have: () => [uu(2)], FileCtor: class { constructor(p, n) { this.name = n; } } });

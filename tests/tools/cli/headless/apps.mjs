@@ -55,15 +55,18 @@ export function nodeModule(name, from) {
  * the build's manifest.json `imports` (packed: imports.json beside the modules) → the vendor folder's file. Only for the
  * apps that need it (CivilCraft); one resolve hook per app, registered before its first module loads.
  */
-const MAPPED = new Set(['civilcraft']);
+const MAPPED = new Set(['civilcraft', 'modelcraft']);   // modelcraft: three.js by name (its scene adapter, MW.938)
 const hooked = new Set();
 const LOADER = 'data:text/javascript,' + encodeURIComponent('let map = {};\nexport function initialize(d) { map = d || {}; }\n'
   + 'export async function resolve(s, c, next) { return Object.prototype.hasOwnProperty.call(map, s) ? { url: map[s], shortCircuit: true } : next(s, c); }\n');
 function mapImports(slug, dir) {
-  if (!MAPPED.has(slug) || hooked.has(slug)) return;
+  // MW.927: an installed package has no `three` by name, and BimCraft's assistant module imports it (its see-through drafts, drawn
+  // only in a window): the packed vendor copy answers, or every BimCraft edit tool is missing from the installed package
+  const packedBim = slug === 'bimcraft' && dir === path.join(PACKED, slug);
+  if (!(MAPPED.has(slug) || packedBim) || hooked.has(slug)) return;
   hooked.add(slug);
-  let imports = null;
-  for (const f of ['imports.json', 'manifest.json']) { try { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); imports = j.imports || j; break; } catch { /* next */ } }
+  let imports = packedBim ? { three: '/assets/vendor/three/current/three.module.js' } : null;
+  if (!imports) for (const f of ['imports.json', 'manifest.json']) { try { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); imports = j.imports || j; break; } catch { /* next */ } }
   const map = {};
   for (const [spec, url] of Object.entries(imports || {})) {
     const m = /^\/assets\/vendor\/([^/]+)\/(?:current|\d[^/]*)\/(.+)$/.exec(String(url));

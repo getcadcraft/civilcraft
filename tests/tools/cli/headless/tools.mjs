@@ -51,7 +51,7 @@ export const WINDOW_ONLY = {
   bimcraft: { same: { model_save: 'ifc_save' }, only: ['app_info', 'selection_get', 'selection_set', 'usd_export', 'render_still', 'render_queue', 'view_render', 'frame_break'], why: 'they work on what is on screen (USD is written from the 3D view\'s triangles; renders need the window\'s graphics card)' },
   takeoffcraft: { same: { sheets_list: 'takeoff_open', items_list: 'takeoff_open', cad_sheets: 'takeoff_open' }, only: ['app_info', 'marks_add', 'marks_select', 'usd_export', 'legend_open', 'legend_count_start', 'legend_count_status', 'legend_count_result', 'legend_count_add', 'prices_list', 'prices_apply', 'supply_check', 'carbon_check'], why: 'marks by points need the PDF page the window shows, and the 3D check model needs the open sheet (on a DWG / DXF: cad_count_add and cad_measure work here too)' },
   markupcraft: { same: { sheets_list: 'markups_list' }, only: ['app_info', 'pdf_open', 'markup_add', 'markup_status', 'markup_reply', 'markups_export', 'tasks_list', 'task_set', 'task_clear', 'tasks_check', 'revisions_changes', 'pins_list', 'decision_add', 'redline_answer', 'redline_export'], why: 'markups are changed and exported in the window (saving a PDF with markups headless is not built)' },
-  modelcraft: { same: {}, only: '*', why: 'ModelCraft has no headless tools yet (render_still and render_queue need the window\'s graphics card)' },
+  modelcraft: { same: { render_still: 'render_still' }, only: '*', why: 'ModelCraft\'s one headless tool is render_still (a model file to a picture); its other tools, and render_queue, work on the model open in a window' },
   detailcraft: { same: {}, only: '*', why: 'DetailCraft has no headless tools yet' },
   civilcraft: { same: {}, only: ['points_select', 'project_save', 'dwg_export'], why: 'selecting is on screen; the window\'s Save and its DWG drawing (made from its panels) need the window — headless: site_save; LandXML is also opened only in the window' },
   partcraft: { same: {}, only: ['app_info', 'break_run', 'parameter_sensitivity', 'view_screenshot', 'pick_ray', 'assembly_describe', 'assembly_clashes', 'assembly_clearance', 'assembly_group', 'assembly_parts_list_mark', 'assembly_parts_list_tree', 'assembly_move_point', 'assembly_joints', 'assembly_motion_study', 'assembly_joint_set', 'assembly_motion_show', 'assembly_explodes', 'animation_record_explode', 'animation_get', 'animation_clear', 'animation_play', 'animation_video', 'assembly_motion_video'], why: 'app_info describes the window and view_screenshot its view; pick_ray points into that view and part; break_run and parameter_sensitivity run in the window (parameter_sensitivity has no headless twin yet); the assembly tools work on the assembly open in the window' },
@@ -187,6 +187,28 @@ export function headlessTools(env) {
   const tools = [];
   const T = (t) => tools.push(t);
   let civilUsdRun = null, bimUsdRun = null;
+
+  // MW.938: ModelCraft's picture with no window (model.mjs), the same arguments as `cadcraft render`
+  T({ name: 'render_still', group: 'export', title: 'Render a picture of a model',
+    description: 'A rendered picture of a ModelCraft model (.modelcraft, .gltf, .glb or .obj) by path tracing, with no window and no graphics card. The camera is the saved view, or the saved scene named, else the whole model; sky, sun and exposure are the file\'s Render settings. seconds stops early with a noisier picture. Written to a .png or .exr file inside the folders you may use; mean is the picture\'s average colour (0 to 255). Large pictures with many samples take minutes.',
+    inputSchema: obj({
+      path: S.path, out: S.path, width: { type: 'integer', minimum: 16, maximum: 8192, description: 'Default 1280.' }, height: { type: 'integer', minimum: 16, maximum: 8192, description: 'Default 720.' },
+      samples: { type: 'integer', minimum: 1, maximum: 16384, description: 'Samples a pixel. Default: the file\'s Render quality (usually 64).' }, scene: { type: 'string', maxLength: 80, description: 'A saved scene: its name, or its number from 1.' },
+      seconds: { type: 'number', minimum: 0, maximum: 86400, description: 'Time limit for the path tracing.' }, denoise: { type: 'boolean', description: 'Smooth the noise. Default: the file\'s Render settings (on).' }, overwrite: S.overwrite,
+    }, ['path', 'out']),
+    run: async (a, ctx = {}) => {
+      const M = await import('./model.mjs');
+      const format = extOf(a.out);
+      if (!M.RENDER_OUTPUTS.includes(format)) throw new Error('The picture is written to a .png or .exr file.');
+      const real = env.roots.read(a.path);
+      const dest = env.roots.write(a.out, { overwrite: a.overwrite, mine: env.mine });   // refused before the work, not after it
+      const r = await M.renderModel(real, { format, width: a.width, height: a.height, samples: a.samples, scene: a.scene, seconds: a.seconds, denoise: a.denoise,
+        companion: (p) => env.roots.read(p), signal: ctx.signal, onProgress: (p) => { if (p.stage === 'trace') ctx.progress?.(p.samples, p.of); } });
+      writeFileAtomic(dest, r.bytes);
+      env.mine.add(dest);
+      const { bytes, ...info } = r;
+      return { out: dest, bytes: bytes.length, ...info };
+    } });
 
   T({ name: 'files_list', group: 'read', title: 'List files',
     description: 'Files in a folder the assistant may use, newest first, a page at a time (100 unless limit says otherwise). left_out says how many matching files are not in the answer: call again with offset = next_offset, or narrow with name, extensions or folder. Hidden files and links are skipped.',
@@ -471,17 +493,27 @@ export function headlessTools(env) {
       };
     }
     T({ name: 'ifc_save', group: 'save', title: 'Save an IFC model',
-      description: 'Write an IFC model with every change: to its own file (default) or a new .ifc path.',
-      inputSchema: obj({ doc: S.doc, path: S.path, overwrite: S.overwrite }, ['doc']),
+      description: 'Write an IFC model with every change: to its own file (default) or a new .ifc path. unit writes the file in another length unit (mm, cm, m, in, ft); rooms or areas that are not enclosed are returned as warnings.',
+      inputSchema: obj({ doc: S.doc, path: S.path, overwrite: S.overwrite, unit: { type: 'string', enum: ['mm', 'cm', 'm', 'in', 'ft'], description: 'Length unit of the written file (without it: the unit the model states). The open model keeps its own.' } }, ['doc']),
       run: async (a) => {
         const d = get(env, a.doc, 'ifc');
         const target = a.path || d.path;
         if (!target) throw new Error('This model has no file yet: give a path.');
         if (extOf(target) !== 'ifc') throw new Error('IFC models are written to a .ifc file.');
-        const bytes = await d.s.save();
+        // MW.1008: the same room and area check and unit step as the window's Save as IFC (never asked: the warnings come back)
+        const [U, R, ed] = await Promise.all([load('bimcraft', 'ifc-save-unit.js'), load('bimcraft', 'ifc-save-rooms.js'), d.s.editor()]);
+        let warnings = [];
+        try { warnings = R.roomWarnings(ed.api, ed.mid, ed.W).map((w) => ({ kind: w.kind, id: w.id, name: w.name, storey: w.storey })); } catch (e) { warnings = []; }
+        let bytes = await d.s.save();
+        if (a.unit) {
+          if (!U.UNITS.includes(a.unit)) throw new Error('unit is one of: ' + U.UNITS.filter(Boolean).join(', ') + '.');
+          const u = U.inUnit(bytes, a.unit, d.s.name);
+          if (u.error) throw new Error('The unit could not be changed (' + u.error + '): nothing was written.');
+          bytes = u.bytes;
+        }
         const real = write(env, target, bytes, { overwrite: a.overwrite });
         if (!d.path) d.path = real;
-        return { path: real, bytes: bytes.length };
+        return { path: real, bytes: bytes.length, warnings };
       } });
   }
 
@@ -587,6 +619,14 @@ export function headlessTools(env) {
     // 0.14 MW.253: measure (partcraft look-tools.js), the same exec the window runs
     for (const def of PART_AGENTS.LOOK_TOOLS || []) partTool(def.name, def.group, def.title, def.description, def.inputSchema, (d, a) => def.exec({ regen: () => d.s.regen(), built: async () => {} }, a));
     partTool('params_list', 'read', 'List parameters', 'Parameters (name, expression, value) and every number an equation can drive (key, label such as "Extrude1 depth", value, its equation when driven).', obj({}), (d, a, X) => X.paramRows(d.s.part));
+    partTool('part_kernel', 'edit', 'Name the part\'s kernel', 'The kernel the part is built on: "exact" (Exact Solids) or "mesh" (the default kernel). With kernel: the part names it from now on and it is saved with the part. Without: what the part names (null: none). The command line\'s tools here build on the mesh kernel either way.',
+      obj({ kernel: { type: 'string', enum: ['exact', 'mesh'] } }), (d, a) => {
+        if (a.kernel === undefined) return { kernel: d.s.part.kernel || null };
+        const label = env.undoPrefix + 'kernel ' + a.kernel;
+        d.s.hist.push(d.s.part, label);
+        d.s.part.kernel = a.kernel;
+        return { kernel: a.kernel, undo: label };
+      });
     if (PART_AGENTS.SLICE_TOOL) { const d0 = PART_AGENTS.SLICE_TOOL; partTool(d0.name, d0.group, d0.title, d0.description, d0.inputSchema, (d, a, X) => X.sliceOf(d.s.part, d.s.regen(), a)); }   // 0.14 MW.279
     partTool('mass_properties', 'read', 'Mass properties', 'Volume, surface area, centre of mass and the inertia tensor about it; the mass when the part has a material. From the triangle mesh.', obj({}), (d, a, X) => X.massOf(d.s.part, d.s.regen()));
     partTool('param_set', 'edit', 'Set a parameter and rebuild', 'Set a parameter (a number or an expression) or one of the part\'s numbers ("Extrude1.depth", "Sketch1.D2"), apply the equations and rebuild: one undo step labelled "Assistant: set …". Returns what failed to build, if anything, and the new solid.',
@@ -621,10 +661,10 @@ export function headlessTools(env) {
     partTool('hydrostatics_describe', 'read', 'Hydrostatics of the hull', 'Float the part as a hull at a draft: displacement, centre of buoyancy, waterplane, wetted surface, metacentre heights, block and waterplane coefficients, tonnes per cm; with kg also the metacentric height and the righting-arm curve (GZ against heel). Textbook hydrostatics from the solid; no trim, no free surface.',
       obj((() => { const P = PART_AGENTS.hydro.HYDRO_PROPS; return { draft: P.draft, length_unit: P.length_unit, water: P.water, kg: P.kg, heel_to: P.heel_to, up: P.up, length_axis: P.length_axis, across_axis: P.across_axis }; })(), ['draft']),
       (d, a, X) => { try { return X.hydro.describe(d.s.regen(), a); } catch (e) { if (e.code) { const x = new Error(e.message + (e.next && e.next.length ? ' Try: ' + e.next.join(' ') : '')); x.code = e.code; throw x; } throw e; } });
-    partTool('part_export', 'export', 'Export the part', 'The built solid as STL, 3MF, STEP (exact solids: true planes, cylinders, cones and tori where the kernel knows them, the reply counts exact and faceted faces; facets only if the exact writer cannot write the solid) or OpenUSD (.usdz, .usda, .usdc, with its material and mass), as PartCraft\'s File › Export writes them, to a file in the allowed folders.',
-      obj({ format: { type: 'string', enum: ['stl', '3mf', 'step', 'usdz', 'usda', 'usdc'] }, schema: { type: 'string', enum: ['AP242', 'AP214'], description: 'STEP only: AP242 (default) or AP214.' }, out: S.path, overwrite: S.overwrite }, ['out']), async (d, a, X) => {
-        const fmt = a.format || ({ stl: 'stl', '3mf': '3mf', step: 'step', stp: 'step', usdz: 'usdz', usda: 'usda', usdc: 'usdc' }[extOf(a.out)]);
-        if (!fmt) throw new Error('Give a format (stl, 3mf, step, usdz, usda, usdc) or a file ending in one of them.');
+    partTool('part_export', 'export', 'Export the part', 'The built solid as STL, 3MF, GLB (meters, Y up), STEP (exact solids: true planes, cylinders, cones and tori where the kernel knows them, the reply counts exact and faceted faces; facets only if the exact writer cannot write the solid) or OpenUSD (.usdz, .usda, .usdc, with its material and mass), as PartCraft\'s File › Export writes them, to a file in the allowed folders.',
+      obj({ format: { type: 'string', enum: ['stl', '3mf', 'step', 'glb', 'usdz', 'usda', 'usdc'] }, schema: { type: 'string', enum: ['AP242', 'AP214'], description: 'STEP only: AP242 (default) or AP214.' }, out: S.path, overwrite: S.overwrite }, ['out']), async (d, a, X) => {
+        const fmt = a.format || ({ stl: 'stl', '3mf': '3mf', step: 'step', stp: 'step', glb: 'glb', usdz: 'usdz', usda: 'usda', usdc: 'usdc' }[extOf(a.out)]);
+        if (!fmt) throw new Error('Give a format (stl, 3mf, step, glb, usdz, usda, usdc) or a file ending in one of them.');
         const x = await X.exportBytes(d.s.regen(), fmt, d.s.part.name || 'part', d.s.part, { schema: a.schema });
         const out = write(env, a.out, x.bytes, { overwrite: a.overwrite });
         return { out, format: fmt, bytes: x.bytes.length, ...(x.faces ? { schema: x.schema, faces: x.faces } : {}), ...(x.note ? { note: x.note } : {}) };

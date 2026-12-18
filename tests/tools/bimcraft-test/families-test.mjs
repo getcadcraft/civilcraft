@@ -577,6 +577,7 @@ export async function familiesMode({ APP, ROOT, WebIFC, IfcModel, quiet, args })
       ok((!a || (a.doorTypes >= 4 && a.groups >= 3 && a.assigns >= 3 && a.csg >= 1)) && (!b || (b.furn === 3 && b.groups === 2)), 'web-ifc (oracle) reads the families as ordinary types and groups: door types, IfcGroup, IfcRelAssignsToGroup, IfcCsgSolid', JSON.stringify({ a, b }));
     } catch (e) { console.log('  --   web-ifc not installed: oracle check skipped (' + e.message + ')'); }
   }
+  if (want('script')) await (await import('./families-script.mjs')).scriptSection({ APP, ROOT, ok, building, editorFor });   // MW.968
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('\n' + good + ' ok, ' + bad + ' failed');
   return bad ? 1 : 0;

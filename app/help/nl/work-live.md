@@ -1,13 +1,13 @@
 ---
-title: Eén terrein samen ontwerpen met Live TeamWork
-summary: Wat er in CivilCraft verandert terwijl u in een Live TeamWork-sessie van CadCraft Studio bent: ieders punten, tracés, vlakken en percelen in één project, het oppervlak dat in elk venster wordt gebouwd, uw eigen ongedaan maken, en meedoen vanuit een browser op hetzelfde netwerk.
+title: Eén terrein samen ontwerpen met TeamWork
+summary: Wat er in CivilCraft verandert terwijl u in een TeamWork-sessie van CadCraft Studio bent: ieders punten, tracés, vlakken en percelen in één project, het oppervlak dat in elk venster wordt gebouwd, uw eigen ongedaan maken, en meedoen vanuit een browser op hetzelfde netwerk.
 keywords: live, live teamwork, studio live, samen, samenwerken, sessie, live delen, meedoen, punten, tracé, oppervlak, tin, cursor, aanwijzer, elkaar zien, namen, kleur, selectie, ongedaan maken, host
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Wat u leert
 
-Wat er met een project gebeurt terwijl meerdere mensen er tegelijk aan werken. CadCraft Studio start en voegt zich bij de Live TeamWork-sessie (Live delen, Meedoen); deze pagina gaat over het project zelf.
+Wat er met een project gebeurt terwijl meerdere mensen er tegelijk aan werken. CadCraft Studio start en voegt zich bij de TeamWork-sessie (Live delen, Meedoen); deze pagina gaat over het project zelf.
 
 ## Iedereen werkt tegelijk
 

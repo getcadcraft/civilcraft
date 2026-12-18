@@ -107,7 +107,7 @@ export function mountShellModules(host, { titleFollow = true, opened } = {}) {
   });
   // AC.12 Suggest, AC.13 activity log, AC.8 Ask box — they ride on host.control, so the app hands over very little
   when('ccSuggest', 'suggest', () => {
-    ccSuggest.attach({ control: host.control, rev: host.rev, step: host.step, document: host.document, perms: host.perms, ghost: host.ghost });
+    ccSuggest.attach({ control: host.control, rev: host.rev, step: host.suggestStep || host.step /* one undo step per Accept */, document: host.document, perms: host.perms, ghost: host.ghost });
     ccSuggest.registerTools(host.control);
     host.fileOpened = (why) => ccSuggest.reset(why || opened());   // call when another file opens
   });

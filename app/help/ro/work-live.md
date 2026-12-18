@@ -1,13 +1,13 @@
 ---
-title: Proiectați un amplasament împreună, cu Live TeamWork
-summary: Ce se schimbă în CivilCraft cât timp sunteți într-o sesiune Live TeamWork din CadCraft Studio: punctele, aliniamentele, platformele și parcelele tuturor într-un singur proiect, suprafața construită în fiecare fereastră, anularea propriei lucrări și alăturarea dintr-un browser din aceeași rețea.
+title: Proiectați un amplasament împreună, cu TeamWork
+summary: Ce se schimbă în CivilCraft cât timp sunteți într-o sesiune TeamWork din CadCraft Studio: punctele, aliniamentele, platformele și parcelele tuturor într-un singur proiect, suprafața construită în fiecare fereastră, anularea propriei lucrări și alăturarea dintr-un browser din aceeași rețea.
 keywords: live, live teamwork, studio live, împreună, colaborare, sesiune, partajare live, alăturare, puncte, aliniament, suprafață, tin, cursor, indicator, vedeți-vă unii pe alții, nume, culoare, selecție, anulare, gazdă
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Ce veți învăța
 
-Ce se întâmplă cu un proiect cât timp mai mulți oameni lucrează la el în același timp. CadCraft Studio pornește și se alătură sesiunii Live TeamWork (Partajare live, Alăturare); această pagină vorbește despre proiectul în sine.
+Ce se întâmplă cu un proiect cât timp mai mulți oameni lucrează la el în același timp. CadCraft Studio pornește și se alătură sesiunii TeamWork (Partajare live, Alăturare); această pagină vorbește despre proiectul în sine.
 
 ## Toți lucrează deodată
 

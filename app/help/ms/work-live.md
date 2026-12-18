@@ -1,13 +1,13 @@
 ---
-title: Reka satu tapak bersama Live TeamWork
-summary: Apa yang berubah dalam CivilCraft semasa anda berada dalam sesi Live TeamWork dari CadCraft Studio: titik, penjajaran, pelantar dan lot semua orang dalam satu projek, permukaan dibina dalam setiap tetingkap, buat asal anda sendiri, dan menyertai dari pelayar pada rangkaian yang sama.
+title: Reka satu tapak bersama TeamWork
+summary: Apa yang berubah dalam CivilCraft semasa anda berada dalam sesi TeamWork dari CadCraft Studio: titik, penjajaran, pelantar dan lot semua orang dalam satu projek, permukaan dibina dalam setiap tetingkap, buat asal anda sendiri, dan menyertai dari pelayar pada rangkaian yang sama.
 keywords: live, live teamwork, studio live, bersama, kerjasama, sesi, kongsi live, sertai, titik, penjajaran, permukaan, tin, kursor, penunjuk, lihat satu sama lain, nama, warna, pilihan, buat asal, hos
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Apa yang anda akan pelajari
 
-Apa yang berlaku kepada projek semasa beberapa orang bekerja padanya pada masa yang sama. CadCraft Studio memulakan dan menyertai sesi Live TeamWork (Kongsi secara langsung, Sertai); halaman ini tentang projek itu sendiri.
+Apa yang berlaku kepada projek semasa beberapa orang bekerja padanya pada masa yang sama. CadCraft Studio memulakan dan menyertai sesi TeamWork (Kongsi secara langsung, Sertai); halaman ini tentang projek itu sendiri.
 
 ## Semua orang bekerja serentak
 

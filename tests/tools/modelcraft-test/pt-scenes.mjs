@@ -4,13 +4,35 @@
  * same scene goes to Node (bin/test-render.mjs) and into a page (tools/modelcraft-test/browser-pt.mjs) as JSON. Our own, made
  * here (CC0). The bench scenes proper are `compute`'s (fixtures/render-bench/, CU.8); these are the kernels' unit scenes.
  *
- *   SCENES = {room, daylight, furnace, glass, grove, volfurnace, fogshaft, caustic, mirrorlight}   each () → {items: [{pos: number[], nor: number[], uv?: number[], look,
+ *   SCENES = {room, daylight, furnace, glass, grove, planting, fur, volfurnace, fogshaft, caustic, mirrorlight}   each () → {items: [{pos: number[], nor: number[], uv?: number[], look,
  *                                                 matrix?: number[16], ref?: index of an earlier item whose geometry it shares}],
  *                                                 up, bounds, groundAt, sun, lights, camera: {world, proj}, settings, uniformEnv?}
  *   applyPatches(packed, data, finishRecord?) → packed   data.uniformEnv / data.matPatch [[material, float offset, value]]
  *                                         (furnace scenes); pass pt-pack.js finishRecord so the derived words follow
  *   shimScene(data) → a scene the renderer takes (items with BufferGeometry-shaped geometries; camera(aspect) → matrices)
  */
+
+// Grow's own generators (dev/grow/), for the planting scene; null where this file is loaded from a blob: the scenes are made in Node
+let GROW = null;
+try {
+  const at = (f) => new URL('../../public_html/assets/apps/modelcraft/dev/grow/' + f, import.meta.url).href;
+  const P = await import(at('branching.js')), B = await import(at('blades.js'));
+  const F = await import(at('fur.js')), M = await import(at('../mesh.js'));
+  GROW = { fur: F, Mesh: M.Mesh, newPlant: P.newPlant, growPlant: P.growPlant, newBlades: B.newBlades, growBlades: B.growBlades };
+} catch (e) { if (typeof process !== 'undefined') console.log('planting: ' + e.message); /* from a blob: no relative imports */ }
+
+/** A grown mesh (Mesh.fromArrays' shape) as one item per paint: each face fanned into triangles with its flat normal. */
+function grownItems(g) {
+  const out = g.paints.map((look) => ({ pos: [], nor: [], uv: [], look }));
+  for (let f = 0, c = 0; f < g.nf; c += g.fc[f], f++) {
+    const o = out[g.fm[f]], P = (q) => { const v = g.fi[c + q] * 3; return [g.p[v], g.p[v + 1], g.p[v + 2]]; };
+    for (let q = 1; q + 1 < g.fc[f]; q++) {
+      const a = P(0), b = P(q), d = P(q + 1), n = norm(cross(sub(b, a), sub(d, a)));
+      for (const p of [a, b, d]) { o.pos.push(...p); o.nor.push(...n); o.uv.push(p[0], p[1]); }
+    }
+  }
+  return out.filter((o) => o.pos.length);
+}
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -50,6 +72,20 @@ function sphereItem(c, r, look, seg = 16, rings = 10) {
   for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
     const a = P(i, j), b = P(i, j + 1), cc = P(i + 1, j + 1), d = P(i + 1, j);
     for (const v of [a, b, cc, a, cc, d]) { o.pos.push(...v.p); o.nor.push(...v.n); o.uv.push(i / seg, j / rings); }
+  }
+  return o;
+}
+/** A bumpy terrain (our own): a plain with small bumps and a flat-topped hill with steep sides, 10 × 10 m, up to about 3 m.
+ * → {pos, nor, uv, look}: the plain is nearly level (green on the ready terrain material), the hill's side steep (gray), its
+ * top above 2.1 m (white). Lift it with `matrix`. */
+export function terrainItem(look, n = 48) {
+  const s = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const h = (x, y) => 3 * s(3.6, 1.6, Math.hypot(x, y)) + 0.04 * (1 + Math.sin(3 * x) * Math.cos(3 * y));
+  const o = { pos: [], nor: [], uv: [], look };
+  const P = (i, j) => { const x = -5 + (10 * i) / n, y = -5 + (10 * j) / n, e = 1e-3; return { p: [x, y, h(x, y)], n: norm([-(h(x + e, y) - h(x - e, y)) / (2 * e), -(h(x, y + e) - h(x, y - e)) / (2 * e), 1]) }; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1);
+    for (const v of [a, b, c, a, c, d]) { o.pos.push(...v.p); o.nor.push(...v.n); o.uv.push(v.p[0], v.p[1]); }
   }
   return o;
 }
@@ -179,6 +215,32 @@ export const SCENES = {
     d.settings = { ...d.settings, ies: { Downlight: { file: 'narrow.ies', text: iesCos3() } } };
     return d;
   },
+  /** Grow: a shrub in a patch of grass under the daylight sky (thin strips and leaf cards). */
+  planting() {
+    const d = SCENES.daylight();
+    const ground = quad({ pos: [], nor: [], uv: [], look: '#6b5a40' }, [-3, -3, 0], [3, -3, 0], [3, 3, 0], [-3, 3, 0]);
+    const square = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0];
+    d.items = [ground, ...grownItems(GROW.growBlades(GROW.newBlades('lawn', 3, square))), ...grownItems(GROW.growPlant(GROW.newPlant('shrub', 7)))];
+    d.bounds = bounds(d.items);
+    d.camera = { world: lookAt([2.6, -2.6, 1.7], [0, 0, 0.5], [0, 0, 1]), proj: perspective(40, 1, 0.05, 50) };
+    return d;
+  },
+  /** Fur and hair: a furred ball combed to one side on top, under the daylight sky (curve segments). */
+  fur() {
+    const d = SCENES.daylight(), F = GROW.fur, U = 24, V = 12, r = 0.6, p = [], fc = [], fi = [];
+    for (let j = 1; j < V; j++) for (let i = 0; i < U; i++) { const a = (i / U) * 2 * Math.PI, b = (j / V) * Math.PI - Math.PI / 2; p.push(r * Math.cos(b) * Math.cos(a), r * Math.cos(b) * Math.sin(a), 0.75 + r * Math.sin(b)); }
+    const south = p.length / 3; p.push(0, 0, 0.75 - r, 0, 0, 0.75 + r);
+    for (let j = 0; j < V - 2; j++) for (let i = 0; i < U; i++) { const a = j * U + i, b = j * U + ((i + 1) % U); fc.push(4); fi.push(a, b, b + U, a + U); }
+    for (let i = 0; i < U; i++) { const n = (i + 1) % U, top = (V - 2) * U; fc.push(3, 3); fi.push(south, n, i, south + 1, top + i, top + n); }
+    const ball = GROW.Mesh.fromArrays({ nv: p.length / 3, nf: fc.length, p: Float64Array.from(p), fc: Int32Array.from(fc), fi: Int32Array.from(fi), fm: new Int32Array(fc.length).fill(-1), paints: [] });
+    const grown = F.growFur({ ...F.newFur(4.5, 5), density: 600, length: 0.2, radius: 0.004, colour: '#a0602c', guides: [{ p: [0, 0, 1.35], d: [1, 0, 0], r: 0.6 }] }, ball);
+    const skin = sphereItem([0, 0, 0.75], r, '#5a3a22'), ground = quad({ pos: [], nor: [], uv: [], look: '#9a9a96' }, [-3, -3, 0], [3, -3, 0], [3, 3, 0], [-3, 3, 0]);
+    d.items = [ground, skin, { pos: [], nor: [], look: 'hair:#a0602c', strands: Array.from(F.strandSegments(grown)) }];
+    d.bounds = { min: [-3, -3, 0], max: [3, 3, 1.6] };
+    d.camera = { world: lookAt([1.9, -2.2, 1.9], [0, 0, 0.75], [0, 0, 1]), proj: perspective(36, 1, 0.05, 50) };
+    d.groundAt = 0;
+    return d;
+  },
   /** RN.3: the daylight scene under Preetham's physical sky (turbidity 4), the sun through the atmosphere. */
   physical() {
     const d = SCENES.daylight();
@@ -259,7 +321,7 @@ export function shimScene(d) {
   const geos = [];
   for (const it of d.items) geos.push(it.ref !== undefined ? geos[it.ref] : geo(it));
   return {
-    items: d.items.map((it, i) => ({ geometry: geos[i], look: it.look, matrix: it.matrix || null })),
+    items: d.items.map((it, i) => ({ geometry: geos[i], look: it.look, matrix: it.matrix || null, ...(it.strands ? { strands: Float32Array.from(it.strands) } : {}) })),
     defaultColor: '#e6e3dc', up: d.up, bounds: d.bounds, groundAt: d.groundAt, sun: d.sun, lights: d.lights,
     camera: (aspect) => ({ world: d.camera.world, proj: d.camera.proj.map((x, i) => (i === 0 ? d.camera.proj[5] / aspect : x)) }),
   };

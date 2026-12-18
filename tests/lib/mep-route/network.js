@@ -121,6 +121,7 @@ export function routeNetwork(opt) {
     const tl = leadOf(t, lead);
     // places along the main: straight legs, away from its corners and ends, away from the tees already there
     const cands = [];
+    const taken = (S, pair) => tees.some((x) => x !== pair && Math.abs(x.s - S) < x.m + m + 50);
     mainLegs.forEach((l, li) => {
       const ax = 'xyz'.indexOf(l.axis), sgn = Math.sign(l.b[ax] - l.a[ax]) || 1;
       const endRoom = (end) => (end ? (li === mainLegs.length - 1 ? 0 : R(mainSec)) : (li === 0 ? 0 : R(mainSec)));
@@ -129,12 +130,19 @@ export function routeNetwork(opt) {
       const want = Math.max(lo, Math.min(hi, (tl[ax] - l.a[ax]) * sgn));
       for (const s of new Set([want, lo, hi, (lo + hi) / 2].map((v) => Math.round(v)))) {
         const S = legStart[li] + s;
-        if (tees.some((x) => Math.abs(x.s - S) < x.m + m + 50)) continue;
+        if (taken(S)) continue;
         const P = l.a.map((v, k) => (k === ax ? v + sgn * s : v));
         cands.push({ li, s: S, P, d: manhattan(P, tl), ax });
       }
     });
-    cands.sort((a, b) => a.d - b.d);
+    // MW.1002: with `pairs`, a branch may also meet the main at the very point of one already there, from the other side (the two make
+    // one double fitting). Only one partner to a point.
+    if (opt.pairs) for (const x of tees) {
+      if (x.paired) continue;
+      const l = mainLegs[x.leg], ax = 'xyz'.indexOf(l.axis);
+      if (!taken(x.s, x)) cands.push({ li: x.leg, s: x.s, P: x.at, d: manhattan(x.at, tl), ax, pair: x });
+    }
+    cands.sort((a, b) => a.d - b.d || (b.pair ? 1 : 0) - (a.pair ? 1 : 0));
     let best = null, lastErr = cands.length ? 'no-route' : 'no-place';
     for (const c of cands.slice(0, opt.tries || 6)) {
       // the main and the branches already made are obstacles; the host leg too, except a window at the tee (the branch
@@ -146,11 +154,23 @@ export function routeNetwork(opt) {
         P0[c.ax] -= dir * win; P1[c.ax] += dir * win;
         own.push(boxOfLeg(l.a, P0, half), boxOfLeg(P1, l.b, half));
       });
-      for (const p of paths.slice(1)) for (const l of legsOf(p.points)) own.push(boxOfLeg(l.a, l.b, halfOf(p.routeSection)));
+      for (const [pi, p] of paths.entries()) {
+        if (!pi) continue;
+        for (const [li, l] of legsOf(p.points).entries()) {
+          let a = l.a;
+          if (c.pair && c.pair.branch === pi && !li) {   // the partner's first leg starts at the shared point: open it there, as the host is
+            const k = 'xyz'.indexOf(l.axis), dir = Math.sign(l.b[k] - l.a[k]) || 1, cut = win + halfOf(p.routeSection)[k] + clearOf(bs)[k];
+            if (l.len <= cut) continue;
+            a = l.a.slice(); a[k] += dir * cut;
+          }
+          own.push(boxOfLeg(a, l.b, halfOf(p.routeSection)));
+        }
+      }
       for (const k of flat ? [0, 1] : [0, 1, 2]) {
         if (k === c.ax) continue;
         for (const sgn of [1, -1]) {
           const out = [0, 0, 0]; out[k] = sgn;
+          if (c.pair) { const q = paths[c.pair.branch].points; if (!(Math.sign(q[1][k] - q[0][k]) === -sgn)) continue; }
           const r = route({ from: { p: t.p, out: t.out }, to: { p: c.P, out }, obstacles: [...obstacles, ...own], od: sectionMax(bs),
             clearance: clearOf(bs), minLeg: legOf(bs), lead: [lead, leadTee], ...common, bendCost: bendCost(bs) });
           if (!r.ok) { lastErr = r.error; continue; }
@@ -167,7 +187,8 @@ export function routeNetwork(opt) {
     }
     if (!best) { failed.push({ id: t.id, error: lastErr }); continue; }
     paths.push({ role: 'branch', points: best.pts, terminal: t.id, routeSection: bs, leads: [leadTee, lead] });
-    tees.push({ branch: paths.length - 1, s: best.c.s, leg: best.c.li, at: best.c.P, sec: bs, m, flow: Number(t.flow) });
+    if (best.c.pair) best.c.pair.paired = true;
+    tees.push({ branch: paths.length - 1, s: best.c.s, leg: best.c.li, at: best.c.P, sec: bs, m, flow: Number(t.flow), ...(best.c.pair ? { paired: true } : {}) });
   }
 
   // ---- 3. the main in pieces, sized by what it still carries ----
@@ -182,6 +203,7 @@ export function routeNetwork(opt) {
     const x = tees[i];
     carried -= x.flow;
     const left = tees.slice(i + 1);
+    if (left[0] && Math.abs(left[0].s - x.s) < 1) continue;   // the other half of a pair: the size changes past both
     const want = left.length ? opt.sizeFor(carried) : (reached[0].section || opt.sizeFor(carried));
     if (sameSec(want, cur) || !fits(want, cur)) continue;   // same size, or bigger (never grows downstream)
     const Lr = reducerLen(cur, want, pipe);

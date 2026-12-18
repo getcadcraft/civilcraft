@@ -5,7 +5,7 @@
  * prism sheared about the sketch plane, so its volume is area × height; the height is depth × cos(angle between the line and the
  * sketch normal) when the depth is along the line, the depth itself when "Depth square to the sketch" is ticked. A level z above the
  * sketch is the outline moved sideways by z · tan(angle). Tolerances: a flat-sided solid is exact (1e-9 relative); a round one is a
- * triangle mesh at the part's resolution (0.6 %). Mesh kernel (built here) and Exact Solids (refuses so the mesh kernel builds it).
+ * triangle mesh at the part's resolution (0.6 %). Mesh kernel and Exact Solids (both build it).
  *   node tools/partcraft-test/test-extrude-dir.mjs [--verbose]
  */
 import fs from 'node:fs';
@@ -172,14 +172,80 @@ console.log('== the file');
   ok(P.dependsOn(m.f).includes(m.lf.id), 'the feature depends on the sketch that holds its line');
 }
 
-console.log('== Exact Solids hands it to the mesh kernel');
+console.log('== Exact Solids builds it (0.16)');
 {
-  const { buildExact } = await import(DEV + 'krn-build.js');
+  const { buildExact, freeBuild, clearCheckpoints } = await import(DEV + 'krn-build.js');
   const N = await import(DEV + 'nurbs/index.js'), KRN = await import(DEV + 'kernel/index.js');
   const { createNurbsEngine } = await import(DEV + 'kernel/engine-nurbs.js');
+  const { createSmlibEngine } = await import(DEV + 'kernel-smlib/index.js');
+  const { modulePath } = await import(pathToFileURL(path.join(REPO, 'tools/kernel-smlib/engine-node.mjs')).href);
   const reg = KRN.createRegistry(); reg.register(createNurbsEngine(N));
-  const KK = { N, reg, async smlib() { throw new Error('not needed'); } };
-  try { await buildExact(make(square).part, KK, { checkpoints: false }); ok(false, 'an extrude along a line leaves the exact kernel'); } catch (e) { ok(e.why === 'extrude_along', `falls back to the mesh kernel whole (${e.why || e.message})`); }
+  let loaded = 0;
+  const KK = { N, reg, async smlib() { const e = reg.get('smlib') || reg.register(createSmlibEngine({ nurbs: N, load: () => import(pathToFileURL(modulePath).href).then((m) => m.default()) })); if (!e.loaded) { loaded++; await e.ready(); } return e; } };
+  const c = Math.cos(30 * D), t30 = Math.tan(30 * D);
+  const errs = (r) => [...r.results].filter(([, x]) => x.status !== 'ok').map(([k, x]) => `${k}: ${x.message}`).join('; ');
+  const exact = async (m, volume, tol, engine, label) => {
+    let r;
+    try { r = await buildExact(m.part, KK, { checkpoints: false }); } catch (e) { ok(false, `${label}: fell back (${e.why || e.message})`); return null; }
+    const got = r.stats?.volume;
+    ok(r.results.get(m.f.id).status === 'ok' && rel(got, volume, tol) && r.krn.engine === engine, `${label}: ${got?.toFixed(6)} expected ${volume.toFixed(6)} on ${r.krn.engine} ${errs(r)}`);
+    return r;
+  };
+  const types = (r) => r.faces.map((x) => x.type).sort().join(' ');
+  const names = (r, m) => r.faces.map((x) => x.name.replace(m.f.id + '.', '')).sort().join(' ');
+  let m = make(square), r = await exact(m, 400 * 40 * c, 1e-12, 'nurbs', 'rectangle boss at 30°');
+  if (r) {
+    ok(r.faces.length === 6 && r.faces.every((x) => x.type === 'plane'), 'six flat faces: ' + types(r));
+    ok(/^end side:\w+ side:\w+ side:\w+ side:\w+ start$/.test(names(r, m)), 'named as the straight extrude names them: ' + names(r, m));
+    ok(rel(r.stats.area, 800 + 2 * 20 * 40 * c + 2 * 20 * 40, 1e-12), `area ${r.stats.area.toFixed(6)}: two caps, two leaning parallelograms of height 40 cos 30, two of slant 40`);
+    freeBuild(KK, r);
+  }
+  ok(loaded === 0, 'flat-sided outlines do not load the second engine');
+  await exact(make(square, {}, 45), 400 * 40 * Math.cos(45 * D), 1e-12, 'nurbs', 'the line at 45°');
+  await exact(make(square, { depthSq: true }), 400 * 40, 1e-12, 'nurbs', 'Depth square to the sketch');
+  await exact(make(square, { end: 'mid' }), 400 * 40 * c, 1e-12, 'nurbs', 'Mid-plane');
+  await exact(make(square, { two: true, depth2: 10 }), 400 * 50 * c, 1e-12, 'nurbs', 'two directions');
+  await exact(make(square, { reverse: true }), 400 * 40 * c, 1e-12, 'nurbs', 'Reverse');
+  await exact(make((sk) => { square(sk); S.addRect(sk, [-3, -3], [3, 3]); }), 364 * 40 * c, 1e-12, 'nurbs', 'a square hole in the outline');
+  // the angled hole: a round Cut through all along the line
+  const hole = (draw) => {
+    const part = P.newPart(), sk0 = S.newSketch(); S.addRect(sk0, [-25, -25], [25, 25]);
+    const s0 = P.addFeature(part, 'sketch', { plane: top, sketch: sk0 });
+    const base = P.addFeature(part, 'extrude', { sketch: s0.id, depth: 30 });
+    const { sk: ls, l } = lineSketch(30), lf = P.addFeature(part, 'sketch', { plane: front, sketch: ls });
+    const sk = S.newSketch(); draw(sk);
+    const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: base.id, face: 'end' }, sketch: sk });
+    const f = P.addFeature(part, 'extrude', { sketch: s2.id, op: 'cut', depth: 10, end: 'through', dir: { kind: 'line', sketch: lf.id, entity: l.id } });
+    return { part, f };
+  };
+  await exact(hole((sk) => S.addRect(sk, [-3, -3], [3, 3])), 2500 * 30 - 36 * 30, 1e-12, 'nurbs', 'square Cut through all');
+  r = await exact(hole((sk) => S.addCircle(sk, [0, 0], 4)), 2500 * 30 - PI * 16 * 30, 1e-6, 'smlib', 'round Cut through all: an angled hole');
+  if (r) freeBuild(KK, r);
+  r = await exact(make((sk) => S.addCircle(sk, [0, 0], 8)), PI * 64 * 40 * c, 1e-6, 'smlib', 'a round leaning boss');
+  if (r) { ok(r.faces.length === 3 && /^end side:\w+ start$/.test(names(r, make(square))), 'its faces: ' + r.faces.map((x) => x.name).join(' ')); freeBuild(KK, r); }
+  await exact(make((sk) => { S.addCircle(sk, [0, 0], 8); S.addCircle(sk, [0, 0], 5); }), PI * 39 * 40 * c, 1e-6, 'smlib', 'a leaning tube (a hole in a round outline)');
+  // every face of a round outline carries its own segment's name (two arcs and two lines; two holes in a square)
+  const perSeg = (x, mm) => { const ids = mm.part.features.find((g) => g.id === mm.s.id).sketch.entities.filter((e) => ['line', 'arc', 'circle'].includes(e.type)).map((e) => `side:${e.id}`); return names(x, mm) === ['start', 'end', ...ids].sort().join(' '); };
+  const slot = make((sk) => { S.addLine(sk, [-6, -4], [6, -4]); S.addArc(sk, [6, 0], [6, -4], [6, 4]); S.addLine(sk, [6, 4], [-6, 4]); S.addArc(sk, [-6, 0], [-6, 4], [-6, -4]); });
+  r = await exact(slot, (96 + PI * 16) * 40 * c, 1e-4, 'smlib', 'a leaning slot (lines and arcs)');
+  if (r) { ok(perSeg(r, slot), 'one face per segment, each named after it: ' + names(r, slot)); freeBuild(KK, r); }
+  const two = make((sk) => { S.addRect(sk, [-20, -10], [20, 10]); S.addCircle(sk, [-10, 0], 4); S.addCircle(sk, [10, 0], 4); });
+  r = await exact(two, (800 - 32 * PI) * 40 * c, 1e-4, 'smlib', 'two holes in a square outline');
+  if (r) { ok(perSeg(r, two), 'one face per segment: ' + names(r, two)); freeBuild(KK, r); }
+  // a round leaning boss that stands clear of the body is a body of its own, as a flat-sided one is
+  const apart = make((sk) => S.addCircle(sk, [0, 0], 8));
+  const psk = S.newSketch(); S.addRect(psk, [60, 60], [80, 80]);
+  const ps = P.addFeature(apart.part, 'sketch', { plane: top, sketch: psk });
+  P.addFeature(apart.part, 'extrude', { sketch: ps.id, depth: 5 });
+  apart.part.features.unshift(...apart.part.features.splice(-2, 2));
+  const ar = await buildExact(apart.part, KK, { checkpoints: false });
+  ok(ar.bodies.length === 2 && rel(ar.stats.volume, 2000 + PI * 64 * 40 * c, 1e-6), `a round leaning boss apart from the plate: ${ar.bodies.length} bodies ${errs(ar)}`);
+  freeBuild(KK, ar);
+  for (const [props, re, label] of [[{ twist: 30 }, /twist/, 'twist'], [{ taper: 3 }, /taper/, 'taper'], [{ end: 'next' }, /Along a line is not built yet/, 'up to next']]) {
+    const x = make(square, props), res = await buildExact(x.part, KK, { checkpoints: false });
+    ok(res.results.get(x.f.id).status === 'error' && re.test(res.results.get(x.f.id).message), `${label} stays refused: ${res.results.get(x.f.id).message}`);
+  }
+  clearCheckpoints(KK);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

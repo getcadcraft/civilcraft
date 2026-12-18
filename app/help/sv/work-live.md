@@ -1,13 +1,13 @@
 ---
-title: Planera en plats tillsammans med Live TeamWork
-summary: Vad som ändras i CivilCraft när du är i en Live TeamWork-session från CadCraft Studio: alla personers punkter, linjeföringar, byggplattor och fastigheter i ett projekt, terrängmodellen byggd i varje fönster, din egen ångra och att ansluta från en webbläsare på samma nätverk.
+title: Planera en plats tillsammans med TeamWork
+summary: Vad som ändras i CivilCraft när du är i en TeamWork-session från CadCraft Studio: alla personers punkter, linjeföringar, byggplattor och fastigheter i ett projekt, terrängmodellen byggd i varje fönster, din egen ångra och att ansluta från en webbläsare på samma nätverk.
 keywords: live, live teamwork, studio live, tillsammans, samarbeta, session, dela live, anslut, punkter, linjeföring, yta, tin, markör, pekare, se varandra, namn, färg, markering, ångra, värd
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Vad du lär dig
 
-Vad som händer med ett projekt när flera personer arbetar på det samtidigt. CadCraft Studio startar och ansluter till Live TeamWork-sessionen (Dela live, Anslut); den här sidan handlar om projektet självt.
+Vad som händer med ett projekt när flera personer arbetar på det samtidigt. CadCraft Studio startar och ansluter till TeamWork-sessionen (Dela live, Anslut); den här sidan handlar om projektet självt.
 
 ## Alla arbetar samtidigt
 

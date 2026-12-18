@@ -87,3 +87,23 @@ export function varFilletBlock(W, D, H, law, steps = 10, nz = 0, nx = 30) {
   }
   return { positions: Float64Array.from(P), indices: Uint32Array.from(I) };
 }
+/** A tube (radius r) bent about z at radius R through `angle` (2π: a closed ring); opts: noise, caps (flat ends), legs (straight tube that long at both ends). */
+export function bentTube(R, r, angle, { noise: nz = 0, caps = false, legs = 0, seg = 48, turn = 0 } = {}) {
+  const noise = seeded(nz, 97), P = [], I = [], full = angle > 2 * Math.PI - 1e-9, nb = Math.ceil(angle * R / (2 * Math.PI * r / seg) / 2), st = [];
+  const nl = legs ? Math.ceil(legs / 2) : 0;
+  for (let k = nl; k >= 1; k--) st.push({ a: 0, s: -legs * k / nl });
+  for (let k = 0; k <= (full ? nb - 1 : nb); k++) st.push({ a: angle * k / nb, s: 0 });
+  for (let k = 1; k <= nl; k++) st.push({ a: angle, s: legs * k / nl });
+  const tilt = (p) => [p[0], p[1] * Math.cos(turn) - p[2] * Math.sin(turn), p[1] * Math.sin(turn) + p[2] * Math.cos(turn)];
+  const at = ({ a, s }, rho, z) => tilt([rho * Math.cos(a) - s * Math.sin(a), rho * Math.sin(a) + s * Math.cos(a), z]);
+  const ring = st.map((q) => Array.from({ length: seg }, (_, i) => { const u = 2 * Math.PI * i / seg, p = at(q, R + r * Math.cos(u), r * Math.sin(u)); P.push(p[0] + noise(), p[1] + noise(), p[2] + noise()); return P.length / 3 - 1; }));
+  for (let k = 0; k < (full ? st.length : st.length - 1); k++) for (let i = 0; i < seg; i++) {
+    const A = ring[k], B = ring[(k + 1) % st.length], j = (i + 1) % seg;
+    I.push(A[i], B[i], B[j], A[i], B[j], A[j]);
+  }
+  if (caps && !full) for (const [k, flip] of [[0, false], [st.length - 1, true]]) {
+    P.push(...at(st[k], R, 0)); const c = P.length / 3 - 1;
+    for (let i = 0; i < seg; i++) { const a = ring[k][i], b = ring[k][(i + 1) % seg]; if (flip) I.push(c, b, a); else I.push(c, a, b); }
+  }
+  return { positions: Float64Array.from(P), indices: Uint32Array.from(I) };
+}

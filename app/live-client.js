@@ -242,6 +242,11 @@ class Reader {
 // Part 2 — the client
 
 export const PROTOCOL = 1;
+
+// Add-ons over TeamWork (FX.1331; docs/LIVE-PROTOCOL.md § 4.9). The session server holds the same limits.
+export const ADDON_STATE_MAX = 2048, ADDON_MSG_MAX = 8192;
+const AD_ALL_MAX = 4096;
+const sizeOf = (v) => { try { return pack(v).length; } catch { return Infinity; } };
 const PING_EVERY = 2000;
 const GONE_AFTER = 6000;
 const CONNECT_TIMEOUT = 1500;
@@ -268,6 +273,9 @@ export function webSocketTransport(url, WS = globalThis.WebSocket) {
 
 const keyOf = (k, f) => k + '\u0000' + f;
 const EDIT_LOG_MAX = 2000, EDIT_KEYS_MAX = 50;   // DC.23: entries kept; keys kept per entry (the rest counted in `more`)
+
+/** A presence record without its add-on state, to tell whether the app's part of it changed. */
+function plain(p) { if (!p || typeof p !== 'object') return String(p); const { ad, ...rest } = p; return JSON.stringify(rest); }
 
 export class LiveClient {
   /**
@@ -315,6 +323,8 @@ export class LiveClient {
     this.logBase = null;           // DC.23: the seq before the first commit this window logged
     this.peers = new Map();        // c → {c, name, role, via, state}
     this.presence = new Map();     // c → presence
+    this.addonState = {};          // FX.1331: my add-ons' shared state, id → {v, s}; sent as presence.ad
+    this.addons = null;            // {on, data} from a server that carries add-on messages; null = an older one
     this.holds = new Map();        // key → c
     this.locks = new Set();
     this.myHolds = new Set();
@@ -583,10 +593,26 @@ export class LiveClient {
         for (const k of b.del || []) this.locks.delete(k);
         this.emit('locks', { locks: this.locks, add: b.add || [], del: b.del || [] });
         break;
-      case 'presence':
-        for (const [c, p] of Object.entries(b.peers || {})) this.presence.set(+c, p);
-        this.presenceIn = true; this.flushSoon();
+      case 'presence': {
+        // Add-on state moves many times a second: the app's cursors are redrawn only when something else changed.
+        let drawn = false;
+        for (const [c, p] of Object.entries(b.peers || {})) {
+          const was = this.presence.get(+c);
+          this.presence.set(+c, p);
+          if (!was || !(p && p.ad) && !was.ad || plain(was) !== plain(p)) drawn = true;
+          if ((p && p.ad) || (was && was.ad)) this.emit('addon-state', { c: +c });
+        }
+        if (drawn) { this.presenceIn = true; this.flushSoon(); }
         break;
+      }
+      case 'addon': this.emit('addon-message', b); break;
+      case 'addon-data': this.addonData(b); break;
+      case 'addon-refuse': this.emit('addon-refuse', b); break;
+      case 'addons':
+        if (this.addons) this.addons.on = !!b.on;
+        else this.addons = { on: !!b.on, data: {} };
+        this.presenceDirty = true; this.pushPresence();
+        this.emit('addons', { on: !!b.on }); break;
       case 'saved': this.saved = { q: b.q, hash: b.hash }; this.emit('saved', b); break;
       case 'warn': this.emit('warn', b); break;
       case 'rekey': this.emit('rekey', {}); break;
@@ -628,12 +654,13 @@ export class LiveClient {
     else if (first && b.catchup === 'log' && b.saved && !this.q) this.q = b.saved.q || 0;
     else if (first && b.catchup === 'none' && this.person) this.q = m.q || 0;
     this.setStatus(b.catchup === 'snapshot' ? 'catching-up' : 'live', { first });
+    this.addons = b.addons ? { on: b.addons.on !== false, data: b.addons.data || {} } : null;
     this.emit('welcome', b);
     // Nothing went out on this connection before welcome; now the pending edits, in counter order (an assistant's go on
     // its own connection).
     for (const p of this.pending) if (!p.by || p.by === this) this.sendEdit(p);
     if (this.myHolds.size) this.send({ t: 'hold', b: { keys: [...this.myHolds] } });
-    if (this.lastPresence) this.presenceDirty = true, this.pushPresence();
+    if (this.lastPresence || Object.keys(this.addonState).length) this.presenceDirty = true, this.pushPresence();
   }
 
   peer(b) {
@@ -1005,9 +1032,54 @@ export class LiveClient {
   pushPresence() {
     if (!this.presenceDirty || !this.welcomed) return;
     this.presenceDirty = false;
-    this.send({ t: 'presence', b: this.lastPresence });
+    const ad = this.addons && !this.addons.on ? null : this.addonState;
+    this.send({ t: 'presence', b: ad && Object.keys(ad).length ? { ...(this.lastPresence || {}), ad } : (this.lastPresence || {}) });
     this.presenceTimer = this.st(() => { this.presenceTimer = null; if (this.presenceDirty) this.pushPresence(); }, PRESENCE_EVERY);
   }
+
+  // ---- add-ons (FX.1331; § 4.9) ------------------------------------------------------------------------------------
+
+  /** Can this window's add-ons send at all: in the session, not a viewer, and the host has not switched them off. */
+  get addonsMaySend() { return this.welcomed && ['host', 'editor'].includes(this.role) && !(this.addons && !this.addons.on); }
+  /** This person's newest shared state for one add-on (lossy, ≤ 2 KB); null takes it away. */
+  setAddonState(id, version, state) {
+    if (state === null || state === undefined) {
+      if (!this.addonState[id]) return true;
+      delete this.addonState[id];
+    } else {
+      if (!this.addonsMaySend || sizeOf(state) > ADDON_STATE_MAX) return false;
+      const rest = { ...this.addonState, [id]: { v: String(version), s: state } };
+      if (sizeOf(rest) > AD_ALL_MAX) return false;
+      this.addonState = rest;
+    }
+    this.presenceDirty = true;
+    if (!this.presenceTimer) this.pushPresence();
+    return true;
+  }
+  /** A reliable message in the host's order, to everyone (the sender too) or to one person and the sender. */
+  sendAddon(id, version, data, to = 0) {
+    if (!this.addons || !this.addonsMaySend || sizeOf(data) > ADDON_MSG_MAX) return false;
+    this.send({ t: 'addon', b: to ? { id, v: String(version), to, d: data } : { id, v: String(version), d: data } });
+    return true;
+  }
+  /** Write the session's small table for an add-on; `rev` (the revision read) makes it refuse if someone wrote since. */
+  setAddonData(id, version, key, value, rev) {
+    if (!this.addons || !this.addonsMaySend || sizeOf(value) > ADDON_MSG_MAX) return false;
+    const b = { id, v: String(version), k: String(key).slice(0, 64), val: value === undefined ? null : value };
+    if (Number.isInteger(rev)) b.rev = rev;
+    this.send({ t: 'addon-set', b });
+    return true;
+  }
+  addonData(b) {
+    if (!this.addons) return;
+    let t = this.addons.data[b.id];
+    if (!t || t.v !== b.v) t = this.addons.data[b.id] = { v: b.v, keys: {} };
+    if (b.val === null || b.val === undefined) delete t.keys[b.k];
+    else t.keys[b.k] = [b.val, b.rev];
+    this.emit('addon-data', b);
+  }
+  /** The host's switch: may add-ons use this session. */
+  setAddons(on) { if (this.role === 'host' && this.addons) this.send({ t: 'addons', b: { on: !!on } }); }
 
   // ---- assistants as their own clients (LV.18) ---------------------------------------------------------------------
 

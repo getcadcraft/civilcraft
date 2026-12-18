@@ -54,7 +54,7 @@ These are add-ons: they are off until you add them from the Library.
 - A pickets fence wrote no pickets into IFC.
 - The Properties palette was empty in seven interface styles.
 - For assistants: `civil_calcs_set` and `civil_calcs_delete` answered `{result: false}` on success, and `landscape_grade` accepted a platform on a site with no ground surface.
-- Studio Live: CivilCraft windows in one session end on the same model again.
+- TeamWork: CivilCraft windows in one session end on the same model again.
 
 ## In every app
 

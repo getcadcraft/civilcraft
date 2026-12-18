@@ -6,18 +6,20 @@
  * when OpenCascade cannot load it builds with manifold-3d (faceted) and says so.
  *
  *   partcraft info      <part>                         features, parameters, rollback bar, and the built solid
+ *   partcraft names     <part|assembly> [--json]       parts, bodies, faces and edges by name (Extrude1.end, Extrude1.side:L1)
  *   partcraft params    <part> [--json]                variables and equations with their values
  *   partcraft set       <part> name=value …            forward: set variables, link (=expr) or set numbers
  *   partcraft drive     <part> <target|var>=<value>    backward: solve the variable behind a driven number [--prefer v]
- *   partcraft build     <part> --out <file>            .step .stl .3mf .json .pcscript .swb
+ *   partcraft build     <part> --out <file>            .step .stl .3mf .glb .3dm .json .pcscript .swb
  *                       [--set k=v …] [--upto <feature>] [--table t.csv --out-dir <dir> [--format step]]
  *                       with --table, each row is checked against the part's rules and breaches are printed; set and off
  *                       rules are applied; --strict-rules makes a row that breaks a rule fail instead of being built
  *   partcraft variants  <part> --out-dir <dir> | --zip <f.zip>   the variant pack: every configuration (or --only "A,B") as
  *                       STEP, IFC, DWG and a preview, a variants table (CSV + JSON) and a LibraryCraft item with the variants
- *                       [--formats step,ifc,dwg,preview] [--no-item] [--kernel mesh]
+ *                       [--formats step,ifc,dwg,preview] [--no-item]
  *   partcraft script    <in.pcscript> -o <part.json>   script → part
  *   partcraft to-script <part> -o <x.pcscript>         part → script (STEP of imports written beside it) [--exact]
+ *                       [--chain] the one-line form, for a part that is a start shape and a few operations
  *   partcraft grammar   [--out-dir <dir>]              pcscript.gbnf and pcscript.schema.json: the script language for a
  *                       text generator that holds its output to a grammar or a JSON Schema (0.14 MW.135)
  *   partcraft guides    [<name>] [--json]              the script technique guides: the list, or one guide's advice and example
@@ -28,10 +30,23 @@
  *   partcraft check     <part> [--strict]              the operator-discipline lint; a failed `expect` line of the part is an error (exit 1)
  *                       [--report <dir> [--size 800] [--no-step] [--no-pictures]]  also writes report.json (expect lines, soundness of the
  *                       triangles, volume, size, parameters), front/top/right/iso.png and part.step; a solid that is not closed or cuts itself is an error
- *   partcraft report    <file> [--json]                the Open report of an STL, OBJ, 3MF, STEP, B-rep, 3DM or DXF file (what was read, what was left out, what is
- *                       wrong with the result), or the one kept in a part file; exit 1 when there are errors (0.14 MW.391)
- *   partcraft run       <script.craft|.lua>            run a CraftScript (or Lua) script in Node (docs/apps/craftscript.md)
+ *   partcraft report    <file> [--json]                the Open report of any file PartCraft opens (see `formats`): the format and its support level, what was
+ *                       read, what was left out, what is wrong with the result; or the one kept in a part file; exit 1 when there are errors
+ *   partcraft convert   <in> <out>                     any readable part file to .step .stp .stl .3mf .glb .3dm or .partcraft.json (the ending of <out> names
+ *                       the format); exit 1 when the file cannot be read or has no body to write
+ *   partcraft formats   [--json]                       every format with its support level, for reading and writing
+ *   partcraft mesh-to-solid <file.stl|.obj|.ply|.3mf> [--step out.step] [--script out.pcscript] [--report]
+ *                       fit exact faces to a mesh, stitch them, and read them as a box with holes, bosses and rounds;
+ *                       [--tol mm] [--up z|y] (which way is up in the file; z). Without features the script is one import line
+ *   partcraft run       <script.craft|.lua|.ts> […] [--lang craft|lua|ts]   run CraftScript, Lua or TypeScript scripts in Node, one after another (docs/apps/craftscript.md)
+ *                       A TypeScript script is type-checked first (MW.932); --no-check skips the check
  *                       [--part file] [--load name=file …] [--save-ws out.h5|.json] [--budget steps] [--lib dir]
+ *   partcraft run       <part.py> [more.py …]          run a Python part script (`import cadcraft`, cadcraft.part) and write the part
+ *                       [--out f.step|.stl|.3mf|.glb|.json|.pcscript]… [--out-dir <dir> [--format step,stl]] [--part file]
+ *                       [--budget steps]; a script error names its line and writes nothing
+ *
+ * build, run, check and variants take --kernel exact|mesh: `exact` is Exact Solids, `mesh` the default kernel. Without it a
+ * script's `kernel` line holds; without that too, OpenCascade (else manifold-3d). An unknown name lists the registered ones.
  *
  * <part> is a .partcraft.json or a .pcscript. Commands that change a part write it back in place (a .json) or to
  * -o/--out (required for a .pcscript, whose comments a rewrite would lose). Every command takes --json.
@@ -40,6 +55,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { openKernels } from './kernels.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DEV = pathToFileURL(path.join(REPO, 'public_html/assets/apps/partcraft/dev/')).href;
@@ -66,23 +83,29 @@ const { literal, formatNumber } = await import(DEV + 'expr.js');
 await Promise.all(['ws-script.js', 'ws-simulation.js', 'ws-manufacture.js', 'ws-generative.js', 'ws-form.js'].map((m) => import(DEV + m)));
 
 class Usage extends Error {}
+// Python runs need JavaScript Promise Integration, which Node 24 has behind a flag: start again with it
+if (process.argv.some((a) => /\.py$/i.test(a)) && process.argv.includes('run') && typeof WebAssembly.Suspending !== 'function' && !process.execArgv.includes('--experimental-wasm-jspi')) {
+  process.exit(spawnSync(process.execPath, ['--experimental-wasm-jspi', ...process.execArgv, fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: 'inherit' }).status ?? 1);
+}
 const fmt = (v) => (typeof v === 'number' ? formatNumber(v) : String(v));
 
 // ---------------------------------------------------------------- arguments
-const VALUE_OPTS = new Set(['step', 'report', 'size', 'only', 'formats', 'zip', 'out', 'o', 'out-dir', 'set', 'upto', 'table', 'prefer', 'steps', 'kernel', 'format', 'part', 'load', 'save-ws', 'budget', 'lib']);
+const VALUE_OPTS = new Set(['step', 'report', 'size', 'only', 'formats', 'zip', 'out', 'o', 'out-dir', 'set', 'script', 'tol', 'up', 'upto', 'table', 'prefer', 'steps', 'kernel', 'format', 'part', 'load', 'save-ws', 'budget', 'lib', 'lang']);
 function parseArgs(argv) {
-  const pos = [], opt = { set: [], load: [] };
+  const pos = [], opt = { set: [], load: [], outs: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') { pos.push(...argv.slice(i + 1)); break; }
     const m = /^--?([a-z][a-z-]*)(?:=(.*))?$/.exec(a);
     if (!m || /^-\d/.test(a)) { pos.push(a); continue; }
     const k = m[1];
+    if (k === 'report' && pos[0] === 'mesh-to-solid') { opt.report = true; continue; }   // there a switch: print the report
     if (VALUE_OPTS.has(k)) {
       const v = m[2] ?? argv[++i];
       if (v === undefined) throw new Usage(`--${k} needs a value.`);
       if (k === 'set' || k === 'load') opt[k].push(v); else opt[k === 'o' ? 'out' : k] = v;
-    } else if (['json', 'strict', 'end', 'exact', 'no-build', 'no-item', 'help', 'h', 'quiet', 'strict-rules', 'no-step', 'no-pictures'].includes(k)) opt[k === 'h' ? 'help' : k] = true;
+      if (k === 'out' || k === 'o') opt.outs.push(v);
+    } else if (['json', 'strict', 'end', 'exact', 'chain', 'no-build', 'no-item', 'help', 'h', 'quiet', 'strict-rules', 'no-step', 'no-pictures', 'no-check'].includes(k)) opt[k === 'h' ? 'help' : k] = true;
     else throw new Usage(`Unknown option --${k}. Try partcraft --help.`);
   }
   return { pos, opt };
@@ -122,28 +145,33 @@ function outFor(input, opt, loaded) {
 }
 
 // ---------------------------------------------------------------- kernels
-let kernelP = null;
-function kernel(prefer) {
-  return (kernelP ||= (async () => {
-    if (prefer !== 'mesh') {
-      try {
-        const { default: init } = await import(pathToFileURL(path.join(VENDOR, 'replicad-opencascadejs/current/replicad_single.js')).href);
-        const oc = await init({ print: () => {}, printErr: () => {} });
-        const B = await import(DEV + 'brep.js');
-        return { kind: 'exact', oc, B, note: null };
-      } catch (e) {
-        var why = e.message;
-      }
-    }
-    const { default: Module } = await import(pathToFileURL(path.join(VENDOR, 'manifold-3d/current/manifold.js')).href);
-    const M = await Module(); M.setup();
-    const K = await import(DEV + 'kernel.js');
-    return { kind: 'mesh', M, K, note: prefer === 'mesh' ? 'Built with the mesh kernel (manifold-3d), as asked: curves are faceted and fillets, chamfers, shells and imports are not built.' : `OpenCascade did not load (${why}); built with the mesh kernel (manifold-3d): curves are faceted and fillets, chamfers, shells and imports are not built.` };
+// A kernel that is named (--kernel, else the part's own `kernel` line) comes from the registry (kernels.mjs): 'mesh' or 'exact'
+// (Exact Solids). With none named: OpenCascade, else manifold-3d, as before.
+let registryP = null, fallbackP = null;
+const namedP = new Map();
+const registry = () => (registryP ||= openKernels(DEV, VENDOR));
+function unnamedKernel() {
+  return (fallbackP ||= (async () => {
+    let why;
+    try {
+      const { default: init } = await import(pathToFileURL(path.join(VENDOR, 'replicad-opencascadejs/current/replicad_single.js')).href);
+      const oc = await init({ print: () => {}, printErr: () => {} });
+      const B = await import(DEV + 'brep.js');
+      return { kind: 'exact', note: null, build: async (p, upTo = null) => B.regenerateBrep(p, oc, { upTo }), step: async (p, schema) => B.exportStep(p, oc, { schema }).text };
+    } catch (e) { why = e.message; }
+    const k = await (await registry()).open('mesh');
+    return { ...k, note: `OpenCascade did not load (${why}); built with the mesh kernel (manifold-3d): curves are faceted and fillets, chamfers, shells and imports are not built.` };
   })());
 }
+function kernel(name) {
+  if (!name) return unnamedKernel();
+  if (!namedP.has(name)) namedP.set(name, registry().then((r) => r.open(name)));
+  return namedP.get(name);
+}
 async function regen(part, opt, upTo = null) {
-  const k = await kernel(opt.kernel);
-  const r = k.kind === 'exact' ? k.B.regenerateBrep(part, k.oc, { upTo }) : k.K.regenerate(part, k.M, { upTo });
+  // 0.16 MW.935: OpenCascade builds no ready shape (box, cylinder, …), so with no kernel named such a part goes to Exact Solids, which falls back to the mesh kernel
+  const k = await kernel(opt.kernel || part.kernel || (part.features.some((f) => f.type === 'shape') ? 'exact' : undefined));
+  const r = await k.build(part, upTo);
   return { k, r };
 }
 const failing = (part, r) => part.features.filter((f) => r.results.get(f.id)?.status === 'error' || r.results.get(f.id)?.status === 'skipped')
@@ -210,7 +238,120 @@ function applyAndReport(part) {
 }
 
 // ---------------------------------------------------------------- commands
+async function openFile(file) {
+  const { openAny } = await import('./open-any.mjs');
+  try { return await openAny(file, { DEV, VENDOR, t: (k, v) => I18N.t(k, v) }); } catch (e) { if (e.usage) throw new Usage(e.message); throw e; }
+}
+const supportLine = (OR, support) => `${support.format}. ` + OR.levelText(support, (k, v) => I18N.t(k, v));
+
+/** The triangles (and, for STEP and .3dm, the exact surfaces) of a file from another program, written as `out`. */
+async function writeMeshOutput({ mesh, stepBytes, report }, out, name) {   // report: the Open report, kept with a part file
+  const ext = path.extname(out).toLowerCase(), stem = name.replace(/\.[A-Za-z0-9_]+(\.\d+)?$/, '') || 'part';
+  const { read, fixed } = mesh, notes = [];
+  const MI = await import(DEV + 'meshimport.js'), X = await import(DEV + 'export.js');
+  const k = MI.UNITS[read.unit || 'mm'] || 1, P0 = fixed.positions, up = new Float64Array(P0.length);
+  for (let i = 0; i < P0.length; i += 3) up.set([P0[i] * k, P0[i + 2] * k, -P0[i + 1] * k], i);   // the file's Z up, millimeters → the part's Y up, as Open does it
+  const m = { positions: up, indices: fixed.indices };
+  const asFile = () => Float64Array.from(P0, (v) => v * k);   // millimeters, the file's own axes: what a STEP or .3dm keeps
+  if (!m.indices.length) throw Object.assign(new Error(`${name}: there is no body to write.`), { problem: true });
+  if (ext === '.step' || ext === '.stp') {
+    if (stepBytes) fs.writeFileSync(out, stepBytes);
+    else { fs.writeFileSync(out, X.stepFaceted({ positions: asFile(), indices: fixed.indices }, stem).text); notes.push('The STEP is faceted (flat triangles), not exact surfaces.'); }
+  } else if (ext === '.stl') fs.writeFileSync(out, X.stlBinary(m, stem));
+  else if (ext === '.3mf') fs.writeFileSync(out, X.threeMf(m, stem));
+  else if (ext === '.glb') fs.writeFileSync(out, (await (await import(DEV + 'agents.js')).exportBytes({ mesh: m }, 'glb', stem, P.newPart(stem))).bytes);
+  else if (ext === '.3dm') {
+    const O = await import(DEV + '3dm-out.js');
+    let done = null;
+    if (stepBytes) try { done = O.step3dm({ text: new TextDecoder().decode(stepBytes), name: stem }); } catch (e) { notes.push(`Exact surfaces could not be written (${e.message}).`); }
+    if (!done) {
+      done = O.mesh3dm({ positions: asFile(), indices: fixed.indices, name: stem });
+      notes.push('The .3dm holds a mesh (flat triangles), not exact surfaces.');
+    }
+    fs.writeFileSync(out, done.bytes);
+  } else {
+    const part = P.newPart(stem);
+    P.addFeature(part, 'import', { file: name, mesh: MI.encodeMesh(fixed), units: read.unit || 'mm', up: 'z', op: 'add', report: fixed.report });
+    part.openReport = report;
+    fs.writeFileSync(out, P.toJSON(part));
+  }
+  if (!report.check.closed) notes.push('The body is not closed: check it before it is used as a solid.');
+  return notes;
+}
+
 const commands = {
+  // MW.941: a mesh file → an exact solid, a STEP file and a part script (mesh-solid.js, the same as Surfaces › Mesh to solid)
+  async 'mesh-to-solid'(pos, opt) {
+    const file = pos[0];
+    if (!file) throw new Usage('partcraft mesh-to-solid <file.stl|.obj|.ply|.3mf> [--step out.step] [--script out.pcscript] [--report]');
+    const MI = await import(DEV + 'meshimport.js'), MS = await import(DEV + 'mesh-solid.js'), X = await import(DEV + 'export.js'), N = await import(DEV + 'nurbs/index.js'), K = await import(DEV + 'kernel.js');
+    const { t } = I18N;
+    const up = String(opt.up ?? 'z').toLowerCase();
+    if (up !== 'z' && up !== 'y') throw new Usage('--up is z or y.');
+    const tol = opt.tol === undefined ? 0 : Number(opt.tol);
+    if (opt.tol !== undefined && !(tol >= 0.001 && tol <= 10)) throw new Usage('--tol is a length in mm from 0.001 to 10.');
+    let read;
+    try { read = await MI.readMeshFile(fs.readFileSync(file), path.basename(file)); } catch (e) { throw e.code === 'ENOENT' ? new Usage(`Cannot read ${file}: no such file`) : Object.assign(new Error(`${file}: ${e.code ? t(e.code, e.vars) : e.message}`), { problem: true }); }
+    const k = MI.UNITS[read.unit] ?? 1, P0 = read.positions, positions = new Float64Array(P0.length);
+    for (let i = 0; i < P0.length; i += 3) { const x = P0[i] * k, y = P0[i + 1] * k, z = P0[i + 2] * k; positions.set(up === 'z' ? [x, z, -y] : [x, y, z], i); }
+    const name = path.basename(file).replace(/\.[A-Za-z0-9]+$/, '') || 'part';
+    const stepFile = opt.step ?? (opt.script ? opt.script.replace(/\.[A-Za-z0-9]+$/, '') + '.step' : null);
+    const { default: Module } = await import(pathToFileURL(path.join(VENDOR, 'manifold-3d/current/manifold.js')).href);
+    const M = await Module(); M.setup();
+    const ex = await (await registry()).open('exact');
+    const res = await MS.meshToSolid({ positions, indices: read.indices }, {
+      N, P, K, M, partToScript: SC.partToScript, t, tol, name, stepName: stepFile ? path.basename(stepFile) : undefined,
+      step: async (part) => { const text = await ex.step(part, 'AP242'); return { ok: !!text, text }; },
+      faceted: (m, nm) => X.stepFaceted(m, nm).text,
+      meshPart: (nm, m) => { const p = P.newPart(nm), fixed = MI.repairMesh(m); P.addFeature(p, 'import', { file: path.basename(file), mesh: MI.encodeMesh(fixed), units: 'mm', up: 'y', op: 'add', report: fixed.report }); return p; },
+    });
+    const written = [];
+    // one import line names the STEP file, so the script brings the STEP file with it
+    const needStep = res.step && stepFile && (opt.step || res.kind === 'import');
+    if (needStep) { fs.writeFileSync(stepFile, res.step); written.push(stepFile); }
+    if (opt.script) { fs.writeFileSync(opt.script, res.script); written.push(opt.script); }
+    const lines = MS.reportText(res, t), faces = MS.faceText(res, t);
+    if (JSON_OUT) process.stdout.write(JSON.stringify({ ok: res.ok, kind: res.kind, why: res.why, stepKind: res.stepKind, fit: res.fit, features: res.features, rebuilt: res.rebuilt, stitched: res.stitched, files: written, report: lines, faces }) + '\n');
+    else process.stdout.write([...(opt.report || (!opt.step && !opt.script) ? [...lines, ...faces] : [res.kind === 'features' ? lines.at(-1) : lines.at(-2)]), ...written.map((f) => `wrote ${f}`)].join('\n') + '\n');
+    process.exitCode = res.ok ? 0 : 1;
+  },
+
+  // MW.922: the names a script reaches faces, edges, bodies and parts by (topo-names.js: the same ones the app shows on hover)
+  async names(pos, opt) {
+    const FE = await import(DEV + 'feature-edit.js');
+    const file = pos[0];
+    let asm = null;
+    if (file && !/\.pcscript$/i.test(file)) {
+      let text = null;
+      try { text = fs.readFileSync(file, 'utf8'); } catch { /* readInput says why */ }
+      if (text && /"format"\s*:\s*"partcraft-assembly"/.test(text)) asm = (await import(DEV + 'assembly.js')).readAssembly(text);
+    }
+    const of = async (part) => { const { k, r } = await regen(part, opt); return { ...FE.namesOf(part, r), kernel: k.kind, failing: failing(part, r) }; };
+    const list = (title, items) => {
+      say(`  ${title} (${items.length})`);
+      const seen = new Map();
+      for (const x of items) seen.set(x.name, (seen.get(x.name) || 0) + 1);
+      for (const [name, n] of seen) say('    ' + name + (n > 1 ? `   (${n} of these)` : ''));
+    };
+    const tell = (d) => { list('bodies', d.bodies); list('faces', d.faces); list('edges', d.edges); for (const x of d.failing) say(`  failing: ${x.feature}: ${x.message}`); };
+    if (asm) {
+      const parts = asm.instances.map((i) => ({ name: i.name, definition: asm.parts[i.part].name }));
+      const definitions = [];
+      for (const [pid, p] of Object.entries(asm.parts)) definitions.push({ name: p.name, id: pid, ...(await of(p.part)) });
+      say(`${asm.name}  (assembly)`);
+      list('parts', parts);
+      for (const d of definitions) { say(d.name); tell(d); }
+      return finish(definitions.some((d) => d.failing.length) ? 1 : 0, { name: asm.name, parts, definitions });
+    }
+    const L = readInput(file);
+    const d = await of(L.part);
+    say(`${L.part.name}  (part)`);
+    list('parts', d.parts);
+    tell(d);
+    for (const w of L.warnings) say('warning: ' + w);
+    finish(d.failing.length ? 1 : 0, d);
+  },
+
   async info(pos, opt) {
     const L = readInput(pos[0]);
     const part = L.part;
@@ -306,7 +447,7 @@ const commands = {
 
   async build(pos, opt) {
     const L = readInput(pos[0]);
-    if (!opt.out && !opt['out-dir']) throw new Usage('build needs --out <file> (.step .stl .3mf .json .pcscript .swb), or --table t.csv --out-dir <dir>.');
+    if (!opt.out && !opt['out-dir']) throw new Usage('build needs --out <file> (.step .stl .3mf .glb .3dm .json .pcscript .swb), or --table t.csv --out-dir <dir>.');
     const part = L.part;
     const a = assign(part, opt.set);
     if (a.errors.length) { for (const e of a.errors) say('error: ' + e); finish(1, { errors: a.errors }); return; }
@@ -318,7 +459,7 @@ const commands = {
     }
     const jobs = [];
     if (opt.table) {
-      if (!opt['out-dir']) throw new Usage('--table writes one file per row: give --out-dir <dir> (and --format step|stl|3mf|json|pcscript|swb).');
+      if (!opt['out-dir']) throw new Usage('--table writes one file per row: give --out-dir <dir> (and --format step|stl|3mf|glb|json|pcscript|swb).');
       let csv;
       try { csv = fs.readFileSync(opt.table, 'utf8'); } catch (e) { throw new Usage(`Cannot read ${opt.table}: ${e.message}`); }
       let t;
@@ -380,11 +521,11 @@ const commands = {
     const bad = formats.filter((f) => !V.PACK_FORMATS.includes(f));
     if (bad.length) throw new Usage(`--formats takes ${V.PACK_FORMATS.join(', ')} (not ${bad.join(', ')}).`);
     const names = opt.only ? String(opt.only).split(',').map((x) => x.trim()).filter(Boolean) : null;
-    const k = await kernel(opt.kernel);
+    const k = await kernel(opt.kernel || L.part.kernel);
     const res = await V.buildPack(L.part, {
       names, formats, item: !opt['no-item'],
-      build: async (p) => (k.kind === 'exact' ? k.B.regenerateBrep(p, k.oc, {}) : k.K.regenerate(p, k.M, {})),
-      step: k.kind === 'exact' ? async (p) => k.B.exportStep(p, k.oc, { schema: opt.format === 'ap214' ? 'AP214' : 'AP242' }).text : null,
+      build: async (p) => k.build(p),
+      step: k.step ? async (p) => { const s = await k.step(p, opt.format === 'ap214' ? 'AP214' : 'AP242'); if (s === null) throw new Error('Exact Solids cannot write this variant as STEP; build it with --kernel mesh.'); return s; } : null,
     });
     if (k.note) res.notes.unshift(k.note);
     for (const w of L.warnings) say('warning: ' + w);
@@ -449,9 +590,10 @@ const commands = {
   },
   async 'to-script'(pos, opt) {
     const [file] = pos;
-    if (!file || !opt.out) throw new Usage('partcraft to-script <part> -o <x.pcscript> [--exact].');
+    if (!file || !opt.out) throw new Usage('partcraft to-script <part> -o <x.pcscript> [--exact] [--chain].');
     const L = readInput(file);
-    const s = SC.partToScript(L.part, { exact: !!opt.exact });
+    let s;
+    try { s = SC.partToScript(L.part, { exact: !!opt.exact, chain: !!opt.chain }); } catch (e) { throw e instanceof SC.ScriptError ? Object.assign(e, { problem: true }) : e; }
     fs.writeFileSync(opt.out, s.text);
     const written = [opt.out];
     for (const f of s.files) { const p = path.join(path.dirname(opt.out), f.name); fs.writeFileSync(p, f.text); written.push(p); }
@@ -460,18 +602,73 @@ const commands = {
   },
 
   async rollback(pos, opt) { return roll(pos, opt, -1); },
-  /** 0.14 MW.391: the Open report of a file from another program (STL, OBJ, 3MF, STEP, B-rep, 3DM, DXF), or the one kept in a part file; exit 1 on errors, 0 otherwise. */
+  /** 0.14 MW.391, 0.16 MW.950: the Open report of any file PartCraft opens, or the one kept in a part file; exit 1 on errors, 0 otherwise. */
   async report(pos, opt) {
-    if (!pos[0]) throw new Usage('report <file> [--json]');
-    const OR = await import(DEV + 'open-report.js');
-    const bytes = fs.readFileSync(pos[0]);
-    let rep;
-    if (/\.(partcraft\.)?json$/i.test(pos[0])) { rep = P.readPart(bytes.toString('utf8')).openReport; if (!rep) throw Object.assign(new Error('this part file keeps no Open report'), { problem: true }); }
-    else { try { rep = await (await import(DEV + 'open-report-read.js')).reportOfFile(new Uint8Array(bytes), path.basename(pos[0]), { t: (k, v) => I18N.t(k, v) }); } catch (e) { throw Object.assign(new Error(e.code ? I18N.t(e.code, e.vars) : e.message), { problem: !/^this command reads/.test(e.message) }); } }
+    if (!pos[0] || pos.length > 1) throw new Usage('report <file> [--json]');
+    const OR = await import(DEV + 'open-report.js'), F = await import(DEV + 'open-formats.js');
+    let rep, row;
+    if (/\.json$/i.test(pos[0])) {
+      let bytes;
+      try { bytes = fs.readFileSync(pos[0]); } catch (e) { throw new Usage(`Cannot read ${pos[0]}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`); }
+      try { rep = P.readPart(bytes.toString('utf8')).openReport; } catch (e) { throw Object.assign(new Error(`${pos[0]}: ${e.message}`), { problem: true }); }
+      if (!rep) throw Object.assign(new Error('this part file keeps no Open report'), { problem: true });
+      row = F.formatById('partcraft');
+    } else ({ report: rep, row } = await openFile(pos[0]));
+    const support = { id: row.id, format: row.label, level: row.level, tested: row.tested };
     const pr = OR.hasProblems(rep);
-    if (JSON_OUT) return finish(pr.errors ? 1 : 0, { report: rep });
-    say(OR.reportText(rep).trimEnd());
-    finish(pr.errors ? 1 : 0, { report: rep });
+    if (JSON_OUT) return finish(pr.errors ? 1 : 0, { report: rep, support });
+    const text = OR.reportText(rep).trimEnd();
+    say(rep.level ? text : text + '\n' + supportLine(OR, support));
+    finish(pr.errors ? 1 : 0, { report: rep, support });
+  },
+  /** 0.16 MW.950: every format the command line reads or writes, with its support level (dev/open-formats.js). */
+  async formats(pos) {
+    if (pos.length) throw new Usage('formats [--json]');
+    const F = await import(DEV + 'open-formats.js');
+    const list = F.formatList();
+    if (JSON_OUT) return finish(0, { formats: list });
+    const cells = [['Format', 'Extensions', 'Read: support level', 'Testing', 'Write'], ...list.map((f) => [f.format, f.extensions.join(' '),
+      f.read ? I18N.t('open.level.' + f.read.level) : '-', f.read ? I18N.t('open.tested.' + f.read.tested) : '-', f.write ? I18N.t('open.write.' + f.write) : '-'])];
+    const wide = cells[0].map((_, k) => Math.max(...cells.map((c) => c[k].length)));
+    for (const c of cells) say(c.map((x, k) => x.padEnd(wide[k])).join('  ').trimEnd());
+    finish(0, {});
+  },
+  /** 0.16 MW.950: a readable part file written in another format. */
+  async convert(pos, opt) {
+    if (pos.length !== 2) throw new Usage('convert <in> <out>   (.step .stp .stl .3mf .glb .3dm .partcraft.json)');
+    const [input, out] = pos;
+    const F = await import(DEV + 'open-formats.js');
+    const writer = F.writerByName(out);
+    if (!writer) throw new Usage(`${out}: convert writes .step .stp .stl .3mf .glb .3dm or .partcraft.json.`);
+    if (path.resolve(input) === path.resolve(out)) throw new Usage('convert: the output is the input file.');
+    let got, part = null;
+    if (/\.(json|pcscript)$/i.test(input)) part = readInput(input).part;
+    else {
+      got = await openFile(input);
+      if (got.noBody) throw Object.assign(new Error(`${input}: nothing to convert: ${got.noBody}.`), { problem: true });
+      part = got.part || null;
+    }
+    const notes = [];
+    let written = [out], errors = 0;
+    if (part) {
+      // a body kept as triangles (a mesh, or a file read into one) is built by the mesh kernel, as the app builds it
+      const mesh = !opt.kernel && part.features.some((f) => f.type === 'import' && f.mesh);
+      if (mesh) opt.kernel = 'mesh';
+      const r = await writeOutput(part, out, opt, null);
+      written = r.written; notes.push(...r.notes.map((n) => (mesh ? n.replace(', as asked', '') : n)), ...r.failing.map((f) => `${f.feature}: ${f.message}`)); errors += r.failing.length;
+    } else notes.push(...await writeMeshOutput(got, out, path.basename(input)));
+    if (got) {
+      const OR = await import(DEV + 'open-report.js');
+      errors += OR.hasProblems(got.report).errors;
+      for (const i of got.report.items) if (i.level !== 'note') notes.push(i.text);
+      if (got.stepBytes && /\.(step|stp)$/i.test(out) && got.report.items.some((i) => i.code === 'reader.missing')) notes.push('The STEP keeps every body of the file, the open surfaces too.');
+    }
+    const support = got ? { id: got.row.id, format: got.row.label, level: got.row.level, tested: got.row.tested } : null;
+    if (JSON_OUT) return finish(errors ? 1 : 0, { written, notes, support, size: got?.report.check.box ? got.report.check.box : null });
+    say(`Wrote ${written.join(', ')}.`);
+    if (support) say(supportLine(await import(DEV + 'open-report.js'), support));
+    for (const n of notes) say(n);
+    finish(errors ? 1 : 0, {});
   },
   async forward(pos, opt) { return roll(pos, opt, +1); },
 
@@ -512,15 +709,66 @@ const commands = {
     finish(0, { step: r.at, of: r.of, name: r.name, written });
   },
 
-  async run(pos, opt) { return runScript(pos, opt); },
+  async run(pos, opt) {
+    const lang = opt.lang === undefined ? null : ({ craft: 'craft', craftscript: 'craft', lua: 'lua', python: 'python', py: 'python', ts: 'ts', typescript: 'ts' })[String(opt.lang).toLowerCase()];
+    if (lang === undefined) throw new Usage('--lang is craft, lua, python or ts.');
+    return lang === 'python' || (!lang && /\.py$/i.test(pos[0] || '')) ? runPython(pos, opt, lang) : runScript(pos, opt, lang);
+  },
 };
 
+// ---------------------------------------------------------------- run: Python part scripts (pyrun.mjs)
+const PY_OUT = ['.step', '.stp', '.stl', '.3mf', '.glb', '.json', '.pcscript'];
+async function runPython(pos, opt, lang = null) {
+  if (opt.load.length || opt['save-ws'] || opt.lib) throw new Usage('--load, --save-ws and --lib go with CraftScript and Lua scripts, not with Python.');
+  if (!lang && pos.some((f) => !/\.py$/i.test(f))) throw new Usage('Give Python scripts only, or CraftScript, Lua and TypeScript scripts only.');
+  const formats = opt.format ? String(opt.format).split(',').map((x) => '.' + x.trim().toLowerCase().replace(/^\./, '')) : ['.step'];
+  if (opt['out-dir'] && opt.outs.length) throw new Usage('Give --out or --out-dir, not both.');
+  if (pos.length > 1 && opt.outs.length) throw new Usage('--out names the files of one script: with several scripts give --out-dir <dir> [--format step,stl].');
+  if (!opt['out-dir'] && opt.format) throw new Usage('--format goes with --out-dir.');
+  for (const e of [...opt.outs.map((f) => path.extname(f).toLowerCase()), ...(opt['out-dir'] ? formats : [])]) if (!PY_OUT.includes(e)) throw new Usage(`run writes ${PY_OUT.filter((x) => x !== '.stp').join(' ')} (not "${e || 'no ending'}").`);
+  const budget = opt.budget === undefined ? 0 : Number(opt.budget);
+  if (opt.budget !== undefined && !(budget > 0)) throw new Usage('--budget is a number of steps, e.g. 1e9.');
+  const names = pos.map((f) => path.basename(f).replace(/\.py$/i, ''));
+  if (opt['out-dir'] && new Set(names).size !== names.length) throw new Usage('Two scripts have the same name: their files would overwrite each other.');
+  const sources = pos.map((file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { throw new Usage(`Cannot read ${file}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`); } });
+  const { runPartScript } = await import('./pyrun.mjs');
+  const results = [];
+  let bad = false;
+  for (let i = 0; i < pos.length; i++) {
+    const file = pos[i];
+    let printed = '';
+    const r = await runPartScript({ source: sources[i], file, part: opt.part ? readInput(opt.part).part : null, budget,
+      out: (stream, text) => { if (stream === 'out') { if (JSON_OUT) printed += text; else process.stdout.write(text); } else process.stderr.write(text); } });
+    const res = { script: file, ok: r.ok, features: r.part.features.length, printed: JSON_OUT ? printed : undefined, files: [] };
+    results.push(res);
+    if (!r.ok) {
+      bad = true; res.error = r.error;
+      if (!JSON_OUT) process.stderr.write(`${path.basename(file)}${r.error.line ? ':' + r.error.line : ''}: error: ${r.error.message}\n`);
+      continue;
+    }
+    const files = opt['out-dir'] ? formats.map((e) => path.join(opt['out-dir'], names[i] + e)) : opt.outs;
+    if (opt['out-dir']) fs.mkdirSync(opt['out-dir'], { recursive: true });
+    for (const f of files) {
+      try {
+        const w = await writeOutput(r.part, f, opt, null);
+        if (w.failing.length) bad = true;
+        res.files.push(...w.written);
+        say(`wrote ${w.written.join(', ')}${w.solid ? ` — volume ${w.solid.volume.toFixed(6)} mm³ (${w.kernel} kernel)` : ''}`);
+        for (const x of w.failing) say(`  failing: ${x.feature}: ${x.message}`);
+        for (const n of w.notes) say('  note: ' + n);
+      } catch (e) { bad = true; res.ok = false; res.error = { message: e.message }; process.stderr.write(`${f}: error: ${e.message}\n`); }
+    }
+    say(`${path.basename(file)}: ${r.part.features.length} features.`);
+  }
+  finish(bad ? 1 : 0, { results });
+}
+
 // ---------------------------------------------------------------- run: CraftScript / Lua in Node (same runtime as the Script workspace)
-async function runScript(pos, opt) {
+async function runScript(pos, opt, lang = null) {
   const [file] = pos;
-  if (!file) throw new Usage('partcraft run <script.craft|.lua> [--part file] [--load name=file …] [--save-ws out.h5] [--budget steps] [--lib dir].');
-  let source;
-  try { source = fs.readFileSync(file, 'utf8'); } catch (e) { throw new Usage(`Cannot read ${file}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`); }
+  if (!lang && pos.some((f) => /\.py$/i.test(f))) throw new Usage('Give Python scripts only, or CraftScript, Lua and TypeScript scripts only.');
+  if (!file) throw new Usage('partcraft run <script.craft|.lua|.ts> […more] [--lang craft|lua|ts] [--part file] [--load name=file …] [--save-ws out.h5] [--budget steps] [--lib dir] [--no-check].');
+  const sources = pos.map((f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { throw new Usage(`Cannot read ${f}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`); } });
   const CS = await import(DEV + 'cs-all.js');
   const dir = path.dirname(path.resolve(file));
   const libDirs = [dir, ...(opt.lib ? [path.resolve(opt.lib)] : []), path.join(REPO, 'public_html/assets/apps/partcraft/dev/craftlib')];
@@ -563,7 +811,15 @@ async function runScript(pos, opt) {
     await CS.IO.prepareIo(f);
     try { rt.ws.set(name, CS.IO.loadFile(f, {}, 1)); } catch (e) { const err = new Error(`--load ${a}: ${e.message}`); err.problem = true; throw err; }
   }
-  const r = await rt.run(source, { file: path.basename(file), lang: CS.languageForFile(file) || 'craft' });
+  // several scripts run one after another in one workspace; the first that fails ends the batch
+  let r = null, at = file, steps = 0, ms = 0;
+  for (let i = 0; i < pos.length; i++) {
+    at = pos[i];
+    r = await rt.run(sources[i], { file: path.basename(at), lang: lang || CS.languageForFile(at) || 'craft', typeCheck: !opt['no-check'] });
+    steps += r.steps; ms += r.ms;
+    if (!r.ok) break;
+  }
+  r = { ...r, steps, ms };
   const summary = [...shown].map(([k, n]) => `${n} × ${k}`).join(', ');
   if (summary && !JSON_OUT) process.stdout.write(`[display: ${summary}${lastShown && lastShown.size ? `; last ${lastShown.kind} ${lastShown.size}` : ''}]\n`);
   let saved = null;
@@ -578,7 +834,7 @@ async function runScript(pos, opt) {
   }
   if (!r.ok) {
     const e = r.error;
-    const where = `${e.file || path.basename(file)}${e.line ? ':' + e.line + (e.col ? ':' + e.col : '') : ''}`;
+    const where = `${e.file || path.basename(at)}${e.line ? ':' + e.line + (e.col ? ':' + e.col : '') : ''}`;
     if (!JSON_OUT) {
       process.stderr.write(`${where}: ${e.stopped ? '' : 'error: '}${e.message}\n`);
       for (const f of e.stack || []) process.stderr.write(`  in ${f.name} at line ${f.line}${f.file ? ' (' + f.file + ')' : ''}\n`);
@@ -617,17 +873,35 @@ async function writeOutput(part, file, opt, upTo) {
   const out = { written: [file], notes, failing: [], solid: null, kernel: null };
   if (ext === '.json') { fs.writeFileSync(file, P.toJSON(part)); return out; }
   if (ext === '.pcscript') { out.written = writePart(part, file); return out; }
-  if (!['.step', '.stp', '.stl', '.3mf', '.swb'].includes(ext)) throw new Usage(`${file}: build writes .step .stl .3mf .json .pcscript or .swb.`);
+  if (!['.step', '.stp', '.stl', '.3mf', '.glb', '.swb', '.3dm'].includes(ext)) throw new Usage(`${file}: build writes .step .stl .3mf .glb .3dm .json .pcscript or .swb.`);
   const pt = upTo === null ? part : { ...part, rollback: upTo >= part.features.length ? null : upTo };
   const { k, r } = await regen(pt, opt);
   out.kernel = k.kind; out.solid = statsOf(r); out.failing = failing(pt, r);
   if (k.note) notes.push(k.note);
   const X = await import(DEV + 'export.js');
   if (ext === '.step' || ext === '.stp') {
-    if (k.kind === 'exact') fs.writeFileSync(file, k.B.exportStep(pt, k.oc, { schema: opt.format === 'ap214' ? 'AP214' : 'AP242' }).text);
+    const exactText = k.step ? await k.step(pt, opt.format === 'ap214' ? 'AP214' : 'AP242') : null;
+    if (exactText !== null) fs.writeFileSync(file, (await import(DEV + 'step-names.js')).nameStepSolids(exactText, pt, r));   // MW.922
     else { if (!r.mesh) throw new Error('There is no solid to export.'); fs.writeFileSync(file, X.stepFaceted(r.mesh, part.name).text); notes.push('The STEP is faceted (flat triangles), not exact surfaces.'); }
+  } else if (ext === '.3dm') {
+    // MW.948: exact surfaces where the kernel knows them (the model the STEP and BREP writers use), else one mesh
+    if (!r.mesh) throw new Error('There is no solid to export.');
+    const O = await import(DEV + '3dm-out.js');
+    let done = null;
+    try {
+      if (k.kind === 'mesh') done = O.part3dm({ model: (await import(DEV + 'step-exact.js')).stepExact(r, part.name, { model: true, segments: pt.resolution || 64 }).model, name: part.name });
+      else { const text = k.step ? await k.step(pt, 'AP242') : null; if (text !== null) done = O.step3dm({ text, name: part.name }); }
+    } catch (e) { notes.push(`Exact surfaces could not be written (${e.message}).`); }
+    if (!done) {
+      const P3 = r.mesh.positions, pos = new Float64Array(P3.length);   // the app's Y up turned Z up, as the STL and 3MF exports are
+      for (let i = 0; i < pos.length; i += 3) { pos[i] = P3[i]; pos[i + 1] = -P3[i + 2]; pos[i + 2] = P3[i + 1]; }
+      done = O.mesh3dm({ positions: pos, indices: r.mesh.indices, name: part.name });
+      notes.push('The .3dm holds a mesh (flat triangles), not exact surfaces.');
+    }
+    fs.writeFileSync(file, done.bytes);
   } else if (ext === '.stl') { if (!r.mesh) throw new Error('There is no solid to export.'); fs.writeFileSync(file, X.stlBinary(r.mesh, part.name)); }
   else if (ext === '.3mf') { if (!r.mesh) throw new Error('There is no solid to export.'); fs.writeFileSync(file, X.threeMf(r.mesh, part.name)); }
+  else if (ext === '.glb') fs.writeFileSync(file, (await (await import(DEV + 'agents.js')).exportBytes(r, 'glb', part.name, pt)).bytes);
   else if (ext === '.swb') {
     let SW;
     try { SW = await import(DEV + 'swmacro.js'); } catch { throw new Error('The macro writer (swmacro.js) is not in this build yet, so a .swb cannot be written. Write a .step instead.'); }
@@ -756,7 +1030,13 @@ try {
   const cmd = pos.shift();
   if (!cmd || opt.help || cmd === 'help') { process.stdout.write(HELP + '\n'); process.exitCode = cmd || opt.help ? 0 : 2; }
   else if (!Object.hasOwn(commands, cmd)) throw new Usage(`Unknown command "${cmd}". Commands: ${Object.keys(commands).join(', ')}.`);
-  else await commands[cmd](pos, opt);
+  else {
+    if (opt.kernel !== undefined) {   // refused before anything is read or written
+      const { names } = await registry();
+      if (!names.includes(opt.kernel)) throw new Usage(`Unknown kernel "${opt.kernel}". The registered kernels are: ${names.join(', ')}.`);
+    }
+    await commands[cmd](pos, opt);
+  }
 } catch (e) {
   const code = e instanceof Usage ? 2 : e.problem ? 1 : 1;
   if (JSON_OUT) process.stdout.write(JSON.stringify({ ok: false, error: e.message, usage: e instanceof Usage }) + '\n');

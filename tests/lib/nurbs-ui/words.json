@@ -249,6 +249,16 @@
     "Export button.",
     "IGES…"
   ],
+  "nurbs.ui.export.3dm": [
+    ".3dm…",
+    "Export button: the .3dm file format of free-form modelers.",
+    ".3dm…"
+  ],
+  "nurbs.ui.3dm.saved": [
+    "Saved {file} with exact curves and surfaces: surfaces {surfaces}, curves {curves}, solids {solids}. Millimeters.",
+    "Message after a .3dm export from the Surfaces workspace; {file} is the file name, the rest are counts.",
+    "Se guardó {file} con curvas y superficies exactas: superficies {surfaces}, curvas {curves}, sólidos {solids}. Milímetros."
+  ],
   "nurbs.ui.export.ccnurbs": [
     "Patch set…",
     "Export the .ccnurbs file.",
@@ -2228,5 +2238,82 @@
     "It stopped because another pass gains nothing.",
     "Fair surface: why it stopped.",
     "Se detuvo porque otra pasada no mejora nada."
+  ],
+  "nurbs.ui.unfold.title": ["Unfold body", "Button and dialog heading: unfold a whole body into flat pieces for paper, card or sheet.", "Desplegar cuerpo"],
+  "nurbs.ui.unfold.tip": ["Lay the whole body flat in joined pieces with cut lines, fold lines and glue tabs", "Tooltip of Unfold body.", "Extienda todo el cuerpo en piezas unidas con líneas de corte, de doblez y pestañas para pegar"],
+  "nurbs.ui.unfold.preview": ["Flat pieces of the body", "Accessible name of the drawing.", "Piezas planas del cuerpo"],
+  "nurbs.ui.unfold.close": ["Close", "Close the dialog.", "Cerrar"],
+  "nurbs.ui.unfold.opt_tabs": ["Glue tabs", "Checkbox.", "Pestañas para pegar"],
+  "nurbs.ui.unfold.opt_numbers": ["Edge numbers", "Checkbox: matching numbers on the two edges that are glued together.", "Números de borde"],
+  "nurbs.ui.unfold.opt_bends": ["Bend lines on curved sides", "Checkbox: also write the gentle bend lines of curved sides into the files.", "Líneas de curvado en caras curvas"],
+  "nurbs.ui.unfold.width": ["Tab width (mm)", "Label of a number box.", "Ancho de pestaña (mm)"],
+  "nurbs.ui.unfold.shape": ["Tab shape", "Label of a list.", "Forma de pestaña"],
+  "nurbs.ui.unfold.shape_trapezoid": ["Trapezoid", "Tab shape.", "Trapecio"],
+  "nurbs.ui.unfold.shape_triangle": ["Triangle", "Tab shape.", "Triángulo"],
+  "nurbs.ui.unfold.shape_square": ["Square", "Tab shape.", "Recta"],
+  "nurbs.ui.unfold.reset": ["Automatic cuts", "Button: forget the hand-picked cuts, joins and tab sides.", "Cortes automáticos"],
+  "nurbs.ui.unfold.hint": ["Click a fold line to cut there; click a cut edge to join there; Shift+click a cut edge to move its tabs to the other side.", "Help line over the drawing.", "Haga clic en una línea de doblez para cortar ahí; en un borde de corte para unir ahí; Mayús+clic en un borde de corte para pasar sus pestañas al otro lado."],
+  "nurbs.ui.unfold.line_fold": ["Fold line: click to cut here", "Tooltip on a line.", "Línea de doblez: clic para cortar aquí"],
+  "nurbs.ui.unfold.line_cut": ["Cut edge: click to join here, Shift+click to move the tabs", "Tooltip on a line.", "Borde de corte: clic para unir aquí, Mayús+clic para mover las pestañas"],
+  "nurbs.ui.unfold.did_cut": ["Cut there.", "After a click.", "Se cortó ahí."],
+  "nurbs.ui.unfold.did_join": ["Joined there.", "After a click.", "Se unió ahí."],
+  "nurbs.ui.unfold.no_join": ["Those faces would overlap or are not next to each other, so they stay apart.", "After a click that could not join.", "Esas caras se encimarían, así que quedan separadas."],
+  "nurbs.ui.unfold.did_flip": ["Tabs moved to the other side.", "After Shift+click.", "Las pestañas pasaron al otro lado."],
+  "nurbs.ui.unfold.report": ["Pieces: {pieces}. Faces: {faces}. Folds: {folds}. Tabs: {tabs}. Numbered pairs: {pairs}. Drawing {w} by {h} mm at true size.", "Summary under the drawing.", "Piezas: {pieces}. Caras: {faces}. Dobleces: {folds}. Pestañas: {tabs}. Pares numerados: {pairs}. Dibujo de {w} por {h} mm a tamaño real."],
+  "nurbs.ui.unfold.stretch": ["Largest stretch: {pct} % (a flat straight edge against the curved line on the body it stands for).", "Summary: the worst length difference.", "Mayor estiramiento: {pct} % (un borde recto plano frente a la línea curva del cuerpo que representa)."],
+  "nurbs.ui.unfold.valleys": ["Valley folds (red): {n}.", "Summary.", "Dobleces en valle (rojo): {n}."],
+  "nurbs.ui.unfold.gores": ["A part curves both ways: it is laid out in flat strips that meet when rolled up.", "Summary for a sphere or similar.", "Una parte se curva en dos sentidos: se extiende en tiras planas que se juntan al enrollarlas."],
+  "nurbs.ui.unfold.untabbed": ["Edges with no room for a tab: {mm} mm in all. Tape them.", "Summary.", "Bordes sin espacio para pestaña: {mm} mm en total. Únalos con cinta."],
+  "nurbs.ui.unfold.open": ["Free edges of an open surface: {n}.", "Summary.", "Bordes libres de una superficie abierta: {n}."],
+  "nurbs.ui.unfold.file": ["unfolded-body", "Base name of the saved files (no extension).", "cuerpo-desplegado"],
+  "nurbs.ui.3dm.reading": [
+    "Reading {file}…",
+    "Status line while a .3dm file is read.",
+    "Leyendo {file}…"
+  ],
+  "nurbs.ui.3dm.report": [
+    "From {file}: {surfaces} exact surfaces ({trimmed} trimmed), {curves} curves, {solids} solids.",
+    "Status line: what came from a .3dm file.",
+    "De {file}: {surfaces} superficies exactas ({trimmed} recortadas), {curves} curvas, {solids} sólidos."
+  ],
+  "nurbs.ui.3dm.open": [
+    "Bodies that do not close, kept as separate surfaces: {n}.",
+    "Added to the .3dm status line.",
+    "Cuerpos que no cierran, conservados como superficies sueltas: {n}."
+  ],
+  "nurbs.ui.3dm.meshes": [
+    "Mesh objects left out (open the file as a mesh to get them): {n}.",
+    "Added to the .3dm status line.",
+    "Objetos de malla omitidos (abra el archivo como malla para obtenerlos): {n}."
+  ],
+  "nurbs.ui.3dm.failed": [
+    "Faces or objects that could not be read as exact, left out: {n}.",
+    "Added to the .3dm status line.",
+    "Caras u objetos que no se pudieron leer como exactos, omitidos: {n}."
+  ],
+  "nurbs.ui.3dm.other": [
+    "Other objects (points, SubD, notes) left out: {n}.",
+    "Added to the .3dm status line.",
+    "Otros objetos (puntos, SubD, anotaciones) omitidos: {n}."
+  ],
+  "nurbs.ui.3dm.hidden": [
+    "Hidden objects left out: {n}.",
+    "Added to the .3dm status line.",
+    "Objetos ocultos omitidos: {n}."
+  ],
+  "nurbs.ui.3dm.mitered": [
+    "Extrusions with slanted ends that came in with square ends: {n}.",
+    "Added to the .3dm status line.",
+    "Extrusiones con extremos inclinados que entraron con extremos rectos: {n}."
+  ],
+  "nurbs.ui.3dm.truncated": [
+    "The file holds more than the Surfaces model takes; only the first part came in.",
+    "Added to the .3dm status line.",
+    "El archivo contiene más de lo que admite el modelo de superficies; solo entró la primera parte."
+  ],
+  "nurbs.ui.3dm.none": [
+    "{file} holds no curves or surfaces to bring in as exact. Open it as a mesh instead.",
+    "Status line.",
+    "{file} no contiene curvas ni superficies que traer como exactas. Ábralo como malla."
   ]
 }

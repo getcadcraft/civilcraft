@@ -89,7 +89,7 @@ section('a square profile through the axis: Pappus');
   // the exact kernel hands the part over
   const KB = await import(DEV + 'krn-build.js');
   const src = fs.readFileSync(DEV + 'krn-build.js', 'utf8');
-  ok(/sweep\(f\) \{ if \(f\.helix\) throw new Refuse\('sweep_helix'\)/.test(src) && KB.KRN_BUILT.has('sweep'), 'krn-build.js refuses a sweep with a Helix (the whole part falls back to the mesh kernel, with its reason)');
+  ok(/if \(f\.helix\) \{ if \(f\.orient !== 'binormal' && f\.orient !== 'guide'\) throw new Refuse\('sweep_helix'\)/.test(src) && KB.KRN_BUILT.has('sweep'), 'krn-build.js hands a Sweep that follows a Helix to the mesh kernel (Fixed up and a guide it builds: test-sweep-paths.mjs)');
   const addon = JSON.parse(fs.readFileSync(DEV + 'addons/exact-solids/lang/en.json', 'utf8'));
   ok(typeof addon['why.sweep_helix'] === 'string' && /sweep_helix/.test(fs.readFileSync(DEV + 'addons/exact-solids/main.js', 'utf8')), 'the reason has words in the Exact Solids add-on');
 }

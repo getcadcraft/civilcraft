@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /*
  * app-newhere.js — "I'm new…": a short guided tour for someone opening the app for the first time (core/components/app-newhere.inc).
- * Five steps — welcome, the eight apps, Settings, the Help and information areas, done. It is a card beside the work, not a modal:
+ * Steps — welcome, choose your layout (four previews drawn from the layout files; not on a phone or where the app has no layouts), the eight apps,
+ * Settings, the Help and information areas, done (which offers the Tour of the screen, screen-tour.js). It is a card beside the work, not a modal:
  * a ring marks the real button it is talking about and "Show me" presses it. The card is a top-layer popover so it stays above the
  * app's own dialogs; while a modal dialog of the shell is open (Settings, About) the card steps aside and comes back when it closes.
  *
@@ -14,6 +15,8 @@
   var root = document.querySelector('[data-newhere]');
   if (!root) return;
   var T = function (k, v) { return window.ccShellT ? window.ccShellT(k, v) : k; };
+  // words for this lab-only step: the English stands in until the key is in the shell's language files
+  var L = function (k, en) { var key = 'shell.newhere.' + k, v = T(key); return v && v !== key ? v : en; };
   var KEY = 'cc-newhere', TOURS = 'cc-tours';
   var SITE = ((document.querySelector('[data-help-panel]') || { dataset: {} }).dataset.site || '').replace(/\/+$/, '');
   var APP = root.dataset.app || '';
@@ -47,7 +50,7 @@
   var stepEl = root.querySelector('[data-newhere-step]'), dots = root.querySelector('[data-newhere-dots]');
   var backBtn = root.querySelector('[data-newhere-back]'), nextBtn = root.querySelector('[data-newhere-next]'), skipBtn = root.querySelector('[data-newhere-skip]');
   var ring = document.querySelector('[data-newhere-ring]');
-  var at = 0, task = 0, returnFocus = null, offer = null, away = false;
+  var at = 0, task = 0, returnFocus = null, offer = null, away = false, firstStart = false;
 
   /* ---------------- the ring on the real button ---------------- */
   function target(sel) {
@@ -97,6 +100,82 @@
       h('label', { class: 'nh-field', for: 'nh-task' }, h('span', { text: T('shell.newhere.welcome.ask') }), sel),
       h('p', { class: 'nh-note', text: T('shell.newhere.welcome.skip') }),
     ];
+  }
+  /* ---------------- choose your layout ---------------- */
+  // A layout is drawn from its own file: the blocks it has and where each one goes, on a 160 × 100 page (16:10). Classic is the app as built (no file).
+  var CLASSIC = [{ block: 'titlebar', place: 'top' }, { block: 'toolbar', place: 'stage-top' }, { block: 'palettes', place: 'left-panel' }, { block: 'palettes', place: 'right-panel' }, { block: 'statusbar', place: 'bottom' }];
+  var BAR_H = { titlebar: 7, menubar: 6, ribbon: 17, options: 6, toolbar: 7, toolrows: 11, infobox: 7, viewtabs: 5, viewbar: 5, modeltabs: 5, statusbar: 5, commandline: 6, quickbar: 6 };
+  var SIDE_W = { toolbox: 14, toolrail: 8, toolpalette: 18 };
+  function schematic(blocks) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 160 100'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    function draw(tag, a) { var n = document.createElementNS(NS, tag); Object.keys(a).forEach(function (k) { n.setAttribute(k, a[k]); }); svg.append(n); return n; }
+    function box(x, y, w, hh, cls, name) { var n = draw('rect', { x: x, y: y, width: Math.max(0, w), height: Math.max(0, hh), class: cls }); if (name) n.setAttribute('data-part', name); }
+    var x0 = 0, x1 = 160, y0 = 0, y1 = 100;
+    // tool sets that open from the rail or the wheel keep their palettes closed until asked, so they are not drawn
+    var closed = blocks.some(function (b) { return b.block === 'toolrail' || b.block === 'toolwheel'; });
+    function bar(b, top) {
+      var hh = BAR_H[b.block] || 0; if (!hh) return;
+      var y = top ? y0 : y1 - hh;
+      box(x0, y, x1 - x0, hh, 'nh-s-bar', b.block);
+      if (b.block === 'ribbon') { for (var i = 0; i < 11; i++) box(x0 + 4 + i * 9, y + 6, 6, 7, 'nh-s-tool'); box(x0 + 4, y + 2, 14, 2, 'nh-s-tool'); box(x0 + 22, y + 2, 14, 2, 'nh-s-tool'); }
+      else if (b.block === 'toolbar' || b.block === 'toolrows' || b.block === 'quickbar') for (var j = 0; j < 9; j++) box(x0 + 4 + j * 7, y + 2, 4, hh - 4, 'nh-s-tool');
+      else box(x0 + 4, y + hh / 2 - 1, b.block === 'titlebar' ? 24 : 34, 2, 'nh-s-tool');
+      if (top) y0 += hh; else y1 -= hh;
+    }
+    function each(places, fn) { blocks.forEach(function (b) { if (places.indexOf(b.place) >= 0) fn(b); }); }
+    each(['top'], function (b) { bar(b, true); });
+    each(['bottom'], function (b) { bar(b, false); });
+    each(['left-panel', 'right-panel'], function (b) {
+      if (b.block !== 'palettes' || closed) return;
+      var left = b.place === 'left-panel', x = left ? x0 : x1 - 34;
+      box(x, y0, 34, y1 - y0, 'nh-s-panel', b.place);
+      for (var i = 0; i < 6; i++) box(x + 4, y0 + 5 + i * 7, i % 3 ? 22 : 14, 2, 'nh-s-tool');
+      if (left) x0 += 34; else x1 -= 34;
+    });
+    each(['stage-top', 'view-top'], function (b) { bar(b, true); });
+    each(['stage-bottom', 'view-bottom'], function (b) { bar(b, false); });
+    each(['stage-left', 'stage-right'], function (b) {
+      var w = SIDE_W[b.block]; if (!w) return;
+      var left = b.place === 'stage-left', x = left ? x0 : x1 - w, n = b.block === 'toolrail' ? 8 : 10;
+      box(x, y0, w, y1 - y0, 'nh-s-bar', b.block);
+      for (var i = 0; i < n && y0 + 4 + i * 7 < y1 - 6; i++) box(x + 2, y0 + 4 + i * 7, w - 4, 4, 'nh-s-tool');
+      if (left) x0 += w; else x1 -= w;
+    });
+    // the drawing: what is left of the page, with a little part in it
+    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    draw('path', { d: 'M' + (cx - 16) + ' ' + (cy + 4) + 'l16 9 16-9v-12l-16-9-16 9z M' + (cx - 16) + ' ' + (cy - 8) + 'l16 9 16-9 M' + cx + ' ' + (cy + 1) + 'v12', class: 'nh-s-part' });
+    if (blocks.some(function (b) { return b.block === 'toolwheel'; })) { draw('circle', { cx: x1 - 14, cy: y1 - 14, r: 8, class: 'nh-s-bar', 'data-part': 'toolwheel' }); draw('circle', { cx: x1 - 14, cy: y1 - 14, r: 2.5, class: 'nh-s-tool' }); }
+    return svg;
+  }
+  function wsDefault() { try { return (JSON.parse((document.getElementById('cc-workspace') || {}).textContent || 'null') || {})['default'] || ''; } catch (e) { return ''; } }
+  function phone() { return !!window.matchMedia && matchMedia('(max-width: 760px)').matches; }
+  /** Up to four layouts to choose from: the default, the one in use, classic, Rail, Focus, then the next ones this page offers. */
+  function looks() {
+    var ws = window.ccShellWorkspace, engine = window.ccWorkspaceEngine;
+    if (!ws || !engine || !engine.layouts || phone()) return [];
+    var offered = {};
+    engine.layouts().forEach(function (l) { if (l.ok) offered[l.key] = l.name; });
+    offered.standard = T('shell.ws.standard');
+    var keys = [];
+    [wsDefault(), ws.get(), 'standard', 'rail', 'focus', 'docked', 'toolbox'].forEach(function (k) { if (k && offered[k] && keys.indexOf(k) < 0 && keys.length < 4) keys.push(k); });
+    if (keys.length < 2) return [];
+    return keys.map(function (k) {
+      var blocks = CLASSIC;
+      if (k !== 'standard') { try { blocks = JSON.parse(engine.exportText(k).text).blocks; } catch (e) { return null; } }
+      return { key: k, name: offered[k], blocks: blocks };
+    }).filter(Boolean);
+  }
+  function pick() {
+    var ws = window.ccShellWorkspace, now = ws.get();
+    var grid = h('div', { class: 'nh-looks', role: 'radiogroup', 'aria-label': L('pick.h', 'Choose your layout') });
+    looks().forEach(function (l) {
+      var input = h('input', { type: 'radio', name: 'nh-look', value: l.key, onchange: function () { ws.set(l.key); setTimeout(lift, 120); setTimeout(function () { var r = body.querySelector('input[name="nh-look"]:checked'); if (r) r.focus({ preventScroll: true }); }, 150); } });
+      input.checked = l.key === now;
+      grid.append(h('label', { class: 'nh-look', 'data-look': l.key }, schematic(l.blocks), h('span', { class: 'nh-look-name' }, input, ' ', l.name)));
+    });
+    return [h('p', { text: L('pick.p', 'Pick the screen that suits you. It changes right away, and Settings › Global › Layout changes it again at any time.') }), grid];
   }
   function apps() {
     var pick = APPS[task];
@@ -157,7 +236,12 @@
   }
   function done() {
     var pick = APPS[task];
+    // offered once: the card itself comes once, and taking the tour closes it
+    var tour = window.ccScreenTour && window.ccScreenTour.has && window.ccScreenTour.has()
+      ? h('p', {}, h('button', { type: 'button', class: 'nh-btn', 'data-k': 'tour', onclick: function () { close('done'); window.ccScreenTour.open(); } }, icon('signpost-2'), ' ', L('done.tour', 'Tour of the screen')))
+      : null;
     return [
+      tour,
       h('p', { text: T('shell.newhere.done.p') }),
       h('ul', { class: 'nh-list' },
         h('li', {}, icon('question-circle'), ' ', T('shell.newhere.done.help', { key: 'F1' })),
@@ -166,18 +250,20 @@
       pick !== APP ? h('p', {}, h('a', { class: 'nh-btn', href: siteHref(AREA + '/' + pick), target: '_blank', rel: 'noopener' }, T('shell.newhere.done.try', { app: NAMES[pick] }), ' ', icon('box-arrow-up-right'))) : null,
     ];
   }
-  var STEPS = [
+  var ALL = [
     { id: 'welcome', make: welcome },
+    { id: 'pick', make: pick, title: function () { return L('pick.h', 'Choose your layout'); }, has: function () { return looks().length > 0; } },
     { id: 'apps', make: apps },
     { id: 'settings', make: settings, ring: '[data-settings-open]' },
     { id: 'help', make: help, ring: '[data-help-open]' },
     { id: 'done', make: done },
   ];
+  var STEPS = ALL;
   function ringFor(i) { return STEPS[i] && STEPS[i].ring; }
 
   function render() {
     var s = STEPS[at];
-    titleEl.textContent = T('shell.newhere.' + s.id + '.h');
+    titleEl.textContent = s.title ? s.title() : T('shell.newhere.' + s.id + '.h');
     stepEl.textContent = T('shell.newhere.step', { n: at + 1, total: STEPS.length });
     dots.replaceChildren.apply(dots, STEPS.map(function (x, i) { return h('li', { class: i === at ? 'on' : i < at ? 'past' : '', 'aria-hidden': 'true' }); }));
     body.replaceChildren.apply(body, s.make());
@@ -194,12 +280,14 @@
     removeOffer();
     if (root.dataset.open !== '1') returnFocus = document.activeElement;
     root.dataset.open = '1';
+    STEPS = ALL.filter(function (s) { return !s.has || s.has(); });
     at = Math.max(0, Math.min(STEPS.length - 1, step | 0));
     var t = parseInt(get(KEY + '.task'), 10); if (t >= 0 && t < APPS.length) task = t; else task = Math.max(0, APPS.indexOf(APP));
     render(); lift();
     (nextBtn || root).focus({ preventScroll: true });
   }
   function close(how) {
+    firstStart = false;
     if (how) put(KEY, how);
     root.dataset.open = '0'; hide();
     try { if (returnFocus && returnFocus.focus) returnFocus.focus({ preventScroll: true }); } catch (e) { /* gone */ }
@@ -216,9 +304,11 @@
   /* ---------------- the one-time offer ---------------- */
   function removeOffer() { if (offer) { offer.remove(); offer = null; } }
   // The offer leaves by itself once the person starts working (the owner, 2026-12-08). app-autosave.js sends `cc-work-started` at the first
-  // edit, in every app. Nothing is recorded: nobody answered, so the offer comes back at the next visit. The tour itself, once opened, stays.
+  // edit, in every app. Nothing is recorded: nobody answered, so the offer comes back at the next visit.
   var working = false;
+  // The first-start card (opened from the offer) leaves too once drawing starts; one opened from Help stays. Nothing is recorded.
   window.addEventListener('cc-work-started', function () { working = true; removeOffer(); });
+  window.addEventListener('cc-work-started', function () { if (firstStart && root.dataset.open === '1') { returnFocus = null; close(null); } });
   function maybeOffer() {
     if (working || get(KEY) || get(TOURS) === 'off' || root.dataset.open === '1') return;
     if (document.querySelector('dialog[open], [data-autosave-dialog]')) { setTimeout(maybeOffer, 4000); return; }   // a dialog, or the recovery card at the same corner
@@ -230,7 +320,7 @@
       line,
       h('div', { class: 'nh-offer-bar' },
         h('button', { type: 'button', class: 'nh-btn nh-quiet', 'data-k': 'no', onclick: function () { put(KEY, 'skipped'); removeOffer(); } }, T('shell.newhere.offer.no')),
-        h('button', { type: 'button', class: 'nh-btn', 'data-k': 'start', onclick: function () { open(0); } }, T('shell.newhere.offer.start'))));   // Show me around far right (owner 2026-11-12)
+        h('button', { type: 'button', class: 'nh-btn', 'data-k': 'start', onclick: function () { open(0); firstStart = true; } }, T('shell.newhere.offer.start'))));   // Show me around far right (owner 2026-11-12)
     offer.setAttribute('popover', 'manual'); document.body.append(offer);
     try { offer.showPopover(); } catch (e) { /* no popover support: it sits in the page */ }
   }

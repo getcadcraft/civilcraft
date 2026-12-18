@@ -7,6 +7,7 @@ export * from './place.js';
 export * from './route.js';
 export * from './drc.js';
 export * from './gerber.js';
+export * from './strokefont.js';
 export * from './ipc2581.js';
 export * from './gds.js';
 // 0.12 EC.1 (Board design): netlists in, stackup and trace impedance with a flat field solver, manufacturing checks, fabrication read-back, panels, parts list, drawing

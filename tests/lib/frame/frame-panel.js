@@ -902,7 +902,7 @@ export function framePanel(host) {
 
   return {
     panel() { return [el('p', { className: 'fa-aid', 'data-fa-aid': '' }, t('frame.ui.aid')), ...(am ? am.blocks() : []), ...resultsBlock(), femBlock(), ...(dp ? dp.blocks() : []), designBlock(), weldBlock(), breakBlock(), ...(conc ? conc.blocks() : []), ...(lp ? lp.blocks() : []), loadsBlock(), casesBlock(), settingsBlock()].filter(Boolean); },
-    modelChanged() { am?.modelChanged(); dp?.modelChanged(); if (modalRes && modalRes.version !== host.version()) { modalRes = null; modeShown = 0; } if (result && stale()) { host.hide(); host.showUtil?.(null, null); conc?.publish(); host.breakit?.setProblems?.([]); } if (liveOn && liveCtl) liveCtl.change(host.version()); },
+    modelChanged() { am?.modelChanged(); dp?.modelChanged(); conc?.modelChanged(); if (modalRes && modalRes.version !== host.version()) { modalRes = null; modeShown = 0; } if (result && stale()) { host.hide(); host.showUtil?.(null, null); conc?.publish(); host.breakit?.setProblems?.([]); } if (liveOn && liveCtl) liveCtl.change(host.version()); },
     clear() { result = null; modalRes = null; modeShown = 0; design = null; weld = null; brk = null; liveCtl?.stop(); liveOn = false; host.hide(); host.showUtil?.(null, null); conc?.clear(); lp?.clear(); dp?.clear(); am?.clear(); },
     get concrete() { return conc; },
     get design() { return designNow(); },

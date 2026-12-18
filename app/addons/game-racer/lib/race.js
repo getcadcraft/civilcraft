@@ -37,19 +37,22 @@ export function place(car, tr, s, lat = 0) {
  * createRace(track, { mode, laps, rivals, difficulty, seed, start }) → the race.
  *   mode 'race': you and the rivals on the grid, three seconds of lights, then go. 'time': you alone, with the ghost of your best lap.
  *   start 'back' puts you on the last row of the grid; 'front' on pole.
+ *   others [{ peer, name }] = people in the same TeamWork session (lib/together.js moves their cars): no rivals then, and mySlot is
+ *   your place on the grid.
  */
-export function createRace(tr, { mode = 'race', laps = 3, rivals = 5, difficulty = 'normal', seed = 1, start = 'back' } = {}) {
+export function createRace(tr, { mode = 'race', laps = 3, rivals = 5, difficulty = 'normal', seed = 1, start = 'back', others = null, mySlot = 0 } = {}) {
   const rand = rng(seed), skill = SKILL[difficulty] || SKILL.normal;
-  const nb = mode === 'time' ? 0 : clamp(Math.round(rivals), 0, 7);
+  const nb = mode === 'time' || others ? 0 : clamp(Math.round(rivals), 0, 7);
   const player = makeCar(0, 'You', COLORS[0], false);
   const cars = [];
-  const slots = nb + 1, order = [];
+  const slots = nb + 1 + (others ? others.length : 0), order = [];
   for (let i = 0; i < slots; i++) order.push(i);
-  const mine = start === 'front' ? 0 : slots - 1;
+  const mine = others ? clamp(mySlot, 0, slots - 1) : start === 'front' ? 0 : slots - 1;
   let b = 0;
   for (let slot = 0; slot < slots; slot++) {
     let c;
     if (slot === mine) c = player;
+    else if (others) { const o = others[b++]; c = makeCar(b, o.name, COLORS[b % COLORS.length], false); c.remote = true; c.peer = o.peer; }
     else { b++; c = makeCar(b, NAMES[(b - 1) % NAMES.length], COLORS[b % COLORS.length], true); c.skill = clamp(skill + (rand() - 0.5) * 0.06, 0.6, 1); c.lane = (rand() - 0.5) * 0.7 * tr.hw; }
     const row = Math.floor(slot / 2), side = slot % 2 ? 1 : -1;
     place(c, tr, tr.length - 9 - row * 8 - (slot % 2) * 4, side * tr.hw * 0.4);
@@ -235,6 +238,7 @@ function sub(race, dt, input) {
   if (race.phase === 'countdown') { race.phase = 'racing'; race.events.push({ type: 'go' }); for (const c of cars) c.lapStart = race.t; }
   if (race.over) { for (const c of cars) stepCar(c, tr, dt, { steer: 0, throttle: 0, brake: 0.4 }, race.events); return; }
   for (const c of cars) {
+    if (c.remote) continue;   // another person's car: their window drives it
     const ctrl = (c.bot || c.auto) ? drive(c, race) : input;
     if (c.bot && c.speed < 1.5 && !c.finished) c.stuck += dt; else c.stuck = 0;
     if (c.finished && c.bot) { ctrl.throttle = Math.min(ctrl.throttle, 0.2); }
@@ -246,9 +250,15 @@ function sub(race, dt, input) {
       if (c.stuck > 3 || (off && c.speed < 3)) { place(c, tr, c.s, 0); c.stuck = 0; }
     }
   }
-  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) bump(cars[i], cars[j], race.events);
+  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) if (!cars[i].remote && !cars[j].remote) bump(cars[i], cars[j], race.events);
   // progress, laps, the line you drove
   for (const c of cars) {
+    if (c.remote) {   // laps and finish come with their state; only the line is kept, for the race sheet
+      c.idx = nearest(tr, c.x, c.y, c.idx, 16).i;
+      const lg = race.log.paths[c.id];
+      if (lg.length < 20000 && (!lg.length || race.t - lg[lg.length - 1].t >= 0.25)) lg.push({ x: c.x, y: c.y, v: Math.abs(c.speed), b: c.braking, lap: c.lapIdx, t: race.t, s: c.s });
+      continue;
+    }
     const q = nearest(tr, c.x, c.y, c.idx, 16);
     let d = q.s - ((c.prog % tr.length) + tr.length) % tr.length;
     if (d > tr.length / 2) d -= tr.length; else if (d < -tr.length / 2) d += tr.length;
@@ -259,7 +269,7 @@ function sub(race, dt, input) {
       else if (c.lapIdx === -1) { c.lapStart = race.t; c.lapFrames = []; c.binTimes = []; }
       c.lapIdx = li;
       if (li >= race.laps && !c.finished) {
-        c.finished = true; c.finishTime = race.t; c.place = cars.filter((o) => o.finished).length;
+        c.finished = true; c.finishTime = race.t; c.place = cars.filter((o) => o.finished && !(o.remote && o.finishTime > race.t)).length;
         if (c === race.player) { c.auto = true; race.events.push({ type: 'finish', place: c.place }); if (race.finishedAt === null) race.finishedAt = race.t; }
       }
     }

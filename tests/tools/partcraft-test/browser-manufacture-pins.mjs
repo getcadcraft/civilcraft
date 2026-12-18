@@ -137,6 +137,10 @@ export async function run(h) {
   const files = [];
   page.on('download', (d) => files.push(d));
   await page.click('[data-mpost]');
+  // 0.16 MW.901: when the check has open findings Post holds the program: say what, and post anyway
+  await page.waitForTimeout(900);
+  const held = page.locator('dialog [data-mhold]');
+  if (await held.count()) { console.log('  note held: ' + (await held.textContent())); await page.click('dialog button[data-key="anyway"]'); }
   const t0 = Date.now(); while (files.length < 2 && Date.now() - t0 < 15000) await page.waitForTimeout(200);
   ok(files.length === 2, 'Post: two files: ' + files.map((d) => d.suggestedFilename()).join(', '));
   if (files.length === 2) {

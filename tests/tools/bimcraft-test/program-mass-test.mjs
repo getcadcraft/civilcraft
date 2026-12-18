@@ -85,6 +85,46 @@ export async function programMassMode({ APP, WebIFC, IfcModel, quiet }) {
   ok(OPS.snapshotModel(ed).walls.length === n0.walls.length, 'and one undo takes it back');
   const pp = PM.parseProgram('Room\tCount\tArea\nOffice\t20\t25\nLobby\t1\t100\tground\nMeeting room, 2, 30');
   ok(pp.length === 3 && pp[0].count === 20 && pp[0].area_m2 === 25 && pp[1].ground === true && pp[2].name === 'Meeting room', 'a sheet pasted from a spreadsheet (tabs, header row) and comma lines both parse');
+  console.log('== a building from numbers (MW.966)');
+  const G = await import(path.join(APP, 'building-from-numbers.js'));
+  const S = await import(path.join(APP, 'model-slabs.js'));
+  const fresh = async (levels, h) => { const t2 = N.newBuilding({ name: 'Gen', levels: N.stackLevels(levels, h, (i) => 'Level ' + (i + 1)), fileName: 'g.ifc', now: new Date('2026-12-16T12:00:00Z') }); const m = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => m.load(b))(new TextEncoder().encode(t2)); return new IfcEditor(WebIFC, m); };
+  const W = (e) => new ModelWriter(e.W, e.api, e.mid);
+  ok(G.footprintOf({ shape: 'l' }).length === 6 && G.footprintOf({ shape: 't' }).length === 8 && G.footprintOf({ shape: 'u' }).length === 8 && ['rect', 'l', 't', 'u'].every((s) => area(G.footprintOf({ shape: s })) > 0), 'footprints: rectangle, L, T, U, all anticlockwise');
+  ok(G.specProblem({ floors: 0 }) === 'gen.err.floors' && G.specProblem({ width: 10 }) === 'gen.err.size' && G.specProblem({ roof: 'x' }) === 'gen.err.roof' && G.specProblem({ roof: 'gable', pitch: 89 }) === 'gen.err.pitch' && G.specProblem({}) === '', 'bad numbers are refused by name');
+  ok(G.gableEnds(G.footprintOf({ shape: 'l' })).length === 2 && G.gableEnds(G.footprintOf({ shape: 't' })).length === 3 && G.gableEnds(G.footprintOf({ shape: 'u' })).length === 2, 'gables go on the arm ends of an L, T and U');
+  {
+    const e = await fresh(2, 3200), n = OPS.snapshotModel(e);
+    const run = G.generateBuilding({ width: 12000, depth: 8000, floors: 3, floorHeight: 3000, roof: 'gable', pitch: 35 });
+    e.modelChange(run, { label: 'gen' });
+    const s = OPS.snapshotModel(e), D = S.readDerived(W(e));
+    ok(s.levels.length === 3 && s.levels.map((l) => l.elevation).join() === '0,3000,6000' && s.walls.length === 12 && D.floors.length === 3 && D.roofs.length === 1, '12 x 8 m, 3 floors: ' + s.levels.length + ' levels, ' + s.walls.length + ' walls, ' + D.floors.length + ' slabs, ' + D.roofs.length + ' roof');
+    const lines = W(e).readPset(D.roofs[0].id, 'CadCraft_RoofLines');
+    ok(Number(lines?.RidgeLength) >= 12000 && Number(lines?.RidgeLength) < 13000 && D.roofs[0].pitch === 35 && D.roofs[0].storey === s.levels[2].id, 'gable at 35 degrees, ridge along the long side (' + Math.round(Number(lines?.RidgeLength)) + ' mm), held by the top level');
+    e.undo();
+    const u = OPS.snapshotModel(e);
+    ok(u.walls.length === 0 && u.levels.length === n.levels.length && u.levels[1].elevation === 3200, 'one undo takes it all back');
+  }
+  for (const roof of ['flat', 'hip', 'shed', 'mansard', 'barrel']) {
+    const e = await fresh(1, 3000);
+    try { e.modelChange(G.generateBuilding({ floors: 2, roof, pitch: 30 }), { label: 'gen' }); const s = OPS.snapshotModel(e); ok(s.walls.length === 8 && s.levels.length === 2, roof + ' roof: two floors built'); } catch (x) { ok(false, roof + ' roof: ' + x.message); }
+  }
+  for (const shape of ['l', 't', 'u']) {
+    const e = await fresh(1, 3000);
+    try { e.modelChange(G.generateBuilding({ shape, width: 15000, depth: 12000, floors: 1, roof: 'gable' }), { label: 'gen' }); ok(OPS.snapshotModel(e).walls.length === G.footprintOf({ shape }).length, shape + ' with gables'); } catch (x) { ok(false, shape + ' with gables: ' + x.message); }
+  }
+  {
+    const e = await fresh(1, 3000);
+    e.modelChange(G.generateBuilding({ floors: 1, roof: 'flat' }), { label: 'a' });
+    e.modelChange(G.generateBuilding({ floors: 2, roof: 'hip', at: [30000, 0] }), { label: 'b' });
+    ok(OPS.snapshotModel(e).walls.length === 12, 'a second building in a model with walls gets its own levels');
+    const before = OPS.snapshotModel(e), add = G.generateBuilding({ floors: 2, at: [60000, 0], building: { name: 'Barn', levels: [{ name: 'Ground', elevation: 0 }] } });
+    e.modelChange(add, { label: 'c' });
+    ok(OPS.snapshotModel(e).walls.length === 20 && add.result().building.name === 'Barn' && add.result().building.storeys.length === 2, 'a named building added with its levels');
+    e.undo();
+    const back = OPS.snapshotModel(e);
+    ok(back.walls.length === 12 && back.levels.length === before.levels.length, 'and one undo takes the building and its levels away');
+  }
   console.log(good + ' ok, ' + bad + ' failed');
   return bad ? 1 : 0;
 }

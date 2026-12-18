@@ -105,5 +105,29 @@ for (const nb of neighbours) {
   ok(t.report.start.angle < 0.05, 'command: angle reported', t.report.start.angle);
   ok(JSON.parse(JSON.stringify(t.doc)).links.length === 1, 'doc round-trips');
 }
+// 6. field (MW.942): the caller says the direction at every point; skins of neighboring pieces then share their edge
+{
+  const seg = (a, b) => C.polyline([a, b]);
+  const lo = [seg([-10, -10, 0], [10, -10, 0]), seg([10, -10, 0], [10, 10, 0])], hi = [seg([-20, -20, 40], [20, -20, 40]), seg([20, -20, 40], [20, 20, 40])];
+  const up = { kind: 'field', speed: 60, at: () => [0, 0, 1] };
+  const [a, b] = [0, 1].map((i) => L.loftEnds([lo[i], hi[i]], { start: up, params: [0, 1] }).surface);
+  ok(V.angle(S.derivs(a, 0.3, 0, 1)[0][1], [0, 0, 1]) * DEG < 1e-6, 'field: leaves along the given direction');
+  ok([0, 0.3, 0.7, 1].every((v) => V.dist(S.point(a, 1, v), S.point(b, 0, v)) < 1e-9), 'field: two neighboring pieces meet edge to edge');
+  ok(throwsCode(() => L.loftEnds([lo[0], hi[0]], { start: { kind: 'field', speed: 60 } }), 'nurbs.err.loft_end_need'), 'field without a direction: refused');
+}
+// 7. PartCraft's loft with guide curves (loft-guided.js): the guided corner lies on the face, a guide off a section is refused
+{
+  const { loftGuided } = await import('../../public_html/assets/apps/partcraft/dev/loft-guided.js');
+  const PN = await import('../../public_html/assets/apps/partcraft/dev/nurbs/index.js');
+  const sq = (z) => [[-10, -10], [10, -10], [10, 10], [-10, 10]].map((p, i, q) => ({ kind: 'line', a: [...p, z], b: [...q[(i + 1) % 4], z] }));
+  const bow = (off) => ({ name: 'Guide', f: (v) => [10 + off + 8 * Math.sin(Math.PI * v), 10, 50 * v], breaks: [] });
+  const r = loftGuided(PN, { sections: [sq(0), sq(50)], guides: [bow(0)] });
+  ok(r.dev < 1e-4 && r.topo.faces.length === 6 && r.topo.edges.length === 12, 'guided: six faces, twelve edges, within 0.0001 mm of the guide', r.dev);
+  const reach = r.topo.edges.map((x) => Math.max(...x.c.cps.filter((_, i) => i % 3 === 0)));
+  ok(reach.filter((x) => x > 10.001).length === 1 && Math.abs(Math.max(...reach) - 18) < 0.05, 'guided: one bowed edge, out to x = 18', reach);
+  let why = null;
+  try { loftGuided(PN, { sections: [sq(0), sq(50)], guides: [bow(1)], names: ['Sketch1', 'Sketch2'] }); } catch (x) { why = x; }
+  ok(why && why.code === 'gap' && why.vars.section === 'Sketch1' && why.vars.gap === 1 && why.vars.guide === 'Guide', 'guide 1 mm off: refused with the section and the gap', why && JSON.stringify(why.vars));
+}
 console.log(fail ? 'FAILED ' + fail + ' (passed ' + pass + ')' : 'ok ' + pass);
 process.exit(fail ? 1 : 0);

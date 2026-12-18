@@ -102,6 +102,26 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
     ok(JSON.stringify(RR.edgeWalls(out4, W4)) === '["S","E","N","Wst"]', 'each outline edge finds the wall under it');
     const m1 = RR.parseEdges('S=p:45:450;E=g;N=n;@3=p');
     ok(m1.get('S').kind === 'pitch' && m1.get('S').pitch === 45 && m1.get('S').overhang === 450 && m1.get('E').kind === 'gable' && m1.get('N').kind === 'none' && RR.formatEdges(m1) === 'S=p:45:450;E=g;N=n;@3=p', 'per-wall settings read and written back the same');
+    // MW.1015: an overhang of its own for one wall
+    {
+      const mo = RR.parseEdges('S=p::900;E=g::450');
+      ok(mo.get('S').kind === 'pitch' && mo.get('S').pitch === undefined && mo.get('S').overhang === 900 && RR.formatEdges(mo) === 'S=p::900;E=g::450', 'a wall with only an overhang reads and writes back the same');
+      const ko = RR.edgeKinds(out4, W4, { pitch: 26.565, overhang: 300, edges: 'S=p::900' });
+      ok(ko[0].overhang === 900 && ko.slice(1).every((x) => x.overhang === 300), 'one wall 900 out, the others the roof\'s 300');
+      const go = RR.roofGeometry(out4, ko, { plate: 0, fascia: 0, soffit: false });
+      const xy = go.faces.flatMap((f) => f.poly), xs = xy.map((p) => p[0]), ys = xy.map((p) => p[1]);
+      const plan = go.faces.reduce((s, f) => s + Math.abs(SK.polyArea(f.poly)), 0);
+      ok(near(Math.min(...ys), -1000, 0.5) && near(Math.max(...ys), 6400, 0.5) && near(Math.min(...xs), -400, 0.5) && near(Math.max(...xs), 8400, 0.5) && near(plan, 8800 * 7400, 1), 'the eave is 900 out on that side and 300 on the others (' + (plan / 1e6).toFixed(2) + ' m2 in plan)');
+      ok(RR.edgeKinds(out4, W4, { pitch: 30, overhang: 300, rake: 100, edges: 'S=g::700;E=g' }).map((x) => x.overhang).join() === '700,100,300,300', 'a gable end keeps its own overhang; another takes the gable overhang');
+      const E = RR.edgeEntry;
+      ok(RR.formatEdges(new Map([['S', E({ kind: 'pitch', overhang: 900 }, 'pitch', { kind: 'gable' }, 30)]])) === 'S=g::900'
+        && E({ kind: 'gable', overhang: 900 }, 'gable', { kind: 'pitch' }, 30).overhang === 900
+        && E({ kind: 'pitch', overhang: 900 }, 'pitch', { kind: 'pitch', pitch: 45 }, 30).overhang === 900
+        && E({ kind: 'pitch', overhang: 900 }, 'pitch', { kind: 'none' }, 30).overhang === 900, 'changing the kind or the pitch keeps the typed overhang');
+      ok(E(undefined, 'pitch', { overhang: undefined }, 30) === null && E({ kind: 'pitch', overhang: 900 }, 'pitch', { overhang: undefined }, 30) === null && E(undefined, 'pitch', { kind: 'pitch', pitch: 30 }, 30) === null && E(undefined, 'pitch', { overhang: 300 }, 30).overhang === 300, 'a plain pitched row stores nothing; a typed value equal to the roof\'s is stored');
+      const kept = RR.keepOverhangs(RR.presetEdges(out4, W4, 'gable-short'), RR.parseEdges('S=p::900;E=p::500;N=n::200'));
+      ok(RR.formatEdges(kept) === 'E=g::500;Wst=g;S=p::900;N=p::200' && RR.formatEdges(RR.keepOverhangs(new Map(), new Map())) === '', 'the Ends presets carry each wall\'s typed overhang (' + RR.formatEdges(kept) + ')');
+    }
     const pd = Math.atan(0.5) * 180 / Math.PI;
     const roof0 = { pitch: pd, overhang: 0, edges: '' };
     let k = RR.edgeKinds(out4, W4, roof0);

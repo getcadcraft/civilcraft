@@ -2,7 +2,7 @@
 title: Tek bir sahayı Canlı TeamWork ile birlikte tasarlayın
 summary: CadCraft Studio'dan bir Canlı TeamWork oturumundayken CivilCraft'ta neyin değiştiği: herkesin noktaları, eksenleri, platformları ve parselleri tek bir projede, her pencerede kurulan yüzey, kendi geri almanız ve bir tarayıcıdan, aynı ağdan katılma.
 keywords: canlı, canlı teamwork, studio canlı, birlikte, işbirliği, oturum, canlı paylaş, katıl, noktalar, eksen, yüzey, tin, imleç, işaretçi, birbirini görme, adlar, renk, seçim, geri al, ev sahibi
-from: 7202bfc4
+from: d617925f
 ---
 
 ## Ne öğreneceksiniz

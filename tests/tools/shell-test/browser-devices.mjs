@@ -146,11 +146,13 @@ try {
 
     // game controller: a stand-in for navigator.getGamepads
     await page.evaluate(() => {
-      const pad = { index: 0, id: 'Test controller', mapping: 'standard', axes: [0.9, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      const pad = { index: 0, id: 'Test controller', mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
       window.__pad = pad;
       navigator.getGamepads = () => [pad];
       const e = new Event('gamepadconnected'); e.gamepad = pad; window.dispatchEvent(e);
     });
+    await sleep(200);
+    await page.evaluate(() => { window.__pad.axes[0] = 0.9; });   // pushed after it was seen at rest (FX.1341)
     await sleep(200);
     await page.evaluate(() => { window.__pad.axes[0] = 0; window.__pad.buttons[0].pressed = true; });
     await sleep(150);

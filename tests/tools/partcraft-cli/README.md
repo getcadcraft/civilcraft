@@ -26,6 +26,9 @@ an ambiguous `drive`, a script error) · **2** bad usage.
 | `guides [<name>]` | the script technique guides (profile and extrude, patterns, holes and rounds, checking the result): no name lists them; a name prints the advice as `%` comments and an example, so `guides patterns > patterns.craft` then `run patterns.craft` works. The same text an assistant reads in the app. An unknown name exits 2 and lists the names |
 | `rollback <part> [<feature> \| --steps n]` | bar up one feature (default), n, or above a feature |
 | `forward <part> [--steps n \| --end]` | bar down |
+| `report <file> [--json]` | the Open report of any file PartCraft opens, with the format's support level (`open-any.mjs`) |
+| `convert <in> <out>` | to `.step .stp .stl .3mf .glb .3dm .partcraft.json`; exit 1 unreadable or no body |
+| `formats [--json]` | every format and its support level (`dev/open-formats.js`) |
 | `check <part> [--strict] [--no-build]` | the operator-discipline lint (below) |
 | `check <part> --report <dir> [--size 800] [--no-step] [--no-pictures]` | the lint plus `report.json` (expect lines, closed/outward/self-cut test of the triangles, volume, area, centre of mass, size, parameters, kernel), `front.png` `top.png` `right.png` `iso.png` (software-rendered, the same on every machine) and `part.step`; exit 1 when a feature fails, an expect line is not met, the solid is not closed or cuts itself |
 

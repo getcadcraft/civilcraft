@@ -51,10 +51,11 @@ export async function activate(api) {
       const fl = f && f.closest('label')?.querySelector('.pc-field-l'); if (fl) fl.textContent = api.t('pc.file.scan');   // FX.325: the shared panel's own label (pc.file) says LAS or LAZ, true only in CivilCraft; these hosts open more kinds
       const pl = root.querySelector('[data-pc-plan]'); if (pl && pl.closest('label')) pl.closest('label').remove();   // no plan raster in this app
       const edl = root.querySelector('[data-pc-edl]'); if (edl) edl.checked = ctx.view.edl;
-      root.querySelector('[data-pc-sec="open"] summary')?.after(el('p', { className: 'pc-note', 'data-pcx-note': '' }, api.t(hostMod.ground ? 'pcx.note.bim' : 'pcx.note.cad')));
+      root.querySelector('[data-pc-sec="open"] summary')?.after(el('p', { className: 'pc-note', 'data-pcx-note': '' }, api.t(hostMod.noteKey || (hostMod.ground ? 'pcx.note.bim' : 'pcx.note.cad'))));
     },
   });
   window.ccPointCloud = ctx;   // the browser test, the lab pass and other add-ons (scan to BIM) reach the open cloud here
+  hostMod.attach?.(ctx, api);   // MW.974: ModelCraft's host snaps on the points and keeps the link in the model file
   api.onDeactivate(() => {
     ctx.view.dispose(); removeStyle(); hostMod.dispose?.(ctx);
     if (window.ccPointCloud === ctx) delete window.ccPointCloud;

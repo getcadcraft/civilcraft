@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const APPS = process.env.ANNOSCALE_APPS_DIR || path.join(ROOT, 'public_html/assets/apps');
 const SRC = path.join(ROOT, 'lib/annoscale');
-export const TARGETS = ['bimcraft', 'cadcraft', 'supercadcraft'];
+export const TARGETS = ['bimcraft', 'cadcraft', 'supercadcraft', 'modelcraft'];
 export const FILES = ['annoscale.js'];
 
 /** [{ app, file, from, to }] for the named apps. */

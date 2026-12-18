@@ -794,7 +794,7 @@ function init(root) {
       if (v.wheelZoom === true) out.wheelZoom = true;   // 0.15 FX.1298: the wheel always zooms (a smooth-scrolling mouse is not taken for a trackpad)
       if (v.internet === true) out.internet = true;   // GIS: only an explicit true turns map servers on
       // 0.4 X.12: assistants (AGENTS-SPEC §7): off unless the person turned them on; groups read and edit
-      if (v.assistants && typeof v.assistants === 'object') out.assistants = { enabled: v.assistants.enabled === true, groups: (Array.isArray(v.assistants.groups) ? v.assistants.groups : []).filter((g) => ['read', 'edit', 'save', 'export'].includes(g)) };   // 0.7 AS.3: + save, export
+      if (v.assistants && typeof v.assistants === 'object') out.assistants = { enabled: v.assistants.enabled === true, groups: (Array.isArray(v.assistants.groups) ? v.assistants.groups : []).filter((g) => ['read', 'edit', 'save', 'export', 'interface'].includes(g)) };   // 0.7 AS.3: + save, export
     } catch { /* private window or junk: defaults */ }
     return out;
   };
@@ -827,7 +827,7 @@ function init(root) {
     if (st) { st.value = settings.start ? String(settings.start) : ''; st.removeAttribute('aria-invalid'); }
     const as = settings.assistants, box = (n) => settingsDlg.querySelector('input[name="' + n + '"]');
     if (box('cvAssist')) box('cvAssist').checked = as.enabled;
-    for (const [n, g] of [['cvAssistRead', 'read'], ['cvAssistEdit', 'edit'], ['cvAssistSave', 'save'], ['cvAssistExport', 'export']]) if (box(n)) { box(n).checked = as.groups.includes(g); box(n).disabled = !as.enabled; }
+    for (const [n, g] of [['cvAssistRead', 'read'], ['cvAssistEdit', 'edit'], ['cvAssistSave', 'save'], ['cvAssistExport', 'export'], ['cvAssistInterface', 'interface']]) if (box(n)) { box(n).checked = as.groups.includes(g); box(n).disabled = !as.enabled; }
   }
   if (settingsDlg) {
     settingsDlg.addEventListener('change', (e) => {
@@ -842,10 +842,10 @@ function init(root) {
       else if (t.name === 'cvRightEnter') settings.rightEnter = t.checked;   // 0.15 FX.1298
       else if (t.name === 'cvWheelZoom') { settings.wheelZoom = t.checked; setWheelAlwaysZoom(t.checked); }
       else if (t.name === 'cvInternet') settings.internet = t.value === 'on';   // GIS (gis-map-ui.js listens too)
-      else if (/^cvAssist(Read|Edit|Save|Export)?$/.test(t.name)) {   // 0.4 X.12; 0.7 AS.3: save, export
+      else if (/^cvAssist(Read|Edit|Save|Export|Interface)?$/.test(t.name)) {   // 0.4 X.12; 0.7 AS.3: save, export
         const as = settings.assistants, on = (n) => settingsDlg.querySelector('input[name="' + n + '"]')?.checked;
         if (t.name === 'cvAssist') { as.enabled = t.checked; if (t.checked && !as.groups.length) as.groups = ['read']; }
-        else as.groups = [on('cvAssistRead') && 'read', on('cvAssistEdit') && 'edit', on('cvAssistSave') && 'save', on('cvAssistExport') && 'export'].filter(Boolean);
+        else as.groups = [on('cvAssistRead') && 'read', on('cvAssistEdit') && 'edit', on('cvAssistSave') && 'save', on('cvAssistExport') && 'export', on('cvAssistInterface') && 'interface'].filter(Boolean);
         syncSettings();
         applyAssist();
       }

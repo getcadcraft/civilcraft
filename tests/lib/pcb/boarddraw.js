@@ -10,7 +10,7 @@
  * One reference text per part sits at the part's origin: it is the handle. Move a part's shapes together with its reference, read back, and the
  * part is there; its old tracks are taken off (they no longer reach it) and the board wants routing again.
  */
-import { gap } from './geom.js';
+import { gap, flattenPath, outlinePathOf, roundedOutline } from './geom.js';
 import { connectivity } from './drc.js';
 export const LAYERS = { 'PCB-OUTLINE': { color: 2, ink: '#c58a00' }, 'PCB-TOP': { color: 1, ink: '#c0392b' }, 'PCB-BOTTOM': { color: 5, ink: '#2f6fd8' }, 'PCB-INNER': { color: 3, ink: '#2e7d32' }, 'PCB-PADS': { color: 6, ink: '#b0489b' }, 'PCB-HOLES': { color: 7, ink: 'currentColor' },
   'PCB-COURTYARD': { color: 8, ink: '#888888' }, 'PCB-REF': { color: 7, ink: 'currentColor' }, 'PCB-KEEPOUT': { color: 30, ink: '#d9822b' }, 'PCB-PANEL': { color: 4, ink: '#3aa7c9' }, 'PCB-RATS': { color: 9, ink: '#999999' } };
@@ -19,7 +19,8 @@ const ring = (c, r, n = 24) => Array.from({ length: n }, (_, i) => [c[0] + r * M
 
 export function boardEnts(board, { refs = true, courtyards = true, refHeight = 0.8, rats = true } = {}) {
   const out = [];
-  out.push({ type: 'poly', layer: 'PCB-OUTLINE', pts: board.outline.map((p) => p.slice()), closed: true });
+  const path = outlinePathOf(board);   // curved edges: pictures use the polygon, a host that draws arcs uses the path [x, y, bulge]
+  out.push({ type: 'poly', layer: 'PCB-OUTLINE', pts: board.outline.map((p) => p.slice()), closed: true, ...(path ? { path: path.map((v) => v.slice()) } : {}) });
   for (const k of board.keepouts || []) out.push({ type: 'poly', layer: 'PCB-KEEPOUT', pts: k.poly.map((p) => p.slice()), closed: true });
   for (const z of board.zones) out.push({ type: 'poly', layer: copperLayer(board, z.layer), pts: z.poly.map((p) => p.slice()), closed: true });
   for (const t of board.tracks) for (let i = 1; i < t.pts.length; i++) out.push({ type: 'line', layer: copperLayer(board, t.layer), a: t.pts[i - 1].slice(), b: t.pts[i].slice(), w: t.width, net: t.net });
@@ -27,7 +28,7 @@ export function boardEnts(board, { refs = true, courtyards = true, refHeight = 0
   for (const p of board.parts) {
     for (const pad of p.pads) {
       const w = board.padWorld(p, pad);
-      if (w.prim.k === 'poly') out.push({ type: 'poly', layer: 'PCB-PADS', pts: w.prim.pts.map((q) => q.slice()), closed: true, side: p.side });
+      if (w.prim.k === 'poly') out.push({ type: 'poly', layer: 'PCB-PADS', pts: w.prim.r > 0 ? roundedOutline(w.prim.pts, w.prim.r) : w.prim.pts.map((q) => q.slice()), closed: true, side: p.side });
       else if (w.prim.a[0] === w.prim.b[0] && w.prim.a[1] === w.prim.b[1]) out.push({ type: 'circle', layer: 'PCB-PADS', c: w.prim.a.slice(), r: w.prim.r, side: p.side });
       else { const a = w.prim.a, b = w.prim.b, r = w.prim.r, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), pts = []; for (let i = 0; i <= 8; i++) { const t = ang - Math.PI / 2 + Math.PI * i / 8; pts.push([b[0] + r * Math.cos(t), b[1] + r * Math.sin(t)]); } for (let i = 0; i <= 8; i++) { const t = ang + Math.PI / 2 + Math.PI * i / 8; pts.push([a[0] + r * Math.cos(t), a[1] + r * Math.sin(t)]); } out.push({ type: 'poly', layer: 'PCB-PADS', pts, closed: true, side: p.side }); }
       if (pad.drill > 0) out.push({ type: 'circle', layer: 'PCB-HOLES', c: [w.x, w.y], r: pad.drill / 2 });
@@ -87,7 +88,12 @@ export function readBack(board, found, { tol = 1e-4 } = {}) {
   const movedRefs = new Set([...res.moved, ...res.turned]), cl = board.rules.clearance;
   if (movedRefs.size) { const pads = board.items().filter((i) => i.kind === 'pad' && movedRefs.has(i.ref)); for (const it of board.items()) { if ((it.kind !== 'track' && it.kind !== 'via') || nets.has(it.net)) continue; if (pads.some((p) => p.net !== it.net && p.layers.some((l) => it.layers.includes(l)) && gap(p.prim, it.prim) < cl - 1e-9)) nets.add(it.net); } }
   if (nets.size) { const t0 = board.tracks.length, v0 = board.vias.length; board.tracks = board.tracks.filter((t) => !nets.has(t.net)); board.vias = board.vias.filter((v) => !nets.has(v.net)); res.tracksRemoved = t0 - board.tracks.length; res.viasRemoved = v0 - board.vias.length; }
-  if (Array.isArray(found.outline) && found.outline.length >= 3) { const same = found.outline.length === board.outline.length && found.outline.every((p, i) => Math.hypot(p[0] - board.outline[i][0], p[1] - board.outline[i][1]) <= tol); if (!same) { board.outline = found.outline.map((p) => [+p[0], +p[1]]); res.outline = true; } }
+  const curved = Array.isArray(found.outlinePath) && found.outlinePath.length >= 2 && found.outlinePath.some((v) => v[2]) ? found.outlinePath : null;
+  const outline = curved ? flattenPath(curved) : found.outline;
+  if (Array.isArray(outline) && outline.length >= 3) {
+    const same = outline.length === board.outline.length && outline.every((p, i) => Math.hypot(p[0] - board.outline[i][0], p[1] - board.outline[i][1]) <= tol) && !!curved === !!outlinePathOf(board);
+    if (!same) { if (curved) board.setOutlinePath(curved); else { board.outline = outline.map((p) => [+p[0], +p[1]]); board.outlinePath = null; } res.outline = true; }
+  }
   return res;
 }
 

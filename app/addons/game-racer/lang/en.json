@@ -130,5 +130,12 @@
   "civil.unit.m": "m",
   "civil.unit.ft": "ft",
   "civil.note": "{name}: {len} {unit} long, {how}, {loop}.",
-  "civil.demo": "No road in this project: the {name} circuit is driven instead."
+  "civil.demo": "No road in this project: the {name} circuit is driven instead.",
+  "start.together": "Race the people in this session (TeamWork)",
+  "live.start": "Start for everyone ready",
+  "live.waiting": "Waiting for others: they open Race and tick the same box.",
+  "live.ready": "Ready: {names}",
+  "live.version": "Has another version of Blueprint Racer: {names}",
+  "live.off": "The host has turned add-ons off for this session.",
+  "live.someone": "Someone"
 }

@@ -181,7 +181,7 @@ section('Merge faces: refusals');
   const { part, b, r: r0 } = box();
   const side = r0.faces.find((f) => f.type === 'plane' && near(f.n[0], 1, 1e-9));
   const m = merge(part, { faces: [refOf(r0, `${b.id}.end`), B.faceRef(side)], all: false });
-  let r = build(part); ok(/different planes/.test(msg(r, m)) && near(r.stats.volume, 24000), msg(r, m));
+  let r = build(part); ok(/not on one surface/.test(msg(r, m)) && near(r.stats.volume, 24000), msg(r, m));
   m.faces = [refOf(r0, `${b.id}.end`)]; r = build(part); ok(/two or more/.test(msg(r, m)), msg(r, m));
   m.faces = []; m.all = true; r = build(part); ok(/nothing to merge/.test(msg(r, m)), msg(r, m));
   const p2 = P.newPart('Apart'); const c = shape(p2, 'box', { length: 40, width: 30, height: 20 });
@@ -213,6 +213,73 @@ section('Parameter, offset file version and script, damaged files, Exact Solids'
   ok(P.fileVersion(box().part) === 8, 'a part without the steps is written as before');
   const KB = await import(DEV + 'krn-build.js');
   ok(!KB.KRN_BUILT.has('offsetface') && !KB.KRN_BUILT.has('mergefaces'), 'Exact Solids hands the part to the default kernel');
+}
+section('Merge faces on curved faces: a STEP file whose hole wall is two half cylinders (MW.921)');
+{
+  const MI = await import(DEV + 'meshimport.js'), SR = await import(DEV + 'step/read.js'), DM = await import(DEV + 'directface-mesh.js');
+  const { splitHoleStep } = await import('./step-split-fixture.mjs');
+  const open = (opts) => {
+    const read = MI.repairMesh(MI.meshFromStep(SR.readStep(new TextEncoder().encode(splitHoleStep(opts)))));
+    const part = P.newPart('Split');
+    P.addFeature(part, 'import', { file: 'split-hole.step', mesh: MI.encodeMesh(read), units: 'mm', up: 'z', op: 'add' });
+    return { part, r: build(part), read };
+  };
+  const walls = (r) => r.faces.filter((f) => f.type === 'cylinder');
+  {
+    const { part, r: r0, read } = open({});
+    ok(read.tol === 1e-7 && walls(r0).length === 2 && r0.faces.filter((f) => f.type === 'plane').length === 6, `as opened: two half walls, one top (${r0.faces.length} faces), file tolerance ${read.tol}`);
+    const half = walls(r0)[0];
+    const m = merge(part, { all: true }); let r = build(part);
+    ok(okAll(r) && walls(r).length === 1 && near(walls(r)[0].area, walls(r0)[0].area + walls(r0)[1].area, 0.1) && near(r.stats.volume, r0.stats.volume) && closed(r.mesh), `all faces: one wall ${why(r)}`);
+    ok(r.results.get(m.id).info.mergedFaces.faces === 2 && r.results.get(m.id).info.mergedFaces.groups === 1, 'the step counts 2 faces into 1');
+    ok(walls(r).length === 1 && [walls(r)[0].name, ...(walls(r)[0].was || [])].includes(half.name) && B.findFace(r.faces, B.faceRef(half)) >= 0 && B.findFace(r.faces, B.faceRef(walls(r0)[1])) >= 0, 'references to either half find the merged wall');
+    const circles = r.edges.filter((e) => e.type === 'circle'); ok(circles.length === 2 && circles.every((e) => near(e.circ.r, 5, 1e-6)), 'two whole circles, no seam lines: ' + r.edges.length + ' edges');
+    const back = P.readPart(P.toJSON(part)); ok(walls(build(back)).length === 1, 'saved and opened again: still one wall');
+    m.suppressed = true; ok(walls(build(part)).length === 2, 'without the step: two halves again');
+  }
+  {
+    const { part, r: r0 } = open({});
+    const m = merge(part, { faces: walls(r0).map((f) => B.faceRef(f)) }); const r = build(part);
+    ok(okAll(r) && walls(r).length === 1, 'the two picked halves merge: ' + msg(r, m));
+    const p2 = open({}); const top = p2.r.faces.find((f) => f.type === 'plane' && near(f.n[1], 1, 1e-9));
+    const m2 = merge(p2.part, { faces: [B.faceRef(walls(p2.r)[0]), B.faceRef(top)] }); const r2 = build(p2.part);
+    ok(/not on one surface/.test(msg(r2, m2)), 'a wall and the top are refused: ' + msg(r2, m2));
+  }
+  {
+    const { part, r: r0 } = open({ placement: 'off', off: 0.002, uncertainty: 1e-7 });
+    const m = merge(part, { all: true }); const r = build(part);
+    ok(walls(r0).length === 2 && walls(r).length === 2 && /nothing to merge/.test(msg(r, m)), 'axes 0.002 mm apart, file good to 1e-7: two surfaces');
+    const q = open({ placement: 'off', off: 0.002, uncertainty: 0.005 }); merge(q.part, { all: true });
+    ok(walls(build(q.part)).length === 1, 'the same, file good to 0.005 mm: one surface');
+  }
+  const cyl = (o, d, r) => ({ type: 'cylinder', o, d, r }), same = (a, b) => DM.sameSurface(a, b, 1e-5, 100);
+  ok(same(cyl([0, 0, 0], [0, 0, 1], 2), cyl([0, 0, 40], [0, 0, -1], 2)) && !same(cyl([0, 0, 0], [0, 0, 1], 2), cyl([0, 0, 0], [0, 0, 1], 2.001)) && !same(cyl([0, 0, 0], [0, 0, 1], 2), cyl([0, 0, 0], [0, 1e-3, 1], 2)), 'cylinder: axis line and radius');
+  const cone = (o, d, k) => ({ type: 'cone', o, d, k });
+  ok(same(cone([1, 2, 3], [0, 0, 1], 0.5), cone([1, 2, 3], [0, 0, 1], 0.5)) && !same(cone([1, 2, 3], [0, 0, 1], 0.5), cone([1, 2, 3], [0, 0, -1], 0.5)) && !same(cone([1, 2, 3], [0, 0, 1], 0.5), cone([1, 2, 4], [0, 0, 1], 0.5)), 'cone: apex, way it opens, angle');
+  const sph = (c, r) => ({ type: 'sphere', c, r });
+  ok(same(sph([0, 0, 0], 3), sph([0, 0, 0], 3)) && !same(sph([0, 0, 0], 3), sph([0, 0, 0.01], 3)) && !same(sph([0, 0, 0], 3), cyl([0, 0, 0], [0, 0, 1], 3)), 'sphere: centre and radius');
+  const tor = (c, d, R, r) => ({ type: 'torus', c, d, R, r });
+  ok(same(tor([0, 0, 0], [0, 1, 0], 8, 2), tor([0, 0, 0], [0, -1, 0], 8, 2)) && !same(tor([0, 0, 0], [0, 1, 0], 8, 2), tor([0, 0, 0], [0, 1, 0], 8, 2.1)), 'torus: centre, axis, both radii');
+}
+section('Merge faces on a sheet metal STEP whose bend is in two strips: it lays flat whole (MW.921)');
+{
+  const MI = await import(DEV + 'meshimport.js'), SR = await import(DEV + 'step/read.js'), U = await import(DEV + 'sheet-unfold.js');
+  const { splitBendStep } = await import('./step-split-fixture.mjs');
+  const mesh = MI.encodeMesh(MI.repairMesh(MI.meshFromStep(SR.readStep(new TextEncoder().encode(splitBendStep())))));
+  const unfold = (merged) => {
+    const part = P.newPart('Bracket');
+    P.addFeature(part, 'import', { file: 'bracket.step', mesh, units: 'mm', up: 'z', op: 'add' });
+    if (merged) merge(part, { all: true });
+    const r = build(part), big = r.faces.filter((f) => f.type === 'plane').sort((a, b) => b.area - a.area)[0];
+    const c = P.addFeature(part, 'sheetconvert', { face: B.faceRef(big), r: 3, k: 0.44 });
+    const r2 = build(part);
+    return { r: r2, ok: r2.results.get(c.id).status === 'ok', flat: U.flatFromRegen(part, r2) };
+  };
+  const want = (20 + 20 + Math.PI / 2 * (3 + 0.44 * 2)) * 30;   // two legs and the bend allowance, 30 wide
+  const before = unfold(false), after = unfold(true);
+  ok(before.r.faces.filter((f) => f.type === 'cylinder').length === 4 && after.r.faces.filter((f) => f.type === 'cylinder').length === 2 && after.r.faces.length === 10, `four bend strips become two faces (${before.r.faces.length} -> ${after.r.faces.length})`);
+  ok(after.ok && near(after.flat.area, want, 0.01) && after.flat.bends.length === 1, `merged: the flat is whole, ${after.flat?.area.toFixed(2)} (${want.toFixed(2)})`);
+  ok(before.ok && before.flat.area < want - 50, `as opened the flat lacks half the bend: ${before.flat?.area.toFixed(2)}`);
 }
 console.log(`\n${pass} passed, ${fail} failed (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 process.exit(fail ? 1 : 0);

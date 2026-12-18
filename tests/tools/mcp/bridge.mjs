@@ -61,7 +61,7 @@ export function readConnect(file) {
 /** Why readConnect found nothing, in words a person can act on (shown by studio_status; the token is never printed). */
 export function connectProblem(file) {
   let raw;
-  try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { return 'the file ' + file + ' is not there' + (e && e.code && e.code !== 'ENOENT' ? ' (' + e.code + ')' : '') + ': Studio writes it when it starts, so this program may be looking in a different user folder than Studio'; }
+  try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { return 'the file ' + file + ' is not there' + (e && e.code && e.code !== 'ENOENT' ? ' (' + e.code + ')' : '') + '. Studio writes it only while an app window takes assistants, which is off until you switch it on: open an app from Studio, then Settings, the tab with the app\'s name, Assistants, turn on "Let AI assistants and scripts use" that app, and keep the window open. If that is already done, this program may be looking in a different user folder than Studio'; }
   let j; try { j = JSON.parse(raw); } catch { return 'the file ' + file + ' is not readable (not JSON)'; }
   if (!j || typeof j.url !== 'string' || typeof j.token !== 'string') return 'the file ' + file + ' has no address or token';
   return 'the address in ' + file + ' is not Studio\'s local one (http://127.0.0.1:<port>/mcp)';
@@ -88,7 +88,7 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
   const wrapModern = (m, result) => (isModern(m) ? { resultType: 'complete', ...result, _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'cadcraft-bridge', version } } } : result);
   const reply = (m, result) => (m.id === undefined ? null : { jsonrpc: '2.0', id: m.id, result: wrapModern(m, result) });
 
-  const DOWN = 'CadCraft Studio is not running. Open CadCraft Studio (it starts the connection), then ask again.';
+  const DOWN = 'CadCraft Studio is not running, or no open CadCraft app takes assistants. Open CadCraft Studio, open an app from it, turn on Settings, Assistants in that app (off by default), keep it open, then ask again.';
   const downTool = { name: 'studio_status', title: 'Is CadCraft Studio running?', description: 'Says whether CadCraft Studio is running. The CadCraft tools appear here when it is open.', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true } };
   function offline(m) {
     switch (m.method) {
@@ -98,7 +98,7 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
       case 'tools/list': return reply(m, { tools: [downTool], ...(isModern(m) ? { ttlMs: 2000, cacheScope: 'private' } : {}) });
       case 'tools/call': {
         const text = m.params && m.params.name === 'studio_status' && why ? DOWN + ' Check: ' + why + '.' : DOWN;
-        return reply(m, { content: [{ type: 'text', text }], ...(m.params && m.params.name === 'studio_status' ? { structuredContent: { running: false, ...(why ? { reason: why } : {}) } } : { structuredContent: { isError: true, error: { code: 'not_open', message: DOWN, next: ['Open CadCraft Studio, then call tools/list again.'], retry: 'after_change' } }, isError: true }) });
+        return reply(m, { content: [{ type: 'text', text }], ...(m.params && m.params.name === 'studio_status' ? { structuredContent: { running: false, ...(why ? { reason: why } : {}) } } : { structuredContent: { isError: true, error: { code: 'not_open', message: DOWN, next: ['Open CadCraft Studio, open an app, turn on Settings, Assistants in it, then call tools/list again.'], retry: 'after_change' } }, isError: true }) });
       }
       default: return m.id === undefined ? null : err(m.id, -32601, 'Method not found: ' + m.method);
     }

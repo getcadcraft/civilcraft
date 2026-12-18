@@ -152,7 +152,7 @@ export async function renderMode({ APP, ROOT, WebIFC, IfcModel, quiet, require }
     const rootG = new THREE.Group(); for (const x of meshes) rootG.add(x);
     const box = new THREE.Box3(); for (const x of meshes) { x.geometry.computeBoundingBox(); box.union(x.geometry.boundingBox); }
     const cam = new THREE.PerspectiveCamera(45, 1.5, 0.1, 1000); cam.position.set(20, 10, 20); cam.lookAt(3, 1.5, -2);
-    const viewer = { root: rootG, layers: new Map([[0, { meshes, edges: [] }]]), box, camera: cam, clip: [] };
+    const viewer = { root: rootG, layers: new Map([[0, { meshes, edges: [] }]]), box, camera: cam, clip: [], withDoors: (away, fn) => fn() };
     const paints = new Map([[0, { paint: PB.readPaint(eng.api, mm.modelID), api: eng.api, mid: mm.modelID, keyBase: mm.keyBase || 0, C: [...eng.api.GetCoordinationMatrix(mm.modelID)] }]]);
     const sc = R.bimScene(viewer, L.cleanSettings({}), null, paints);
     const looks = sc.items.filter((i) => !i.lines).map((i) => i.look);
@@ -200,6 +200,21 @@ export async function renderMode({ APP, ROOT, WebIFC, IfcModel, quiet, require }
     const back2 = await quiet(IfcModel.create)(WebIFC, null);
     const m3 = await quiet((b) => back2.load(b))(ed.save());
     ok(V.readViews(back2.api, m3.modelID).views.length === 2, 'saved in the file, read again on open');
+    // MW.911: the section cut kept with a view
+    const size = [10, 8, 6];
+    ok(V.cleanSection(null, size) === null && V.cleanSection({ axis: 'left' }, size) === null && V.cleanSection({ axis: 'top', offset: 'x' }) === null && V.cleanSection({ axis: 'box' }) === null && V.decodeSection('{bad') === null && V.decodeSection(7) === null, 'no section, an unknown axis, a bad number and bad JSON are dropped');
+    ok(V.cleanSection({ axis: 'top', offset: 99 }, size).offset === 6 && V.cleanSection({ axis: 'front', offset: -1, flip: true }, size).offset === 0 && V.cleanSection({ axis: 'side', offset: null }, size).offset === null, 'the offset is kept inside the model; null stays the middle');
+    const big = V.cleanSection({ axis: 'box', cell: 9, cells: Array.from({ length: 20 }, () => ({ box: { min: [-5, 0, 0], max: [50, 8, 3] }, planes: Array.from({ length: 20 }, () => ({ az: 45, el: 0, off: 1 })) })) }, size);
+    ok(big.cells.length === 8 && big.cell === 7 && big.cells[0].planes.length === 6 && big.box.min[0] === 0 && big.box.max[0] === 10 && big.box.max[2] === 3, 'boxes and planes are limited and clamped to the model');
+    const front = { axis: 'front', offset: 2.5, flip: true, turn: 0.3 };
+    const vol = V.cleanSection({ axis: 'box', offset: null, flip: false, cell: 1, cells: [{ box: { min: [0, 0, 0], max: [10, 8, 3] } }, { box: { min: [1, 1, 3], max: [4, 4, 5] }, tilt: { z1: [20, 0] }, planes: [{ az: 45, el: 0, off: 0.5 }] }] }, size);
+    ed.modelChange(V.writeViewsOp({ views: [{ ...v1, name: 'Front cut', section: front }, { ...v1, name: 'Cutaway', section: vol }, { ...v1, name: 'Whole' }, { ...v1, name: 'Bad', section: { axis: 'nope' } }], walks: [] }), { label: 'cuts' });
+    const back3 = await quiet(IfcModel.create)(WebIFC, null);
+    const m4 = await quiet((b) => back3.load(b))(ed.save());
+    const cv = Object.fromEntries(V.readViews(back3.api, m4.modelID).views.map((x) => [x.name, x]));
+    ok(JSON.stringify(cv['Front cut'].section) === JSON.stringify(front), 'a plane, flipped and turned, round-trips through the file', JSON.stringify(cv['Front cut'].section));
+    ok(JSON.stringify(cv.Cutaway.section) === JSON.stringify(vol) && cv.Cutaway.section.box.max[2] === 5 && cv.Cutaway.section.cells[1].tilt.z1[0] === 20, 'two boxes with a tilted face and a plane round-trip');
+    ok(!('section' in cv.Whole) && !('section' in cv.Bad) && cv.Bad.pos.length === 3, 'no cut: no field; a bad cut is dropped and the view stays');
     ed.modelChange(V.writeViewsOp({ views: [], walks: [] }), { label: 'none' });
     ok(!V.readViews(ed.api, ed.mid).views.length, 'an empty list: no views');
     ed.undo();

@@ -30,6 +30,7 @@ export function drc(board, opts = {}) {
     const pair = (a, b) => {
       if (a.net && a.net === b.net) return;
       if (a.kind === 'pad' && b.kind === 'pad' && a.ref === b.ref && a.num === b.num) return;
+      if ((a.pad?.tie && a.pad.tie.includes(b.net)) || (b.pad?.tie && b.pad.tie.includes(a.net))) return;   // joined on purpose by a net-tie footprint
       const shared = a.layers.filter((l) => b.layers.includes(l)); if (!shared.length) return;
       if (a.kind === 'zone' && b.kind === 'zone') return; // zones of different nets on one layer are the pour's business
       // a zone is poured around other nets' copper by the clearance, so a foreign item inside the outline is not a violation by itself

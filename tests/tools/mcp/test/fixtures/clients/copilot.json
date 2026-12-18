@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "other": { "type": "local", "command": "node", "args": ["o.js"], "tools": ["*"] }
+  }
+}

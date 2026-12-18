@@ -1,13 +1,13 @@
 ---
-title: Planeeri üks ala koos Live TeamWorkis
-summary: Mis muutub CivilCraftis, kui oled CadCraft Studio Live TeamWork seansis: kõigi punktid, trassid, platvormid ja krundid ühes projektis, pind, mis on ehitatud igas aknas, sinu enda tagasivõtt ning liitumine brauserist samas võrgus.
+title: Planeeri üks ala koos TeamWorkis
+summary: Mis muutub CivilCraftis, kui oled CadCraft TeamWork TeamWork seansis: kõigi punktid, trassid, platvormid ja krundid ühes projektis, pind, mis on ehitatud igas aknas, sinu enda tagasivõtt ning liitumine brauserist samas võrgus.
 keywords: live, live teamwork, studio live, koos, koostöö, seanss, jagamine reaalajas, liitu, punktid, trass, pind, tin, kursor, osuti, üksteise nägemine, nimed, värv, valik, tagasivõtt, korraldaja
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Mida sa õpid
 
-Mis juhtub projektiga, kui mitu inimest töötavad sellel samal ajal. CadCraft Studio alustab ja ühendab Live TeamWork seansi (Jaga reaalajas, Liitu); see lehekülg räägib projektist endast.
+Mis juhtub projektiga, kui mitu inimest töötavad sellel samal ajal. CadCraft Studio alustab ja ühendab TeamWork seansi (Jaga reaalajas, Liitu); see lehekülg räägib projektist endast.
 
 ## Kõik töötavad korraga
 

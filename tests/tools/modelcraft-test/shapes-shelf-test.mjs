@@ -20,7 +20,7 @@ export async function run({ ok, close, section, APP = APP0 }) {
   ok(S.GROUPS.every((g) => S.SHAPES.some((d) => d.group === g)) && S.SHAPES.every((d) => S.GROUPS.includes(d.group)), 'every recipe is in a known group, every group has recipes');
   for (const d of S.SHAPES) {
     const sizes = S.shapeSizes(d.id), def = S.defaultSizes(d.id);
-    ok(sizes.length > 0 && sizes.every((q) => (q.min > 0 || q.choices || q.auto) && q.min <= q.def && q.def <= q.max), `${d.id}: size list with default inside limits`);
+    ok(sizes.length > 0 && sizes.every((q) => (q.min > 0 || q.choices || q.auto || q.zero) && q.min <= q.def && q.def <= q.max), `${d.id}: size list with default inside limits`);
     const cases = { default: def, smallest: Object.fromEntries(sizes.map((q) => [q.k, q.min])), largest: Object.fromEntries(sizes.map((q) => [q.k, q.max])) };
     for (const [name, sz] of Object.entries(cases)) {
       const s = S.makeShape(d.id, sz), c = S.solidCheck(s);
@@ -44,6 +44,140 @@ export async function run({ ok, close, section, APP = APP0 }) {
   ok(S.makeShape('star', { points: 7 }).pts.length === 28, 'a star with 7 points has 7 tips and 7 notches, two layers');
   ok(S.makeShape('nope') === null && S.shapeSizes('nope') === null, 'an unknown id gives null');
   ok(JSON.stringify(S.makeShape('gear', { teeth: 12 })) === JSON.stringify(S.makeShape('gear', { teeth: 12 })), 'a recipe is deterministic');
+
+  // 0.16 MW.997: the trapezohedron
+  {
+    section('Trapezohedron (0.16 MW.997)');
+    const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const len = (a) => Math.hypot(...a);
+    const def = S.defaultSizes('trapezohedron'), d0 = S.makeShape('trapezohedron', def), c0 = S.solidCheck(d0);
+    ok(JSON.stringify(def) === '{"sides":5,"width":1,"depth":1,"height":1}', 'defaults: five sides, 1 x 1 x 1');
+    ok(c0.errors.length === 0 && d0.pts.length === 12 && d0.faces.length === 10, 'defaults: closed, 12 points, 10 faces');
+    for (let k = 0; k < 3; k++) close(c0.bbox.max[k] - c0.bbox.min[k], 1, 1e-9, `defaults: box side ${k}`);
+    close(c0.bbox.min[2], 0, 1e-9, 'defaults: stands on z = 0');
+    for (const sides of [3, 4, 5, 8, 13, 24]) {
+      for (const [width, depth, height] of [[1, 1, 1], [2, 0.5, 3]]) {
+        const s = S.makeShape('trapezohedron', { sides, width, depth, height }), c = S.solidCheck(s);
+        ok(c.errors.length === 0 && s.faces.length === 2 * sides && s.pts.length === 2 * sides + 2, `${sides} sides: closed, ${2 * sides} faces`);
+        [width, depth, height].forEach((w, k) => close(c.bbox.max[k] - c.bbox.min[k], w, 1e-9, `${sides} sides: box side ${k}`));
+        let off = 0; const areas = [], edges = [];
+        for (const f of s.faces) {
+          const [a, b, cc, dd] = f.map((i) => s.pts[i]), n = cross(sub3(b, a), sub3(cc, a));
+          off = Math.max(off, f.length === 4 ? Math.abs(n.reduce((t, v, k) => t + v * (dd[k] - a[k]), 0)) / len(n) : 1);
+          areas.push((len(n) + len(cross(sub3(cc, a), sub3(dd, a)))) / 2);
+          edges.push([len(sub3(b, a)), len(sub3(cc, b)), len(sub3(dd, cc)), len(sub3(a, dd))].sort((x, y) => x - y));
+        }
+        ok(off < 1e-9, `${sides} sides ${width}x${depth}x${height}: four-corner faces, flat (${off})`);
+        if (width === depth) {
+          ok(Math.max(...areas) - Math.min(...areas) < 1e-9, `${sides} sides: all faces have the same area`);
+          ok(edges.every((e) => e.every((v, k) => Math.abs(v - edges[0][k]) < 1e-9)), `${sides} sides: all faces have the same edges`);
+        }
+      }
+    }
+    // three sides: six rhombs (four equal edges); a cube standing on a corner when height = 3 x ring radius / sqrt 2
+    for (const height of [1, 3 / (Math.SQRT2 * 2 * Math.cos(Math.PI / 12))]) {
+      const r = S.makeShape('trapezohedron', { sides: 3, width: 1, depth: 1, height });
+      const el = r.faces.flatMap((f) => f.map((i, k) => len(sub3(r.pts[i], r.pts[f[(k + 1) % 4]]))));
+      ok(r.faces.length === 6 && Math.max(...el) - Math.min(...el) < 1e-9, `3 sides, height ${height}: 6 rhombs with equal edges`);
+    }
+    const cl = (sides) => S.clampSizes('trapezohedron', { sides }).sides;
+    ok(cl(2) === 3 && cl(25) === 24 && cl(4.6) === 5 && cl('text') === 5, 'sides are clamped: 2, 25, 4.6, text');
+  }
+
+  // 0.16 MW.906: the brick arch, checked from angles and radii
+  {
+    section('Brick arch (0.16 MW.906)');
+    const def = S.defaultSizes('brickArch');
+    const sol = (sz) => S.makeShape('brickArch', { ...def, ...sz });
+    const zc0 = 0, D = def.depth, rk = def.rake, J = def.joint;
+    const plan = S.brickArchPlan(def), s0 = sol({});
+    ok(S.solidCheck(s0).errors.length === 0, 'defaults: closed solid');
+    // span 1 half round: underside radius 0.5, ring k from 0.5 + k x 0.225; odd nearest to mid arc / 0.075
+    ok(plan.rings.length === 2 && plan.rings[0].bricks === 25 && plan.rings[1].bricks === 35 && plan.total === 60, `25 and 35 bricks, 60 in all (got ${plan.rings.map((q) => q.bricks).join()})`);
+    close(plan.radius, 0.5, 1e-12, 'underside radius');
+    const radiusOf = (p, zc) => Math.hypot(p[0], p[2] - zc), rOuter = 0.5 + 2 * 0.225 - 0.01;
+    const radii = s0.pts.map((p) => radiusOf(p, zc0));
+    close(Math.max(...radii), rOuter, 1e-9, 'outer arc radius');
+    close(Math.min(...radii), 0.5, 1e-9, 'underside arc radius');
+    // the middle brick of each ring is symmetric about the vertical
+    let vol = 0;
+    plan.rings.forEach((q, k) => {
+      const a = 0.5 + k * 0.225, b = a + 0.215, joint = J / a, brick = (Math.PI - (q.bricks - 1) * joint) / q.bricks;
+      close(q.tFoot, a * brick, 1e-12, `ring ${k + 1} thickness at the underside`);
+      close(q.tApex, b * brick, 1e-12, `ring ${k + 1} thickness at the top`);
+      const front = s0.pts.filter((p) => Math.abs(p[1] + D / 2) < 1e-9 && Math.abs(radiusOf(p, zc0) - a) < 1e-9).map((p) => Math.atan2(p[0], p[2] - zc0));
+      const lo = Math.max(...front.filter((t) => t < 0 && Math.abs(t + brick / 2) < 1e-6)), hi = Math.min(...front.filter((t) => t > 0 && Math.abs(t - brick / 2) < 1e-6));
+      ok(Math.abs(lo + hi) < 1e-6 && Math.abs(hi - lo - brick) < 1e-6, `ring ${k + 1}: the key brick is centred on x = 0`);
+      vol += ((b * b - a * a) / 2) * (Math.PI * D - (q.bricks - 1) * joint * 2 * rk);
+    });
+    vol += (((0.725 ** 2 - 0.715 ** 2) / 2) * Math.PI) * (D - 2 * rk);
+    close(S.solidCheck(s0).volume / vol, 1, 0.005, 'volume = band less the joint grooves');
+    // rise 0.5: underside through (+-0.5, springing) and (0, springing + 0.25); joints point at the centre
+    const flat = sol({ rise: 0.5 }), Ri = (0.25 + 0.0625) / 0.5, zc = 0.25 - Ri;
+    ok(flat.pts.some((p) => Math.abs(p[0] - 0.5) < 1e-9 && Math.abs(p[2]) < 1e-9) && flat.pts.some((p) => Math.abs(p[0] + 0.5) < 1e-9 && Math.abs(p[2]) < 1e-9), 'rise 0.5: springing points at x = +-0.5');
+    ok(flat.pts.some((p) => Math.abs(p[0]) < 1e-9 && Math.abs(p[2] - 0.25) < 1e-9), 'rise 0.5: the underside reaches 0.25 at the crown');
+    const phi = Math.atan2(0.5, Ri - 0.25), q0 = S.brickArchPlan({ ...def, rise: 0.5 }).rings[0];
+    const brick = (2 * phi - (q0.bricks - 1) * (J / Ri)) / q0.bricks;
+    for (const i of [1, 5]) {
+      const t = -phi + i * brick + (i - 1) * (J / Ri);
+      const on = (r) => flat.pts.some((p) => Math.abs(p[0] - r * Math.sin(t)) < 1e-4 && Math.abs(p[2] - zc - r * Math.cos(t)) < 1e-4);
+      ok(on(Ri) && on(Ri + def.brickl), `joint ${i} runs towards the centre of the arc`);
+    }
+    // legs: jamb courses under the springing, half round and segmental, down to the ground
+    for (const rise of [1, 0.5]) {
+      const c = S.solidCheck(sol({ rise, legs: 0.6 }));
+      ok(c.errors.length === 0 && Math.abs(c.bbox.min[2]) < 1e-9, `legs 0.6, rise ${rise}: closed, on the ground${c.errors.join()}`);
+    }
+    // the opening piece: its arc is on the underside radius, and its volume is the half disc (plus the legs)
+    const op = sol({ piece: 1 }), oc = S.solidCheck(op);
+    ok(oc.errors.length === 0, 'opening: closed solid');
+    ok(op.pts.every((p) => Math.abs(p[2]) < 1e-9 || Math.abs(Math.hypot(p[0], p[2]) - 0.5) < 1e-9), 'opening: arc points on the underside radius');
+    close(oc.volume / ((Math.PI * 0.25 / 2) * (D + 0.002)), 1, 0.005, 'opening volume = half disc x (depth + 2 mm)');
+    close(S.solidCheck(sol({ piece: 1, legs: 0.5 })).volume / ((Math.PI * 0.25 / 2 + 0.5) * (D + 0.002)), 1, 0.005, 'opening with legs');
+    close(oc.bbox.max[2], 0.5, 1e-12, 'opening: the crown is exactly at half the span');
+    const inner = new Set(s0.pts.filter((p) => Math.abs(radiusOf(p, 0) - 0.5) < 1e-9).map((p) => p[0].toFixed(8) + ' ' + p[2].toFixed(8)));
+    ok(op.pts.filter((p) => Math.abs(Math.hypot(p[0], p[2]) - 0.5) < 1e-9).every((p) => inner.has(p[0].toFixed(8) + ' ' + p[2].toFixed(8))), 'opening and arch share every point of the underside');
+    for (const rings of [1, 2, 3]) ok(S.solidCheck(sol({ rings })).errors.length === 0 && S.brickArchPlan({ ...def, rings }).rings.length === rings, `${rings} ring(s): closed`);
+    const many = { ...def, span: 5, brickt: 0.02, rings: 3 };
+    const t0 = Date.now(), ms = S.makeShape('brickArch', many), took = Date.now() - t0, mp = S.brickArchPlan(many);
+    ok(S.solidCheck(ms).errors.length === 0 && mp.capped && mp.rings.every((q) => q.bricks <= 199) && ms.faces.length < 60000, `span 5, 20 mm bricks: capped at 199, ${ms.faces.length} faces, ${took} ms`);
+    ok(S.brickArchPlan(def).uneven.length === 0 && S.brickArchPlan({ ...def, brickl: 0.9, span: 0.3 }).uneven.length > 0, 'uneven bricks are reported, not refused');
+  }
+
+  // 0.16 MW.907: the brick capping, checked by hand
+  {
+    section('Brick capping (0.16 MW.907)');
+    const def = S.defaultSizes('brickCap');
+    const sol = (sz) => S.makeShape('brickCap', { ...def, ...sz }), plan = (sz) => S.brickCapPlan({ ...def, ...sz });
+    const box = (sz) => { const c = S.solidCheck(sol(sz)); ok(c.errors.length === 0, `capping ${JSON.stringify(sz)}: closed ${c.errors.join()}`); return c.bbox; };
+    const size = (b, w, m) => [0, 1, 2].forEach((a) => close(b.max[a] - b.min[a], w[a], 1e-9, `${m} size ${'xyz'[a]}`));
+    size(box({}), [2, 0.215, 2 * 0.075 + 0.1025], 'defaults');
+    const q = plan({});
+    ok(q.courses.length === 2 && q.courses[0].whole === 8 && q.courses[0].cut === 1 && q.courses[1].whole === 8 && q.courses[1].cut === 2 && q.edge.whole === 26 && q.edge.cut === 1 && !q.limited, `courses of 9 and 10, 27 on edge, 4 cut (${JSON.stringify(q)})`);
+    // joint positions on the front face (y = -W/2): the x of every corner of a course's bricks
+    const s = sol({}), front = (z) => [...new Set(s.pts.filter((p) => Math.abs(p[1] + 0.1075) < 1e-9 && Math.abs(p[2] - z) < 1e-9).map((p) => +(p[0] + 1).toFixed(7)))].sort((x, y) => x - y);
+    const c0 = front(0), c1 = front(0.14);
+    ok(c0.includes(0.215) && c0.includes(0.225) && c1.includes(0.1025) && c1.includes(0.1125), `second course shifted by half a brick and half a joint (${c0.slice(0, 4)} / ${c1.slice(0, 4)})`);
+    ok(s.pts.every((p) => Math.abs(p[0]) <= 1 + 1e-12) && s.pts.filter((p) => Math.abs(Math.abs(p[0]) - 1) < 1e-9).length >= 8, 'both ends flat at the typed length');
+    ok(s.pts.some((p) => Math.abs(p[1] + 0.1075 - 0.004) < 1e-9) && s.pts.some((p) => Math.abs(p[2] - (0.2525 - 0.004)) < 1e-9), 'the mortar is rake behind the face and under the top');
+    ok(s.pts.every((p) => p[2] > -1e-12), 'flat bottom');
+    // volume by hand for one course on edge: core 2 x (0.215 - 0.008) x (0.1025 - 0.004) plus the brick parts outside it
+    const bricks = 26 * 0.065 + 0.05, one = 2 * 0.207 * 0.0985 + bricks * (0.215 * 0.1025 - 0.207 * 0.0985);
+    close(S.solidCheck(sol({ courses: 0 })).volume, one, 1e-9, 'courses 0: core plus bricks on edge');
+    size(box({ courses: 0, edge: 0 }), [2, 0.215, 0.1025], 'courses 0, edge no (edge forced)');
+    size(box({ courses: 3, edge: 0 }), [2, 0.215, 3 * 0.075 - 0.01], 'three courses without the edge');
+    ok(plan({ courses: 3, edge: 0 }).edge.whole === 0, 'no bricks on edge counted');
+    size(box({ wall: 0.1 }), [2, 0.1, 0.2525], 'wall thinner than a brick');
+    size(box({ wall: 0.33 }), [2, 0.33, 0.2525], 'wall 0.33');
+    ok(sol({ wall: 0.33, courses: 0 }).pts.some((p) => Math.abs(p[1] - (-0.165 + 0.215)) < 1e-9) && plan({ wall: 0.33, courses: 0 }).total === 54, 'wall 0.33: a part brick behind a joint');
+    for (const length of [0.05, 0.226, 0.45, 2.00000001]) size(box({ length }), [length, 0.215, 0.2525], `length ${length}`);
+    box({ bond: 0 }); box({ bond: 0.25, courses: 6 });
+    const many = { length: 100, brickh: 0.02, joint: 0.001 };
+    ok(plan(many).limited && plan(many).edge.whole + plan(many).edge.cut === 1500, 'at most 1500 bricks on edge');
+    const t0 = Date.now(), ten = sol({ length: 10 });
+    ok(S.solidCheck(ten).errors.length === 0, `length 10: ${ten.faces.length} faces in ${Date.now() - t0} ms`);
+  }
 
   // 0.15 MW.865: the grated deck, checked by hand
   {
@@ -191,6 +325,22 @@ export async function run({ ok, close, section, APP = APP0 }) {
   ok(X.noteRecent(no, 'starter', 'pot').error === 'store' && X.loadRecent(no).length === 1, 'recent: a store that refuses keeps the list in memory');
   X.noteRecent(no, 'letter', 'A');
   ok(X.loadRecent(no).map((e) => e.id).join() === 'A,pot' && X.clearRecent(no).error === 'store' && X.loadRecent(no).length === 0, 'recent: in memory it orders and clears too');
+
+  // which tabs the shelf shows
+  const all = ['basic', 'flat', 'building', 'recent', 'mine'], hs = mem(); hs.removeItem = (k) => { delete hs.d[k]; };
+  ok(X.loadHiddenTabs(hs, all).length === 0 && X.loadHiddenTabs(null, all).length === 0, 'tabs: nothing stored, or no store, hides nothing');
+  ok(X.saveHiddenTabs(hs, ['mine', 'building'], all) && X.loadHiddenTabs(hs, all).join() === 'building,mine', 'tabs: the hidden ones come back, in the row order');
+  hs.d[X.HIDDEN_KEY] = JSON.stringify(['flat', 'nope', 3, null, 'flat']);
+  ok(X.loadHiddenTabs(hs, all).join() === 'flat', 'tabs: unknown names and other types are dropped');
+  for (const bad of ['{broken', '"basic"', '7', 'null', '{"basic":1}', '["x","y"]', JSON.stringify(all), JSON.stringify([...all, 'x']), '[' + ' '.repeat(3000) + '"basic"]']) {
+    hs.d[X.HIDDEN_KEY] = bad;
+    ok(X.loadHiddenTabs(hs, all).length === 0, `tabs: a bad stored value shows every tab (${bad.slice(0, 14)})`);
+  }
+  delete hs.d[X.HIDDEN_KEY];
+  ok(!X.saveHiddenTabs(hs, all, all) && !(X.HIDDEN_KEY in hs.d), 'tabs: a list that hides every tab is not stored');
+  ok(X.saveHiddenTabs(hs, ['flat'], all) && X.saveHiddenTabs(hs, [], all) && !(X.HIDDEN_KEY in hs.d), 'tabs: showing all leaves nothing stored');
+  const blocked = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); }, removeItem: () => { throw new Error('no'); } };
+  ok(X.loadHiddenTabs(blocked, all).length === 0 && X.saveHiddenTabs(blocked, ['flat'], all) === false && X.saveHiddenTabs(null, ['flat'], all) === false, 'tabs: a blocked store reads as nothing hidden and saving says false');
   // 0.15 MW.608: random size sets, the 22 new recipes, directions and the handle maths
   const NEW = ['egg', 'paraboloid', 'halfTube', 'roundWedge', 'pencil', 'hourglass', 'vase', 'squareFrustum', 'domeShell', 'squareRing', 'gearBlank', 'hexNut', 'plus', 'doubleArrow', 'slot', 'triangle', 'rightTriangle', 'parallelogram', 'arcBand', 'ramp', 'quarterPipe', 'gable'];
   ok(NEW.length === 22 && NEW.every((id) => S.shapeSizes(id)), 'the 22 new recipes are all there');
@@ -362,6 +512,45 @@ export async function run({ ok, close, section, APP = APP0 }) {
     ok(only.name && !only.logo && only.w === 0.09 && only.h === 0.05, 'a name alone on the plain plate size');
     only.name.delete();
   }
+  section('Head form (0.16 MW.998)');
+  {
+    const def = S.defaultSizes('headForm'), solid = (sz) => S.makeShape('headForm', { ...def, ...sz });
+    const basic = S.SHAPES.filter((d) => d.group === 'basic');
+    ok(basic.at(-1).id === 'headForm', 'the head form is the last of the basic solids');
+    const box = (s) => S.solidCheck(s).bbox, span = (s, z, a) => { const v = s.pts.filter((q) => Math.abs(q[2] - z) < 1e-9).map((q) => q[a]); return Math.max(...v) - Math.min(...v); };
+    const s = solid({}), c = S.solidCheck(s), bb = c.bbox;
+    ok(c.closed && !c.errors.length && c.volume > 0, 'defaults: closed, no errors, volume ' + c.volume);
+    [0.155, 0.195, 0.29].forEach((w, a) => close(bb.max[a] - bb.min[a], w, 1e-6, `defaults: box ${a}`));
+    close(bb.min[2], 0, 1e-12, 'lowest point z = 0');
+    close(bb.min[0] + bb.max[0], 0, 1e-9, 'centered in x'); close(bb.min[1] + bb.max[1], 0, 1e-9, 'centered in y');
+    const mirrored = (m) => m.pts.every((q) => m.pts.some((r) => Math.abs(r[0] + q[0]) < 1e-9 && Math.abs(r[1] - q[1]) < 1e-9 && Math.abs(r[2] - q[2]) < 1e-9));
+    ok(mirrored(s), 'left and right are mirror images');
+    const zs = [...new Set(s.pts.map((q) => q[2]))].sort((a, b) => a - b), plan = S.headFormPlan(def);
+    ok(zs.every((z) => span(s, z, 0) <= def.width + 1e-9 && span(s, z, 1) <= def.depth + 1e-9), 'no ring wider than the width or deeper than the depth');
+    const widest = zs.reduce((a, z) => (span(s, z, 0) > span(s, a, 0) ? z : a), zs[0]), bi = zs.findIndex((z) => Math.abs(z - plan.browZ) < 1e-9);
+    ok(Math.abs(zs.indexOf(widest) - bi) <= 1, 'the widest ring is at the brow');
+    close(plan.browZ, 0.06 + 0.23 * 0.62, 1e-12, 'brow height');
+    close(span(s, 0.06, 0), 0.6 * 0.155, 0.02, 'chin ring is jaw x width');
+    ok(zs.filter((z) => z > plan.browZ - 1e-9).length >= 25 && zs.filter((z) => z >= 0.06 - 1e-9 && z < plan.browZ).length >= 12 && zs.filter((z) => z < 0.06).length >= 4, 'rings: cranium, jaw, neck');
+    ok(plan.round > Math.PI * 0.172 && plan.round < 0.6, 'the way round the brow ' + plan.round);
+    ok(S.headFormPlan({ ...def, width: 0.175 }).round > plan.round, 'it grows with the width');
+    const flat = solid({ flat: 0.2 }), top = 0.06 + 0.8 * 0.23;
+    close(box(flat).max[2], top, 1e-12, 'flat 0.2: the top is at neck + 0.8 x height');
+    ok(flat.faces.filter((f) => f.every((i) => Math.abs(flat.pts[i][2] - top) < 1e-9)).length === 1, 'flat 0.2: one flat polygon on top');
+    const bare = solid({ neck: 0, flat: 0.1 });
+    close(box(bare).max[2], 0.23 * 0.9, 1e-12, 'no neck: height x (1 - flat)');
+    close(span(bare, 0, 0), 0.6 * 0.155, 0.02, 'no neck: the bottom is the chin');
+    ok(bare.faces.filter((f) => f.every((i) => Math.abs(bare.pts[i][2]) < 1e-9)).length === 1, 'no neck: one flat bottom');
+    // every size at its least and its most, one at a time and all at once; and the flat cut against a high brow
+    const sizes = S.shapeSizes('headForm'), all = (k) => Object.fromEntries(sizes.map((q) => [q.k, q[k]]));
+    const cases = [all('min'), all('max'), { flat: 0.3, brow: 0.2 }, ...sizes.flatMap((q) => [{ [q.k]: q.min }, { [q.k]: q.max }])];
+    ok(cases.every((sz) => {
+      const m = solid(sz), r = S.solidCheck(m), w = { ...def, ...sz };
+      return !r.errors.length && Math.abs(r.bbox.max[0] - r.bbox.min[0] - w.width) < 1e-9 && Math.abs(r.bbox.max[1] - r.bbox.min[1] - w.depth) < 1e-9 && mirrored(m);
+    }), `${cases.length} extreme cases: closed, the box as typed, mirrored`);
+    close(S.headFormPlan({ brow: 0.2, flat: 0.3 }).flat, 0.18, 1e-12, 'the flat cut stays above the brow');
+  }
+
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

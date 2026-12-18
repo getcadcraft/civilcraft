@@ -14,6 +14,9 @@
  *       tangent    the surface's cross-boundary direction at the edge `surface.edge`, away from that surface (the section must lie
  *                  on that edge: nurbs.err.loft_end_edge)
  *       curvature  tangent, then match.js matchSurface G2 on that end edge
+ *       field      the caller says the direction at every point: at(point, sectionTangent) → unit vector (taken in the sense given,
+ *                  towards increasing loft parameter), and `speed` (a length per unit of loft parameter) replaces strength × chord,
+ *                  so that skins built side by side from parts of one section leave with the same derivative where they meet
  *     strength   speed of the surface leaving the section = strength × chord to the next section ÷ parameter span (a straight
  *                line to the next section has strength 1); 0 means free
  *   report.start / report.end = { kind, strength, dir?, gap?, angle?, dk?, rel? } — gap, angle (degrees) and curvature difference
@@ -30,7 +33,7 @@ import * as M from './match.js';
 import * as V from './vec.js';
 
 const { fail } = C;
-const KINDS = ['free', 'normal', 'direction', 'tangent', 'curvature'];
+const KINDS = ['free', 'normal', 'direction', 'tangent', 'curvature', 'field'];
 const EDGE_TOL = G.TOL.g0;
 
 function plain(spec) {
@@ -42,7 +45,8 @@ function plain(spec) {
   if (kind === 'free' || strength === 0) return null;
   if (kind === 'direction' && !(Array.isArray(spec.dir) && spec.dir.length === 3 && spec.dir.every(Number.isFinite) && V.len(spec.dir) > 1e-12)) fail('nurbs.err.loft_end_dir');
   if ((kind === 'tangent' || kind === 'curvature') && !(spec.surface && S.EDGES.includes(spec.edge))) fail('nurbs.err.loft_end_need');
-  return { kind, strength, dir: spec.dir, surface: spec.surface, edge: spec.edge };
+  if (kind === 'field' && !(typeof spec.at === 'function' && spec.speed > 0)) fail('nurbs.err.loft_end_need');
+  return { kind, strength, dir: spec.dir, surface: spec.surface, edge: spec.edge, at: spec.at, speed: spec.speed };
 }
 
 const samples = (c, n) => { const [a, b] = C.domain(c); return Array.from({ length: n + 1 }, (_, i) => C.point(c, a + (b - a) * i / n)); };
@@ -78,8 +82,9 @@ function endRows(side, spec, { cs, H, t }) {
     rows = w.map((wi) => V.mul(d, mag * wi)); info = { dir: d };
   } else {
     // tangent | curvature: the section must lie on the neighbour's edge; the wanted derivative follows the edge's cross direction
-    const tc = S.edgeCurve(spec.surface, spec.edge);
-    for (const p of samples(c, 32)) if (V.dist(C.closestParam(tc, p).point, p) > EDGE_TOL) fail('nurbs.err.loft_end_edge');
+    // field: the caller gives the direction at every point of the section
+    const field = spec.kind === 'field', tc = field ? null : S.edgeCurve(spec.surface, spec.edge);
+    if (tc) for (const p of samples(c, 32)) if (V.dist(C.closestParam(tc, p).point, p) > EDGE_TOL) fail('nurbs.err.loft_end_edge');
     const n = cvs.length, U = c.knots, p = c.deg, gre = B.greville(U, p, n);
     const A = gre.map((g) => {
       const span = B.findSpan(n - 1, p, g, U), N = B.basisFuns(span, g, p, U), row = new Array(n).fill(0);
@@ -88,9 +93,10 @@ function endRows(side, spec, { cs, H, t }) {
     });
     const sign = side === 'start' ? 1 : -1;   // at the end the surface runs towards the neighbour
     const want = gre.map((g, j) => {
-      const pt = C.point(c, g), fr = M.targetFrame(spec.surface, spec.edge, tc, pt);
+      const pt = C.point(c, g);
       const wg = A[j].reduce((s, v, i) => s + v * w[i], 0);   // rational sections: the homogeneous derivative carries the weight
-      return V.mul(fr.d, sign * mag * wg);
+      if (field) return V.mul(spec.at(pt, C.tangent(c, g)), spec.speed * wg);
+      return V.mul(M.targetFrame(spec.surface, spec.edge, tc, pt).d, sign * mag * wg);
     });
     rows = V.solve(A, want);
     if (!rows) fail('nurbs.err.fit_singular');

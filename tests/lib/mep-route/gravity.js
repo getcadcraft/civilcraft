@@ -80,6 +80,7 @@ export function gravityTree(opt) {
   const sizeFor = (flow) => sec(pick(flow, mainFloor, 'main') || R.sizes[R.sizes.length - 1]);
   const net = routeNetwork({
     source: { p: [opt.outlet.p[0], opt.outlet.p[1], zRef], out: opt.outlet.out }, pipe: true, flat: true, clearance: opt.clearance ?? 25,
+    pairs: true,
     terminals: terms.map((t) => ({ id: t.id, p: [t.p[0], t.p[1], zRef], out: horizontal(t.dir) ? t.dir.slice(0, 2).concat(0) : dirOut(t.p, opt.outlet.p), flow: Math.max(t.units, 1e-6), section: sec(t.size) })),
     obstacles: opt.obstacles || [], sizeFor, zones: opt.zones && opt.zones.length ? opt.zones : undefined,
   });
@@ -107,9 +108,10 @@ export function gravityTree(opt) {
   if (opt.wye !== false) {
     const room = 150, taken = [];
     const legStarts = []; { let a = 0; for (let i = 1; i < main.points.length; i++) { legStarts.push(a); a += dist(main.points[i - 1], main.points[i]); } }
-    for (const x of tees.slice().sort((p, q) => p.s - q.s)) {
+    // MW.1002: the branch's way in off the main's leg, or null where it cannot lean
+    const leanOf = (x) => {
       const P = x.run.points, p0 = P[0], p1 = P[1];
-      if (!p1) continue;
+      if (!p1) return null;
       const L0 = dist(p0, p1), od = x.t.size.od || 50;
       let li = -1, bd = Infinity;
       for (let i = 1; i < main.points.length; i++) {   // the leg of the main the branch ends on
@@ -117,21 +119,39 @@ export function gravityTree(opt) {
         const q = dist([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0], [p0[0], p0[1], 0]);
         if (q < bd) { bd = q; li = i - 1; }
       }
-      if (li < 0 || bd > 1e-3) continue;
+      if (li < 0 || bd > 1e-3) return null;
       const a = main.points[li], b = main.points[li + 1], Lm = dist(a, b);
-      if (!(Lm > 0)) continue;
+      if (!(Lm > 0)) return null;
       const dm = [(b[0] - a[0]) / Lm, (b[1] - a[1]) / Lm], u = [-dm[0], -dm[1]];   // main's direction runs from the outlet; flow is the other way
       const v = [(p1[0] - p0[0]) / L0, (p1[1] - p0[1]) / L0];
-      if (Math.abs(v[0] * dm[0] + v[1] * dm[1]) > 1e-6 || L0 < 100) continue;      // the branch has to come in square, with 100 mm of room
-      const h = Math.min(L0, Math.max(150, 2 * od));
-      const toA = x.s - legStarts[li];                                               // room on the main towards the outlet, in this leg
+      if (Math.abs(v[0] * dm[0] + v[1] * dm[1]) > 1e-6 || L0 < 100) return null;      // the branch has to come in square, with 100 mm of room
+      return { x, P, p0, p1, L0, od, li, u, v };
+    };
+    // MW.1002: two branches at one point from opposite sides become one double wye, so they lean together, by the same length
+    const sideOf = (x) => { const P = x.run.points, L = dist(P[0], P[1]) || 1; return [(P[1][0] - P[0][0]) / L, (P[1][1] - P[0][1]) / L]; };
+    const atPoint = (x) => tees.filter((y) => y !== x && Math.abs(y.s - x.s) <= 5);
+    const done = new Set();
+    for (const x of tees.slice().sort((p, q) => p.s - q.s)) {
+      if (done.has(x)) continue;
+      const near = atPoint(x), y = near.length === 1 && atPoint(near[0]).length === 1 && x.run.points[1] && near[0].run.points[1] ? near[0] : null;
+      const pair = y && sideOf(x)[0] * sideOf(y)[0] + sideOf(x)[1] * sideOf(y)[1] < -0.5 ? [x, y] : [x];
+      for (const g of pair) done.add(g);
+      const G = pair.map(leanOf);
+      if (G.some((g) => !g)) continue;
+      const { li } = G[0];
+      const h = Math.min(...G.map((g) => g.L0), Math.max(150, ...G.map((g) => 2 * g.od)));
+      const s = Math.min(...pair.map((g) => g.s)), sHi = Math.max(...pair.map((g) => g.s));
+      const toA = s - legStarts[li];                                                  // room on the main towards the outlet, in this leg
       if (toA < h + room) continue;
-      if (pieces.some((k) => k.a > 1e-6 && k.a > x.s - h - room && k.a < x.s + room)) continue;   // a size change nearby
-      if (tees.some((y) => y !== x && y.s > x.s - h - 2 * room && y.s < x.s + room) || taken.some((s) => s > x.s - h - 2 * room && s < x.s + room)) continue;
-      const Pp = [p0[0] + u[0] * h, p0[1] + u[1] * h, p0[2] || 0], A = [p0[0] + v[0] * h, p0[1] + v[1] * h, p0[2] || 0];
-      const np = [Pp, A, ...(h < L0 - 1e-6 ? [p1] : []), ...P.slice(2)].filter((q, i, arr) => !i || dist(q, arr[i - 1]) > 1e-6);
-      if (hitsObstacle(np, opt.obstacles || [], od / 2 + (opt.clearance ?? 25) - 1) && !hitsObstacle(P, opt.obstacles || [], od / 2 + (opt.clearance ?? 25) - 1)) continue;
-      x.run = { ...x.run, points: np }; x.s -= h; x.wye = true; taken.push(x.s);
+      if (pieces.some((k) => k.a > 1e-6 && k.a > s - h - room && k.a < sHi + room)) continue;   // a size change nearby
+      if (tees.some((t) => !pair.includes(t) && t.s > s - h - 2 * room && t.s < sHi + room) || taken.some((z) => z > s - h - 2 * room && z < sHi + room)) continue;
+      const leaned = G.map((g) => {
+        const Pp = [g.p0[0] + g.u[0] * h, g.p0[1] + g.u[1] * h, g.p0[2] || 0], A = [g.p0[0] + g.v[0] * h, g.p0[1] + g.v[1] * h, g.p0[2] || 0];
+        return [Pp, A, ...(h < g.L0 - 1e-6 ? [g.p1] : []), ...g.P.slice(2)].filter((q, i, arr) => !i || dist(q, arr[i - 1]) > 1e-6);
+      });
+      const hits = (pts, g) => hitsObstacle(pts, opt.obstacles || [], g.od / 2 + (opt.clearance ?? 25) - 1);
+      if (G.some((g, i) => hits(leaned[i], g) && !hits(g.P, g))) continue;
+      G.forEach((g, i) => { g.x.run = { ...g.x.run, points: leaned[i] }; g.x.s -= h; g.x.wye = true; taken.push(g.x.s); });
     }
   }
   const rise = (s) => slopeRise(pieces, s);

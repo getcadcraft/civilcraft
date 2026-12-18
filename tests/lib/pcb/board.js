@@ -3,7 +3,7 @@
  * cc-board (0.8 XE.11): the board model. Units millimetres, y up, angles degrees counter-clockwise. A board has parts (footprint pads in local
  * coordinates, a side and a rotation), tracks, vias and zones, all carrying net names. Untrusted input goes through readBoard().
  */
-import { rectPoly, rotPt, bbox } from './geom.js';
+import { rectPoly, rotPt, bbox, flattenPath, outlinePathOf } from './geom.js';
 import { msg as say } from './messages.js';
 export const FORMAT = 'cc-board', VERSION = 1;
 export const problem = (id, message, extra = {}) => ({ id: 'pcb:' + id, message, source: { kind: 'engine', engine: 'pcb' }, ...extra, severity: extra.severity || 'error' });
@@ -18,6 +18,8 @@ export class Board {
     this.rules = { ...EXAMPLE_RULES, ...rules }; this.parts = []; this.tracks = []; this.vias = []; this.zones = []; this.nets = new Set(); this.holes = []; this.keepouts = []; this.cutouts = [];
   }
   part(ref) { return this.parts.find((p) => p.ref === ref) || null; }
+  /** Set the outline from vertices [x, y, bulge]: `outline` is the polygon every check reads, `outlinePath` keeps the true arcs for the fabrication files. */
+  setOutlinePath(path) { const p = path.map((v) => [+v[0], +v[1], +v[2] || 0]); this.outline = flattenPath(p); this.outlinePath = p.some((v) => v[2]) ? p : null; }
   /** Add a part from a footprint (see footlib.js). padNets: {padNumber: netName}. */
   addPart(ref, fp, { x = 0, y = 0, rot = 0, side = 'top', value = '', padNets = {}, locked = false, part = '', height = 0, kind = '' } = {}) {
     if (this.part(ref)) throw new Error(say('boardlink.m.board.duplicate_reference', { ref }));
@@ -38,10 +40,13 @@ export class Board {
   padWorld(part, pad) {
     const bottom = part.side === 'bottom', lx = bottom ? -pad.x : pad.x, r = rotPt([lx, pad.y], part.rot), x = part.x + r[0], y = part.y + r[1];
     const rot = part.rot + (bottom ? -(pad.rot || 0) : (pad.rot || 0)), thru = (pad.drill || 0) > 0;
-    const layers = thru ? this.layers.slice() : [bottom ? this.layers[this.layers.length - 1] : this.layers[0]];
+    const layers = thru ? this.layers.slice() : [bottom !== !!pad.back ? this.layers[this.layers.length - 1] : this.layers[0]];   // pad.back: copper on the side opposite the part
     const out = { x, y, shape: pad.shape, w: pad.w, h: pad.h, rot, drill: pad.drill || 0, plated: pad.plated !== false, layers, net: part.padNets[pad.num] || '', ref: part.ref, num: pad.num, smd: !thru };
+    if (pad.tie > 0) out.tie = part.pads.filter((q) => q.tie === pad.tie).map((q) => part.padNets[q.num]).filter(Boolean);   // nets a net-tie footprint joins on purpose
     if (pad.shape === 'circle') out.prim = { k: 'cap', a: [x, y], b: [x, y], r: pad.w / 2 };
     else if (pad.shape === 'oval') { const L = Math.max(pad.w, pad.h), W = Math.min(pad.w, pad.h), ang = (pad.w >= pad.h ? rot : rot + 90) * Math.PI / 180, d = (L - W) / 2; out.prim = { k: 'cap', a: [x - d * Math.cos(ang), y - d * Math.sin(ang)], b: [x + d * Math.cos(ang), y + d * Math.sin(ang)], r: W / 2 }; }
+    else if (pad.pts) { const c = Math.cos(rot * Math.PI / 180), s = Math.sin(rot * Math.PI / 180); out.pts = pad.pts.map(([px, py]) => { const mx = bottom ? -px : px; return [x + mx * c - py * s, y + mx * s + py * c]; }); out.prim = { k: 'poly', pts: out.pts, r: 0 }; }   // a drawn pad: its own outline (points from the pad's centre, in the pad's frame)
+    else if (pad.shape === 'roundrect' && pad.rr > 0) { const r = Math.min(0.5, pad.rr) * Math.min(pad.w, pad.h); out.prim = { k: 'poly', pts: rectPoly(x, y, pad.w - 2 * r, pad.h - 2 * r, rot), r }; }   // rounded corners as a smaller rectangle grown by the radius: exact
     else out.prim = { k: 'poly', pts: rectPoly(x, y, pad.w, pad.h, rot), r: 0 }; // rect and roundrect (corner radius ignored: checked as the full rectangle, which is conservative)
     return out;
   }
@@ -65,7 +70,20 @@ export class Board {
     return out;
   }
   extent() { return bbox(this.outline); }
-  toJSON() { return { format: FORMAT, version: VERSION, name: this.name, outline: this.outline, copper: this.copper, thickness: this.thickness, rules: this.rules, parts: this.parts, tracks: this.tracks, vias: this.vias, zones: this.zones, holes: this.holes, keepouts: this.keepouts, ...(this.cutouts.length ? { cutouts: this.cutouts } : {}) }; }
+  toJSON() { return { format: FORMAT, version: VERSION, name: this.name, outline: this.outline, ...(outlinePathOf(this) ? { outlinePath: this.outlinePath } : {}), copper: this.copper, thickness: this.thickness, rules: this.rules, parts: this.parts, tracks: this.tracks, vias: this.vias, zones: this.zones, holes: this.holes, keepouts: this.keepouts, ...(this.cutouts.length ? { cutouts: this.cutouts } : {}), ...(this.texts && this.texts.length ? { texts: this.texts } : {}), ...(this.fillKey ? { fillKey: this.fillKey } : {}), ...(this.srcKey ? { srcKey: this.srcKey } : {}) }; }
+  /** True while the pours read with a board file still fit its copper (nothing moved, added or taken off since). */
+  fillsCurrent() { return !!this.fillKey && this.fillKey === copperKey(this); }
+}
+
+/** A short key of a text (FNV-1a, twice). Not a security hash: it tells one version of a file or of the copper from another. */
+export function textKey(s) { let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x85ebca6b) >>> 0; } return s.length.toString(36) + '-' + a.toString(36) + '-' + b.toString(36); }
+export function copperKey(board) {
+  const r = (v) => Math.round(v * 1e4), rows = [];
+  for (const t of board.tracks) rows.push('t' + t.net + '|' + t.layer + '|' + r(t.width) + '|' + t.pts.map((p) => r(p[0]) + ',' + r(p[1])).join(';'));
+  for (const v of board.vias) rows.push('v' + v.net + '|' + r(v.x) + ',' + r(v.y) + '|' + r(v.dia));
+  for (const p of board.parts) rows.push('p' + r(p.x) + ',' + r(p.y) + ',' + r(p.rot) + p.side + p.pads.map((d) => r(d.x) + ',' + r(d.y) + ',' + r(d.w) + ',' + r(d.h) + (p.padNets[d.num] || '')).join(';'));
+  for (const z of board.zones) rows.push('z' + z.net + '|' + z.layer + '|' + z.poly.map((p) => r(p[0]) + ',' + r(p[1])).join(';'));
+  return textKey(rows.sort().join('\n'));
 }
 
 /** Untrusted file → Board. Returns {board, problems}; what could not be read is named and dropped, never guessed. */
@@ -77,22 +95,31 @@ export function readBoard(json) {
   const num = (v) => typeof v === 'number' && Number.isFinite(v), pt = (p) => Array.isArray(p) && p.length >= 2 && num(p[0]) && num(p[1]);
   if (!Array.isArray(d.outline) || d.outline.length < 3 || !d.outline.every(pt)) return { board: null, problems: [...problems, problem('read.outline', say('boardlink.m.board.the_board_outline_needs_at'))] };
   const copper = [1, 2, 4, 6, 8, 10, 12].includes(d.copper) ? d.copper : 2; if (copper !== d.copper) problems.push(problem('read.copper', say('boardlink.m.board.copper_layer_count_is_not', { copper: d.copper }), { severity: 'warning' }));
+  const mark = (list, from) => { if (Number.isInteger(from.k) && from.k >= 0) list[list.length - 1].k = from.k; };   // which node of a board file this came from
   const b = new Board({ name: String(d.name || 'board').slice(0, 120), outline: d.outline, copper, rules: d.rules && typeof d.rules === 'object' ? Object.fromEntries(Object.entries(d.rules).filter(([, v]) => num(v) && v >= 0)) : {}, thickness: num(d.thickness) ? d.thickness : 1.6 });
+  const op = d.outlinePath;
+  if (Array.isArray(op) && op.length >= 2 && op.length <= 2000 && op.every((v) => pt(v) && num(v[2]) && Math.abs(v[2]) <= 100)) {
+    b.outlinePath = op.map((v) => [v[0], v[1], v[2]]);
+    if (!outlinePathOf(b)) b.outlinePath = null;   // it must say the same outline as the polygon
+  }
   for (const p of Array.isArray(d.parts) ? d.parts : []) {
     if (!p || typeof p.ref !== 'string' || !Array.isArray(p.pads) || !num(p.x) || !num(p.y)) { problems.push(problem('read.part', say('boardlink.m.board.a_part_without_a_reference'), { severity: 'warning' })); continue; }
     if (b.part(p.ref)) { problems.push(problem('read.duplicate', say('boardlink.m.board.reference_appears_twice_the_second', { ref: p.ref }), { severity: 'warning' })); continue; }
-    const pads = p.pads.filter((q) => q && ['rect', 'circle', 'oval', 'roundrect'].includes(q.shape) && num(q.x) && num(q.y) && num(q.w) && q.w > 0 && num(q.h) && q.h > 0 && String(q.num) !== '').map((q) => ({ num: String(q.num), shape: q.shape, x: q.x, y: q.y, w: q.w, h: q.h, drill: num(q.drill) && q.drill > 0 ? q.drill : 0, plated: q.plated !== false, rot: num(q.rot) ? q.rot : 0 }));
+    const pads = p.pads.filter((q) => q && ['rect', 'circle', 'oval', 'roundrect'].includes(q.shape) && num(q.x) && num(q.y) && num(q.w) && q.w > 0 && num(q.h) && q.h > 0 && String(q.num) !== '').map((q) => ({ num: String(q.num), shape: q.shape, x: q.x, y: q.y, w: q.w, h: q.h, drill: num(q.drill) && q.drill > 0 ? q.drill : 0, plated: q.plated !== false, rot: num(q.rot) ? q.rot : 0, ...(q.back === true ? { back: true } : {}), ...(num(q.rr) && q.rr > 0 ? { rr: q.rr } : {}), ...(Number.isInteger(q.tie) && q.tie > 0 ? { tie: q.tie } : {}), ...(Array.isArray(q.pts) && q.pts.length > 2 && q.pts.length <= 2000 && q.pts.every(pt) ? { pts: q.pts.map((r) => [r[0], r[1]]) } : {}) }));
     if (pads.length !== p.pads.length) problems.push(problem('read.pad', say('boardlink.m.board.unreadable_pad_s_dropped', { ref: p.ref, n: (p.pads.length - pads.length) }), { severity: 'warning' }));
     const cy = Array.isArray(p.courtyard) && p.courtyard.length === 4 && p.courtyard.every(num) ? p.courtyard : bbox(pads.flatMap((q) => [[q.x - q.w / 2, q.y - q.h / 2], [q.x + q.w / 2, q.y + q.h / 2]]));
     const padNets = {}; if (p.padNets && typeof p.padNets === 'object') for (const [k, v] of Object.entries(p.padNets)) if (typeof v === 'string') padNets[k] = v;
-    b.addPart(p.ref, { name: String(p.footprint || ''), pads, courtyard: cy, silk: Array.isArray(p.silk) ? p.silk.filter((l) => Array.isArray(l) && l.every(pt)) : [] }, { x: p.x, y: p.y, rot: num(p.rot) ? p.rot : 0, side: p.side === 'bottom' ? 'bottom' : 'top', value: String(p.value || ''), padNets, locked: !!p.locked, part: String(p.part || ''), kind: typeof p.kind === 'string' && /^[A-Za-z0-9_]{1,32}$/.test(p.kind) ? p.kind : '', height: num(p.height) && p.height > 0 ? p.height : 0 });
+    b.addPart(p.ref, { name: String(p.footprint || ''), pads, courtyard: cy, silk: Array.isArray(p.silk) ? p.silk.filter((l) => Array.isArray(l) && l.every(pt)) : [] }, { x: p.x, y: p.y, rot: num(p.rot) ? p.rot : 0, side: p.side === 'bottom' ? 'bottom' : 'top', value: String(p.value || ''), padNets, locked: !!p.locked, part: String(p.part || ''), kind: typeof p.kind === 'string' && /^[A-Za-z0-9_]{1,32}$/.test(p.kind) ? p.kind : '', height: num(p.height) && p.height > 0 ? p.height : 0 }); mark(b.parts, p);
   }
-  for (const t of Array.isArray(d.tracks) ? d.tracks : []) { if (t && b.layers.includes(t.layer) && num(t.width) && t.width > 0 && Array.isArray(t.pts) && t.pts.length >= 2 && t.pts.every(pt)) { b.addTrack(String(t.net || ''), t.layer, t.width, t.pts); if (t.hand === true) b.tracks[b.tracks.length - 1].hand = true; } else problems.push(problem('read.track', say('boardlink.m.board.a_track_with_a_bad'), { severity: 'warning' })); }
-  for (const v of Array.isArray(d.vias) ? d.vias : []) { if (v && num(v.x) && num(v.y) && num(v.drill) && v.drill > 0 && num(v.dia) && v.dia > v.drill) { b.addVia(String(v.net || ''), v.x, v.y, v.drill, v.dia); if (v.hand === true) b.vias[b.vias.length - 1].hand = true; } else problems.push(problem('read.via', say('boardlink.m.board.a_via_with_a_bad'), { severity: 'warning' })); }
-  for (const z of Array.isArray(d.zones) ? d.zones : []) { if (z && b.layers.includes(z.layer) && Array.isArray(z.poly) && z.poly.length >= 3 && z.poly.every(pt)) b.addZone(String(z.net || ''), z.layer, z.poly, num(z.clearance) ? z.clearance : b.rules.clearance); else problems.push(problem('read.zone', say('boardlink.m.board.a_zone_with_a_bad'), { severity: 'warning' })); }
-  for (const h of Array.isArray(d.holes) ? d.holes : []) if (h && num(h.x) && num(h.y) && num(h.drill) && h.drill > 0) b.addHole(h.x, h.y, h.drill, !!h.plated, typeof h.id === 'string' ? h.id.slice(0, 40) : '');
-  for (const k of Array.isArray(d.keepouts) ? d.keepouts : []) { if (k && Array.isArray(k.poly) && k.poly.length >= 3 && k.poly.every(pt)) b.addKeepout(k.kind, k.poly, { side: k.side, height: num(k.height) ? k.height : 0, id: typeof k.id === 'string' ? k.id.slice(0, 40) : '' }); else problems.push(problem('read.keepout', say('boardlink.m.board.a_keep_out_without_a'), { severity: 'warning' })); }
+  for (const t of Array.isArray(d.tracks) ? d.tracks : []) { if (t && b.layers.includes(t.layer) && num(t.width) && t.width > 0 && Array.isArray(t.pts) && t.pts.length >= 2 && t.pts.every(pt)) { b.addTrack(String(t.net || ''), t.layer, t.width, t.pts); if (t.hand === true) b.tracks[b.tracks.length - 1].hand = true; mark(b.tracks, t); } else problems.push(problem('read.track', say('boardlink.m.board.a_track_with_a_bad'), { severity: 'warning' })); }
+  for (const v of Array.isArray(d.vias) ? d.vias : []) { if (v && num(v.x) && num(v.y) && num(v.drill) && v.drill > 0 && num(v.dia) && v.dia > v.drill) { b.addVia(String(v.net || ''), v.x, v.y, v.drill, v.dia); if (v.hand === true) b.vias[b.vias.length - 1].hand = true; mark(b.vias, v); } else problems.push(problem('read.via', say('boardlink.m.board.a_via_with_a_bad'), { severity: 'warning' })); }
+  for (const z of Array.isArray(d.zones) ? d.zones : []) { if (z && b.layers.includes(z.layer) && Array.isArray(z.poly) && z.poly.length >= 3 && z.poly.every(pt)) { b.addZone(String(z.net || ''), z.layer, z.poly, num(z.clearance) ? z.clearance : b.rules.clearance); mark(b.zones, z); if (Array.isArray(z.fill) && z.fill.every((l) => Array.isArray(l) && l.length > 2 && l.every(pt))) b.zones[b.zones.length - 1].fill = z.fill; } else problems.push(problem('read.zone', say('boardlink.m.board.a_zone_with_a_bad'), { severity: 'warning' })); }
+  for (const h of Array.isArray(d.holes) ? d.holes : []) if (h && num(h.x) && num(h.y) && num(h.drill) && h.drill > 0) b.addHole(h.x, h.y, h.drill, !!h.plated, typeof h.id === 'string' ? h.id.slice(0, 40) : ''), mark(b.holes, h);
+  for (const k of Array.isArray(d.keepouts) ? d.keepouts : []) { if (k && Array.isArray(k.poly) && k.poly.length >= 3 && k.poly.every(pt)) b.addKeepout(k.kind, k.poly, { side: k.side, height: num(k.height) ? k.height : 0, id: typeof k.id === 'string' ? k.id.slice(0, 40) : '' }), mark(b.keepouts, k); else problems.push(problem('read.keepout', say('boardlink.m.board.a_keep_out_without_a'), { severity: 'warning' })); }
   for (const c of Array.isArray(d.cutouts) ? d.cutouts : []) { if (Array.isArray(c) && c.length >= 3 && c.every(pt)) b.cutouts.push(c.map((q) => [+q[0], +q[1]])); else problems.push(problem('read.cutout', say('boardlink.m.board.a_cut_out_without_a'), { severity: 'warning' })); }
+  if (Array.isArray(d.texts)) { b.texts = d.texts.filter((t) => t && typeof t.s === 'string' && num(t.x) && num(t.y) && typeof t.layer === 'string').map((t) => ({ s: t.s.slice(0, 400), x: t.x, y: t.y, rot: num(t.rot) ? t.rot : 0, h: num(t.h) && t.h > 0 ? t.h : 1, mirror: !!t.mirror, layer: t.layer.slice(0, 40), ...(Number.isInteger(t.k) ? { k: t.k } : {}) })); }
+  if (typeof d.fillKey === 'string') b.fillKey = d.fillKey.slice(0, 60);
+  if (typeof d.srcKey === 'string') b.srcKey = d.srcKey.slice(0, 60);
   return { board: b, problems };
 }
 

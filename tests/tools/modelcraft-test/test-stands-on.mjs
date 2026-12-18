@@ -150,6 +150,94 @@ const build = () => {
   const f2 = S.frameOn(N2, UP, 'y', RED);
   ok('mirrored group: normal faces the eye, frame right-handed', V.dot(N2, V.sub(eye2, hit2.p)) > 0 && near(det(f2.cols), 1) && vnear(f2.cols[1], N2));
 }
+// ---- 0.16: components that cut their own opening (openings.js) ----
+{
+  const O = await imp('openings.js');
+  const m = new M.Model();
+  // a wall 6 x 0.2 x 2.7 m, its long sides at y = 0 and y = 0.2
+  m.change('wall', (x) => { M.addPolygon(x.root, [[0, 0, 0], [6, 0, 0], [6, 0.2, 0], [0, 0.2, 0]]); const [fid, f] = [...x.root.faces][0]; M.pushPull(x.root, fid, M.faceNormal(x.root, f)[2] > 0 ? 2.7 : -2.7); x.root.faces.forEach((g) => { g.color = '#aa5533'; }); });
+  const stat = (d) => `${d.verts.size} ${d.edges.size} ${d.faces.size} ${[...d.faces.values()].reduce((s, f) => s + f.loops.length - 1, 0)}`;
+  const shape = (d) => J([[...d.verts.values()].map((p) => p.map((v) => +v.toFixed(6)).join()).sort(), [...d.faces].map(([id, f]) => [id, f.color, f.loops.length])]);
+  const whole = shape(m.root);
+  const closed = (d) => { const c = new Map(); for (const f of d.faces.values()) for (const l of f.loops) l.forEach((a, i) => { const b = l[(i + 1) % l.length], k = a < b ? a + '|' + b : b + '|' + a; c.set(k, (c.get(k) || []).concat(a < b ? 1 : -1)); }); return [...c.values()].every((v) => v.length === 2 && v[0] + v[1] === 0); };
+  const holeBox = (d) => { const b = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]]; for (const r of d.cuts || []) for (const v of r.front) d.verts.get(v).forEach((c, k) => { b[0][k] = Math.min(b[0][k], c); b[1][k] = Math.max(b[1][k], c); }); return b; };
+  let win, iid;
+  // a 900 x 1200 window, 100 deep, standing on its low green side; placed turned half round so its front faces out of the wall (-y)
+  const turned = (x, y, z) => [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+  m.change('place', (x) => {
+    win = x.newDef('component', 'Window');
+    M.addPolygon(win, [[0, -0.1, 0], [0.9, -0.1, 0], [0.9, -0.1, 1.2], [0, -0.1, 1.2]]);
+    M.addPolygon(win, [[0, 0, 0], [0.9, 0, 0], [0.9, 0, 1.2], [0, 0, 1.2]]);
+    win.stands = { on: 'upright', back: 'y', fit: false, margin: 0, cut: 'back' };
+    iid = x.place(x.root, win.id, turned(2, -0.1, 0.8));
+  });
+  const state = () => O.openingState(m, [iid]).state;
+  ok('opening: placed, one hole through (2 loops, 4 side faces), closed', stat(m.root) === '16 24 10 2' && closed(m.root) && state() === 'cut', stat(m.root) + ' ' + state());
+  ok('opening: 900 x 1200 at x 1.1..2', vnear(holeBox(m.root)[0], [1.1, 0, 0.8]) && vnear(holeBox(m.root)[1], [2, 0, 2]), J(holeBox(m.root)));
+  ok('opening: side faces take the wall color', m.root.cuts[0].jambs.every((f) => m.root.faces.get(f).color === '#aa5533'));
+  const own = O.ownedOf(m.root);
+  ok('opening: 8 corners, 12 edges, 4 faces owned', own.verts.size === 8 && own.edges.size === 12 && own.faces.size === 4);
+  const sc = INF.sceneOf(m);
+  ok('opening: the scene marks them owned', sc.faces.filter((f) => f.owned).length === 4 && sc.edges.filter((e) => e.owned).length === 12);
+  m.change('move', (x) => { x.root.insts.get(iid).m[12] += 0.5; });
+  ok('opening: moved 500, hole moved and the old place whole', stat(m.root) === '16 24 10 2' && vnear(holeBox(m.root)[0], [1.6, 0, 0.8]) && closed(m.root), J(holeBox(m.root)));
+  const depth = m.undoStack.length;
+  m.change('width', (x) => { const i = x.root.insts.get(iid); i.def = D.stretchDef(x, x.def(i.def), [1.2, 0.1, 1.2], 'W2').id; });
+  const hb = holeBox(m.root);
+  ok('opening: width 1200, the hole is 1200, one undo step', near(hb[1][0] - hb[0][0], 1.2) && near(hb[1][2] - hb[0][2], 1.2) && m.undoStack.length === depth + 1 && closed(m.root), J(hb));
+  m.change('delete', (x) => { x.root.insts.delete(iid); });
+  ok('opening: window deleted, the wall as it was (corners, faces, colors)', shape(m.root) === whole && !m.root.cuts, stat(m.root));
+  m.undo();
+  ok('opening: undo brings window and hole', m.root.insts.has(iid) && stat(m.root) === '16 24 10 2');
+  const file = m.toJSON(), m2 = new M.Model(); m2.load(file);
+  m2.change('delete', (x) => { x.root.insts.delete(iid); });
+  ok('opening: saved, opened and deleted: whole again', shape(m2.root) === whole, stat(m2.root));
+  // a drag (preview, then commit) is one step and the hole follows at the end
+  const n = m.undoStack.length;
+  m.begin(); m.preview((x) => { x.root.insts.get(iid).m[12] += 1; }); m.commit('drag');
+  ok('opening: preview and commit', m.undoStack.length === n + 1 && near(holeBox(m.root)[0][0], 2.3, 1e-9) && stat(m.root) === '16 24 10 2', J(holeBox(m.root)));
+  // a second copy on the other side of the wall cuts there
+  m.change('copy', (x) => { x.place(x.root, x.root.insts.get(iid).def, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4.5, 0.3, 0.8, 1]); });
+  ok('opening: a copy cuts its own', stat(m.root) === '24 36 14 4' && m.root.cuts.length === 2 && closed(m.root), stat(m.root));
+  // onto the first one: refused; away again: cut
+  const other = [...m.root.insts.keys()].find((k) => k !== iid);
+  m.change('onto', (x) => { x.root.insts.get(other).m[12] = x.root.insts.get(iid).m[12] - 0.6; });
+  ok('opening: overlapping another opening is not cut', m.root.cuts.length === 1 && O.openingState(m, [other]).state === 'edge' && closed(m.root), J(O.openingState(m, [other])));
+  // off the face: the wall closes
+  m.change('lift', (x) => { x.root.insts.delete(other); x.root.insts.get(iid).m[13] -= 0.5; });
+  ok('opening: lifted off the wall, the wall is whole', shape(m.root) === whole && state() === 'none', state());
+  // pushed 60 mm into the wall it still cuts from the face
+  m.change('recess', (x) => { x.root.insts.get(iid).m[13] += 0.56; });
+  ok('opening: recessed into the wall, still cut at the face', state() === 'cut' && near(holeBox(m.root)[0][1], 0), state());
+  // grouping wall and window, then deleting the window inside the group
+  m.change('group', (x) => { x.makeGroup(x.root, [...x.root.faces.keys()].map((id) => ({ t: 'f', id })).concat([{ t: 'i', id: iid }]), 'group'); });
+  const g = () => m.def([...m.root.insts.values()][0].def);
+  ok('opening: grouped with its wall, the hole stays owned', g().cuts?.length === 1 && stat(g()) === '16 24 10 2', stat(g()));
+  m.change('delete in group', (x) => { x.def(g().id).insts.clear(); });
+  ok('opening: deleted inside the group, whole', stat(g()) === '8 12 6 0', stat(g()));
+  // the back face pulled out: the hole stays lined, and closes on the thicker wall
+  {
+    const t = new M.Model(); t.load(file);
+    const back = [...t.root.faces].find(([, f]) => f.loops.length === 2 && near(t.root.verts.get(f.loops[0][0])[1], 0.2))[0];
+    t.change('thicker', (x) => { M.pushPull(x.root, back, 0.1); });
+    ok('opening: wall pulled thicker, the hole goes through', t.root.cuts?.length === 1 && stat(t.root) === '16 24 10 2' && closed(t.root), stat(t.root));
+    t.change('delete', (x) => { x.root.insts.delete(iid); });
+    ok('opening: then deleted, whole', stat(t.root) === '8 12 6 0' && closed(t.root), stat(t.root));
+  }
+  // a marked face: an outline inside the back keeps its margins at another width
+  const d = m.newDef('component', 'Marked');
+  M.addPolygon(d, [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]);
+  const inner = m.newDef('component', 'x'); M.addPolygon(inner, [[0.1, 0, 0.2], [0.9, 0, 0.2], [0.9, 0, 0.8], [0.1, 0, 0.8]]);
+  const mark = O.markFrom(m, d, { back: 'y' }, inner, [...inner.faces.keys()][0]);
+  d.dyn = { src: d.id, size: [2, 0, 1] };
+  const loop = O.outlineOf(m, d, { back: 'y', cut: mark }), xs = loop.map((p) => p[0]);
+  ok('opening: marked face keeps its margins', near(Math.min(...xs), 0.1) && near(Math.max(...xs), 0.9), J(loop));
+  ok('opening: the setting is kept clean', O.cleanCut({ loop: [[0, 0, 0]] }) === null && S.cleanStands({ on: 'any', cut: 'back' }).cut === 'back' && S.cleanStands({ on: 'any', cut: mark }).cut.loop.length === 4 && !('cut' in S.cleanStands({ on: 'any', cut: 'x' })));
+  // a single sheet: a hole and no side faces; a solid too thick is left alone
+  const sh = new M.Model();
+  sh.change('s', (x) => { M.addPolygon(x.root, [[0, 0, 0], [4, 0, 0], [4, 0, 3], [0, 0, 3]]); const w = x.newDef('component', 'w'); M.addPolygon(w, [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]); w.stands = { on: 'any', back: 'y', cut: 'back' }; x.place(x.root, w.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1]); });
+  ok('opening: a single sheet gets a hole without side faces', stat(sh.root) === '8 8 1 1' || [...sh.root.faces.values()].some((f) => f.loops.length === 2) && sh.root.cuts[0].jambs.length === 0, stat(sh.root));
+}
 function J(x) { return JSON.stringify(x); }
 console.log(`stands-on: ${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

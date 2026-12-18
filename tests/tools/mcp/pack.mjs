@@ -7,7 +7,7 @@
  *   node tools/mcp/pack.mjs [--out tmp/mcp-package] [--build 0.13] [--tgz]      (--tgz also runs `npm pack` in it → the .tgz beside it)
  *
  * Layout:  package.json (bins cadcraft-mcp → mcp/server.mjs, cadcraft → cli/cadcraft.mjs) · LICENSE · README.md · THIRD_PARTY.md
- *          mcp/{server,core,live-server}.mjs · cli/cadcraft.mjs · cli/headless/*.mjs
+ *          mcp/{server,core,live-server,lib}.mjs + lib.d.ts · cli/cadcraft.mjs · cli/headless/*.mjs
  *          cli/apps/{cadcraft,takeoffcraft,markupcraft}/ — the dev builds' JavaScript + lang/en.json (no pages, styles or help)
  *          cli/apps/bimcraft/ — only what its assistant tools import (agents.js, ifc-edit.js, new-model.js and their imports;
  *          0.6 DF.25, session bim-draw) + lang/en.json
@@ -68,11 +68,16 @@ function copyClosure(src, dst, entries, { staticOnly = [] } = {}) {
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/mcp/package.json'), 'utf8'));
 delete pkg.private;   // the source package.json is private so nothing publishes the unpacked tools/ folder; the packed one is the publishable copy
 pkg.bin = { mcp: 'mcp/server.mjs', 'cadcraft-mcp': 'mcp/server.mjs', cadcraft: 'cli/cadcraft.mjs' };   // a bin named like the package (mcp) is what makes `npx @getcadcraft/mcp` work with several bins
-pkg.files = ['mcp/', 'cli/', 'LICENSE', 'README.md', 'THIRD_PARTY.md'];
+// the library (import '@getcadcraft/mcp'): in the package it sits in mcp/
+pkg.main = './mcp/lib.mjs';
+pkg.types = './mcp/lib.d.ts';
+pkg.exports = { '.': { types: './mcp/lib.d.ts', default: './mcp/lib.mjs' }, './package.json': './package.json' };
+pkg.files = ['mcp/', 'cli/', 'LICENSE', 'README.md', 'THIRD_PARTY.md', 'Containerfile', 'README-CONTAINER.md'];
 pkg.keywords = ['mcp', 'model-context-protocol', 'cad', 'dwg', 'dxf', 'ifc', 'takeoff', 'cli'];
 mk(OUT);
 fs.writeFileSync(path.join(OUT, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
-for (const f of ['server.mjs', 'core.mjs', 'live-server.mjs', 'bridge.mjs', 'setup.mjs', 'clients.mjs', 'contract.mjs', 'openapi.mjs', 'packs.mjs']) cp(path.join(ROOT, 'tools/mcp', f), path.join(OUT, 'mcp', f));
+for (const f of ['server.mjs', 'core.mjs', 'live-server.mjs', 'bridge.mjs', 'setup.mjs', 'clients.mjs', 'contract.mjs', 'openapi.mjs', 'packs.mjs', 'lib.mjs', 'lib.d.ts', 'serve.mjs', 'serve-worker.mjs']) cp(path.join(ROOT, 'tools/mcp', f), path.join(OUT, 'mcp', f));
+cp(path.join(ROOT, 'devkit/plugin/skills/author-a-model/SKILL.md'), path.join(OUT, 'mcp/plugin/skills/author-a-model/SKILL.md'));   // MW.940: `setup --skills`
 // AC.5 / AC.14: the skill packs and the firm-standards reader beside the server (server.mjs finds them next to itself)
 for (const f of ['skill-packs.js', 'ai-standards.js']) cp(path.join(ROOT, 'public_html/assets/scripts', f), path.join(OUT, 'mcp', f));
 // BK.145 / BK.57: the model-data-only filter and the knowledge-pack reader beside the server, and the knowledge pack of this package's release
@@ -101,10 +106,12 @@ for (const f of ['ai-model-only.js', 'knowledge-pack.js']) cp(path.join(ROOT, 'p
   fs.writeFileSync(path.join(OUT, 'mcp', 'openapi.json'), JSON.stringify(doc) + '\n');
   console.log('openapi.json: ' + entries.length + ' tools');
 }
+// `cadcraft serve` in a container: the file and its short README sit at the package's top, which is the build context
+for (const f of ['Containerfile', 'README-CONTAINER.md']) cp(path.join(ROOT, 'tools/mcp/container', f), path.join(OUT, f));
 cp(path.join(ROOT, 'tools/cli/cadcraft.mjs'), path.join(OUT, 'cli/cadcraft.mjs'));
 for (const f of fs.readdirSync(path.join(ROOT, 'tools/cli/headless'))) if (f.endsWith('.mjs')) cp(path.join(ROOT, 'tools/cli/headless', f), path.join(OUT, 'cli/headless', f));
 for (const a of APPS) copyCode(path.join(ROOT, 'public_html/assets/apps', a, BUILD), path.join(OUT, 'cli/apps', a));
-copyClosure(path.join(ROOT, 'public_html/assets/apps/bimcraft', BUILD), path.join(OUT, 'cli/apps/bimcraft'), ['agents.js', 'ifc-edit.js', 'new-model.js', 'plan-export.js', 'usd-bimcraft.js', 'trust-agents.js', 'batch-run.js'], { staticOnly: ['render-tools.js'] });   // 0.11: plan-export.js (ifc_plan_plot, FIX-0101-PLAN-HEADLESS) and usd-bimcraft.js (usd_export on a model, FX.377) are loaded by name, so they are roots
+copyClosure(path.join(ROOT, 'public_html/assets/apps/bimcraft', BUILD), path.join(OUT, 'cli/apps/bimcraft'), ['agents.js', 'ifc-edit.js', 'new-model.js', 'plan-export.js', 'usd-bimcraft.js', 'trust-agents.js', 'batch-run.js', 'ifc-pack.js', 'ifcxml-read.js', 'ifcxml-write.js', 'ifc/json.js', 'ifc-save-unit.js', 'ifc-save-rooms.js'], { staticOnly: ['render-tools.js'] });   // 0.11: plan-export.js (ifc_plan_plot, FIX-0101-PLAN-HEADLESS) and usd-bimcraft.js (usd_export on a model, FX.377) are loaded by name, so they are roots
 // SuperCad Studio (0.10 BK.59): the project tools (super-agents.js) and the project file reader they import
 copyClosure(path.join(ROOT, 'public_html/assets/apps/supercadcraft', BUILD), path.join(OUT, 'cli/apps/supercadcraft'), ['super-agents.js', 'super-project.js']);
 // CivilCraft (0.7 AS.3): its project and assistant tools, the libraries they import by name (as its import map maps them)
@@ -121,6 +128,11 @@ const PARTC = path.join(ROOT, 'public_html/assets/apps/partcraft', BUILD);
 copyClosure(PARTC, path.join(OUT, 'cli/apps/partcraft'), ['agents.js', 'part.js', 'kernel.js', 'params-part.js', 'cs-all.js', 'cs-lib-io.js', 'usd-partcraft.js',
   ...['all', 'lineart', 'pdf', 'svg', 'instructions', 'viewer-data', 'viewer-app', 'anim'].map((f) => 'illustrate/' + f + '.js')], { staticOnly: ['agents.js'] });
 for (const f of fs.readdirSync(path.join(PARTC, 'craftlib'))) if (/\.(craft|m|lua|json)$/.test(f)) cp(path.join(PARTC, 'craftlib', f), path.join(OUT, 'cli/apps/partcraft/craftlib', f));
+// ModelCraft (MW.938: `cadcraft render` / render_still): its model and file readers, scene adapter and reference path tracer
+const MODEL = path.join(ROOT, 'public_html/assets/apps/modelcraft', BUILD);
+copyClosure(MODEL, path.join(OUT, 'cli/apps/modelcraft'), ['i18n.js', 'model.js', 'camera.js', 'render-mc.js', 'raster/png.js', 'raster/jpeg.js', 'io/obj.js', 'io/gltf-read.js', 'io/gltf-import.js', 'shading/doc.js', 'shading/images.js',
+  ...['looks', 'materials', 'pt-pack', 'pt-ref', 'pt-ref-job', 'pt-sampler', 'pt-spec', 'pt-mix', 'pt-camera', 'pt-output', 'pt-denoise'].map((f) => 'render/' + f + '.js')]);
+fs.writeFileSync(path.join(OUT, 'cli/apps/modelcraft/imports.json'), JSON.stringify({ three: '/assets/vendor/three/current/three.module.js' }, null, 1) + '\n');
 // third-party libraries as the site keeps them: cli/vendor/<lib>/<version>/ with LICENSE and SOURCE.txt (the license gate's
 // layout; apps.mjs vendorDir() takes the one version folder)
 const vend = (lib, pick) => {
@@ -133,6 +145,7 @@ const vend = (lib, pick) => {
 };
 const manifoldDir = vend('manifold-3d', ['manifold.js', 'manifold.wasm']);
 const threeDir = vend('three', ['three.module.js', 'three.core.js', path.join('addons', 'controls', 'OrbitControls.js')]);   // MIT: the interactive manual carries it (0.7 AS.6)
+const oidnDir = vend('oidn-weights', ['rt_hdr_alb_nrm_small.tza']);   // Apache-2.0: the denoiser's trained weights
 const libDirs = {};
 for (const lib of CIVIL_LIBS) libDirs[lib] = vend(lib);   // robust-predicates' index.js imports its esm/ folder
 copyCode(path.join(ROOT, 'lib/ifc'), path.join(OUT, 'cli/lib/ifc'));
@@ -145,7 +158,8 @@ cp(lic, path.join(OUT, 'LICENSE'));
 fs.writeFileSync(path.join(OUT, 'THIRD_PARTY.md'), '# Third-party code in @getcadcraft/mcp\n\n'
   + '## pdf-lib ' + path.basename(pl) + ' (MIT) — cli/vendor/pdf-lib/\n\n' + fs.readFileSync(path.join(pl, 'LICENSE.md'), 'utf8').trim() + '\n\n'
   + '## Liberation Sans ' + path.basename(lf) + ' (SIL Open Font License 1.1) — cli/vendor/liberation-sans/\n\n' + fs.readFileSync(path.join(lf, 'LICENSE'), 'utf8').trim() + '\n\n'
-  + '## three.js ' + path.basename(threeDir) + ' (MIT) — cli/vendor/three/ (copied into the interactive manuals illustrate_export writes, its notice kept)\n\n' + fs.readFileSync(path.join(threeDir, 'LICENSE'), 'utf8').trim() + '\n\n'
+  + '## three.js ' + path.basename(threeDir) + ' (MIT) — cli/vendor/three/ (the render command reads ModelCraft\'s scene with it; also copied into the interactive manuals illustrate_export writes, its notice kept)\n\n' + fs.readFileSync(path.join(threeDir, 'LICENSE'), 'utf8').trim() + '\n\n'
+  + '## Open Image Denoise weights ' + path.basename(oidnDir) + ' (Apache-2.0) — cli/vendor/oidn-weights/ (smoothing a rendered picture\'s noise)\n\n' + fs.readFileSync(path.join(oidnDir, fs.readdirSync(oidnDir).find((f) => /^LICENSE/i.test(f))), 'utf8').trim() + '\n\n'
   + '## manifold-3d ' + path.basename(manifoldDir) + ' (Apache-2.0) — cli/vendor/manifold-3d/ (PartCraft\'s mesh kernel)\n\n' + fs.readFileSync(path.join(manifoldDir, 'LICENSE'), 'utf8').trim() + '\n\n'
   + CIVIL_LIBS.map((lib) => { const lf = fs.readdirSync(libDirs[lib]).find((f) => /^LICENSE/i.test(f)); return '## ' + lib + ' ' + path.basename(libDirs[lib]) + ' — cli/vendor/' + lib + '/ (CivilCraft)\n\n' + fs.readFileSync(path.join(libDirs[lib], lf), 'utf8').trim() + '\n\n'; }).join('')
   + '## pdfjs-dist (Apache-2.0) — optional dependency, installed by npm, used to read PDF markups\n\nSee its own LICENSE in node_modules/pdfjs-dist.\n');
@@ -189,6 +203,7 @@ Keep folders out of \`--root\` when that matters.
     cadcraft convert plan.dwg plan.dxf --version 2018
     cadcraft convert *.dwg out --to dxf
     cadcraft plot plan.dwg plan.pdf --all
+    cadcraft render house.modelcraft -o house.png --width 1280 --height 720 --samples 64
     cadcraft plot house.ifc sheets.pdf --all-levels --skip-empty --prefix A- --start 101
     cadcraft check *.dwg --rules rules.json
     cadcraft convert site.civilcraft.json site.xml
@@ -196,10 +211,33 @@ Keep folders out of \`--root\` when that matters.
     cadcraft convert bracket.partcraft.json bracket.usdz
     cadcraft convert linkage.partcraft-manual.json linkage.pdf
     cadcraft count kitchen.dwg --block SHELF-18X48 --sheet K-101
+    cadcraft query house.ifc --class IfcWall --where Pset_WallCommon.IsExternal=true
+    cadcraft props house.ifc 3bb6Xoydz179JpRYcr31QX
+    cadcraft bim --step element_set guid=3bb6Xoydz179JpRYcr31QX attribute=Name value="Garden wall" --from house.ifc -o new.ifc
     cadcraft tools
 
 \`--json\` on any command; exit codes 0 ok, 1 problems, 2 bad usage. \`cadcraft tools\` lists every tool and which ones need the app
-open in CadCraft Studio. Apache-2.0. https://getcadcraft.com
+open in CadCraft Studio.
+
+## JavaScript library
+
+    import { open, convert } from '@getcadcraft/mcp';   // types included
+
+    const model = await open('house.ifc');
+    const walls = await model.call('ifc_query', { class: 'IfcWall' });
+    await model.call('element_set', { guid: walls.elements[0].guid, attribute: 'Name', value: 'Garden wall' });
+    await model.call('ifc_save', { path: 'out.ifc' });
+    await model.close();
+    await convert('plan.dwg', 'plan.dxf', { version: '2018' });
+
+## Over HTTP
+
+    cadcraft serve --print-token --root ~/Drawings
+
+The same tools for any language: \`GET /health\`, \`GET /tools\`, \`POST /call\`, \`POST /convert\`, file upload and download,
+\`GET /openapi.json\`. It listens on 127.0.0.1 unless \`--host\` says otherwise. A container file: README-CONTAINER.md.
+
+Apache-2.0. https://getcadcraft.com
 `);
 // the version each packed app says it is (stamped into IFC files it writes); only the two fields, nothing else from the release record
 if (BUILD !== 'dev') for (const a of fs.readdirSync(path.join(OUT, 'cli/apps'))) fs.writeFileSync(path.join(OUT, 'cli/apps', a, 'release.json'), JSON.stringify({ app: a, version: BUILD }) + '\n');

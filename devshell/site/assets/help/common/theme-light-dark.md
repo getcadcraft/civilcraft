@@ -3,7 +3,7 @@ title: Light and dark: the sun and the moon
 summary: Switch every app and the site between the light and the dark theme with the sun and the moon in the top bar, or pick one in Settings, or let your system decide.
 section: start
 order: 44
-keywords: theme, light, dark, sun, moon, dark mode, light mode, night, paper, model, colours, contrast, match the system, appearance, colors
+keywords: color theme, own colors, custom theme, panel color, theme file, theme, light, dark, sun, moon, dark mode, light mode, night, paper, model, colours, contrast, match the system, appearance, colors
 ---
 
 Every CadCraft app and the website share one theme: light or dark. Change it in one app and the others and the site follow.
@@ -22,6 +22,20 @@ Where the sun and the moon are not there yet, the same two buttons carry the wor
 ## Choose it in Settings
 
 {{ui:Settings}} › {{ui:Global}} › {{ui:Theme}} offers the light theme (the sun), the dark theme (the moon) and a third choice that matches your system. With that one the apps follow your computer's light or dark setting and change when it changes.
+
+## A color theme of your own
+
+This is in the lab (the version for testing) and is not released yet.
+
+{{ui:Settings}} › {{ui:Global}} › {{ui:Color theme}} lets you choose the colors of the apps yourself.
+
+1. Type a name, pick {{ui:Light}} or {{ui:Dark}} under {{ui:Start from}}, and press {{ui:Save as}}.
+2. Choose colors: backgrounds, panels and toolbars, text and icons, lines and the grid, buttons, selection, warnings and errors. Each app keeps its own color. The app changes at once and the change is saved. With no theme in use, the first color you change makes one.
+3. Under the preview, text that would be hard to read (a contrast under 4.5 : 1) is listed.
+
+{{ui:Export}} saves the theme as a small file that you can give to someone else; {{ui:Import}} reads one, and takes it only if it holds nothing but colors this list knows. {{ui:Reset colors}} goes back to the starting colors and {{ui:Delete}} (press it twice) removes the theme. You can keep up to 24 themes.
+
+A theme also sets light or dark, its starting point, for the website in the same browser; the website keeps its own colors. Choosing {{ui:Light theme}}, {{ui:Dark theme}} or the system setting turns your theme off; it stays saved. {{ui:Reset}} in Settings turns it off too. Every app and open tab in the browser follows.
 
 ## Good to know
 

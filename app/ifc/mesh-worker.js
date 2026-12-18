@@ -8,7 +8,7 @@
  * turned and made unit length), so the page only copies them into its draw batches. Nothing here touches a DOM.
  *
  *   → { cmd: 'init', manifoldUrl }                  ← { ready: true, booleans }
- *   → { cmd: 'stream', id, bytes, ix, settings, passes, sliceMs }
+ *   → { cmd: 'stream', id, bytes, ix, settings, passes, sliceMs, share }      share: pieces are { …, sid, m (16 numbers), shape? } (mesh-share.js)
  *   ← { id, C }  then  { id, pieces: [{ pass, id, index, total, color: [r,g,b,a], matrix, pos, nrm, idx }] } …  then  { id, done: true, elements }
  *   ← { id, error }                                  → { cmd: 'cancel', id }
  * passes: [null, ['IFCSPACE']] = StreamAllMeshes, then StreamAllMeshesWithTypes(IFCSPACE) (what BimCraft's ifc-model.js asks for).
@@ -16,6 +16,7 @@
 import { IfcFile } from './model.js';
 import { IfcAPI } from './api.js';
 import { setManifold } from './geo-bool.js';
+import { makeSharer } from './mesh-share.js';
 
 let api = null;
 const cancelled = new Set();
@@ -43,6 +44,7 @@ self.onmessage = async (e) => {
   }
   if (m.cmd !== 'stream') return;
   const { id, settings = {}, passes = [null], sliceMs = 8 } = m;
+  const share = m.share ? makeSharer() : null;
   let mid = -1;
   try {
     const file = new IfcFile(new Uint8Array(m.bytes), m.ix);
@@ -73,9 +75,17 @@ self.onmessage = async (e) => {
             const pg = fm.geometries.get(k);
             const g = api.GetGeometry(mid, pg.geometryExpressID);
             const verts = g.GetVertexData(), idx = g.GetIndexData();
+            const c = pg.color, color = [c.x, c.y, c.z, c.w];
+            if (share) {
+              // the shape once (in its own frame), then only the placement
+              const { shape, isNew } = share(pg.geometryExpressID, verts, idx);
+              const piece = { pass: p, id: pid, index, total, color, sid: shape.sid, m: Float64Array.from(pg.flatTransformation) };
+              if (isNew) { piece.shape = { sid: shape.sid, pos: shape.pos.slice(), nrm: shape.nrm.slice(), idx: shape.idx.slice() }; bufs.push(piece.shape.pos.buffer, piece.shape.nrm.buffer, piece.shape.idx.buffer); }
+              out.push(piece); bufs.push(piece.m.buffer);
+              continue;
+            }
             const { pos, nrm } = place(verts, pg.flatTransformation);
-            const c = pg.color;
-            out.push({ pass: p, id: pid, index, total, color: [c.x, c.y, c.z, c.w], pos, nrm, idx });
+            out.push({ pass: p, id: pid, index, total, color, pos, nrm, idx });
             bufs.push(pos.buffer, nrm.buffer, idx.buffer);
           }
         }

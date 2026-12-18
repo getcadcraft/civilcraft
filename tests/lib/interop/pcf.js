@@ -8,6 +8,7 @@
  *             pipelines: [{ ref, attrs: [[key, value]], components: [component] }] }
  *   component = { type ('PIPE' | 'ELBOW' | 'BEND' | 'TEE' | 'REDUCER-CONCENTRIC' | 'REDUCER-ECCENTRIC' | 'VALVE' | 'FLANGE' | 'OLET' | 'CAP' |
  *                 'SUPPORT' | …), ends: [{ x, y, z, bore, end }], centre: [x, y, z] | null, branch: { x, y, z, bore, end } | null,
+ *                 branch2: { x, y, z, bore, end } (a CROSS with its second branch point, BRANCH2-POINT; absent otherwise),
  *                 at: [x, y, z] | null (CO-ORDS: a support), skey, angle (degrees) | null, attrs: [[key, value]], line }
  * Everything inside the model is millimetres (coordinates AND bores); the reader converts what the file says in UNITS-CO-ORDS /
  * UNITS-BORE, the writer says MM. Problems are plain data for the Problems store (kind 'import'): one per kind of loss.
@@ -66,6 +67,7 @@ export function readPcf(input) {
     if (key === 'END-POINT') { const v = nums(parts.slice(1), 3); const bore = Number(parts[4]); if (v && Number.isFinite(bore) !== false) comp.ends.push({ x: v[0], y: v[1], z: v[2], bore: Number.isFinite(bore) ? bore : 0, end: clean(parts[5] || '') }); else lost.badNumbers++; }
     else if (key === 'CENTRE-POINT' || key === 'CENTER-POINT') { const v = nums(parts.slice(1), 3); if (v) comp.centre = v; else lost.badNumbers++; }
     else if (key === 'BRANCH1-POINT') { const v = nums(parts.slice(1), 3); const bore = Number(parts[4]); if (v) comp.branch = { x: v[0], y: v[1], z: v[2], bore: Number.isFinite(bore) ? bore : 0, end: clean(parts[5] || '') }; else lost.badNumbers++; }
+    else if (key === 'BRANCH2-POINT') { const v = nums(parts.slice(1), 3); const bore = Number(parts[4]); if (v) comp.branch2 = { x: v[0], y: v[1], z: v[2], bore: Number.isFinite(bore) ? bore : 0, end: clean(parts[5] || '') }; else lost.badNumbers++; }
     else if (key === 'CO-ORDS') { const v = nums(parts.slice(1), 3); if (v) comp.at = v; else lost.badNumbers++; }
     else if (key === 'SKEY') comp.skey = clean(parts[1] || '');
     else if (key === 'ANGLE') { const a = Number(parts[1]); comp.angle = Number.isFinite(a) ? a / 100 : null; }   // PCF writes hundredths of a degree
@@ -82,7 +84,7 @@ export function readPcf(input) {
     for (const e of c.ends) { e.x *= fc; e.y *= fc; e.z *= fc; e.bore *= fb; }
     if (c.centre) c.centre = c.centre.map((v) => v * fc);
     if (c.at) c.at = c.at.map((v) => v * fc);
-    if (c.branch) { c.branch.x *= fc; c.branch.y *= fc; c.branch.z *= fc; c.branch.bore *= fb; }
+    for (const b of [c.branch, c.branch2]) if (b) { b.x *= fc; b.y *= fc; b.z *= fc; b.bore *= fb; }
   }
   // ---- checks (once per kind)
   const about = [];
@@ -121,6 +123,7 @@ export function connect(pipeline, tol = 0.5) {
   pipeline.components.forEach((c, i) => {
     c.ends.forEach((e, k) => pts.push({ i, k, x: e.x, y: e.y, z: e.z }));
     if (c.branch) pts.push({ i, k: 2, x: c.branch.x, y: c.branch.y, z: c.branch.z });
+    if (c.branch2) pts.push({ i, k: 3, x: c.branch2.x, y: c.branch2.y, z: c.branch2.z });
   });
   const joins = [], touched = new Set();
   const cell = (v) => Math.floor(v / Math.max(tol, 1e-6));
@@ -153,6 +156,7 @@ export function writePcf(model, { header = true } = {}) {
       for (const e of c.ends) out.push(pt('END-POINT', e.x, e.y, e.z, e.bore, e.end));
       if (c.centre) out.push('    CENTRE-POINT ' + c.centre.map(fmt).join(' '));
       if (c.branch) out.push(pt('BRANCH1-POINT', c.branch.x, c.branch.y, c.branch.z, c.branch.bore, c.branch.end));
+      if (c.branch2) out.push(pt('BRANCH2-POINT', c.branch2.x, c.branch2.y, c.branch2.z, c.branch2.bore, c.branch2.end));
       if (c.at) out.push('    CO-ORDS ' + c.at.map(fmt).join(' '));
       if (c.skey) out.push('    SKEY ' + clean(c.skey));
       if (c.angle !== null && c.angle !== undefined) out.push('    ANGLE ' + Math.round(c.angle * 100));

@@ -1,13 +1,13 @@
 ---
-title: Hanna eitt svæði saman með Live TeamWork
-summary: Hvað breytist í CivilCraft meðan þú ert í Live TeamWork-lotu úr CadCraft Studio: punktar, veglínur, undirlög og lóðir allra í einu verkefni, yfirborðið byggt í hverjum glugga, þín eigin afturköllun, og að taka þátt úr vafra á sama neti.
+title: Hanna eitt svæði saman með TeamWork
+summary: Hvað breytist í CivilCraft meðan þú ert í TeamWork-lotu úr CadCraft Studio: punktar, veglínur, undirlög og lóðir allra í einu verkefni, yfirborðið byggt í hverjum glugga, þín eigin afturköllun, og að taka þátt úr vafra á sama neti.
 keywords: live, live teamwork, studio live, saman, samvinna, lota, deila í beinni, taka þátt, punktar, veglína, yfirborð, tin, bendill, pointer, sjá hvort annað, nöfn, litur, val, afturkalla, gestgjafi
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Það sem þú lærir
 
-Hvað gerist við verkefni meðan nokkrir vinna að því á sama tíma. CadCraft Studio ræsir og tekur þátt í Live TeamWork-lotunni ({{ui:Deila í beinni}}, {{ui:Taka þátt}}); þessi síða fjallar um verkefnið sjálft.
+Hvað gerist við verkefni meðan nokkrir vinna að því á sama tíma. CadCraft Studio ræsir og tekur þátt í TeamWork-lotunni ({{ui:Deila í beinni}}, {{ui:Taka þátt}}); þessi síða fjallar um verkefnið sjálft.
 
 ## Allir vinna í einu
 

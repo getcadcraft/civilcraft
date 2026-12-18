@@ -1,13 +1,13 @@
 ---
-title: Projektowanie jednego terenu wspólnie w sesji Live TeamWork
-summary: Co zmienia się w CivilCraft podczas sesji Live TeamWork z CadCraft Studio: punkty, osie, podkłady i działki wszystkich w jednym projekcie, powierzchnia zbudowana w każdym oknie, Twoje własne cofnięcie oraz dołączanie z przeglądarki w tej samej sieci.
+title: Projektowanie jednego terenu wspólnie w sesji TeamWork
+summary: Co zmienia się w CivilCraft podczas sesji TeamWork z CadCraft Studio: punkty, osie, podkłady i działki wszystkich w jednym projekcie, powierzchnia zbudowana w każdym oknie, Twoje własne cofnięcie oraz dołączanie z przeglądarki w tej samej sieci.
 keywords: live, live teamwork, studio live, razem, współpraca, sesja, udostępnij live, dołącz, punkty, oś, powierzchnia, tin, kursor, wskaźnik, widzieć się nawzajem, nazwy, kolor, zaznaczenie, cofnij, gospodarz
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Czego się dowiesz
 
-Co dzieje się z projektem, gdy kilka osób pracuje nad nim jednocześnie. CadCraft Studio uruchamia i dołącza do sesji Live TeamWork (Udostępnij Live, Dołącz); ta strona dotyczy samego projektu.
+Co dzieje się z projektem, gdy kilka osób pracuje nad nim jednocześnie. CadCraft Studio uruchamia i dołącza do sesji TeamWork (Udostępnij Live, Dołącz); ta strona dotyczy samego projektu.
 
 ## Wszyscy pracują naraz
 

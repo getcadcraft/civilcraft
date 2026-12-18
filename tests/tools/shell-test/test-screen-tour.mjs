@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 // lane: light
 /**
- * test-screen-tour.mjs: 0.15 MW.874. The stop list of the Tour of the screen: a stop with nothing on screen is skipped, a hidden or off-window one too,
+ * test-screen-tour.mjs: 0.15 MW.874, 0.16 MW.972 (all eight apps). The stop list of the Tour of the screen: a stop with nothing on screen is skipped, a hidden or off-window one too,
  * the order is kept, the apps' stop files give the same six areas, every word is in each app's language files (en and es-MX), and the module never
  * presses, saves or opens anything (read from the source). No DOM: elements are stand-ins.
  */
@@ -50,11 +50,13 @@ ok(!/z-index:2147483[0-9]{3}/.test(SRC.split('const CSS')[1].split('`;')[0]), 't
 
 // the apps
 const tr = (k, v) => k + (v ? JSON.stringify(v) : '');
-for (const app of ['partcraft', 'modelcraft']) {
+const SIX = 'tools,view,tree,props,search,help';
+const APPS = { partcraft: SIX, modelcraft: SIX, bimcraft: SIX, cadcraft: SIX, civilcraft: SIX, markupcraft: SIX, detailcraft: 'tools,view,tree,props,reports,search,help', takeoffcraft: 'tools,view,tree,props,qty,search,help' };
+for (const [app, ids] of Object.entries(APPS)) {
   const dev = path.join(A, 'apps', app, 'dev');
   const { screenTour } = await import(pathToFileURL(path.join(dev, 'screen-tour-stops.js')).href);
   const t = screenTour(tr);
-  ok(t.stops.map((s) => s.id).join() === 'tools,view,tree,props,search,help', app + ': six stops in the order of a tour');
+  ok(t.stops.map((s) => s.id).join() === ids, app + ': its stops in the order of a tour');
   ok(t.stops.every((s) => typeof s.find === 'function' && s.title && s.say), app + ': every stop has words and a finder');
   for (const loc of ['en', 'es-MX']) {
     const L = JSON.parse(fs.readFileSync(path.join(dev, 'lang', loc + '.json'), 'utf8'));
@@ -63,7 +65,7 @@ for (const app of ['partcraft', 'modelcraft']) {
     ok(!miss.length, `${app} ${loc}: words present ${miss.join(',')}`);
   }
   const MOUNT = fs.readFileSync(path.join(dev, 'shell-mount.js'), 'utf8');
-  ok(/ccScreenTour\?\.set\(screenTour\(tr\)\)/.test(MOUNT), app + ': the shell mount gives the stops');
+  ok(/ccScreenTour\?\.set\(screenTour\(tr?\)\)/.test(MOUNT), app + ': the shell mount gives the stops');
 }
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

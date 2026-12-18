@@ -1,0 +1,14 @@
+# my goose
+GOOSE_PROVIDER: anthropic
+extensions:
+  developer:
+    enabled: true
+    type: builtin
+    name: developer
+  # a note
+  other:
+    type: stdio
+    cmd: node
+    args:
+    - o.js
+GOOSE_MODE: smart_approve

@@ -11,7 +11,10 @@
  * — `namedFaces(mesh, triTool, toolSurfs, opts)` — when one is handed in, else the plain matching below: a triangle is on the first
  * record all three of its corners lie on within the tolerance) and edges() lists the borders between the matched faces.
  *
- *   createMeshEngine(M, { namedFaces = null, tol = 0.05 }) → engine (docs/apps/kernel.md)
+ *   createMeshEngine(M, { namedFaces = null, tol = 0.05, regenerate = null }) → engine (docs/apps/kernel.md)
+ *
+ * With the host's own feature rebuild handed in (regenerate(part, M, opts), PartCraft's kernel.js), the engine also builds a whole
+ * part: engine.build(part, opts), the host's result as it is. Without one, build() is unsupported.
  */
 import { CONTRACT, fail, result, handle, owned, unsupported, clock, OPS, PRIMITIVES, primitiveArgs } from './index.js';
 
@@ -33,7 +36,7 @@ function off(s, p) {
   return Infinity;
 }
 
-export function createMeshEngine(M, { namedFaces = null, tol: defTol = 0.05 } = {}) {
+export function createMeshEngine(M, { namedFaces = null, tol: defTol = 0.05, regenerate = null } = {}) {
   if (!M || !M.Manifold || !M.Mesh) fail('krn.err.args', { arg: 'M' });
   const id = 'mesh', store = new Map();
   let next = 1;
@@ -143,7 +146,7 @@ export function createMeshEngine(M, { namedFaces = null, tol: defTol = 0.05 } = 
   }
 
   const engine = {
-    id, contract: CONTRACT, loaded: true,
+    id, kernel: 'mesh', contract: CONTRACT, loaded: true,
     caps: {
       loaded: true, async: false,
       primitives: { box: 'approximate', cylinder: 'approximate', cone: 'approximate', sphere: 'approximate', torus: 'approximate' },
@@ -152,6 +155,7 @@ export function createMeshEngine(M, { namedFaces = null, tol: defTol = 0.05 } = 
       features: [], exports: ['mesh'], imports: ['mesh'],
     },
     ready: () => Promise.resolve(engine),
+    build(part, opts = {}) { return regenerate ? regenerate(part, M, opts) : unsupported('build'); },
     primitive(kind, args = {}, opts = {}) {
       const t0 = clock();
       if (!PRIMITIVES.includes(kind)) unsupported('primitives.' + kind);

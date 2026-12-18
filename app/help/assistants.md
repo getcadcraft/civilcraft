@@ -3,7 +3,7 @@ title: Let an AI assistant work with your site
 summary: Turn on assistants in Settings so an assistant on your computer can read the open site (points, surfaces, volumes, profiles, parcels), add survey points, save and export LandXML or DWG, through CadCraft Studio. Off until you turn it on.
 section: tasks
 order: 60
-keywords: ai, assistant, mcp, script, automation, studio, points, elevation, station, offset, alignment, volume, cut, fill, profile, parcel, landxml, dwg, usd, folders, permissions, disconnect, activity
+keywords: ai, assistant, mcp, script, automation, studio, points, elevation, station, offset, alignment, volume, cut, fill, profile, parcel, landxml, dwg, usd, folders, permissions, disconnect, activity, suggest, suggestions, kept suggestions, drafts, reopen, closed the app, come back later
 ---
 
 ## What you will learn
@@ -51,6 +51,12 @@ A note at the top of the right panel says which assistant is connected and what 
 :::tip
 Ask in plain words, for example "what is the ground elevation every 50 feet along Main Street?", "how much cut and fill do the pads need?" or "add a control point at these coordinates". The assistant reads the site and answers, or makes the change as one step you can undo.
 :::
+
+## Let it only suggest (in the lab)
+
+To check an assistant's changes before they are made, open the {{ui:Suggestions}} panel (search commands for "Suggestions" if its button is not in the top bar) and, under **In this file**, choose **Assistants may only suggest here**. The file needs to have been saved. Its changes then wait in the panel until you accept or reject them.
+
+What you have not decided is kept in this browser, not in the file, and offered again when you open the file: **Bring back** lists it as waiting and **Discard** removes it. It is kept for 30 days, for up to 20 files; a file never saved keeps none.
 
 ## Without opening CivilCraft
 
@@ -130,6 +136,24 @@ for await (const piece of stream.body) {               // stays open: pieces arr
 ```
 
 Change notices come from CivilCraft's tools (an assistant's edit) and from the undo steps you make by hand. The stream needs Studio 0.14 or later.
+
+## For programmers: pictures of the window and pressing controls (in the lab)
+
+An assistant or a script can also work CivilCraft's own window, as you would with a mouse and keyboard. This has its own switch in Settings, under Assistants: **Press buttons and take pictures of the window**. It is off until you tick it, and it is as strong as sitting at the keyboard: a pressed button or a typed command can edit, save and export, whatever the other boxes say. While it is off, each of these calls is refused and the answer says how to switch it on. No call can reach the Assistants switches themselves.
+
+The calls go the same way as every other tool (`tools/call`, or `tools.call` on the control channel):
+
+| Tool | What it does |
+|---|---|
+| `ui_list` | The app's commands and the controls on screen, each with an id, its kind, its label and its state. `filter` narrows the list. |
+| `ui_run` | Starts a command by name: `{"command": "line"}`. |
+| `ui_type` | Answers what the running command asks, for example `{"text": "0,0"}`. With an `id` it fills that box. Enter is pressed unless `enter` is `false`. |
+| `ui_press` | Clicks a control: `{"id": "..."}` with an id from `ui_list`. |
+| `ui_screenshot` | A PNG of the whole window (`"window"`), the drawing or model view (`"view"`), or one panel or control by its id. The browser does not ask to share the screen. |
+
+The picture is drawn from the page itself, so a few things can differ from what is on your screen: pictures from other web sites and some decorations may be missing.
+
+Each of these calls is listed in {{ui:Activity}} with the others. A project rule that narrows what assistants may do also takes this permission away. In the lab: the switch reaches CivilCraft in CadCraft Studio with a later Studio build, and Studio run with no display cannot be started with this permission.
 
 ## See also
 

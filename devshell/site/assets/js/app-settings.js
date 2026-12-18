@@ -69,7 +69,7 @@
   var root = document.documentElement;
   var form = dlg.querySelector('form');
   var KEY = 'cc-app-settings:' + dlg.getAttribute('data-app');
-  var DEFAULTS = { zoom: 1, left: null, right: null, tips: true, screen: 'normal', tb: 'both', tbGroups: true, tbTouch: 'row', tbRows: 'wrap', order: null, tab: 'app', secs: null, layoutAt: 0, tbLock: false, ui: 1, density: 'comfortable', whatcan: true, asDelay: 2, asMax: 30, handlesLayer: true };
+  var DEFAULTS = { zoom: 1, left: null, right: null, tips: true, screen: 'normal', tb: 'both', tbGroups: true, tbTouch: 'row', tbRows: 'wrap', order: null, tab: 'app', secs: null, layoutAt: 0, tbLock: false, ui: 1, density: 'comfortable', whatcan: true, asDelay: 2, asMax: 30, handlesLayer: true, themes: {}, theme: '' };
   // 0.11 UI.17 (owner 2026-11-21): an app may default to tbRows 'auto' (manifest "toolbarRows": "auto", lab builds; TakeoffCraft)
   var TB_AUTO = dlg.querySelector('input[name="tbRows"][value="auto"]') !== null;
   if (TB_AUTO && dlg.getAttribute('data-tb-rows-default') === 'auto') DEFAULTS.tbRows = 'auto';
@@ -82,7 +82,7 @@
   // own entry keeps a copy (older builds and the first paint read it). Still this app's own: the toolbar's order and rows, the last tab and section.
   // Another tab that changes the shared entry is followed at once (the storage listener at the end of this file).
   var GKEY = 'cc-settings-global';
-  var GFIELDS = ['zoom', 'left', 'right', 'tips', 'screen', 'tb', 'tbGroups', 'tbLock', 'ui', 'density', 'whatcan', 'asDelay', 'asMax', 'handlesLayer'];   // handlesLayer: selected objects' grips and outline take their layer's color (owner 2026-12-15, on by default; CadCraft reads it, lab builds only); whatcan: the floating (?) "What can I do here?" button shows (the owner, 2026-12-09)
+  var GFIELDS = ['zoom', 'left', 'right', 'tips', 'screen', 'tb', 'tbGroups', 'tbLock', 'ui', 'density', 'whatcan', 'asDelay', 'asMax', 'handlesLayer', 'themes', 'theme'];   // themes + theme: the person's own color themes and the one in use (app-theme-apply.js, lab builds); handlesLayer: selected objects' grips and outline take their layer's color (owner 2026-12-15, on by default; CadCraft reads it, lab builds only); whatcan: the floating (?) "What can I do here?" button shows (the owner, 2026-12-09)
   function takeGlobal(out, g) {
     if (!g || typeof g !== 'object') return out;
     if (typeof g.zoom === 'number' && g.zoom >= 0.5 && g.zoom <= 2) out.zoom = g.zoom;
@@ -96,6 +96,9 @@
     if (typeof g.tbLock === 'boolean') out.tbLock = g.tbLock;
     if (typeof g.ui === 'number' && g.ui >= 0.8 && g.ui <= 1.4) out.ui = Math.round(g.ui * 100) / 100;
     if (g.density === 'compact' || g.density === 'comfortable') out.density = g.density;
+    // Color themes: only known color names with #rrggbb values are taken (app-theme-apply.js). Without that file (no editor) they are carried as they are.
+    if (g.themes && typeof g.themes === 'object') out.themes = window.ccTheme ? window.ccTheme.cleanThemes(g.themes) : g.themes;
+    if (typeof g.theme === 'string') out.theme = g.theme.slice(0, 40);
     // Autosave interval (MW.537), whole seconds: 1 to 600; the longest wait is never shorter than the delay. app-autosave.js reads the same two keys.
     if (typeof g.asDelay === 'number' && isFinite(g.asDelay)) out.asDelay = Math.min(600, Math.max(1, Math.round(g.asDelay)));
     if (typeof g.asMax === 'number' && isFinite(g.asMax)) out.asMax = Math.min(600, Math.max(1, Math.round(g.asMax)));
@@ -141,7 +144,9 @@
       var cur = JSON.parse(localStorage.getItem(KEY) || '{}'), keep = {};
       if (cur && cur.panels) keep.panels = cur.panels;
       if (cur && cur.cmdline) keep.cmdline = cur.cmdline;
-      localStorage.setItem(KEY, JSON.stringify(Object.assign({}, s, keep)));
+      var own = Object.assign({}, s, keep);
+      delete own.themes; delete own.theme;   // kept in the shared entry only
+      localStorage.setItem(KEY, JSON.stringify(own));
     } catch (e) {}
   }
   /** Save this app's entry and the shared one: the other open tabs and apps follow (their storage listener). */
@@ -168,6 +173,38 @@
       b.setAttribute('aria-pressed', b.value === sp ? 'true' : 'false');
     });
   }
+  /* ---------------- Own color themes (app-theme-apply.js draws them; app-theme-editor.js edits them) ---------------- */
+  function drawTheme() {
+    if (!window.ccTheme) return;
+    var had = root.hasAttribute('data-cc-theme');
+    if (!window.ccTheme.apply({ themes: s.themes, theme: s.theme }) && !had) return;
+    if (!root.hasAttribute('data-cc-theme')) { var th = themeChoice(); root.setAttribute('data-space', th === 'system' ? (dark && dark.matches ? 'model' : 'paper') : th); }
+    setSpace(root.getAttribute('data-space'));   // written again on purpose: the drawing reads its colors anew when data-space is set
+    if (dlg.open) themeRadios();
+  }
+  function themeRadios() {
+    var th = root.hasAttribute('data-cc-theme') ? '' : themeChoice();   // a theme of one's own in use: none of the three is picked
+    form.querySelectorAll('input[name="theme"]').forEach(function (r) { r.checked = r.value === th; });
+  }
+  /** Choosing Light, Dark or Match the system turns an own theme off; it stays saved. */
+  function dropTheme() {
+    if (!s.theme) return;
+    s.theme = '';
+    save();
+    drawTheme();
+  }
+  window.ccShellThemes = {
+    get: function () { return { themes: s.themes, theme: s.theme }; },
+    set: function (themes, name) {
+      s.themes = window.ccTheme.cleanThemes(themes);
+      s.theme = window.ccTheme.cleanName(name);
+      var t = s.theme && Object.prototype.hasOwnProperty.call(s.themes, s.theme) ? s.themes[s.theme] : null;
+      if (t && themeChoice() !== t.base) setTheme(t.base); else if (!t) s.theme = '';
+      save();
+      drawTheme();
+    }
+  };
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.space-toggle button')) dropTheme(); }, true);
   function setTheme(v) {
     if (v === 'paper' || v === 'model') {
       try { localStorage.setItem('cc-space', v); } catch (e) {}
@@ -1377,8 +1414,7 @@
     syncHw();
     if (!later) wsMark();   // later: wsFill above marks the layout (it also asks the engine what the chosen layout leaves out)
     icMark();
-    var th = themeChoice();
-    form.querySelectorAll('input[name="theme"]').forEach(function (r) { r.checked = r.value === th; });
+    themeRadios();
     if (form.elements.ui) form.elements.ui.value = String(s.ui);
     if (form.elements.density) form.elements.density.value = s.density;
     var z = form.elements.zoom;
@@ -1764,7 +1800,7 @@
 
   form.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.name === 'theme') setTheme(t.value);
+    if (t.name === 'theme') { setTheme(t.value); dropTheme(); }   // the pick first: dropTheme() redraws the radios from it
     else if (t.name === 'workspace') setWs(t.value);
     else if (t.name === 'hwNoShare') setHw(t.getAttribute('data-hw-optin') === '1' ? t.checked : !t.checked);
     else if (t.name === 'zoom') { s.zoom = parseFloat(t.value) || 1; applyZoom(); requestAnimationFrame(placeHandles); save(); }
@@ -1825,15 +1861,18 @@
   dlg.querySelector('[data-settings-reset]').addEventListener('click', function () {
     resetOrder(true);
     dlg.dispatchEvent(new CustomEvent('cc-settings-reset'));   // the app's own settings (its settings.inc)
-    s = Object.assign({}, DEFAULTS);
+    var kept = s.themes;   // Reset turns an own theme off and keeps the saved ones
+    s = Object.assign({}, DEFAULTS, { themes: kept });
     try { localStorage.removeItem(KEY); } catch (e) {}
-    try { var g0 = {}; GFIELDS.forEach(function (k) { g0[k] = DEFAULTS[k]; }); localStorage.setItem(GKEY, JSON.stringify(g0)); } catch (e) {}   // the shared entry too, back to the defaults (2026-12-10): else a reload or the next app brings the old interface size, text size and widths back; other open tabs follow
+    try { var g0 = {}; GFIELDS.forEach(function (k) { g0[k] = k === 'themes' ? kept : DEFAULTS[k]; }); localStorage.setItem(GKEY, JSON.stringify(g0)); } catch (e) {}   // the shared entry too, back to the defaults (2026-12-10): else a reload or the next app brings the old interface size, text size and widths back; other open tabs follow
     applyZoom();
     applyUi();
     applyDensity();
     applyTb();
     layout();
+    drawTheme();
     syncForm();
+    window.dispatchEvent(new Event('cc-theme-setting'));
   });
   dlg.querySelector('[data-tb-arrange]').addEventListener('click', function () { dlg.close(); startArrange(); });
   dlg.querySelector('[data-tb-order-reset]').addEventListener('click', resetOrder);
@@ -2034,7 +2073,7 @@
     var before = {}; GFIELDS.forEach(function (k) { before[k] = s[k]; });
     var g = readGlobal(); if (!g) return;
     takeGlobal(s, g);
-    var changed = GFIELDS.filter(function (k) { return before[k] !== s[k]; });
+    var changed = GFIELDS.filter(function (k) { return k === 'themes' ? JSON.stringify(before[k]) !== JSON.stringify(s[k]) : before[k] !== s[k]; });
     if (!changed.length) return;
     var has = function (k) { return changed.indexOf(k) !== -1; };
     savePerApp();   // this app's copy follows; the shared entry is not written back
@@ -2047,12 +2086,14 @@
     if (has('whatcan')) applyWhatcan();
     if (has('handlesLayer')) applyHandles();
     if (has('asDelay') || has('asMax')) applyAutosave();
+    if (has('themes') || has('theme')) { drawTheme(); window.dispatchEvent(new Event('cc-theme-setting')); }
     if (dlg.open) syncForm();   // the screen mode and the toolbar lock are read where they are used: nothing to redraw
   }
   function themeFollow() {
     var th = themeChoice();
     setSpace(th === 'system' ? (dark && dark.matches ? 'model' : 'paper') : th);
-    if (dlg.open) form.querySelectorAll('input[name="theme"]').forEach(function (r) { r.checked = r.value === th; });
+    drawTheme();
+    if (dlg.open) themeRadios();
   }
   window.addEventListener('storage', function (e) {
     if (e.key === GKEY) adoptGlobal();

@@ -1,13 +1,13 @@
 ---
-title: Klama isakhiwo esisodwa ne-Live TeamWork
-summary: Yini eshintsha ku-CivilCraft uma useseshini ye-Live TeamWork evela ku-CadCraft Studio: amaphoyinti wakho wonke, izinkomba, amapheja namapaseli eprojekthi eyodwa, umphezulu owakhiwe kuwo wonke amawindi, ukuhlehla kwakho okuwumsebenzi, kanye nokujoyina kusuka kusiphequluli esixhunyiwe kulonkinga efanayo.
+title: Klama isakhiwo esisodwa ne-TeamWork
+summary: Yini eshintsha ku-CivilCraft uma useseshini ye-TeamWork evela ku-CadCraft Studio: amaphoyinti wakho wonke, izinkomba, amapheja namapaseli eprojekthi eyodwa, umphezulu owakhiwe kuwo wonke amawindi, ukuhlehla kwakho okuwumsebenzi, kanye nokujoyina kusuka kusiphequluli esixhunyiwe kulonkinga efanayo.
 keywords: live, live teamwork, studio live, ndawonye, sebenzisana, iseshini, yabelana live, joyina, amaphoyinti, ukuhambisana, umphezulu, tin, cursor, pointer, bonana, amagama, umbala, ukukhetha, hlehlisa, umphathi
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Okuzofunda
 
-Okwenzeka eprojekthini uma abantu abaningi besebenza kuyo ngesikhathi esifanayo. I-CadCraft Studio iqala futhi ijoyine iseshini ye-Live TeamWork (Yabelana live, Joyina); leli khasi lichaza iprojekthi ngokwayo.
+Okwenzeka eprojekthini uma abantu abaningi besebenza kuyo ngesikhathi esifanayo. I-CadCraft Studio iqala futhi ijoyine iseshini ye-TeamWork (Yabelana live, Joyina); leli khasi lichaza iprojekthi ngokwayo.
 
 ## Konke kusebenza ngesikhathi esisodwa
 

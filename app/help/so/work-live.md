@@ -1,13 +1,13 @@
 ---
-title: Naqshad goob midkeenna ah oo Live TeamWork ah
-summary: Waxa isbedela CivilCraft intaad ku jirto Live TeamWork session CadCraft Studio: dhibcaha, alignment-ka, pad-ka iyo parcel-ka oo dhan mashruuc keliya, dusha la dhisay daaqad kasta, iyo furashada shaqadaada, iyo ku biirida browser ka isku shabakad.
+title: Naqshad goob midkeenna ah oo TeamWork ah
+summary: Waxa isbedela CivilCraft intaad ku jirto TeamWork session CadCraft Studio: dhibcaha, alignment-ka, pad-ka iyo parcel-ka oo dhan mashruuc keliya, dusha la dhisay daaqad kasta, iyo furashada shaqadaada, iyo ku biirida browser ka isku shabakad.
 keywords: live, live teamwork, studio live, wada, iskaashi, session, wadaag live, ku biir, dhibcaha, alignment, dusha, tin, kursor, nuqul, arag midkeen, magacyada, midabka, doorashada, ka noqo, martida
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Waxa aad baran doontaa
 
-Waxa dhaca mashruuca marka dhowr qof ay isku mar ku shaqeeyaan. CadCraft Studio wuxuu bilaabaa oo wuxuu ku biiraa Live TeamWork session-ka (Wadaag Live, Ku biir); bogaggan wuxuu ka hadlayaa mashruuca laftiisa.
+Waxa dhaca mashruuca marka dhowr qof ay isku mar ku shaqeeyaan. CadCraft Studio wuxuu bilaabaa oo wuxuu ku biiraa TeamWork session-ka (Wadaag Live, Ku biir); bogaggan wuxuu ka hadlayaa mashruuca laftiisa.
 
 ## Dhammaantood waxay shaqeeyaan isku mar
 

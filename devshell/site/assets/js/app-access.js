@@ -168,7 +168,10 @@ export async function voiceMode(lang = 'en-US', g = globalThis) {
   const SR = g.SpeechRecognition || g.webkitSpeechRecognition;
   if (!SR) return 'none';
   try {
-    if (typeof SR.available === 'function') {
+    // 0.15.1: never ask on Android. Its system web view (seen in 145) has SpeechRecognition.available() but no on-device speech
+    // service behind it: the call ends the page's process and, inside Studio, the whole app (every app closed after its splash).
+    // On-device speech is not offered there, so 'online' is the true answer without asking.
+    if (typeof SR.available === 'function' && !/Android/i.test((g.navigator && g.navigator.userAgent) || '')) {
       const r = await SR.available({ langs: [lang], processLocally: true });
       if (r === 'available' || r === 'downloadable' || r === true) return 'local';
     }

@@ -747,7 +747,7 @@ section('Screw-on and bayonet caps with a tether');
     ok(okAll(r), tag + ' builds: ' + [...r.results.values()].map((x) => x.message || x.status));
     ok(comps(r.mesh).length === 2 && edgesClosed(r.mesh), tag + ': two closed pieces (the cap, strip and ring are one), ' + comps(r.mesh).length);
     ok(seated(f) < 1e-6, tag + ': the seated cap shares no volume with the box, ' + seated(f));
-    ok(P.fileVersion(part) === P.VERSION, tag + ': the file says the newest version');
+    ok(P.fileVersion(part) === 121, tag + ': the file says version 121 (screw-on and bayonet caps)');
     const back = P.readPart(P.toJSON(part)).features[0];
     ok(Object.keys(props).every((k) => back[k] === props[k]), tag + ': save and reopen keeps it');
     const v = r.stats.volume; const g = P.readPart(P.toJSON(part)); g.features[0].height = 36; const r2 = build(g);
@@ -773,6 +773,106 @@ section('Screw-on and bayonet caps with a tether');
   const o = JSON.parse(P.toJSON(mk({ ...round, style: 'screwcap' }).part)); o.features[0].lugs = 2;
   let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
   ok(/cap or tether/.test(err), 'a stray cap field is refused: ' + err);
+}
+section('MW.908: compartments and a lid for each');
+{
+  const C = await import(DEV + 'boxlid-cells.js');
+  const box = { length: 120, width: 40, height: 25, wall: 2, floor: 2, radius: 4 };
+  const seatPieces = (f, r) => comps(r.mesh).slice(1);
+  const plainR = build(mk(box).part), plain = comps(plainR.mesh);
+  const run = (props) => { const { part, f } = mk({ ...box, ...props }), r = build(part); ok(okAll(r), JSON.stringify(props) + ' builds: ' + [...r.results.values()].map((x) => x.message || x.status)); return { part, f, r, c: comps(r.mesh) }; };
+  // 1. one lid over three dividers
+  const one = run({ cellsL: 4, divider: 1.6 });
+  ok(one.c.length === 2, 'one box and one lid: ' + one.c.length);
+  const F1 = BL.boxlidFacts(one.f);
+  ok(near(F1.inside[0], 27.8, 1e-9) && near(F1.inside[1], 36, 1e-9) && F1.compartments === 4 && F1.lids === 1, '4 compartments 27.8 x 36, one lid');
+  const extra = 3 * 1.6 * 36 * 23;
+  ok(near((one.c[0].vol - plain[0].vol) / extra, 1, 0.005), `box = plain box + three dividers: ${(one.c[0].vol - plain[0].vol).toFixed(2)} vs ${extra.toFixed(2)}`);
+  const xs = C.dividerRects(one.f).map((q) => q[0]);
+  ok(xs.length === 3 && near(xs[1] - xs[0], 29.4, 1e-9) && near(xs[2] - xs[1], 29.4, 1e-9) && near(xs[0], -58 + 27.8, 1e-9), 'dividers equally spaced ' + xs);
+  ok(one.c[1].vol < plain[1].vol - 50, 'the one plug lid has its step cut at the dividers');
+  const crossed = (mesh, f, lidC, rectsX) => {   // vertices of the lid's step (above the plate) inside a divider zone
+    let n = 0; for (const v of lidC.v) { const x = mesh.positions[v * 3], y = mesh.positions[v * 3 + 1]; if (y > f.thick + 0.01) { const local = x - (lidC.lo[0] + lidC.hi[0]) / 2; if (rectsX.some((q) => local > q[0] - f.clearance + 1e-3 && local < q[1] + f.clearance - 1e-3)) n++; } } return n;
+  };
+  ok(crossed(one.r.mesh, one.f, one.c[1], C.dividerRects(one.f)) === 0, 'no vertex of the step inside a divider zone');
+  // 2. a lid for each: footprint and step measured
+  const each = run({ cellsL: 4, divider: 1.6, lids: 'each' });
+  ok(each.c.length === 5, 'box + 4 lids: ' + each.c.length);
+  const lids = each.c.slice(1), want = C.lidPieces(each.f);
+  lids.forEach((q, i) => {
+    const p = extent(each.r.mesh, q, 0, 2), s = extent(each.r.mesh, q, 2.5, 6), w = want[i].foot;
+    ok(near(p[0], w[1] - w[0], 1e-3) && near(p[1], 40, 1e-3), `lid ${i + 1} plate ${p[0].toFixed(3)} x ${p[1].toFixed(3)}`);
+    ok(near(s[0], 27.4, 1e-3) && near(s[1], 35.6, 1e-3), `lid ${i + 1} step ${s[0].toFixed(3)} x ${s[1].toFixed(3)} (clearance 0.2 all round)`);
+    // seated back (turned over about x, lid 1 over compartment 1): the step's middle sits on the compartment's middle
+    const xsStep = [...q.v].filter((v) => each.r.mesh.positions[v * 3 + 1] > 2.5).map((v) => each.r.mesh.positions[v * 3]);
+    const xsPlate = [...q.v].map((v) => each.r.mesh.positions[v * 3]);
+    const seatX = w[0] + ((Math.min(...xsStep) + Math.max(...xsStep)) / 2 - Math.min(...xsPlate));
+    ok(near(seatX, (want[i].cells[0][0] + want[i].cells[0][1]) / 2, 1e-3), `lid ${i + 1} seats on compartment ${i + 1}`);
+  });
+  ok(near(want[0].foot[1], (C.dividerRects(each.f)[0][0] + 0.8) - 0.15, 1e-9), 'inner edge 0.15 short of the divider middle');
+  ok(near(lids[0].lo[0] - each.c[0].hi[0], 10, 1e-3) && lids.every((q, i) => !i || near(q.lo[0] - lids[i - 1].hi[0], 5, 1e-3)), 'row: gap from the box, gap / 2 between');
+  // 3. every 2, and a remainder
+  const two = run({ cellsL: 4, divider: 1.6, lids: 'group', lidGroup: 2 });
+  ok(two.c.length === 3 && C.lidPieces(two.f).every((p) => p.cells.length === 2), 'two lids of two compartments');
+  // the step's x positions on each lid, seated: the outer faces of both rings, the clearance inside both compartments
+  const stepXs = (mesh, q) => [...q.v].filter((i) => mesh.positions[i * 3 + 1] > 2.5).map((i) => mesh.positions[i * 3]);
+  C.lidPieces(two.f).forEach((p, k) => {
+    const q = two.c[k + 1], all = [...q.v].map((i) => two.r.mesh.positions[i * 3]), xs = stepXs(two.r.mesh, q).map((x) => p.foot[0] + x - Math.min(...all));
+    const has = (x) => xs.some((v) => near(v, x, 1e-3));
+    ok(p.cells.every(([x0, x1]) => has(x0 + 0.2) && has(x1 - 0.2)) && !xs.some((v) => v > p.cells[0][1] - 0.2 + 1e-3 && v < p.cells[1][0] + 0.2 - 1e-3), `lid ${k + 1}: two step rings, none over the divider`);
+  });
+  const five = run({ cellsL: 5, lids: 'group', lidGroup: 2 });
+  ok(C.lidPieces(five.f).map((p) => p.cells.length).join() === '2,2,1' && five.c.length === 4, '5 with every 2: 2, 2, 1');
+  // 4. 3 x 2 tiling
+  const six = run({ cellsL: 3, cellsW: 2, lids: 'each' });
+  const P6 = C.lidPieces(six.f);
+  ok(six.c.length === 7 && P6.length === 6, 'six lids');
+  const area = P6.reduce((s, { foot: q }) => s + (q[1] - q[0]) * (q[3] - q[2]), 0);
+  ok(near(area, (120 - 2 * 0.3) * (40 - 0.3), 1e-9), 'footprints tile the outline with only the 0.3 mm gaps: ' + area);
+  ok(P6.every((a, i) => P6.every((b, j) => i === j || Math.min(a.foot[1], b.foot[1]) - Math.max(a.foot[0], b.foot[0]) < 0 || Math.min(a.foot[3], b.foot[3]) - Math.max(a.foot[2], b.foot[2]) < 0)), 'no two footprints overlap');
+  ok(P6.every((p) => p.cells.every((k) => k[0] > p.foot[0] && k[1] < p.foot[1] && k[2] > p.foot[2] && k[3] < p.foot[3])), 'each compartment under its lid');
+  // turned over: compartment (1, 1) sits at seated -x, -y, so printed its rounded corner is at local +y (mesh z minimum) and the other side is square
+  six.c.slice(1).forEach((q, k) => {
+    const pts = [...q.v].map((i) => [six.r.mesh.positions[i * 3], six.r.mesh.positions[i * 3 + 2]]);
+    const corner = (mx, mz) => pts.some(([x, z]) => near(x, mx ? q.hi[0] : q.lo[0], 1e-4) && near(z, mz ? q.hi[2] : q.lo[2], 1e-4));
+    const i = Math.floor(k / 2), j = k % 2;
+    for (const mx of [0, 1]) for (const mz of [0, 1]) {
+      const boxCorner = (mx ? i === 2 : i === 0) && (mz ? j === 1 : j === 0);   // printed +z is seated +y
+      ok(corner(mx, mz) === !boxCorner, `lid ${k + 1} corner ${mx}${mz}: ${boxCorner ? 'rounded (a corner of the box)' : 'square'}`);
+    }
+  });
+  // a narrow-wall group whose ring would be solid, and group across the width
+  ok(run({ cellsW: 2, lids: 'each', length: 60 }).c.length === 3, '1 x 2: two lids');
+  // 5. flat and refusals
+  const flat = run({ style: 'flat', cellsL: 4, lids: 'each' });
+  ok(flat.c.length === 5 && flat.c.slice(1).every((q) => near(q.hi[1] - q.lo[1], 2, 1e-6)), 'flat: plates only');
+  const why = (props, re) => { const { part } = mk({ ...box, ...props }); const x = [...build(part).results.values()][0]; ok(x.status === 'error' && re.test(x.message), JSON.stringify(props) + ' refused: ' + x.message); };
+  for (const style of ['cap', 'both', 'snap', 'slide']) why({ style, cellsL: 4, lids: 'each' }, /plug or flat/);
+  why({ style: 'screw', cellsL: 2, width: 120, radius: 60 }, /no compartments/);
+  why({ cellsL: 4, lids: 'each', latch: true }, /no latches/);
+  why({ cellsL: 4, lids: 'each', posts: 4 }, /no screw posts/);
+  why({ cellsL: 4, seal: true }, /seal groove/);
+  why({ cellsL: 12, length: 30 }, /must be at least [0-9.]+ mm long/);
+  why({ cellsW: 12 }, /mm wide/);
+  why({ cellsL: 4, divider: 0.4 }, /at least 0.6 mm/);
+  why({ cellsL: 13 }, /from 1 to 12/);
+  why({ cellsL: 2, lids: 'group', lidGroup: 3 }, /no more than there are along the length \(2\)/);
+  why({ cellsL: 2, posts: 6 }, /screw post/);
+  why({ cellsL: 2, mounts: [[58, 10], [20, 20]] }, /board mount 1/);
+  ok(run({ cellsL: 2, posts: 4 }).c.length === 2, 'corner posts and one divider build');
+  for (const style of ['cap', 'both', 'snap', 'slide']) ok(run({ style, cellsL: 4 }).c.length === 2, style + ' with one lid and dividers: two pieces');
+  ok(run({ style: 'screwcap', length: 50, width: 50, radius: 25, height: 30, cellsL: 2 }).c.length === 2, 'screw-on cap with a divider');
+  // 6. parameters, reader, versions
+  const g = P.readPart(P.toJSON(two.part)).features[0];
+  ok(g.cellsL === 4 && g.lids === 'group' && g.lidGroup === 2 && g.divider === 1.6, 'save and reopen keeps the settings');
+  ok(P.fileVersion(two.part) === 135 && BL.usesBoxCompartments(two.part), 'newest version');
+  const old = mk(box).part, json = P.toJSON(old);
+  ok(!/cellsL|cellsW|divider|"lids"|lidGroup/.test(json) && P.fileVersion(old) < P.VERSION && !BL.usesBoxCompartments(old), 'a box without compartments writes none of the keys, old version ' + P.fileVersion(old));
+  for (const [k, v] of [['cellsL', 13], ['cellsW', 0], ['divider', 0.2], ['lids', 'many'], ['lidGroup', 5]]) {
+    const o = JSON.parse(P.toJSON(two.part)); o.features[0][k] = v;
+    let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+    ok(/compartment or lid/.test(err), `bad ${k} = ${v} refused: ${err}`);
+  }
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

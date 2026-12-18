@@ -257,6 +257,33 @@ export async function clashSetsMode({ APP, WebIFC, IfcModel, quiet }) {
   await RU.runRuleSet({ name: 'T', tolerance: 0.001, pairs: [{ a: 'A', b: 'B' }], ignore: { sameSystem: true } }, { ...env, checked: (c) => seenPairs.push(c), dropped: (c, why) => gone2.push(why) });
   ok(seenPairs.length === 1 && seenPairs[0].ka.length === 4 && gone2.includes('system'), 'a rule-set run reports what it checked and what a rule left out');
 
+  // ---- faces that only touch
+  const bx = (key, x0, y0, z0, x1, y1, z1) => {
+    const v = (i) => [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0];
+    return { key, box: [x0, y0, z0, x1, y1, z1], tris: Float32Array.from([[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]].flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flatMap(v))) };
+  };
+  const TA = [bx(1, 0, 0, 0, 4, 0.3, 0.3)], TB = [bx(2, 1, 0.3, 0.05, 3, 0.6, 0.25), bx(3, 3.5, 0.2, 0.1, 3.7, 0.7, 0.2)];
+  const tenv = { keysOf: (c) => (c === 'A' ? [1] : [2, 3]), prepare: () => ({ A: TA, B: TB, skip: null }) };
+  const flush = { name: 'Faces', tolerance: 0.001, pairs: [{ a: 'A', b: 'B' }] };
+  ok(RU.cleanRuleSet(flush).touching === 'ignore' && RU.cleanRuleSet({ ...base, touching: 'yes' }).touching === 'ignore' && RU.DEFAULTS.touching === 'ignore', 'a set saved before reads ignore');
+  ok(RU.importRuleSets(RU.exportRuleSets([RU.cleanRuleSet({ ...base, touching: 'warn' })]), []).list[0].touching === 'warn', 'warn is kept through export and import');
+  ok((await RU.runRuleSet(flush, tenv)).raw.map((c) => c.kind).join() === 'hard', 'ignore: the overlap only');
+  const warned = (await RU.runRuleSet({ ...base, touching: 'warn', ignore: { touching: 0.005 } }, tenv)).raw;
+  ok(warned.map((c) => c.kind).join() === 'hard,touch', 'warn: the touch after the overlap; ignoring small overlaps does not drop it', warned.map((c) => c.kind));
+  ok((await RU.runRuleSet({ ...base, touching: 'warn', ignore: { sameSystem: true } }, { ...tenv, systemOf: () => 'S' })).raw.length === 0, 'the ignore rules apply to touches too');
+  const th = R.toHits(warned, (k) => info.get(k));
+  const run1 = R.compareRuns(null, th, { at: 'a' });
+  ok(R.countsOf(run1).touch === 1 && R.countsOf(run1).total === 2 && R.countsOf(first).touch === 0, 'counts: warnings apart, the total still every hit');
+  ok(R.unpackResult(R.packResult(run1)).hits.filter((h) => h.kind === 'touch').length === 1, 'a touch is saved as a touch');
+  ok(R.groupTopics(run1, { guid: () => 'g', now: 'n' }).some((x) => /\(touching\)/.test(x.description)), 'BCF: the topic reads touching');
+  const t1 = th.find((h) => h.kind === 'touch');
+  const run2 = R.compareRuns(R.setApproved(run1, [t1.id], true), th.map((h) => (h.id === t1.id ? { ...h, kind: 'hard', depth: 0.02 } : h)), { at: 'b' });
+  ok(run2.hits.every((h) => h.state === 'active') && run2.resolved.length === 0, 'a touch that became an overlap is the same pair, still active');
+  ok(!run2.hits.find((h) => h.id === t1.id).approved, 'the approval of the warning does not cover the overlap');
+  const tr = REC.rulesOf({ ignore: {}, touching: 'warn', tolerance: 0.01 }), pr = REC.rulesOf(null, { tol: 0.01, touch: true });
+  ok(tr.some((r) => r.kind === 'touch') && pr.some((r) => r.kind === 'touch') && !REC.rulesOf(null, { tol: 0.01 }).some((r) => r.kind === 'touch'), 'the record says whether touches were listed');
+  ok(R.foundLine([{ kind: 'hard' }, { touch: true }], (k, v) => k + v.n) === 'clash.found1 clash.found.touch1', 'the found line counts overlaps and touches apart');
+
   console.log(`clash sets: ${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
 }

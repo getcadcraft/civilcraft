@@ -1,13 +1,13 @@
 ---
-title: Concevoir un site à plusieurs avec Live TeamWork
-summary: Ce qui change dans CivilCraft pendant une session Live TeamWork depuis CadCraft Studio : les points, tracés, plateformes et parcelles de chacun dans un même projet, la surface construite dans chaque fenêtre, votre propre annulation, et la connexion depuis un navigateur sur le même réseau.
+title: Concevoir un site à plusieurs avec TeamWork
+summary: Ce qui change dans CivilCraft pendant une session TeamWork depuis CadCraft Studio : les points, tracés, plateformes et parcelles de chacun dans un même projet, la surface construite dans chaque fenêtre, votre propre annulation, et la connexion depuis un navigateur sur le même réseau.
 keywords: live, live teamwork, studio live, ensemble, collaborer, session, partager en live, rejoindre, points, tracé, surface, tin, curseur, pointeur, se voir, noms, couleur, sélection, annuler, hôte
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Ce que vous allez apprendre
 
-Ce qui arrive à un projet pendant que plusieurs personnes y travaillent en même temps. CadCraft Studio démarre et rejoint la session Live TeamWork (Partager en Live, Rejoindre) ; cette page traite du projet lui-même.
+Ce qui arrive à un projet pendant que plusieurs personnes y travaillent en même temps. CadCraft Studio démarre et rejoint la session TeamWork (Partager en Live, Rejoindre) ; cette page traite du projet lui-même.
 
 ## Tout le monde travaille en même temps
 

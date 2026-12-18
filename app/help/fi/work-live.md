@@ -1,13 +1,13 @@
 ---
-title: Suunnittele yksi työmaa yhdessä Live TeamWork -istunnossa
-summary: Mitä CivilCraftissa muuttuu, kun olet CadCraft Studion Live TeamWork -istunnossa: kaikkien pisteet, linjaukset, tasanteet ja tontit yhdessä projektissa, pinta rakennettuna jokaisessa ikkunassa, oma kumoaminen sekä liittyminen selaimesta samassa verkossa olevalta laitteelta.
+title: Suunnittele yksi työmaa yhdessä TeamWork -istunnossa
+summary: Mitä CivilCraftissa muuttuu, kun olet CadCraft Studion TeamWork -istunnossa: kaikkien pisteet, linjaukset, tasanteet ja tontit yhdessä projektissa, pinta rakennettuna jokaisessa ikkunassa, oma kumoaminen sekä liittyminen selaimesta samassa verkossa olevalta laitteelta.
 keywords: live, live teamwork, studio live, yhdessä, yhteistyö, istunto, jaa live, liity, pisteet, linjaus, pinta, TIN, kohdistin, osoitin, näkevät toisensa, nimet, väri, valinta, kumoaminen, isäntä
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Mitä opit
 
-Mitä projektille tapahtuu, kun useat ihmiset työskentelevät siinä samaan aikaan. CadCraft Studio käynnistää ja liittää Live TeamWork -istunnon (Jaa live, Liity); tämä sivu koskee itse projektia.
+Mitä projektille tapahtuu, kun useat ihmiset työskentelevät siinä samaan aikaan. CadCraft Studio käynnistää ja liittää TeamWork -istunnon (Jaa live, Liity); tämä sivu koskee itse projektia.
 
 ## Kaikki työskentelevät yhtä aikaa
 

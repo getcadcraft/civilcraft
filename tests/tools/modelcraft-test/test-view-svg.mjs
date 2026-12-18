@@ -39,6 +39,7 @@ function build(withHidden = false) {
 const cam = (eye, target, persp) => ({ eye, target, fov: 35, persp });
 const front = (d, persp = false) => cam([d, -d * 1.0, d * 0.6], [0, 0, 0.7], persp);
 const sun = sunPosition({ month: 6, day: 21, hour: 15, lat: 40, lon: -105, tz: -7 }).dir;
+const w2 = (svg, id) => Number((svg.match(new RegExp('<g id="' + id + '"[^>]*stroke-width="([\\d.]+)"')) || [])[1]);
 const layers = (svg) => [...svg.matchAll(/<g id="([a-z-]+)"[^>]*inkscape:groupmode="layer"/g)].map((a) => a[1]);
 const groupPaths = (svg, layerId) => { const s = svg.indexOf('<g id="' + layerId + '"'); if (s < 0) return ''; const e = svg.indexOf('</g></g>', s); return svg.slice(s, e); };
 
@@ -73,9 +74,10 @@ ok(Math.abs(Math.max(...bx2) - Math.min(...bx2) - 50) < 0.02, 'box is 50 mm at 1
 // hidden edges only when asked
 ok(!/stroke-dasharray/.test(svg), 'no dashed lines when hidden edges are off');
 const rd = await viewSvg(m, front(12), { scale: 10, hidden: 'dashed', shadows: false });
-ok(/data-hidden="1"/.test(groupPaths(rd.svg, 'edges') + groupPaths(rd.svg, 'outline')) && /stroke-dasharray/.test(rd.svg), 'dashed lines in the edge layers when asked');
+ok(/data-hidden="1"/.test(groupPaths(rd.svg, 'hidden')) && /stroke-dasharray/.test(rd.svg), 'dashed lines in their own layer when asked');
+ok(!/data-hidden/.test(groupPaths(rd.svg, 'edges') + groupPaths(rd.svg, 'outline')), 'no hidden lines left in the edge layers');
 ok(!rd.svg.includes('shadows-ground'), 'no shadow layer when shadows are off');
-ok(layers(rd.svg).join() === 'faces,edges,outline', 'layers without shadows', layers(rd.svg).join());
+ok(layers(rd.svg).join() === 'faces,edges,outline,hidden', 'layers without shadows', layers(rd.svg).join());
 // outlines heavier than edges
 const w = (id) => Number((svg.match(new RegExp('<g id="' + id + '"[^>]*stroke-width="([\\d.]+)"')) || [])[1]);
 ok(w('outline') > w('edges'), 'outline heavier than edges', w('outline') + ' vs ' + w('edges'));
@@ -102,5 +104,68 @@ let threw = '';
 try { await viewSvg(m, front(12), { cancel: () => true }); } catch (e) { threw = e.message; }
 ok(threw === 'view-svg.cancel', 'cancel stops with a code', threw);
 ok((await viewSvg(new M.Model(), front(12), {})).info.warnings[0] === 'empty', 'an empty model says empty');
+// ---- 0.16: section planes, caps, pens, vector PDF and DXF ----
+const { cutPolys } = await imp('io/view-cut.js'), { drawingPdf } = await imp('io/view-pdf.js'), { drawingDxf } = await imp('io/view-dxf.js');
+const { cleanPens, writePens, DEFAULT_PENS } = await imp('io/view-pens.js'), { hatchSegments } = await imp('io/view-hatch.js'), SB = await imp('section-box.js');
+{
+  // a hollow square tube (walls 1 m thick round a 2 m room), cut by a level plane: one cap with a hole
+  const quad = (a, b, c, d) => ({ obj: 0, pts: [a, b, c, d], col: null });
+  const P = (x, y, z) => [x, y, z];
+  const ring = [[0, 0], [4, 0], [4, 4], [0, 4]], inner = [[1, 1], [3, 1], [3, 3], [1, 3]];
+  const tube = [];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4, [a, b, c, d] = [ring[i], ring[j], inner[i], inner[j]];
+    tube.push(quad(P(...a, 0), P(...b, 0), P(...b, 3), P(...a, 3)), quad(P(...d, 0), P(...c, 0), P(...c, 3), P(...d, 3)));
+    tube.push(quad(P(...a, 3), P(...b, 3), P(...d, 3), P(...c, 3)), quad(P(...b, 0), P(...a, 0), P(...c, 0), P(...d, 0)));
+  }
+  const cut = cutPolys(tube, [{ n: [0, 0, 1], d: 1.5 }]);
+  const area = (p) => { let x = 0; for (let i = 0; i < p.pts.length; i++) { const u = p.pts[i], v = p.pts[(i + 1) % p.pts.length]; x += u[0] * v[1] - v[0] * u[1]; } return x / 2; };
+  const caps = cut.filter((p) => p.cap === 0);
+  ok(caps.length >= 4 && Math.abs(caps.reduce((t, p) => t + area(p), 0) - 12) < 1e-9, 'cut ring: cap area is the wall section (16 - 4), facing up', String(caps.reduce((t, p) => t + area(p), 0)));
+  ok(cut.every((p) => p.pts.every((v) => v[2] <= 1.5 + 1e-9)), 'nothing left beyond the plane');
+  ok(cutPolys(tube.slice(1), [{ n: [0, 0, 1], d: 1.5 }]).every((p) => p.cap === undefined), 'an open solid is cut but not filled');
+  const two = cutPolys(tube, [{ n: [0, 0, 1], d: 1.5 }, { n: [1, 0, 0], d: 2 }]);
+  const up = two.filter((p) => p.cap === 0).reduce((t, p) => t + area(p), 0);
+  ok(Math.abs(up - 6) < 1e-9, 'a second plane clips the first cap', String(up));
+}
+{
+  const hb = build();
+  const bx = { on: true, turn: 0, min: [-5, 0, -1], max: [5, 5, 3] };   // keeps y >= 0: the front view looks at the cut
+  const planes = SB.boxFaces(bx).map((f) => ({ n: f.n, d: f.d }));
+  const view = cam([0, -15, 0.5], [0, 0, 0.5], false);
+  const c = await viewSvg(hb, view, { scale: 50, planes });
+  ok(c.info.cut === 3 && layers(c.svg).includes('fill') && layers(c.svg).includes('cut'), 'three cut solids: fill and cut layers', layers(c.svg).join() + ' ' + c.info.cut);
+  ok(w2(c.svg, 'cut') > w2(c.svg, 'edges'), 'cut lines heavier than edges');
+  const boxFill = c.drawing.fills.find((f) => f.name === 'Box');
+  const xs = boxFill.paths.flatMap((p) => p.loops.flat().map((v) => v[0]));
+  ok(Math.abs(Math.max(...xs) - Math.min(...xs) - 20) < 1e-6, 'the 1 m box cut measures 20 mm at 1:50');
+  const hatched = await viewSvg(hb, view, { scale: 50, planes, hatch: () => ({ kind: 'diagonal', color: '#2f3842', scale: 1 }) });
+  ok(/data-hatch="diagonal"/.test(hatched.svg) && hatched.drawing.fills.every((f) => f.hatch.length > 3) && !/NaN/.test(hatched.svg), 'a hatched cut carries its lines');
+  const pdf = Buffer.from(drawingPdf(hatched.drawing, { caption: 'house (1:50)' })).toString('latin1');
+  const mb = pdf.match(/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);
+  ok(pdf.startsWith('%PDF-1.4') && pdf.includes('%%EOF') && !/NaN|undefined/.test(pdf), 'PDF is whole');
+  ok(Math.abs(Number(mb[1]) - hatched.info.width * 72 / 25.4) < 0.01 && !pdf.includes('/Image'), 'PDF page is the drawing size, vectors only');
+  const at = Number(pdf.slice(pdf.lastIndexOf('startxref') + 10).split('\n')[0]);
+  ok(pdf.slice(at, at + 4) === 'xref', 'PDF cross reference offset is right');
+  const dxf = drawingDxf(c.drawing, { units: 'mm' });
+  for (const l of ['OUTLINE', 'CREASE', 'HIDDEN', 'CUT', 'FILL']) ok(dxf.includes('\r\n2\r\n' + l + '\r\n70'), 'DXF layer ' + l);
+  ok(dxf.includes('\r\n2\r\nDASHED\r\n') && /\r\n0\r\nSOLID\r\n8\r\nFILL/.test(dxf) && /\r\n0\r\nLINE\r\n8\r\nCUT/.test(dxf), 'DXF linetypes, fill solids and cut lines');
+  const lx = dxf.split('\r\n'), cx = [];
+  for (let i = 0; i + 1 < lx.length; i += 2) if (lx[i] === '8' && lx[i + 1] === 'CUT' && lx[i - 2] === '0') for (let j = i + 2; lx[j] !== '0'; j += 2) if (lx[j] === '10' || lx[j] === '11') cx.push(Number(lx[j + 1]));
+  ok(Math.abs(Math.max(...cx) - Math.min(...cx) - 4700) < 250, 'DXF is full size (about 4.7 m over the three cut solids)', String(Math.max(...cx) - Math.min(...cx)));
+  ok(!(await viewSvg(hb, view, { scale: 50, planes: [] })).svg.includes('id="fill"'), 'no section, no fill layer');
+}
+{
+  const pens = cleanPens({ cut: { w: 2, style: 'dotted', color: '#FF0000' }, outline: { w: -1, style: 'wavy', color: 'red' } });
+  ok(pens.cut.w === 2 && pens.cut.color === '#ff0000' && pens.outline.w === DEFAULT_PENS.outline.w && pens.outline.style === 'solid', 'pens are checked');
+  const pm = build();
+  ok(!('drawingPens' in pm.toJSON()) && writePens(cleanPens()) === undefined, 'default pens are not written');
+  pm.change('pens', (x) => { x.drawingPens = pens; }, []);
+  const back = new M.Model(); back.load(JSON.parse(JSON.stringify(pm.toJSON())));
+  ok(back.drawingPens.cut.w === 2 && back.drawingPens.cut.style === 'dotted', 'pens are kept in the file');
+  pm.undo();
+  ok(pm.drawingPens.cut.w === DEFAULT_PENS.cut.w, 'one undo step takes the pens back');
+  ok(hatchSegments('brick', [[[0, 0], [1, 0], [1, 1], [0, 1]]], 1).every(([a, b]) => [a, b].every(([u, v]) => u >= -1e-9 && u <= 1 + 1e-9 && v >= -1e-9 && v <= 1 + 1e-9)), 'hatch lines stay inside the cut');
+}
 console.log(`view-svg: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

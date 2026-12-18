@@ -1,13 +1,13 @@
 ---
-title: Navrhnite jedno stavenisko spoločne cez Live TeamWork
-summary: Čo sa mení v CivilCraft, keď ste v relácii Live TeamWork z CadCraft Studio: body, trasy, podložky a parcely všetkých v jednom projekte, povrch vytvorený v každom okne, vaše vlastné spätné kroky a pripojenie z prehliadača v tej istej sieti.
+title: Navrhnite jedno stavenisko spoločne cez TeamWork
+summary: Čo sa mení v CivilCraft, keď ste v relácii TeamWork z CadCraft Studio: body, trasy, podložky a parcely všetkých v jednom projekte, povrch vytvorený v každom okne, vaše vlastné spätné kroky a pripojenie z prehliadača v tej istej sieti.
 keywords: live, live teamwork, studio live, spoločne, spolupráca, relácia, zdieľať naživo, pripojiť sa, body, trasa, povrch, tin, kurzor, ukazovateľ, vidieť jeden druhého, mená, farba, výber, späť, hostiteľ
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Čo sa naučíte
 
-Čo sa deje s projektom, keď na ňom pracuje súčasne viacero ľudí. CadCraft Studio spúšťa a pripája reláciu Live TeamWork (Zdieľať naživo, Pripojiť sa); táto stránka hovorí o samotnom projekte.
+Čo sa deje s projektom, keď na ňom pracuje súčasne viacero ľudí. CadCraft Studio spúšťa a pripája reláciu TeamWork (Zdieľať naživo, Pripojiť sa); táto stránka hovorí o samotnom projekte.
 
 ## Všetci pracujú naraz
 

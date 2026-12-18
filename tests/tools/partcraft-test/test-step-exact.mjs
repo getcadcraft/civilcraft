@@ -508,6 +508,59 @@ section('MW.722: the material and density records');
   ok(SM.addStepMaterial(base, null).text === base && SM.addStepMaterial('ISO-10303-21;\nDATA;\n#1=PRODUCT_DEFINITION();\n#2=PRODUCT_DEFINITION();\nENDSEC;\n', { name: 'a', density: 1 }).material === null, 'no material, or two product definitions: left alone');
 }
 
+// ---- AP203 edition 2 (step-ap203.js): the third schema beside AP242 and AP214
+section('STEP AP203 edition 2: a block with a hole and a fillet');
+{
+  const part = P.newPart('plate');
+  const sk = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' } });
+  S.addRect(sk.sketch, [0, 0], [60, 40]);
+  const e = P.addFeature(part, 'extrude', { sketch: sk.id, depth: 20, op: 'add' });
+  const sh = sketchOn(part, { kind: 'face', feature: e.id, face: 'end' }, (x) => S.addPoint(x, 20, 20));
+  P.addFeature(part, 'hole', { sketch: sh.id, kind: 'simple', d: 10, through: true });
+  const r0 = K.regenerate(part, M);
+  const edge = r0.edges.find((x) => x.type === 'line' && Math.abs(x.a[1] - 20) < 1e-4 && Math.abs(x.b[1] - 20) < 1e-4);
+  P.addFeature(part, 'fillet', { edges: [{ faces: [...edge.faces], at: edge.at }], r: 5 });
+  const regen = K.regenerate(part, M), date = new Date('2026-01-01T00:00:00Z');
+  const { asAp203, AP203_SCHEMA } = await import(DEV + 'step-ap203.js');
+  const { readStep } = await import(DEV + 'step/read.js');
+  const X = await import(DEV + 'export.js');
+  const data = (t) => t.slice(t.indexOf('DATA;')).replace(/=APPLICATION_(CONTEXT|PROTOCOL_DEFINITION)\(.*/g, '');
+  const header = `FILE_SCHEMA(('${AP203_SCHEMA}'));`;
+  const a = SE.stepExact(regen, 'plate', { date, schema: 'AP242' }).text, c = SE.stepExact(regen, 'plate', { date, schema: 'AP203' }).text;
+  ok(c.includes(header) && /^AP203_CONFIGURATION_CONTROLLED_3D_DESIGN_.* 10303 403 2 /.test(AP203_SCHEMA), 'exact: the header names the AP203 edition 2 schema');
+  ok(/APPLICATION_CONTEXT\('configuration controlled 3d designs of mechanical parts and assemblies'\)/.test(c) && /APPLICATION_PROTOCOL_DEFINITION\('international standard','ap203_[a-z0-9_]+_mim_lf',2011,#1\)/.test(c) && /PRODUCT_DEFINITION_SHAPE\(/.test(c) && !/ap242|managed model/i.test(c), 'exact: AP203 application context, protocol and product structure');
+  ok(data(a) === data(c) && /CYLINDRICAL_SURFACE/.test(c), 'exact: the geometry records are the ones AP242 gets');
+  ok(asAp203(c) === c, 'turning an AP203 file into AP203 again changes nothing');
+  const steel = SE.stepExact(regen, 'plate', { date, schema: 'AP203', material: { name: 'Steel', density: 7.85 } }).text;
+  const back = readStep(new TextEncoder().encode(steel));
+  ok(!steel.includes('MATERIAL_DESIGNATION') && back.schema === 'AP203' && back.material?.name === 'Steel' && back.material?.density === 7.85, `material: no designation record; name and density read back (${back.schema}, ${back.material?.name})`);
+  const solids = [{ name: 'red', color: '#ff0000', positions: regen.mesh.positions, indices: regen.mesh.indices }];
+  const fa = X.stepFaceted(regen.mesh, 'plate', { date, schema: 'AP203' }).text, col = X.stepFaceted(null, 'asm', { date, schema: 'AP203', solids }).text;
+  ok(fa.includes(header) && data(fa) === data(X.stepFaceted(regen.mesh, 'plate', { date }).text), 'faceted: AP203 header, same geometry records');
+  ok(col.includes(header) && /COLOUR_RGB\('',1\.,0\.,0\.\)/.test(col) && /STYLED_ITEM\(/.test(col) && /MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION\(/.test(col), 'faceted assembly: the color is written');
+  const texts = { e242: a, e203: c, steel, f203: fa, col };
+  if (B && oc) {
+    const prim = oc.BRepPrimAPI_MakeBox ? new oc.BRepPrimAPI_MakeBox(10, 20, 30) : null;
+    if (prim) {
+      const k = B.stepText(oc, prim.Shape(), { name: 'box', schema: 'AP203' });
+      ok(k.includes(header) && !/ap242|managed model/i.test(k), 'exact kernel writer: AP203 header and protocol');
+      texts.kern = k;
+      prim.delete();
+    } else skip('exact kernel writer: no box primitive in this build');
+  } else skip('exact kernel writer: OpenCascade not loaded');
+  const names = Object.keys(texts), fs203 = names.map((n) => path.join(TMP, 'ap203-' + n + '.step'));
+  fs.mkdirSync(TMP, { recursive: true });
+  names.forEach((n, i) => fs.writeFileSync(fs203[i], texts[n]));
+  if (HAVE_OCP) {
+    const got = Object.fromEntries(ocpRead(fs203).map((x, i) => [names[i], x]));
+    for (const n of names) ok(got[n].read && got[n].valid, `${n}: the reference reader accepts it as a valid shape`);
+    ok(got.e203.volume === got.e242.volume && got.e203.faces === got.e242.faces && got.steel.volume === got.e242.volume, `reference reader: AP203 has the volume of AP242 (${got.e203.volume})`);
+  } else skip('reference reader (tools/partcraft-test/venv) not installed');
+  const va = readStep(new TextEncoder().encode(a)), vc = readStep(new TextEncoder().encode(c));
+  const vol = (r) => r.solids.reduce((sum, so) => { const p = so.positions, q = so.indices; let v = 0; for (let i = 0; i < q.length; i += 3) { const [x, y, z] = [q[i] * 3, q[i + 1] * 3, q[i + 2] * 3]; v += p[x] * (p[y + 1] * p[z + 2] - p[y + 2] * p[z + 1]) - p[x + 1] * (p[y] * p[z + 2] - p[y + 2] * p[z]) + p[x + 2] * (p[y] * p[z + 1] - p[y + 1] * p[z]); } return sum + v / 6; }, 0);
+  ok(vol(vc) === vol(va) && vol(vc) > 0, `the apps' own reader: same volume from AP203 and AP242 (${vol(vc)})`);
+}
+
 if (!KEEP) fs.rmSync(TMP, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed${skipped ? ', ' + skipped + ' skipped' : ''}`);
 process.exit(fail ? 1 : 0);

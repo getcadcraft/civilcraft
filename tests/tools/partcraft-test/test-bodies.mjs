@@ -548,7 +548,7 @@ print(json.dumps({'valid': BRepCheck_Analyzer(s).IsValid(), 'volume': g.Mass()})
     ok(P.fileVersion(part) === 3 && !part.bodyInfo, 'no names or hidden bodies: no bodyInfo key');
     BD.setBodyName(part, A.id, '  Base\u0007 plate  ');
     ok(BD.bodyLabel(part, A.id) === 'Base plate' && BD.autoBodyLabel(part, A.id) === 'Extrude1' && BD.bodyLabel(part, Bx.id) === 'Extrude2', 'a renamed body is called by its name everywhere bodyLabel is used (control characters and spaces trimmed); the other keeps its feature\'s name');
-    BD.setBodyName(part, A.id, 'x'.repeat(200));
+    BD.setBodyName(part, A.id, 'x'.repeat(BD.BODY_NAME_MAX + 200));
     ok(BD.bodyLabel(part, A.id).length === BD.BODY_NAME_MAX, `names are cut at ${BD.BODY_NAME_MAX} characters`);
     BD.setBodyName(part, A.id, '');
     ok(!part.bodyInfo && BD.bodyLabel(part, A.id) === 'Extrude1', 'clearing the name goes back to the feature\'s name and drops the entry');

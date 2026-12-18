@@ -1,13 +1,13 @@
 ---
-title: Buni eneo moja pamoja kwa Live TeamWork
-summary: Kinachobadilika katika CivilCraft unapokuwa kwenye kipindi cha Live TeamWork kutoka CadCraft Studio: pointi, njia, pedi na viwanja vya kila mtu katika mradi mmoja, uso unaojengwa kwenye kila dirisha, kutendua kwako mwenyewe, na kujiunga kutoka kivinjari kwenye mtandao uleule.
+title: Buni eneo moja pamoja kwa TeamWork
+summary: Kinachobadilika katika CivilCraft unapokuwa kwenye kipindi cha TeamWork kutoka CadCraft Studio: pointi, njia, pedi na viwanja vya kila mtu katika mradi mmoja, uso unaojengwa kwenye kila dirisha, kutendua kwako mwenyewe, na kujiunga kutoka kivinjari kwenye mtandao uleule.
 keywords: live, live teamwork, studio live, pamoja, kushirikiana, kipindi, shiriki moja kwa moja, jiunge, pointi, njia, uso, tin, kielekezi, kishale, kuonana, majina, rangi, uteuzi, tendua, mwenyeji
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Utakachojifunza
 
-Kinachotokea kwenye mradi wakati watu kadhaa wanaufanyia kazi kwa wakati mmoja. CadCraft Studio huanzisha na kujiunga na kipindi cha Live TeamWork (Shiriki moja kwa moja, Jiunge); ukurasa huu unahusu mradi wenyewe.
+Kinachotokea kwenye mradi wakati watu kadhaa wanaufanyia kazi kwa wakati mmoja. CadCraft Studio huanzisha na kujiunga na kipindi cha TeamWork (Shiriki moja kwa moja, Jiunge); ukurasa huu unahusu mradi wenyewe.
 
 ## Kila mtu anafanya kazi kwa wakati mmoja
 

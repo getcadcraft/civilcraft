@@ -1,13 +1,13 @@
 ---
-title: Veidot vienu objektu kopā ar Live TeamWork
-summary: Kas mainās CivilCraft, kamēr atrodaties Live TeamWork sesijā no CadCraft Studio: visu punkti, trases, platformas un zemesgabali vienā projektā, virsma, kas tiek veidota katrā logā, jūsu pašu atsaukšana un pievienošanās no pārlūkprogrammas tajā pašā tīklā.
+title: Veidot vienu objektu kopā ar TeamWork
+summary: Kas mainās CivilCraft, kamēr atrodaties TeamWork sesijā no CadCraft Studio: visu punkti, trases, platformas un zemesgabali vienā projektā, virsma, kas tiek veidota katrā logā, jūsu pašu atsaukšana un pievienošanās no pārlūkprogrammas tajā pašā tīklā.
 keywords: live, live teamwork, studio live, kopā, sadarboties, sesija, kopīgot live, pievienoties, punkti, trase, virsma, tin, kursors, rādītājs, redzēt viens otru, vārdi, krāsa, atlase, atsaukt, saimnieks
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Ko uzzināsiet
 
-Kas notiek ar projektu, kamēr vairāki cilvēki strādā pie tā vienlaikus. CadCraft Studio sāk un pievieno Live TeamWork sesiju (Kopīgot tiešsaistē, Pievienoties); šī lapa ir par pašu projektu.
+Kas notiek ar projektu, kamēr vairāki cilvēki strādā pie tā vienlaikus. CadCraft Studio sāk un pievieno TeamWork sesiju (Kopīgot tiešsaistē, Pievienoties); šī lapa ir par pašu projektu.
 
 ## Visi strādā vienlaikus
 

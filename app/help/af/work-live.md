@@ -1,13 +1,13 @@
 ---
-title: Ontwerp een terrein saam met Live TeamWork
-summary: Wat in CivilCraft verander terwyl jy in 'n Live TeamWork-sessie vanaf CadCraft Studio is: almal se punte, belynings, plekke en erwe in een projek, die oppervlak wat in elke venster gebou word, jou eie ontdoen, en aansluiting vanaf 'n blaaier op dieselfde netwerk.
+title: Ontwerp een terrein saam met TeamWork
+summary: Wat in CivilCraft verander terwyl jy in 'n TeamWork-sessie vanaf CadCraft Studio is: almal se punte, belynings, plekke en erwe in een projek, die oppervlak wat in elke venster gebou word, jou eie ontdoen, en aansluiting vanaf 'n blaaier op dieselfde netwerk.
 keywords: live, live teamwork, studio live, saam, samewerk, sessie, deel lewendig, sluit aan, punte, belyning, oppervlak, tin, kursor, aanwyser, sien mekaar, name, kleur, seleksie, ontdoen, gasheer
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Wat jy sal leer
 
-Wat met 'n projek gebeur terwyl verskeie mense tegelyk daaraan werk. CadCraft Studio begin en sluit aan by die Live TeamWork-sessie (Deel lewendig, Sluit aan); hierdie bladsy gaan oor die projek self.
+Wat met 'n projek gebeur terwyl verskeie mense tegelyk daaraan werk. CadCraft Studio begin en sluit aan by die TeamWork-sessie (Deel lewendig, Sluit aan); hierdie bladsy gaan oor die projek self.
 
 ## Almal werk tegelyk
 

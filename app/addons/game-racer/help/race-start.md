@@ -19,6 +19,16 @@ keywords: racer, race, game, fun, car, circuit, track, lap, ghost, time trial, w
 - **Race against rivals**: you start on the back of the grid with up to seven rivals; the first to finish the laps wins. Rivals follow the road, brake for corners, go to the inside, and move over for a car in the way.
 - **Time trial**: you alone. The ghost of your best lap drives with you from the second lap, and the figure next to your time says how far ahead or behind your best you are.
 
+## Race the people in a TeamWork session
+
+In a TeamWork session, everyone has the same drawing, so everyone gets the same circuit. Each person switches the add-on on and opens {{cmd:RACE}}.
+
+1. Tick {{ui:Race the people in this session (TeamWork)}}. The names of the people who are ready show under it.
+2. One of you chooses {{ui:Start for everyone ready}}. Their laps and circuit are used; your camera, look and controls stay yours.
+3. The lights count down in every window, and each window times its own car.
+
+There are no computer rivals in a shared race, and the cars pass through each other. Pausing stops only your car. View-only guests cannot race, and the host can turn add-ons off for the session. A shared race never draws into the file: with no closed outline, a demo circuit is driven from memory.
+
 ## Controls
 
 | Key | What it does |

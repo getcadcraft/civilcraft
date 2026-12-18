@@ -29,6 +29,10 @@ export const WORDS = {
     'clashfix.conflict': 'That fix changes an element another accepted fix already changes. Undo the other choice first.',
     'clashfix.none': 'No fix found within the limits for this clash.', 'clashfix.close': 'Close', 'clashfix.empty': 'No clashes to settle. Run the clash check first.',
     'clashfix.why': 'Why: {why}', 'clashfix.refused.model': 'the model did not take the change (see the status line)', 'clashfix.more': '{n} more', 'clashfix.failed': 'Could not apply the fixes: {why}',
+    'clashfix.like.fix': 'Fix all like this ({n})', 'clashfix.like.accept': 'Accept all like this ({n})',
+    'clashfix.like.title': 'Also takes this fix for every other clash between the same kinds of element that has it on offer. The number is how many others.',
+    'clashfix.like.fixed': '{n} fixed in one step.', 'clashfix.like.accepted': '{n} accepted.', 'clashfix.like.skipped': '{n} skipped: {why}.',
+    'clashfix.like.conflict': '{n} would change an element another fix already changes', 'clashfix.like.decided': '{n} already decided', 'clashfix.like.none': '{n} without that fix',
     'clashfix.limits': 'Limits: a run moves up to {shift}, a detour climbs up to {rise}, a column moves up to {col}, a gap of {gap} is kept round runs.',
   },
   'es-MX': {
@@ -59,6 +63,10 @@ export const WORDS = {
     'clashfix.conflict': 'Ese arreglo cambia un elemento que ya cambia otro arreglo aceptado. Deshaz primero la otra elección.',
     'clashfix.none': 'No se encontró un arreglo dentro de los límites para este choque.', 'clashfix.close': 'Cerrar', 'clashfix.empty': 'No hay choques que resolver. Corre primero la revisión de choques.',
     'clashfix.why': 'Por qué: {why}', 'clashfix.refused.model': 'el modelo no aceptó el cambio (ve la línea de estado)', 'clashfix.more': '{n} más', 'clashfix.failed': 'No se pudieron aplicar los arreglos: {why}',
+    'clashfix.like.fix': 'Arreglar todos los de este tipo ({n})', 'clashfix.like.accept': 'Aceptar todos los de este tipo ({n})',
+    'clashfix.like.title': 'También toma este arreglo para cada otro choque entre los mismos tipos de elemento que lo tenga disponible. El número es cuántos otros.',
+    'clashfix.like.fixed': '{n} arreglados en un solo paso.', 'clashfix.like.accepted': '{n} aceptados.', 'clashfix.like.skipped': '{n} omitidos: {why}.',
+    'clashfix.like.conflict': '{n} cambiarían un elemento que ya cambia otro arreglo', 'clashfix.like.decided': '{n} ya decididos', 'clashfix.like.none': '{n} sin ese arreglo',
     'clashfix.limits': 'Límites: un tramo se mueve hasta {shift}, un desvío sube hasta {rise}, una columna se mueve hasta {col}, se deja un espacio de {gap} alrededor de los tramos.',
   },
 };

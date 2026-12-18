@@ -460,6 +460,68 @@ export async function runOrs4AsmTests({ ok, section, M = null }) {
     ok(/package:\/\/my_rig\/meshes\//.test(exportRobot(four, buildsOf(four), { stl: stlBinary, formats: ['urdf'], packageName: 'my_rig' }).files[0].data), 'a ROS package name gives package:// mesh addresses');
   }
 
+  section('MW.919 the semantic description (SRDF) beside the URDF');
+  {
+    const { exportRobot, robotModel, srdfGroups } = await import(DEV + 'asm-robot.js');
+    const ST = await import(DEV + 'asm-states.js');
+    const { stlBinary } = await import(DEV + 'export.js');
+    const { readUrdf, parseXml } = await import(DEV + 'motion/urdf.js');
+    // a small robot arm: two hinged links stacked on a base, a tool fixed to the last, a post on the base that the arm can hit
+    const armA = block('Upper', 40, 4, 5, 0, -2), armB = block('Fore', 30, 4, 5, 0, -2), tool = block('Tool', 6, 4, 5, 0, -2), post = block('Post', 4, 4, 30, -2, -2);
+    const asm = A.newAssembly('Small arm');
+    const b = A.insertPart(asm, base.part);
+    const up = A.insertPart(asm, armA.part), fore = A.insertPart(asm, armB.part), tl = A.insertPart(asm, tool.part);
+    const j1 = A.addJoint(asm, 'revolute', { inst: b.id, plane: face(base, 'end') }, { inst: up.id, plane: face(armA, 'start') });
+    const j2 = A.addJoint(asm, 'revolute', { inst: up.id, plane: face(armA, 'end') }, { inst: fore.id, plane: face(armB, 'start') });
+    A.addJoint(asm, 'rigid', { inst: fore.id, plane: face(armB, 'end') }, { inst: tl.id, plane: face(tool, 'start') });
+    A.insertPart(asm, post.part, { place: V.translation([30, 0, 10]) });
+    j1.angle = 30; j2.angle = -45; ST.captureState(asm, 'Folded & "low"');
+    j1.angle = 0; j2.angle = 0; ST.captureState(asm, 'Home');
+    const builds = buildsOf(asm);
+    const run = (more = {}) => exportRobot(asm, builds, { stl: stlBinary, formats: ['urdf'], density: 2.7, srdf: { M, ...more } });
+    const out = run();
+    const file = out.files.find((f) => f.name === 'Small_arm.srdf');
+    ok(!!file, 'the export holds Small_arm.srdf beside the URDF: ' + out.files.map((f) => f.name).join(' '));
+    const doc = parseXml(file.data);
+    const urdf = readUrdf(out.files.find((f) => f.name === 'Small_arm.urdf').data).robot;
+    const of = (tag) => doc.children.filter((c) => c.tag === tag);
+    ok(doc.tag === 'robot' && doc.attrs.name === urdf.name, 'well-formed XML, a robot of the URDF\'s name');
+    const links = [], joints = [];
+    (function walk(el) {
+      for (const k of ['base_link', 'tip_link', 'parent_link', 'child_link', 'link1', 'link2']) if (el.attrs[k]) links.push(el.attrs[k]);
+      if (el.tag === 'link') links.push(el.attrs.name);
+      if (el.tag === 'joint') joints.push(el.attrs.name);
+      el.children.forEach(walk);
+    })(doc);
+    ok(links.length > 5 && links.every((n) => urdf.links.has(n)) && joints.length === 4 && joints.every((n) => urdf.names.includes(n)), 'every link and joint it names is in the URDF');
+    const chain = of('group')[0].children[0];
+    ok(of('group').length === 2 && of('group')[0].attrs.name === 'arm' && chain.tag === 'chain' && chain.attrs.base_link === 'Base_1' && chain.attrs.tip_link === 'Fore_1', 'one group for the one chain, base to tip, and one for the tool: ' + chain.attrs.base_link + ' → ' + chain.attrs.tip_link);
+    const ee = of('end_effector')[0];
+    ok(ee && ee.attrs.parent_link === 'Fore_1' && ee.attrs.group === 'arm_tool' && ee.attrs.parent_group === 'arm', 'the fixed tool is the end effector');
+    ok(of('virtual_joint')[0].attrs.child_link === 'Base_1', 'a virtual joint ties the base to the world');
+    const states = of('group_state');
+    const val = (s, j) => Number(s.children.find((c) => c.attrs.name === j).attrs.value);
+    ok(states.map((s) => s.attrs.name).join('|') === 'Folded & "low"|Home' && Math.abs(val(states[0], j1.name) - Math.PI / 6) < 1e-12 && Math.abs(val(states[0], j2.name) + Math.PI / 4) < 1e-12 && val(states[1], j1.name) === 0, 'the saved positions are named states, in radians');
+    const off = of('disable_collisions').map((e) => [[e.attrs.link1, e.attrs.link2].sort().join('+'), e.attrs.reason]);
+    const reason = (a, c) => off.find((x) => x[0] === [a, c].sort().join('+'))?.[1];
+    ok(reason('Base_1', 'Upper_1') === 'Adjacent' && reason('Upper_1', 'Fore_1') === 'Adjacent' && reason('Fore_1', 'Tool_1') === 'Adjacent' && reason('Base_1', 'Post_1') === 'Adjacent', 'links joined by a joint: Adjacent');
+    ok(reason('Base_1', 'Fore_1') === 'Never' && reason('Base_1', 'Tool_1') === 'Never', 'the forearm and tool run above the base and never touch it: Never');
+    ok(reason('Upper_1', 'Post_1') === undefined && reason('Fore_1', 'Post_1') === undefined, 'the post can be hit, so those pairs stay checked');
+    ok(run().files.find((f) => f.name === 'Small_arm.srdf').data === file.data, 'the same input twice gives the same file');
+    ok(out.notes.some((n) => /sampled positions/.test(n)), 'the report says the Never pairs come from sampling');
+    const renamed = run({ names: { Fore_1: 'manipulator' } }).files.find((f) => f.name.endsWith('.srdf')).data;
+    ok(/<group name="manipulator">/.test(renamed) && /group="manipulator"/.test(renamed) && /parent_group="manipulator"/.test(renamed), 'a renamed group carries through');
+    ok(throws(() => run({ names: { Fore_1: 'two words' } }), /cannot be used/) && throws(() => exportRobot(asm, builds, { stl: stlBinary, formats: ['sdf'], srdf: { M } }), /Tick URDF/), 'a bad group name, or SRDF without URDF: refused in words');
+    ok(!exportRobot(asm, builds, { stl: stlBinary, formats: ['urdf'] }).files.some((f) => f.name.endsWith('.srdf')), 'unticked: no SRDF');
+
+    // a second branch from the base: one group per chain
+    const other = A.insertPart(asm, armA.part, { pid: up.part });
+    A.addJoint(asm, 'slider', { inst: b.id, plane: face(base, 'end') }, { inst: other.id, plane: face(armA, 'start') });
+    const two = srdfGroups(robotModel(asm, buildsOf(asm)));
+    ok(two.map((g) => g.name).join() === 'arm_1,arm_2' && two[0].chain.tip !== two[1].chain.tip && two.every((g) => g.chain.joints.length >= 1), 'two branches, two groups: ' + two.map((g) => g.name + ' → ' + g.chain.tip).join(', '));
+    ok(throws(() => exportRobot(asm, buildsOf(asm), { stl: stlBinary, formats: ['urdf'], srdf: { M, names: { [two[0].chain.tip]: 'x', [two[1].chain.tip]: 'X' } } }), /used twice/), 'two groups of one name: refused');
+  }
+
   return {};
 }
 

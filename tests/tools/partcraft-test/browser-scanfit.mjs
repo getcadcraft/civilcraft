@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// gpu-with: tools/nurbs/scan-fixtures.mjs tools/partcraft-test/mesh-solid-fixtures.mjs public_html/assets/apps/partcraft/dev public_html/assets/vendor/manifold-3d public_html/assets/js
 /**
  * browser-scanfit.mjs — 0.9 SU.1082 (session reverse-nurbs-09) in PartCraft's real page, headless Chromium on /lab/partcraft (rule 49): the
  * Surfaces workspace's Scan group. A cylinder (radius 15, height 60) is made by Cylinder solid and baked into the part, so the part's mesh is a
@@ -8,17 +9,21 @@
  * closed form) and the panel Undo takes it back. A part with no body says so in words. No console errors.
  *   PC_EXACT=0 node tools/partcraft-test/browser-scanfit.mjs [--state <file>] [--out <dir>]
  */
+import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const { roundedBox, roundedVolume, binaryStl } = await import(path.join(HERE, '../nurbs/scan-fixtures.mjs'));
+const { bentTube, roundedBox, roundedVolume, binaryStl } = await import(pathToFileURL(path.join(HERE, '../nurbs/scan-fixtures.mjs')).href);
 const DEV = path.join(HERE, '../../public_html/assets/apps/partcraft/dev/');
+
+const { wavyBlock } = await import(pathToFileURL(path.join(HERE, 'mesh-solid-fixtures.mjs')).href);
 
 export async function run(h) {
   const { page, ok, pc, built, shot } = h;
+  await h.open('/lab/partcraft?workspace=standard');   // the classic layout these checks click through, whatever the lab's default is
   console.log('\n== SU.1082 scan fit in the Surfaces workspace');
-  const P = await import(DEV + 'part.js');
+  const P = await import(pathToFileURL(DEV + 'part.js').href);
   await pc((t) => window.partcraft.openText(t, 'Scan.partcraft.json'), P.toJSON(P.newPart('Scan')));
   await built();
   await page.selectOption('[data-workspace]', 'surfaces');
@@ -107,10 +112,103 @@ export async function run(h) {
   const l3 = (await page.$('[data-nurbs-error]')) ? 'ERROR ' + await page.textContent('[data-nurbs-error]') : await status();
   const vol3 = Number((l3.match(/Volume ([\d.]+) mm/) || [])[1]), want3 = roundedVolume(A, B, C, R);
   ok(Math.abs(vol3 - want3) / want3 < 0.005, 'the filleted box stitches to a closed solid: volume ' + vol3 + ' vs ' + want3.toFixed(0) + ' mm3 - ' + l3.slice(0, 100));
+  console.log('== MW.931: a quarter bend of tube and a full ring (R 30, r 5, 0.01 mm noise), tilted, as the part\'s body');
+  for (const [label, angle, opts, want] of [
+    ['quarter bend', Math.PI / 2, { caps: true, turn: 0.4 }, Math.PI * 25 * 30 * Math.PI / 2],
+    ['full ring', 2 * Math.PI, { turn: 0.4 }, Math.PI * 25 * 30 * 2 * Math.PI],
+    ['bend between straight legs', Math.PI / 2, { caps: true, legs: 40 }, Math.PI * 25 * (30 * Math.PI / 2 + 80)],
+  ]) {
+    await pc((t) => window.partcraft.openText(t, 'Bend.partcraft.json'), P.toJSON(P.newPart('Bend')));
+    await built();
+    await page.setInputFiles('[data-file]', { name: 'bend.stl', mimeType: 'model/stl', buffer: binaryStl(bentTube(30, 5, angle, { noise: 0.01, ...opts })) });
+    await page.waitForSelector('[data-mesh-import]');
+    await page.click('.pc-dialog button[data-key="new"]');
+    await page.waitForFunction(() => window.partcraft.part.features.length === 1);
+    await built();
+    await page.selectOption('[data-workspace]', 'surfaces');
+    await page.waitForSelector('[data-nurbs-panel]');
+    await page.click('[data-nurbs-start="scan.fit"]');
+    await opt('tol', '0.1');
+    await page.click('[data-nurbs-run]');
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-nurbs-scan-row]')].some((r) => /Torus/.test(r.textContent)), null, { timeout: 90000 });
+    const rs = await page.$$eval('[data-nurbs-scan-row]', (r) => r.map((x) => ({ ok: x.dataset.ok, t: x.textContent })));
+    const tor = rs.filter((r) => /Torus/.test(r.t)), rr = Number((tor[0]?.t.match(/(?<!ring )radius ([\d.]+) mm/) || [])[1]), RR = Number((tor[0]?.t.match(/ring radius ([\d.]+) mm/) || [])[1]);
+    ok(tor.length === 1 && Math.abs(rr - 5) < 0.025 && Math.abs(RR - 30) < 0.15, label + ': one torus, radius ' + rr + ' (truth 5), ring radius ' + RR + ' (truth 30) - ' + rs.map((r) => r.t).join(' | ').slice(0, 300));
+    ok(rs.every((r) => r.ok === '1' && !/fillet/.test(r.t)), label + ': every face within 0.1 mm, no fillet named');
+    await shot('scanfit-' + label.replace(/ /g, '-'));
+    await page.click('[data-nurbs-start="scan.solid"]');
+    await page.click('[data-nurbs-run]');
+    await page.waitForSelector('[data-nurbs-solid], [data-nurbs-error]', { timeout: 60000 });
+    const ln = (await page.$('[data-nurbs-error]')) ? 'ERROR ' + await page.textContent('[data-nurbs-error]') : await status();
+    const vl = Number((ln.match(/Volume ([\d.]+) mm/) || [])[1]);
+    ok(Math.abs(vl - want) / want < 0.01, label + ': stitches, volume ' + vl + ' vs ' + want.toFixed(0) + ' mm3 - ' + ln.slice(0, 100));
+  }
+  console.log('== MW.941: mesh to solid, one command (a block with two holes and rounded edges; a free-form top; PLY)');
+  const stlZ = (m) => binaryStl({ indices: m.indices, positions: Float64Array.from(m.positions, (v, i) => (i % 3 === 0 ? v : i % 3 === 1 ? -m.positions[i + 1] : m.positions[i - 1])) });
+  const openMesh = async (name, mimeType, buffer) => {
+    await pc((t) => window.partcraft.openText(t, 'Mesh.partcraft.json'), P.toJSON(P.newPart('Mesh')));
+    await built();
+    await page.selectOption('[data-workspace]', 'design').catch(() => {});
+    await page.setInputFiles('[data-file]', { name, mimeType, buffer });
+    await page.waitForSelector('[data-mesh-import]');
+    await page.click('.pc-dialog button[data-key="new"]');
+    await page.waitForFunction(() => window.partcraft.part.features.length === 1);
+    await built();
+    await page.selectOption('[data-workspace]', 'surfaces');
+    await page.click('.pc-tools [data-cmd="surfaces-mesh"]');
+    await page.waitForSelector('[data-mesh-solid]', { timeout: 120000 });
+    return page.$eval('[data-mesh-solid]', (d) => ({ kind: d.dataset.meshSolid, step: d.dataset.meshSolidStep, lines: [...d.querySelectorAll('[data-mesh-solid-report] li')].map((l) => l.textContent), faces: [...d.querySelectorAll('[data-mesh-solid-faces] li')].map((l) => l.textContent) }));
+  };
+  const take = async (key) => {
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click(`.pc-dialog button[data-key="${key}"]`)]);
+    const text = fs.readFileSync(await d.path(), 'utf8');
+    await page.waitForSelector('[data-mesh-solid]');
+    return { name: d.suggestedFilename(), text };
+  };
+  // the block, built in the app itself: a box, all edges rounded, two through holes; then saved as STL and PLY (Z up)
+  const bk = P.newPart('Block');
+  P.addFeature(bk, 'shape', { kind: 'box', length: 60, width: 40, height: 20 });
+  P.addFeature(bk, 'fillet', { r: 3, edgeRule: 'sharp' });
+  for (const at of [[-15, 0], [15, 5]]) P.addFeature(bk, 'shape', { kind: 'cylinder', diameter: 8, height: 20, op: 'cut', reverse: false, plane: { kind: 'fixed', o: [0, 20, 0], n: [0, 1, 0] }, at });
+  await pc((t) => window.partcraft.openText(t, 'Block.partcraft.json'), P.toJSON(bk));
+  await built();
+  const bm = await pc(() => ({ positions: Array.from(window.partcraft.regen.mesh.positions), indices: Array.from(window.partcraft.regen.mesh.indices) }));
+  const blockStl = stlZ(bm);
+  let blockPly = `ply\nformat ascii 1.0\nelement vertex ${bm.positions.length / 3}\nproperty float x\nproperty float y\nproperty float z\nelement face ${bm.indices.length / 3}\nproperty list uchar int vertex_indices\nend_header\n`;
+  for (let i = 0; i < bm.positions.length; i += 3) blockPly += `${bm.positions[i]} ${-bm.positions[i + 2]} ${bm.positions[i + 1]}\n`;
+  for (let i = 0; i < bm.indices.length; i += 3) blockPly += `3 ${bm.indices[i]} ${bm.indices[i + 1]} ${bm.indices[i + 2]}\n`;
+  let mr = await openMesh('block.stl', 'model/stl', blockStl);
+  console.log('  ' + mr.lines.join('\n  '));
+  const meshVolume = await pc(() => window.partcraft.regen.stats.volume);
+  ok(mr.kind === 'features' && mr.step === 'exact', 'the block is read as features with an exact STEP: ' + mr.kind + ' ' + mr.step);
+  ok(mr.lines.some((l) => /Hole, diameter 8 mm, through/.test(l)) && mr.lines.some((l) => /Round, radius 3 mm, on edges: 12/.test(l)), 'two holes and 12 rounds of radius 3 are reported');
+  ok(mr.faces.length === 20 && mr.faces.every((l) => /largest distance [\d.]+ mm/.test(l)) && mr.faces.filter((l) => /cylinder|round/.test(l) && /radius/.test(l)).length === 14, 'each face is listed with its surface and largest distance: ' + mr.faces.length);
+  await page.click('[data-mesh-solid-faces] summary');
+  await shot('meshsolid-report');
+  const stp = await take('step');
+  ok(/\.step$/.test(stp.name) && (stp.text.match(/CYLINDRICAL_SURFACE/g) || []).length >= 14, 'STEP downloads with ' + (stp.text.match(/CYLINDRICAL_SURFACE/g) || []).length + ' cylindrical surfaces');
+  const scr = await take('script');
+  ok(/shape Box1[\s\S]*fillet Round1[\s\S]*shape Hole1[\s\S]*shape Hole2/.test(scr.text), 'the script is a box, rounds and two holes (' + scr.name + ')');
+  await page.click('.pc-dialog button[data-key="open"]');
+  await page.waitForFunction(() => window.partcraft.part.features.length === 4);
+  await built();
+  const v = await pc(() => window.partcraft.regen.stats.volume);
+  ok(Math.abs(v - meshVolume) / meshVolume <= 0.001, 'the script\'s steps rebuild to ' + v.toFixed(1) + ' mm3, the mesh ' + meshVolume.toFixed(1));
+  await shot('meshsolid-as-part');
+  mr = await openMesh('wavy.stl', 'model/stl', stlZ(wavyBlock()));
+  console.log('  ' + mr.lines.join('\n  '));
+  ok(mr.kind === 'import' && !!mr.step, 'free-form: one body with a STEP (' + mr.step + ')');
+  const s2 = await take('step'), c2 = await take('script');
+  ok(/ISO-10303-21/.test(s2.text) && (c2.text.match(/^import /gm) || []).length === 1 && /One import line/.test(c2.text), 'free-form: STEP, and a script of one import line that says so');
+  await page.click('.pc-dialog button[data-key="cancel"]');
+  mr = await openMesh('block.ply', 'application/octet-stream', Buffer.from(blockPly));
+  ok(mr.kind === 'features', 'the same block from a PLY file: ' + mr.kind);
+  await page.click('.pc-dialog button[data-key="cancel"]');
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join(' | ') : ''));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.env.PC_EXACT ??= '0';   // the mesh kernel alone, as shipped
   const { startHarness, cliArgs } = await import('./browser-harness.mjs');
   const args = cliArgs();
   if (!process.argv.includes('--out')) args.out = path.join(HERE, '../../tmp/shots/partcraft-scanfit');

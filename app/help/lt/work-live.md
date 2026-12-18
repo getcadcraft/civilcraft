@@ -1,13 +1,13 @@
 ---
-title: Projektuokite vieną vietovę kartu su Live TeamWork
-summary: Kas keičiasi CivilCraft, kai esate Live TeamWork sesijoje programoje CadCraft Studio: visų taškai, trasos, aikštelės ir parceliai viename projekte, paviršius, sukuriamas kiekviename lange, jūsų asmeninis atšaukimas ir prisijungimas iš naršyklės tame pačiame tinkle.
+title: Projektuokite vieną vietovę kartu su TeamWork
+summary: Kas keičiasi CivilCraft, kai esate TeamWork sesijoje programoje CadCraft Studio: visų taškai, trasos, aikštelės ir parceliai viename projekte, paviršius, sukuriamas kiekviename lange, jūsų asmeninis atšaukimas ir prisijungimas iš naršyklės tame pačiame tinkle.
 keywords: live, live teamwork, studio live, kartu, bendradarbiauti, sesija, dalytis gyvai, prisijungti, taškai, trasa, paviršius, tin, žymeklis, rodyklė, matyti vienas kitą, vardai, spalva, pasirinkimas, atšaukti, šeimininkas
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Ką sužinosite
 
-Kas nutinka projektui, kai keli žmonės dirba su juo tuo pačiu metu. CadCraft Studio pradeda ir prisijungia prie Live TeamWork sesijos (Dalytis gyvai, Prisijungti); šis puslapis apie patį projektą.
+Kas nutinka projektui, kai keli žmonės dirba su juo tuo pačiu metu. CadCraft Studio pradeda ir prisijungia prie TeamWork sesijos (Dalytis gyvai, Prisijungti); šis puslapis apie patį projektą.
 
 ## Visi dirba vienu metu
 

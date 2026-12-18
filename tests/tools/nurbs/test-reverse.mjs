@@ -5,7 +5,7 @@
  *   node tools/nurbs/test-reverse.mjs [--verbose]
  */
 import * as N from '../../lib/nurbs/index.js';
-import { roundedCan, roundedCanVolume, varFilletBlock } from './scan-fixtures.mjs';
+import { bentTube, roundedCan, roundedCanVolume, varFilletBlock } from './scan-fixtures.mjs';
 const VERBOSE = process.argv.includes('--verbose');
 let pass = 0, fail = 0;
 const ok = (c, m, x = '') => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m + (x ? ' - ' + x : '')); } else { fail++; console.log('  FAIL ' + m + (x ? ' - ' + x : '')); } };
@@ -350,6 +350,32 @@ for (const [label, law] of [['linear', (x) => 2 + 4 * x / 60], ['quadratic', (x)
   const want = W * D * Hh - cut;
   ok(e === null && sd && Math.abs(sd.report.volume - want) / want < 0.003, label + ': scan.solid closes it, volume ' + (sd ? sd.report.volume.toFixed(0) : '-') + ' vs ' + want.toFixed(0) + ' closed form', String(e) + (sd ? ' weld ' + sd.report.weld : ''));
   info(label + ' variable fillet: law ' + vf.model.law.map((q) => 'x ' + q.at[0].toFixed(1) + ' r ' + q.r.toFixed(3) + ' (' + law(Math.max(0, Math.min(W, q.at[0]))).toFixed(3) + ')').join(', ') + '; rms ' + vf.stats.rms.toFixed(4) + ' max ' + vf.stats.max.toFixed(4) + (sd ? '; volume ' + sd.report.volume.toFixed(1) + ' vs ' + want.toFixed(1) : '') + '; ' + r.report.ms + ' ms');
+}
+
+// ---- MW.931: a torus is found anywhere, with no cylinder or cone to give the axis: bent tubes and rings (R 30, r 5, 0.01 mm noise)
+console.log('== tori anywhere: bends and rings');
+{
+  const Q = Math.PI / 2, R = 30, r = 5, tube = Math.PI * r * r;
+  for (const [label, angle, opt, kinds, length] of [
+    ['open quarter bend', Q, {}, 'torus', 0],
+    ['capped quarter bend', Q, { caps: true }, 'plane,plane,torus', R * Q],
+    ['full ring', 4 * Q, {}, 'torus', R * 4 * Q],
+    ['tilted half bend', 2 * Q, { caps: true, turn: 0.7 }, 'plane,plane,torus', R * 2 * Q],
+    ['bend between straight legs', Q, { caps: true, legs: 40 }, 'cylinder,cylinder,plane,plane,torus', R * Q + 80],
+    ['U bend between straight legs', 2 * Q, { caps: true, legs: 40 }, 'cylinder,cylinder,plane,plane,torus', R * 2 * Q + 80],
+  ]) {
+    const res = N.reverse.fit(bentTube(R, r, angle, { noise: 0.01, ...opt }), { tol: 0.1 }), tor = res.patches.find((p) => p.kind === 'torus');
+    ok(res.patches.map((p) => p.kind).sort().join() === kinds && res.unfitted.length === 0, label + ': ' + kinds, res.patches.map((p) => p.kind).join(','));
+    if (!tor) continue;
+    ok(near(tor.model.R, R, 0.005 * R) && near(tor.model.r, r, 0.005 * r), label + ': both radii within 0.5 percent', 'R ' + tor.model.R.toFixed(4) + ' r ' + tor.model.r.toFixed(4));
+    ok(res.patches.every((p) => p.stats.max <= 0.1) && res.report.fillets.length === 0, label + ': within the tolerance, a bend is not called a fillet', res.patches.map((p) => p.stats.max.toFixed(3)).join(' '));
+    if (!length) continue;
+    let sd = null; const e = code(() => { sd = N.tools.run(N.reverse.intoDoc(N.doc, N.doc.newDoc(), res).doc, 'scan.solid', { gap: 0.5 }); });
+    const want = tube * length;
+    ok(e === null && sd && Math.abs(sd.report.volume - want) / want < 0.01, label + ': stitches, volume ' + (sd ? sd.report.volume.toFixed(0) : '-') + ' vs ' + want.toFixed(0), String(e));
+  }
+  const listed = N.tools.run(N.doc.newDoc(), 'scan.fit', { tol: 0.1 }, { scan: bentTube(R, r, 4 * Q, { noise: 0.01 }) }).report.scan.list[0];
+  ok(listed.kind === 'torus' && near(listed.radius, r, 0.025) && near(listed.ring, R, 0.15), 'the fit list carries the tube radius and the ring radius', JSON.stringify([listed.kind, listed.radius, listed.ring]));
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

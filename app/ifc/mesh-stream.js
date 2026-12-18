@@ -23,14 +23,14 @@ const jobs = new Map();
 
 export function meshWorkerUsable() { return typeof Worker !== 'undefined' && !(typeof window !== 'undefined' && window.ccIfcGeoWorker === false); }
 
-export async function meshesInWorker(file, { settings = {}, booleans = false, passes = [null], sliceMs = 8, onPieces = () => {}, worker: want = true } = {}) {
+export async function meshesInWorker(file, { settings = {}, booleans = false, passes = [null], sliceMs = 8, onPieces = () => {}, worker: want = true, share = false } = {}) {
   if (!want || !meshWorkerUsable()) return null;
   const st = await start();
   if (!st || (booleans && !st.booleans)) return null;   // the page would cut openings the worker cannot: the same model only from the page
   const id = ++seq;
   const ix = file.ix;
   // the index as it is (typed arrays copied by the structured clone); the bytes as a copy we hand over
-  const msg = { cmd: 'stream', id, bytes: null, ix: { ...ix }, settings, passes, sliceMs };
+  const msg = { cmd: 'stream', id, bytes: null, ix: { ...ix }, settings, passes, sliceMs, share };
   const copy = file.bytes.slice();
   msg.bytes = copy.buffer;
   return new Promise((resolve, reject) => {

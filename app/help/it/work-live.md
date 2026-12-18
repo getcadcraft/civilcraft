@@ -1,13 +1,13 @@
 ---
-title: Progettare un unico sito insieme con Live TeamWork
-summary: Cosa cambia in CivilCraft durante una sessione Live TeamWork da CadCraft Studio: punti, tracciati, piazzali e particelle di tutti in un unico progetto, la superficie costruita in ogni finestra, il proprio annulla e l'accesso da un browser sulla stessa rete.
+title: Progettare un unico sito insieme con TeamWork
+summary: Cosa cambia in CivilCraft durante una sessione TeamWork da CadCraft Studio: punti, tracciati, piazzali e particelle di tutti in un unico progetto, la superficie costruita in ogni finestra, il proprio annulla e l'accesso da un browser sulla stessa rete.
 keywords: live, live teamwork, studio live, insieme, collaborare, sessione, condividi live, partecipa, punti, tracciato, superficie, tin, cursore, puntatore, vedersi a vicenda, nomi, colore, selezione, annulla, host
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Cosa si impara
 
-Cosa succede a un progetto mentre più persone vi lavorano contemporaneamente. CadCraft Studio avvia e unisce la sessione Live TeamWork (Condividi in Live, Partecipa); questa pagina riguarda il progetto stesso.
+Cosa succede a un progetto mentre più persone vi lavorano contemporaneamente. CadCraft Studio avvia e unisce la sessione TeamWork (Condividi in Live, Partecipa); questa pagina riguarda il progetto stesso.
 
 ## Tutti lavorano insieme
 

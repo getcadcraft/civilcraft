@@ -6,6 +6,9 @@
  *  2. A wedge: offsetting the top keeps the walls' slope.   3. Two faces of a box at once, corners stay sharp.
  *  4. An opened STEP plate with holes: offset a flat face, delete a hole with Defeature.
  *  5. A part with a seam on a flat side: Merge faces, the line is gone, a sketch on the face covers all of it, save and reopen.
+ *  6. MW.921: opened STEP files with a split hole wall and a split bend (step-split-fixture.mjs): Merge faces on round faces.
+// gpu-with: fixtures/step/plate.step public_html/assets/apps/partcraft/dev
+ *   flock -w 1500 /var/lock/cmp-browser.lock tools/gpu-remote/run.sh --session mw921 --lab --with public_html/assets/apps/partcraft/dev -- tools/partcraft-test/browser-directface.mjs
  *   PC_EXACT=0 node tools/partcraft-test/browser-directface.mjs
  */
 import fs from 'node:fs';
@@ -212,6 +215,78 @@ try {
   await page.keyboard.press('Escape'); await menu('mergefaces');
   f = await feat(await last()); s = await state1();
   ok(f.all === true && s.faces.length === 6, `nothing picked: every seam of the part merged, ${s.faces.length} faces`);
+
+  // 6. MW.921: an opened STEP file whose hole wall is two half cylinders, and a bracket whose bend is in two strips
+  const { splitHoleStep, splitBendStep } = await import('./step-split-fixture.mjs');
+  const openStep = async (name, text) => {
+    await newPart();
+    fs.writeFileSync(path.join(h.OUT, name), text);
+    await page.setInputFiles('[data-file]', path.join(h.OUT, name));
+    await page.waitForSelector('.pc-dialog');
+    await page.click('.pc-dialog button[data-key="new"]');
+    await page.waitForFunction(() => window.partcraft.part.features.length === 1);
+    await settle(); await iso();
+  };
+  const walls = async () => (await seen()).filter((q) => q.type === 'cylinder');
+  await openStep('mw921-hole.step', splitHoleStep({}));
+  let w = await walls(); const v6 = (await state1()).vol;
+  ok(w.length === 2 && (await topOf()).length === 1, `split hole opened: ${w.length} half walls, ${(await topOf()).length} top face`);
+  await shot('mw921-1-split');
+  // the two halves picked and merged from the right-click menu
+  await pc(() => window.partcraft.view.view('top')); await page.waitForTimeout(400);
+  const halves = await walls();
+  const onHalf = async (f) => { await pc(() => window.partcraft.view.view('iso')); await page.waitForTimeout(300); return pixelOf(f.i, [f.at[0], 19, f.at[2]]); };   // the far wall shows through the hole, near its top
+  let px = (await onHalf(halves[0])) || (await onHalf(halves[1]));
+  ok(!!px, 'a half wall can be picked in the view');
+  if (px) {
+    await page.mouse.move(px[0], px[1]); await page.waitForTimeout(150);
+    await page.mouse.click(px[0], px[1], { button: 'right' });
+    await page.waitForTimeout(400);
+    const menuItems = await page.$$eval('[data-face-menu] button, [data-face-menu] a, [data-face-menu] li', (l) => l.map((x) => x.textContent.trim()));
+    ok(menuItems.includes('Merge faces') && !menuItems.includes('Offset face'), 'a round face offers Merge faces (not Offset face): ' + menuItems.join(', '));
+    await shot('mw921-2-menu');
+    await page.keyboard.press('Escape');
+  }
+  await page.keyboard.press('Escape');
+  await menu('mergefaces');
+  f = await feat(await last()); w = await walls(); s = await state1();
+  ok(f.type === 'mergefaces' && f.all === true && w.length === 1 && near(s.vol, v6, 1e-6) && s.closed && !s.bad.length, `all faces: one wall, volume ${s.vol.toFixed(2)}`);
+  const note = await page.locator('[data-merged-faces]').first();
+  ok((await note.getAttribute('data-merged-faces')) === '2' && (await note.getAttribute('data-merged-groups')) === '1', 'the step says: ' + (await note.textContent()));
+  ok(/All faces of the body picked/.test(await props()), 'the checkbox says all faces of the body');
+  await shot('mw921-3-merged');
+  await undo(); ok((await walls()).length === 2, 'Undo: two halves again');
+  await redo(); ok((await walls()).length === 1, 'Redo: one wall');
+  // a later step that pointed at a half finds the merged wall
+  const gone = halves.map((q) => q.name);
+  const found = await pc(async (names) => { const B = await import('/assets/apps/partcraft/dev/brep.js'), fs_ = window.partcraft.regen.faces; return names.map((n) => B.findFace(fs_, { name: n })); }, gone);
+  ok(found.every((j) => j >= 0) && found[0] === found[1], `references to ${gone.join(' and ')} resolve to the merged face (${found.join()})`);
+  const t6 = (await topOf())[0];
+  await page.keyboard.press('Escape'); await clickFace(t6, { near: [t6.at[0] - 14, t6.at[1], t6.at[2]] });
+  await page.click('[data-face-action="extrude"]'); await settle();
+  s = await state1();
+  ok(!s.bad.length && near(s.vol - v6, t6.area * 10, 3), `a sketch on the top sees one face: extruded 10 adds ${(s.vol - v6).toFixed(2)} (${(t6.area * 10).toFixed(2)})`);
+  await shot('mw921-4-sketch');
+
+  // the bracket: converted and laid flat without and with the merge
+  const flatArea = async (merged) => {
+    await openStep('mw921-bend.step', splitBendStep({}));
+    if (merged) { await page.keyboard.press('Escape'); await menu('mergefaces'); }
+    const big = (await seen()).filter((q) => q.type === 'plane').sort((a, b) => b.area - a.area)[0];
+    const made = await pc(async (i) => {
+      const P = await import('/assets/apps/partcraft/dev/part.js'), B = await import('/assets/apps/partcraft/dev/brep.js'), app = window.partcraft;
+      app.host.commit('Convert', () => { P.addFeature(app.part, 'sheetconvert', { face: B.faceRef(app.regen.faces[i]), r: 3, k: 0.44 }); });
+      await app.built();
+      const U = await import('/assets/apps/partcraft/dev/sheet-unfold.js'), flat = U.flatFromRegen(app.part, app.regen);
+      return { area: flat?.area ?? null, bends: flat?.bends.length ?? 0, faces: app.regen.faces.length };
+    }, big.i);
+    await settle();
+    return made;
+  };
+  const flat0 = await flatArea(false), flat1 = await flatArea(true);
+  const want6 = (40 + Math.PI / 2 * 3.88) * 30;
+  ok(flat1.bends === 1 && near(flat1.area, want6, 0.05) && flat0.area < want6 - 50, `bracket flat: ${flat0.area?.toFixed(1)} as opened, ${flat1.area?.toFixed(1)} after Merge faces (${want6.toFixed(1)}); faces ${flat0.faces} -> ${flat1.faces}`);
+  await shot('mw921-5-bracket');
 
   const errs = h.problems.filter((x) => !/429/.test(x));
   ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ` (${h.problems.length} rate-limit 429 lines set aside)`));

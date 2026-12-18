@@ -1,13 +1,13 @@
 ---
-title: Projektovanje jedne lokacije zajedno uz Live TeamWork
-summary: Šta se menja u CivilCraft-u dok ste u sesiji Live TeamWork iz CadCraft Studio: sve tačke, osovine trase, platoi i parcele svih u jednom projektu, površina izgrađena u svakom prozoru, sopstveno opozivanje i pridruživanje iz pregledača na istoj mreži.
+title: Projektovanje jedne lokacije zajedno uz TeamWork
+summary: Šta se menja u CivilCraft-u dok ste u sesiji TeamWork iz CadCraft Studio: sve tačke, osovine trase, platoi i parcele svih u jednom projektu, površina izgrađena u svakom prozoru, sopstveno opozivanje i pridruživanje iz pregledača na istoj mreži.
 keywords: live, live teamwork, studio live, zajedno, saradnja, sesija, deli uživo, pridruži se, tačke, osovina trase, površina, tin, kursor, pokazivač, vidite jedni druge, imena, boja, izbor, opozovi, domaćin
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Šta ćete naučiti
 
-Šta se događa sa projektom dok više ljudi radi na njemu u isto vreme. CadCraft Studio pokreće i pridružuje se sesiji Live TeamWork (Deli uživo, Pridruži se); ova stranica govori o samom projektu.
+Šta se događa sa projektom dok više ljudi radi na njemu u isto vreme. CadCraft Studio pokreće i pridružuje se sesiji TeamWork (Deli uživo, Pridruži se); ova stranica govori o samom projektu.
 
 ## Svi rade istovremeno
 

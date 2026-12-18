@@ -203,6 +203,86 @@ export async function mepFitMode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
     }
   }
 
+  // ============================================================================================ MW.1002 double fittings
+  console.log('== MW.1002 two branches at one point from opposite sides: one double fitting');
+  {
+    const pvc = (guid, size, points, extra = {}) => ({ guid, kind: 'pipe', system: 'san', mat: 'pvc', cls: '40', size, points, ...extra });
+    const stack = pvc('stack', '4', [[0, 0, 0], [0, 0, 3000]]);
+    const left = (z = 1500, size = '2') => pvc('left', size, [[-1500, 0, z], [0, 0, z]]);
+    const right = (z = 1500, size = '2') => pvc('right', size, [[1500, 0, z], [0, 0, z]]);
+    const tees = (L) => (L.runs.get('stack')?.parts || []).filter((p) => p.kind === 'tee');
+    let L = lay([stack, left(), right()]), t = tees(L);
+    ok(!L.error && t.length === 1 && t[0].double && !t[0].form && t[0].ports.length === 4 && t[0].run2 && t[0].bd[0] * t[0].bd2[0] < -0.99, 'a stack with a branch from each side at one height: one double tee with four ports', L.error || JSON.stringify(t));
+    L = lay([stack, left(), right(1503)]); ok(!L.error && tees(L).length === 1 && tees(L)[0].double, 'one branch 3 mm up: still one double fitting', L.error);
+    L = lay([stack, left(), right(1700)]); ok(!L.error && tees(L).length === 2 && !tees(L).some((p) => p.double), 'one branch 200 mm up: two tees', L.error);
+    L = lay([stack, left(), right(1540)]); ok(L.error === 'mep.err.short', 'one branch 40 mm up: refused for room as before', L.error);
+    L = lay([stack, left(), pvc('other', '2', [[-1500, 30, 1500], [0, 0, 1500]])]); ok(L.error === 'mep.err.short', 'two branches on the same side: refused as before', L.error);
+    L = lay([stack, left(), right(), pvc('third', '2', [[0, 1500, 1500], [0, 0, 1500]])]); ok(!tees(L).some((p) => p.double), 'three branches at one point: not merged, as before', L.error);
+    L = lay([stack, left(1500, '1-1/2'), right()]); t = tees(L);
+    ok(!L.error && t.length === 1 && t[0].branchSec.label !== t[0].branchSec2.label && t[0].branchSec.w > t[0].branchSec2.w && t[0].mb > t[0].mb2, 'branches of 2" and 1-1/2": one fitting, the larger arm first, each arm its own length', L.error);
+    const duct = (guid, verts, w) => ({ guid, kind: 'duct', system: 'supply', shape: 'round', w, points: verts });
+    L = lay([duct('stack', [[0, 0, 3000], [6000, 0, 3000]], 400), duct('a', [[3000, 1500, 3000], [3000, 0, 3000]], 200), duct('b', [[3000, -1500, 3000], [3000, 0, 3000]], 200)]);
+    ok(![...L.runs.values()].some((x) => x.parts.some((p) => p.double)), 'ducts are not merged', L.error);
+    const drain = pvc('stack', '4', [[0, 0, 0], [6000, 0, 0]]);
+    const wl = pvc('a', '2', [[2000, 1000, 0], [3000, 0, 0]], { junction: 'wye' }), wr = pvc('b', '2', [[2000, -1000, 0], [3000, 0, 0]], { junction: 'wye' });
+    L = lay([drain, wl, wr]); t = tees(L);
+    ok(!L.error && t.length === 1 && t[0].form === 'wye' && t[0].angle > 0.7 && t[0].angle2 > 0.7, 'two branches leaning with the flow, both wyes: one double wye', L.error);
+    L = lay([drain, wl, pvc('b', '2', [[3000, -1000, 0], [3000, 0, 0]], { junction: 'wye' })]); t = tees(L);
+    ok(!L.error && t.length === 1 && t[0].double && !t[0].form, 'one leaning, one square: a square double tee', L.error);
+    let e = null; try { M.planLayout([stack, left(), right(1540)].map((r) => ({ ...r }))); } catch (x) { e = x; }
+    ok(e && e.key === 'mep.err.short.at', 'the refusal still has its words', e && e.message);
+
+    // the model: names, properties, schedule, spools, piping file, reopen
+    const { m, ed, w } = await build([stack, left(1500, '1-1/2'), right()].map(({ guid, ...r }) => r));
+    const fitOf = (wr) => ids(wr).filter((id) => wr.readPset(id, 'CadCraft_MepFitting'));
+    function ids(wr) { return M.readRuns(wr).flatMap((r) => r.parts); }
+    let F = fitOf(w);
+    const ps = F.length ? w.readPset(F[0], 'CadCraft_MepFitting') : null, name = F.length ? w.api.GetLine(w.mid, F[0], false).Name.value : '';
+    ok(F.length === 1 && name.startsWith('Double sanitary tee') && ps.Double && ps.Branch2Size && ps.Branch2CenterToEnd === undefined, 'IFC: one fitting named Double sanitary tee with Double and Branch2Size', name + ' ' + JSON.stringify(ps));
+    let S = M.runSchedules(w).fittings;
+    ok(S.length === 1 && S[0].what === 'tee2' && S[0].n === 1 && S[0].size.split('×').length === 3, 'schedule: one double fitting 4 × 2 × 1-1/2 and no tee', JSON.stringify(S));
+    const e2 = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => e2.load(b))(ed.save());
+    const ed2 = new IfcEditor(WebIFC, e2), w2 = new ModelWriter(WebIFC, ed2.api, ed2.mid);
+    const runs = M.readRuns(w2), L2 = M.planLayout(runs.map((r) => ({ ...r })));
+    ok(fitOf(w2).length === 1 && w2.readPset(fitOf(w2)[0], 'CadCraft_MepFitting').Branch2Size === ps.Branch2Size && [...L2.runs.values()].flatMap((x) => x.parts).filter((p) => p.double).length === 1, 'saved and reopened: one double fitting, and the runs lay it out again');
+    // piping read from the IFC file itself (the fitting's four ports)
+    const RP = await import(path.join(APP, 'ifc/pipes.js'));
+    const file = ed2.api?.file?.(ed2.mid);
+    if (file) { const cs = RP.readPipes(file).model.pipelines.flatMap((p) => p.components); ok(cs.filter((c) => c.type === 'CROSS' && c.branch && c.branch2).length === 1 && !cs.some((c) => c.type === 'TEE'), 'piping from the IFC file: one CROSS with both branch points', JSON.stringify(cs.map((c) => c.type))); }
+    else console.log('  note: no parsed file from this editor in Node: ifc/pipes.js not run here');
+    const P = await import(path.join(APP, 'mep/pcf-bim.js'));
+    const X = P.exportPcf(runs), crosses = (X.text.match(/^CROSS$/gm) || []).length;
+    ok(crosses === 1 && /BRANCH2-POINT/.test(X.text) && !/^TEE$/m.test(X.text), 'piping file: one CROSS with both branch points');
+    const PCF = await import(path.join(APP, 'interop/pcf.js'));
+    const I = P.importPcf(PCF.readPcf(X.text));
+    const back = lay(I.runs.map((r, i) => ({ ...r, guid: 'r' + i })));
+    const bp = [...back.runs.values()].flatMap((x) => x.parts).filter((p) => p.kind === 'tee');
+    ok(!back.error && bp.length === 1 && bp[0].double, 'the piping file read back gives one double fitting', back.error || JSON.stringify(I.runs.map((r) => r.points)));
+    const SP = await import(path.join(APP, 'mep/spools.js'));
+    const lp = L2.runs.get(runs.find((r) => r.size === '4').guid).parts, sr = runs.find((r) => r.size === '4');
+    const sheet = SP.spoolSheet(sr, M.sectionOf(sr), lp, [{ id: 'S1', index: 1, parts: lp.map((q, i) => i), s0: 0, s1: 3000, length: 3000 }], 'S1');
+    ok(sheet.fittings.length === 1 && sheet.fittings[0].qty === 1 && sheet.fittings[0].word === 'tee2.drain' && sheet.lines.filter((l) => l.kind === 'branch').length === 2, 'spool sheet: the fitting once, both arms drawn', JSON.stringify(sheet.fittings));
+    // a water pipe is a "Double tee"
+    const cu = (points) => ({ kind: 'pipe', system: 'cw', mat: 'copper', cls: 'L', size: '1', points });
+    const B = await build([cu([[0, 0, 2700], [3000, 0, 2700]]), cu([[1500, 1000, 2700], [1500, 0, 2700]]), cu([[1500, -1000, 2700], [1500, 0, 2700]])]);
+    const bf = fitOf(B.w);
+    ok(bf.length === 1 && /^Double tee/.test(B.w.api.GetLine(B.w.mid, bf[0], false).Name.value), 'on a water pipe it is a Double tee');
+    // the drain below a double fitting carries both branches
+    const D = await import(path.join(APP, 'mep/drainage.js'));
+    const net = D.drainNetwork([{ guid: 'left', od: 60, verts: [[-1500, 0, 1500], [0, 0, 1500]] }, { guid: 'right', od: 60, verts: [[1500, 0, 1500], [0, 0, 1500]] }, { guid: 'stack', od: 114, verts: [[0, 0, 3000], [0, 0, 0]] }], []);
+    ok(net.get('stack').up.sort().join() === 'left,right' && net.get('left').down === 'stack' && net.get('right').down === 'stack', 'fixture units: both branches flow into the stack, not into each other', JSON.stringify([...net]));
+    // the drain router: two fixtures back to back both lean, and the layout makes a double wye
+    const G = await import(path.join(APP, 'mep-route/gravity.js'));
+    const rules = { sizes: [{ key: '2', nominal: 2, od: 60 }, { key: '3', nominal: 3, od: 89 }, { key: '4', nominal: 4, od: 114 }], slopeOf: () => 0.02, capacity: () => 1000 };
+    const term = (id, x, y) => ({ id, p: [x, y, 600], dir: [0, 0, -1], units: 1, dn: 2 });
+    const plan = G.gravityTree({ rules, minTail: 150, outlet: { p: [0, 0, 0], out: [1, 0, 0] }, terminals: [term('far', 5000, 0), term('l', 2500, 900), term('r', 2500, -900)] });
+    const branches = plan.runs.filter((r) => r.role === 'branch');
+    ok(branches.length === 2 && branches.every((r) => r.wye), 'the drain router leans both back-to-back branches', JSON.stringify(plan.runs.map((r) => [r.role, r.wye, r.points])) + JSON.stringify(plan.failed));
+    const RL = lay(plan.runs.map((r, i) => ({ guid: 'p' + i, kind: 'pipe', system: 'san', mat: 'pvc', cls: '40', size: r.size, junction: r.wye ? 'wye' : null, slope: r.slope, points: r.points })));
+    const rp = [...RL.runs.values()].flatMap((x) => x.parts).filter((p) => p.kind === 'tee');
+    ok(!RL.error && rp.length === 1 && rp[0].double && rp[0].form === 'wye', 'and its runs lay out as one Double wye', RL.error || JSON.stringify(rp.map((p) => [p.double, p.form])));
+  }
+
   console.log('\n' + good + ' passed, ' + bad + ' failed');
   return bad ? 1 : 0;
 }

@@ -279,6 +279,19 @@ section('MW.722: material and density, written and read back');
   ok(pd && w.material.name === 'Steel' && w.material.density === 7.85 && w.notes.some((n) => n.key === 'step.note.materials' && n.vars.n === 2), "two materials: the first solid's, and the count (" + JSON.stringify(w.material) + ')');
 }
 
+// ---- AP203 edition 2: what is written opens again with our reader, the same solid as from AP242
+section('AP203 edition 2: written and read back');
+{
+  const part = P.newPart('pin');
+  const sk = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' } });
+  S.addCircle(sk.sketch, [0, 0], 8);
+  P.addFeature(part, 'extrude', { sketch: sk.id, depth: 30, op: 'add' });
+  const regen = K.regenerate(part, M);
+  const rd = (schema) => RD.readStep(new TextEncoder().encode(SE.stepExact(regen, 'pin', { schema }).text));
+  const a = rd('AP242'), c = rd('AP203');
+  ok(c.schema === 'AP203' && c.solids.length === 1 && JSON.stringify(Array.from(c.solids[0].positions)) === JSON.stringify(Array.from(a.solids[0].positions)), `read as ${c.schema}, the same solid as from AP242`);
+}
+
 if (!KEEP) fs.rmSync(TMP, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed${skipped ? `, ${skipped} skipped` : ''}`);
 process.exit(fail ? 1 : 0);

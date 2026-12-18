@@ -17,8 +17,10 @@
  * Throws SwError { code, params }.
  */
 import { openContainer, transmitStreams, SwError, LIMITS } from './container.js';
+import { STREAM as PMI_STREAM, readRecords, callouts } from './pmi.js';
 import { readTransmit, XtError } from './xt.js';
 import { parseXml, kid, kidsOf } from './xml.js';
+import { readSketches, unreadKinds } from './sketch.js';
 
 export { SwError, XtError, LIMITS };
 export { xtBodies } from './shape.js';
@@ -140,6 +142,35 @@ async function readDocument(bytes) {
     kind: isAssembly ? 'assembly' : 'part', layout: c.layout, format: version ? Number(version[1]) : null,
     saved: modified && /^\d{4}-\d\d-\d\d/.test(modified) ? modified.slice(0, 10) : null,
     configs, config: null, features: featureList(keywords), components: [],
+    /** The sketches of a part's tree, in one configuration (sketch.js): → { sketches, kinds } | null when the file keeps
+     *  no such stream. A name of `features` with type 'Sketch' and no entry here was not found in the stream. */
+    async sketches(wanted = null) {
+      if (isAssembly) return null;
+      const at = [wanted, this.config, order[0]?.id].find((x) => x !== null && x !== undefined);
+      const name = c.names.find((n) => n === `Contents/Config-${at}-ResolvedFeatures` || n === `Config-${at}-ResolvedFeatures`);
+      const d = name ? await c.read(name) : null;
+      if (!d) return null;
+      const names = [], wantedNames = [];
+      for (const el of keywords?.kids || []) {
+        const n = String(el.a.Name ?? '');
+        if (!n || el.tag === 'Configuration' || el.tag === 'Reference') continue;
+        names.push(n);
+        if (el.tag === 'Sketch' && el.a.Type !== 'Origin') wantedNames.push(n);
+      }
+      const sketches = readSketches(d, names, wantedNames).map((s) => ({ ...s, name: clean(s.name, 120) }));
+      // a file that declares splines is only said to hold unread ones when one was left out, or none at all was read
+      const splinesRead = sketches.some((s) => s.curves.some((q) => q.kind === 'spline')) && !sketches.some((s) => s.splinesLeft);
+      return { sketches, kinds: unreadKinds(d).filter((k) => k !== 'spline' || !splinesRead) };
+    },
+    /** The callouts a part file stores beside its shapes (pmi.js): → { dims, symbols, plain, unread } | null (no such stream). */
+    async pmi() {
+      if (isAssembly || !c.names.includes(PMI_STREAM)) return null;
+      const d = await c.read(PMI_STREAM);
+      if (!d) return null;
+      const r = readRecords(d), got = callouts(r.records);
+      got.unread += r.unread;
+      return got;
+    },
     /** The Parasolid data of the part, from the configuration saved last when it is there. → { models: [xt], source:
      *  'part' | 'features' } | null. 'features': the part's own stream holds no faces, so these are the bodies the file
      *  keeps with its imported features; features added after them are not in these shapes. */

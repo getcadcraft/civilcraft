@@ -271,6 +271,36 @@ export function axesToView(pairs, speed, dt) {
   return m;
 }
 export const deadZone = (v, d) => (Math.abs(v) <= d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d));
+// ---- game controller: what may move the view (FX.1341) ----
+/** Some keyboards, receivers, headsets and tablets report themselves as a game controller with a stick held to one side. So a
+ *  stick or trigger moves nothing until it has been seen at rest since it connected; a device without the standard layout also
+ *  needs one of its buttons to change (pressed or let go) before its rest counts. A real controller at rest is ready at once. */
+export const PAD_REST = 0.15;
+const padBits = (gp) => { let bits = 0; (gp.buttons || []).forEach((b, i) => { if (b.pressed && i < 31) bits |= 1 << i; }); return bits; };
+export function padState(gp) {
+  const std = gp.mapping === 'standard', first = padBits(gp);
+  // prev: a standard controller's waking press runs its command; another device's buttons already down are not presses
+  return { std, first, prev: std ? 0 : first, woke: std, rest: [false, false, false, false], trig: [false, false], status: '' };
+}
+/** One poll → { axes: [4], triggers: -1…1, bits, down: bits that went down, status: 'ready' | 'press' | 'held' }. */
+export function padRead(st, gp, dead) {
+  const bits = padBits(gp), still = Math.max(dead, PAD_REST);
+  if (bits !== st.first) st.woke = true;
+  const axes = [0, 1, 2, 3].map((i) => {
+    const v = gp.axes[i] || 0;
+    if (st.woke && Math.abs(v) <= still) st.rest[i] = true;
+    return st.rest[i] ? v : 0;
+  });
+  const [lt, rt] = [6, 7].map((n, i) => {
+    const v = gp.buttons[n]?.value || 0;
+    if (st.woke && v <= still) st.trig[i] = true;
+    return st.std && st.trig[i] ? v : 0;
+  });
+  const down = bits & ~st.prev; st.prev = bits;
+  st.status = !st.woke ? 'press' : st.rest.every(Boolean) && (!st.std || st.trig.every(Boolean)) ? 'ready' : 'held';
+  return { axes, triggers: rt - lt, bits, down, status: st.status };
+}
+
 /** Which buttons went down since the last bitmask. */
 export function pressed(prev, now) { const out = []; for (let i = 0; i < 32; i++) if ((now & (1 << i)) && !(prev & (1 << i))) out.push(i); return out; }
 

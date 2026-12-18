@@ -105,6 +105,7 @@
   <label class="shell-check cv-set-sub"><input type="checkbox" name="cvAssistEdit"> <?= Lang::e('set.assist.edit') ?></label>
   <label class="shell-check cv-set-sub"><input type="checkbox" name="cvAssistSave"> <?= Lang::e('set.assist.save') ?></label>
   <label class="shell-check cv-set-sub"><input type="checkbox" name="cvAssistExport"> <?= Lang::e('set.assist.export') ?></label>
+  <label class="shell-check cv-set-sub"><input type="checkbox" name="cvAssistInterface"> <?= Lang::e('set.assist.interface') ?></label>
   <div data-assistants-folders></div>
   <details class="cv-assist-log" data-cv-assist-log>
     <summary><?= Lang::e('set.assist.activity') ?></summary>

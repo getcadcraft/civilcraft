@@ -16,7 +16,7 @@ Open {{ui:Settings}} › {{ui:Add-ons}} › {{ui:Your add-ons}}. In Settings, th
 
 - **Sign in** connects this app to your account. Signed out, the app keeps a list for this device only, and offers to merge it into your account when you sign in. In Studio the sign-in shows a short code to approve in your browser.
 - **Remove** takes an add-on off the list. It is refused while another add-on you keep needs it, and the screen names that add-on. When you remove something, anything that was brought in only for it is taken off too, and the screen says which.
-- **Check for updates** lists every change together. Updates inside the same major version arrive by themselves. A new major version, a changed permission, a pinned version or a lab version always asks you first, and an update is all or nothing: if one file fails its check, nothing changes.
+- **Check for updates** lists every change together. Updates inside the same major version arrive by themselves. A new major version, a changed permission, a pinned version or a lab version always asks you first, and an update is all or nothing: if one file fails its check, nothing changes. In a browser an update downloads only the files that changed, and the list shows how much that is before you take it. If a changed file does not check out, the app fetches the whole package and checks that instead. Studio downloads the whole package.
 - **Keep a version** pins it. **Follow newest** unpins it. **Try lab versions** moves one add-on to the lab channel.
 - **Roll back** returns to the version you had.
 

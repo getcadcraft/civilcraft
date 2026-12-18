@@ -23,6 +23,8 @@ export default {
   'res.rf.k.pitch': 'Pitched',
   'res.rf.k.gable': 'Gable end',
   'res.rf.k.none': 'None (stops flush)',
+  'res.rf.edgeover': 'Overhang of this wall',
+  'res.rf.err.edgeover': 'The overhang of one wall is from 0 to {max}.',
   'res.roof.fascia': 'Fascia',
   'res.roof.soffit': 'Soffit',
   'res.style.trim': 'Trim',

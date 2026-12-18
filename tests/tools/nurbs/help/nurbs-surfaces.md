@@ -78,6 +78,17 @@ STEP carries the trim as the face's bounds and reads it back. IGES holds the who
 Export **STEP** (AP242) or **IGES** with the curves and surfaces exactly as they are (B-spline curves and surfaces, nothing turned into
 triangles). Each surface is its own face (with its trim, if it has one): surfaces are not stitched together yet.
 
+## Open a .3dm with exact surfaces
+
+{{ui:Import…}} in the Surfaces panel takes a `.3dm` file as well as STEP, IGES and `.ccnurbs`. Opening a `.3dm` in the app also offers **With exact surfaces**. Either way the file's own geometry comes in, one Undo step:
+
+- **Curves** (lines, arcs, circles, polylines, NURBS, joined curves) as NURBS curves with the same points.
+- **Surfaces** (NURBS, planes, revolutions, sums, extrusions and their flat caps) as NURBS surfaces with the same points. Each face keeps its trim: the trim loops are fine polygons drawn on the exact surface, as every trim here is.
+- **Solids**: a closed polysurface or capped extrusion whose faces sew closed comes in as a solid. STEP export writes it as a closed solid with its exact surfaces.
+- Blocks are placed where the file puts them, and sizes are converted to millimeters.
+
+Objects keep their names. The status line counts what came in and what did not. Mesh objects, points, SubD, notes, hidden objects and objects on a layer that is off are left out. A body whose faces do not sew closed (seen on some small, many-faced parts) stays as separate exact surfaces. Extrusions with slanted (mitered) ends come in with square ends. Colors and layers are not kept here, and placed blocks arrive as separate surfaces and curves. A body of more than 500 faces is not sewn into a solid. The panel holds at most 5,000 curves and surfaces; from a larger file only the first part comes in, and the status line says so.
+
 ## Unroll a surface flat
 
 **Unroll flat** lays a cylinder, a cone or any ruled surface flat at true size: the flat piece to cut, with its outline and fold lines.
@@ -92,7 +103,18 @@ A surface curved both ways (a sphere patch) cannot lie flat without stretching: 
 
 **Wrap back onto the surface** carries curves drawn on the flat piece back onto the surface: pick the surface, then the curves. The card of the result gives the largest distance of the new curve from the surface. A closed curve made this way can be used with **Trim by a curve** to cut a hole.
 
-Not built: seam allowances and tabs, and a closed body unfolded into joined pieces. For a sheet metal part use the sheet metal tools instead.
+Unroll makes no tabs; to unfold a whole body with tabs use **Unfold body** below. For a sheet metal part use the sheet metal tools instead.
+
+## Unfold a whole body
+
+**Unfold body** (in the Surfaces group) lays the whole body flat for paper, card or sheet: joined pieces with cut lines, fold lines, glue tabs and matching numbers. It reads the built part (PartCraft) or the selected mesh, or everything shown (ModelCraft), in millimeters. Nothing in the model is changed.
+
+1. Press **Unfold body**. The pieces are drawn: black lines are cut, blue dashed lines are mountain folds, red dash-dot lines are valley folds, thin gray lines are the gentle bends of curved sides.
+2. Click a fold line to cut there, or a cut edge to join there. Shift+click a cut edge to move its tabs to the other side. **Automatic cuts** forgets these choices.
+3. Choose tabs on or off, their width and shape (trapezoid, triangle or square), edge numbers, and whether the bend lines go into the files.
+4. Save **DXF** (layers CUT, FOLD, and MARK for the numbers; VALLEY and BEND when used), **SVG** or **PDF, tiled**, all at true size.
+
+The summary gives the pieces, faces, folds and tabs, the size of the drawing and the largest stretch: how much a flat straight edge differs from the curved line on the body it stands for. A body curved both ways, such as a sphere, comes out as strips side by side (gores). Flat faces keep their exact size; curved ones are the flat strips of the body's mesh. Faces that would cover each other start a new piece, and the length of edge with no room for a tab is given so you can tape it. Bodies of more than 20,000 triangles are refused.
 
 ## Not built yet
 

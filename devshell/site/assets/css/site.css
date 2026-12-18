@@ -217,6 +217,21 @@ body.app-shell main [data-hint] { box-shadow: var(--card-shadow); }
    the drawing area's own child is held (its percentages are the area's); a card inside a wrapper of its own is left as the app laid it. */
 body.app-shell main :is(.ws-stage, [data-stage]) > [data-hint] { max-height: calc(100% - 6.5rem); overflow-y: auto; overscroll-behavior: contain; }
 body.app-shell main.cc-touchx-on :is(.ws-stage, [data-stage]) > [data-hint] { max-width: calc(100% - 2rem); max-height: calc(100% - 10.75rem); pointer-events: auto; }
+/* On a phone the start card is SHORT (the owner, 2026-12-17): its title, its buttons, "Don't show this again" and at most three recent
+   files, one line each. The written steps are hidden: they name keys, a wheel and a right button, which a phone has not got. */
+html.cc-phone body.app-shell main [data-hint] { padding: .5rem .75rem; font-size: .8125rem; }
+html.cc-phone body.app-shell main [data-hint] > :is(ul, ol) { display: none; }
+html.cc-phone body.app-shell main [data-hint] :is(.shell-hint-pair, .shell-hint-never) { margin-top: .5rem; }
+html.cc-phone body.app-shell main [data-hint] .shell-recent { margin-top: .5rem; gap: .25rem; }
+html.cc-phone body.app-shell main [data-hint] :is(.shell-recent-views, .shell-recent-thumb, .shell-recent-note, .shell-recent-note-input, .shell-recent-where, .shell-recent-foot, .shell-recent-said) { display: none; }
+html.cc-phone body.app-shell main [data-hint] .shell-recent-h { font-size: inherit; }
+html.cc-phone body.app-shell main [data-hint] .shell-recent-row:nth-child(n+4) { display: none; }
+html.cc-phone body.app-shell main [data-hint] .shell-recent-tiles { display: block; padding-top: 0; }
+html.cc-phone body.app-shell main [data-hint] .shell-recent-tiles .shell-recent-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-width: 0 0 var(--pen-1); }
+html.cc-phone body.app-shell main [data-hint] .shell-recent-tiles .shell-recent-open { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "i n w"; padding: .45rem .25rem; }
+html.cc-phone body.app-shell main [data-hint] .shell-recent-tiles .shell-recent-open .bi { grid-area: i; place-self: auto; font-size: inherit; display: inline-block; }
+html.cc-phone body.app-shell main [data-hint] .shell-recent-tiles .shell-recent-when { grid-column: auto; }
+html.cc-phone body.app-shell main [data-hint] .shell-recent-tiles .shell-recent-rm { position: static; background: none; }
 /* A dialog that builds itself as a padded box with its title first and its buttons last (BimCraft's own dialogs, about 55): the same
    head and buttons row as every other dialog, drawn on those two children. Its dialogs with real parts carry bc-dlg-parts. */
 .bc-dialog:not(.bc-dlg-parts) > :is(h2, h3):first-child, .bc-dialog:not(.bc-dlg-parts) > form > :is(h2, h3):first-child { margin: -1.1rem -1.25rem .9rem; padding: .65rem 1rem; border-bottom: var(--pen-1) solid var(--line); }

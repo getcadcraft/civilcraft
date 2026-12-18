@@ -78,4 +78,89 @@ r = R.newReport({ format: m.format }); R.checkMesh(r, m); ok(r.check.open === 1 
   const b = R.reportFromLists({ format: 'SLDPRT', name: 'a.sldprt' }, { counts: { bodies: 2 }, closed: 2, errors: ['feature x did not build'] });
   ok(b.check.closed === 2 && R.hasProblems(b).errors === 1, 'lists: closed bodies and errors');
 }
+// MW.949: the CAD formats read through the conversion engine: the one table of support levels, what a file says about itself,
+// a file cut short, the report's format, version, level and warnings, and the help's table against the data
+{
+  const fs = (await import('node:fs')).default;
+  const L = await import(pathToFileURL(path.join(DEV, 'open-levels.js')).href), S = await import(pathToFileURL(path.join(DEV, 'open-source.js')).href);
+  const I18N = await import(pathToFileURL(path.join(DEV, 'i18n.js')).href);
+  const strings = JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8')); I18N.init({ strings });
+  const tr = I18N.t;
+  ok(L.LEVELS_TABLE.map((x) => x.module).sort().join() === 'alibre,catia,creo,f3d,inventor,nx,solidedge' && L.LEVELS_TABLE.every((x) => `open.level.${x.level}` in strings && `open.tested.${x.tested}` in strings && `open.tested.means.${x.tested}` in strings), 'seven formats, each with a worded level');
+  const FIX = path.resolve(DEV, '../../../../../fixtures/convert-wire-13');
+  const read = (f) => new Uint8Array(fs.readFileSync(path.join(FIX, f)));
+  for (const [f, m, v] of [['INV_nist_ctc_01_asme1_2021.ipt', 'inventor', '2021'], ['nist_ftc_07_asme1_rd_ct5290_ra.CATPart', 'catia', 'V5R29SP3'], ['box.AD_PRT', 'alibre', '28.1.1.28227'], ['region_B.f3d', 'f3d', '']]) {
+    const b = read(f);
+    ok(!S.looksCut(b), f + ': a whole file is not called cut');
+    ok(S.looksCut(b.slice(0, Math.floor(b.length * 0.6))) && S.looksCut(b.slice(0, Math.floor(b.length * 0.95))), f + ': the same file cut short is');
+    const got = await S.sourceVersion(b, m);
+    ok(got === v, f + ': version ' + JSON.stringify(got));
+  }
+  const text = (x) => new TextEncoder().encode(x);
+  const creo = '#UGC:2 PART 1\n#-END_OF_UGC_HEADER\n#Creo  TM  10.0  (c) 2023\nabc\n#END_OF_UGC\n';
+  ok(!S.looksCut(text(creo)) && S.looksCut(text(creo.slice(0, -14))) && await S.sourceVersion(text(creo), 'creo') === '10.0', 'a Creo file: end mark and version');
+  ok(await S.sourceVersion(text('NX 9.0.0.19 ... NX 1980.1700 ... NX 12.0.0.27'), 'nx') === '1980.1700', 'NX: the newest release named');
+  ok(await S.sourceVersion(text('1\u00000\u00004\u0000.\u00000\u00000\u0000.\u00000\u00000\u0000.\u00007\u00001\u0000'), 'solidedge') === '104.00.00.71', 'Solid Edge: two bytes a letter');
+  ok(S.looksCut(new Uint8Array(0)), 'an empty file is cut');
+  const fx = MI.repairMesh(await MI.readMeshFile(text('solid c\n' + [...Array(12).keys()].map((f) => 'facet normal 0 0 0\nouter loop\n' + [0, 1, 2].map((k) => { const i = I[f * 3 + k]; return `vertex ${P[i*3]*10} ${P[i*3+1]*10} ${P[i*3+2]*10}`; }).join('\n') + '\nendloop\nendfacet\n').join('') + 'endsolid\n'), 'c.stl'));
+  const source = { label: 'Creo part', version: '10.0', level: 'bodies', tested: 'early', warnings: ['two bodies, one shown'] };
+  const made = (src, box = [10, 10, 10]) => R.reportFromImport({ name: 'a.prt', size: 5, read: { format: 'Creo part', unit: 'mm', notes: [], source: src }, rep: fx.report, extraTexts: ['two bodies, one shown', 'another note'], box, mmPerUnit: 1, t: tr });
+  const r = made(source);
+  ok(r.format === 'Creo part' && r.version === '10.0' && r.level === 'bodies' && r.tested === 'early', 'report: format, version, level');
+  ok(r.items.filter((i) => i.text === 'two bodies, one shown').length === 1 && R.hasProblems(r).warnings === 1, 'a missing body is one warning, not also a note');
+  ok(/Support level: Bodies only\. Testing: Early/.test(R.reportText(r)) && R.readReportObject(JSON.parse(R.reportJson(r))).level === 'bodies', 'level in the text form and kept through JSON');
+  ok(!r.items.some((i) => i.code === 'report.no_list') && !made({ ...source, line: 'another note' }).items.some((i) => i.text === 'another note'), 'no "lists nothing" line, and the support line is not said twice');
+  ok(made({ ...source, version: '' }).version === '(version not stated)', 'no version in the file is said');
+  ok(made(source, [16510, 6000, 6350]).items.some((i) => i.code === 'check.unit' && /16\.5 m/.test(i.text)), 'a part metres across is flagged for its unit');
+  const help = fs.readFileSync(path.join(DEV, 'help/file-formats.md'), 'utf8');
+  ok(R.LEVELS.every((l) => strings['openreport.level.' + l]), 'every line label of the report has its word');
+  ok(!/openreport\.|open\.(level|tested)\./.test(R.reportText(r)), 'no raw key in the text form');
+  const names = { f3d: 'Fusion', solidedge: 'Solid Edge', inventor: 'Inventor', catia: 'CATIA', creo: 'Creo', nx: 'NX', alibre: 'Alibre' };
+  for (const x of L.LEVELS_TABLE) ok(new RegExp(`\\|[^|\\n]*${names[x.module]}[^|\\n]*\\|[^|\\n]*\\|\\s*${tr('open.level.' + x.level)}\\s*\\|\\s*${tr('open.tested.' + x.tested)}\\s*\\|`).test(help), `help table: ${names[x.module]} is ${x.level}, ${x.tested}`);
+}
+// MW.950: the command line's formats, its report with a support level, and convert
+{
+  const fs = await import('node:fs'), os = await import('node:os'), { spawnSync } = await import('node:child_process');
+  const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const F = await import(pathToFileURL(path.join(DEV, 'open-formats.js')).href);
+  const EM = await import(pathToFileURL(path.join(DEV, 'engine-map.js')).href);
+  const en = JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-convert-'));
+  const cli = (...a) => { const r = spawnSync(process.execPath, [path.join(REPO, 'tools/partcraft-cli/partcraft.mjs'), ...a], { encoding: 'utf8', timeout: 90000 }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+  const json = (...a) => { const r = cli(...a, '--json'); try { return { ...r, data: JSON.parse(r.out) }; } catch { return { ...r, data: {} }; } };
+
+  const listed = json('formats').data.formats || [];
+  ok(listed.length === F.FORMATS.length, 'formats lists every row');
+  for (const e of EM.ACCEPT_EXTS) ok(F.FORMATS.some((f) => f.ext.some((x) => x.toLowerCase() === e)), 'every format File > Open takes from the engine has a row: ' + e);
+  const table = fs.readFileSync(path.join(DEV, 'help/scripts-and-cli.md'), 'utf8').split('## Formats the command line reads and writes')[1].split('\n## ')[0];
+  for (const f of listed) {
+    const want = `| ${f.format} | ${f.extensions.map((e) => '`' + e + '`').join(' ')} | ${f.read ? en['open.level.' + f.read.level] : 'Not read'} | ${f.read ? en['open.tested.' + f.read.tested] : ''} | ${f.write ? en['open.write.' + f.write] : ''} |`;
+    ok(table.includes(want), 'help table row matches formats: ' + f.format);
+  }
+  ok(table.split('\n').filter((l) => l.startsWith('| ')).length === listed.length + 1, 'the help table has no other row');
+
+  const stlFile = path.join(tmp, 'box.stl');
+  fs.writeFileSync(stlFile, 'solid c\n' + [...Array(12).keys()].map((f) => 'facet normal 0 0 0\nouter loop\n' + [0, 1, 2].map((k) => { const i = I[f * 3 + k]; return `vertex ${P[i * 3] * 20} ${P[i * 3 + 1] * 30} ${P[i * 3 + 2] * 10}`; }).join('\n') + '\nendloop\nendfacet\n').join('') + 'endsolid\n');
+  const size = (file) => (json('report', file).data.report?.check.box || []).map((v) => Math.round(v * 1000) / 1000).join(' x ');
+  const rs = json('report', stlFile);
+  ok(rs.code === 0 && rs.data.support?.id === 'stl' && rs.data.support.level === 'bodies' && rs.data.report.counts.triangles === 12, 'report --json carries support ' + rs.out.slice(0, 200));
+  for (const ext of ['step', '3mf', '3dm']) {
+    const out = path.join(tmp, 'o.' + ext), r = json('convert', stlFile, out);
+    ok(r.code === 0 && size(out) === '20 x 30 x 10', `STL -> ${ext} keeps size and axes: ${r.out.slice(0, 200)} ${size(out)}`);
+  }
+  for (const ext of ['stl', 'glb', 'partcraft.json']) ok(json('convert', stlFile, path.join(tmp, 'p.' + ext)).code === 0 && fs.statSync(path.join(tmp, 'p.' + ext)).size > 100, 'STL -> ' + ext);
+  ok(json('report', path.join(tmp, 'p.partcraft.json')).data.support?.id === 'partcraft', 'the written part keeps its Open report');
+  const inv = path.join(REPO, 'fixtures/convert-wire-13/INV_nist_ctc_01_asme1_2021.ipt'), st = path.join(tmp, 'x.step');
+  const ri = json('report', inv);
+  ok(ri.code === 0 && ri.data.support?.id === 'inventor' && ri.data.support.level === 'names' && ri.data.report.version === '2021' && ri.data.report.counts.faces === 139, 'report of an engine format: ' + ri.out.slice(0, 200));
+  ok(json('convert', inv, st).code === 0 && size(st) === '800 x 450 x 150' && /ADVANCED_FACE/.test(fs.readFileSync(st, 'utf8')), 'ipt -> STEP with exact faces at the right size ' + size(st));
+  const sw = path.join(REPO, 'fixtures/convert-14/plane_front_blind.SLDPRT');
+  ok(json('convert', sw, path.join(tmp, 's.stl')).code === 0 && size(path.join(tmp, 's.stl')) === '20 x 10 x 10', 'a file that opens as a part converts');
+  fs.writeFileSync(path.join(tmp, 'cut.ipt'), fs.readFileSync(inv).subarray(0, 200000));
+  ok(cli('report', path.join(tmp, 'cut.ipt')).code === 1, 'a cut file: exit 1');
+  ok(cli('convert', stlFile, path.join(tmp, 'a.xyz')).code === 2 && cli('report', path.join(tmp, 'none.ipt')).code === 2 && cli('formats', 'x').code === 2, 'bad usage: exit 2');
+  const dxf = path.join(REPO, 'fixtures/showcase/cadcraft-sample-asbuilt.dxf');
+  ok(cli('convert', dxf, path.join(tmp, 'd.step')).code === 1 && !fs.existsSync(path.join(tmp, 'd.step')), 'a 2D drawing is not converted');
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
 console.log(bad ? `FAIL ${bad}` : 'PASS open-report'); process.exit(bad ? 1 : 0);

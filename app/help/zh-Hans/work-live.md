@@ -1,13 +1,13 @@
 ---
-title: 与团队使用 Live TeamWork 共同设计一个场地
-summary: 在 CadCraft Studio 的 Live TeamWork 会话中，CivilCraft 会发生哪些变化：所有人的点、路线、平台和地块位于同一项目中，曲面在每个窗口中构建，撤销仅针对你自己的操作，以及从同一网络中的浏览器加入。
+title: 与团队使用 TeamWork 共同设计一个场地
+summary: 在 CadCraft Studio 的 TeamWork 会话中，CivilCraft 会发生哪些变化：所有人的点、路线、平台和地块位于同一项目中，曲面在每个窗口中构建，撤销仅针对你自己的操作，以及从同一网络中的浏览器加入。
 keywords: live, live teamwork, studio live, 共同, 协作, 会话, 共享, 加入, 点, 路线, 曲面, TIN, 光标, 指针, 相互查看, 名称, 颜色, 选择集, 撤销, 主持人
-from: 7202bfc4
+from: fba25658
 ---
 
 ## 学习内容
 
-多人同时编辑同一项目时项目会发生什么。CadCraft Studio 负责启动和加入 Live TeamWork 会话（共享 live、加入）；本页说明的是项目本身。
+多人同时编辑同一项目时项目会发生什么。CadCraft Studio 负责启动和加入 TeamWork 会话（共享 live、加入）；本页说明的是项目本身。
 
 ## 所有人同时工作
 

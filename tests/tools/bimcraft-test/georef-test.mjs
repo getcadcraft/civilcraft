@@ -183,6 +183,51 @@ export async function georefMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ok(ex.some((p) => /georef\.(area|approx)/.test(p.code)), 'a file in Australia against a North American model: ' + ex.map((p) => p.code).join(', '));
   ok(Z.extentProblems(utm33, l93, [NaN, 0, 1, 1])[0].code === 'georef.nofinite', 'a box with NaN is refused');
 
+  console.log('== added models are placed by their map coordinates');
+  {
+    const PL = await imp('georef-place.js'), U = await imp('ifc-util.js');
+    const { GEOREF } = await import(path.join(ROOT, 'tools/bimcraft-test/ifc-fixture.mjs'));
+    // B: the same building drawn about another local origin and turned 30° in its own file; its conversion says so (no turn, origin moved back)
+    const d = [125000, -48000, 2500];
+    const textB = fixtureIfc({ georef: 'map', site: { x: d[0], y: d[1], z: d[2], turn: 30 }, conv: { e: GEOREF.e - d[0] * 0.001, n: GEOREF.n - d[1] * 0.001, h: GEOREF.h - d[2] * 0.001, rot: 0 } });
+    const read = async (text) => { const im = new IfcModel(WebIFC, (await open(enc(fixtureIfc()))).api); const m = await quiet((b) => im.load(b, () => {}))(enc(text)); return { im, m }; };
+    const A = await read(fixtureIfc({ georef: 'map' })), B = await read(textB), P0 = await read(fixtureIfc());
+    const g = (X) => G.readGeoref(X.im.api, X.m.modelID), Cm = (X) => [...X.im.api.GetCoordinationMatrix(X.m.modelID)];
+    // every wall vertex in scene meters, by GlobalId
+    const scene = (X, place) => {
+      const out = new Map();
+      for (const id of X.m.classOf.keys()) {
+        if (!/wall|slab/i.test(X.m.classOf.get(id))) continue;
+        const fm = X.im.api.GetFlatMesh(X.m.modelID, id), pts = [];
+        for (let i = 0; i < fm.geometries.size(); i++) {
+          const pg = fm.geometries.get(i), geom = X.im.api.GetGeometry(X.m.modelID, pg.geometryExpressID);
+          const v = X.im.api.GetVertexArray(geom.GetVertexData(), geom.GetVertexDataSize()), M = U.mul4(place, pg.flatTransformation);
+          for (let k = 0; k < v.length; k += 6) pts.push(U.apply4(M, v[k], v[k + 1], v[k + 2]));
+          geom.delete();
+        }
+        out.set(String(X.im.api.GetLine(X.m.modelID, id, false).GlobalId.value), pts);
+      }
+      return out;
+    };
+    const worst = (p, q) => {
+      let w = 0, n = 0;
+      for (const [guid, a] of p) { const b = q.get(guid); if (!b) return Infinity; for (const u of b) { let near = Infinity; for (const v of a) near = Math.min(near, Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])); w = Math.max(w, near); n++; } }
+      return n ? w : Infinity;
+    };
+    const refC = Cm(A), frame = PL.frameByCoordinates(refC, g(A), g(B));
+    const sa = scene(A, PL.placeInFrame(refC, Cm(A))), byC = worst(sa, scene(B, PL.placeInFrame(frame, Cm(B)))), before = worst(sa, scene(B, PL.placeInFrame(refC, Cm(B))));
+    ok(frame && byC < 0.001 && before > 1, 'two files of one site, other local origins and 30° apart: every corner within 1 mm (' + (byC * 1000).toFixed(4) + ' mm; by the files alone ' + before.toFixed(1) + ' m out)');
+    ok(PL.frameByCoordinates(refC, g(A), g(P0)) === null && PL.frameByCoordinates(refC, g(P0), g(A)) === null, 'a file with no georeference, on either side: no frame, placed as before');
+    const gx = { ...g(B), crs: { ...g(B).crs, code: 32756, name: 'EPSG:32756' } };
+    ok(!PL.sameSystem(g(A), gx) && PL.frameByCoordinates(refC, g(A), gx) === null && PL.sameSystem(g(A), g(B)), 'another EPSG code is not compared');
+    // the offset goes on top; a turn is about the model's own file origin, counterclockwise in plan
+    const M0 = PL.placeInFrame(frame, Cm(B)), M1 = PL.placeInFrame(frame, Cm(B), 0, [2, 3, 4]);
+    ok(Math.abs(M1[12] - M0[12] - 2) < 1e-9 && Math.abs(M1[13] - M0[13] - 4) < 1e-9 && Math.abs(M1[14] - M0[14] + 3) < 1e-9, 'the Move offset (X 2, Y 3, Z 4 m) applies on top');
+    const origin = (M) => U.apply4(U.mul4(M, Cm(B)), 0, 0, 0), ex = (M) => { const o = origin(M), q = U.apply4(U.mul4(M, Cm(B)), 1, 0, 0); return Math.atan2(-(q[2] - o[2]), q[0] - o[0]) * 180 / Math.PI; };
+    const T = PL.placeInFrame(frame, Cm(B), 90);
+    ok(Math.hypot(...origin(T).map((v, i) => v - origin(M0)[i])) < 1e-9 && Math.abs(((ex(T) - ex(M0) + 540) % 360) - 180 - 90) < 1e-9, 'a 90° turn keeps the model\'s own origin and turns its X axis counterclockwise');
+  }
+
   console.log('== "which system is this file in?" is remembered per file');
   const mem = new Map(), store = { getItem: (a) => (mem.has(a) ? mem.get(a) : null), setItem: (a, v) => mem.set(a, String(v)) };
   const key = Z.fileKey({ name: 'site.xyz', size: 1234, lastModified: 99 });

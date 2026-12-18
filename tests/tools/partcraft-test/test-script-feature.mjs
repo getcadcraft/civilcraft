@@ -8,6 +8,28 @@ const DEV = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../publi
 export async function runScriptFeatureTests({ ok, section }) {
   const S = await import(DEV + 'script-feature.js');
   const cube = (s) => ({ nodes: [0,0,0, s,0,0, s,s,0, 0,s,0, 0,0,s, s,0,s, s,s,s, 0,s,s], elems: [0,2,1,0,3,2, 4,5,6,4,6,7, 0,1,5,0,5,4, 1,2,6,1,6,5, 2,3,7,2,7,6, 3,0,4,3,4,7] });
+  section('script feature: TypeScript (MW.582)');
+  {
+    const CS = await import(DEV + 'cs-all.js');
+    const TS = '// input width = 40 in 10..100 step 1\n// handle width at (width, 10, 4) along (1, 0, 0)\ndeclare const width: number;\nshow(extrude([[0,0],[width,0],[width,10],[0,10]], 8));\n';
+    const d = S.parseDeclared('ts', TS);
+    ok(d.ok && d.inputs[0].key === 'width' && d.inputs[0].max === 100 && d.handles.length === 1, 'ts: // input and // handle lines');
+    ok(S.parseDeclared('ts', '// input width 4\n').code === 'bad_line', 'ts: a bad input line is refused');
+    const shows = [];
+    const rt = CS.makeRuntime({ onDisplay: (c) => shows.push(c) });
+    const runner = async (src, { lang }) => { shows.length = 0; const r = await rt.run(src, { lang }); return r.ok ? { ok: true, meshes: S.meshesFromDisplays(shows) } : { ok: false, error: r.error }; };
+    const step = S.makeStep({ id: 'f1', lang: 'ts', text: TS, op: 'new' });
+    const width = () => { const P = step.out.tools[0].solid.positions; let hi = 0; for (let i = 0; i < P.length; i += 3) hi = Math.max(hi, P[i]); return hi; };
+    await S.planRuns({ features: [step] }, runner, {});
+    ok(!step.fail && width() === 40, 'ts: the step builds at the declared value ' + JSON.stringify(step.fail || ''));
+    step.inputs.width = 70;
+    await S.planRuns({ features: [step] }, runner, {});
+    ok(width() === 70, 'ts: a changed value builds again');
+    step.script.text = TS + 'const x = (;\n';
+    await S.planRuns({ features: [step] }, runner, {});
+    ok(step.fail && step.fail.line === 5 && width() === 70, 'ts: a syntax error keeps the last shape and names line 5 (' + JSON.stringify(step.fail) + ')');
+    ok(S.fromFile(S.toFile(S.makeStep({ id: 'f2', lang: 'ts', text: TS }), { name: 'w' })).lang === 'ts', 'ts: saved as a feature file and read back');
+  }
   section('script feature: declared values');
   const PY = "# x\ndef part(count=5, hole=4.0, pitch=(12, 6, 30), side=['left','right'], on=True, label='a, b', n=(3,1,9,2)):\n  return 1\n";
   const py = S.parseDeclared('python', PY);

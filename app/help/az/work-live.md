@@ -1,13 +1,13 @@
 ---
-title: Live TeamWork ilə bir sahəni birlikdə layihələndirin
-summary: CadCraft Studio-dan Live TeamWork sessiyasında olarkən CivilCraft-da nə dəyişir: hər kəsin nöqtələri, trassaları, padları və parsellər bir layihədə, hər pəncərədə qurulan səth, öz geri almanız və brauzerdən eyni şəbəkədə qoşulma.
+title: TeamWork ilə bir sahəni birlikdə layihələndirin
+summary: CadCraft Studio-dan TeamWork sessiyasında olarkən CivilCraft-da nə dəyişir: hər kəsin nöqtələri, trassaları, padları və parsellər bir layihədə, hər pəncərədə qurulan səth, öz geri almanız və brauzerdən eyni şəbəkədə qoşulma.
 keywords: live, live teamwork, studio live, birlikdə, əməkdaşlıq, sessiya, canlı paylaşım, qoşul, nöqtələr, trassa, səth, tin, kursor, göstərici, bir-birini görmək, adlar, rəng, seçim, geri alma, host
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Nə öyrənəcəksiniz
 
-Bir neçə nəfər eyni anda layihə üzərində işləyəndə layihəyə nə olur. CadCraft Studio Live TeamWork sessiyasını başladır və ona qoşulur (Canlı paylaş, Qoşul); bu səhifə isə layihənin özü haqqındadır.
+Bir neçə nəfər eyni anda layihə üzərində işləyəndə layihəyə nə olur. CadCraft TeamWork TeamWork sessiyasını başladır və ona qoşulur (Canlı paylaş, Qoşul); bu səhifə isə layihənin özü haqqındadır.
 
 ## Hər kəs eyni anda işləyir
 

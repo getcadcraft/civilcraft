@@ -18,6 +18,7 @@
  * Variants (options) for the checks and the compare tests:
  *   rev: 'b'        W-104 removed, W-203 added, W-201's Cost changed, the desk moved 500 mm — same GlobalIds otherwise
  *   shift: mm       the whole site moved along X (federation: a second model placed by its own coordinates)
+ *   site: {x,y,z,turn}  the site placed at x,y,z mm, turned `turn` degrees (another local origin); conv: {e,n,h,rot} the map conversion's numbers
  *   spaceQto: true  the space gets Qto_SpaceBaseQuantities NetFloorArea 52.5, NetVolume 152.25 (its shape: 9.6 × 5.6 × 2.9 m = 53.76 m², 155.904 m³)
  *   problems: true  adds a proxy contained nowhere (no storey), a wall with W-102's GlobalId (duplicate),
  *                   a copy of W-103 at the same place (stacked duplicate), and a wall without Fixture_Data
@@ -50,7 +51,7 @@ export const FIXTURE = {
   guid: G,
 };
 
-export function fixtureIfc({ rev = 'a', problems = false, shift = 0, spaceQto = false, georef = null, loose = false } = {}) {
+export function fixtureIfc({ rev = 'a', problems = false, shift = 0, spaceQto = false, georef = null, loose = false, site: at = null, conv = null } = {}) {
   const L = [];
   let n = 0;
   const line = (s) => { n++; L.push('#' + n + '=' + s + ';'); return '#' + n; };
@@ -71,13 +72,15 @@ export function fixtureIfc({ rev = 'a', problems = false, shift = 0, spaceQto = 
   if (georef === 'map') {
     const metre = line('IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)');
     const crs = line("IFCPROJECTEDCRS('" + GEOREF.crs + "','GDA94 / MGA zone 56','GDA94','AHD','UTM','56'," + metre + ')');
-    const r = GEOREF.rotationDeg * Math.PI / 180;
-    line('IFCMAPCONVERSION(' + ctx + ',' + crs + ',' + GEOREF.e + ',' + GEOREF.n + ',' + num(GEOREF.h) + ',' + Math.cos(r) + ',' + Math.sin(r) + ',' + GEOREF.scale + ')');
+    const C = { e: GEOREF.e, n: GEOREF.n, h: GEOREF.h, rot: GEOREF.rotationDeg, ...conv };
+    const r = C.rot * Math.PI / 180;
+    line('IFCMAPCONVERSION(' + ctx + ',' + crs + ',' + C.e + ',' + C.n + ',' + num(C.h) + ',' + Math.cos(r) + ',' + Math.sin(r) + ',' + GEOREF.scale + ')');
   }
   const siteRef = georef ? '(' + list(GEOREF.lat.map(String)) + ',' + list(GEOREF.lon.map(String)) + ',' + num(GEOREF.elevMm) + ')' : null;
   const body = line("IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*," + ctx + ',$,.MODEL_VIEW.,$)');
   const project = line('IFCPROJECT(' + str(G(1)) + ',' + oh + ",'BimCraft fixture',$,$,$,$," + list([ctx]) + ',' + units + ')');
-  const sitePl = place(null, shift, 0, 0);   // `shift` (mm along X) moves the whole site: federation tests
+  const ar = (at?.turn || 0) * Math.PI / 180;
+  const sitePl = at ? place(null, at.x, at.y, at.z, Math.cos(ar), Math.sin(ar)) : place(null, shift, 0, 0);   // `shift` (mm along X) moves the whole site: federation tests
   const site = line('IFCSITE(' + str(G(2)) + ',' + oh + ",'Site',$,$," + sitePl + ',$,$,.ELEMENT.,' + (siteRef ? siteRef.slice(1, -1) : '$,$,$') + ',$,$)');
   const bldPl = place(sitePl);
   const building = line('IFCBUILDING(' + str(G(3)) + ',' + oh + ",'Fixture building',$,$," + bldPl + ',$,$,.ELEMENT.,$,$,$)');

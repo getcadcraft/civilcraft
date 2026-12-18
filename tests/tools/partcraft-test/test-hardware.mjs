@@ -1776,6 +1776,70 @@ section('Pipe clamp, style Wall strap, pipe 25');
   refused('clamp', { clampStyle: 'strap', thick: 0.8 }, /too thin/, 'a thin strap');
 }
 
+section('MW.904 stand-off plate (strap) and slotted bore (ring)');
+{
+  const build1 = (props) => { const o = mk('clamp', props); o.r = build(o.part); return o; };
+  const x = (o) => o.r.results.get(o.f.id);
+  const strap = { clampStyle: 'strap', pipe: 22, holeMode: 'clear' };
+  const holesAt = (c, mesh, g) => g.holesX.every((hx) => g.zs.every((hz) => {   // every screw place has a ring of vertices centred on it
+    const on = [...c.v].map((v) => vpos(mesh, v)).filter((p) => Math.abs(Math.hypot(p[0] - hx, p[1] - hz) - g.hole / 2) < 1e-4);
+    if (on.length < 16) return false;
+    const mid = [0, 1].map((k) => (Math.min(...on.map((p) => p[k])) + Math.max(...on.map((p) => p[k]))) / 2);
+    return near(mid[0], hx, 0.01) && near(mid[1], hz, 0.01);
+  }));
+  const plain = build1(strap), a = build1({ ...strap, standoff: true, standoffT: 10 }), g = H.strapGeometry(a.f), cs = comps(a.r.mesh);
+  ok(okAll(a.r) && cs.length === 2 && a.r.stats.bodies === 2, 'two bodies: ' + (x(a).message || cs.length));
+  const depth = (c) => [Math.min(Math.abs(c.lo[2]), Math.abs(c.hi[2])), Math.max(Math.abs(c.lo[2]), Math.abs(c.hi[2]))];
+  const [plate, band] = [...cs].sort((p, q) => depth(p)[0] - depth(q)[0]), p0 = comps(plain.r.mesh)[0];
+  ok(near(depth(plate)[0], 0, 1e-6) && near(depth(plate)[1], 10, 1e-6) && near(plate.hi[0] - plate.lo[0], 2 * g.half, 1e-4) && near(plate.hi[1] - plate.lo[1], a.f.width, 1e-4), 'plate 10 thick, as long as the strap and as wide');
+  ok(near(depth(band)[0], 10, 1e-6) && near(depth(band)[1] - depth(p0)[1], 10, 1e-4), 'ears touch the plate face (no overlap) and the pipe axis is 10 further out');
+  ok(holesAt(plate, a.r.mesh, g) && holesAt(band, a.r.mesh, g), 'plate holes coaxial with the ear holes, same diameter');
+  const bodies = a.r.bodies || [];
+  ok(bodies.length === 2 && near(bodies[0].volume, band.vol, 0.5) && near(bodies[1].volume, plate.vol, 0.5), 'listed as two bodies');
+  const B = await import(DEV + 'bodies.js');
+  ok(bodies.length === 2 && /strap/.test(B.bodyLabel(a.part, bodies[0].id)) && /stand-off plate/.test(B.bodyLabel(a.part, bodies[1].id)), 'named: ' + bodies.map((b) => B.bodyLabel(a.part, b.id)).join(' / '));
+  const three = build1({ ...strap, standoff: true, standoffT: 10, screws: 3, width: 30 }), g3 = H.strapGeometry(three.f), c3 = comps(three.r.mesh);
+  ok(okAll(three.r) && c3.length === 2 && g3.holesX.length * g3.zs.length === 6 && c3.every((c) => holesAt(c, three.r.mesh, g3)), 'three screws per ear: six holes in plate and ears');
+  const two = build1({ ...strap, standoff: true, standoffT: 10, pipe2: 15 }), g2 = H.strapGeometry(two.f), c2 = comps(two.r.mesh);
+  ok(okAll(two.r) && c2.length === 2 && c2.every((c) => holesAt(c, two.r.mesh, g2) && near(c.hi[0] - c.lo[0], g2.x1 - g2.x0, 1e-4)), 'two pipes: one band, one plate under both');
+  const back = P.readPart(P.toJSON(two.part)).features[0];
+  ok(back.standoff === true && back.standoffT === 10 && back.pipe2 === 15 && P.fileVersion(two.part) === 132, 'save and reopen keeps it, version 132');
+  refused('clamp', { ...strap, standoff: true, standoffT: 300 }, /1 to 200 mm/, 'a plate too thick');
+  refused('clamp', { ...strap, screws: 3, width: 12 }, /need a width of at least/, 'three screws on a narrow strap');
+
+  // ---- the slotted bore
+  const slot = { pipe: 22, slots: true, slotW: 1.2, slotPitch: 4, slotDepth: 2, wall: 3.2 };
+  const area = (ri, d, w) => { let s = 0; const N = 2000; for (let i = 0; i < N; i++) { const y = -w / 2 + (i + 0.5) * w / N; s += (Math.sqrt((ri + d) ** 2 - y * y) - Math.sqrt(ri * ri - y * y)) * w / N; } return s; };
+  const grooves = (o) => {   // groove bottoms: vertices at radius ri + depth about the pipe axis, grouped by angle
+    const ri = (o.f.pipe + o.f.play) / 2, R = ri + o.f.slotDepth, m = o.r.mesh, pts = [];
+    for (let i = 0; i < m.positions.length / 3; i++) { const p = vpos(m, i), y2 = o.f.pieces === 2 && Math.abs(p[2]) > 0 ? p[2] : p[2]; if (Math.abs(p[1]) < 1e-6 && Math.abs(Math.hypot(p[0], y2) - R) < 1e-5) pts.push([Math.atan2(y2, p[0]), p[0], y2]); }
+    pts.sort((u, v) => u[0] - v[0]);
+    const out = [];
+    for (const p of pts) { const last = out[out.length - 1]; if (last && p[0] - last[last.length - 1][0] < 0.04) last.push(p); else out.push([p]); }
+    return { R, ri, list: out };
+  };
+  const s = build1(slot), base = build1({ pipe: 22, wall: 3.2 }), Fa = H.clampFacts(s.f), gr = grooves(s);
+  ok(okAll(s.r) && comps(s.r.mesh).length === 1 && s.r.stats.bodies === 1, 'slotted ring: one closed solid ' + (x(s).message || ''));
+  ok(Fa.slotCount === gr.list.length && Fa.slotCount > 6, `count shown ${Fa.slotCount} = grooves found ${gr.list.length}, ${Fa.slotSpacing.toFixed(3)} apart`);
+  ok(gr.list.every((l) => near(Math.hypot(l[0][1] - l[l.length - 1][1], l[0][2] - l[l.length - 1][2]), 1.2, 0.002)) && near(gr.R - gr.ri, 2, 1e-12), 'grooves 2.0 deep, 1.2 wide');
+  ok(gr.list.every((l) => l.every((p) => gr.ri * Math.abs(p[0]) >= 1.2)), 'nothing cut within 1.2 of the slit');
+  const removed = base.r.stats.volume - s.r.stats.volume, want = Fa.slotCount * area(gr.ri, 2, 1.2) * s.f.width;
+  ok(near(removed / want, 1, 0.01), `removed ${removed.toFixed(2)} vs ${want.toFixed(2)} mm3`);
+  const h = build1({ ...slot, pieces: 2 }), hb = build1({ pipe: 22, wall: 3.2, pieces: 2 }), Fh = H.clampFacts(h.f);
+  ok(okAll(h.r) && comps(h.r.mesh).length === 2 && comps(h.r.mesh).every((c, i) => c.vol < comps(hb.r.mesh)[i].vol - 50), 'two halves: both slotted');
+  ok(near((hb.r.stats.volume - h.r.stats.volume) / (Fh.slotCount * area(gr.ri, 2, 1.2) * h.f.width), 1, 0.01) && H.slotPlaces(h.f, gr.ri, gr.ri + 3.2).angles.every((t0) => gr.ri * Math.min(t0, Math.abs(t0 - Math.PI), 2 * Math.PI - t0) - 0.6 >= 1.2), `two halves: ${Fh.slotCount} grooves, none at the split`);
+  const p2 = build1({ ...slot, pipe2: 15 }), pb = build1({ pipe: 22, wall: 3.2, pipe2: 15 });
+  ok(okAll(p2.r) && comps(p2.r.mesh).length === 1 && p2.r.stats.volume < pb.r.stats.volume - 100 && H.clampFacts(p2.f).slotCount2 > 0, 'two pipes: both bores slotted');
+  refused('clamp', { ...slot, wall: 3, slotDepth: 2.5 }, /least wall of 1\.2 mm/, 'depth 2.5 on wall 3');
+  refused('clamp', { ...slot, slotPitch: 1.5 }, /fingers between the slots would be 0\.291 mm/, 'pitch 1.5 with width 1.2');
+  refused('clamp', { ...slot, slotW: 6 }, /0\.6 to 5 mm/, 'a slot too wide');
+  const sb = P.readPart(P.toJSON(s.part)).features[0];
+  ok(sb.slots === true && sb.slotW === 1.2 && sb.slotPitch === 4 && sb.slotDepth === 2 && P.fileVersion(s.part) === 132, 'save and reopen keeps the slots');
+  ok(!H.clampShows({ clampStyle: 'strap', slots: true }, 'slotW') && !H.clampShows({ slots: true }, 'standoffT') && H.clampShows({ slots: true }, 'slotDepth') && !H.clampShows({}, 'slotDepth'), 'strap offers no slots, ring no plate');
+  const off = build1({ slots: false }), was = build1({});
+  ok(off.r.mesh.indices.length === was.r.mesh.indices.length && off.r.stats.volume === was.r.stats.volume && !/"slots"|standoff|slotW/.test(P.toJSON(was.part)) && P.fileVersion(was.part) < 132, 'both off: the clamp as before');
+}
+
 section('MW.885 slots: perforated board, tongues, cup, label holder, grip notch');
 {
   const W = await import(DEV + 'wallmount.js'), BP = await import(DEV + 'boardpanel.js'), OB = await import(DEV + 'openbox.js'), V = await import(DEV + 'vec.js');

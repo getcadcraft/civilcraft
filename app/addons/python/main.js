@@ -49,6 +49,16 @@ export function activate(api) {
     onLoad: (p) => sink.load(p),
   });
   api.onDeactivate(() => py.dispose());
+  // MW.968: an app's own scripted objects run here too: a second sealed worker with no tools at all, so the script only computes and prints
+  let out = '', queue = Promise.resolve();
+  const lone = createPyHost({ workerUrl: api.url('lib/worker.js'), runtime, handler: () => { throw new Error('no tools'); }, onOutput: (stream, text) => { if (stream === 'out' && out.length < 4e6) out += text; }, onLoad: () => {} });   // i18n-ignore: developer message
+  const scriptRun = ({ lang, source, file, offset, budget, timeMs }) => {
+    const job = queue.then(async () => { out = ''; const res = await lone.run({ lang, source, file, offset, budget, timeMs, app: api.app.name, tools: [] }); return { ...res, out }; });
+    queue = job.catch(() => {});
+    return job;
+  };
+  globalThis.ccScriptRun = scriptRun;
+  api.onDeactivate(() => { if (globalThis.ccScriptRun === scriptRun) delete globalThis.ccScriptRun; lone.dispose(); });
   // ---- PY.4: with this add-on on, "Save for offline" also keeps the two runtime files; "Keep Python on this device" keeps them in Cache Storage
   const offline = makeOffline({ urls: { wasm: runtime.wasm, stdlib: runtime.stdlib }, sizes: { wasm: runtime.sizes.wasm, stdlib: runtime.sizes.stdlib } });
   api.onDeactivate(keepList([runtime.wasm, runtime.stdlib, runtime.luaJs, runtime.luaWasm]));   // MW.578: the Lua engine's two files go with "Save for offline"; "Keep Python on this device" keeps Python only

@@ -57,6 +57,14 @@ function h(tag, props = {}, ...kids) {
   return e;
 }
 
+/** MW.947: what came of a .3dm's exact curves and surfaces (nurbs/from3dm.js's report), in words. */
+export function report3dm(t, r, file) {
+  if (!r.surfaces && !r.curves) return t('nurbs.ui.3dm.none', { file });
+  const more = [['open', r.openBodies + r.unstitched], ['meshes', r.meshes], ['failed', r.failed], ['other', r.other], ['hidden', r.hidden], ['mitered', r.mitered], ['truncated', r.truncated ? 1 : 0]]
+    .filter(([, n]) => n).map(([k, n]) => t('nurbs.ui.3dm.' + k, { n }));
+  return [t('nurbs.ui.3dm.report', { file, surfaces: r.surfaces, trimmed: r.trimmed, curves: r.curves, solids: r.solids }), ...more].join(' ');
+}
+
 export function mountSurfacesPanel(box, host) {
   const { t, session: S } = host;
   S.external = () => (host.edges && S.cmd === 'curve.join' ? host.edges.picks().length : 0);   // MW.739
@@ -528,7 +536,7 @@ export function mountSurfacesPanel(box, host) {
         h('tbody', {}, ...lastScan.list.map((p) => h('tr', { data: { nurbsScanRow: p.id, ok: p.max <= lastScan.tol ? '1' : '0' } },
           h('td', { text: p.name }), h('td', { text: t('nurbs.ui.scan.k.' + p.kind)
             + (p.blend ? ' · ' + (p.blend.from != null ? t('nurbs.ui.scan.blendvar', { a: fmt(p.blend.from, 3), b: fmt(p.blend.to, 3) }) : t('nurbs.ui.scan.blend', { r: fmt(p.blend.radius, 3) })) + ' (' + p.blend.between.join(', ') + ')' : p.radius != null && p.kind !== 'freeform' ? ' · ' + t('nurbs.ui.scan.radius', { r: fmt(p.radius, 3) }) : '')
-            + (p.blend && p.blend.major != null ? ' · ' + t('nurbs.ui.scan.ring', { R: fmt(p.blend.major, 3) }) : '')
+            + (p.ring != null ? ' · ' + t('nurbs.ui.scan.ring', { R: fmt(p.ring, 3) }) : '')
             + (p.halfAngle != null ? ' · ' + t('nurbs.ui.scan.halfangle', { a: fmt(p.halfAngle, 2) }) : '')
             + (p.trimmed ? ' · ' + t('nurbs.ui.scan.trimmed') : '') }), h('td', { class: 'tabular', text: String(p.tris) }),
           h('td', { class: 'tabular', text: fmt(p.rms, 4) }), h('td', { class: 'tabular', text: fmt(p.max, 4) }), h('td', { class: 'tabular', text: fmt(p.within * 100, 1) + ' %' }))))),
@@ -552,18 +560,31 @@ export function mountSurfacesPanel(box, host) {
 
   async function importFile() {
     if (!host.open) return;
-    const f = await host.open(['.step', '.stp', '.igs', '.iges', '.ccnurbs']);
+    const f = await host.open(['.step', '.stp', '.igs', '.iges', '.ccnurbs', ...(host.threedm ? ['.3dm'] : [])]);
     if (!f) return;
     try {
-      const ext = (f.name.match(/\.([a-z]+)$/i)?.[1] || '').toLowerCase();
-      const doc = ext === 'igs' || ext === 'iges' ? N.iges.readIges(f.text) : ext === 'ccnurbs' ? N.doc.fromJSON(f.text) : N.step.readStep(f.text);
+      const ext = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();   // MW.948: ".3dm" has a digit
+      let exact = null;   // MW.947: a .3dm's curves and surfaces as they are (the host reads the file)
+      if (ext === '3dm') { say(t('nurbs.ui.3dm.reading', { file: f.name })); render(); await new Promise((done) => setTimeout(done, 30)); exact = await host.threedm(f.file); }
+      if (exact && !exact.doc.items.length) { error = null; say(report3dm(t, exact.report, f.name)); render(); return; }
+      const doc = exact ? exact.doc : ext === 'igs' || ext === 'iges' ? N.iges.readIges(f.text) : ext === 'ccnurbs' ? N.doc.fromJSON(f.text) : N.step.readStep(f.text);
       const r = S.importDoc(doc, t('nurbs.ui.import'));
       if (!r.ok) { error = r.error; render(); return; }
-      error = null; say(t('nurbs.ui.imported', { n: r.n, file: f.name }));
+      error = null; say(exact ? report3dm(t, exact.report, f.name) : t('nurbs.ui.imported', { n: r.n, file: f.name }));
     } catch (e) { error = e && e.code ? { key: e.code, vars: e.vars } : { key: 'nurbs.ui.err.failed', vars: { error: String(e?.message || e) } }; render(); }
+  }
+  /** MW.948: the curves, surfaces, holes and solids as a .3dm (nurbs/to3dm.js; the host writes the file). */
+  async function export3dm() {
+    const file = host.base() + '.3dm';
+    try {
+      const { objects, report } = N.to3dm.to3dm(S.doc);
+      host.save(file, await host.threedmOut(objects), 'application/octet-stream');
+      say(t('nurbs.ui.3dm.saved', { file, surfaces: report.surfaces + report.breps - report.solids, curves: report.curves, solids: report.solids }));
+    } catch (e) { error = { key: 'nurbs.ui.err.failed', vars: { error: String(e?.message || e) } }; render(); }
   }
   function exportAs(kind) {
     if (!S.doc.items.length) { error = { key: 'nurbs.ui.err.export_empty' }; render(); return; }
+    if (kind === '3dm') { export3dm(); return; }
     const name = host.base();
     const sr = kind === 'step' ? N.step.writeStepReport(S.doc, { name }) : kind === 'iges' ? N.iges.writeIgesReport(S.doc, { name }) : null;   // solids as closed shells (STEP 0.9 SU.747c; IGES entity 186 the same day)
     const out = kind === 'step' ? [sr.text, name + '.step', 'model/step']
@@ -575,6 +596,14 @@ export function mountSurfacesPanel(box, host) {
 
   // a render can remove the focused field, whose blur fires its change, which renders again: never nest, render once more after
   let rendering = false, again = false;
+  /** 0.16 MW.945: the whole body (the mesh the Scan group reads) unfolded into flat pieces (unfold.js, loaded on first use). */
+  async function unfoldBody() {
+    error = null;
+    const mesh = host.scan.get();
+    if (!mesh) { error = { key: 'nurbs.err.net_empty' }; render(); return; }
+    const { openUnfold } = await import('./unfold.js');
+    openUnfold({ N, t, mesh, save: (name, text, type) => host.save(name, text, type), say: (text) => host.print?.(text), fmt });
+  }
   function render() {
     if (rendering) { again = true; return; }
     rendering = true;
@@ -608,7 +637,8 @@ export function mountSurfacesPanel(box, host) {
       kr ? h('p', { class: 'nui-note', data: { nurbsRange: '' }, text: t('nurbs.ui.krange', { min: fmt(kr.min, 6), max: fmt(kr.max, 6) }) }) : null,
       ...[...GROUPS, ...(host.onSurface ? [ON_GROUP] : []), ...(host.scan ? [SCAN_GROUP] : []), ...(host.cage ? [CAGE_GROUP] : []), ...extraGroups()].map(([g, ids]) => h('div', { class: 'nui-group', data: { nurbsGroup: g } }, h('h3', { class: 'nui-h', text: t(g) }),
         h('div', { class: 'nui-cmds' }, ...ids.map((id) => h('button', { type: 'button', class: 'btn-line btn-sm-cc' + (S.cmd === id ? ' is-on' : ''), 'aria-pressed': String(S.cmd === id), data: { nurbsStart: id },
-          onclick: () => { error = null; if (S.cmd === id) S.cancel(); else S.start(id); } }, t(N.tools.COMMANDS[id].label)))))),
+          onclick: () => { error = null; if (S.cmd === id) S.cancel(); else S.start(id); } }, t(N.tools.COMMANDS[id].label))),
+          g === 'nurbs.ui.g.surfaces' && host.scan ? h('button', { type: 'button', class: 'btn-line btn-sm-cc', data: { nurbsUnfold: '' }, title: t('nurbs.ui.unfold.tip'), onclick: unfoldBody }, t('nurbs.ui.unfold.title')) : null))),
       commandCard(),
       netCard(),
       error ? h('p', { class: 'nui-error', role: 'alert', data: { nurbsError: error.key }, text: errText(error) }) : null,
@@ -620,6 +650,7 @@ export function mountSurfacesPanel(box, host) {
       h('div', { class: 'nui-row' },
         h('button', { type: 'button', class: 'btn-line btn-sm-cc', data: { nurbsExport: 'step' }, onclick: () => exportAs('step') }, t('nurbs.ui.export.step')),
         h('button', { type: 'button', class: 'btn-line btn-sm-cc', data: { nurbsExport: 'iges' }, onclick: () => exportAs('iges') }, t('nurbs.ui.export.iges')),
+        host.threedmOut ? h('button', { type: 'button', class: 'btn-line btn-sm-cc', data: { nurbsExport: '3dm' }, onclick: () => exportAs('3dm') }, t('nurbs.ui.export.3dm')) : null,
         h('button', { type: 'button', class: 'btn-line btn-sm-cc', data: { nurbsExport: 'ccnurbs' }, onclick: () => exportAs('ccnurbs') }, t('nurbs.ui.export.ccnurbs')),
         host.open ? h('button', { type: 'button', class: 'btn-line btn-sm-cc', data: { nurbsImport: '' }, onclick: importFile }, t('nurbs.ui.import')) : null)].filter((x) => x != null));
     const need = S.cmd ? S.need() : null;

@@ -57,6 +57,8 @@ A 3D mouse needs Chrome or Edge in the browser.
 
 Plug in a controller and press any button so the browser shows it to the app. The sticks pan, orbit or zoom; the triggers zoom in and out; every button can run a command. {{ui:Speed}}, {{ui:Dead zone}} and {{ui:Reverse up and down on the sticks}} are there too.
 
+A real controller works as soon as its sticks are at rest. Some keyboards, receivers, headsets and drawing tablets also report themselves as a game controller, with a stick held to one side. A stick or trigger that has not been at rest since it connected is ignored, and a device that does not use the usual controller layout moves nothing until one of its buttons is pressed. The {{ui:Game controller}} card names what your system reports and says why it is idle; untick {{ui:Use it}} to ignore it altogether.
+
 ## MIDI controller
 
 Choose {{ui:Connect MIDI}}. Then, for each control: pick what it should do under {{ui:Add a control for}} (a knob or fader pans, zooms or orbits; a pad or key runs a command), choose {{ui:Learn it}}, and turn the knob or press the pad. Each learned control is listed, with a button to remove it. MIDI needs Chrome or Edge in the browser.

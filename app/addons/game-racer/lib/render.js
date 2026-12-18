@@ -285,7 +285,7 @@ function world(ctx, cam, race, T) {
     const d = Math.hypot(c.x - cam.cx, c.y - cam.cy);
     if (d > 260) continue;
     drawCar(ctx, cam, T, c);
-    if (c.bot && d < 90) { const q = cam.pt(c.x, c.y, (c.z || 0) + 2.1); if (q) { ctx.font = `600 ${Math.max(10, 15 * u * (1 - d / 120))}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = c.color; ctx.fillText(c.name, q.x, q.y); } }
+    if ((c.bot || c.remote) && d < 90) { const q = cam.pt(c.x, c.y, (c.z || 0) + 2.1); if (q) { ctx.font = `600 ${Math.max(10, 15 * u * (1 - d / 120))}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = c.color; ctx.fillText(c.name, q.x, q.y); } }
   }
 }
 
@@ -434,7 +434,7 @@ export function drawPlan(ctx, race, view, toScreen) {
     ctx.globalAlpha = alpha; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
   };
   if (race.ghost) carRect({ ...race.ghost }, T.ghost, 0.45);
-  for (const car of race.cars) { carRect(car, car.color); if (car.bot) { const q = toScreen(car.x, car.y); ctx.font = `600 ${Math.max(10, 12 * u)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = car.color; ctx.fillText(car.name, q.x, q.y - ppm * 3); } }
+  for (const car of race.cars) { carRect(car, car.color); if (car.bot || car.remote) { const q = toScreen(car.x, car.y); ctx.font = `600 ${Math.max(10, 12 * u)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = car.color; ctx.fillText(car.name, q.x, q.y - ppm * 3); } }
   hud(ctx, race, T, { ...view, minimap: false }, view.width, view.height);
   ctx.restore();
 }

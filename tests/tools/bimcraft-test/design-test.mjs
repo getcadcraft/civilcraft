@@ -412,6 +412,37 @@ export async function designMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(/docs = \[\]/.test(src) && /places, docs, covers/.test(src), 'the regulations add-on passes the packs\' documents with its coverage');
   }
 
+  console.log('== Beam bearing on a real model (the reader, the figures kept in the file)');
+  {
+    const BM = await mod('model-beams.js'), CL = await mod('model-columns.js'), BR = await mod('beam-bearing-read.js');
+    const b = await fresh(1);
+    for (const x of [0, 6000]) wall(b, 0, [x, -2000], [x, 2000], { height: 2500 });
+    // 114.3 walls: faces at 57.15 each side; end a 107 mm in, end b 40 mm in; top 3000, 500 deep: underside on the walls' top
+    doOp(b, BM.placeBeams({ storey: lvGuid(b, 0), segs: [{ a: [-50, 0], b: [5982.85, 0] }], shape: 'rect', width: 300, depth: 500, height: 3000, material: 'concrete' }));
+    const seatsOf = (e, lim) => checks(e, lim).findings.filter((f) => f.group === 'bearing');
+    let f = seatsOf(b);
+    ok(f.length === 1 && f[0].kind === 'bearing-short' && near(f[0].vars.seat, 40) && near(f[0].vars.need, input(b).bearing.imperial ? 76.2 : 75) && f[0].basis.method === 'precast' && f[0].guids.length === 2, 'one finding, the 40 mm end, need 75', f);
+    ok(!b.api.SaveModel(b.mid).toString().includes('CadCraft_BeamBearing') && Object.keys(input(b).bearing.raw).length === 0, 'nothing typed: the file has no figures and opens with the starting ones');
+    doOp(b, BR.setBearingFigures({ concreteMin: 30, concreteDiv: 400 }));
+    ok(seatsOf(b).length === 0, 'typed least 30 mm (span / 400 = 15): the finding goes');
+    const again = await boot(b.api.SaveModel(b.mid));
+    const raw = input(again).bearing.raw;
+    ok(near(raw.concreteMin, 30, 1e-6) && raw.concreteDiv === 400 && seatsOf(again).length === 0, 'saved as IFC and reopened: the typed figures are back', raw);
+    doOp(again, BR.setBearingFigures({ concreteMin: 0, concreteDiv: 0 }));
+    ok(seatsOf(again).length === 1 && Object.keys(input(again).bearing.raw).length === 0, 'back to the starting figures: the finding is back');
+    doOp(again, BR.setBearingFigures({ off: true }));
+    ok(seatsOf(again).length === 0, 'turned off: none');
+    again.undo();
+    ok(seatsOf(again).length === 1, 'undo turns it on again');
+    // a column, and a girder with a secondary framing into it
+    const c = await fresh(1);
+    doOp(c, CL.placeColumns({ storey: lvGuid(c, 0), points: [[0, 0], [6000, -2000], [6000, 2000]], shape: 'rect', width: 400, depth: 400, height: 2500, topLevel: '' }));
+    doOp(c, BM.placeBeams({ storey: lvGuid(c, 0), segs: [{ a: [6000, -2000], b: [6000, 2000] }], width: 300, depth: 500, height: 3000 }));
+    doOp(c, BM.placeBeams({ storey: lvGuid(c, 0), segs: [{ a: [0, 0], b: [6000, 0] }], width: 200, depth: 500, height: 3000 }));
+    const rows = (await mod('beam-bearing.js')).beamSeats(input(c).bearing.beams, input(c).bearing.supports);
+    ok(rows.length === 4 && near(rows[2].seat, 200) && rows[2].supportKind === 'column' && near(rows[3].seat, 150) && rows[3].supportKind === 'beam' && near(rows[0].seat, 200), 'column seat 200, girder seat 150, the girder on its columns', rows.map((r) => [r.seat, r.supportKind]));
+  }
+
   console.log('\ndesign checks: ' + good + ' passed, ' + bad + ' failed');
   return bad ? 1 : 0;
 }

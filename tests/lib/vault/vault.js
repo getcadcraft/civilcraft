@@ -82,7 +82,7 @@ export function kindOf(path) {
   if (n.endsWith('.partcraft-asm.json')) return 'assembly';
   if (n.endsWith('.partcraft.json')) return 'part';
   const ext = n.slice(n.lastIndexOf('.') + 1);
-  return { dwg: 'dwg', dxf: 'dxf', pdf: 'pdf', ifc: 'ifc', ifczip: 'ifc', step: 'step', stp: 'step', stl: 'mesh', obj: 'mesh', '3mf': 'mesh',
+  return { dwg: 'dwg', dxf: 'dxf', pdf: 'pdf', ifc: 'ifc', ifczip: 'ifc', ifcjson: 'ifc', step: 'step', stp: 'step', stl: 'mesh', obj: 'mesh', '3mf': 'mesh',
     png: 'image', jpg: 'image', jpeg: 'image', csv: 'table', xlsx: 'table', txt: 'text', md: 'text', docx: 'document' }[ext] || 'other';
 }
 

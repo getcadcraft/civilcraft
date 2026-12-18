@@ -25,15 +25,6 @@ if (shot_mode()) $__ab_ver = shot_version();   // ?shot=1: the release number on
     <dt><?= Lang::e('shell.about.version') ?></dt><dd data-about-version><?= e($__ab_ver) ?></dd>
     <dt><?= Lang::e('shell.about.home') ?></dt><dd><a href="/" data-about-site rel="noopener">getcadcraft.com</a></dd>
   </dl>
-  <?php if (!empty($__build['beta']) || !empty($__build['is_dev'])): /* Beta Rewards (owner 2026-12-06): BETA-tagged builds, and lab builds while the tag is not shown yet. The build tool supplies $__build['fingerprint'] (release.json). */ ?>
-  <div class="about-beta" data-about-beta data-version="<?= e((string)($__build['label'] ?? '')) ?>" data-beta="<?= !empty($__build['beta']) ? '1' : '' ?>" data-fingerprint="<?= e((string)($__build['fingerprint'] ?? '')) ?>">
-    <h3 class="about-sub"><?= Lang::e('shell.about.beta.title') ?></h3>
-    <p class="about-hint"><?= Lang::e('shell.about.beta.hint') ?></p>
-    <button type="button" class="btn-line btn-sm-cc" data-about-beta-report><i class="bi bi-award" aria-hidden="true"></i> <?= Lang::e('shell.about.beta.report') ?></button>
-    <button type="button" class="btn-line btn-sm-cc" data-about-beta-copy><i class="bi bi-clipboard" aria-hidden="true"></i> <?= Lang::e('shell.about.beta.copy') ?></button>
-    <p class="about-hint" role="status" hidden data-about-beta-note></p>
-  </div>
-  <?php endif; ?>
   <h3 class="about-sub"><?= Lang::e('shell.about.report') ?></h3>
   <form class="about-form" data-about-form method="post" action="/api/contact" enctype="multipart/form-data" novalidate>
     <?= csrf_field() ?>

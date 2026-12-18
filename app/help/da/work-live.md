@@ -1,13 +1,13 @@
 ---
-title: Projektér ét område sammen med Live TeamWork
-summary: Hvad der ændrer sig i CivilCraft, mens du er i en Live TeamWork-session fra CadCraft Studio: alles punkter, tracéer, pladser og matrikler i ét projekt, overfladen bygget i hvert vindue, din egen fortryd og deltagelse fra en browser på samme netværk.
+title: Projektér ét område sammen med TeamWork
+summary: Hvad der ændrer sig i CivilCraft, mens du er i en TeamWork-session fra CadCraft Studio: alles punkter, tracéer, pladser og matrikler i ét projekt, overfladen bygget i hvert vindue, din egen fortryd og deltagelse fra en browser på samme netværk.
 keywords: live, live teamwork, studio live, sammen, samarbejd, session, del live, deltag, punkter, tracé, overflade, tin, markør, pointer, se hinanden, navne, farve, valg, fortryd, vært
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Hvad du lærer
 
-Hvad der sker med et projekt, mens flere personer arbejder på det samtidig. CadCraft Studio starter og deltager i Live TeamWork-sessionen (Del live, Deltag); denne side handler om selve projektet.
+Hvad der sker med et projekt, mens flere personer arbejder på det samtidig. CadCraft Studio starter og deltager i TeamWork-sessionen (Del live, Deltag); denne side handler om selve projektet.
 
 ## Alle arbejder på én gang
 

@@ -23,7 +23,9 @@ try {
   ok(await page.locator('dialog[data-layer-manager] input[type=color]').count() === 0, 'no <input type=color> left in the layer manager');
   await btn.click(); await page.waitForTimeout(300);
   let s = await dlgState(T); console.log('dlg', JSON.stringify(s));
-  ok(s && s.sw === 255 && s.tab === 'index', 'the dialog opens on Index color with 255 numbered swatches', JSON.stringify(s));
+  ok(s && s.sw === 255 && s.tab === 'basic', 'the dialog opens on Basic for an everyday color (FX.1340); the 255 numbered swatches are there', JSON.stringify(s));
+  await page.locator('[data-cd-tab="index"]').click(); await page.waitForTimeout(100); s = await dlgState(T);
+  ok(s.tab === 'index', 'Index color is one click away');
   ok(s.w <= 460 && s.inWin, 'compact (' + s.w + ' x ' + s.h + ' px) and inside the window');
   // the swatches come from the DXF table
   const tbl = await T.cc(async () => {
@@ -175,6 +177,7 @@ try {
   const inks = await D.cc(() => ({ ink: window.cadcraft.view.colors.ink, space: document.documentElement.dataset.space }));
   await D.typeCmd('LAYER'); await D.page.waitForTimeout(500);
   await D.page.locator('dialog[data-layer-manager] tr:has([data-lm-name="0"]) button[data-lm-color]').first().click(); await D.page.waitForTimeout(300);
+  await D.page.locator('[data-cd-tab="index"]').click();
   const sw7 = await D.cc(() => { const b = document.querySelector('dialog[data-color-dialog] [data-cd-index="7"]'); return { bg: getComputedStyle(b).backgroundColor, ink: window.cadcraft.view.colors.ink }; });
   console.log('dark', JSON.stringify(inks), JSON.stringify(sw7));
   const probe = await D.cc((c) => { const x = document.createElement('i'); x.style.color = c; document.body.append(x); const v = getComputedStyle(x).color; x.remove(); return v; }, sw7.ink);

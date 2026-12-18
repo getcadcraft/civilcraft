@@ -24,6 +24,192 @@ export async function runScriptTests({ ok, section }) {
   const E = await import(DEV + 'cs-editor.js');
   const { createEngine, normResult } = await import(DEV + 'cs-client.js');
 
+  section('one-line chains (MW.935)');
+  {
+    const SC = await import(DEV + 'script.js'), K = await import(DEV + 'kernel.js');
+    const I = await import(DEV + 'i18n.js');
+    const fs = await import('node:fs');
+    I.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8')) });
+    const { default: Module } = await import(path.join(DEV, '../../../vendor/manifold-3d/current/manifold.js'));
+    const M = await Module(); M.setup();
+    const build = (part) => K.regenerate(part, M, {});
+    const errorsOf = (text) => { try { SC.scriptToPart(text); return ''; } catch (e) { return e.message; } };
+    const line = 'box 40 30 10 | round 2 | shell 1.5 | cut (cylinder 5 20 | move 10 0 0)';
+    const { part } = SC.scriptToPart(line);
+    ok(part.features.map((f) => f.type).join() === 'shape,fillet,shell,shape', 'the line makes four steps');
+    const r = build(part);
+    ok(part.features.every((f) => r.results.get(f.id).status === 'ok'), 'every step builds: ' + JSON.stringify([...r.results.values()].filter((x) => x.status !== 'ok')));
+    const vol = r.stats.volume;
+    ok(vol > 2500 && vol < 4000, 'a hollow rounded box with a hole, ' + vol);
+    const solid = build(SC.scriptToPart('box 40 30 10 | round 2').part).stats.volume;
+    const noHole = build(SC.scriptToPart('box 40 30 10 | round 2 | shell 1.5').part).stats.volume;
+    ok(vol < noHole && noHole < solid / 2, 'the shell hollows it and the cylinder takes material out');
+    const text = SC.partToScript(part, { chain: true }).text;
+    ok(text === 'box 40 30 10 | round 2 | shell 1.5 open top | cut (cylinder 5 20 | move 10 0 0)\n', 'written back as one line: ' + text);
+    ok(Math.abs(build(SC.scriptToPart(text).part).stats.volume - vol) < 1e-9 * vol, 'the written line rebuilds the same volume');
+    ok(SC.looksLikeScript(line), 'a one-line file is taken for a script');
+    const round = [
+      'param w = 40\nbox w 30 10 | round 1.5 top | bevel 0.5 vertical',
+      'cylinder 30 10 | cut (box 4 4 30 | move 8 -5 0 | turn 30) | ring 4 | add (sphere 6 | move 0 10 0)',
+      'box 60 30 8 "Base | plate" | cut (cylinder 4 20 | move -20 0 0) "Hole" | row 3 20 x | mirror z',
+      'part "Cup"\n  resolution 96\ncylinder 40 30 | shell 2',
+      'box 40 30 10 | hole 5 10 0 | row 2 8', 'prism 0,0 40,0 20,30 10 | hole 4 20 10', 'box 40 30 10 | cut (prism 0,0 5,0 5,5 0,5 20) | add (prism 0,0 5,0 5,5 20 | move 0 10 0) | common (box 30 30 30)',
+      'cone 20 10 15', 'torus 30 6', 'tube 20 2 30', 'pyramid 5 30 25', 'wedge 40 30 20', 'ellipsoid 40 20 10', 'cube 12 | shell 1 out',
+    ];
+    for (const src of round) {
+      let a, b, out;
+      try { a = SC.scriptToPart(src).part; out = SC.partToScript(a, { chain: true }).text; b = SC.scriptToPart(out).part; } catch (e) { ok(false, src + ': ' + e.message); continue; }
+      ok(JSON.stringify(a) === JSON.stringify(b), 'chain → part → chain keeps the part: ' + src + ' → ' + out.trim());
+    }
+    ok(SC.scriptToPart('box 60 30 8 "Base | plate"').part.features[0].name === 'Base | plate', 'a bar inside a quoted name is not a separator');
+    const bad = errorsOf('box 40 30 10 | round 2 | shel 1.5');
+    ok(/Step 3, column 26/.test(bad) && /"shel"/.test(bad) && /"shell"/.test(bad), 'a misspelled step is named with its place and the nearest word: ' + bad);
+    ok(/"bxo".*"box"/.test(errorsOf('bxo 40 30 10 | round 2')), 'a misspelled shape too');
+    ok(/Step 1.*length width height/.test(errorsOf('box 40 30')), 'a missing size is asked for');
+    ok(/Step 2, column 21/.test(errorsOf('box 40 30 10 | cut (box 1 2)')), 'an error inside brackets has its own column: ' + errorsOf('box 40 30 10 | cut (box 1 2)'));
+    ok(/Step 2/.test(errorsOf('box 40 30 10 | round 2 upward')), 'an unknown pick word is refused at its step');
+    ok(errorsOf('box 40 30 10 | round 2\n  r 3').includes('one line'), 'no indented settings under a chain');
+    ok(/Step 2/.test(errorsOf('box 40 30 10 | round q')), 'an unknown size name is refused at its step: ' + errorsOf('box 40 30 10 | round q'));
+    const volumeOf = (src) => build(SC.scriptToPart(src).part).stats.volume;
+    const near = (a, b) => Math.abs(a - b) <= 1e-5 * b;   // the mesh kernel holds single precision
+    ok(near(volumeOf('prism 0,0 40,0 20,30 10'), 6000), 'a prism from points: half of 40 by 30, 10 high');
+    ok(near(volumeOf('prism 0,0 40,0 40,30 0,30 10 | move 5 2 3 | turn 90 | scale 2'), 96000), 'moved, turned and scaled');
+    ok(near(volumeOf('box 10 10 10 | scale 2'), 8000), 'scale sizes the shape');
+    const holed = 12000 - volumeOf('box 40 30 10 | hole 5 10 0');
+    ok(holed > 194 && holed < 197, 'a through hole takes out its cylinder, ' + holed);
+    ok(volumeOf('box 40 30 10 | cut (cylinder 4 20 | move 10 0 0 | ring 4)') === volumeOf('box 40 30 10 | cut (cylinder 4 20 | move 10 0 0) | ring 4'), 'a ring inside the brackets repeats the cutter');
+    ok(/Step 2.*scale, row and ring.*"round"/.test(errorsOf('box 40 30 10 | cut (box 2 2 2 | round 1)')), 'a cutter is not rounded on its own, and the line says so');
+    ok(SC.scriptToPart('box 40 30 10\nfillet\n  r 1\n  edges where sharp').part.features.length === 2, 'a chain line and a step written out mix in one script');
+    let why = '';
+    try { SC.partToScript(SC.scriptToPart('pcscript 1\nsketch S\n  on top\n  point c 0, 0\n  circle k c 5\nextrude E\n  sketch S').part, { chain: true }); } catch (e) { why = e.message; }
+    ok(/starts with an added shape/.test(why), 'a history a chain cannot say is refused: ' + why);
+    why = '';
+    try { SC.partToScript(SC.scriptToPart('box 1 1 1\nexpect volume < 5').part, { chain: true }); } catch (e) { why = e.message; }
+    ok(/expects/.test(why), 'and so is a part that keeps more: ' + why);
+  }
+
+  section('TypeScript type check and profiles (MW.932)');
+  {
+    const CS = await import(DEV + 'cs-all.js');
+    const L = await import(DEV + 'cs-lang-ts.js');
+    const shown = [];
+    const rt = CS.makeRuntime({ onDisplay: (c) => shown.push(c) });
+    const volume = (m) => { const X = m.nodes, E2 = m.elems; let v = 0; for (let i = 0; i < E2.length; i += 3) { const a = 3 * E2[i], b = 3 * E2[i + 1], c = 3 * E2[i + 2]; v += (X[a] * (X[b + 1] * X[c + 2] - X[b + 2] * X[c + 1]) + X[a + 1] * (X[b + 2] * X[c] - X[b] * X[c + 2]) + X[a + 2] * (X[b] * X[c + 1] - X[b + 1] * X[c])) / 6; } return v; };
+    const run = async (src, opts = {}) => { shown.length = 0; const r = await rt.run(src, { lang: 'ts', ...opts }); return { ...r, volumes: shown.filter((c) => c.show).map((c) => volume(c.value.mesh || c.value)) }; };
+    const near = (a, b, e = 1e-6) => a !== undefined && Math.abs(a - b) <= e * Math.max(1, Math.abs(b));
+    const tri = 'const p = draw([0, 0]).lineTo([30, 0]).lineTo([15, 20]).lineTo([0, 0]);\n';
+    let r = await run(tri + 'show(extrude(p, 10));');
+    ok(!r.ok && r.error.line === 2 && /^profile is open/.test(r.error.message) && !r.volumes.length && r.diagnostics[0].col === 14 && r.diagnostics[0].length === 1, 'an open outline is refused and marked (' + JSON.stringify(r.diagnostics) + ')');
+    r = await run(tri.replace(';\n', '.close();\n') + 'show(extrude(p, 10));');
+    ok(r.ok && near(r.volumes[0], 3000), 'closed, it makes the 3000 mm3 prism ' + (r.error?.message || r.volumes));
+    r = await run(tri + 'show(extrude(p, 10));', { typeCheck: false });
+    ok(!r.ok && /^profile is open/.test(r.error.message), 'the run refuses it with the check off too');
+    for (const call of ['revolve(p)', 'cut(extrude(rect(1, 1), 1), p)', 'cs.extrude(p, 1)', 'extrude(rect(9, 9), 1, [p])']) {
+      r = await run(tri + call + ';');
+      ok(!r.ok && r.error.line === 2 && /^profile is open/.test(r.error.message), call + ' refuses an open profile (' + r.error?.message + ')');
+    }
+    r = await run('const p = draw([0, 0, 0]).lineTo([10, 0, 0]).lineTo([5, 5, 2]).close();\nshow(extrude(p, 3));');
+    ok(!r.ok && r.error.line === 2 && /^profile is not flat/.test(r.error.message), 'a profile with a third coordinate is not flat');
+    r = await run('const p = draw([0, 0, 0]).lineTo([10, 0, 0]).lineTo([5, 5, 2]).close().flatten();\nshow(extrude(p, 3));');
+    ok(r.ok && near(r.volumes[0], 75), 'flatten() lays it flat ' + (r.error?.message || r.volumes));
+    r = await run('show(extrude(rect(10, 10), { heigth: 5 }));');
+    ok(!r.ok && /heigth/.test(r.error.message) && /height/.test(r.error.message), 'a typo in an option name is found before the run (' + r.error?.message + ')');
+    r = await run('show(extrude(rect(10, 10), { heigth: 5 }));', { typeCheck: false });
+    ok(!r.ok && /no option named heigth/.test(r.error.message), 'and by the run with the check off');
+    r = await run('show(exturde(rect(1, 1), 1));');
+    ok(!r.ok && /exturde/.test(r.error.message), 'a misspelled tool is found');
+    r = await run('show(revolve(rect(2, 5, [3, 0]), 360, 64));\nshow(revolve(rect(2, 5, [3, 0]), { angle: 90, segments: 64 }));');
+    const ring = 32 * Math.sin((2 * Math.PI) / 64) * (25 - 9) * 5;
+    ok(r.ok && near(r.volumes[0], ring) && near(r.volumes[1], ring / 4), 'revolve: a full and a quarter ring ' + (r.error?.message || r.volumes));
+    r = await run('show(revolve(rect(2, 5), 360, 64));');
+    ok(r.ok && near(r.volumes[0], 32 * Math.sin((2 * Math.PI) / 64) * 4 * 5), 'revolve: a rectangle on the axis is a cylinder ' + (r.error?.message || r.volumes));
+    r = await run('const b = extrude(rect(20, 20), 10);\nshow(cut(b, rect(4, 4, [2, 2])));\nshow(cut(b, rect(4, 4, [2, 2]), { depth: 3 }));');
+    ok(r.ok && near(r.volumes[0], 3840) && near(r.volumes[1], 3952), 'cut: through, and down from the top ' + (r.error?.message || r.volumes));
+    r = await run('show(extrude(draw([0, 0]).lineTo([10, 0]).arcTo([15, 5], [10, 10]).lineTo([0, 10]).close(), 1));');
+    ok(r.ok && near(r.volumes[0], 100 + 12 * 25 * Math.sin(Math.PI / 24), 1e-9), 'arcTo: a half circle in 24 pieces ' + (r.error?.message || r.volumes));
+    rt.ws.set('p', 1);
+    r = await run('const p = circle(2);\nshow(extrude(p, 1));');
+    ok(r.ok, "a script's own name hides a workspace variable " + (r.error?.message || ''));
+    const long = Array.from({ length: 50 }, (_, i) => `const w${i}: number = ${i + 1};\nconst p${i} = draw([0, 0]).lineTo([w${i}, 0]).lineTo([1, 1]).close();\nconst m${i} = extrude(p${i}, 2);\nshow(m${i});\n`).join('');
+    await L.check(long);
+    const t0 = Date.now(), c = await L.check(long + ' ');
+    ok(c.ok && Date.now() - t0 < 3000, `200 lines check in ${Date.now() - t0} ms after the first load`);
+    const c2 = await L.check('const = ;');
+    ok(!c2.ok && c2.diagnostics.length === 1 && c2.error.line === 1, 'a syntax error is one finding');
+  }
+
+  section('TypeScript scripts (MW.582)');
+  {
+    const CS = await import(DEV + 'cs-all.js');
+    const { stripTypes } = await import(DEV + 'cs-ts-parse.js');
+    const { dtsFor, argNames } = await import(DEV + 'cs-ts-types.js');
+    const { signatureAt } = await import(DEV + 'cs-edit-tools.js');
+    const shown = [];
+    let out = '';
+    const rt = CS.makeRuntime({ onPrint: (s) => { out += s; }, onDisplay: (c) => shown.push(c) });
+    const volume = (m) => { const X = m.nodes, E2 = m.elems; let v = 0; for (let i = 0; i < E2.length; i += 3) { const a = 3 * E2[i], b = 3 * E2[i + 1], c = 3 * E2[i + 2]; v += (X[a] * (X[b + 1] * X[c + 2] - X[b + 2] * X[c + 1]) + X[a + 1] * (X[b + 2] * X[c] - X[b] * X[c + 2]) + X[a + 2] * (X[b] * X[c + 1] - X[b + 1] * X[c])) / 6; } return v; };
+    const run = async (src, lang = 'ts', opts = {}) => { shown.length = 0; out = ''; const r = await rt.run(src, { lang, ...opts }); return { ...r, out, volume: shown.filter((c) => c.show).reduce((n, c) => n + volume(c.value.mesh || c.value), 0) }; };
+    // an L bracket 6 wide arms (40 x 30), pulled 20: (40*6 + 6*24) * 20 = 7680 mm3, less one 4 x 3 rectangular hole (240)
+    const same = {
+      craft: 'show(extrude([0 0; 40 0; 40 6; 6 6; 6 30; 0 30], 20, {[20 2; 24 2; 24 5; 20 5]}));',
+      lua: 'cs.show(cs.extrude(cs.tensor({{0,0},{40,0},{40,6},{6,6},{6,30},{0,30}}), 20, cs.cell({cs.tensor({{20,2},{24,2},{24,5},{20,5}})})))',
+      python: 'cs.show(cs.extrude([[0,0],[40,0],[40,6],[6,6],[6,30],[0,30]], 20, [[[20,2],[24,2],[24,5],[20,5]]]))',
+      ts: 'type P = [number, number];\nconst outline: P[] = [[0,0],[40,0],[40,6],[6,6],[6,30],[0,30]];\nshow(extrude(outline, 20, [[[20,2],[24,2],[24,5],[20,5]] as P[]]));',
+    };
+    for (const [lang, src] of Object.entries(same)) {
+      const r = await run(src, lang);
+      ok(r.ok && Math.abs(r.volume - 7440) < 1e-6, `the same bracket from ${lang}: 7440 mm3 (${r.ok ? r.volume : r.error.message})`);
+    }
+    const typed = `import type { Mesh } from 'partcraft';
+interface Opts<T = number> { width: T; label?: string }
+type Fn = (a: number) => number;
+declare const unused: number;
+export function pick<T extends object>(o: T, k: keyof T): unknown { return o[k]; }
+const o: Opts = { width: 6 }, f: Fn = (x: number): number => x * 2;
+let y: number | string[] | undefined;
+const z = (pick<Opts>(o, 'width') as number)!;
+print(f(z) satisfies number, o.label ?? 'none', o?.label?.length, \`w=\${o.width}\`);`;
+    let r = await run(typed);
+    ok(r.ok && r.out === '12 none undefined w=6\n', `generics, interfaces, as, optional fields (${r.ok ? r.out.trim() : r.error.message})`);
+    const bare = stripTypes(typed);
+    ok(bare.split('\n').length === typed.split('\n').length && !/interface|Opts|number|satisfies/.test(bare) && bare.includes('const z = (pick'), 'types are taken out and every line stays where it was');
+    r = await run('const a: any = undefined, b = { c: null as any };\nprint(a?.x.y, b.c?.d.e(), a?.[0].z, ({ f: 1 })?.f);');
+    ok(r.ok && r.out === 'undefined undefined undefined 1\n', `?. ends its whole chain (${r.ok ? r.out.trim() : r.error.message})`);
+    const page = (await import('node:fs')).readFileSync(path.join(DEV, 'help/craftscript-typescript.md'), 'utf8');
+    const blocks = [...page.matchAll(/```\n([\s\S]*?)```/g)].map((m) => m[1]);
+    const failed = [], volumes = [];
+    for (const [i, src] of blocks.entries()) {
+      const x = await run(src, [, 'craft', 'lua', 'python'][i] || 'ts');
+      if (!x.ok) failed.push(i + ': ' + x.error.message);
+      if (i < 4) volumes.push(x.volume.toFixed(3));
+    }
+    ok(blocks.length >= 10 && !failed.length, `every example on the help page runs (${blocks.length}) ${failed.join('; ')}`);
+    ok(new Set(volumes).size === 1 && volumes[0] === '11400.683', `the help page's bracket is the same solid in four languages (${volumes.join(', ')})`);
+    r = await run("const n: number = 'six';\nprint(n);");
+    ok(!r.ok && !r.out && r.error.line === 1 && /not assignable/.test(r.error.message), 'a wrong type refuses the run, with its line (MW.932)');
+    r = await run("const n: number = 'six';\nprint(n);", 'ts', { typeCheck: false });
+    ok(r.ok && r.out === 'six\n', 'with the check off a wrong type annotation runs');
+    for (const [src, line, re] of [['const a = 1;\nconst b = (a + ;\n', 2, /not expected/], ['\n\nenum E { A }', 3, /enum is not supported/], ['class A {}', 1, /classes/], ['const a = 1;\n\nzz + 1;', 3, /Cannot find name 'zz'/], ['const a = 1;\nextrude([[0,0],[1,0]], 2);', 2, /three/],
+      ['const a = 1;\nnamespace N {}', 2, /namespace/], ['const a = /x/;', 1, /regular expressions/]]) {
+      r = await run(src);
+      ok(!r.ok && r.error.line === line && re.test(r.error.message), `refused or wrong, with its line ${line} (${r.ok ? 'ran' : r.error.line + ': ' + r.error.message})`);
+    }
+    r = await run("print(typeof fetch, typeof self, typeof globalThis, typeof process); const c = (()=>1).constructor; print(c, [].constructor, ({}).__proto__, ''.constructor);", 'ts', { typeCheck: false });
+    ok(r.ok && r.out === 'undefined undefined undefined undefined\nundefined undefined undefined undefined\n', `sealed: no host names, no constructors (${r.ok ? r.out : r.error.message})`);
+    r = await run('function f(n: number): number { return f(n + 1); }\nf(0);');
+    ok(!r.ok && /too deeply/.test(r.error.message), 'endless recursion stops with a message');
+    rt.budget = 3000; r = await run('for (;;) {}'); rt.budget = 2e9;
+    ok(!r.ok && /budget/.test(r.error.message), 'an endless loop stops at the step budget');
+    r = await run('const fs: (() => number)[] = [];\nfor (let i = 0; i < 3; i++) fs.push(() => i);\nprint(fs.map((g) => g()).join(), [3,1,2].sort((a, b) => a - b).reduce((s, x) => s + x, 0));\nconst [V, D] = cs.call("eig", 2, [[2,0],[0,3]]);\nswitch (D[1][1]) { case 3: print("three"); break; default: print("no"); }\ntry { throw new Error("x") } catch (e: any) { print(e.message) } finally { print("end") }');
+    ok(r.ok && r.out === '0,1,2 6\nthree\nx\nend\n', `loops, closures, arrays, switch, try (${r.ok ? r.out : r.error.message})`);
+    const list = CS.builtinList(), dts = dtsFor(list);
+    ok(list.every((b) => dts.includes('  ' + b.name + '(')), `partcraft.d.ts lists every tool (${list.length})`);
+    ok(dts.includes('declare function extrude(profile: ClosedOutline, height: number, holes?: ClosedOutline[]): Mesh;') && argNames('eig', '[V, D] = eig(A)').join() === 'A', 'extrude is typed; arguments are read off the tool table');
+    ok(signatureAt('const b = extrude(p, [1, 2', 26)?.name === 'extrude' && signatureAt('f(a); x', 7) === null, 'the editor knows which call the caret is in');
+    ok(C.langOfFile('part.ts') === 'ts' && C.extOf('ts') === '.ts' && C.fileKind('a.ts') === 'script' && CS.languageForFile('a.ts') === 'ts', '.ts files open and save as TypeScript');
+    ok(C.readScriptStudy({ scripts: [{ name: 'a', lang: 'ts', text: 'x' }], active: 0 }).scripts[0].lang === 'ts', 'a TypeScript script is kept in the part as TypeScript');
+  }
+
   section('script workspace: registration');
   {
     const w = WS.getWorkspace('script');
@@ -145,6 +331,11 @@ export async function runScriptTests({ ok, section }) {
     ok(C.readLibraryIndex({ groups: [] }).length === 0 && C.readLibraryIndex(null).length === 0, 'an empty or missing index → no groups');
     ok(C.headerDoc('function c = top88(nelx)\n% TOP88  Topology optimization\n% Reference: Andreassen 2011\nx = 1') === 'TOP88  Topology optimization\nReference: Andreassen 2011', 'header doc after a function line');
     ok(C.headerDoc('%{\nWhat: a box\n%}\nx=1') === 'What: a box' && C.headerDoc('-- Lua doc\nlocal x') === 'Lua doc', 'block and Lua header docs');
+    // the Examples gallery's link (script-gallery.js): ?ws=script&example=<name>
+    const G = await import('../../public_html/assets/apps/partcraft/dev/script-gallery.js');
+    ok(G.parseScriptLink('?workspace=script&example=x') === null && G.parseScriptLink('?ws=script').example === '' && G.parseScriptLink('?ws=script&example=example_vase').example === 'example_vase', 'script link: read from ?ws=script only');
+    ok(G.scriptLink('https://x.test/lab/partcraft?open=a#b', 'example_vase') === 'https://x.test/lab/partcraft?ws=script&example=example_vase', 'script link: the address carries only the example');
+    ok(C.headerDoc('% SPDX-License-Identifier: Apache-2.0\n% A vase\nx=1') === 'A vase', 'header doc leaves the license line out');
     const tk = (l, g, b) => E.tokenizeLine(l, E.DEFAULT_GRAMMARS[g], { block: false }, b).tokens.filter((t) => t.t !== 'sp').map((t) => t.t + ':' + t.s).join(' ');
     ok(tk("s = 'a b'; y = x';", 'craft') === "id:s op:= str:'a b' op:; id:y op:= id:x op:' op:;", 'quotes: a string after =, a transpose after a name');
     ok(tk('for i = 1:3.5e2 % loop', 'craft') === 'kw:for id:i op:= num:1 op:: num:3.5e2 com:% loop', 'keywords, numbers with exponents, comments');

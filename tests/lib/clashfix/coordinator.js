@@ -17,6 +17,10 @@
  *        side, its tools and their limits (data only)
  *   new ReviewList(model, result)   accept(id) → { ok, code? } (one fix per clash; two fixes that change one element: 'conflict'),
  *        reject(id), clear(id), stateOf(id), accepted(), actions(), combined() → { remaining, newClashes, breaks, notes, cost, resolved }
+ *        acceptLike(id) → { accepted: [ids], skipped: [{ clash, why: 'conflict' | 'none' | 'decided' }] }   the named fix and every one
+ *        "like" it, each through accept(); nothing is applied
+ *   likeOf(list, proposalId) → the proposals like that one: for every other clash between the same two kinds of element, the same
+ *        discipline's best proposal with the same title and the same actions, not rejected, on a clash with no accepted fix
  */
 import { findClashes, pairKey } from './geom.js';
 import { DISCIPLINE_IDS, DISCIPLINES, mergeLimits, COSTS, ownerOf } from './disciplines.js';
@@ -86,6 +90,43 @@ export async function askAssistants(model, result, ask, { disciplines = DISCIPLI
   return out;
 }
 
+const opsOf = (p) => p.actions.map((a) => a.op).join('+');
+const kindsOf = (model) => {
+  const by = new Map(model.elements.map((e) => [e.id, e.kind]));
+  return (clash) => [by.get(clash.a) || '', by.get(clash.b) || ''].sort().join('|');
+};
+/** What makes two proposals the same fix for the same sort of clash. */
+const likeKey = (kinds, it, p) => [kinds(it.clash), p.discipline, p.title?.key || '', opsOf(p)].join('\n');
+/** A fix like another must not do worse than it: settle the clash if that one does, and add no new clash or broken rule if that one adds none. */
+const asGood = (q, p) => (!p.resolved || q.resolved) && (p.newClashes.length > 0 || !q.newClashes.length) && (p.breaks.length > 0 || !q.breaks.length);
+
+/** Every clash's best proposal under each key, made once for a whole render: → { kinds, byKey: Map key → [{ it, p }] in list order } */
+export function likeIndex(list) {
+  const kinds = kindsOf(list.model), byKey = new Map();
+  for (const it of list.result.items) {
+    for (const p of it.proposals) {
+      const k = likeKey(kinds, it, p);
+      let row = byKey.get(k);
+      if (!row) byKey.set(k, row = []);
+      row.push({ it, p });
+    }
+  }
+  return { kinds, byKey };
+}
+const decided = (list, it) => it.proposals.some((q) => list.stateOf(q.id) === 'accepted');
+
+export function likeOf(list, proposalId, index = likeIndex(list)) {
+  const f = list.find(proposalId);
+  if (!f) return [];
+  const out = [], done = new Set([f.it]);
+  for (const { it, p } of index.byKey.get(likeKey(index.kinds, f.it, f.p)) || []) {   // proposals are best first: the first that will do
+    if (done.has(it) || p.ok === false || !asGood(p, f.p) || list.stateOf(p.id) === 'rejected') continue;
+    done.add(it);
+    if (!decided(list, it)) out.push(p);
+  }
+  return out;
+}
+
 export class ReviewList {
   constructor(model, result) { this.model = model; this.result = result; this.state = new Map(); }
   find(id) { for (const it of this.result.items) { const p = it.proposals.find((q) => q.id === id); if (p) return { it, p }; } return null; }
@@ -102,6 +143,27 @@ export class ReviewList {
     for (const q of f.it.proposals) if (q.id !== id && this.state.get(q.id) === 'accepted') this.state.delete(q.id);
     this.state.set(id, 'accepted');
     return { ok: true };
+  }
+  acceptLike(id) {
+    const f = this.find(id);
+    if (!f) return { accepted: [], skipped: [] };
+    const like = likeOf(this, id), accepted = [], skipped = [];
+    // the other clashes of the same two kinds that this discipline has anything to say about, and which get no fix here
+    const kinds = kindsOf(this.model), pair = kinds(f.it.clash), taking = new Set(like.map((q) => q.clash));
+    for (const it of this.result.items) {
+      if (it === f.it || taking.has(it.clash.id) || kinds(it.clash) !== pair) continue;
+      if (!it.proposals.some((q) => q.discipline === f.p.discipline) && !decided(this, it)) { skipped.push({ clash: it.clash.id, why: 'none' }); continue; }
+      const same = it.proposals.find((q) => q.discipline === f.p.discipline && q.title?.key === f.p.title?.key && opsOf(q) === opsOf(f.p));
+      skipped.push({ clash: it.clash.id, why: decided(this, it) || (same && this.stateOf(same.id) === 'rejected') ? 'decided' : 'none' });
+    }
+    const first = this.stateOf(id) === 'accepted' ? { ok: true } : this.accept(id);
+    if (!first.ok) return { accepted, skipped: [{ clash: f.p.clash, why: 'conflict' }, ...skipped] };
+    accepted.push(id);
+    for (const q of like) {
+      if (this.accept(q.id).ok) accepted.push(q.id);
+      else skipped.push({ clash: q.clash, why: 'conflict' });
+    }
+    return { accepted, skipped };
   }
   reject(id) { if (!this.find(id)) return { ok: false, code: 'not_found' }; this.state.set(id, 'rejected'); return { ok: true }; }
   clear(id) { this.state.delete(id); return { ok: true }; }

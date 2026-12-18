@@ -48,12 +48,60 @@ export function f32up(x) {
   return F[0];
 }
 
+/** A record whose twelfth word is CURVE is a thin curve segment, not a triangle: v0 = its start, e1 = start → end, e2 = (radius
+ *  at the start, radius at the end, 0). A hit's u is how far along the segment, v the way round it (0…1). */
+export const CURVE = 1;
+
+/** The two directions square to a segment that the way round is measured from (the kernels build the same pair). */
+export function curveFrame(ex, ey, ez, b1, b2) {
+  const l = Math.hypot(ex, ey, ez) || 1, x = ex / l, y = ey / l, z = ez / l;
+  const ax = Math.abs(z) < 0.9 ? 0 : 1, az = 1 - ax;
+  const cx = y * az - z * 0, cy = z * ax - x * az, cz = x * 0 - y * ax, cl = Math.hypot(cx, cy, cz) || 1;
+  b1[0] = cx / cl; b1[1] = cy / cl; b1[2] = cz / cl;
+  b2[0] = y * b1[2] - z * b1[1]; b2[1] = z * b1[0] - x * b1[2]; b2[2] = x * b1[1] - y * b1[0];
+}
+
+const cb1 = [0, 0, 0], cb2 = [0, 0, 0];
+/** Ray against a curve segment (a cylinder whose radius runs from end to end): the way in only, so a ray that starts on or
+ *  in a strand never hits that strand again. */
+export function intersectCurve(tris, k, ox, oy, oz, dx, dy, dz, tmin, tmax, out) {
+  const ex = tris[k + 4], ey = tris[k + 5], ez = tris[k + 6], ee = ex * ex + ey * ey + ez * ez, DD = dx * dx + dy * dy + dz * dz;
+  if (!(ee > 0) || !(DD > 0)) return false;
+  let px = ox - tris[k], py = oy - tris[k + 1], pz = oz - tris[k + 2];
+  // start near the segment, so single precision keeps the thin radius
+  const t0 = -(px * dx + py * dy + pz * dz) / DD;
+  px += dx * t0; py += dy * t0; pz += dz * t0;
+  const pe = (px * ex + py * ey + pz * ez) / ee, de = (dx * ex + dy * ey + dz * ez) / ee;
+  const ax = px - ex * pe, ay = py - ey * pe, az = pz - ez * pe, bx = dx - ex * de, by = dy - ey * de, bz = dz - ez * de;
+  const A = bx * bx + by * by + bz * bz;
+  if (!(A > 1e-12 * DD)) return false;   // along the strand
+  const tc = -(ax * bx + ay * by + az * bz) / A, mx = ax + bx * tc, my = ay + by * tc, mz = az + bz * tc, m2 = mx * mx + my * my + mz * mz;
+  const r0 = tris[k + 8], r1 = tris[k + 9], r = r0 + (r1 - r0) * Math.min(1, Math.max(0, pe + de * tc));
+  if (!(m2 <= r * r)) return false;
+  const th = tc - Math.sqrt((r * r - m2) / A), t = t0 + th;
+  if (!(t > tmin && t < tmax)) return false;
+  const s = pe + de * th, pad = r / Math.sqrt(ee);
+  if (s < -pad || s > 1 + pad) return false;
+  if (out) {
+    curveFrame(ex, ey, ez, cb1, cb2);
+    const nx = ax + bx * th, ny = ay + by * th, nz = az + bz * th;
+    const a = Math.atan2(nx * cb2[0] + ny * cb2[1] + nz * cb2[2], nx * cb1[0] + ny * cb1[1] + nz * cb1[2]) / (2 * Math.PI);
+    out.t = t; out.u = Math.min(1, Math.max(0, s)); out.v = a < 0 ? a + 1 : a;
+  }
+  return true;
+}
+
 /** Boxes of RENDER-SPEC § 6.2 triangle records (12 floats per triangle: v0.xyz, mat, e1.xyz, 0, e2.xyz, 0). */
 export function triBoxes(tris, n = Math.floor(tris.length / 12)) {
   const out = new Float64Array(n * 6);
   for (let i = 0; i < n; i++) {
     const k = i * 12;
     const x0 = tris[k], y0 = tris[k + 1], z0 = tris[k + 2];
+    if (tris[k + 11] === CURVE) {   // a curve segment: both ends, grown by the thicker radius
+      const r = Math.max(tris[k + 8], tris[k + 9]), o = i * 6;
+      for (let a = 0; a < 3; a++) { const p = tris[k + a], q = p + tris[k + 4 + a]; out[o + a] = Math.min(p, q) - r; out[o + 3 + a] = Math.max(p, q) + r; }
+      continue;
+    }
     const x1 = x0 + tris[k + 4], y1 = y0 + tris[k + 5], z1 = z0 + tris[k + 6];
     const x2 = x0 + tris[k + 8], y2 = y0 + tris[k + 9], z2 = z0 + tris[k + 10];
     const o = i * 6;
@@ -310,6 +358,7 @@ export function packV1(tree) {
 /** Möller–Trumbore, double-sided; tris are RENDER-SPEC § 6.2 records (in original triangle order). */
 export function intersectTri(tris, i, ox, oy, oz, dx, dy, dz, tmin, tmax, out) {
   const k = i * 12;
+  if (tris[k + 11] === CURVE) return intersectCurve(tris, k, ox, oy, oz, dx, dy, dz, tmin, tmax, out);
   const e1x = tris[k + 4], e1y = tris[k + 5], e1z = tris[k + 6];
   const e2x = tris[k + 8], e2y = tris[k + 9], e2z = tris[k + 10];
   const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;

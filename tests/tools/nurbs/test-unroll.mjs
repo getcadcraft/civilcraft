@@ -118,4 +118,46 @@ ok(Math.abs(Math.max(w, h) - 62.83) < 0.1, 'joined: pair is as long as the half 
   const xr = p2.text.indexOf('xref'), start = +p2.text.match(/startxref\n(\d+)/)[1];
   ok(start === xr, 'PDF: startxref points at the table');
 }
+// 0.16 MW.945: a whole body into joined flat pieces (net.js)
+{
+  const mesh = (quads) => { const positions = [], indices = []; for (const q of quads) { const b = positions.length / 3; for (const p of q) positions.push(...p); indices.push(b, b + 1, b + 2, b, b + 2, b + 3); } return { positions, indices }; };
+  const P = (x, y, z) => [x * 20, y * 20, z * 20];
+  const cube = mesh([[P(0, 0, 0), P(0, 1, 0), P(1, 1, 0), P(1, 0, 0)], [P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1)], [P(0, 1, 0), P(0, 1, 1), P(1, 1, 1), P(1, 1, 0)], [P(0, 0, 0), P(0, 0, 1), P(0, 1, 1), P(0, 1, 0)], [P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), P(1, 0, 1)]]);
+  const edgeLen = (s) => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]);
+  const c = N.net.unfoldNet(cube);
+  ok(c.stats.pieces === 1 && c.stats.faces === 6 && c.stats.folds === 5 && c.stats.tabs === 7 && c.stats.pairs === 7 && c.stats.stretch === 0, 'net: cube is one piece, 6 squares, 5 folds, 7 tabs', JSON.stringify(c.stats));
+  ok(c.cut.length === 1 && c.cut[0].closed, 'net: cube has one closed cut outline', String(c.cut.length));
+  ok(c.edges.filter((e) => e.state === 'fold').every((e) => Math.abs(edgeLen([e.a, e.b]) - 20) < 1e-9), 'net: cube folds are 20 long');
+  // the cross: one square has 4 neighbors, one of them carries the sixth
+  const flatFolds = c.edges.filter((e) => e.state === 'fold');
+  const touch = (m) => flatFolds.filter((e) => Math.hypot((e.a[0] + e.b[0]) / 2 - m[0], (e.a[1] + e.b[1]) / 2 - m[1]) < 10.01).length;
+  ok(flatFolds.some((e) => flatFolds.filter((f) => f !== e).length === 4 && true), 'net: five fold lines'); void touch;
+  const k = flatFolds[0].key, cutOne = N.net.unfoldNet(cube, { cut: [k] });
+  ok(!cutOne.edges.some((e) => e.key === k && e.state === 'fold') && cutOne.stats.folds === 5, 'net: a fold marked as a cut is cut, another line folds instead');
+  const open = N.net.unfoldNet(cube, { join: [cutOne.edges.find((e) => e.key === k).key] });
+  ok(open.edges.some((e) => e.key === k && e.state === 'fold'), 'net: a line asked to stay joined is a fold');
+  ok(N.net.unfoldNet(cube, { tabs: false }).stats.tabs === 0, 'net: tabs off');
+  // a truncated cone with lids, radii 30 and 10, height 40
+  const rev = (prof, n) => { const positions = [], indices = []; for (const [r, z] of prof) for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n; positions.push(r * Math.cos(a), r * Math.sin(a), z); } for (let j = 0; j + 1 < prof.length; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n, c2 = b + n, d = a + n; indices.push(a, b, c2, a, c2, d); } return { positions, indices }; };
+  const cn = N.net.unfoldNet(rev([[0, 0], [30, 0], [10, 40], [0, 40]], 96), { tabs: false });
+  ok(cn.stats.pieces === 1 && cn.stats.surfaces === 3 && cn.pieces[0].faces === 3 && cn.stats.pairs === 3, 'net: cone with lids is 3 faces joined, 3 numbered lines', JSON.stringify(cn.stats));
+  const lensBy = new Map();
+  for (const e of cn.edges) if (e.state === 'cut') lensBy.set(e.pair, (lensBy.get(e.pair) || 0) + edgeLen([e.a, e.b]) / 2);
+  const got = [...lensBy.values()].sort((a, b) => a - b), rimJoin = (r) => 2 * Math.PI * r * (1 - 1 / 96), slant = Math.hypot(20, 40);
+  near(got[0], slant, slant * 0.001, 'net: cone seam is the slant length');
+  near(got[1], rimJoin(10), rimJoin(10) * 0.001, 'net: top rim true size within 0.1 %');
+  near(got[2], rimJoin(30), rimJoin(30) * 0.001, 'net: bottom rim true size within 0.1 %');
+  // a sphere: gores
+  const prof = Array.from({ length: 19 }, (_, j) => { const a = -Math.PI / 2 + Math.PI * j / 18; return [j === 0 || j === 18 ? 0 : 25 * Math.cos(a), 25 * Math.sin(a)]; });
+  const sp = N.net.unfoldNet(rev(prof, 36));
+  ok(sp.stats.doubly && sp.stats.pieces === 1 && sp.stats.stretch > 0.001 && sp.stats.stretch < 0.01, 'net: a sphere gives gores and a stretch', JSON.stringify(sp.stats));
+  ok(sp.width > 140 && sp.width < 190 && sp.height > 70 && sp.height < 100, 'net: the gores lie side by side (pi d by half a turn)', sp.width.toFixed(1) + ' x ' + sp.height.toFixed(1));
+  // files
+  const dxf = N.unrollOut.toDxf({ net: true, ...c }), svg = N.unrollOut.toSvg({ net: true, ...c }), pdf = N.unrollOut.toPdfTiled({ net: true, ...c }, { paper: 'A4' });
+  ok(dxf.includes('\nCUT\n') && dxf.includes('\nFOLD\n') && !dxf.includes('VALLEY') && (dxf.match(/\nTEXT\n/g) || []).length === 14, 'net: DXF has CUT, FOLD and the 14 numbers');
+  ok(svg.includes('id="CUT"') && svg.includes('id="FOLD"') && (svg.match(/<text /g) || []).length === 14, 'net: SVG groups and numbers');
+  ok(pdf.pages >= 1 && pdf.text.startsWith('%PDF') && pdf.text.includes('(7) Tj'), 'net: tiled PDF');
+  let big = null; try { N.net.unfoldNet({ positions: [0, 0, 0], indices: new Array(60003).fill(0) }); } catch (x) { big = x; }
+  ok(big && big.code === 'nurbs.err.net_big', 'net: too many triangles is refused');
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

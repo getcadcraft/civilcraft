@@ -9,7 +9,8 @@
  *   readStep(bytes, { tol }) → {
  *     schema: 'AP203' | 'AP214' | 'AP242' | 'other', schemaName, unitMm (length unit in mm), angle (plane-angle unit in radians),
  *     solids: [{ name, kind: 'brep' | 'faceted' | 'tessellated' | 'surface', positions: Float64Array (mm), indices: Uint32Array,
- *               triFace: Uint32Array (each triangle's face, 0-based in the solid), faces, failedFaces, instance (how many times placed) }],
+ *               triFace: Uint32Array (each triangle's face, 0-based in the solid), faceIds (each face's instance number: pmi.js), faces,
+ *               failedFaces, instance (how many times placed) }],
  *               surfs: per face its exact surface where the file gives an elementary one, else null (0.9.1, mm, placed like the
  *               positions): { type: 'plane', n, o } | { type: 'cylinder', o, d, r } | { type: 'cone', o (apex), d (towards the wide
  *               end), k (radius per unit along d) } | { type: 'sphere', c, r } | { type: 'torus', c, d, R, r }
@@ -44,7 +45,7 @@ const { sub, add, mul, dot, cross, len, norm } = G.V3;
 const PREFIX = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 1e2, DECA: 10, DECI: 0.1, CENTI: 0.01, MILLI: 1e-3, MICRO: 1e-6, NANO: 1e-9, PICO: 1e-12, FEMTO: 1e-15, ATTO: 1e-18 };
 
 /** A reader of entity records: { get(id) → { type, params } | { type: '', parts }, ref(x), part(e, type), num(x) }. */
-function records(bytes, ix) {
+export function records(bytes, ix) {
   const rec = new Map();
   for (let i = 0; i < ix.count; i++) rec.set(ix.ids[i], i);
   const cache = new Map();
@@ -236,7 +237,7 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
   const byType = (want) => { const out = []; for (let i = 0; i < ix.count; i++) { const t = ix.names[ix.types[i]]; if (want.has(t)) out.push(ix.ids[i]); } return out; };
 
   // ---- units (GLOBAL_UNIT_ASSIGNED_CONTEXT: a length unit and a plane-angle unit)
-  let unitMm = 1, angle = 1;
+  let unitMm = 1, angle = 1, uncertainty = 0;   // uncertainty: the length the file says its geometry is good to (mm; 0 = not said)
   {
     const unitOf = (id, depth = 0) => {
       const e = get(id);
@@ -273,6 +274,12 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
         const r = unitOf(ref(u));
         if (r && r.kind === 'length' && r.mm > 0) unitMm = r.mm;
         if (r && r.kind === 'angle' && r.rad > 0) angle = r.rad;
+      }
+      for (const u of part(e, 'GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT')?.params?.[0] || []) {
+        const m = get(ref(u)), p = m && (part(m, 'UNCERTAINTY_MEASURE_WITH_UNIT')?.params?.length ? part(m, 'UNCERTAINTY_MEASURE_WITH_UNIT') : part(m, 'MEASURE_WITH_UNIT'))?.params;
+        if (!p) continue;
+        const v = num(p[0]), un = unitOf(ref(p[1]));
+        if (v > 0 && un && un.kind === 'length' && un.mm > 0) uncertainty = v * un.mm;
       }
     }
     if (!seen) note('step.note.no_units');
@@ -653,7 +660,7 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
     if (failed) note('step.note.faces_failed', { n: failed });
     // colours: a face's own style, else its shell's (faces of a tessellated solid: their own only)
     const fstyle = faceIds.map((fid, i) => styleOf.get(fid) || (faceShell[i] !== undefined ? styleOf.get(faceShell[i]) : null) || null);
-    return { kind, name: typeof e.params[0] === 'string' ? e.params[0] : '', pos, idx, tf, fsurf, faces, failed, style: styleOf.get(id) || null, fstyle };
+    return { kind, name: typeof e.params[0] === 'string' ? e.params[0] : '', pos, idx, tf, fsurf, faceIds, faces, failed, style: styleOf.get(id) || null, fstyle };
   });
 
   // ---- where the solids are: representations, their links and placements (ISO 10303-43)
@@ -756,7 +763,7 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
       const x = s.pos[i], y = s.pos[i + 1], z = s.pos[i + 2];
       pos[i] = T[0] * x + T[4] * y + T[8] * z + T[12]; pos[i + 1] = T[1] * x + T[5] * y + T[9] * z + T[13]; pos[i + 2] = T[2] * x + T[6] * y + T[10] * z + T[14];
     }
-    solids.push({ name: s.name, kind: s.kind, positions: pos, indices: Uint32Array.from(s.idx), triFace: Uint32Array.from(s.tf), surfs: (s.fsurf || []).map((x) => placeSurf(x, T)), faces: s.faces, failedFaces: s.failed, solid: id, T, ...coloursOf(s, over) });   // SU.615: T = where the file placed this copy (16 numbers, column-major, mm); step-batch.js shares one part between copies
+    solids.push({ name: s.name, kind: s.kind, positions: pos, indices: Uint32Array.from(s.idx), triFace: Uint32Array.from(s.tf), surfs: (s.fsurf || []).map((x) => placeSurf(x, T)), faces: s.faces, faceIds: s.faceIds, failedFaces: s.failed, solid: id, T, ...coloursOf(s, over) });   // SU.615: T = where the file placed this copy (16 numbers, column-major, mm); step-batch.js shares one part between copies
   }
   counts.solids = new Set(solids.map((s) => s.solid)).size;
   counts.instances = solids.length;
@@ -788,7 +795,7 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
     if (got.noUnit) note('step.note.material_no_unit');
     if (got.count > 1) note('step.note.materials', { n: got.count });
   } catch { material = null; }   // the material never stops a file from opening
-  return { schema, schemaName, unitMm, angle, tol, size, solids, notes, counts, ...(material ? { material } : {}), ...(wantWires ? { wires } : {}) };
+  return { schema, schemaName, unitMm, angle, ...(uncertainty ? { uncertainty } : {}), tol, size, solids, notes, counts, ...(material ? { material } : {}), ...(wantWires ? { wires } : {}) };
 }
 
-export { StepReadError };
+export { StepReadError, scanStep };

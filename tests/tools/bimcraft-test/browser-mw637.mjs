@@ -49,8 +49,7 @@ try {
     await page.press('.bc-lib-search', 'Enter');
     await page.click('.bc-lib-card:has-text("Parametric table, rectangular")');
     await page.waitForSelector('[data-lib-pb-form]');
-    const menu = await page.$('[data-lib-place]');
-    await menu.click();
+    await page.click('[data-lib-place]');   // by selector: the panel may be drawn again between finding the button and clicking it
     await page.waitForSelector('[data-placebar]', { state: 'visible' });
   };
   /** Aim the camera, point at the target and click; answer the one question. → { read, at } */
@@ -259,7 +258,20 @@ try {
     ok(near(b2.o[0], A.o[0] + W, 2) && near(b2.o[1], A.o[1], 2) && near(b2.o[2], B.o[2], 2), 'after release B is where the plan pull puts it (within 2 mm)', [b2.o, [A.o[0] + W, A.o[1]]]);
     ok(st.joins === 1, 'one join is alive', st.joins);
     ok(near(b2.o[0], A.o[0] + W, 2) && near(a2.o[0], A.o[0], 0.01), 'A did not move');
+    // the button is up: moving the pointer must not turn the view
+    const held = await page.evaluate(() => window.bimcraftPlacing.camera());
+    await page.mouse.move(ts.x + 140, ts.y + 90, { steps: 6 });
+    await page.waitForTimeout(300);
+    const free = await page.evaluate(() => window.bimcraftPlacing.camera());
+    ok(free.every((v, k) => near(v, held[k], 0.001)), 'after a drag, moving the pointer does not turn the view', [held, free]);
     await page.screenshot({ path: path.join(OUT, '5-dragged.png') });
+    // Select row (Properties) picks both ends of the join
+    await page.click('[data-rtab="props"]');
+    await page.waitForSelector('[data-mp-selectrow]', { timeout: 10000 });
+    await page.click('[data-mp-selectrow]');
+    await page.waitForTimeout(500);
+    const row = await page.evaluate(() => window.bimcraftPlacing.selection());
+    ok(row.length === 2 && row.includes(a2.id) && row.includes(b2.id), 'Select row picks both: ' + await status(), row);
     // Undo: one step takes both the move and the join back
     await page.keyboard.press('Control+z');
     await page.waitForTimeout(3000); await settle();
@@ -298,7 +310,7 @@ try {
         const ok1 = found.find((f) => f[2] === b.id); if (ok1) from = { x: from.x + ok1[0], y: from.y + ok1[1] };
       }
     }
-    console.log('   after the pointer moved there: ' + JSON.stringify(await page.evaluate(([x, y]) => { const v = document.querySelector('[data-canvas]').viewer, h = v.hitAt(x, y), c = v.canvas.getBoundingClientRect(); return { hit: h && h.id, canvas: [c.left, c.top, c.width, c.height].map(Math.round), under: document.elementFromPoint(x, y)?.tagName + '.' + (document.elementFromPoint(x, y)?.className || '') }; }, [from.x, from.y])));
+    console.log('   after the pointer moved there: ' + JSON.stringify(await page.evaluate(([x, y]) => { const v = document.querySelector('[data-canvas]').viewer, h = v.hitAt(x, y), c = v.canvas.getBoundingClientRect(); return { cam: v.camera.position.toArray().map((n) => +n.toFixed(3)), tg: v.controls.target.toArray().map((n) => +n.toFixed(3)), meshes: v.drawn().length, ids: v.drawn().map((m) => m.uuid.slice(0, 4)).join(), hit: h && h.id, canvas: [c.left, c.top, c.width, c.height].map(Math.round), under: document.elementFromPoint(x, y)?.tagName + '.' + (document.elementFromPoint(x, y)?.className || '') }; }, [from.x, from.y])));
     far = await scr([cen(b)[0] + 1500, cen(b)[1] + 900]);
     const midFar = await dragTo(from, far);
     await settle();
@@ -327,7 +339,7 @@ try {
     // a drag that starts on empty space turns the view
     const c0 = await page.evaluate(() => window.bimcraftPlacing.camera());
     const empty = await scr([A.o[0] - 2500, A.o[1] - 1500], 0);
-    await dragTo(empty, { x: empty.x + 90, y: empty.y + 40 });
+    await dragTo(empty, { x: empty.x + 90, y: empty.y - 120 });   // up: the view looks straight down here, so only an upward drag can tilt it
     const c1 = await page.evaluate(() => window.bimcraftPlacing.camera());
     ok(Math.hypot(...c1.map((v, k) => v - c0[k])) > 0.2, 'a drag on empty space still turns the view', [c0, c1]);
     ok(near(bEsc.o[0], (await byGuid(B.guid)).o[0], 0.01), 'and the table did not move');
@@ -380,12 +392,22 @@ try {
     await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.up();   // select it
     await page.waitForTimeout(400);
     ok((await page.evaluate(() => window.bimcraftPlacing.selection())).includes(b.id), 'the wall item is selected', await page.evaluate(() => window.bimcraftPlacing.selection()));
+    const j0 = (await blocks()).joins;   // the wall pair's join and the roof pair's
     const mid = await dragTo(from, to);
     await settle();
     const b2 = await byGuid(gb);
     ok(mid.drag?.tilted === true, 'the drag runs as a tilted item', mid);
     ok(b2.z.every((v, k) => near(v, b.z[k], 1e-6)) && near(b2.o[1], b.o[1], 2), 'it keeps its tilt and stays on the face plane', [b.o, b2.o, b2.z]);
     ok(b2.o[0] - b.o[0] > 800 && b2.o[2] - b.o[2] > 100, 'it slid along the face', [b.o, b2.o]);
+    ok((await blocks()).joins === j0 - 1, 'slid away from its neighbour: the join ends', [j0, (await blocks()).joins]);
+    // drag it back, to a little off where it met the neighbour: the face pull takes it the rest of the way
+    const c2 = [b2.o[0] + 800, b2.o[1], b2.o[2] + 150];
+    const back = await dragTo(await scr(c2), await scr([cen[0] + 120, cen[1], cen[2] + 80]));
+    await settle();
+    const b4 = await byGuid(gb);
+    ok(/Joins/.test(back.status), 'dragged back near its neighbour on the face: the text names it: ' + back.status, back);
+    ok(b4.o.every((v, k) => near(v, b.o[k], 2)) && b4.z.every((v, k) => near(v, b.z[k], 1e-6)), 'and it is pulled onto it on the same face', [b4.o, b.o]);
+    ok((await blocks()).joins === j0, 'the join is alive again', [j0, (await blocks()).joins]);
     ok((await blocks()).items.filter((i) => !i.tilted).every((i) => i.o), 'floor items are untouched by it');
   });
 

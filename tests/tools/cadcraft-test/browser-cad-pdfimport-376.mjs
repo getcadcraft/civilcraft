@@ -4,6 +4,8 @@
  *  Run: flock /var/lock/cmp-browser.lock node tools/cadcraft-test/browser-cad-pdfimport-376.mjs */
 import fs from 'node:fs';
 import { start, ok, finish } from './msg1206-harness.mjs';
+// without PDF_MAIN …: the PDFs beside this test (node make-pdfimport-376-pdfs.mjs tools/cadcraft-test/_pdf376)
+for (const [k, f] of [['PDF_MAIN', 'main'], ['PDF_SCAN', 'scan'], ['PDF_HATCH', 'hatch']]) process.env[k] ||= new URL('./_pdf376/' + f + '.pdf', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const H = await start('msg1206cadpdf', 'cad-pdfimport');
 const b64 = (f) => fs.readFileSync(f).toString('base64');
 try {

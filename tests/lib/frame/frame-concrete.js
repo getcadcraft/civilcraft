@@ -11,6 +11,7 @@
  *                cage: { ny, nz, d } | null, tie: { legs, d, s }, role, spiral } },   mm; bars by count and diameter
  *     floors: [{ id, name, z, w }],                                              z mm, w = seismic weight of the floor (kN)
  *     slab?: { h, cover, fc, fy, lambda, bottomX, bottomY, topX, topY: { d, s } }    the bars of a slab made of plates (slab-design.js)
+ *     prestress?: { section, strand, losses, concrete, L, loads }                 the pretensioned beam check's figures (rc-prestress.js)
  *     wcases: { <case id>: factor },                                              the cases (and factors) the floors' weights are read from
  *     seismic: { SDS, SD1, S1, R, Ie, Cd, TL, system, risk, dir,
  *                useT, Tx, Ty }  }                                                 useT: the period from the analysis (Rayleigh, rayleighPeriods) in place of the approximate Ta; Tx, Ty in s
@@ -37,6 +38,7 @@ import { elf, floorCase, driftCheck, PERIOD_SYSTEMS, DRIFT_LIMITS, EDITION as AS
 import { EDITION as ACI } from './rc-aci318.js';
 import { storyDrifts } from './plate-solve.js';
 import { cleanSlab } from './slab-design.js';
+import { cleanPrestress, prestressTable } from './rc-prestress.js';
 import { prepare, loadSet, equivalentLoads } from './frame-solve.js';
 import { G_ACC } from './frame-model.js';
 
@@ -76,6 +78,8 @@ export function cleanConcrete(x) {
   }
   const slab = cleanSlab(x.slab);   // 0.8 round 3: the bars given to a slab (slab-design.js); absent until the person sets them
   if (slab) out.slab = slab;
+  const prestress = cleanPrestress(x.prestress);   // the figures of the pretensioned beam check (rc-prestress.js); absent until the person sets them
+  if (prestress) out.prestress = prestress;
   if (x.wcases && typeof x.wcases === 'object') for (const [id, f] of Object.entries(x.wcases).slice(0, 100)) { const v = n(f, null, 0, 10); if (v !== null) out.wcases[txt(id, 20)] = v; }
   const ids = new Set();
   for (const fl of (Array.isArray(x.floors) ? x.floors : []).slice(0, 200)) {
@@ -286,7 +290,7 @@ export function problemsOf({ rc, drift, drawn = (id) => id, label = () => '', t 
 }
 
 /** Report tables: assumptions and results of the concrete checks, the seismic forces and the drift. */
-export function concreteTables({ rc, elf: E, drift, concrete, slab }, tr) {
+export function concreteTables({ rc, elf: E, drift, concrete, slab, prestress, len = null }, tr) {
   const T = [];
   const c = cleanConcrete(concrete) || cleanConcrete({});
   /* i18n-ignore-start: column heads that are symbols / units */
@@ -314,6 +318,7 @@ export function concreteTables({ rc, elf: E, drift, concrete, slab }, tr) {
         .concat(slab.checks.map((c) => [tr('frame.slab.shear'), '', f2(c.d, 0), f2(c.demand / 1000, 1) + ' kN/m', f2(c.capacity / 1000, 1) + ' kN/m', pc(c.ratio), c.plate + ' · ' + c.set])) });
     /* i18n-ignore-end */
   }
+  if (prestress?.rows?.length) T.push(prestressTable(prestress, tr, len));
   if (E) {
     const s = c.seismic;
     T.push({ title: tr('frame.eq.title'), head: [tr('frame.rep.item'), tr('frame.rep.value')], numeric: [], rows: [

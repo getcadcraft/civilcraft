@@ -1,13 +1,13 @@
 ---
-title: Projekto një vend së bashku me Live TeamWork
-summary: Çfarë ndryshon në CivilCraft ndërsa je në një sesion Live TeamWork nga CadCraft Studio: pikat, aks rrugorët, platformat dhe parcelat e të gjithëve në një projekt, sipërfaqja e ndërtuar në çdo dritare, zhbërja jote dhe bashkimi nga një shfletues në të njëjtin rrjet.
+title: Projekto një vend së bashku me TeamWork
+summary: Çfarë ndryshon në CivilCraft ndërsa je në një sesion TeamWork nga CadCraft Studio: pikat, aks rrugorët, platformat dhe parcelat e të gjithëve në një projekt, sipërfaqja e ndërtuar në çdo dritare, zhbërja jote dhe bashkimi nga një shfletues në të njëjtin rrjet.
 keywords: live, live teamwork, studio live, së bashku, bashkëpunim, seancë, ndaj live, bashkohu, pikat, aks rrugor, sipërfaqe, tin, kursor, tregues, shiko njëri-tjetrin, emrat, ngjyra, zgjedhja, zhbëj, pritësi
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Çfarë do të mësosh
 
-Çfarë ndodh me një projekt ndërsa disa persona punojnë mbi të njëkohësisht. CadCraft Studio nis dhe bashkohet me sesionin Live TeamWork (Ndaj live, Bashkohu); kjo faqe flet për vetë projektin.
+Çfarë ndodh me një projekt ndërsa disa persona punojnë mbi të njëkohësisht. CadCraft Studio nis dhe bashkohet me sesionin TeamWork (Ndaj live, Bashkohu); kjo faqe flet për vetë projektin.
 
 ## Të gjithë punojnë njëkohësisht
 

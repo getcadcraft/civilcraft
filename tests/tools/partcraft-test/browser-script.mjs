@@ -313,9 +313,100 @@ export async function run(h) {
   ok(after.ov === 0 && !after.dock && after.shown, 'back in Design: the scripts\' display and dock are gone, the part shows');
   ok(!(await page.evaluate(() => !!document.querySelector('dialog[open]'))), 'no dialog left open');
   ok(h.problems.length === 0, 'script workspace: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
+  await gallery({ ctx, ok, shot: async () => {} });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/**
+ * The link and the Examples gallery (?ws=script&example=). h = { page, ok, shot } and a signed-in context; fresh pages only.
+ * Also runs alone: `browser-script.mjs --gallery` (the workstation: tools/gpu-remote/run.sh --session <name> --lab -- … --gallery).
+ */
+export async function gallery({ ctx, ok, shot, base = 'https://getcadcraft.com', layout = '' }) {
+  console.log('\n== script link and Examples gallery' + (layout ? ` (?workspace=${layout})` : ''));
+  const page = await ctx.newPage(), problems = [];
+  page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+  page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+  page.on('response', (r) => { if (r.status() >= 400) problems.push(r.status() + ' ' + r.url()); });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base }).catch(() => {});
+  const url = (q) => `${base}/lab/partcraft?${layout ? 'workspace=' + layout + '&' : ''}${q}`;
+  const code = () => page.evaluate(() => document.querySelector('[data-cs-editor]')?.value || '');
+  const meshes = () => page.evaluate(() => [...window.partcraft.view.overlays.keys()].filter((k) => k.startsWith('script-')).length);
+  const idle = async () => { await page.waitForTimeout(500); await page.waitForFunction(() => !document.querySelector('[data-cs-panel]').classList.contains('is-busy'), null, { timeout: 60000 }); await page.waitForTimeout(500); };
+  const opens = async (u, what) => {
+    await page.goto(u, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => document.querySelector('[data-cs-editor]')?.value.includes('Corner bracket'), null, { timeout: 90000 });
+    ok(await page.evaluate(() => document.querySelector('main').dataset.activeWorkspace) === 'script' && await page.locator('[data-cs-editor]').isVisible(), what + ': the Script workspace shows the example\'s code');
+  };
+  await opens(url('ws=script&example=example_bracket'), 'link');
+  ok(await meshes() === 0, 'the link does not run the script by itself');
+  await page.click('[data-cs-run]');
+  await idle();
+  ok(await meshes() === 1, 'Run draws the result');
+  await shot('g1-link-run' + layout);
+
+  await page.click('[data-cs-pane="lib"]');
+  await page.click('[data-cs-gallery-show]');
+  await page.waitForFunction(() => document.querySelector('[data-cs-card-code="example_vase"]')?.textContent.includes('field_revolve'), null, { timeout: 30000 });
+  const cards = await page.evaluate(() => [...document.querySelectorAll('[data-cs-card]')].map((c) => ({ id: c.dataset.csCard, img: c.querySelector('img') ? c.querySelector('img').naturalWidth : -1 })));
+  ok(cards.length >= 12, `the gallery has ${cards.length} example cards`);
+  await page.locator('[data-cs-card="example_lattice"]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  const pics = await page.evaluate(async () => { const l = [...document.querySelectorAll('[data-cs-card] img')]; for (const i of l) { i.loading = 'eager'; await i.decode().catch(() => {}); } return { n: l.length, ok: l.filter((i) => i.naturalWidth === 320).length }; });
+  ok(pics.n >= 12 && pics.ok === pics.n, `${pics.ok} of ${pics.n} pictures load`);
+  const card = page.locator('[data-cs-card="example_spring"]');
+  await card.scrollIntoViewIfNeeded();
+  await card.locator('summary').click();
+  ok(await card.locator('[data-cs-card-code]').isVisible() && /along\(path, r\)/.test(await card.locator('[data-cs-card-code]').textContent()), 'a card shows its code before Open');
+  await shot('g2-gallery' + layout);
+  await card.locator('[data-cs-card-link]').click();
+  await page.waitForTimeout(300);
+  let link = await page.evaluate(() => navigator.clipboard.readText().catch(() => '')).catch(() => '');
+  if (!link) link = await page.evaluate(() => document.querySelector('[data-cs-card-url]')?.value || '');
+  ok(/\/lab\/partcraft\?ws=script&example=example_spring$/.test(link), 'Copy link gives the example\'s address: ' + link);
+  await card.locator('[data-cs-card-run]').click();
+  await idle();
+  ok((await code()).includes('Coil spring') && await meshes() === 1, 'Run on a card opens the example and draws it');
+  await page.click('[data-cs-pane="lib"]');
+  await page.locator('[data-cs-card="example_knob"] [data-cs-card-open]').click();
+  ok((await code()).includes('Grip knob') && await page.locator('[data-cs-editor]').isVisible(), 'Open on a card shows it in the editor');
+  if (link) {
+    await page.goto(link, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => document.querySelector('[data-cs-editor]')?.value.includes('Coil spring'), null, { timeout: 90000 });
+    ok(true, 'the copied address opens the same example');
+  }
+  await page.goto(url('ws=script&example=nothing_here'), { waitUntil: 'networkidle' });
+  await page.waitForSelector('[data-cs-gallery-note]', { timeout: 90000 });
+  ok(/no example named nothing_here/.test(await page.textContent('[data-cs-gallery-note]')) && await page.locator('[data-cs-card]').count() >= 12, 'an unknown id: the gallery and one sentence');
+  await shot('g3-unknown' + layout);
+  ok(problems.length === 0, 'link and gallery: no console errors' + (problems.length ? ':\n    ' + problems.join('\n    ') : ''));
+  await page.close();
+}
+
+async function galleryAlone() {
+  const { launch, labCookie, BASE, machine } = await import('../gpu-remote/browser.mjs');
+  const { quietInit } = await import('./browser-harness.mjs');
+  const dir = path.resolve(HERE, '../../tmp/mw915'); fs.mkdirSync(dir, { recursive: true });
+  let pass = 0, fail = 0;
+  const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+  const browser = await launch({ webgl: true });
+  // the classic layout (a browser under automation), then the layout a new person gets
+  const only = process.argv.find((a) => a.startsWith('--layout='));
+  for (const layout of only ? [only.slice(9)] : ['', 'pro-cad1']) {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addCookies(labCookie());
+    await quietInit(ctx);
+    let last = null; ctx.on('page', (p) => { last = p; });
+    try { await gallery({ ctx, ok, layout, base: BASE, shot: (n) => last.screenshot({ path: path.join(dir, n + '.png') }) }); }
+    catch (e) { fail++; console.log('  FAIL ' + e.message.split('\n')[0]); await last?.screenshot({ path: path.join(dir, 'fail' + layout + '.png') }).catch(() => {}); }
+    if (!layout) console.log('machine: ' + await machine(await ctx.newPage()));
+    await ctx.close();
+  }
+  await browser.close();
+  console.log(`${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--gallery')) await galleryAlone();
+else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { startHarness, cliArgs } = await import('./browser-harness.mjs');
   const args = cliArgs();
   if (!process.argv.includes('--out')) args.out = path.join(HERE, '../../tmp/shots/craftscript');

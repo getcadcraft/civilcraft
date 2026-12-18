@@ -28,7 +28,7 @@ if (process.argv.includes('--remote')) {   // the workstation: the shared launch
   const problems = [];
   page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-  await page.goto(BASE + '/lab/partcraft', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/lab/partcraft?workspace=standard', { waitUntil: 'networkidle' });   // the classic toolbar these clicks use
   await page.waitForFunction(() => window.partcraft && window.partcraft.regen, null, { timeout: 60000 });
   await page.evaluate(() => window.partcraft.built());
   h = { page, ctx, OUT, ok, problems, pc: (fn, a) => page.evaluate(fn, a), built: () => page.evaluate(() => window.partcraft.built()),
@@ -80,7 +80,7 @@ try {
   await page.click('.pc-tools [data-features-menu] summary');
   const items = await page.$$eval('.pc-tools [data-features-menu] [data-cmd^="hardware-"]', (b) => b.map((x) => x.textContent.trim()));
   ok(items.includes('Pipe clamp') && items.includes('Folding handle'), 'the menu lists Pipe clamp and Folding handle: ' + items.slice(-3).join(', '));
-  await page.click('.pc-tools [data-features-menu] summary');
+  await page.evaluate(() => { document.querySelector('.pc-tools [data-features-menu]').open = false; });   // the open list can cover its own button
   await cmd('hardware-clamp');
   const C = await idAt(0);
   let f = await feat(C), pcs = await pieces();
@@ -108,6 +108,102 @@ try {
   await selectBy('2', '1');
   await page.locator('[data-props] label', { hasText: 'Flat foot' }).locator('input').uncheck(); await settle();
   const savedClamp = await save();
+
+  console.log('\n== MW.904 wall strap with a stand-off plate');
+  const tick = async (label, on = true) => { await page.locator('[data-props] label', { hasText: label }).locator('input')[on ? 'check' : 'uncheck'](); await settle(); };
+  const data = (sel) => page.$eval('[data-props] ' + sel, (n) => ({ ...n.dataset, text: n.textContent.trim() }));
+  const zsp = (p) => [Math.min(Math.abs(p.lo[2]), Math.abs(p.hi[2])), Math.max(Math.abs(p.lo[2]), Math.abs(p.hi[2]))];
+  const inOrder = async () => (await pieces()).sort((a, b) => zsp(a)[0] - zsp(b)[0]);
+  await newPart(); await settle(); await noRecover();
+  await cmd('hardware-clamp');
+  const S = await idAt(0);
+  await selectBy('strap', 'strap');
+  ok((await page.locator('[data-props] label', { hasText: 'Slotted bore' }).count()) === 0, 'the strap does not offer slots');
+  const bare = (await inOrder())[0];
+  await tick('Stand-off plate');
+  let two = await inOrder();
+  f = await feat(S);
+  const stats = () => pc(() => ({ bodies: window.partcraft.regen.stats.bodies, names: [...document.querySelectorAll('input[data-body-name]')].map((i) => i.value) }));
+  let st = await stats();
+  ok(f.standoff === true && f.standoffT === 10 && (await bad()).length === 0 && two.length === 2 && st.bodies === 2, 'Stand-off plate ticked: two bodies ' + JSON.stringify(st));
+  // the Bodies list is in the part's own panel: deselect the feature to see it
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  st = await stats();
+  await page.locator('[data-body-list]').first().scrollIntoViewIfNeeded().catch(() => {});
+  await shot('mw904-0-bodies');
+  ok(near(zsp(two[0])[0], 0, 1e-5) && near(zsp(two[0])[1], 10, 1e-5) && near(zsp(two[1])[0], 10, 1e-5) && near(zsp(two[1])[1] - zsp(bare)[1], 10, 1e-4), `plate 0..${zsp(two[0])[1]}, strap from ${zsp(two[1])[0]}: touching, pipe axis 10 further out`);
+  ok(st.names.length === 2 && /strap$/.test(st.names[0]) && /stand-off plate$/.test(st.names[1]), 'Bodies lists both by name: ' + st.names.join(' / '));
+  await page.locator('[role=treeitem]', { hasText: 'Hardware' }).last().click(); await settle();
+  let so = await data('[data-standoff]');
+  ok(/use screws 10 mm longer/.test(so.text), 'panel: ' + so.text);
+  await shot('mw904-1-plate');
+  const faults = await pc(() => (window.ccProblems?.store.list() || []).filter((q) => q.code === 'geom.fault').length);
+  ok(faults === 0, 'the plate and strap raise no geometry problem');
+  await setField(S, 'width', 30);
+  await selectBy('3', '3');
+  so = await data('[data-standoff]');
+  ok((await bad()).length === 0 && so.standoff.split(',')[2] === '6' && (await pieces()).length === 2, 'three screws per ear: six holes in the plate (' + so.standoff + ')');
+  await shot('mw904-2-screws');
+  await setField(S, 'pipe2', 15);
+  two = await inOrder();
+  ok((await bad()).length === 0 && two.length === 2 && near(two[0].hi[0] - two[0].lo[0], two[1].hi[0] - two[1].lo[0], 1e-4), 'two pipes: one plate under both, ' + (two[0].hi[0] - two[0].lo[0]).toFixed(2) + ' long');
+  await shot('mw904-3-two-pipes');
+  const savedPlate = await save(), vPlate = await volume();
+
+  console.log('\n== MW.904 ring with a slotted bore');
+  await newPart(); await settle(); await noRecover();
+  await cmd('hardware-clamp');
+  const R2 = await idAt(0);
+  ok((await page.locator('[data-props] label', { hasText: 'Stand-off plate' }).count()) === 0 && !(await hasField(R2, 'slotW')), 'the ring does not offer the plate; no slot fields until ticked');
+  await setField(R2, 'wall', 3.2);
+  const vPlain = await volume();
+  await tick('Slotted bore');
+  await setField(R2, 'slotDepth', 2);
+  f = await feat(R2);
+  let sl = await data('[data-slot-count]');
+  const found = async () => page.evaluate(() => {   // groove bottoms: vertices at bore radius + 2 about the pipe axis (world y), on the bottom face, grouped by angle
+    const p = window.partcraft.regen.mesh.positions, a = [];
+    for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i + 1]) < 1e-4 && Math.abs(Math.hypot(p[i], p[i + 2]) - 13.15) < 1e-4) a.push([Math.atan2(p[i + 2], p[i]), p[i], p[i + 2]]);
+    a.sort((u, v) => u[0] - v[0]);
+    const g = [];
+    for (const q of a) { const l = g[g.length - 1]; if (l && q[0] - l[l.length - 1][0] < 0.04) l.push(q); else g.push([q]); }
+    return { n: g.length, widths: g.map((l) => Math.hypot(l[0][1] - l[l.length - 1][1], l[0][2] - l[l.length - 1][2])), slit: Math.min(...a.map((q) => 11.15 * Math.abs(q[0]))) };
+  });
+  let gr = await found();
+  ok(f.slots === true && (await bad()).length === 0 && (await pieces()).length === 1 && Number(sl.slotCount) === gr.n && gr.widths.every((w) => near(w, 1.2, 0.002)) && gr.slit >= 1.2, `${sl.text} Grooves found ${gr.n}, ${gr.widths[0]?.toFixed(3)} wide, 2 deep, nearest to the slit ${gr.slit.toFixed(2)}`);
+  const area = 2.0 * 1.2, removed = vPlain - (await volume());
+  ok(near(removed / (gr.n * area * 15), 1, 0.02), `removed ${removed.toFixed(1)} mm³ for ${gr.n} grooves`);
+  await shot('mw904-4-slots');
+  await setField(R2, 'wall', 3); await setField(R2, 'slotDepth', 2.5);
+  ok(/least wall of 1\.2 mm/.test((await bad()).join()), 'depth 2.5 on wall 3 refused: ' + (await bad()).join());
+  await setField(R2, 'slotDepth', 1.8); await setField(R2, 'slotPitch', 1.5);
+  ok(/fingers between the slots would be 0\.291 mm/.test((await bad()).join()), 'spacing 1.5 refused: ' + (await bad()).join());
+  await setField(R2, 'wall', 3.2); await setField(R2, 'slotDepth', 2); await setField(R2, 'slotPitch', 4);
+  await selectBy('1', '2');
+  sl = await data('[data-slot-count]');
+  ok((await bad()).length === 0 && (await pieces()).length === 2 && Number(sl.slotCount) % 2 === 0 && Number(sl.slotCount) > 0, 'two halves, both slotted: ' + sl.text);
+  await shot('mw904-5-slots-halves');
+  const savedSlots = await save(), vSlots = await volume();
+  await tick('Slotted bore', false);
+  f = await feat(R2);
+  ok(!('slots' in f) && !('slotW' in f) && !(await hasField(R2, 'slotW')), 'unticked: the keys and fields are gone');
+
+  console.log('\n== MW.904 save, open, edit');
+  await open(savedSlots); await settle(); await noRecover();
+  await page.locator('[role=treeitem]', { hasText: 'Hardware' }).last().click(); await settle();
+  const R3 = await idAt(0);
+  ok((await bad()).length === 0 && near(await volume(), vSlots, 1e-6) && (await feat(R3)).slots === true, 'slotted clamp reopens the same');
+  await setField(R3, 'slotPitch', 6);
+  ok((await bad()).length === 0 && (await volume()) > vSlots, 'and edits: spacing 6 cuts fewer grooves');
+  await open(savedPlate); await settle(); await noRecover();
+  await page.locator('[role=treeitem]', { hasText: 'Hardware' }).last().click(); await settle();
+  const S2 = await idAt(0);
+  ok((await bad()).length === 0 && near(await volume(), vPlate, 1e-6) && (await pieces()).length === 2, 'strap with plate reopens the same');
+  await setField(S2, 'standoffT', 25);
+  ok((await bad()).length === 0 && near(zsp((await inOrder())[0])[1], 25, 1e-5), 'and edits: plate 25 thick');
+  await shot('mw904-6-reopen');
+  await newPart(); await settle(); await noRecover();
+  await cmd('hardware-clamp');
 
   console.log('\n== MW.459 folding handle');
   const plate = await pc(async () => {

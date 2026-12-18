@@ -88,7 +88,7 @@ if (dlg) {
   })();
 
   if (SITE) {   // static edition: links reach the site; no form
-    for (const a of dlg.querySelectorAll('[data-about-site]')) a.setAttribute('href', SITE + (a.getAttribute('href') === '/' ? '/' : a.getAttribute('href')));
+    for (const a of dlg.querySelectorAll('[data-about-site]')) { const h = a.getAttribute('href') || '/'; if (h.startsWith('/')) a.setAttribute('href', SITE + h); }   // a packed edition already names the site in full (devshell/render.php): adding it again doubled the address
     form.hidden = true; $('[data-about-offline]').hidden = false;
   }
 

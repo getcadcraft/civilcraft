@@ -227,7 +227,7 @@ export function createNurbsEngine(N, { manifold = null, tol: defTol = 0.05 } = {
   }
 
   const engine = {
-    id, contract: CONTRACT, loaded: true,
+    id, kernel: 'exact', contract: CONTRACT, loaded: true,
     caps: {
       loaded: true, async: false,
       primitives: { box: 'exact', cylinder: 'exact', cone: 'exact', sphere: 'exact', torus: 'exact' },

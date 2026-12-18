@@ -171,7 +171,7 @@ console.log('== Exact Solids: extrude and sweep');
   await check(sweep((sk) => { rectP(sk); S.addCircle(sk, [0, 0], 1); }, up, { twist: 180 }), (32 - PI) * 60, 1e-4, 'sweep with a hole, twist 180');
   await check(sweep(rectP, up, { twist: 1080 }), 32 * 60, 1e-3, 'sweep, three turns');
   const corner = sweep(rectP, (sk) => { S.addLine(sk, [0, 0], [0, 20]); S.addLine(sk, [0, 20], [30, 20]); }, { twist: 90 });
-  try { await buildExact(corner.part, KK, { checkpoints: false }); ok(false, 'a sharp corner'); } catch (e) { ok(e.why === 'sweep_twist_corner', `a path with a sharp corner is refused (${e.why || e.message})`); }
+  await check(corner, 32 * 50, 0.02, 'sweep with a twist round a sharp corner (mitered, 0.16 MW.943)');
   const st = P.toJSON(sweep(rectP, up, { twist: 180 }).part), st0 = P.toJSON(sweep(rectP, up, { twist: 0 }).part);
   ok(JSON.parse(st).version === 29 && P.readPart(JSON.parse(st)).features.at(-1).twist === 180, 'a twisted sweep saves and reads back');
   ok(!/"twist"/.test(P.toJSON(P.readPart(JSON.parse(st0)))) && JSON.parse(st0).version === 3, 'a sweep without a twist is saved as before (version 3)');

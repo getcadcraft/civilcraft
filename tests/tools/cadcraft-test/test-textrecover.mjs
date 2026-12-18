@@ -165,5 +165,42 @@ console.log('== limits');
   const t0 = Date.now(), rb = recognize(big, refs);
   ok(rb.words.length === 40 && rb.words.every((w) => /^LEVEL \d+$/.test(w.text)), 'forty lines, ' + big.length + ' objects, ' + (Date.now() - t0) + ' ms', rb.words.length + ': ' + said(rb).slice(0, 200));
 }
+console.log('== text recognition as the second reader (MW.958)');
+{
+  const { textLines, letteringCount } = await load('textrecover.js');
+  const { ocrPass, stitch, linePicture, isWeak, CAP_PX } = await load('textrecover-ocr.js');
+  const deg = Math.PI / 180;
+  for (const ang of [0, 30, 90, -45]) {
+    const items = outlineText('ROOM 101', { x: 50, y: 20, h: 4, ang: ang * deg });
+    const lines = textLines(items);
+    ok(lines.length === 1 && lines[0].ids.length === items.length && Math.abs(lines[0].theta - ang * deg) < 0.02, 'one line at ' + ang + ' degrees', lines.map((l) => l.theta / deg + ':' + l.ids.length).join(' '));
+    // the reader is a stand-in here: it says what a perfect engine would
+    const out = await ocrPass(recognize(items, []), items, { read: async (pic) => ({ text: 'ROOM 101', conf: pic.flip ? 30 : 92, symbols: [] }), refs: lib });
+    const w = out.words[0];
+    ok(out.words.length === 1 && w.by === 'ocr' && w.text === 'ROOM 101' && w.ids.length === items.length, 'the recognized line is one marked word', JSON.stringify(out.words.map((q) => q.text)));
+    ok(w && Math.abs(w.h - 4) < 0.2 && Math.abs(w.x - 50) < 0.4 && Math.abs(w.y - 20) < 0.4 && Math.abs(Math.cos(w.rot - ang * deg) - 1) < 3e-4, 'its place, height and angle at ' + ang + ' degrees', w && JSON.stringify([w.x, w.y, w.h, w.rot / deg]));
+  }
+  const two = [...outlineText('FIRST LINE', { h: 3, y: 0 }), ...outlineText('SECOND LINE', { h: 3, y: -5 })];
+  ok(textLines(two).length === 2, 'two lines stay two', textLines(two).length);
+  const exact = outlineText('KITCHEN', { h: 3 });
+  ok(!isWeak(textLines(exact)[0], recognize(exact, refs).words), 'a line the letter shapes read surely is not sent on');
+  let asked = 0;
+  const same = await ocrPass(recognize(exact, refs), exact, { read: async () => { asked++; return { text: 'XXXXXXX', conf: 99 }; }, refs: lib });
+  ok(!asked && same.words[0].text === 'KITCHEN' && !same.words[0].by, 'and its reading stays');
+  const junk = await ocrPass(recognize(exact, []), exact, { read: async () => ({ text: '~~ |', conf: 90 }), refs: lib });
+  ok(!junk.words.length, 'marks and dashes are not taken for a word');
+  const unsure = await ocrPass(recognize(exact, []), exact, { read: async () => ({ text: 'KITCHEN', conf: 20 }), refs: lib });
+  ok(!unsure.words.length, 'nor is an unsure reading');
+  const st = stitch([[[0, 0], [1, 0]], [[1, 1], [1, 0]], [[1, 1], [0, 0]], [[5, 5], [6, 5]]], 1e-3);
+  ok(st.closed.length === 1 && st.open.length === 1, 'loose segments are joined into outlines', st.closed.length + '/' + st.open.length);
+  const l = textLines(exact)[0], pic = linePicture(l.parts, l.H);
+  ok(pic.fills.length >= 7 && !pic.strokes.length && Math.abs(pic.scale * l.H - CAP_PX) < 1e-9 && pic.h < 2.5 * CAP_PX, 'the picture: filled outlines at a fixed height', pic.fills.length + '/' + pic.strokes.length);
+  const rule = [...outlineText('NOTES', { h: 3, x: 0, y: 20 }), { id: 9000, paths: [[[0, 0], [532, 0]]] }];
+  const rr = recognize(rule, refs);
+  ok(rr.words.length === 1 && rr.words[0].text === 'NOTES' && !rr.used.has(9000), 'a long rule under the notes is not read as a slash', said(rr));
+  ok(letteringCount(outlineText('GENERAL NOTES AND KEY', { h: 3, lines: false })) >= 12, 'outlines standing in lines look like lettering');
+  const circles = Array.from({ length: 30 }, (_, i) => ({ id: 1000 + i, paths: [Array.from({ length: 13 }, (_, k) => [20 * (i % 6) + Math.cos(k * Math.PI / 6), 20 * Math.floor(i / 6) + Math.sin(k * Math.PI / 6)])] }));
+  ok(letteringCount(circles) === 0, 'shapes set apart do not', letteringCount(circles));
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

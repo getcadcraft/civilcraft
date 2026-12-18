@@ -1,0 +1,224 @@
+{
+ "rooms": [
+  {
+   "s": "LIVING ROOM",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 12.384,
+   "x": 60,
+   "y": 700,
+   "deg": 0
+  },
+  {
+   "s": "KITCHEN 12.5",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 12.384,
+   "x": 320,
+   "y": 700,
+   "deg": 0
+  },
+  {
+   "s": "BEDROOM 2",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 11.008,
+   "x": 60,
+   "y": 620,
+   "deg": 0
+  },
+  {
+   "s": "BATH 3.2 m",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 9.632,
+   "x": 320,
+   "y": 620,
+   "deg": 0
+  },
+  {
+   "s": "ENTRY HALL",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 9.632,
+   "x": 60,
+   "y": 540,
+   "deg": 0
+  },
+  {
+   "s": "STAIR UP",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 9.632,
+   "x": 320,
+   "y": 540,
+   "deg": 0
+  },
+  {
+   "s": "UTILITY",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 8.256,
+   "x": 60,
+   "y": 470,
+   "deg": 0
+  },
+  {
+   "s": "GARAGE 24",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 8.256,
+   "x": 320,
+   "y": 470,
+   "deg": 0
+  },
+  {
+   "s": "FLOOR PLAN",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 19.264,
+   "x": 180,
+   "y": 380,
+   "deg": 0
+  }
+ ],
+ "angles": [
+  {
+   "s": "NORTH WALL",
+   "font": "DejaVuSans",
+   "bundled": true,
+   "h": 11.664,
+   "x": 80,
+   "y": 700,
+   "deg": 0
+  },
+  {
+   "s": "SECTION A-A",
+   "font": "DejaVuSans",
+   "bundled": true,
+   "h": 11.664,
+   "x": 90,
+   "y": 420,
+   "deg": 30
+  },
+  {
+   "s": "GRID LINE 4",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 11.008,
+   "x": 500,
+   "y": 200,
+   "deg": 90
+  },
+  {
+   "s": "SLOPE 1:50",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 11.008,
+   "x": 300,
+   "y": 640,
+   "deg": -30
+  },
+  {
+   "s": "DETAIL 7",
+   "font": "DejaVuSans",
+   "bundled": true,
+   "h": 14.58,
+   "x": 300,
+   "y": 250,
+   "deg": 45
+  },
+  {
+   "s": "ROOF EDGE",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 11.008,
+   "x": 120,
+   "y": 200,
+   "deg": 0
+  },
+  {
+   "s": "SCALE 1:100",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 9.632,
+   "x": 300,
+   "y": 100,
+   "deg": 0
+  }
+ ],
+ "mixed": [
+  {
+   "s": "GENERAL NOTES",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 12.384,
+   "x": 60,
+   "y": 720,
+   "deg": 0
+  },
+  {
+   "s": "CONCRETE SLAB",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 9.632,
+   "x": 60,
+   "y": 660,
+   "deg": 0
+  },
+  {
+   "s": "Window Schedule",
+   "font": "NimbusRoman-Regular",
+   "bundled": false,
+   "h": 14.564,
+   "x": 60,
+   "y": 590,
+   "deg": 0
+  },
+  {
+   "s": "TIMBER FRAME",
+   "font": "NimbusMonoPS-Regular",
+   "bundled": false,
+   "h": 10.134,
+   "x": 60,
+   "y": 520,
+   "deg": 0
+  },
+  {
+   "s": "DOOR TYPE B",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 9.632,
+   "x": 60,
+   "y": 450,
+   "deg": 0
+  },
+  {
+   "s": "Garden Terrace",
+   "font": "C059-Roman",
+   "bundled": false,
+   "h": 14.44,
+   "x": 60,
+   "y": 380,
+   "deg": 0
+  },
+  {
+   "s": "SEE DRAWING 12",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 9.632,
+   "x": 60,
+   "y": 310,
+   "deg": 0
+  },
+  {
+   "s": "REVISION 3",
+   "font": "LiberationSans",
+   "bundled": true,
+   "h": 9.632,
+   "x": 340,
+   "y": 310,
+   "deg": 0
+  }
+ ]
+}

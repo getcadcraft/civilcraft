@@ -99,6 +99,6 @@ console.log('== craftscript and lua');
 r = await tool('script_step_add').exec(cx, { language: 'craftscript', text: '% input width = 30 in 5..60\n% input height = 10\nx=1\n', mode: 'cut', name: 'Cutter' });
 ok(r.step.language === 'craftscript' && r.step.mode === 'cut' && r.step.declared.length === 2, 'craftscript step with two inputs, mode cut');
 let e2 = null; try { await tool('script_step_add').exec(cx, { language: 'ruby', text: 'x' }); } catch (x) { e2 = x; }
-ok(e2 && /craftscript, lua or python/.test(e2.message), 'another language is refused');
+ok(e2 && /craftscript, lua, python or typescript/.test(e2.message), 'another language is refused');
 console.log(fail ? '\nFAILED ' + fail + ' (passed ' + pass + ')' : '\nall ' + pass + ' passed');
 process.exit(fail ? 1 : 0);

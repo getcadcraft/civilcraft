@@ -369,6 +369,18 @@
     var p = load()[nameOf(d)];
     if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) put(d, p.x, p.y); else centre(d);
   }
+  /** An open dialog is shown whole (owner 2026-12-17: a place kept on a big screen must not leave it off a laptop's). The kept place
+   *  is applied again first and not overwritten, so the big screen gets it back. */
+  function fit(d) {
+    if (!d.open || small.matches || d.classList.contains('shell-dw-dialog')) return;
+    restore(d);
+    if (!d.style.left) return;   // centred by its stylesheet: already on screen
+    var w = d.ownerDocument.defaultView, r = d.getBoundingClientRect();
+    d.style.left = Math.round(Math.max(0, Math.min(r.left, w.innerWidth - r.width))) + 'px';
+    d.style.top = Math.round(Math.max(0, Math.min(r.top, w.innerHeight - r.height))) + 'px';
+  }
+  window.addEventListener('resize', function () { [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { if (set.has(d)) fit(d); }); });
+  var sized = typeof ResizeObserver === 'function' ? new ResizeObserver(function (list) { list.forEach(function (e) { fit(e.target); }); }) : null;   // opening, and content filled in after it
   function say(t) { if (window.ccShellScreen && ccShellScreen.say) ccShellScreen.say(t); }
 
   function setup(d) {
@@ -426,6 +438,7 @@
     }
     d.addEventListener('close', function () { var p = popEntry(d); if (p) dock(p, false); });
     restore(d);
+    if (sized) sized.observe(d);
   }
 
   /* ---------------- Own window (Studio) ---------------- */

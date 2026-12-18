@@ -2,7 +2,7 @@
 /**
  * frame-concrete-panel.js — the "Concrete (ACI 318-19)" and "Seismic (ASCE 7-22)" blocks of the frame analysis panel (0.8 SU.1056,
  * session concrete-08). Shown when the host says `concrete: true` (DetailCraft). Imports only lib/frame; the page's DOM helper,
- * words and undo come from frame-panel.js through `ui`. An aid until an engineer has reviewed it — the blocks say so first.
+ * words and undo come from frame-panel.js through `ui`. The pretensioned beam block (rc-prestress.js) works from typed figures alone. An aid until an engineer has reviewed it — the blocks say so first.
  *
  *   concretePanel(ui) → { blocks() → [nodes], check(), makeSeismic(), makeCombos(), clear(), tables() → [report tables], problems() }
  *   ui = { el, t, C, host, sel, btn, link, head, field, note, table, td, current(), change(label, fn), rerender(), result(), stale(), run(), version() }
@@ -12,10 +12,13 @@
 import { cleanConcrete, rcOf, suggestFloors, floorWeights, seismicCases, rayleighPeriods, driftRows, problemsOf, concreteTables, SYSTEMS, RISKS, ROLES, GEN } from './frame-concrete.js';
 import { checkRcFrame } from './rc-design.js';
 import { cleanSlab, slabDesign, slabProblems } from './slab-design.js';
+import { cleanPrestress, prestressCheck, prestressProblems, prestressValue, prestressLimit, prestressState, STRAND_TYPES } from './rc-prestress.js';
 import { utilRamp } from './frame-design.js';
 import { generateCombos } from './frame-combos.js';
 
 const pct = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '' : (Math.round(v * 1000) / 10).toFixed(1) + ' %');
+// the figure's name in the model → the end of its word's key (keys are lower case)
+const PS_WORDS = { A: 'area', I: 'inertia', Aps: 'aps', eMid: 'e-mid', eEnd: 'e-end', atTransfer: 'at-transfer', L: 'span', selfWeight: 'self-weight', wSd: 'w-sd', wL: 'w-l' };
 const f1 = (v, d = 1) => (Number.isFinite(v) ? (Math.round(v * 10 ** d) / 10 ** d).toFixed(d) : '');
 
 export function concretePanel(ui) {
@@ -24,6 +27,8 @@ export function concretePanel(ui) {
   const rcNow = () => (rc && rc.version === ui.version() && rc.res.ok ? rc.res : null);
   let slabRes = null;      // { version, res } — the last slab design (plates), valid while the model is unchanged
   const slabNow = () => (slabRes && slabRes.version === ui.version() && slabRes.res.ok ? slabRes.res : null);
+  let psRes = null;        // { version, res } — the last pretensioned beam check, valid while the model is unchanged
+  const psNow = () => (psRes && psRes.version === ui.version() ? psRes.res : null);
   const conc = () => cleanConcrete(ui.current().concrete) || cleanConcrete({});
   const edit = (label, fn) => ui.change(label, (x) => { const c = cleanConcrete(x.concrete) || cleanConcrete({}); fn(c); x.concrete = c; });
   const num = (value, onchange, attrs = {}) => el('input', { type: 'text', inputMode: 'decimal', className: C.input + ' fa-factor', value: String(value), onchange: (e) => { const v = Number(String(e.target.value).replace(',', '.')); if (Number.isFinite(v)) onchange(v); else ui.rerender(); }, ...attrs });
@@ -44,7 +49,7 @@ export function concretePanel(ui) {
   function driftNow() { const r = ui.result(); return r && !r.error && !ui.stale() ? driftRows(r.frame, r.sol, conc()) : []; }
   function problems() {
     const map = drawnOf();
-    return [...problemsOf({ rc: rcNow(), drift: driftNow(), drawn: (id) => map.get(id) || id, label: (id) => host.member(id)?.label || '', t }), ...slabProblems(slabNow(), { t })];
+    return [...problemsOf({ rc: rcNow(), drift: driftNow(), drawn: (id) => map.get(id) || id, label: (id) => host.member(id)?.label || '', t }), ...slabProblems(slabNow(), { t }), ...prestressProblems(psNow(), { t })];
   }
   const publish = () => host.problems?.(problems());
 
@@ -292,18 +297,64 @@ export function concretePanel(ui) {
     return el('div', { className: C.block + ' fa-slab', 'data-fa-slab-block': '' }, ...out);
   }
 
+  // ---- a pretensioned beam from typed figures (rc-prestress.js) ----
+  function checkPrestress() {
+    const res = prestressCheck(conc().prestress || cleanPrestress({}));
+    psRes = { version: ui.version(), res };
+    host.print(t('frame.ps.done', { klass: res.klass, bad: res.rows.filter((x) => x.state === 'fail').length, look: res.rows.filter((x) => x.state === 'look').length }));
+    publish();
+    ui.rerender();
+  }
+  const psLen = L ? (mm) => L.text(mm) : null;
+  function prestressBlock() {
+    const p = conc().prestress || cleanPrestress({}), res = psNow();
+    const sec = p.section, st = p.strand, typed = sec.kind === 'typed';
+    const set = (fn) => edit(t('frame.ps.undo'), (q) => { q.prestress = q.prestress || cleanPrestress({}); fn(q.prestress); });
+    const put = (group, key) => (v) => set((q) => { (group ? q[group] : q)[key] = v; });
+    const u = L ? L.mark() : 'mm';
+    const word = (key) => t('frame.ps.f.' + (PS_WORDS[key] || key));
+    const fig = (key, value, group, name = key) => ui.field(word(key), num(value, put(group, name), { 'data-fa-ps': name }));
+    const len = (key, value, group, name = key, label = key) => ui.field(word(label) + ' (' + u + ')', lenIn(value, put(group, name), { 'data-fa-ps': name }));   // i18n-ignore: unit
+    // a strand diameter is not a whole millimetre: a metric display unit that rounds it gets the figure in mm instead
+    const dia = (mm) => (!L || (/^(mm|cm|m)$/.test(L.mark()) && Math.abs(L.parse(L.num(mm)) - mm) > 0.05)
+      ? ui.field(t('frame.ps.f.db') + ' (mm)', num(mm, put('strand', 'db'), { 'data-fa-ps': 'db' })) : len('db', mm, 'strand'));   // i18n-ignore: unit
+    const group = (key, ...fields) => el('div', { className: 'fa-row', 'data-fa-ps-group': key }, el('span', { className: 'fa-lead' }, t('frame.ps.g.' + key)), ...fields);
+    const blank = el('input', { type: 'text', inputMode: 'decimal', className: C.input + ' fa-factor', value: p.loads.selfWeight === null ? '' : String(p.loads.selfWeight), 'data-fa-ps': 'selfWeight',
+      onchange: (e) => { const s = e.target.value.trim(), v = s === '' ? null : Number(s.replace(',', '.')); if (v === null || Number.isFinite(v)) put('loads', 'selfWeight')(v); else ui.rerender(); } });
+    const out = [ui.head(t('frame.ps.title'), ui.btn(t('frame.ps.check'), checkPrestress, { 'data-fa-ps-check': '' })), el('p', { className: 'fa-aid', 'data-fa-ps-aid': '' }, t('frame.ps.aid'))];
+    const kind = ui.field(t('frame.ps.kind'), ui.sel(sec.kind, [['rect', t('frame.ps.kind.rect')], ['typed', t('frame.ps.kind.typed')]], put('section', 'kind'), { 'data-fa-ps': 'kind' }));
+    out.push(group('section', kind, ...(typed
+      ? [fig('A', sec.A, 'section'), fig('I', sec.I, 'section'), len('yb', sec.yb, 'section'), len('h', sec.h, 'section'), len('b', sec.b, 'section', 'b', 'b-top'), len('bw', sec.bw, 'section'), len('hf', sec.hf, 'section')]
+      : [len('b', sec.b, 'section'), len('h', sec.h, 'section')])));
+    out.push(group('strand', fig('Aps', st.Aps, 'strand'), fig('fpu', st.fpu, 'strand'),
+      ui.field(t('frame.ps.f.type'), ui.sel(st.type, STRAND_TYPES.map((v) => [v, t('frame.ps.type.' + v)]), put('strand', 'type'), { 'data-fa-ps': 'type' })),
+      fig('fpi', st.fpi ?? 0.75 * st.fpu, 'strand'), len('eMid', st.eMid, 'strand'), len('eEnd', st.eEnd ?? st.eMid, 'strand'), dia(st.db)));
+    out.push(ui.note(t('frame.ps.follow')));
+    out.push(group('losses', fig('atTransfer', p.losses.atTransfer, 'losses'), fig('total', p.losses.total, 'losses')));
+    out.push(group('concrete', ...['fci', 'fc', 'lambda', 'weight'].map((k) => fig(k, p.concrete[k], 'concrete'))));
+    out.push(group('span', len('L', p.L, null), ui.field(word('selfWeight'), blank), fig('wSd', p.loads.wSd, 'loads'), fig('wL', p.loads.wL, 'loads')));
+    if (!res) out.push(ui.note(psRes ? t('frame.des.stale') : t('frame.ps.none-yet'), { 'data-fa-ps-state': '' }));
+    else {
+      out.push(ui.note(t('frame.ps.class.' + res.klass.toLowerCase()), { 'data-fa-ps-class': res.klass }));
+      out.push(ui.table([t('frame.ps.what'), t('frame.rep.value'), t('frame.ps.limit'), t('frame.des.clause'), t('frame.des.state')], [1, 2],
+        res.rows.map((r) => el('tr', { 'data-fa-ps-row': r.id + ':' + r.state }, ui.td(t('frame.ps.r.' + r.id)), ui.td(prestressValue(r, psLen), 1), ui.td(prestressLimit(r, psLen), 1), ui.td(r.clause), ui.td(prestressState(r, t)))), { 'data-fa-ps-table': '' }));
+    }
+    return el('div', { className: C.block + ' fa-prestress', 'data-fa-ps-block': '' }, ...out);
+  }
+
   return {
-    blocks: () => [concreteBlock(), seismicBlock(), slabBlock()].filter(Boolean),
+    blocks: () => [concreteBlock(), seismicBlock(), slabBlock(), prestressBlock()].filter(Boolean),
+    modelChanged() { if (psRes && psRes.version !== ui.version()) publish(); },
     check, makeSeismic, makeCombos,
     get rc() { return rcNow(); },
-    clear() { rc = null; slabRes = null; publish(); },
+    clear() { rc = null; slabRes = null; psRes = null; publish(); },
     problems, publish,
     tables() {
       const r = ui.result();
-      if (!r || r.error || ui.stale()) return [];
-      const c = conc();
+      const c = conc(), prestress = psNow();
+      if (!r || r.error || ui.stale()) return prestress ? concreteTables({ concrete: c, prestress, len: psLen }, t) : [];
       const made = r.frame.model.diaphragms?.length ? seismicCases(r.frame, c) : null;
-      return concreteTables({ rc: rcNow(), elf: made?.ok ? made.elf : null, drift: driftNow(), concrete: c, slab: slabNow() }, t);
+      return concreteTables({ rc: rcNow(), elf: made?.ok ? made.elf : null, drift: driftNow(), concrete: c, slab: slabNow(), prestress, len: psLen }, t);
     },
   };
 }

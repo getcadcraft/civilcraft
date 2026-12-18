@@ -1,13 +1,13 @@
 ---
-title: Navrhujte jednu lokalitu společně v Live TeamWork
-summary: Co se v CivilCraft mění, když jste v relaci Live TeamWork z CadCraft Studio: body, osy, plochy a parcely všech v jednom projektu, povrch vytvořený v každém okně, váš vlastní krok zpět a připojení z prohlížeče ve stejné síti.
+title: Navrhujte jednu lokalitu společně v TeamWork
+summary: Co se v CivilCraft mění, když jste v relaci TeamWork z CadCraft Studio: body, osy, plochy a parcely všech v jednom projektu, povrch vytvořený v každém okně, váš vlastní krok zpět a připojení z prohlížeče ve stejné síti.
 keywords: live, live teamwork, studio live, společně, spolupráce, relace, sdílet live, připojit, body, osa trasy, povrch, tin, kurzor, ukazatel, vidět se navzájem, jména, barva, výběr, zpět, hostitel
-from: 7202bfc4
+from: fba25658
 ---
 
 ## Co se naučíte
 
-Co se stane s projektem, když na něm pracuje několik lidí zároveň. CadCraft Studio spouští a připojuje relaci Live TeamWork (Sdílet live, Připojit); tato stránka se týká samotného projektu.
+Co se stane s projektem, když na něm pracuje několik lidí zároveň. CadCraft Studio spouští a připojuje relaci TeamWork (Sdílet live, Připojit); tato stránka se týká samotného projektu.
 
 ## Všichni pracují najednou
 
