@@ -290,5 +290,33 @@ export function createSurfaceVolume(ctx) {
     const top = jobs[jobs.length - 1];
     legend(c2d, C, top.r, top.name);
   }
-  return { command, open, close: shut, overlay, form: () => form, result: () => res, csvText: () => (res?.ok ? csvText(res) : '') };
+  /**
+   * FX.1093: the kept volume surface for the 3D view's "Volume surface" color: the last one shown (the plan's legend is that one's), with ITS bands (surface-volume.js
+   * bands(), the plan's hues), ITS outline as the only place colored, and the plain ground outside. null when none is shown or it cannot be worked out.
+   */
+  function exact3d() {
+    const p = P();
+    let rec = null, out = null;
+    for (const r of p.volSurfaces()) { if (r.show === false) continue; const o = p.volCompare(r); if (o?.ok) { rec = r; out = o; } }
+    if (!rec) return null;
+    const bd = SV.bands(out.maxCut, out.maxFill);
+    const ol = rec.outline ? p.volOutlines().find((o) => o.key === rec.outline) : null;
+    const hex = (k) => {   // the plan's hsl ramp as #rrggbb
+      const [h, s, l] = k < 0 ? [8, 0.7, (82 - 38 * (bd.nc > 1 ? -k / bd.nc : 1)) / 100] : [205, 0.65, (82 - 38 * (bd.nf > 1 ? (k + 1) / bd.nf : 1)) / 100];
+      const a = s * Math.min(l, 1 - l), f = (n) => { const q = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(q - 3, 9 - q, 1)); };
+      return '#' + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+    };
+    const rgb = (c) => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
+    const OUTSIDE = '#d8d8d8', cut = [], fill = [], u = unitOf(U()).short, legend = [];
+    for (let j = 1; j <= bd.nc; j++) cut.push(hex(-j));
+    for (let j = 1; j <= bd.nf; j++) fill.push(hex(j - 1));
+    for (let k = bd.nf - 1; k >= 0; k--) legend.push({ color: hex(k), text: t('sv.leg.fill', { a: fixed(k * bd.step, 2), b: fixed((k + 1) * bd.step, 2) }) + ' ' + u });
+    for (let k = -1; k >= -bd.nc; k--) legend.push({ color: hex(k), text: t('sv.leg.cut', { a: fixed(-(k + 1) * bd.step, 2), b: fixed(-k * bd.step, 2) }) + ' ' + u });
+    return {
+      base: rec.base, comp: rec.comp, name: rec.name, regions: ol ? [ol.poly] : null,
+      colorAt: (d) => rgb(d >= 1e8 ? OUTSIDE : hex(SV.bandOf(bd, Math.abs(d) < 1e-12 ? 0 : d))),
+      shader: { legend, eps: 1e-12, step: bd.step, nCut: bd.nc, nFill: bd.nf, cut, fill, level: fill[0], outside: OUTSIDE },
+    };
+  }
+  return { command, open, close: shut, overlay, exact3d, form: () => form, result: () => res, csvText: () => (res?.ok ? csvText(res) : '') };
 }

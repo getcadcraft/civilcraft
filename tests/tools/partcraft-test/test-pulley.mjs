@@ -262,6 +262,99 @@ console.log('== MW.889: belt drive');
   // the longest belt at the starting Curves
   { const t0 = Date.now(), t = D({ beltTeeth: 200, mateTeeth: 200, centreDist: 140, driveFit: 'belt', bore: 8, flat: 7, hubOd: 14 }); ok(t.x.status === 'ok' && solidity(t.mesh).shells === 3, `200 and 200 teeth: ${Date.now() - t0} ms, ${t.mesh ? t.mesh.indices.length / 3 : 0} triangles, ${t.x.message || t.x.status}`); }
 }
+console.log('== MW.1116: a splined shaft hole');
+{
+  const sp = { shaft: 'spline', bore: 6, splines: 25, splineRoot: 5.4, clearance: 0.1, hubLen: 0 };
+  const s = run(sp); watertight(s, 'splined bore'); volumeOk(s, 'splined bore');
+  const plain = run({ bore: 0.001, hubLen: 0, centre: 'bore', shaft: 'round', clearance: 0 });
+  const R = 3.1, r = 2.8, star = 25 * R * r * Math.sin(Math.PI / 25), h = H.pulleyFacts(s.f).height ?? 10;
+  const round = run({ ...sp, shaft: 'round', clearance: 0.1 });
+  ok(s.mesh && round.mesh && near((volume(s.mesh) - volume(round.mesh)), (0.5 * 64 * R * R * Math.sin(2 * Math.PI / 64) - star) * 10, 0.05), 'volume: the star hole against the round one of the same reach = (round area - N R r sin(pi/N)) x width');
+  const pts = []; for (let i = 0; i < s.mesh.positions.length; i += 3) { const x = s.mesh.positions[i], z = s.mesh.positions[i + 2]; const q = Math.hypot(x, z); if (q < 3.2) pts.push(q); }
+  ok(near(Math.max(...pts), 3.1, 1e-4) && near(Math.min(...pts), 2.8, 1e-4), `hole radii ${Math.min(...pts).toFixed(4)} and ${Math.max(...pts).toFixed(4)}`);
+  const withSet = run({ ...sp, hubLen: 8, setScrew: 'tap' }); watertight(withSet, 'splined bore with a set screw');
+  const bad = (props, re, why) => { const q = run({ ...sp, ...props }); ok(q.x.status === 'error' && re.test(q.x.message), `${why}: ${q.x.message || q.x.status}`); };
+  bad({ splines: 3 }, /splines/i, '3 splines'); bad({ splines: 61 }, /splines/i, '61 splines'); bad({ splineRoot: 6 }, /root/i, 'root equal to the bore'); bad({ splineRoot: 2.9 }, /root/i, 'root under half the bore');
+  const { part } = mk(sp);
+  const back = P.readPart(P.toJSON(part)).features[0];
+  ok(back.shaft === 'spline' && back.splines === 25 && back.splineRoot === 5.4, 'save and open keeps the shaft, the count and the root');
+  const t = JSON.parse(P.toJSON(part)); t.features[0].splines = 2;
+  let err = ''; try { P.readPart(JSON.stringify(t)); } catch (e) { err = e.message; }
+  ok(err !== '', 'a tampered spline count is refused: ' + err);
+  const knob = JSON.parse(P.toJSON(P.addFeature(P.newPart('K'), 'hardware', { kind: 'knob' }).id ? mk(sp).part : mk(sp).part)); knob.features[0].kind = 'knob';
+  let kerr = ''; try { P.readPart(JSON.stringify(knob)); } catch (e) { kerr = e.message; }
+  ok(kerr !== '', 'a knob does not take a splined shaft: ' + kerr);
+  const mate = run({ ...sp, groove: 'teeth', beltTeeth: 40, mateTeeth: 40, drive: true }); ok(mate.x.status === 'ok', 'a drive with a splined first pulley builds; the mate stays round: ' + (mate.x.message || ''));
+}
+console.log('== MW.1130: curved tooth form');
+{
+  const PL = await import(DEV + 'pulley.js'), PM = await import(DEV + 'pulley-mesh.js');
+  const base = { groove: 'teeth', toothForm: 'curved', beltTeeth: 20, grooveDepth: 0.75, bore: 5, flat: 4.5, hubOd: 10, collarD: 16, width: 8, ...PL.PULLEY_PROFILES.c2, profile: 'c2', toothFit: 0.1 };
+  const full = (o) => ({ ...PL.PULLEY_DEFAULTS, ...base, ...o });
+  const arcAt = (A, a) => ({ p: [A.cx + A.r * Math.cos(a), A.cy + A.r * Math.sin(a)], d: [-Math.sin(a) * Math.sign(A.a1 - A.a0), Math.cos(a) * Math.sign(A.a1 - A.a0)] });
+  for (const [name, o] of [['2 mm profile', {}], ['3 mm profile', PL.PULLEY_PROFILES.c3], ['2 mm, fit 0', { toothFit: 0 }], ['2 mm, fit 0.2 (more than the rounding)', { toothFit: 0.2 }]]) {
+    const f = full(o), T = PL.toothGroove(f);
+    ok(T.arcs && Number.isFinite(T.area), name + ': a chain of ' + (T.arcs ? T.arcs.length : 0) + ' arcs');
+    if (!T.arcs) continue;
+    for (let i = 0; i + 1 < T.arcs.length; i++) {   // tangent at both joins: the same point, the same direction
+      const A = arcAt(T.arcs[i], T.arcs[i].a1), B = arcAt(T.arcs[i + 1], T.arcs[i + 1].a0);
+      ok(Math.hypot(A.p[0] - B.p[0], A.p[1] - B.p[1]) < 1e-9 && Math.hypot(A.d[0] - B.d[0], A.d[1] - B.d[1]) < 1e-9, `${name}: join ${i + 1} shares the point and the direction`);
+    }
+    const last = T.arcs[T.arcs.length - 1], E = arcAt(last, last.a1);
+    ok(near(Math.hypot(E.p[0], E.p[1]), T.od / 2, 1e-9) && near(E.p[0], T.u, 1e-9) && near(E.p[1], T.v, 1e-9), name + ': ends on the rim circle');
+    if (T.arcs.length === 3) { const c3 = T.arcs[2], R = Math.hypot(c3.cx, c3.cy); ok(near(R + c3.r, T.od / 2, 1e-9), name + ': the rounding touches the rim circle from inside'); }
+    const b = T.arcs[0]; ok(near(b.cy - b.r, T.floor, 1e-9) && near(b.cx, 0, 0) && near(T.floor, T.od / 2 - T.depth, 1e-9), name + ': the lowest point is the floor, on the middle line');
+    // the area against a fine polygon (the same walk the mesh uses, 20,000 points per half)
+    const pts = [[0, T.floor]];
+    for (const A of T.arcs) for (let i = 1; i <= 7000; i++) { const a = A.a0 + (A.a1 - A.a0) * i / 7000; pts.push([A.cx + A.r * Math.cos(a), A.cy + A.r * Math.sin(a)]); }
+    const ph = Math.atan2(T.v, T.u); for (let i = 1; i <= 6000; i++) { const a = ph + (Math.PI / 2 - ph) * i / 6000; pts.push([T.od / 2 * Math.cos(a), T.od / 2 * Math.sin(a)]); }
+    let area = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; area += p[0] * q[1] - q[0] * p[1]; }
+    ok(near(Math.abs(area) / 2 * 2, T.area, 1e-6 * T.area), `${name}: area ${T.area.toFixed(6)} against the polygon ${(Math.abs(area)).toFixed(6)}`);
+    ok(T.beta < Math.PI / 20 && near(T.beta, Math.atan2(T.u, T.v), 1e-15), name + ': beta takes the rounding in');
+  }
+  // symmetry of the outline about the groove's middle line, and the outline's closed, simple shape
+  { const f = full({}), out = PM.pulleyOutline(f, 64), g = PL.pulleyGeometry(f), mid = out.filter((q) => Math.abs(q[1]) < 1e-9 && q[0] > 0);
+    ok(mid.some((q) => near(q[0], g.teethGroove.floor, 1e-9)), 'outline: a point in the middle of the first groove floor, on +x');
+    const sym = out.every((q) => out.some((r) => near(r[0], q[0], 1e-6) && near(r[1], -q[1], 1e-6)));
+    ok(sym, 'outline: mirror symmetric about the x axis (the first groove\'s middle line)');
+    const small = PM.pulleyOutline(full({ toothFit: 0 }), 8); ok(small.length > 20 * 10, 'a coarse Curves setting still draws the small rounding: ' + small.length + ' points');
+    let cross = false; const seg = (a, b) => [a, b]; const o = PM.pulleyOutline(full({ toothFit: 0.2 }), 32);
+    const ccw = o.reduce((a, c, i) => a + (c[0] * o[(i + 1) % o.length][1] - o[(i + 1) % o.length][0] * c[1]), 0) > 0; ok(ccw, 'outline with fit over the rounding: counter-clockwise');
+    const cr = (a, b, c, d) => { const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < -1e-12 && s(c, d, a) * s(c, d, b) < -1e-12; };
+    const first = o.slice(0, Math.ceil(o.length / 20) + 2);   // the first groove and its land: does it cross itself?
+    for (let i = 0; i < first.length - 1 && !cross; i++) for (let j = i + 2; j < first.length - 1; j++) if (cr(first[i], first[i + 1], first[j], first[j + 1])) { cross = true; break; }
+    ok(!cross, 'outline with fit over the rounding does not cross itself'); }
+  // the wheel
+  { const s = run({ ...base, hubLen: 0 }); watertight(s, 'curved wheel, 20 teeth');
+    const f = s.f, g = H.pulleyFacts(f); ok(near(g.teethGroove.pitchD, 12.7324, 1e-3) && near(g.od, g.teethGroove.pitchD - 2 * 0.254, 1e-9), `pitch diameter ${g.teethGroove.pitchD.toFixed(4)}, outside ${g.od.toFixed(4)}`);
+    const want = Math.PI * g.R * g.R * f.width - 20 * g.teethGroove.area * f.width - Math.PI * g.bR * g.bR * f.width;
+    volumeOk(s, 'curved wheel');
+    ok(s.mesh && near(volume(s.mesh) / g.volume, 1, 0.006) && near(g.volume, want, 1e-6), 'volume = wheel less teeth x area x width (less the bore)');
+    const pts = rz(s.mesh), rmax = Math.max(...pts.map((p) => p[0])); ok(near(rmax, g.R, 1e-3), 'outside radius on the mesh ' + rmax.toFixed(4));
+    const fl = new Set(pts.filter((p) => near(p[1], 5, 1e-6) === false).map(() => 0)); void fl; }
+  // fit widens and deepens as for the other forms
+  { const a = PL.toothGroove(full({ toothFit: 0 })), b = PL.toothGroove(full({ toothFit: 0.1 })); ok(near(b.depth - a.depth, 0.1, 1e-9) && b.u > a.u && near(b.arcs[0].r - a.arcs[0].r, 0.1, 1e-9) && near(b.arcs[1].r - a.arcs[1].r, -0.1, 1e-9) && b.arcs[0].cy === a.arcs[0].cy && b.area > a.area, `print fit 0.1: depth +${(b.depth - a.depth).toFixed(3)}, the bottom arc +0.1 wide, area ${a.area.toFixed(4)} -> ${b.area.toFixed(4)}`); }
+  // the profiles
+  ok(PL.profileOf({ ...PL.PULLEY_PROFILES.c2 }) === 'c2' && PL.profileOf({ ...PL.PULLEY_PROFILES.c3 }) === 'c3' && PL.profileOf({ ...PL.PULLEY_PROFILES.c2, flankR: 1.01 }) === 'typed', 'profileOf: c2, c3, typed after an edit');
+  { const g = { toothForm: 'round', toothR: 0.6 }; PL.pulleyFormSwitch(g, 'curved'); ok(g.profile === 'c2' && g.curveR === 0.555 && g.flankR === 1 && g.beltPitch === 2, 'Curved brings the 2 mm profile in');
+    PL.pulleyProfileSet(g, 'c3'); ok(g.beltPitch === 3 && g.grooveDepth === 1.14 && g.curveR === 0.85 && g.tipR === 0.25 && g.pitchOffset === 0.381, 'the 3 mm profile changes every measure');
+    PL.pulleyFormSwitch(g, 'flat'); ok(!('curveR' in g) && !('profile' in g) && !('flankR' in g) && !('tipR' in g), 'leaving Curved takes its numbers away'); }
+  // refusals
+  { const bad = (props, re, why) => { const q = run({ ...base, ...props }); ok(q.x.status === 'error' && re.test(q.x.message), `${why}: ${q.x.message || q.x.status}`); };
+    bad({ flankR: 0.5 }, /side arc/i, 'side arc smaller than the bottom arc'); bad({ tipR: 0.3 }, /rounding/i, 'rounding larger than the groove is deep');
+    bad({ grooveDepth: 0.5 }, /shallow|deep/i, 'too shallow'); bad({ grooveDepth: 1.8 }, /not reach/i, 'arcs that do not reach the rim');
+    bad({ beltPitch: 1.6, beltTeeth: 10, grooveDepth: 0.9, bore: 1.5, flat: 1.2, wall: 0.4 }, /run into each other/i, 'grooves that run into each other at 10 teeth'); }
+  // files: the Curved keys are written only for Curved; the others stay as before
+  { const { part } = mk(base), j = JSON.parse(P.toJSON(part)).features[0];
+    ok(j.toothForm === 'curved' && j.profile === 'c2' && j.curveR === 0.555 && j.flankR === 1 && j.tipR === 0.15, 'file: the curve numbers and the profile are written');
+    const back = P.readPart(P.toJSON(part)).features[0]; ok(back.toothForm === 'curved' && back.curveR === 0.555 && back.profile === 'c2' && H.pulleyFacts(back).volume === H.pulleyFacts(part.features[0]).volume, 'save and open: the same wheel');
+    for (const form of ['round', 'flat']) { const q = mk({ groove: 'teeth', toothForm: form }); const t = JSON.parse(P.toJSON(q.part)).features[0]; ok(!('curveR' in t) && !('flankR' in t) && !('tipR' in t) && !('profile' in t), form + ' pulley: no new key in the file'); }
+    const tw = JSON.parse(P.toJSON(part)); tw.features[0].profile = 'zz'; let err = ''; try { P.readPart(JSON.stringify(tw)); } catch (e) { err = e.message; } ok(err !== '', 'a tampered profile is refused: ' + err);
+    ok(P.fileVersion(part) === 108, 'the file version stays that of the toothed pulley: ' + P.fileVersion(part)); }
+  // the belt drive builds, its teeth of the same curved shape
+  { const d = run({ ...base, mateTeeth: 40, centreDist: 60, drive: true, driveFit: 'belt' }); ok(d.x.status === 'ok' && solidity(d.mesh).shells >= 2, 'belt drive with curved grooves builds: ' + (d.x.message || d.x.status) + ', shells ' + (d.mesh ? solidity(d.mesh).shells : 0));
+    const T0 = PL.toothGroove({ ...PL.PULLEY_DEFAULTS, ...base, toothFit: 0 }), side = PM.grooveSide({ ...base }, T0, 64); ok(side.length > 10 && near(side[side.length - 1][0], T0.u, 1e-12), 'the belt tooth walks the same three arcs: ' + side.length + ' points'); }
+}
 console.log('== file');
 {
   const { part, f } = mk({ centre: 'bearing', collar: 'both', collarD: 26 });

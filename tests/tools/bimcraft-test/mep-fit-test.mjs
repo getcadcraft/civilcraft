@@ -283,6 +283,45 @@ export async function mepFitMode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
     ok(!RL.error && rp.length === 1 && rp[0].double && rp[0].form === 'wye', 'and its runs lay out as one Double wye', RL.error || JSON.stringify(rp.map((p) => [p.double, p.form])));
   }
 
+  // ============================================================================================ MW.1052 a branch ending on a duct's top or bottom face is a tap
+  console.log('== MW.1052 taps on the top or bottom face of a duct');
+  {
+    const trunk = { kind: 'duct', system: 'supply', shape: 'rect', w: 600, h: 300, points: [[0, 0, 3000], [6000, 0, 3000]] };
+    const br = (shape, z0, z1) => ({ kind: 'duct', system: 'supply', shape, w: 200, h: shape === 'rect' ? 200 : undefined, points: [[2000, 0, z0], [2000, 0, z1]] });
+    const tee = (L) => L.runs.get('g0').parts.find((p) => p.kind === 'tee');
+    const lastEnd = (L, g) => { const s = L.runs.get(g).parts.filter((p) => p.kind === 'segment'); return s[s.length - 1]; };
+    const cases = [['bottom, to the face', 1000, 2850, 'bottom', -1], ['bottom, to the center line', 1000, 3000, 'bottom', -1], ['top, to the face', 5000, 3150, 'top', 1], ['top, to the center line', 5000, 3000, 'top', 1]];
+    for (const [name, z0, z1, face, sg] of cases) {
+      const L = lay([trunk, br('round', z0, z1)]), t = tee(L);
+      ok(!L.error && t && t.face === face, name + ': a tap with face ' + face, L.error || JSON.stringify(t && t.face));
+      if (!t) continue;
+      const armEnd = 3000 + sg * t.mb, e = lastEnd(L, 'g1');
+      ok(Math.abs(armEnd - e.b[2]) <= 1, name + ': arm and branch meet within 1 mm', armEnd + ' vs ' + e.b[2]);
+      ok(t.mb > 150 && t.mb < 400, name + ': the arm is sized from the duct height', String(t.mb));
+    }
+    const R = lay([trunk, br('rect', 1000, 2850)]);
+    ok(!R.error && tee(R)?.face === 'bottom', 'a rectangular branch to the bottom face is a tap', R.error || '');
+    const side = lay([trunk, { kind: 'duct', system: 'supply', shape: 'round', w: 200, points: [[2000, 2000, 3000], [2000, 0, 3000]] }]);
+    ok(!side.error && tee(side) && !('face' in tee(side)), 'a side branch stays a tee with no face');
+    const round = lay([{ kind: 'duct', system: 'supply', shape: 'round', w: 400, points: [[0, 0, 3000], [6000, 0, 3000]] }, br('round', 1000, 3000)]);
+    ok(!round.error && tee(round) && !('face' in tee(round)), 'a round host stays a tee');
+    const pipe = lay([{ kind: 'pipe', system: 'san', mat: 'pvc', cls: '40', size: '4', points: [[0, 0, 3000], [6000, 0, 3000]] }, { kind: 'pipe', system: 'san', mat: 'pvc', cls: '40', size: '2', points: [[2000, 0, 1000], [2000, 0, 3000]] }]);
+    ok(!pipe.error && tee(pipe) && !('face' in tee(pipe)), 'a pipe branch from below stays a tee');
+    // the model: names, Face in the pset, schedule, saved and reopened
+    const TR = [trunk, br('round', 1000, 2850), { ...br('round', 5000, 3150), points: [[5000, 0, 5000], [5000, 0, 3150]] }, { ...br('round', 1000, 3000), points: [[4000, 0, 1000], [4000, 0, 3000]] }, { kind: 'duct', system: 'supply', shape: 'round', w: 200, points: [[3000, 2000, 3000], [3000, 0, 3000]] }]; const T = await build(TR.map(({ guid, ...r }) => r));
+    const fits = (wr) => M.readRuns(wr).flatMap((r) => r.parts).filter((id) => wr.readPset(id, 'CadCraft_MepFitting'));
+    const faceOf = (wr, id) => wr.readPset(id, 'CadCraft_MepFitting').Face;
+    const sch = (wr) => M.runSchedules(wr).fittings.map((x) => x.what + ' ' + x.n).sort().join('; ');
+    const faces = fits(T.w).map((id) => String(faceOf(T.w, id) ?? '')).sort().join(',');
+    ok(faces === ',BOTTOM,BOTTOM,TOP', 'IFC: Face BOTTOM / TOP on the taps, none on the side tee', faces);
+    ok(fits(T.w).some((id) => /^Tap, bottom/.test(T.w.api.GetLine(T.w.mid, id, false).Name.value)), 'IFC: a tap is named Tap, bottom');
+    const s1 = sch(T.w);
+    ok(/tap\.bottom 2/.test(s1) && /tap\.top 1/.test(s1) && /tee 1/.test(s1), 'schedule: taps apart from the tee', s1);
+    const eT = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => eT.load(b))(T.ed.save());
+    const edT = new IfcEditor(WebIFC, eT), wT = new ModelWriter(WebIFC, edT.api, edT.mid);
+    ok(sch(wT) === s1, 'saved and reopened: the schedule reads the same', sch(wT));
+  }
+
   console.log('\n' + good + ' passed, ' + bad + ' failed');
   return bad ? 1 : 0;
 }

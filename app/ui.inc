@@ -113,6 +113,7 @@ $__more = [
         ['table-courses', Lang::t('ptb.tb.courses'), Lang::t('ptb.tb.courses.title'), '', 'menuitem'],
         ['table-points', Lang::t('ptb.tb.points'), Lang::t('ptb.tb.points.title'), '', 'menuitem'],
         ['point-groups', Lang::t('pg.tb'), Lang::t('pg.tb.title'), '', 'menuitem'],   // 0.12 CV.8: the Point groups dialog (point-groups-ui.js)
+        ['element-styles', Lang::t('es.tb'), Lang::t('es.tb.title'), '', 'menuitem'],   // s-3037: element styles (element-styles-ui.js)
         ['sections', Lang::t('toolbar.sections'), Lang::t('toolbar.sections.title'), 'X', 'menuitemcheckbox'],
         ['mass', Lang::t('ms.tb'), Lang::t('ms.tb.title'), '', 'menuitemcheckbox'],   // 0.7 LC.1: the Mass tool (massing-ui.js)
         ['river', Lang::t('sx.su957.tb'), Lang::t('sx.su957.tb.title'), '', 'menuitemcheckbox'],   // 0.8 SU.957: the River tool (river-ui.js; lab)
@@ -299,6 +300,8 @@ $__more = [
           <option value="eg"><?= Lang::e('surface.eg') ?></option>
           <option value="fg"><?= Lang::e('ui.display.fg') ?></option>
         </select>
+        <label for="cv-es-surface"><?= Lang::e('es.field') ?></label>
+        <select id="cv-es-surface" class="cv-select" data-es-part="surface"></select>
         <label for="cv-interval"><?= Lang::e('ui.display.interval') ?></label>
         <div class="cv-row"><select id="cv-interval" class="cv-select" data-interval></select></div>
         <label for="cv-major"><?= Lang::e('ui.display.major') ?></label>
@@ -322,23 +325,24 @@ $__more = [
       <p class="cv-note"><?= Lang::e('ui.display.smooth.note') ?></p>
       <fieldset class="cv-checks" data-checks>
         <legend class="visually-hidden"><?= Lang::e('v3d.show') ?></legend>
-        <label><input type="checkbox" data-show="contours"> <?= Lang::e('ui.show.contours') ?></label>
-        <label><input type="checkbox" data-show="labels"> <?= Lang::e('ui.show.labels') ?></label>
-        <label><input type="checkbox" data-show="triangles"> <?= Lang::e('ui.show.triangles') ?></label>
+        <div class="cv-es-check"><label><input type="checkbox" data-show="contours"> <?= Lang::e('ui.show.contours') ?></label><select class="cv-select" data-es-part="contours" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.contours') ?>"></select></div>
+        <div class="cv-es-check"><label><input type="checkbox" data-show="labels"> <?= Lang::e('ui.show.labels') ?></label><select class="cv-select" data-es-part="labels" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.labels') ?>"></select></div>
+        <div class="cv-es-check"><label><input type="checkbox" data-show="triangles"> <?= Lang::e('ui.show.triangles') ?></label><select class="cv-select" data-es-part="triangles" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.triangles') ?>"></select></div>
         <label><input type="checkbox" data-show="bands"> <?= Lang::e('ui.show.bands') ?></label>
         <label title="<?= Lang::e('sx.su914.show.title') ?>"><input type="checkbox" data-show="cutfill"> <?= Lang::e('sx.su914.show') ?></label>
-        <label><input type="checkbox" data-show="slopes"> <?= Lang::e('ui.show.slopes') ?></label>
-        <label><input type="checkbox" data-show="points"> <?= Lang::e('ui.show.points') ?></label>
-        <label><input type="checkbox" data-show="pointLabels"> <?= Lang::e('ui.show.pointlabels') ?></label>
-        <label><input type="checkbox" data-show="breaklines"> <?= Lang::e('ui.show.breaklines') ?></label>
+        <div class="cv-es-check"><label><input type="checkbox" data-show="slopes"> <?= Lang::e('ui.show.slopes') ?></label><select class="cv-select" data-es-part="slopes" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.slopes') ?>"></select></div>
+        <div class="cv-es-check"><label><input type="checkbox" data-show="points"> <?= Lang::e('ui.show.points') ?></label><select class="cv-select" data-es-part="points" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.points') ?>"></select></div>
+        <div class="cv-es-check"><label><input type="checkbox" data-show="pointLabels"> <?= Lang::e('ui.show.pointlabels') ?></label><select class="cv-select" data-es-part="pointLabels" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.pointlabels') ?>"></select></div>
+        <div class="cv-es-check"><label><input type="checkbox" data-show="breaklines"> <?= Lang::e('ui.show.breaklines') ?></label><select class="cv-select" data-es-part="breaklines" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.breaklines') ?>"></select></div>
         <label title="<?= Lang::e('ui.show.grades.title') ?>"><input type="checkbox" data-show="gradeOverlay"> <?= Lang::e('ui.show.grades') ?></label>
-        <label><input type="checkbox" data-show="outline"> <?= Lang::e('ui.show.outline') ?></label>
+        <div class="cv-es-check"><label><input type="checkbox" data-show="outline"> <?= Lang::e('ui.show.outline') ?></label><select class="cv-select" data-es-part="edge" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.outline') ?>"></select></div>
         <label><input type="checkbox" data-show="pipes"> <?= Lang::e('ui.show.pipes') ?></label>
         <?php /* 0.13 FX.800: the plan's view attributes, saved with the project */ ?>
         <label title="<?= Lang::e('ui.show.construction.title') ?>"><input type="checkbox" data-show="construction"> <?= Lang::e('ui.show.construction') ?></label>
         <label title="<?= Lang::e('ui.show.text.title') ?>"><input type="checkbox" data-show="textLabels"> <?= Lang::e('ui.show.text') ?></label>
         <label title="<?= Lang::e('ui.show.dimensions.title') ?>"><input type="checkbox" data-show="dimensions"> <?= Lang::e('ui.show.dimensions') ?></label>
       </fieldset>
+      <div class="cv-actions"><button type="button" class="btn-line btn-sm-cc" data-es-prefs="surface"><i class="bi bi-sliders" aria-hidden="true"></i> <?= Lang::e('es.prefs') ?></button></div>
       <div class="cv-legend" data-legend hidden></div>
     </section>
   </aside>

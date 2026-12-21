@@ -132,5 +132,26 @@ console.log('\n== MW.731: the file text without the points');
   ok(R.readData(q).list.length === 3, 'Undo brings them back');
 }
 
+console.log('\n== MW.1025: several points at once');
+{
+  const q = P.readPart(plain);
+  for (const n of ['a', 'b', 'c', 'd']) R.addTo(q, await R.makePoint(q, n, { at: 1 }));
+  const ids = () => R.readData(q).list.map((p) => p.id);
+  const [a, b, c, d] = ids(), list = R.readData(q).list;
+  ok(RC.removePoints(list, [b]).map((p) => p.name).join() === 'a,c,d', 'one');
+  ok(RC.removePoints(list, new Set([a, c])).map((p) => p.name).join() === 'b,d', 'several, the others in order');
+  ok(RC.removePoints(list, [a, b, c, d]).length === 0, 'all');
+  ok(RC.removePoints(list, ['nope']).length === 4 && list.length === 4, 'unknown ids are ignored, the list given is not changed');
+  q.addonData.restorepoints.stopped = 9;
+  const before = RC.pointsBytes(R.readData(q).list), gone = RC.pointsBytes(list.filter((p) => p.id === b || p.id === d));
+  const h3 = new P.History();
+  h3.push(q, 'Delete 2 restore points');
+  R.removeMany(q, [b, d, 'nope']);
+  ok(R.readData(q).list.map((p) => p.name).join() === 'a,c' && R.readData(q).stopped === 0, 'removeMany removes them and clears stopped');
+  ok(before - RC.pointsBytes(R.readData(q).list) === gone, 'the size freed is pointsBytes before minus after', { before, gone });
+  h3.undo(q);
+  ok(ids().join() === [a, b, c, d].join(), 'one Undo brings them back');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

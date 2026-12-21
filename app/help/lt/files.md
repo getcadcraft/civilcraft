@@ -81,7 +81,7 @@ CivilCraft veikia tik jūsų kompiuteryje, nepriklausomai nuo ryšio: atidarant 
 
 1. Būdami prisijungę, spustelėkite {{ui:Save for offline}} viršutinėje programos juostoje.
 2. Mygtukas skaičiuoja („Įrašoma 12 iš 30“), o tada rodo {{ui:Offline ready}}. CivilCraft yra mažas (apie 0.6 MB), todėl tai užtrunka akimirką. Įrašyta kopija apima šią pagalbą ir pavyzdinę vietą.
-3. Be ryšio atidarykite tą patį adresą (arba jo žymę). Viskas veikia, įskaitant {{ui:Open the sample site}}.
+3. Be ryšio atidarykite tą patį adresą (arba jo žymę). Viskas veikia, įskaitant {{ui:Try a sample file}}.
 
 Kitos mygtuko būsenos:
 
@@ -91,7 +91,7 @@ Kitos mygtuko būsenos:
 Spustelėkite {{ui:Offline ready}}, kad pamatytumėte, kada kopija įrašyta, ir pasirinktumėte vieną iš dviejų veiksmų: {{ui:Save again (get the newest version)}} arba {{ui:Remove the offline copy}}. Prieš vizitą objekte įrašykite iš naujo, kad kopija atitiktų naujausią versiją. Daugiau – [Neprisijungus](common:offline).
 
 :::offline
-Dabar esate neprisijungę. Jei CivilCraft buvo įrašytas naudoti neprisijungus, viskas veikia, įskaitant pavyzdinę vietą. Jei ne, dirbkite toliau šiame skirtuke, bet jo neperkraukite, kol vėl neprisijungsite; be įrašytos kopijos {{ui:Open the sample site}} nepavyksta su pranešimu „Pavyzdžio nepavyko įkelti“.
+Dabar esate neprisijungę. Jei CivilCraft buvo įrašytas naudoti neprisijungus, viskas veikia, įskaitant pavyzdinę vietą. Jei ne, dirbkite toliau šiame skirtuke, bet jo neperkraukite, kol vėl neprisijungsite; be įrašytos kopijos {{ui:Try a sample file}} nepavyksta su pranešimu „Pavyzdžio nepavyko įkelti“.
 :::
 
 :::tip

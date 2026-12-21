@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 import { Camera, VIEWS, VIEW_LABELS } from './camera.js';
 import { invert } from './vec.js';
-import { buildSite3D, siteInput, pickSite, SHOW_DEFAULTS, EXAGGERATIONS, declutterLabels, cutFillFor } from './site3d.js';
+import { buildSite3D, siteInput, pickSite, SHOW_DEFAULTS, EXAGGERATIONS, declutterLabels, cutFillFor, cutFillForPair } from './site3d.js';
 import { wheelAlwaysZoom } from './input-mouse.js';   // 0.15 FX.1298
 import { exportGLB, exportOBJ } from './site3d-export.js';
 import { expandInstances } from './site3d-landscape.js';   // 0.7.1 71.19: plants are instances on screen, meshes in the files
@@ -60,7 +60,7 @@ export function readState() {
   try {
     const v = JSON.parse(localStorage.getItem(STORE) || '{}');
     if (EXAGGERATIONS.includes(v.exag)) st.exag = v.exag;
-    if (v.color === 'bands' || v.color === 'single' || v.color === 'map' || v.color === 'cutfill') st.color = v.color;   // 0.8 SU.914: 'cutfill'   // 0.4 V3: 'map'
+    if (v.color === 'bands' || v.color === 'single' || v.color === 'map' || v.color === 'cutfill' || v.color === 'volume') st.color = v.color;   // 0.8 SU.914: 'cutfill'   // 0.4 V3: 'map'
     if (typeof v.persp === 'boolean') st.persp = v.persp;
     if (typeof v.render === 'boolean') st.render = v.render;
     if (v.show && typeof v.show === 'object') for (const k of Object.keys(SHOW_DEFAULTS)) if (typeof v.show[k] === 'boolean') st.show[k] = v.show[k];
@@ -416,7 +416,7 @@ export class SiteView3D {
 }
 
 /** The 3D stage inside `host` (the plan area): bar + canvas + tip. */
-export function mountSite3D(host, { project, onPick = () => false, say = () => {}, exag: exag0 = null, onExag = () => {}, corner = 'cube', drape: getDrape = null, selection = () => null, onPushPull = null, species = null, cutfill = null, cutfillExact = null, spots = null }) {   // 0.8 SU.914: cutfill(box, size) → canvas | null
+export function mountSite3D(host, { project, onPick = () => false, say = () => {}, exag: exag0 = null, onExag = () => {}, corner = 'cube', drape: getDrape = null, selection = () => null, onPushPull = null, species = null, cutfill = null, cutfillExact = null, volumeExact = null, spots = null }) {   // 0.8 SU.914: cutfill(box, size) → canvas | null
   const state = readState();
   if (EXAGGERATIONS.includes(exag0)) state.exag = exag0;
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ exag: state.exag, color: state.color, persp: state.persp, render: state.render, show: state.show })); } catch { /* storage blocked: this visit only */ } };
@@ -426,7 +426,7 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
   const renderBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-3d-render': '', 'aria-pressed': String(!!state.render), title: t('v3d.render.title') }, t('v3d.render'));
   const extents = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-3d-extents': '', title: t('v3d.extents.title') }, t('v3d.extents'));
   const exag = el('select', { className: 'cv-select cv3-sel', 'data-3d-exag': '', 'aria-label': t('v3d.exag'), title: t('v3d.exag.title') }, ...EXAGGERATIONS.map((x) => opt(x, t('v3d.exag.opt', { x }), state.exag)));
-  const color = el('select', { className: 'cv-select cv3-sel', 'data-3d-color': '', 'aria-label': t('v3d.color'), title: t('v3d.color.title') }, opt('bands', t('v3d.color.bands'), state.color), opt('single', t('v3d.color.single'), state.color), opt('map', t('v3d.color.map'), state.color), opt('cutfill', t('sx.su914.color3d'), state.color));
+  const color = el('select', { className: 'cv-select cv3-sel', 'data-3d-color': '', 'aria-label': t('v3d.color'), title: t('v3d.color.title') }, opt('bands', t('v3d.color.bands'), state.color), opt('single', t('v3d.color.single'), state.color), opt('map', t('v3d.color.map'), state.color), opt('cutfill', t('sx.su914.color3d'), state.color), opt('volume', t('sv.color3d'), state.color));
   const checks = SHOW_LABELS.map(([k, label]) => el('label', {}, el('input', { type: 'checkbox', 'data-3d-show': k, checked: !!state.show[k] }), ' ', t(label)));
   const showMenu = el('details', { className: 'cv-menu cv3-menu', 'data-3d-show-menu': '' },
     el('summary', { className: 'btn-line btn-xs-cc cv-toggle', title: t('v3d.show.title') }, t('v3d.show')),
@@ -503,11 +503,18 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
     let cfm = null;
     let cfSpec = null;
     if (state.color === 'cutfill' && cutfillExact) { try { cfSpec = cutfillExact(); cfm = cutFillFor(input, state.exag, cfSpec); } catch { cfm = null; } }
+    // FX.1093: a kept volume surface drawn by depth, as the plan draws it (its bands, its outline; the ground outside it plain)
+    let volNote = '';
+    if (state.color === 'volume') {
+      try { cfSpec = volumeExact ? volumeExact() : null; cfm = cfSpec ? cutFillForPair(input, state.exag, cfSpec) : null; } catch { cfm = null; }
+      volNote = !cfSpec ? t('sv.3d.none') : !cfm ? t('sv.3d.large') : '';
+    }
     legend.hidden = !(cfSpec?.shader?.legend?.length);
     if (!legend.hidden) legend.replaceChildren(...cfSpec.shader.legend.map((r) => el('div', {}, el('span', { className: 'cv-swatch', style: 'background:' + r.color }), r.text)));
     const box = cfm ? null : drapeFor(input);
-    data = buildSite3D(input, { exag: state.exag, color: box ? 'map' : state.color === 'map' || state.color === 'cutfill' ? 'bands' : state.color, drape: box, show: state.show, dark: theme.dark, colors: theme.colors, cutfillMeshes: cfm });
+    data = buildSite3D(input, { exag: state.exag, color: box ? 'map' : state.color === 'map' || state.color === 'cutfill' || state.color === 'volume' ? 'bands' : state.color, drape: box, show: state.show, dark: theme.dark, colors: theme.colors, cutfillMeshes: cfm });
     if (drapeNote) data.notes.push(drapeNote);
+    if (volNote) data.notes.push(volNote);
     view.renderOn = !!state.render; view.darkSky = theme.dark;
     view.setData(data, theme.bg, box ? drapeTex : null);
     if (state.render) view.setSun(view.sunCfg);

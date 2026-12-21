@@ -93,7 +93,7 @@ GIS alati se učitavaju prvi put kada upotrijebite jedan od ovih gumba, otvorite
 
 | Gumb | Gdje | Što radi |
 |---|---|---|
-| {{ui:Open the sample site}} | Okvir na praznom tlocrtu | Učitava uzorak snimke (treba vezu, osim ako je CivilCraft spremljen za rad offline) |
+| {{ui:Try a sample file}} | Okvir na praznom tlocrtu | Učitava uzorak snimke (treba vezu, osim ako je CivilCraft spremljen za rad offline) |
 | {{ui:Remove the boundary}} | Lijeva ploča, Teren | Uklanja vanjsku granicu |
 | {{ui:Remove drawn breaklines}} | Lijeva ploča, Teren | Uklanja svaku prijelomnicu nacrtanu alatom (ne grupe prijelomnica) |
 | {{ui:Rebuild the surface from the points}} | Lijeva ploča, Teren (samo LandXML površina) | Odbacuje LandXML TIN i izrađuje iz točaka; ne može se poništiti |

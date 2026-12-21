@@ -174,5 +174,75 @@ ok(rim && rim.kind === 'on' && near(Math.hypot(rim.p[0], rim.p[1]), 1000, 1e-6),
 ok(G.snapView([500, 500], [], rg, 50) === null, 'snapView: far from everything is nothing');
 const two = G.snapView([1000, 1000], [], [{ c: [0, 0], r: 1000 }, { c: [2000, 0], r: 1000 }], 80);
 ok(G.snapView([1010, 10], [], [{ c: [0, 0], r: 1000 }, { c: [2000, 0], r: 1000 }], 50).kind === 'int', 'snapView: two rings touch at (1000, 0)');
+// ---- arc guides (MW.1092)
+const arcA = G.arcThrough([0, 0], [2000, 1000], [4000, 0]);
+ok(arcA && nearP(arcA.c, [2000, -1500], 1e-6) && near(arcA.r, 2500, 1e-6), 'arcThrough: the three clicks give center 2000,-1500 and radius 2500', arcA);
+const arcCw = G.arcThrough([4000, 0], [2000, 1000], [0, 0]);
+ok(nearP(arcCw.c, arcA.c) && near(arcCw.a0, arcA.a0) && near(arcCw.a1, arcA.a1), 'clicks the other way round give the same arc (always counter-clockwise)');
+ok(arcA.a0 >= 0 && arcA.a0 < 2 * Math.PI && arcA.a1 > arcA.a0, 'a0 in [0, 2pi), a1 above it');
+ok(G.arcThrough([0, 0], [1, 1], [2, 2]) === null && G.arcThrough([0, 0], [0, 0], [5, 5]) === null && G.arcThrough([0, 0], [5, 5], [5, 5]) === null, 'collinear or equal points: no arc');
+const arcG = { id: 'a1', scope: 'model', level: '', arc: arcA };
+ok(G.isArc(arcG) && !G.isCircle(arcG) && arcG.c === undefined, 'an arc row is not a circle');
+const cl9 = G.cleanGuides([arcG, { id: 'bad', scope: 'level', level: 'L', arc: { c: [0, 0], r: 0, a0: 0, a1: 1 } }, { id: 'bad2', scope: 'model', arc: { c: [0, 0], r: 5, a0: 1, a1: 1 } }, { id: 'bad3', scope: 'model', arc: { c: [0, 0], r: 5, a0: 0, a1: 7 } }, { id: 'l', scope: 'model', p: [0, 0], d: [1, 0] }]);
+ok(cl9.length === 2 && cl9[0].id === 'a1' && G.isArc(cl9[0]) && cl9[1].id === 'l', 'cleanGuides keeps a good arc and drops a zero radius, a zero sweep and a sweep above a turn', cl9.map((x) => x.id));
+ok(JSON.stringify(G.cleanGuides(JSON.stringify({ guides: [arcG] }))[0].arc) === JSON.stringify(arcA), 'the arc survives the saved text unchanged');
+ok(G.cleanGuides([{ id: 'w', scope: 'model', arc: { c: [0, 0], r: 5, a0: -1, a1: 1 } }])[0].arc.a0 > 0, 'a negative a0 is stored in [0, 2pi)');
+// the released cleaner (0.15.1), read only: drops the arc row, keeps the rest
+const Rel = await import('../../public_html/assets/apps/bimcraft/0.15.1/guides.js');
+const relOut = Rel.cleanGuides([arcG, { id: 'l', scope: 'model', p: [0, 0], d: [1, 0] }, { id: 'c', scope: 'model', c: [0, 0], r: 5 }]);
+ok(relOut.length === 2 && relOut.every((x) => !x.arc && (x.id === 'l' || x.id === 'c')) && !relOut.some((x) => x.id === 'a1'), 'the released cleaner drops the arc row and keeps the others', relOut.map((x) => x.id));
+// maths
+const ap = G.arcPoints(arcA);
+ok(nearP(ap.start, [4000, 0], 1e-6) && nearP(ap.mid, [2000, 1000], 1e-6) && nearP(ap.end, [0, 0], 1e-6), 'arcPoints');
+ok(G.inArc(arcA, [2000, 500]) && !G.inArc(arcA, [2000, -3000]), 'inArc');
+const xl = G.crossArc(arcG.arc, { p: [-5000, 0], d: [1, 0] });
+ok(xl.length === 2, 'the grid line y=0 cuts the arc at its two ends', xl);
+const xl2 = G.crossArc(arcA, { p: [0, 500], d: [1, 0] });
+ok(xl2.length === 2, 'y=500 cuts the arc twice');
+const xl3 = G.crossArc(arcA, { p: [0, -1500], d: [1, 0] });
+ok(xl3.length === 0, 'the line through the center meets only the circle outside the sweep: none on the arc', xl3);
+const xl4 = G.crossArc(arcA, { p: [2000, 0], d: [0, 1] });
+ok(xl4.length === 1 && nearP(xl4[0], [2000, 1000]), 'a line that cuts the circle twice but the arc once', xl4);
+ok(nearP(G.onArc(arcA, [2000, 5000]), [2000, 1000], 1e-6), 'onArc: the rim point nearest');
+ok(nearP(G.onArc(arcA, [-3000, -500]), [0, 0], 1e-6) && nearP(G.onArc(arcA, [7000, -500]), [4000, 0], 1e-6), 'onArc beyond an end gives the nearer end');
+const pl9 = G.arcPolyline(arcA);
+ok(pl9.length - 1 >= Math.ceil((arcA.a1 - arcA.a0) * 90 / Math.PI) && nearP(pl9[0], [4000, 0], 1e-6) && nearP(pl9[pl9.length - 1], [0, 0], 1e-6) && pl9.every((q) => near(Math.hypot(q[0] - 2000, q[1] + 1500), 2500, 1e-6)), 'arcPolyline: open, one segment per 2 degrees at most, on the rim');
+const mid2 = G.arcBy(arcA, 'mid', [2000, 2000]);
+ok(mid2 && nearP(mid2.c, [2000, 0], 1e-6) && near(mid2.r, 2000, 1e-6) && near(mid2.a1 - mid2.a0, Math.PI, 1e-9), 'arcBy: the middle moved to 2000,2000 is a half circle of radius 2000', mid2);
+ok(G.arcBy(arcA, 'mid', [2000, 0]) === null, 'arcBy: the middle pulled onto the chord is no arc');
+ok(G.arcBy(arcA, 'end', [4000, 0]) === null, 'arcBy: an end moved onto the other end is no arc');
+// an arc across the zero direction
+const arcZ = G.arcThrough([1000 * Math.cos(-0.3), 1000 * Math.sin(-0.3)], [1000, 0], [1000 * Math.cos(0.3), 1000 * Math.sin(0.3)]);   // 0.6 rad around the zero direction
+ok(arcZ && G.inArc(arcZ, [arcZ.c[0] + 10, arcZ.c[1]]) && !G.inArc(arcZ, [arcZ.c[0] - 10, arcZ.c[1]]) && G.inArc(arcZ, [1000, 100]) && G.inArc(arcZ, [1000, -100]), 'inArc across the zero direction', arcZ);
+ok(near(arcZ.a0, 2 * Math.PI - 0.3, 1e-9) && near(arcZ.a1, 2 * Math.PI + 0.3, 1e-9), 'the arc around zero: a0 near 2pi, a1 past it', arcZ);
+ok(near(G.arcBy(arcZ, 'mid', [1000, 0]).r, 1000, 1e-6), 'arcBy on an arc spanning zero');
+const mv9 = G.moved(arcG, 100, 50);
+ok(mv9.arc.c[0] === 2100 && mv9.arc.c[1] === -1450 && mv9.arc.r === 2500 && mv9.c === undefined, 'moved: an arc');
+ok(G.offsetCopy(arcG, 100, 1) === null, 'offsetCopy refuses an arc');
+ok(G.turned(arcG, [0, 0], 90).arc.a0 > arcA.a0, 'turned: an arc turns');
+ok(G.nearest([2000, 1005], [arcG], 'L1', 20)?.guide.id === 'a1' && G.nearest([2000, -4000], [arcG], 'L1', 20) === null, 'nearest finds an arc by its rim, not the circle outside it');
+const sl9 = G.snapLines([arcG, { id: 'l', scope: 'model', level: '', p: [0, 0], d: [1, 0] }], 'L1');
+ok(sl9.filter((x) => x.guide === 'a1').length === G.arcPolyline(arcA).length - 1 && sl9.filter((x) => x.guide === 'l').length === 1, 'snapLines: the arc as open segments');
+ok(G.snapLines([{ id: 'a2', scope: 'level', level: 'L2', arc: arcA }], 'L1').length === 0, 'an arc of another level is not in the snap list');
+ok(G.viewGuides([arcG], 'section:A', { o: [0, 0], right: [1, 0] }).length === 0, 'a model arc is not shown in a section (as a model circle is not)');
+const va = G.viewGuides([{ id: 'va', scope: 'view', level: '', view: 'section:A', arc: arcA }, { id: 'vb', scope: 'view', level: '', view: 'section:B', arc: arcA }], 'section:A', null);
+ok(va.length === 1 && va[0].arc === true && va[0].own === true && va[0].r === 2500 && va[0].a1 === arcA.a1, 'a view shows its own arc as a row, not another view\'s', va);
+ok(G.cleanGuides([{ id: 'v', scope: 'view', view: 'section:Q', arc: arcA }, { id: 'v2', scope: 'view', view: 'bad key', arc: arcA }]).length === 1, 'a view arc needs a view key');
+// snapView order: crossings and the three points first, then lines, then the rim
+const sa = G.snapView([2010, 990], [], [], 40, [arcA]);
+ok(sa && sa.kind === 'mid' && nearP(sa.p, [2000, 1000], 1e-6), 'snapView: the middle', sa);
+ok(G.snapView([10, 10], [], [], 40, [arcA]).kind === 'end', 'snapView: an end');
+const sc = G.snapView([2000, 1005], [{ id: 'u', p: [2000, 0], d: [0, 1] }], [], 40, [arcA]);
+ok(sc && (sc.kind === 'mid' || sc.kind === 'int') && nearP(sc.p, [2000, 1000], 1e-6), 'snapView: a crossing or a point wins over a line');
+const sr = G.snapView([1500, 1050], [], [], 100, [arcA]);
+ok(sr && sr.kind === 'on' && near(Math.hypot(sr.p[0] - 2000, sr.p[1] + 1500), 2500, 1e-6), 'snapView: on the rim', sr);
+ok(G.snapView([2000, -4000], [], [], 40, [arcA]) === null, 'snapView: the circle outside the arc is not snapped to');
+const sg = G.snapView([20, 10], [{ id: 'g', p: [-9999, 0], d: [1, 0] }], [], 50, [arcA]);
+ok(sg && sg.kind !== 'on' && nearP(sg.p, [0, 0], 1e-6), 'snapView: a grid line crossing at the arc end');
+const sx = G.snapView([3350, 610], [{ id: 'g', p: [0, 600], d: [1, 0] }], [], 80, [arcA]);
+ok(sx && sx.kind === 'int' && near(sx.p[1], 600, 1e-6) && near(Math.hypot(sx.p[0] - 2000, sx.p[1] + 1500), 2500, 1e-6), 'snapView: the crossing of a line and the arc', sx);
+// y=-1500 crosses the full circle at x=-500 and 4500, outside the arc
+const sx2 = G.snapView([-490, -1490], [{ id: 'g', p: [0, -1500], d: [1, 0] }], [], 60, [arcA]);
+ok(!sx2 || sx2.kind !== 'int' || false, 'snapView: the second crossing of the circle, outside the arc, is not snapped to', sx2);
 console.log(`guides: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

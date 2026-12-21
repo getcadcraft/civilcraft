@@ -154,6 +154,16 @@ body[data-shell-tb="icons"] .ws-ribbon .ws-tool { width: 1.5rem; min-width: 0; m
 body[data-shell-tb="icons"] .ws-ribbon { padding-top: .125rem; }
 body[data-shell-tb="icons"] .ws-ribbon .ws-tool :is(.ws-icon, .ws-icon-bi) { width: 1.125rem; height: 1.125rem; font-size: 1rem; margin: 0; }
 body[data-shell-tb="icons"] .ws-ribbon .ws-group-title { font-size: .5625rem; line-height: .75rem; }
+/* FX.1031: a ribbon wider than the window (lab, the person's Toolbar setting left on both) draws itself in the icons-only form, group names kept, so every tool is
+   reachable without scrolling. app-workspace.js (fitRibbon) puts .ws-tight on it only when that form fits; nothing is moved or folded. Same rules as data-shell-tb="icons". */
+body .ws-ribbon.ws-tight .ws-tool > span { display: none; }
+body .ws-ribbon.ws-tight .ws-group { height: auto; padding: .125rem .3125rem 0; }
+body .ws-ribbon.ws-tight .ws-group-tools { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 1.5rem); grid-auto-columns: 1.5rem; align-content: start; gap: .125rem; }
+body .ws-ribbon.ws-tight .ws-stack { display: contents; }
+body .ws-ribbon.ws-tight .ws-tool { width: 1.5rem; min-width: 0; max-width: none; height: 1.5rem !important; padding: 0; display: grid; place-items: center; }
+body .ws-ribbon.ws-tight { padding-top: .125rem; }
+body .ws-ribbon.ws-tight .ws-tool :is(.ws-icon, .ws-icon-bi) { width: 1.125rem; height: 1.125rem; font-size: 1rem; margin: 0; }
+body .ws-ribbon.ws-tight .ws-group-title { font-size: .5625rem; line-height: .75rem; }
 /* collapsed to its tabs; a tab click shows its tools over the drawing (.ws-peek) until a tool runs or a click lands elsewhere */
 .ws-collapsed > .ws-ribbon { display: none !important; }
 .ws-collapsed.ws-peek > .ws-ribbon { display: flex !important; position: absolute; left: 0; right: 0; top: var(--ws-peek-top, 3.75rem); z-index: 40; border-bottom: 1px solid var(--ws-line); }
@@ -713,6 +723,14 @@ html.sc-noshadow .ws-skin-pro .ws-collapsed.ws-peek > .ws-ribbon { box-shadow: n
 .ws-skin-pro .tr-more-list .ws-tool { height: 1.75rem; font-size: .75rem; }
 .ws-skin-pro .tr-more-list .ws-tool:hover { background: var(--pro-press); }
 .ws-layout-pro-cad2 .tr-row[data-tr-row="2"]:empty { display: none; }
+/* 0.16 (owner 2026-12-20): the File button at the left of a layout's tool rows (toolrows `file: true`; PRO-cad2 has no ribbon, so no File tab): the Pro File tab's look, one menu (fileMenu) */
+.tr-toolrows.tr-has-file, .ws-region .tr-toolrows.tr-has-file, .ws-top > .tr-toolrows.tr-has-file { display: flex; align-items: stretch; }
+.tr-has-file > .tr-rows { flex: 1 1 auto; min-width: 0; }
+.tr-has-file > .tr-file { flex: 0 0 auto; display: flex; align-items: flex-start; padding: .1875rem .125rem .1875rem .375rem; }
+.tr-file-btn { height: 1.75rem; padding-inline: 1rem; border: 1px solid transparent; border-radius: var(--pro-r, .25rem); font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; background: var(--ws-blue); color: var(--on-action, #fff); }
+.ws-skin-pro .tr-file-btn { --pro-file: color-mix(in srgb, var(--pro-accent) 86%, var(--pro-shade, #000)); background: var(--pro-file); border-color: var(--pro-file); color: var(--on-action); }
+.ws-skin-pro .tr-file-btn:is(:hover, :focus-visible, [aria-expanded="true"]) { --pro-file: color-mix(in srgb, var(--pro-accent) 72%, var(--pro-shade, #000)); background: var(--pro-file); color: var(--on-action); }
+.tr-file-btn:focus-visible { outline: 2px solid var(--ws-blue); outline-offset: 2px; }
 .ws-layout-pro-cad2 .tr-row { padding-block: .25rem 0; }
 .ws-layout-pro-cad2 .tr-group { position: relative; padding-bottom: 1.125rem; }
 .ws-layout-pro-cad2 .tr-group::after { content: attr(aria-label); position: absolute; left: 0; right: 0; bottom: 0; height: 1.125rem; line-height: 1.125rem; text-align: center; font-size: .6875rem; color: var(--pro-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .25rem; pointer-events: none; }
@@ -867,9 +885,11 @@ body.shell-lab.ws-skin-pro .ws-ribbon .ws-group:last-child .ws-group-title { mar
 body.shell-lab.ws-skin-pro[data-shell-tb="icons"] .ws-ribbon .ws-group-title { height: .875rem; line-height: .75rem; padding-inline: 1rem; border-width: 1px; }
 body.shell-lab.ws-skin-pro[data-shell-tb="icons"] .ws-ribbon .ws-group-title > :is(.ws-group-grip, .ws-group-close) { height: .75rem; width: .75rem; font-size: .625rem; }
 body.shell-lab.ws-skin-pro[data-shell-tb="icons"] .tbx-ig { padding-block: 0; }
+body.shell-lab.ws-skin-pro .ws-ribbon.ws-tight .ws-group-title { height: .875rem; line-height: .75rem; padding-inline: 1rem; border-width: 1px; }   /* FX.1031, as the icons-only rows above */
+body.shell-lab.ws-skin-pro .ws-ribbon.ws-tight .ws-group-title > :is(.ws-group-grip, .ws-group-close) { height: .75rem; width: .75rem; font-size: .625rem; }
 /* a big tool's name takes two lines at most, inside the tool: never over the strip below. The tooltip has the whole name. */
-body.shell-lab.ws-skin-pro:not([data-shell-tb="icons"], [data-shell-tb="labels"]) .ws-ribbon .ws-tool:not(.ws-compact, .ws-stack .ws-tool) { padding-block: .125rem 0; gap: .125rem; overflow: hidden; }
-body.shell-lab.ws-skin-pro:not([data-shell-tb="icons"], [data-shell-tb="labels"]) .ws-ribbon .ws-tool:not(.ws-compact, .ws-stack .ws-tool) > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: 0 0 auto; max-width: 100%; line-height: .8125rem; }
+body.shell-lab.ws-skin-pro:not([data-shell-tb="icons"], [data-shell-tb="labels"]) .ws-ribbon:not(.ws-tight) .ws-tool:not(.ws-compact, .ws-stack .ws-tool) { padding-block: .125rem 0; gap: .125rem; overflow: hidden; }
+body.shell-lab.ws-skin-pro:not([data-shell-tb="icons"], [data-shell-tb="labels"]) .ws-ribbon:not(.ws-tight) .ws-tool:not(.ws-compact, .ws-stack .ws-tool) > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: 0 0 auto; max-width: 100%; line-height: .8125rem; }
 /* a tool that cannot run now: its name fades with its icon (the ribbon's own ink rule had been winning over the disabled one) */
 body.shell-lab.ws-skin-pro .ws-ribbon .ws-tool[aria-disabled="true"] { color: color-mix(in srgb, var(--pro-muted) 58%, transparent); }
 body.shell-lab.ws-skin-pro .ws-ribbon .ws-tool[aria-disabled="true"] :is(.ws-icon, .ws-icon-bi, .ccic) { opacity: .4; }

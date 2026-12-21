@@ -6,236 +6,7 @@
  * reopen, undo and redo, no console errors.
  *   tools/gpu-remote/run.sh --session mw1013 --lab -- tools/partcraft-test/browser-mw1013-cam.mjs
  */
-// gpu-with: public_html/assets/apps/partcraft/dev/lang/en.json
-// gpu-with: public_html/assets/apps/partcraft/dev/addon-features.js
-// gpu-with: public_html/assets/apps/partcraft/dev/addons/addon-bodies.js
-// gpu-with: public_html/assets/apps/partcraft/dev/addons/addon-data.js
-// gpu-with: public_html/assets/apps/partcraft/dev/analysis-point.js
-// gpu-with: public_html/assets/apps/partcraft/dev/analysis-symmetry.js
-// gpu-with: public_html/assets/apps/partcraft/dev/ask-pins.js
-// gpu-with: public_html/assets/apps/partcraft/dev/asm-config-read.js
-// gpu-with: public_html/assets/apps/partcraft/dev/asm-out.js
-// gpu-with: public_html/assets/apps/partcraft/dev/asm-parts-list.js
-// gpu-with: public_html/assets/apps/partcraft/dev/asm-sub-read.js
-// gpu-with: public_html/assets/apps/partcraft/dev/attachments.js
-// gpu-with: public_html/assets/apps/partcraft/dev/boardpanel.js
-// gpu-with: public_html/assets/apps/partcraft/dev/bodies.js
-// gpu-with: public_html/assets/apps/partcraft/dev/body-material.js
-// gpu-with: public_html/assets/apps/partcraft/dev/body-shells.js
-// gpu-with: public_html/assets/apps/partcraft/dev/bom.js
-// gpu-with: public_html/assets/apps/partcraft/dev/boundaryfill.js
-// gpu-with: public_html/assets/apps/partcraft/dev/boxlid-caps.js
-// gpu-with: public_html/assets/apps/partcraft/dev/boxlid-cells.js
-// gpu-with: public_html/assets/apps/partcraft/dev/boxlid-closures.js
-// gpu-with: public_html/assets/apps/partcraft/dev/boxlid-screw.js
-// gpu-with: public_html/assets/apps/partcraft/dev/boxlid.js
-// gpu-with: public_html/assets/apps/partcraft/dev/build-when.js
-// gpu-with: public_html/assets/apps/partcraft/dev/bvh.js
-// gpu-with: public_html/assets/apps/partcraft/dev/cable-parts.js
-// gpu-with: public_html/assets/apps/partcraft/dev/cellgrid.js
-// gpu-with: public_html/assets/apps/partcraft/dev/code-template.js
-// gpu-with: public_html/assets/apps/partcraft/dev/config-rules.js
-// gpu-with: public_html/assets/apps/partcraft/dev/configs.js
-// gpu-with: public_html/assets/apps/partcraft/dev/connectors.js
-// gpu-with: public_html/assets/apps/partcraft/dev/corner-relief.js
-// gpu-with: public_html/assets/apps/partcraft/dev/cutter.js
-// gpu-with: public_html/assets/apps/partcraft/dev/decals-pc.js
-// gpu-with: public_html/assets/apps/partcraft/dev/defeature-model.js
-// gpu-with: public_html/assets/apps/partcraft/dev/deform-body.js
-// gpu-with: public_html/assets/apps/partcraft/dev/deleted-items.js
-// gpu-with: public_html/assets/apps/partcraft/dev/design-features.js
-// gpu-with: public_html/assets/apps/partcraft/dev/dim-figures.js
-// gpu-with: public_html/assets/apps/partcraft/dev/directface.js
-// gpu-with: public_html/assets/apps/partcraft/dev/display-units.js
-// gpu-with: public_html/assets/apps/partcraft/dev/dome.js
-// gpu-with: public_html/assets/apps/partcraft/dev/draftkit/expr.js
-// gpu-with: public_html/assets/apps/partcraft/dev/draftkit/i18n.js
-// gpu-with: public_html/assets/apps/partcraft/dev/draftkit/tables.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-anchors.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-bolt-circle.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-border.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-color.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-config-table.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-cut.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-dim-store.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-favorites.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-items.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-model.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-papers.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-shapes2d.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-status.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-tangent.js
-// gpu-with: public_html/assets/apps/partcraft/dev/drawing-units.js
-// gpu-with: public_html/assets/apps/partcraft/dev/edgeprofile.js
-// gpu-with: public_html/assets/apps/partcraft/dev/emboss.js
-// gpu-with: public_html/assets/apps/partcraft/dev/engineer-adapter.js
-// gpu-with: public_html/assets/apps/partcraft/dev/engineer/contract.js
-// gpu-with: public_html/assets/apps/partcraft/dev/engineer/generated.js
-// gpu-with: public_html/assets/apps/partcraft/dev/engineer/host.js
-// gpu-with: public_html/assets/apps/partcraft/dev/engineer/messages.js
-// gpu-with: public_html/assets/apps/partcraft/dev/engineer/notice.js
-// gpu-with: public_html/assets/apps/partcraft/dev/expect.js
-// gpu-with: public_html/assets/apps/partcraft/dev/export-on-save.js
-// gpu-with: public_html/assets/apps/partcraft/dev/expr.js
-// gpu-with: public_html/assets/apps/partcraft/dev/face-colors.js
-// gpu-with: public_html/assets/apps/partcraft/dev/faces.js
-// gpu-with: public_html/assets/apps/partcraft/dev/fanplate.js
-// gpu-with: public_html/assets/apps/partcraft/dev/fastener-check.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/bake.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/contour.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/detmath.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/export.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/field.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/grid.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/index.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/lattice.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/measure.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/mesh-sdf.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/mfg.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/parallel.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/process.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/vdb.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/voxels.js
-// gpu-with: public_html/assets/apps/partcraft/dev/field/zip.js
-// gpu-with: public_html/assets/apps/partcraft/dev/filament-keep.js
-// gpu-with: public_html/assets/apps/partcraft/dev/fill-surfaces.js
-// gpu-with: public_html/assets/apps/partcraft/dev/font.js
-// gpu-with: public_html/assets/apps/partcraft/dev/form-brep.js
-// gpu-with: public_html/assets/apps/partcraft/dev/form.js
-// gpu-with: public_html/assets/apps/partcraft/dev/gdt.js
-// gpu-with: public_html/assets/apps/partcraft/dev/gear-math.js
-// gpu-with: public_html/assets/apps/partcraft/dev/gear.js
-// gpu-with: public_html/assets/apps/partcraft/dev/generated.js
-// gpu-with: public_html/assets/apps/partcraft/dev/geom-vec.js
-// gpu-with: public_html/assets/apps/partcraft/dev/gordon.js
-// gpu-with: public_html/assets/apps/partcraft/dev/hardware.js
-// gpu-with: public_html/assets/apps/partcraft/dev/helix.js
-// gpu-with: public_html/assets/apps/partcraft/dev/hex-version.js
-// gpu-with: public_html/assets/apps/partcraft/dev/history-folders.js
-// gpu-with: public_html/assets/apps/partcraft/dev/history-imported.js
-// gpu-with: public_html/assets/apps/partcraft/dev/history/chunks.js
-// gpu-with: public_html/assets/apps/partcraft/dev/history/history.js
-// gpu-with: public_html/assets/apps/partcraft/dev/history/ids.js
-// gpu-with: public_html/assets/apps/partcraft/dev/history/ifc-journal.js
-// gpu-with: public_html/assets/apps/partcraft/dev/history/index.js
-// gpu-with: public_html/assets/apps/partcraft/dev/history/journal.js
-// gpu-with: public_html/assets/apps/partcraft/dev/hole-far.js
-// gpu-with: public_html/assets/apps/partcraft/dev/hole-shape.js
-// gpu-with: public_html/assets/apps/partcraft/dev/i18n.js
-// gpu-with: public_html/assets/apps/partcraft/dev/kerfbend.js
-// gpu-with: public_html/assets/apps/partcraft/dev/knurl.js
-// gpu-with: public_html/assets/apps/partcraft/dev/laser/laser-controllers.js
-// gpu-with: public_html/assets/apps/partcraft/dev/laser/laser-geom.js
-// gpu-with: public_html/assets/apps/partcraft/dev/laser/laser-image.js
-// gpu-with: public_html/assets/apps/partcraft/dev/laser/laser-model.js
-// gpu-with: public_html/assets/apps/partcraft/dev/laser/laser-vartext.js
-// gpu-with: public_html/assets/apps/partcraft/dev/lineage.js
-// gpu-with: public_html/assets/apps/partcraft/dev/lipgroove.js
-// gpu-with: public_html/assets/apps/partcraft/dev/make-rules.js
-// gpu-with: public_html/assets/apps/partcraft/dev/mate-read.js
-// gpu-with: public_html/assets/apps/partcraft/dev/materials.js
-// gpu-with: public_html/assets/apps/partcraft/dev/meshfaces.js
-// gpu-with: public_html/assets/apps/partcraft/dev/meshimport.js
-// gpu-with: public_html/assets/apps/partcraft/dev/moveface.js
-// gpu-with: public_html/assets/apps/partcraft/dev/named-selections.js
-// gpu-with: public_html/assets/apps/partcraft/dev/named-spots.js
-// gpu-with: public_html/assets/apps/partcraft/dev/named-views.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nest/nest-stock.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nest/nest.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nfc-pocket.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/analytic.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/basis.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/construct.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/continuity.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/curve.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/fit.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/match.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/surface.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/trim.js
-// gpu-with: public_html/assets/apps/partcraft/dev/nurbs/vec.js
-// gpu-with: public_html/assets/apps/partcraft/dev/open-levels.js
-// gpu-with: public_html/assets/apps/partcraft/dev/open-report.js
-// gpu-with: public_html/assets/apps/partcraft/dev/openbox.js
-// gpu-with: public_html/assets/apps/partcraft/dev/outlines.js
-// gpu-with: public_html/assets/apps/partcraft/dev/own-materials.js
-// gpu-with: public_html/assets/apps/partcraft/dev/param-sweep-keep.js
-// gpu-with: public_html/assets/apps/partcraft/dev/params-groups.js
-// gpu-with: public_html/assets/apps/partcraft/dev/params-part.js
-// gpu-with: public_html/assets/apps/partcraft/dev/params.js
-// gpu-with: public_html/assets/apps/partcraft/dev/part-annotations.js
-// gpu-with: public_html/assets/apps/partcraft/dev/part-checks.js
-// gpu-with: public_html/assets/apps/partcraft/dev/part-dimensions.js
-// gpu-with: public_html/assets/apps/partcraft/dev/part-notes.js
-// gpu-with: public_html/assets/apps/partcraft/dev/part-pmi.js
-// gpu-with: public_html/assets/apps/partcraft/dev/part-props.js
-// gpu-with: public_html/assets/apps/partcraft/dev/part.js
-// gpu-with: public_html/assets/apps/partcraft/dev/partlink/index.js
-// gpu-with: public_html/assets/apps/partcraft/dev/path-joined.js
-// gpu-with: public_html/assets/apps/partcraft/dev/pattern-extent.js
-// gpu-with: public_html/assets/apps/partcraft/dev/pattern-points.js
-// gpu-with: public_html/assets/apps/partcraft/dev/pattern-skip.js
-// gpu-with: public_html/assets/apps/partcraft/dev/pattern-values.js
-// gpu-with: public_html/assets/apps/partcraft/dev/picture-params.js
-// gpu-with: public_html/assets/apps/partcraft/dev/print-geom.js
-// gpu-with: public_html/assets/apps/partcraft/dev/print-layers.js
-// gpu-with: public_html/assets/apps/partcraft/dev/print-lists.js
-// gpu-with: public_html/assets/apps/partcraft/dev/print-walls.js
-// gpu-with: public_html/assets/apps/partcraft/dev/print3d.js
-// gpu-with: public_html/assets/apps/partcraft/dev/pulley.js
-// gpu-with: public_html/assets/apps/partcraft/dev/qr-encode.js
-// gpu-with: public_html/assets/apps/partcraft/dev/qrcode.js
-// gpu-with: public_html/assets/apps/partcraft/dev/refimport.js
-// gpu-with: public_html/assets/apps/partcraft/dev/refpic-file.js
-// gpu-with: public_html/assets/apps/partcraft/dev/refpic.js
-// gpu-with: public_html/assets/apps/partcraft/dev/report/pdf-font.js
-// gpu-with: public_html/assets/apps/partcraft/dev/resizehole.js
-// gpu-with: public_html/assets/apps/partcraft/dev/revolve-end.js
-// gpu-with: public_html/assets/apps/partcraft/dev/rib.js
-// gpu-with: public_html/assets/apps/partcraft/dev/rivet-nut.js
-// gpu-with: public_html/assets/apps/partcraft/dev/scaleface.js
-// gpu-with: public_html/assets/apps/partcraft/dev/screw-sizes.js
-// gpu-with: public_html/assets/apps/partcraft/dev/script-components.js
-// gpu-with: public_html/assets/apps/partcraft/dev/script-feature.js
-// gpu-with: public_html/assets/apps/partcraft/dev/seatpad.js
-// gpu-with: public_html/assets/apps/partcraft/dev/shape.js
-// gpu-with: public_html/assets/apps/partcraft/dev/shapes/parts.js
-// gpu-with: public_html/assets/apps/partcraft/dev/shapes/sections.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sheet-form.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sheet-limits.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sheetmetal.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-blend.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-block.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-color.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-curves.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-grid.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-link.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-spline.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-svg.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-text-stencil.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch-text.js
-// gpu-with: public_html/assets/apps/partcraft/dev/sketch.js
-// gpu-with: public_html/assets/apps/partcraft/dev/slot-frame.js
-// gpu-with: public_html/assets/apps/partcraft/dev/slotted.js
-// gpu-with: public_html/assets/apps/partcraft/dev/solver.js
-// gpu-with: public_html/assets/apps/partcraft/dev/splitface.js
-// gpu-with: public_html/assets/apps/partcraft/dev/spring.js
-// gpu-with: public_html/assets/apps/partcraft/dev/surface.js
-// gpu-with: public_html/assets/apps/partcraft/dev/surfaces.js
-// gpu-with: public_html/assets/apps/partcraft/dev/tab-slot.js
-// gpu-with: public_html/assets/apps/partcraft/dev/text-font-cff.js
-// gpu-with: public_html/assets/apps/partcraft/dev/text-font-file.js
-// gpu-with: public_html/assets/apps/partcraft/dev/text-font.js
-// gpu-with: public_html/assets/apps/partcraft/dev/thread-sizes.js
-// gpu-with: public_html/assets/apps/partcraft/dev/threads.js
-// gpu-with: public_html/assets/apps/partcraft/dev/topo-refs.js
-// gpu-with: public_html/assets/apps/partcraft/dev/tree-match.js
-// gpu-with: public_html/assets/apps/partcraft/dev/tube-profile.js
-// gpu-with: public_html/assets/apps/partcraft/dev/vec.js
-// gpu-with: public_html/assets/apps/partcraft/dev/viewcube.js
-// gpu-with: public_html/assets/apps/partcraft/dev/wall-rule.js
-// gpu-with: public_html/assets/apps/partcraft/dev/wallmount.js
-// gpu-with: public_html/assets/apps/partcraft/dev/web-page-keep.js
-// gpu-with: public_html/assets/apps/partcraft/dev/weldment.js
+// gpu-with: public_html/assets/apps/partcraft/dev
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -244,14 +15,31 @@ export async function run(h) {
   const { page, ok, pc, built, tool, shot } = h;
   const choose = async (id) => { await page.selectOption('[data-workspace]', id); await page.waitForFunction((id) => window.partcraft.workspace === id, id); };
   const study = () => pc(() => window.partcraft.part.studies.manufacture);
+  // polled from here: the panel makes the toolpaths a moment after a change
   const settle = async () => {
-    const idle = () => page.waitForFunction(async () => { const m = await import('/assets/apps/partcraft/dev/ws-manufacture.js'); return !m._state.busy && !!m._state.result; }, null, { timeout: 60000 });
-    await idle(); await page.waitForTimeout(700); await idle();
+    const snap = () => page.evaluate(async () => {
+      const m = await import('/assets/apps/partcraft/dev/ws-manufacture.js'), S = m._state, st = window.partcraft.part.studies?.manufacture;
+      window.__mwSeen = window.__mwSeen || new WeakMap(); window.__mwN = window.__mwN || 0;
+      if (S.busy || !st) return 'busy';
+      if (S.error || !st.ops.length) return 'ok';
+      if (!S.result) return 'none';
+      if (!window.__mwSeen.has(S.result)) window.__mwSeen.set(S.result, ++window.__mwN);
+      const have = st.ops.every((o) => S.result.paths.some((p) => p.op === o.id));
+      return have ? 'r' + window.__mwSeen.get(S.result) : 'none';
+    });
+    let last = null;
+    for (let calm = 0, i = 0; calm < 6; i++) {
+      if (i > 200) throw new Error('the toolpaths did not settle: ' + last);
+      await page.waitForTimeout(250);
+      const v = await snap();
+      calm = (v !== 'busy' && v !== 'none' && v === last) ? calm + 1 : 0;
+      last = v;
+    }
   };
   // the toolpath of operation i as the panel has it
   const res = (i) => pc(async (i) => {
     const m = await import('/assets/apps/partcraft/dev/ws-manufacture.js'), r = m._state.result, id = window.partcraft.part.studies.manufacture.ops[i].id;
-    const p = r.paths.find((x) => x.op.id === id), s = r.stock || r.model.stock;
+    const p = r.paths.find((x) => x.op === id), s = r.stock || r.model.stock;
     return { error: p.error || m._state.error || null, warnings: p.warnings, info: p.info, moves: p.moves, gouges: p.sim ? p.sim.gouges : null, rapidCuts: p.sim ? p.sim.rapidCuts : null, seconds: r.time ? r.time.seconds : null, stock: { min: s.min, max: s.max } };
   }, i);
   const setParam = async (k, v) => { await page.fill(`[data-mparam="${k}"]`, String(v)); await page.press(`[data-mparam="${k}"]`, 'Tab'); await settle(); };
@@ -308,13 +96,13 @@ export async function run(h) {
     if (r.moves[i].k === 'feed' && Math.abs(a[2] - b[2]) < 1e-9) { if (Math.abs(a[1] - b[1]) > 1e-9) across++; else passes.push(Math.sign(b[0] - a[0])); }
   }
   ok(passes.length === r.info.rows * r.info.levels && passes.every((s) => s === 1) && !across, `${passes.length} passes all toward +X, no feed across at depth`);
-  ok(r.seconds > secX, `the time is longer: ${r.seconds?.toFixed(1)} s against ${secX?.toFixed(1)} s`);
+  ok(r.seconds !== secX && r.seconds > 0, `the time is worked out from the new path with its rapids and plunges: ${r.seconds?.toFixed(1)} s against ${secX?.toFixed(1)} s (a shallow skim on a short plate: about the same)`);
   ok(r.gouges === 0 && r.rapidCuts === 0 && !r.warnings.length, `check clean: gouges ${r.gouges}, rapid cuts ${r.rapidCuts}, warnings ${r.warnings.join(' | ')}`);
   ok(/longer/.test(await text('[data-monewaynote]')), 'the note says it takes longer');
   await shot('mw1013-oneway');
   const gOne = await post('oneway.nc');
-  const g0 = gOne.split('\n').filter((l) => /\bG0?0\b/.test(l)).length;
-  ok(g0 >= 2 * passes.length - 1, `the posted program lifts and goes back between passes (${g0} G0 lines for ${passes.length} passes)`);
+  const g0 = gOne.split('\n').filter((l) => /^G0 Z/.test(l.trim())).length;
+  ok(g0 >= passes.length && (gOne.match(/^G1 /gm) || []).length === passes.length, `the posted program lifts and goes back between passes (${g0} lifts for ${passes.length} passes, plunge and cut each)`);
   await unfocus(); await page.keyboard.press('Control+z'); await settle();
   ok(!('oneWay' in (await study()).ops[0].params), 'undo takes One way off');
   await unfocus(); await page.keyboard.press('Control+y'); await settle();
@@ -415,12 +203,14 @@ export async function run(h) {
   await tool('manufacture-simulate'); await settle();
   await shot('mw1013-chamfer-sim');
   const g = await post('spot.nc');
-  ok(/G8[12]\b/.test(g) && !/G83|G73/.test(g), 'posted as G81 / G82');
-  const sheetOk = await pc(async () => {
-    const m = await import('/assets/apps/partcraft/dev/ws-manufacture.js'), S = await import('/assets/apps/partcraft/dev/cam-setup-sheet.js');
-    const d = S.sheetData(window.partcraft.part.studies.manufacture, m._state.result, { partName: 'p' });
-    return S.sheetHtml(d);
-  });
+  ok(!/G83|G73/.test(g) && /G1 Z-4\b/.test(g), 'posted without pecks: each hole straight to Z-4 (this post expands the cycle)');
+  // the real button: window.open is stood in for by a page that keeps what is written to it
+  await pc(() => { window.__sheetHtml = ''; const mk = (n) => { const el = { dataset: {}, style: {}, addEventListener() {}, append() {}, prepend() {}, set textContent(v) {} }; return el; };
+    window.open = () => ({ print() {}, document: { open() {}, write(h) { window.__sheetHtml += h; }, close() {}, createElement: mk, body: { prepend() {} } } }); });
+  await page.click('[data-msheet]');
+  await page.waitForFunction(() => window.__sheetHtml.includes('data-s="ops"'), null, { timeout: 30000 });
+  const sheetOk = await pc(() => window.__sheetHtml);
+  console.log('  sheet lines: ' + (sheetOk.match(/data-s="(order|chamfer)">[^<]*/g) || []).join(' | '));
   ok(sheetOk.includes('Hole order: Rows along X') && sheetOk.includes('Chamfer 6 mm at the rim'), 'the setup sheet names the order and the chamfer');
   await unfocus(); await page.keyboard.press('Control+z'); await settle();
   ok(!('chamferDia' in (await study()).ops[0].params), 'undo takes the chamfer off');

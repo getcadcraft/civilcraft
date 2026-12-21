@@ -85,7 +85,7 @@ CivilCraft works only on your computer either way: opening reads the file in the
 
 1. While online, click {{ui:Save for offline}} in the app bar at the top.
 2. The button counts up ("Saving 12 of 30") and then shows {{ui:Offline ready}}. CivilCraft is small (about 0.6 MB), so this takes a moment. The saved copy includes this help and the sample site.
-3. With no connection, open the same address (or a bookmark of it). Everything works, including {{ui:Open the sample site}}.
+3. With no connection, open the same address (or a bookmark of it). Everything works, including {{ui:Try a sample file}}.
 
 The button's other states:
 
@@ -95,7 +95,7 @@ The button's other states:
 Click {{ui:Offline ready}} to see when the copy was saved, with two choices: {{ui:Save again (get the newest version)}} and {{ui:Remove the offline copy}}. Save again before a site visit so the copy matches the newest build. More in [Offline](common:offline).
 
 :::offline
-You are offline now. If CivilCraft was saved for offline use, everything works, including the sample site. If not, keep working in this tab, but do not reload it until you are online again; without a saved copy, {{ui:Open the sample site}} fails with "The sample could not be loaded".
+You are offline now. If CivilCraft was saved for offline use, everything works, including the sample site. If not, keep working in this tab, but do not reload it until you are online again; without a saved copy, {{ui:Try a sample file}} fails with "The sample could not be loaded".
 :::
 
 :::tip

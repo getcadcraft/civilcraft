@@ -61,7 +61,8 @@ export function cleanSurfaceRef(r) {
   const s = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, n) : '');
   const file = s(r.file, 200), name = s(r.name, 120);
   if (!file && !name) return null;
-  return { file, name, at: s(r.at, 40), role: r.role === 'extra' ? 'extra' : 'ground' };
+  const sig = s(r.sig, 16);
+  return { file, name, at: s(r.at, 40), role: r.role === 'extra' ? 'extra' : 'ground', ...(/^[0-9a-f]{1,16}$/.test(sig) ? { sig } : {}) };
 }
 
 /** The project file's `surfaces` → the list and the Map's entries. `nextId()` hands out an id when one is missing or repeated. */

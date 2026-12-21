@@ -25,7 +25,7 @@ El archivo es otro tipo de XML. Exportá LandXML desde el otro programa.
 Todo lo que hay en el archivo es algo que CivilCraft omite (por ejemplo, solo superficies de grilla, o solo trazados en espiral). El resto del mensaje dice qué había. Ver [LandXML: qué se lee y qué se escribe](topic:landxml-reference).
 
 **"No se pudo cargar el ejemplo: …"**
-{{ui:Open the sample site}} lee un archivo del sitio de CadCraft. Sin conexión funciona solo si CivilCraft fue guardado para uso sin conexión (el botón de la barra de la aplicación muestra {{ui:Offline ready}}). Conectate, hacé clic en {{ui:Save for offline}}, y desde entonces funciona sin conexión. Ver [Sin conexión](common:offline).
+{{ui:Try a sample file}} lee un archivo del sitio de CadCraft. Sin conexión funciona solo si CivilCraft fue guardado para uso sin conexión (el botón de la barra de la aplicación muestra {{ui:Offline ready}}). Conectate, hacé clic en {{ui:Save for offline}}, y desde entonces funciona sin conexión. Ver [Sin conexión](common:offline).
 
 **{{ui:Save for offline}} muestra {{ui:Could not save}}.**
 Algunos archivos no se descargaron. Revisá la conexión y hacé clic en el botón otra vez.

@@ -356,6 +356,20 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
           <label><input type="radio" name="viewcubeAt" value="bottom" data-viewcube-at> <i class="bi bi-arrow-down-right-square" aria-hidden="true"></i> <?= Lang::e('shell.viewcube.bottom') ?></label>
         </div>
         <p class="shell-hint-text"><?= Lang::e('shell.viewcube.hint') ?></p>
+<?php if (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.16', '>=')): /* lab, and releases from 0.16 (owner 2026-12-21: lab-first ships): the cube's edges in the axis colors of the 3D view (viewcube.js axesSetting; kept in cc-settings-global as vcAxes, app-settings.js). English words stand in until the tree is released (no new key in lang/shell/en.json for a lab-only change). */ ?>
+        <!-- i18n-ignore: lab-only English stand-in (owner rule: no new key in lang/shell/en.json for a lab-only change) -->
+        <h3 class="shell-group-h">View cube edge colors</h3>
+        <div class="shell-seg" role="radiogroup" aria-label="View cube edge colors">
+          <!-- i18n-ignore: lab-only English stand-in, see above -->
+          <label><input type="radio" name="vcAxes" value="off"> Off</label>
+          <!-- i18n-ignore: lab-only English stand-in, see above -->
+          <label><input type="radio" name="vcAxes" value="soft"> Soft</label>
+          <!-- i18n-ignore: lab-only English stand-in, see above -->
+          <label><input type="radio" name="vcAxes" value="bold"> Bold</label>
+        </div>
+        <!-- i18n-ignore: lab-only English stand-in, see above -->
+        <p class="shell-hint-text">Draws the cube's edges in the axis colors of the 3D view: red along X, green along Y, blue along Z. Soft is half strength until you point at the cube. The same in every app.</p>
+<?php endif; ?>
       </fieldset>
 <?php endif; ?>
 <?php if ($__setShip): /* 0.8 D8.14: one switch for every app's full-screen crosshair (localStorage cc-crosshair; app-crosshair.js); releases from 0.12.1 (FX.689) */ ?>
@@ -520,9 +534,14 @@ if (!empty($__build['dir']) && is_file($__build['dir'] . '/app-busy.js') && (!em
             <?php foreach (['0.8', '0.9', '1', '1.1', '1.2', '1.3', '1.4'] as $__u): $__pct = (int)round((float)$__u * 100); ?>
               <option value="<?= $__u ?>"><?= Lang::e($__u === '1' ? 'shell.settings.ui.normal' : 'shell.settings.ui.pct', ['pct' => $__pct]) ?></option>
             <?php endforeach; ?>
+            <?php if (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.16', '>=')): /* MW.1211 (lab, and releases from 0.16; owner 2026-12-21: lab-first ships): Automatic is the last entry; app-ui-auto.js holds the rule and the words of the line under the list */ ?>
+            <!-- i18n-ignore: lab-only English stand-in (no new key in lang/shell/en.json for a lab-only change) -->
+            <option value="auto" data-ui-auto-opt>Automatic</option>
+            <?php endif; ?>
           </select>
         </div>
         <p class="shell-hint-text"><?= Lang::e('shell.settings.ui.hint', $__anAll) ?></p>
+        <?php if (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.16', '>=')): ?><p class="shell-hint-text" data-ui-auto-line aria-live="polite" hidden></p><?php endif; ?>
         <?php endif; ?>
         <?php if ($__shell_07): /* 0.7 PANEL-COMPACT item 1 */ ?>
         <div class="shell-row">
@@ -593,19 +612,37 @@ if (!empty($__build['dir']) && is_file($__build['dir'] . '/app-busy.js') && (!em
         <!-- i18n-ignore: lab-only English stand-in, see above -->
         <p class="shell-hint-text">Changes the color of the grips and the outline of selected objects in the drawing: each object's own layer color. Turn it off for one color on every object. A layer color that would hardly show on the background keeps the normal color.</p>
         </section>
+        <!-- MW.1208: after the existing rows, nothing moves -->
+        <!-- i18n-ignore: lab-only English stand-in, see above -->
+        <section class="shell-group" aria-labelledby="shell-grp-reopen"><h3 class="shell-group-h" id="shell-grp-reopen">At start</h3>
+        <!-- i18n-ignore: lab-only English stand-in, see above -->
+        <label class="shell-check"><input type="checkbox" name="reopen"> At start: reopen the last session</label>
+        <!-- i18n-ignore: lab-only English stand-in, see above -->
+        <p class="shell-hint-text" data-reopen-hint="browser">The start screen lists the files that were open when you closed the app, first, with Reopen all. A click is still needed: the browser asks before it lets a page read a file again.</p>
+        <!-- i18n-ignore: lab-only English stand-in, see above -->
+        <p class="shell-hint-text" data-reopen-hint="studio" hidden>The files that were open when you closed the window open by themselves at start, after the recovery offer is answered. A file that is gone is skipped.</p>
+        </section>
         <?php endif; ?>
       </fieldset>
 
-      <fieldset class="shell-set shell-set-wide" data-addons-set hidden>
+      <?php /* owner 2026-12-12: what the account keeps for the person is its own group in the list, "Account" (first in the Global list; app-settings.js custom groups):
+                 Your account (who is signed in, Sign out, the online profile), Account sync (settings, swatches, palettes, material sets) and Your add-ons. The group's name is lab-only English, like the words of Account sync. */ ?>
+      <!-- i18n-ignore: lab-only English stand-in for the group name (no new key in lang/shell/en.json for a lab-only change) -->
+      <fieldset class="shell-set shell-set-wide" data-sec-group="account" data-sec-group-label="Account" data-sec-order="1" data-account-info-set hidden></fieldset>
+      <fieldset class="shell-set shell-set-wide" data-sec-group="account" data-sec-order="2" data-account-sync-set hidden></fieldset>
+      <?php /* owner 2026-12-20: ONE add-ons section, here in Account ("we should not have two add-on sections"). app-addons-account.js draws it (switch, version, update badge, pin, Remove and the folded About of
+               each add-on come from addons.js row()); the two [data-keep] blocks stay inside it when it is drawn again: the loader's list, and the hint and Add-on options at the foot. The Library link is
+               the section's "Browse the Library" button (data-browse-url). */ ?>
+      <fieldset class="shell-set shell-set-wide" data-sec-group="account" data-sec-order="3" data-addons-account-set data-browse-url="<?= e((function_exists('devshell_app') ? 'https://getcadcraft.com' : rtrim(url('/'), '/')) . '/library/addons?app=' . (RoadmapCatalog::keyForSlug($app['slug']) ?? $app['slug'])) ?>" hidden>
         <legend><?= Lang::e('shell.addons') ?></legend>
-        <ul class="shell-addons" data-addons-list></ul>
-        <p class="shell-hint-text" data-addons-none hidden><?= Lang::e('shell.addons.none', $__an) ?></p>
-        <p class="shell-hint-text"><?= Lang::e('shell.addons.hint', $__an) ?></p>
-        <?php /* owner 2026-11-22: "there should be a link to the library" (opens on this app's add-ons). Absolute (closing 0.11, FX.458): a packed browser
-                 edition or Studio has no /library of its own, and the edition packer refuses root-relative links; devshell_app() exists only there. */ ?>
-        <p class="shell-acc-actions"><a class="btn btn-sm btn-primary" href="<?= e((function_exists('devshell_app') ? 'https://getcadcraft.com' : rtrim(url('/'), '/')) . '/library/addons?app=' . (RoadmapCatalog::keyForSlug($app['slug']) ?? $app['slug'])) ?>" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?= Lang::e('shell.addons.library') ?></a></p>
-        <p class="shell-hint-text shell-addon-dev" data-addons-dev hidden><?= Lang::e('shell.addons.dev') ?></p>
-        <?php if (!empty($__build['is_dev'])): /* The owner, 2026-12-09: "make the (?) button visibility an option in Settings > Global > Addon-Options". The floating
+        <div data-keep="list" data-addons-set hidden>
+          <ul class="shell-addons" data-addons-list></ul>
+          <p class="shell-hint-text" data-addons-none hidden><?= Lang::e('shell.addons.none', $__an) ?></p>
+          <p class="shell-hint-text shell-addon-dev" data-addons-dev hidden><?= Lang::e('shell.addons.dev') ?></p>
+        </div>
+        <div data-keep="end">
+          <p class="shell-hint-text"><?= Lang::e('shell.addons.hint', $__an) ?></p>
+          <?php if (!empty($__build['is_dev'])): /* The owner, 2026-12-09: "make the (?) button visibility an option in Settings > Global > Addon-Options". The floating
                  "What can I do here?" button exists in lab builds only, so the row does too. Kept in the shared entry cc-settings-global (app-settings.js
                  GFIELDS "whatcan"): every open app follows at once. The two texts get keys of their own when the tree is released (a new key in
                  lang/shell/en.json would change every released page today); until then the English words stand in. */ ?>
@@ -615,13 +652,8 @@ if (!empty($__build['dir']) && is_file($__build['dir'] . '/app-busy.js') && (!em
         <label class="shell-check"><input type="checkbox" name="whatcan" checked> Show the (?) button: <?= Lang::e('shell.whatcan.title') ?></label>
         </section>
         <?php endif; ?>
+        </div>
       </fieldset>
-      <?php /* owner 2026-12-12: what the account keeps for the person is its own group in the list, "Account" (first in the Global list; app-settings.js custom groups):
-                 Your account (who is signed in, Sign out, the online profile), Account sync (settings, swatches, palettes, material sets) and Your add-ons. The group's name is lab-only English, like the words of Account sync. */ ?>
-      <!-- i18n-ignore: lab-only English stand-in for the group name (no new key in lang/shell/en.json for a lab-only change) -->
-      <fieldset class="shell-set shell-set-wide" data-sec-group="account" data-sec-group-label="Account" data-sec-order="1" data-account-info-set hidden></fieldset>
-      <fieldset class="shell-set shell-set-wide" data-sec-group="account" data-sec-order="2" data-account-sync-set hidden></fieldset>
-      <fieldset class="shell-set shell-set-wide" data-sec-group="account" data-sec-order="3" data-addons-account-set hidden></fieldset>
       <?php if (!$__shell_07): ?>
       <p class="shell-hint-text" data-wide-only hidden><?= Lang::e('shell.settings.wide_only') ?></p>
       <?php endif; ?>

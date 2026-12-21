@@ -136,5 +136,13 @@ section('the fixture (no line codes) builds the same surface as before');
   ok(p.egBreaklines().filter((b) => b.fromGroup).map((b) => b.name).sort().join() === 'FL,RIDGE,TBN,TBS', 'one breakline per group');
 }
 
+// the CSV of the description keys: a cell a spreadsheet would run as a formula, or one led by a tab or a carriage return, gets a leading '
+{
+  const { keysToCsv } = await import(pathToFileURL(path.join(REPO, 'public_html/assets/apps/civilcraft/dev/codes-ui.js')).href);
+  const cells = ['=1+1', '+1', '-1', '@A', '\tTAB', '\rCR'];
+  const out = keysToCsv(cells.map((c) => ({ code: c, group: '', use: '', existing: false, label: c })));
+  ok(cells.every((c) => out.includes("'" + c)) && out.includes('"\'\rCR"'), 'CSV export guards a leading = + - @, tab and carriage return');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

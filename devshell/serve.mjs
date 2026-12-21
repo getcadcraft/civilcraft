@@ -55,6 +55,11 @@ function inside(base, rel) {
   return p === base || p.startsWith(base + path.sep) ? p : null;
 }
 
+/** Decode a URL pathname; null when it is not valid percent-encoding (a malformed request is answered with 400). */
+export function decodePathname(pathname) {
+  try { return decodeURIComponent(pathname); } catch { return null; }
+}
+
 /** The local file for a URL path (may not exist yet for vendor files). {file, vendor?: {lib, ver, rest}} | null */
 export function mapUrl(pathname) {
   let m;
@@ -131,7 +136,9 @@ export function start(opts = {}) {
       res.writeHead(200, { ...head, 'Content-Type': MIME['.html'] });
       return res.end(req.method === 'HEAD' ? undefined : html);
     }
-    const hit = mapUrl(decodeURIComponent(u.pathname));
+    const pathname = decodePathname(u.pathname);
+    if (pathname === null) { res.writeHead(400, { ...head, 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Bad request: malformed URL'); }
+    const hit = mapUrl(pathname);
     if (!hit || !hit.file) { res.writeHead(404, head); return res.end('Not in the dev shell: ' + u.pathname); }
     let file = hit.file;
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) { res.writeHead(404, head); return res.end(); }

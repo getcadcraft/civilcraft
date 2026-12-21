@@ -96,6 +96,85 @@ export async function run({ ok, close, section, APP }) {
   code = '';
   try { S.pickWeighted(5, [0, 0], 1); } catch (e) { code = e.code; }
   ok(code === 'bad-weights', 'weights that are all 0 are refused');
+  // ---- 0.16 MW.1146: tufts, pattern, thickness ----
+  section('Scatter copies: tufts and pattern (0.16 MW.1146)');
+  {
+    // goal 1: tufts off and strength 0 give today's matrices number for number (today's numbers written down as hashes of the 0.13 results)
+    const hash = (x) => { const t = JSON.stringify(x); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
+    const vo = { sizeMin: 0.5, sizeMax: 2, turnMax: 90, tiltMax: 10, ramp: 0.3, seed: 7 };
+    const base = { rand: S.scatterRandom(area, { count: 60, minDist: 80, seed: 7 }), sun: S.scatterSunflower(area, { count: 80, spacing: 60 }), spi: S.scatterSpiral(area, { turns: 3, r0: 100, r1: 700, step: 90 }) };
+    const off = { rand: S.scatterRandom(area, { count: 60, minDist: 80, seed: 7, thick: { size: 500, strength: 0 } }), sun: base.sun, spi: base.spi };
+    for (const k of ['rand', 'sun', 'spi']) {
+      const t1 = S.tufts(base[k].points, { tuft: 1, radius: 300, seed: 7 });
+      ok(JSON.stringify(t1) === JSON.stringify(base[k].points) && JSON.stringify(off[k]) === JSON.stringify(base[k]), 'tuft 1 and strength 0 change no place (' + k + ')');
+      ok(JSON.stringify(S.vary(base[k].points, { ...vo, pattern: { size: 500, strength: 0 } })) === JSON.stringify(S.vary(base[k].points, vo)), 'pattern strength 0 changes no matrix (' + k + ')');
+    }
+    // compare with the committed 0.13 file, when git can give it
+    try {
+      const { execFileSync } = await import('node:child_process');
+      const fs = await import('node:fs'), os = await import('node:os');
+      const old = execFileSync('git', ['show', 'HEAD:public_html/assets/apps/modelcraft/dev/scatter-copies.js'], { cwd: ROOT, encoding: 'utf8' });
+      if (!/tufts/.test(old)) {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-old-'));
+        fs.writeFileSync(path.join(dir, 'scatter-copies.js'), old.replace("'./scale-each.js'", JSON.stringify(pathToFileURL(path.join(APP, 'scale-each.js')).href)));
+        const O = await import(pathToFileURL(path.join(dir, 'scatter-copies.js')));
+        const oldAll = { r: O.scatterRandom(area, { count: 60, minDist: 80, seed: 7 }), s: O.scatterSunflower(area, { count: 80, spacing: 60 }), p: O.scatterSpiral(area, { turns: 3, r0: 100, r1: 700, step: 90 }) };
+        ok(hash([oldAll.r, oldAll.s, oldAll.p, O.vary(oldAll.r.points, vo), O.vary(oldAll.s.points, vo)]) === hash([base.rand, base.sun, base.spi, S.vary(base.rand.points, vo), S.vary(base.sun.points, vo)]), 'places and matrices equal the 0.13 module, all three layouts');
+      }
+    } catch (e) { ok(false, "0.13 comparison could not run: " + e.message); }
+    // goal 2: random 50 places, 5 in a tuft, radius 300 mm
+    const sq40 = S.areaOfFaces(sq(2000));
+    const pl = S.scatterRandom(sq40, { count: 50, seed: 11 }).points, tf = S.tufts(pl, { tuft: 5, radius: 300, seed: 11 });
+    ok(tf.length === 250 && JSON.stringify(tf) === JSON.stringify(S.tufts(pl, { tuft: 5, radius: 300, seed: 11 })) && JSON.stringify(tf) !== JSON.stringify(S.tufts(pl, { tuft: 5, radius: 300, seed: 12 })), 'tufts: 250 copies, same seed same, other seed other');
+    ok(tf.every((q, i) => { const o = pl[Math.floor(i / 5)]; const d = Math.hypot(q.p[0] - o.p[0], q.p[1] - o.p[1], q.p[2] - o.p[2]); return d <= 300 + 1e-9 && (i % 5 || d === 0); }), 'every copy within 300 of its place, the first of each tuft on it');
+    const rs = tf.filter((q, i) => i % 5).map((q, j) => { const i = j + Math.floor(j / 4) + 1; return Math.hypot(q.p[0] - pl[Math.floor(i / 5)].p[0], q.p[1] - pl[Math.floor(i / 5)].p[1]) / 300; });
+    ok(rs.filter((r) => r < 0.7071).length / rs.length > 0.4 && rs.filter((r) => r < 0.7071).length / rs.length < 0.6, 'tuft spots even over the disc (half inside r/√2)');
+    const roof = S.scatterRandom(tilt, { count: 40, seed: 5 }).points, rt = S.tufts(roof, { tuft: 4, radius: 100, seed: 5 });
+    ok(rt.every((q) => close(q.p[2], q.p[1] / 2, 1e-6)), 'tufts on a tilted plane stay in that plane');
+    // goal 3
+    ok(S.tufts(base.sun.points, { tuft: 3, radius: 50, seed: 7 }).length === base.sun.points.length * 3 && S.tufts(base.spi.points, { tuft: 3, radius: 50, seed: 7 }).length === base.spi.points.length * 3, 'sunflower and spiral take tufts');
+    // goal 4
+    let c4 = '', n4 = 0;
+    try { S.tufts(S.scatterRandom(area, { count: 1000, seed: 1 }).points, { tuft: 50, radius: 10, seed: 1 }); } catch (e) { c4 = e.code; n4 = e.count; }
+    ok(c4 === 'too-many' && n4 === 50000, 'places × copies above the most is refused with the full number');
+    let c4b = '';
+    try { S.tufts(pl, { tuft: 2, radius: 0, seed: 1 }); } catch (e) { c4b = e.code; }
+    ok(c4b === 'bad-tuft-radius', 'a tuft with radius 0 is refused in words');
+    // goal 5: 40 m square, 2000 copies, size 0.5 to 2
+    const big40 = S.areaOfFaces(sq(40000)), P = S.scatterRandom(big40, { count: 2000, seed: 3 }).points;
+    const sizeOf = (m) => Math.hypot(m[0], m[1], m[2]);
+    const sd = (a) => { const mu = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - mu) ** 2, 0) / a.length); };
+    const nearSpread = (sizes) => {   // spread of the difference of a copy to its nearest neighbor, over the spread of all (grid for speed)
+      const cell = 1500, g = new Map(), key = (i, j) => i + ',' + j;
+      P.forEach((q, i) => { const k = key(Math.floor(q.p[0] / cell), Math.floor(q.p[1] / cell)); (g.get(k) || g.set(k, []).get(k)).push(i); });
+      const diffs = [];
+      P.forEach((q, i) => {
+        let best = -1, bd = Infinity; const ci = Math.floor(q.p[0] / cell), cj = Math.floor(q.p[1] / cell);
+        for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const j of g.get(key(ci + a, cj + b)) || []) if (j !== i) { const d = Math.hypot(P[j].p[0] - q.p[0], P[j].p[1] - q.p[1]); if (d < bd) { bd = d; best = j; } }
+        if (best >= 0) diffs.push(sizes[i] - sizes[best]);
+      });
+      return Math.sqrt(diffs.reduce((x, y) => x + y * y, 0) / diffs.length / 2) / sd(sizes);
+    };
+    const mk = (strength) => S.vary(P, { sizeMin: 0.5, sizeMax: 2, turnMax: 180, tiltMax: 20, seed: 3, pattern: { size: 5000, strength } });
+    const s0 = mk(0).map(sizeOf), s5 = mk(0.5).map(sizeOf), s1 = mk(1).map(sizeOf);
+    const r0 = nearSpread(s0), r5 = nearSpread(s5), r1 = nearSpread(s1);
+    ok(r1 < 0.45 && r1 < r5 && r5 < r0 && r0 > 0.9, 'sizes: near-neighbor spread over total spread ' + r0.toFixed(2) + ' (independent), ' + r5.toFixed(2) + ' (0.5), ' + r1.toFixed(2) + ' (1)');
+    ok(Math.min(...s1) < 0.75 && Math.max(...s1) > 1.7, 'pattern 1: small and large copies exist (' + Math.min(...s1).toFixed(2) + ' to ' + Math.max(...s1).toFixed(2) + ')');
+    const tl = (V) => V.map((m) => Math.acos(Math.min(1, m[10] / sizeOf(m))));
+    const t1 = tl(mk(1)), z1 = sizeOf(mk(1)[0]);
+    const cor = (a, b) => { const ma = a.reduce((x, y) => x + y) / a.length, mb = b.reduce((x, y) => x + y) / b.length; let sab = 0, saa = 0, sbb = 0; a.forEach((x, i) => { sab += (x - ma) * (b[i] - mb); saa += (x - ma) ** 2; sbb += (b[i] - mb) ** 2; }); return sab / Math.sqrt(saa * sbb); };
+    ok(Math.abs(cor(s1, t1)) < 0.5 && sd(t1) > 0.02 && z1 > 0, 'tilt follows a pattern of its own: correlation with size ' + cor(s1, t1).toFixed(2));
+    let cp = '';
+    try { S.vary(P.slice(0, 5), { sizeMin: 1, sizeMax: 2, seed: 1, pattern: { size: 0, strength: 1 } }); } catch (e) { cp = e.code; }
+    ok(cp === 'bad-patch', 'patch size 0 refused in words, no division by zero');
+    // goal 6: thickness
+    const cells = (pts) => { const m = new Map(); for (const q of pts) { const k = Math.floor(q.p[0] / 5000) + ',' + Math.floor(q.p[1] / 5000); m.set(k, (m.get(k) || 0) + 1); } return [...Array(64).keys()].map((i) => m.get((i % 8) + ',' + Math.floor(i / 8)) || 0); };
+    const plain = S.scatterRandom(big40, { count: 2000, seed: 3 }), thk = S.scatterRandom(big40, { count: 2000, seed: 3, thick: { size: 5000, strength: 1 } });
+    ok(thk.points.length === 2000 && thk.unplaced === 0 && sd(cells(thk.points)) > 2 * sd(cells(plain.points)), 'thickness: count per 5 m cell varies far more (' + sd(cells(thk.points)).toFixed(1) + ' against ' + sd(cells(plain.points)).toFixed(1) + '), 2000 reached');
+    const thk2 = S.scatterRandom(S.areaOfFaces(sq(100)), { count: 200, minDist: 40, seed: 1, thick: { size: 50, strength: 1 } });
+    ok(thk2.points.length + thk2.unplaced === 200 && thk2.unplaced > 0, 'thickness with no room: the rest is reported as today (' + thk2.unplaced + ')');
+    ok(JSON.stringify(thk) === JSON.stringify(S.scatterRandom(big40, { count: 2000, seed: 3, thick: { size: 5000, strength: 1 } })), 'thickness: same seed, same places');
+  }
   // the build on a model (dialog glue): one group of instances, one undo step, again replaces
   {
     const M = await import(pathToFileURL(path.join(APP, 'model.js'))), B = await import(pathToFileURL(path.join(APP, 'scatter-copies-dialog.js')));

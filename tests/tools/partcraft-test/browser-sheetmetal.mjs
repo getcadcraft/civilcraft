@@ -976,6 +976,175 @@ export async function runSegments(h) {
   ok(!h.problems.length, 'no console errors ' + h.problems.join(' | '));
 }
 
+/** 0.16: an edge flange that unfolds by a K-factor or a bend allowance of its own (the help's tab; the mesh kernel). */
+export async function runOwnBend(h) {
+  const { page, ok, pc, built, shot } = h;
+  const near = (a, b, t = 6e-4) => Math.abs(a - b) <= t;
+  const settle = async () => { await built(); await page.waitForTimeout(250); await built(); };
+  const results = () => pc(() => [...window.partcraft.regen.results].filter(([, r]) => r.status !== 'ok').map(([k, r]) => k + ': ' + r.message).join('; '));
+  const vol = () => pc(() => window.partcraft.regen.stats?.volume ?? null);
+  const box = () => pc(() => { const Q = window.partcraft.regen.mesh.positions, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < Q.length; i++) { lo[i % 3] = Math.min(lo[i % 3], Q[i]); hi[i % 3] = Math.max(hi[i % 3], Q[i]); } return hi.map((v, i) => +(v - lo[i]).toFixed(4)); });
+  const feat = (i = 'first') => pc((w) => { const l = window.partcraft.part.features.filter((x) => x.type === 'sheetflange'); return JSON.parse(JSON.stringify(w === 'first' ? l[0] : l.at(-1))); }, i);
+  const openJson = async (t) => {
+    await pc((x) => window.partcraft.openText(x, 'Tab.partcraft.json'), t); await settle();
+    await pc(() => document.querySelector('dialog[data-autosave-dialog]')?.close());
+    await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); });
+  };
+  /** The help's tab: 100 × 60 plate, t 2, r 2, K 0.44, a 90° flange with a round tab and two holes. */
+  const make = (opt = {}) => pc((o) => {
+    const { P, S } = window.partcraft;
+    const front = { kind: 'base', name: 'front' };
+    const part = P.newPart('Tab');
+    const sk = S.newSketch(); S.addRect(sk, [0, 0], [100, 60]);
+    const lines = sk.entities.filter((e) => e.type === 'line').map((e) => e.id);
+    const s = P.addFeature(part, 'sketch', { plane: front, sketch: sk });
+    const base = P.addFeature(part, 'sheetbase', { sketch: s.id, t: 2, r: 2, k: 0.44, ...(o.table ? { table: { kind: 'allowance', rows: [[2, 2, 90, 6]] } } : {}) });
+    const t = S.newSketch();
+    S.addLine(t, [30, 0], [70, 0]); S.addLine(t, [70, 0], [70, 10]); S.addArc(t, [50, 10], [70, 10], [30, 10]); S.addLine(t, [30, 10], [30, 0]);
+    for (const x of [40, 60]) S.addCircle(t, [x, 12], 2.5);
+    const os = P.addFeature(part, 'sketch', { plane: front, sketch: t });
+    const edge = (i, y) => ({ faces: [`${base.id}.end`, `${base.id}.side:${lines[i]}`], at: [50, y, 2] });
+    if (o.segments) P.addFeature(part, 'sheetflange', { edge: edge(2, 60), angle: 90, length: 20, segments: [{ start: 0, width: 30, length: 20, angle: 90 }, { start: 60, width: 30, length: 20, angle: 45 }] });
+    else P.addFeature(part, 'sheetflange', { edge: edge(2, 60), angle: 90, length: 20, profile: os.id });
+    if (o.second) P.addFeature(part, 'sheetflange', { edge: edge(0, 0), angle: 90, length: 20 });
+    if (o.param) part.params = { vars: [{ name: 'kk', expr: '0.2' }], links: [] };
+    return JSON.stringify(part);
+  }, opt);
+  const select = async (w = 'first') => { const f = await feat(w); await pc((id) => window.partcraft.selectFeature(id), f.id); await page.waitForTimeout(150); return f; };
+  const unfold = () => page.locator('[data-props] select', { has: page.locator('option[value="allowance"]') }).first();
+  const choose = async (v) => { await unfold().selectOption(v); await settle(); };
+  const type = async (key, v) => { const f = await feat(); const i = page.locator(`[data-props] input[data-param-key="${f.id}.${key}"]`).first(); await i.fill(String(v)); await i.press('Enter'); await settle(); };
+  const layFlat = async () => {
+    if (await page.locator('[data-props] [data-sheet-flat]').count()) await page.click('[data-props] [data-sheet-flat]');
+    await page.waitForSelector('[data-sheet-flat-facts]', { timeout: 30000 });
+    const facts = (await page.textContent('[data-sheet-flat-facts]')).replace(/\s+/g, ' ');
+    const list = (await page.locator('[data-sheet-bend-list] li').allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim());
+    const m = /([\d.]+) × ([\d.]+)/.exec(facts);
+    return { facts, list, w: +m[1], h: +m[2] };
+  };
+  /** Save DXF → its height and width over lines, arcs and circles, and how far the first hole's centre is from the first bend line. */
+  const dxf = async (name) => {
+    const [d] = await Promise.all([page.waitForEvent('download'), page.click('[data-sheet-dxf]')]);
+    const file = path.join(h.OUT, name + '.dxf'); await d.saveAs(file);
+    const t = fs.readFileSync(file, 'utf8').split(/\r?\n/).map((x) => x.trim()), out = [];
+    let e = null;
+    for (let i = 0; i + 1 < t.length; i += 2) { if (t[i] === '0') { if (e) out.push(e); e = { type: t[i + 1], xs: [], ys: [] }; } else if (e) { if (t[i] === '10') e.xs.push(+t[i + 1]); if (t[i] === '20') e.ys.push(+t[i + 1]); e[t[i]] = t[i + 1]; } }
+    if (e) out.push(e);
+    const xs = [], ys = [];
+    for (const q of out) {
+      if (q.type === 'LINE') { xs.push(+q['10'], +q['11']); ys.push(+q['20'], +q['21']); }
+      else if (q.type === 'LWPOLYLINE' || q.type === 'VERTEX') { xs.push(...q.xs); ys.push(...q.ys); }
+      else if (q.type === 'CIRCLE') { xs.push(+q['10']); ys.push(+q['20']); }
+      else if (q.type === 'ARC') {
+        const a0 = +q['50'], sw = ((+q['51'] - a0) % 360 + 360) % 360, r = +q['40'];
+        for (const a of [0, sw, ...[0, 90, 180, 270, 360, 450, 540, 630].map((x) => x - a0).filter((x) => x > 0 && x < sw)]) { xs.push(+q['10'] + r * Math.cos((a0 + a) * Math.PI / 180)); ys.push(+q['20'] + r * Math.sin((a0 + a) * Math.PI / 180)); }
+      }
+    }
+    const bend = out.find((q) => q.type === 'LINE' && q['8'] === 'BEND'), hole = out.find((q) => q.type === 'CIRCLE');
+    return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), hole: bend && hole ? Math.abs(+hole['20'] - +bend['20']) : null };
+  };
+  const save = async (name) => {
+    await pc(() => document.activeElement?.blur());
+    const [d] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+    const file = path.join(h.OUT, name + '.partcraft.json'); await d.saveAs(file);
+    return fs.readFileSync(file, 'utf8');
+  };
+
+  console.log('\n== a flange with its own K-factor or bend allowance');
+  if ((await page.evaluate(() => document.querySelector('main').dataset.activeWorkspace)) !== 'design') { await page.selectOption('[data-workspace]', 'design'); await page.waitForTimeout(300); }
+  await openJson(await make());
+  await select();
+  let fl = await layFlat();
+  const V0 = await vol(), B0 = JSON.stringify(await box());
+  ok(fl.w === 100 && near(fl.h, 94.524) && !(await results()), `1. the help's tab: blank ${fl.w} × ${fl.h}; folded volume ${V0}, box ${B0} ${await results()}`);
+  ok((await unfold().inputValue()) === 'sheet' && (await unfold().locator('option').allTextContents()).join('|') === 'The sheet\'s setting|K-factor of its own|Bend allowance', 'Unfold this bend by: three choices, the sheet\'s setting chosen');
+  let d = await dxf('own-sheet');
+  const hole0 = d.hole;
+  ok(near(d.h, 94.524) && near(hole0, 14.262), `DXF ${d.w.toFixed(3)} × ${d.h.toFixed(3)}, hole ${hole0.toFixed(3)} beyond the bend line`);
+
+  await choose('k');
+  await type('ownK', 0.33);
+  fl = await layFlat(); d = await dxf('own-k');
+  ok(near(fl.h, 94.178) && near(d.h, 94.178) && near(hole0 - d.hole, 0.173, 1.1e-3), `2. K-factor of its own 0.33: blank ${fl.w} × ${fl.h}, DXF ${d.h.toFixed(3)}, hole ${d.hole.toFixed(3)} (${(hole0 - d.hole).toFixed(3)} nearer)`);
+  ok(/K 0\.33 of this bend/.test(fl.list[0]), '   bend list: ' + fl.list[0]);
+  ok((await vol()) === V0 && JSON.stringify(await box()) === B0, `7. folded volume and box unchanged (${await vol()})`);
+  await shot('own-1-k');
+  await type('ownK', 0.6);
+  const refusal = await h.statusText(), after = await feat();
+  const bubble = (await page.locator('body').innerText()).split('\n').filter((x) => /0\.5/.test(x)).slice(0, 3).join(' / ');
+  ok(after.ownK === 0.33 && /0\.5/.test(refusal + bubble), `8. K 0.6 typed: not taken (still ${after.ownK}); said: ${refusal} | ${bubble}`);
+  await shot('own-2-k-refused');
+  await page.keyboard.press('Escape'); await select();
+
+  await choose('allowance');
+  await type('ownBa', 5);
+  fl = await layFlat(); d = await dxf('own-ba');
+  ok(near(fl.h, 95) && near(d.h, 95) && /typed for this bend/.test(fl.list[0]), `3. Bend allowance 5: blank ${fl.w} × ${fl.h}, DXF ${d.h.toFixed(3)}; ${fl.list[0]}`);
+  ok((await vol()) === V0 && JSON.stringify(await box()) === B0, '7. folded volume and box unchanged');
+  await shot('own-3-allowance');
+  await pc(() => document.activeElement?.blur());
+  await page.keyboard.press('Control+z'); await settle();
+  const u1 = await feat();
+  await page.keyboard.press('Control+z'); await settle();
+  const u2 = await feat();
+  ok(u1.unfold === 'allowance' && u1.ownBa !== 5 && u2.unfold === 'k' && u2.ownK === 0.33, `one undo step per change (undo → allowance ${u1.ownBa}, again → ${u2.unfold} ${u2.ownK})`);
+  await page.keyboard.press('Control+y'); await settle(); await page.keyboard.press('Control+y'); await settle();
+  await select();
+  ok((await feat()).ownBa === 5, 'redo: allowance 5 again');
+
+  await choose('sheet');
+  fl = await layFlat();
+  let text = await save('own-off');
+  let j = JSON.parse(text);
+  ok(near(fl.h, 94.524) && !/"unfold"|"ownK"|"ownBa"/.test(text) && j.version < 142, `4. The sheet's setting again: ${fl.h}; no keys in the file, version ${j.version}`);
+
+  await openJson(await make({ second: true }));
+  await select(); await choose('k'); await type('ownK', 0.33);
+  fl = await layFlat();
+  ok(fl.list.length === 2 && /allowance 4\.178.*K 0\.33 of this bend/.test(fl.list.join(' ')) && /allowance 4\.524/.test(fl.list.join(' ')), '5. a second flange stays on 0.44: ' + fl.list.join(' || '));
+  await openJson(await make({ second: true, table: true }));
+  await select(); await choose('k'); await type('ownK', 0.33);
+  fl = await layFlat();
+  ok(/allowance 4\.178/.test(fl.list.join(' ')) && /allowance 6 mm/.test(fl.list.join(' ')), '6. with a bend table: own K does not read it, the other flange does: ' + fl.list.join(' || '));
+
+  await openJson(await make({ param: true }));
+  await select(); await choose('k'); await type('ownK', 'kk');
+  fl = await layFlat();
+  const linked = await pc(() => JSON.stringify(window.partcraft.part.params.links));
+  ok(near(fl.h, 93.77) && /ownK/.test(linked), `8. own K tied to the parameter kk = 0.2: blank ${fl.h}; ${linked}`);
+  await pc(() => { const P0 = JSON.parse(JSON.stringify(window.partcraft.part)); P0.params.vars[0].expr = '0.5'; P0.features.find((x) => x.type === 'sheetflange').ownK = 0.5; window.__p = JSON.stringify(P0); });
+  await openJson(await pc(() => window.__p));
+  await select();
+  fl = await layFlat();
+  ok(near(fl.h, 90 + (Math.PI / 2) * 3), `   kk = 0.5: blank ${fl.h}`);
+  await choose('sheet');
+  ok((await pc(() => window.partcraft.part.params?.links?.length || 0)) === 0 && !(await results()), '   back to the sheet\'s setting: the equation goes with the number');
+
+  await openJson(await make({ segments: true }));
+  await select(); await choose('allowance');
+  let said = await h.statusText();
+  ok(!(await feat()).unfold && /different angles/.test(said) && (await unfold().inputValue()) === 'sheet', `8. pieces at 90° and 45°: allowance refused: ${said}`);
+  await shot('own-4-segments-refused');
+  await choose('k'); await type('ownK', 0.33);
+  ok((await feat()).ownK === 0.33 && !(await results()), '   K-factor accepted, builds ' + await results());
+  fl = await layFlat();
+  ok(fl.list.length === 2 && fl.list.every((x) => /K 0\.33 of this bend/.test(x)), '   both bends: ' + fl.list.join(' || '));
+
+  await openJson(await make());
+  await select(); await choose('allowance'); await type('ownBa', 5);
+  text = await save('own-saved');
+  j = JSON.parse(text);
+  await h.open();
+  await pc(() => { document.querySelectorAll('[data-autosave-dialog]').forEach((x) => x.close?.()); });
+  if ((await page.evaluate(() => document.querySelector('main').dataset.activeWorkspace)) !== 'design') { await page.selectOption('[data-workspace]', 'design'); await page.waitForTimeout(300); }
+  await openJson(text);
+  await select();
+  fl = await layFlat(); d = await dxf('own-reopened');
+  ok(j.version === 142 && near(fl.h, 95) && near(d.h, fl.h) && near(d.w, fl.w), `9. saved (version ${j.version}), page reloaded, opened, laid flat ${fl.w} × ${fl.h}; DXF ${d.w.toFixed(3)} × ${d.h.toFixed(3)}`);
+  await shot('own-5-reopened');
+  ok(!h.problems.length, 'no console errors ' + h.problems.join(' | '));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { startHarness, cliArgs } = await import('./browser-harness.mjs');
   const args = cliArgs();
@@ -989,6 +1158,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (process.argv.includes('--segments')) {   // MW.754: the mesh kernel, as PartCraft ships
     const h = await startHarness({ ...args, exact: false });
     try { await runSegments(h); } catch (err) { await h.failed(err); }
+    await h.finish();
+  }
+  if (process.argv.includes('--own-bend')) {   // 0.16: the mesh kernel, as PartCraft ships
+    const h = await startHarness({ ...args, exact: false });
+    try { await runOwnBend(h); } catch (err) { await h.failed(err); }
     await h.finish();
   }
   const h = await startHarness(args);

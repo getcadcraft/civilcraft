@@ -1,0 +1,1 @@
+bootstrap-icons 1.13.2 — copied from getcadcraft.com (assets/vendor/bootstrap-icons/1.13.2/ there), unchanged. See THIRD_PARTY.md.

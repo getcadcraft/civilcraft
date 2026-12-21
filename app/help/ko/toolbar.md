@@ -93,7 +93,7 @@ GIS 도구는 이 버튼 중 하나를 처음 사용하거나, GIS 파일을 열
 
 | 버튼 | 위치 | 기능 |
 |---|---|---|
-| {{ui:Open the sample site}} | 빈 평면도의 상자 | 샘플 측량을 불러옵니다(연결이 필요하며, CivilCraft를 오프라인 사용으로 저장한 경우는 예외). |
+| {{ui:Try a sample file}} | 빈 평면도의 상자 | 샘플 측량을 불러옵니다(연결이 필요하며, CivilCraft를 오프라인 사용으로 저장한 경우는 예외). |
 | {{ui:Remove the boundary}} | 왼쪽 패널, 지표면 | 외곽 경계를 제거합니다. |
 | {{ui:Remove drawn breaklines}} | 왼쪽 패널, 지표면 | 도구로 그린 모든 단절선을 제거합니다(단절선 그룹은 제외). |
 | {{ui:Rebuild the surface from the points}} | 왼쪽 패널, 지표면(LandXML 지표면에만 해당) | LandXML TIN을 버리고 점으로부터 다시 만듭니다. 실행 취소할 수 없습니다. |

@@ -24,7 +24,7 @@ CivilCraft rulează astăzi ca o versiune timpurie pentru browser, încă în lu
 
 1. Deschideți CivilCraft în browser.
 2. Așteptați până se umple ecranul: o bară de instrumente în partea de sus, un panou în stânga, planul în mijloc și un panou **Proprietăți** în dreapta.
-3. Pe un plan gol vedeți o casetă intitulată **Începeți cu punctele de releveu**. Ea listează primii pași și are un link, {{ui:Open the sample site}}.
+3. Pe un plan gol vedeți o casetă intitulată **Începeți cu punctele de releveu**. Ea listează primii pași și are un link, {{ui:Try a sample file}}.
 
 Pentru a folosi CivilCraft mai târziu fără conexiune, faceți clic pe {{ui:Save for offline}} din bara aplicației și așteptați {{ui:Offline ready}}. Include acest ajutor, amplasamentul demonstrativ și bibliotecile 3D și GIS. Vedeți [Offline](common:offline). Apăsați {{key:F1}} sau faceți clic pe {{ui:Help}} oricând, pentru a deschide acest ajutor lângă aplicație.
 
@@ -32,7 +32,7 @@ Pentru a folosi CivilCraft mai târziu fără conexiune, faceți clic pe {{ui:Sa
 
 Amplasamentul demonstrativ este un mic releveu în picioare SUA: 276 de puncte în coordonate State Plane, o creastă, un șanț de scurgere cu linie de curgere și două muchii de mal. Vine odată cu aplicația, deci puteți urmări fără un fișier propriu.
 
-1. Faceți clic pe {{ui:Open the sample site}} din caseta de pe plan.
+1. Faceți clic pe {{ui:Try a sample file}} din caseta de pe plan.
    Se deschide dialogul **Import puncte**. Spune „Citite 276 de puncte ca PNEZD (din rândul de antet), separate prin virgule.” și arată primele rânduri.
 2. Faceți clic pe {{ui:Import}}.
    Planul se umple cu puncte, curbe de nivel și marginea modelului de teren. Bara de stare de jos spune că punctele au fost importate și câte triunghiuri are modelul de teren (546).

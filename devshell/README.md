@@ -8,8 +8,9 @@ node devshell/serve.mjs            # Node 20.19 or newer; no packages to install
 ```
 
 - `?space=model` / `?space=paper` — dark or light theme.
-- `?lang=es-MX` — another language (when the app has `app/lang/es-MX.json`); `?lang=en-XA` shows every translated
-  string accented and 40% longer, so text that skipped the language files stands out.
+- `?lang=es-MX` — another language (when the app has `app/lang/es-MX.json`; needs PHP: without PHP the pre-rendered
+  page stays English); `?lang=en-XA` shows every translated string accented and 40% longer, so text that skipped the
+  language files stands out.
 - `--port 8080`, `--host 0.0.0.0`, `--offline` (never download libraries).
 
 ## Tests

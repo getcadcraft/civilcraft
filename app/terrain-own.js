@@ -18,15 +18,29 @@ import { writeDxf } from './dxf.js';
 import { flatten } from './featureline.js';
 import { pointInPoly } from './tin.js';
 
+/** A terrain's own display: what is ticked under "Shown on its own", each with its element style. */
 export function terrainContourItems(project, tn, mm) {
   const B = project.terrainBuilt(tn);
   if (!B.surface) return [];
   const d = project.state.display;
-  return planScene({
-    units: project.state.units, surface: B.surface,
-    contours: { interval: Number(d.interval) || 1, major: Number(d.major) || 5, list: project.terrainContours(tn) },
-  }, { mmPerUnit: mm, show: { triangles: false, outline: false, contours: true, labels: d.labels !== false, breaklines: false, points: false, pointLabels: false, slopes: false, alignments: false, pads: false } }).items;
+  const tri = !!tn.triangles && !d.triangles;   // with Triangles on for the whole plan the terrain's are already there
+  if (!tn.contours && !tri && !tn.edge && !tn.points && !tn.breaklines && !tn.slopes) return [];
+  const items = planScene({
+    units: project.state.units, surface: B.surface, breaklines: tn.breaklines ? B.data.breaklines : [], points: tn.points ? B.data.points : [],
+    contours: tn.contours ? { interval: Number(tn.interval || d.interval) || 1, major: Number(tn.major || d.major) || 5, list: project.terrainContours(tn) } : null,
+  }, { mmPerUnit: mm, show: { triangles: tri, outline: !!tn.edge, contours: !!tn.contours, labels: tn.labels ?? d.labels !== false, breaklines: !!tn.breaklines, points: !!tn.points, pointLabels: false, slopes: !!tn.slopes, alignments: false, pads: false } }).items;
+  for (const it of items) {
+    if (!Object.hasOwn(TERRAIN_LAYERS, it.layer)) continue;
+    const [type, key] = TERRAIN_LAYERS[it.layer];
+    it.st = { type, name: tn.es?.[key] || tn.es?.surface || '', existing: !!tn.existing };
+  }
+  return items;
 }
+const TERRAIN_LAYERS = {
+  'C-TOPO-MAJR': ['Terrain contour major', 'contours'], 'C-TOPO-MINR': ['Terrain contour minor', 'contours'], 'C-TOPO-TEXT': ['Terrain contour major', 'labels'],
+  'C-TOPO-TINN': ['Terrain triangles', 'triangles'], 'C-TOPO-BNDY': ['Terrain boundary', 'edge'], 'C-TOPO-SLOP': ['Terrain slope arrows', 'slopes'],
+  'C-TOPO-BRKL': ['Terrain breaklines', 'breaklines'], 'V-NODE': ['Terrain points', 'points'],
+};
 
 export function terrainLandXml(project, tn, { date = new Date(), name = null } = {}) {
   const s = project.state, B = project.terrainBuilt(tn);

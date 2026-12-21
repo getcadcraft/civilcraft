@@ -31,7 +31,7 @@ async function startup(view, layout) {
   await ctx.addInitScript(l => { try { localStorage.setItem('cc-workspace', l); localStorage.setItem('cc-super-home', 'off'); } catch { /* no storage */ } }, layout);   // Home off, as the other Super tests: the window itself starts
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e.message)));
-  await page.goto('https://getcadcraft.com/lab/supercadcraft#editor', { waitUntil: 'load' });
+  await page.goto('https://getcadcraft.com/lab/supercadstudio#editor', { waitUntil: 'load' });
   await page.waitForFunction(() => window.superWindow && window.superWindow.ready, null, { timeout: 40000 }); await page.evaluate(() => window.superWindow.ready);
   // the view in front, as a person puts it there; the window opens with it next time
   if (view === 'model') { if (await page.locator('[data-pb-panel="model"]').count()) await page.click('[data-pb-panel="model"]'); else await page.evaluate(() => { const w = window.superWindow; w.M.showPanel(w.state, 'model'); w.M.setActiveTab(w.state, 'model'); w.render(); }); } else { await page.click('[data-ws-tab="build"]').catch(() => {}); await page.click('[data-panel-tab="bim"]').catch(() => {}); }

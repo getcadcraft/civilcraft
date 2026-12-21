@@ -11,9 +11,28 @@
  * Each run is one layout and one unit system (about a minute); no argument runs classic and ?workspace=pro-cad1, metric and inch.
  */
 import fs from 'node:fs';
-import { openLab } from '../shell-test/lab-page.mjs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, labCookie } from '../gpu-remote/browser.mjs';
 
-const OUT = '/var/www/CADCRAFT/getcadcraft.com/tmp/shots/msg1213b-bf/';
+/** The same small lab opener the page tests use, on the launcher that also runs on the workstation (a browser is never started on the VPS). */
+async function openLab() {
+  const browser = await launch({ webgl: true });
+  return {
+    async page(slug, { viewport, storage = {}, query = '' } = {}) {
+      const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', acceptDownloads: true });
+      await ctx.addCookies(labCookie());
+      await ctx.addInitScript((storage2) => { try { if (sessionStorage.getItem('lab-page-set')) return; sessionStorage.setItem('lab-page-set', '1'); localStorage.setItem('cc-fit', 'never'); localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('cc-tours', 'off'); for (const [k, v] of Object.entries(storage2)) localStorage.setItem(k, v); } catch (e) { /* private mode */ } }, storage);
+      const page = await ctx.newPage();
+      await page.goto('https://getcadcraft.com/lab/' + slug + query, { waitUntil: 'networkidle' });
+      return { ctx, page };
+    },
+    close: () => browser.close(),
+  };
+}
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const OUT = path.join(ROOT, 'tmp/shots/msg1213b-bf') + path.sep;      // relative to the repo, so the run on the workstation finds it too
 fs.mkdirSync(OUT, { recursive: true });
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const wsList = arg('ws', 'both') === 'both' ? ['classic', 'pro'] : [arg('ws')], unitList = arg('units', 'both') === 'both' ? ['metric', 'inch'] : [arg('units')];
@@ -46,7 +65,7 @@ try {
     const field = (sel) => page.evaluate((s) => document.querySelector('[data-mepcalc] ' + s)?.value, sel);
     const showPane = async () => { await page.evaluate(() => { document.querySelector('#bc-tab-calc')?.click(); }); await page.waitForSelector('[data-mepcalc]', { timeout: 20000 }); };
 
-    await openModel('/var/www/CADCRAFT/getcadcraft.com/tmp/shots/msg1213b-bf/bf.ifc');
+    await openModel(OUT + 'bf.ifc');
     await page.evaluate(() => { const b = document.querySelector('[data-model-toggle]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });
     await page.waitForTimeout(1500);
     await showPane();
@@ -54,7 +73,7 @@ try {
     await type('[data-mepc-field="ducts.equip"]', imp ? p(150) : '150');
     await inPane('[data-mepc-check="ducts"]');
     await settle();
-    ok(await page.locator('[data-mepcalc] [data-fanpt-fold]').count() === 3, 'the Ducts result carries three folds: fan point, balancing table, heat');
+    ok(await page.locator('[data-mepcalc] [data-fanpt-fold]').count() === 4, 'the Ducts result carries four folds: fan point, compare fans, balancing table, heat');
     ok((await texts('[data-mepc-fan]'))[0]?.length > 0, 'the existing fan-pressure line is still there');
 
     // 1. the fan curve (400, 300 and 0 Pa at 600 L/s...), typed in the project's units
@@ -121,9 +140,71 @@ try {
     await inPane('[data-fanpt-fold="heat"] [data-fanpt-save]');
     await settle();
 
+
+    // 3b. Compare fans (MW.1045): three typed fans against the same duct system
+    await open('cmp');
+    const cmpField = (i, k) => '[data-fan-cand="' + i + '"] [data-fanpt-field="cmp' + i + '.' + k + '"]';
+    const typeCand = async (i, name, pts, eff) => { await type(cmpField(i, 'name'), name); await type(cmpField(i, 'points'), pts.map(([a, b]) => q(a) + ', ' + p(b)).join('\n')); if (eff) await type(cmpField(i, 'eff'), String(eff)); };
+    const base = [[0, 600], [200, 520], [400, 300], [600, 0]];
+    for (let i = 0; i < 3; i++) { await inPane('[data-fan-cmp-add]'); await settle(); await open('cmp'); }
+    ok(await page.locator('[data-mepcalc] [data-fan-cand]').count() === 3, 'Add a fan three times gives three candidates');
+    await typeCand(0, 'Maker A', base, 55);
+    await typeCand(1, 'Maker B', base.map(([a, b]) => [a * 0.5, b * 0.6]), 50);
+    await typeCand(2, 'Maker C', [[200, 5], [400, 3], [600, 1]], 0);
+    await inPane('[data-fan-cmp-run]'); await settle(); await open('cmp');
+    const cr = await page.evaluate(() => [...document.querySelectorAll('[data-mepcalc] [data-fan-cmp-table] tbody tr')].map((tr) => ({ cells: [...tr.children].map((c) => c.textContent.trim()), status: tr.dataset.fanCmpStatus, best: tr.dataset.fanCmpBest || '' })));
+    console.log('        compare: ' + JSON.stringify(cr));
+    ok(cr.length === 3 && cr[0].status === 'ok' && cr[1].status === 'ok' && cr[2].status === 'short', 'the table has three rows: two with figures, one that cannot reach the system', cr.map((r2) => r2.status));
+    ok(/does not meet the duct system/.test(cr[2]?.cells[6] || '') && cr[2].cells[1] === '—', 'the third fan says it does not meet the duct system and shows no figures', cr[2]);
+    ok(cr[0].best === 'yes' && /nearest that reaches the design airflow/.test(cr[0].cells[6]) && cr[1].best === '' && /short of the design airflow/.test(cr[1].cells[6]), 'the generous fan is marked nearest that reaches design; the weak one is short', cr.map((r2) => r2.cells[6]));
+    if (imp) {
+      const hd = (await texts('[data-fan-cmp-table] thead th')).join(' ');
+      ok(/cfm/.test(hd) && /in\. w\.g\./.test(hd) && /hp/.test(hd) && /W\/cfm/.test(hd), 'inch units: the table headings are in cfm, inches of water, hp and W/cfm', hd);
+      ok(Math.abs(Number(cr[0].cells[1].replace(/,/g, '')) * LPS_CFM - 440) < 2.2 && Math.abs(Number(cr[0].cells[3]) - 118.9) < 0.3, 'a curve typed in cfm and inches of water gives the same row as its metric twin (440 L/s, 118.9 percent)', cr[0].cells);
+    }
+    ok(/Maker A is the nearest/.test((await texts('[data-fan-cmp-bestline]'))[0] || ''), 'a line names the best fan');
+    // the first row = the Fan working point fold when the same curve is typed there
+    const pmain = /([\d.,]+)\s*(?:L\/s|cfm) at ([\d.,]+)\s*(?:Pa|in\. w\.g\.)/.exec((await texts('[data-fanpt-point]'))[0] || '');
+    const pw = (await texts('[data-fanpt-power]'))[0] || '';
+    const sameNum = (a, b) => Math.abs(Number(String(a).replace(/,/g, '')) - Number(String(b).replace(/,/g, ''))) <= 1e-9 + 0.0002 * Math.abs(Number(String(b).replace(/,/g, '')));
+    ok(pmain && sameNum(cr[0].cells[1], pmain[1]) && sameNum(cr[0].cells[2], pmain[2]), 'the first row airflow and pressure equal the Fan working point fold', [cr[0].cells.slice(1, 3), pmain && pmain.slice(1, 3)]);
+    ok(pw.includes(cr[0].cells[4]) && pw.includes(cr[0].cells[5]), 'and so do its shaft power and specific fan power', [cr[0].cells.slice(4, 6), pw]);
+    ok(await page.locator('[data-mepcalc] [data-fan-cmp-chart] [data-fan-cmp-line^="fan"]').count() === 3 && await page.locator('[data-mepcalc] [data-fan-cmp-chart] [data-fan-cmp-line="system"]').count() === 1, 'the chart draws three fan curves and the system curve');
+    const dashes = await page.evaluate(() => [...document.querySelectorAll('[data-mepcalc] [data-fan-cmp-chart] [data-fan-cmp-line^="fan"]')].map((l) => l.getAttribute('stroke-dasharray') || 'solid'));
+    ok(new Set(dashes).size === 3, 'each fan curve has its own dash pattern', dashes);
+    const legend = await texts('[data-fan-cmp-legend] li');
+    ok(legend.length === 4 && legend.includes('Maker B') && legend.includes('Duct system'), 'the legend names every fan and the duct system', legend);
+    // sorting
+    await inPane('[data-fan-cmp-sort="pct"]'); await settle(); await open('cmp');
+    const order1 = await page.evaluate(() => [...document.querySelectorAll('[data-mepcalc] [data-fan-cmp-table] tbody tr')].map((tr) => tr.dataset.fanCmpRow));
+    ok(order1.join() === '1,0,2', 'the percent heading sorts the rows, rows without a point last', order1);
+    await inPane('[data-fan-cmp-sort="pct"]'); await settle(); await inPane('[data-fan-cmp-sort="pct"]'); await settle(); await open('cmp');
+    // the limit of six
+    for (let i = 0; i < 3; i++) { await inPane('[data-fan-cmp-add]'); await settle(); await open('cmp'); }
+    ok(await page.locator('[data-mepcalc] [data-fan-cand]').count() === 6, 'six fans can be added');
+    await inPane('[data-fan-cmp-add]'); await settle();
+    const lim = await page.evaluate(() => { const b = document.querySelector('[data-mepcalc] [data-fan-cmp-add]'); return { n: document.querySelectorAll('[data-mepcalc] [data-fan-cand]').length, dis: b.getAttribute('aria-disabled'), title: b.getAttribute('title'), why: document.querySelector('[data-mepcalc] [data-fan-cmp-full]')?.textContent }; });
+    ok(lim.n === 6 && lim.dis === 'true' && /Six fans are the most/.test(lim.title || '') && /Six fans/.test(lim.why || ''), 'a seventh fan cannot be added and the button says why', lim);
+    for (let i = 5; i >= 3; i--) { await inPane('[data-fan-cmp-remove="' + i + '"]'); await settle(); await open('cmp'); }
+    ok(await page.locator('[data-mepcalc] [data-fan-cand]').count() === 3, 'Remove takes the extra fans out');
+    await shot('[data-fan-cmp-table]', '5-compare');
+    // keep the list, then Use this fan on the weak fan: the fold shows it; one Undo brings the old fan back
+    await inPane('[data-fan-cmp-save]'); await settle(); await open('cmp'); await open('fan');
+    await inPane('[data-fan-cmp-use="1"]'); await settle(); await open('fan'); await open('cmp');
+    const used = (await texts('[data-fanpt-point]'))[0] || '';
+    const um = /([\d.,]+)\s*(?:L\/s|cfm) at/.exec(used);
+    ok(um && sameNum(um[1], cr[1].cells[1]) && used !== point, 'Use this fan: the Fan working point fold now shows the second fan', [used, cr[1].cells]);
+    ok(await page.locator('[data-mepcalc] [data-fan-cand]').count() === 3, 'the fan stays in the list');
+    await page.evaluate(() => { document.activeElement?.blur?.(); document.querySelector('[data-status]').textContent = ''; });
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(800);
+    await inPane('[data-mepc-check="ducts"]'); await settle(); await open('fan'); await open('cmp');
+    ok(((await texts('[data-fanpt-point]'))[0] || '') === point, 'one Undo brings the old fan back', [(await texts('[data-fanpt-point]'))[0], point]);
+    ok(await page.locator('[data-mepcalc] [data-fan-cand]').count() === 3, 'the three fans are still listed after the Undo');
+
     // 4. the saved report carries the three results
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), inPane('[data-mepc-report]')]);
     await dl.saveAs(OUT + tag + '-report.csv'); const csv = fs.readFileSync(OUT + tag + '-report.csv', 'utf8');
+    ok(/Compare fans/.test(csv) && /Maker B/.test(csv), 'the report carries the comparison table');
     ok(/Fan working point/.test(csv) && /Balancing table/.test(csv) && /Heat along the ducts/.test(csv), 'Save the report (CSV) holds the working point, the balancing table and the heat');
 
     // 5. save the model, open it again: the values are kept
@@ -143,6 +224,11 @@ try {
     ok(again[0] === point, 'after save and reopen the working point is the same', [again[0], point]);
     ok((await field('[data-fanpt-field="fan.eff"]')) === '55' && (await field('[data-fanpt-field="heat.supplyC"]')) === (imp ? '57.2' : '14') && (await field('[data-fanpt-field="heat.insMm"]')) === (imp ? '1' : '25'), 'the efficiency, the entering temperature and the insulation are still typed in the boxes');
     ok(((await field('[data-fanpt-field="fan.points"]')) || '').split('\n').length === 4, 'the four curve points are kept');
+    await open('cmp');
+    const names = await page.evaluate(() => [...document.querySelectorAll('[data-mepcalc] [data-fan-cand] [data-fanpt-field$=".name"]')].map((i) => i.value));
+    ok(names.join('|') === 'Maker A|Maker B|Maker C', 'after save and reopen the three fans are there', names);
+    const cr2 = await page.evaluate(() => [...document.querySelectorAll('[data-mepcalc] [data-fan-cmp-table] tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent.trim()).join('~')));
+    ok(cr2.length === 3 && cr2[0].startsWith(cr[0].cells.slice(0, 6).join('~')), 'and the first row is the same', [cr2[0], cr[0].cells]);
     await shot('[data-fanpt-point]', '4-reopened');
     ok(errs.length === 0, 'no page errors', errs.slice(0, 3));
     await page.context().close();

@@ -122,13 +122,13 @@ function figuresOf(obj, parts) {
   const sf = obj && typeof obj.surface === 'object' && obj.surface ? obj.surface : {};
   const keys = cleanDescKeys(sf.descKeys), lineCodes = cleanLineCodes(sf.lineCodes), info = parts.dict.map((d) => parseDesc(d, lineCodes));
   const coded = new Set();
-  for (const b of parts.blocks) for (let k = 0; k < b.n; k++) if (b.z[k] === b.z[k]) { const q = info[b.d[k]]; if (q.code && q.ctrl) coded.add(q.code); }
+  for (const b of parts.blocks) for (let k = 0; k < b.n; k++) if (b.z[k] === b.z[k]) { const q = info[b.d[k]]; if (q.code && (q.ctrl || q.curve)) coded.add(q.code); }
   const out = [];
   if (coded.size) {
     const pts = [];
     let i = 0;
     for (const b of parts.blocks) for (let k = 0; k < b.n; k++, i++) if (b.z[k] === b.z[k] && coded.has(info[b.d[k]].code)) pts.push({ n: b.nj.slice(b.no[k], b.no[k + 1]), d: parts.dict[b.d[k]], i });
-    for (const f of figures(pts, { keys, lineCodes })) if (f.coded) out.push({ code: f.code, group: f.group, closed: f.closed, coded: f.coded, idx: Int32Array.from(f.pts, (p) => p.i) });
+    for (const f of figures(pts, { keys, lineCodes })) if (f.coded) out.push({ code: f.code, group: f.group, closed: f.closed, coded: f.coded, idx: Int32Array.from(f.pts, (p) => p.i), ...(f.curves ? { curves: f.curves } : {}) });
   }
   return { keys: JSON.stringify([keys, lineCodes]), list: out };
 }
@@ -310,7 +310,7 @@ export function primeFigures(project, pre) {
   const keys = JSON.stringify([s.descKeys, s.lineCodes]);
   if (keys !== f.keys) return false;
   const t = project.pointTable;
-  const list = f.list.map((x) => ({ code: x.code, group: x.group, pts: Array.from(x.idx, (i) => t.get(i)), closed: x.closed, coded: x.coded }));
+  const list = f.list.map((x) => ({ code: x.code, group: x.group, pts: Array.from(x.idx, (i) => t.get(i)), closed: x.closed, coded: x.coded, ...(x.curves ? { curves: x.curves } : {}) }));
   project.memo('fig:*:coded', project.pointsVersion + '|' + keys, () => list);   // what p.figures(null, { coded: true }) reads
   return true;
 }

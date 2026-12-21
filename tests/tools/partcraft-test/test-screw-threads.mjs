@@ -493,6 +493,36 @@ export async function runScrewThreadTests({ ok, section, oc = null, M = null, sk
     const wide = shaft({ form: 'sq', pitch: 4, groove: 4.5, modelled: true }), rw = K.regenerate(wide.part, M);
     ok(rw.results.get(wide.th.id).status === 'error' && /no ridge/.test(rw.results.get(wide.th.id).message), 'a 4.5 mm groove in a 4 mm pitch is refused on the part: ' + rw.results.get(wide.th.id).message);
 
+    // 0.16 MW.1105: steep threads, lead up to π × d (45° at the outside diameter); measured on the solids, every form
+    ok(TH.leadOk(20, 40) && TH.leadOk(20, Math.PI * 20) && !TH.leadOk(20, Math.PI * 20 * 1.0001) && !TH.leadOk(20, 64) && near(TH.leadAngle(20, 40), 32.48, 0.01) && near(TH.leadAngle(20, Math.PI * 20), 45, 1e-9), 'lead 40 on Ø20 is 32.5°; 45° is the limit (62.83): a hair above is not allowed');
+    {
+      const forms = [['sq', 5, 20, undefined], ['buttress', 5, 20, undefined], ['round', 5, 20, undefined], ['sq', 3.5, 10, 1.2], ['round', 3.5, 10, 1.2]];
+      const bad = [], area = (c) => exactArea(c);
+      for (const [form, pitch, dia, depth] of forms) for (const starts of [4, 8]) for (const hand of ['right', 'left']) {
+        const o = { form, pitch, ...(depth ? { depth } : {}) }, ex = TH.customSpec(o, dia, true), ts = ex.spec;
+        const sh = TH.profileCorners(form, ts, -0.2), nu0 = TH.profileCorners(form, TH.customSpec(o, dia - 2 * ts.depth, false).spec, 0.2);
+        const h = 3 * pitch * starts, lead = pitch * starts;
+        const m = T(TH.boltSolid(M, T, sh, h, { starts, hand }));
+        let nut = T(TH.boltSolid(M, T, nu0, h, { starts, hand }));
+        if (form === 'buttress') nut = T(T(nut.rotate([180, 0, 0])).translate([0, 0, h]));
+        const mid = T(T(T(m.subtract(nut)).trimByPlane([0, 0, 1], lead)).trimByPlane([0, 0, -1], -(h - lead)));
+        const tag = `${form} Ø${dia} p${pitch}×${starts} ${hand} (${TH.leadAngle(dia, lead).toFixed(1)}°)`;
+        if (m.status() !== 'NoError' || m.genus() !== 0 || !rel(m.volume(), area(sh) * h, 0.004)) bad.push(tag + ' solid ' + m.status() + ' genus ' + m.genus() + ' vol ' + (m.volume() / (area(sh) * h)).toFixed(4));
+        if (mid.volume() > 0.02) bad.push(tag + ' overlap ' + mid.volume().toExponential(1));
+      }
+      ok(!bad.length, 'steep solids (Ø20 pitch 5 with 4 and 8 starts, Ø10 pitch 3.5 with 8 starts at 41.7°; square, buttress, round; both hands): closed, volume within 0.4 %, a shaft and its bore at clearance 0.2 do not overlap', bad.join(' | '));
+    }
+    {
+      const q8 = shaft({ form: 'sq', pitch: 5, starts: 8, modelled: true, clearance: 0.1 }), r8 = K.regenerate(q8.part, M);
+      ok(r8.results.get(q8.th.id).status === 'ok' && r8.stats.bodies === 1 && r8.stats.genus === 0 && r8.threads.get(q8.th.id).callout === 'Square Ø20 × 5 (8 starts, lead 40), thread 20 long (modeled)', 'a Ø20 shaft, pitch 5, 8 starts builds; callout: ' + r8.threads.get(q8.th.id).callout + ' ' + r8.results.get(q8.th.id).message);
+      const tr8 = shaft({ form: 'tr', starts: 8, modelled: true }), rt = K.regenerate(tr8.part, M);
+      ok(rt.results.get(tr8.th.id).status === 'ok' && rt.stats.bodies === 1 && /8 starts, lead 32/.test(rt.threads.get(tr8.th.id).callout), 'Tr20×4 with 8 starts (lead 32, 27°) builds: ' + rt.threads.get(tr8.th.id).callout);
+      const steep = shaft({ form: 'sq', pitch: 8, starts: 8, modelled: true }), rs = K.regenerate(steep.part, M);
+      ok(rs.results.get(steep.th.id).status === 'error' && /lead 64 mm .* too steep for a thread of Ø20 mm: it may be at most 62\.83 mm, which is 45°/.test(rs.results.get(steep.th.id).message), 'pitch 8 with 8 starts on Ø20 (lead 64): refused in words: ' + rs.results.get(steep.th.id).message);
+      const cosm = shaft({ form: 'sq', pitch: 8, starts: 8 }), rc = K.regenerate(cosm.part, M);
+      ok(rc.results.get(cosm.th.id).status === 'error', 'the cosmetic thread is refused the same way (no solid left in a drawing note)');
+    }
+
     // the file
     const w = shaft({ form: 'buttress', pitch: 5, depth: 2, groove: 3, starts: 3, flipFlank: true, modelled: true });
     const txt = P.toJSON(w.part), back = P.readPart(txt).features.find((f) => f.type === 'thread');

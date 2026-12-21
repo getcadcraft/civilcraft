@@ -31,6 +31,7 @@ The first time a library is needed (pdf.js, three.js, …) it is downloaded once
 
 ```sh
 npm test                                  # every test in tests/bin; npm test -- --only test-civilcraft.mjs
+npm test -- --oracles                     # also the test-only copyleft reference readers CI compares against (never shipped)
 ```
 
 ## Help and languages
@@ -74,8 +75,13 @@ node devshell/edition.mjs --version 0.7 --zip   # → dist/civilcraft-browser-ed
 | `app/` | the app — `ui.inc`, `settings.inc`, `manifest.json` (stylesheets, entry module, import map), modules, `help/`, `lang/` |
 | `devshell/` | the local server, the page renderer, the edition packer, the shared shell files from getcadcraft.com, library versions |
 | `tests/`, `fixtures/` | the tests and the drawings they use (made for testing) |
+| `app/addons/` | the app's side of the add-on system (the loader's API and key). No add-on is in this repository |
 | `LICENSE`, `THIRD_PARTY.md` | Apache-2.0; the libraries the app loads and their licenses |
 | `web/`, `windows/`, `linux/`, `macos/`, `ios/`, `android/` | a README each: where CivilCraft ships on that platform |
 | `dist/` | what `devshell/edition.mjs` makes (not in git) |
+
+**Add-ons and Library objects are not part of this repository.** CadCraft publishes them through its Library
+(https://getcadcraft.com/library); an app built from a clone starts with no add-on in it, and a tool an add-on brings is
+not there until the add-on is added.
 
 More: `devshell/README.md`.

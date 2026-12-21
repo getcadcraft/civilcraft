@@ -18,18 +18,24 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const PUB = path.join(REPO, 'public_html');
 export const manifestOf = (slug) => JSON.parse(fs.readFileSync(path.join(PUB, 'assets/apps', slug, 'dev/manifest.json'), 'utf8'));
-export const BUILTIN = fs.readdirSync(path.join(PUB, 'assets/layouts')).filter((f) => f.endsWith('.ccworkspace.json')).map((f) => f.replace('.ccworkspace.json', ''));
+export const BUILTIN = !fs.existsSync(path.join(PUB, 'assets/layouts')) ? [] : fs.readdirSync(path.join(PUB, 'assets/layouts')).filter((f) => f.endsWith('.ccworkspace.json')).map((f) => f.replace('.ccworkspace.json', ''));
 /** The built-in layouts an app's dev build lists, in its own order. */
 export const layoutsOf = (slug) => { const w = manifestOf(slug).workspaces; return (Array.isArray(w) ? w : w?.layouts || []).filter((x) => BUILTIN.includes(x)); };
 
 export async function openLab(label = 'shelltest') {
-  const { chromium } = await import('playwright-core');
-  const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-  const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-  const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-  const admin = path.join(REPO, 'tools/cadcraft-test/admin.php');
-  const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', admin, 'session', label], { encoding: 'utf8' }));
-  const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  let browser, minted;
+  if (process.env.CC_GPU_REMOTE === '1') {   // run by tools/gpu-remote/run.sh --lab: the workstation's Chrome and the lab cookie it minted (FX.1172)
+    const gpu = await import('../gpu-remote/browser.mjs');
+    browser = await gpu.launch({}); minted = gpu.labCookie()[0];
+  } else {
+    const { chromium } = await import('playwright-core');
+    const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+    const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+    const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+    const admin = path.join(REPO, 'tools/cadcraft-test/admin.php');
+    minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', admin, 'session', label], { encoding: 'utf8' }));
+    browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  }
   return {
     browser,
     async page(slug, { viewport = { width: 1920, height: 1080 }, layout = 'standard', storage = {}, prepare = true, serviceWorkers = 'block', init = null, query = '', onPage = null } = {}) {
@@ -58,6 +64,6 @@ export async function openLab(label = 'shelltest') {
       }
       return { ctx, page, errors };
     },
-    async close() { await browser.close(); try { execFileSync('sudo', ['-u', 'www-data', 'php', admin, 'down', label]); } catch (e) { /* re-enabled next run */ } },
+    async close() { await browser.close(); if (process.env.CC_GPU_REMOTE === '1') return; try { execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'down', label]); } catch (e) { /* re-enabled next run */ } },
   };
 }

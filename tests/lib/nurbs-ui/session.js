@@ -62,7 +62,7 @@ export function argsFor(cmdId, picks, opts = {}) {
   const id = (i) => picks[i] && picks[i].id;
   const sub = (i) => picks[i] && picks[i].sub;
   switch (cmdId) {
-    case 'curve.points': case 'curve.cvs': case 'curve.path': case 'curve.onSurface': break;
+    case 'curve.points': case 'curve.cvs': case 'curve.path': case 'curve.arc3': case 'curve.line': case 'curve.onSurface': break;
     case 'curve.offsetSurface': Object.assign(a, { curves: [id(0)], surfaces: [id(1)] }); break;   // MW.755
     case 'curve.match': Object.assign(a, { curve: id(0), end: sub(0), target: id(1), targetEnd: sub(1) }); break;
     case 'curve.blend': Object.assign(a, { a: id(0), endA: sub(0), b: id(1), endB: sub(1) }); break;
@@ -107,7 +107,7 @@ function fillSize(a) {
   if (a.size === undefined) return;   // a call that never heard of Size is left as it was
   const size = a.size || 'radius';
   delete a.size;
-  if (size !== 'points') delete a.points; else if (Array.isArray(a.points)) a.points = a.points.map((q) => ({ t: q.t, radius: q.radius }));
+  if (size !== 'points') delete a.points; else if (Array.isArray(a.points)) a.points = a.points.map((q) => ({ t: q.t, radius: q.radius, ...(Number.isInteger(q.joint) ? { joint: q.joint } : {}) }));
   if (size !== 'width') a.width = 0;
   if (size === 'width') a.radius2 = 0;
   if (size !== 'points') delete a.law;
@@ -128,6 +128,7 @@ function fieldKind(name, v) {
   if (name === 'along') return 'along';   // MW.409: Project curve: X, Y, Z, the view or typed
   if (name === 'startKind' || name === 'endKind') return 'endkind';   // MW.408: Loft: how the surface leaves the first / last section
   if (name === 'section') return 'section';   // MW.410: Fillet: circular | conic | curvature
+  if (name === 'by' && typeof v === 'string') return 'sizeby';   // MW.1035: Rebuild surface: size as control points | spans
   if (name === 'method') return 'method';   // MW.259: Rebuild curve: by count | to a tolerance
   if (name === 'match') return 'match';   // DC.131: Tween: by parameter | by length
   if (name === 'startTo' || name === 'endTo') return 'endpick';   // MW.755: the other curve's end to begin / finish at
@@ -195,6 +196,7 @@ export class Session {
       const { radius, ...rest } = this.opts;
       this.opts = { radius, size: 'radius', ...rest, points: [] };
     }
+    if (cmdId === 'solid.fillet_edges') this.opts.chain = null;   // MW.1137: One setting along the chain: null = on when the picked edges form a tangent run
     if (cmdId === 'surface.network') this.opts.profiles = 2;
     this.onChange('cmd');
     return true;
@@ -272,17 +274,18 @@ export class Session {
     if (!this.cmd) return [];
     // MW.259: Rebuild curve shows the field its method uses
     const unused = this.cmd === 'curve.rebuild' ? (this.opts.method === 'tolerance' ? 'count' : 'tol') : null;
+    const hideRs = (name) => this.cmd === 'surface.rebuild' && this.opts.method === 'tolerance' && (name === 'nu' || name === 'nv' || name === 'by');   // MW.1035: Fewest within tolerance has no size to give
     // MW.408: Loft shows a direction only for Along a direction, a strength only when the end is not Free
     const hide = (name) => this.cmd === 'surface.loft' && /^(start|end)(Dir|Strength)$/.test(name)
       && (name.endsWith('Dir') ? this.opts[name.slice(0, -3) + 'Kind'] !== 'direction' : (this.opts[name.slice(0, -8) + 'Kind'] || 'free') === 'free');
     const fil = 'size' in this.opts;   // MW.413: the Size choice decides which boxes show; the point list has its own rows
-    const hideSize = (name) => fil && (name === 'points' || (name === 'law' && this.opts.size !== 'points') || (name === 'width' && this.opts.size !== 'width') || ((name === 'radius2' || name === 'radius') && this.opts.size === 'width') || (name === 'perEdge'));
+    const hideSize = (name) => (name === 'chain' || name === 'joints') || fil && (name === 'points' || (name === 'law' && this.opts.size !== 'points') || (name === 'width' && this.opts.size !== 'width') || ((name === 'radius2' || name === 'radius') && this.opts.size === 'width') || (name === 'perEdge'));
     const hideRho = (name) => name === 'rho' && 'section' in this.opts && this.opts.section !== 'conic';   // MW.410: the rho box belongs to Conic
     const hideDir = (name) => (this.cmd === 'curve.project' && name === 'dir' && this.opts.along !== 'typed') || (this.cmd === 'curve.join' && name === 'smoothTol' && !this.opts.smooth)   // MW.409, MW.739
       || (this.cmd === 'curve.onSurface' && (name === 'curve' || (this.opts.closed && /^(start|end)(To|Match)$/.test(name)) || (/^(start|end)Match$/.test(name) && !this.opts[name.slice(0, -5) + 'To'])));   // MW.755
     if (this.cmd === 'curve.formula') return Object.entries(this.opts).filter(([name]) => name !== 'curve' && name !== 'name').map(([name, value]) => ({ name, kind: FORMULA_TEXT.includes(name) ? 'text' : 'number', value }));   // MW.424
     const hideSym = (name) => this.cmd === 'solid.thicken' && this.opts.symmetric && (name === 'second' || name === 'flip');   // MW.771: Symmetric uses neither
-    return Object.entries(this.opts).filter(([name]) => name !== unused && !hideSym(name) && !hide(name) && !hideDir(name) && !hideRho(name) && !hideSize(name)).map(([name, value]) => ({ name, kind: name === 'profiles' ? 'int' : fieldKind(name, this.N.tools.COMMANDS[this.cmd].options[name] ?? value), value }));
+    return Object.entries(this.opts).filter(([name]) => name !== unused && !hideRs(name) && !hideSym(name) && !hide(name) && !hideDir(name) && !hideRho(name) && !hideSize(name)).map(([name, value]) => ({ name, kind: name === 'profiles' ? 'int' : fieldKind(name, this.N.tools.COMMANDS[this.cmd].options[name] ?? value), value }));
   }
   /** MW.413: the radius points of a fillet, as rows { t (0–1 along the edge), radius }; the list is kept in order. */
   addPoint() {
@@ -295,6 +298,43 @@ export class Session {
     this.onChange('pick'); return null;
   }
   removePoint(i) { if (this.cmd && this.opts.points && this.opts.points[i]) { this.opts.points = this.opts.points.filter((_, k) => k !== i); this.onChange('pick'); } }
+  // ---- MW.1137: a run of edges that flow into each other: one setting along it, a radius at each joint
+  /** The picked edges as { a, b } face pairs of one solid (null when there are fewer than two or the faces are not of one solid). */
+  _edgePairs() {
+    if (this.cmd !== 'solid.fillet_edges' || this.picks.length < 4 || this.picks.length % 2) return null;
+    const sa = this.N.solid.solidOf(this.doc, this.picks[0].id);
+    if (!sa) return null;
+    const out = [];
+    for (let i = 0; i < this.picks.length; i += 2) out.push({ a: this.picks[i].id, b: this.picks[i + 1].id });
+    return { solid: sa.id, edges: out };
+  }
+  /** { run, closed, length, edges, tangent, joints: [{ at, t, angle }] } for the picked edges ({ run: false } when they are not one run). */
+  runState() {
+    const e = this._edgePairs();
+    if (!e) return { run: false };
+    const key = e.edges.map((x) => x.a + '/' + x.b).join('|');
+    if (this._run && this._run.doc === this.doc && this._run.key === key) return this._run.state;
+    const state = this.N.blend.chainCheck(this.doc, e.solid, e.edges);
+    this._run = { doc: this.doc, key, state };
+    return state;
+  }
+  /** The tick One setting along the chain as the person sees it: what they set, else on when the edges are a tangent run. */
+  chainTick() {
+    const st = this.runState();
+    if (!st.run) return false;
+    return this.opts.chain === true || this.opts.chain === false ? this.opts.chain : !!st.tangent;
+  }
+  setChain(on) { if (this.cmd === 'solid.fillet_edges') { this.opts.chain = !!on; this.opts.points = (this.opts.points || []).filter((q) => !Number.isInteger(q.joint)); this.onChange('pick'); } }
+  /** A radius at each joint: one row for each joint of the run (a run that closes: from its start; an open run: its inner joints), at the radius above. */
+  jointRows() {
+    const st = this.runState();
+    if (!this.chainTick() || !st.run) return { key: 'nurbs.ui.err.chain_none' };
+    const rows = st.joints.filter((j) => st.closed || (j.at > 0 && j.at < st.edges)).map((j) => ({ t: Math.round(j.t * 1e6) / 1e6, radius: this.opts.radius, joint: j.at }));
+    if (!rows.length) return { key: 'nurbs.ui.err.chain_none' };
+    this.opts.size = 'points';
+    this.opts.points = [...(this.opts.points || []).filter((q) => !Number.isInteger(q.joint) && !rows.some((r) => r.t === q.t)), ...rows].sort((a, b) => a.t - b.t);
+    this.onChange('pick'); return null;
+  }
   /** field 'percent' (0–100 along the edge) or 'radius' of row i, from the text typed. */
   setPoint(i, field, text) {
     const q = this.opts.points && this.opts.points[i];
@@ -302,7 +342,7 @@ export class Session {
     const v = Number(String(text ?? '').trim().replace(',', '.'));
     if (!Number.isFinite(v)) return { key: 'nurbs.ui.err.number' };
     const next = { ...q };
-    if (field === 'percent') { if (v < 0 || v > 100) return { key: 'nurbs.ui.err.range', vars: { min: 0, max: 100 } }; next.t = v / 100; }
+    if (field === 'percent') { if (v < 0 || v > 100) return { key: 'nurbs.ui.err.range', vars: { min: 0, max: 100 } }; next.t = v / 100; delete next.joint; }
     else { if (v < 0 || v > 1e6) return { key: 'nurbs.ui.err.range', vars: { min: 0, max: 1e6 } }; next.radius = v; }
     if (next.radius === 0 && next.t !== 0 && next.t !== 1) return { key: 'nurbs.ui.err.point_zero' };
     if (this.opts.points.some((o, k) => k !== i && o.t === next.t)) return { key: 'nurbs.ui.err.point_twice' };
@@ -313,8 +353,14 @@ export class Session {
   marks() {
     if (!this.cmd || !('size' in this.opts) || this.opts.size !== 'points' || this.picks.length < 2) return [];
     const ts = this.opts.points.map((q) => q.t), out = [];
-    const key = this.picks.map((p) => p.id).join('|') + '#' + ts.join(',');
+    const run = this.chainTick() ? this._edgePairs() : null;
+    const key = this.picks.map((p) => p.id).join('|') + '#' + ts.join(',') + (run ? '#run' : '');
     if (this._marks && this._marks.doc === this.doc && this._marks.key === key) return this._marks.list;
+    if (run) {   // MW.1137: the places are fractions of the whole run
+      const m = this.N.blend.chainMarks(this.doc, run.solid, run.edges, ts) || [];
+      this._marks = { doc: this.doc, key, list: m };
+      return m;
+    }
     for (let i = 0; i + 1 < this.picks.length; i += 2) {
       const sa = this.N.solid.solidOf(this.doc, this.picks[i].id);
       if (!sa) continue;
@@ -379,6 +425,7 @@ export class Session {
       this.opts.size = s; this.onChange('pick'); return null;
     }
     else if (kind === 'law') { if (!['smooth', 'linear'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }
+    else if (kind === 'sizeby') { if (!['points', 'spans'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }   // MW.1035
     else if (kind === 'method') { if (!['count', 'tolerance'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }   // MW.259
     else if (kind === 'match') { if (!['param', 'length'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }   // DC.131
     else if (kind === 'endpick') { if (s && !/^[A-Za-z0-9_.-]{1,64}\.(start|end)$/.test(s)) return { key: 'nurbs.ui.err.option' }; v = s; }   // MW.755
@@ -393,13 +440,13 @@ export class Session {
       v = num(s);
       if (Number.isNaN(v)) return { key: 'nurbs.ui.err.number' };
       if (kind === 'int' && !Number.isInteger(v)) return { key: 'nurbs.ui.err.whole' };
-      const lim = name === 'profiles' ? [2, 1000] : this.cmd === 'surface.isocurve' && name === 'count' ? [1, 64] : this.cmd === 'curve.path' && name === 'radius' ? [0, 1e6] : LIMITS[name];
+      const lim = name === 'profiles' ? [2, 1000] : this.cmd === 'surface.rebuild' && name === 'tol' ? [0, 1000] : this.cmd === 'surface.rebuild' && (name === 'nu' || name === 'nv') ? [1, 1000] : this.cmd === 'surface.isocurve' && name === 'count' ? [1, 64] : this.cmd === 'curve.path' && name === 'radius' ? [0, 1e6] : LIMITS[name];
       if (lim && (v < lim[0] || v > lim[1])) return { key: 'nurbs.ui.err.range', vars: { min: lim[0], max: lim[1] } };
       if (name === 'distance' && v === 0) return { key: 'nurbs.ui.err.zero' };
     }
     this.opts[name] = v;
     if (name === 'distance2' && v > 0 && this.opts.section === 'circular') this.opts.section = 'conic';   // two distances have no circular round
-    if (kind === 'section' || name === 'distance2' || kind === 'method' || kind === 'endkind' || /^(start|end)Strength$/.test(name) || name === 'smooth' || name === 'symmetric' || (this.cmd === 'curve.onSurface' && name !== 'tol')) this.onChange('pick');   // other fields show
+    if (kind === 'section' || name === 'distance2' || kind === 'method' || kind === 'sizeby' || kind === 'endkind' || /^(start|end)Strength$/.test(name) || name === 'smooth' || name === 'symmetric' || (this.cmd === 'curve.onSurface' && name !== 'tol')) this.onChange('pick');   // other fields show
     return null;
   }
   push(doc, label) {
@@ -416,6 +463,17 @@ export class Session {
     if (miss) return { ok: false, error: { key: 'nurbs.ui.need.' + miss.kind, vars: { n: miss.n, have: miss.have } } };
     const args = argsFor(this.cmd, this.picks, this.opts);
     if (this.points) args.points = this.points;
+    if (this.cmd === 'solid.fillet_edges') {   // MW.1137: the run: its joints' rows become joints, the tick says whether the edges are one run
+      const on = this.chainTick();
+      args.chain = on;
+      const pts = Array.isArray(args.points) ? args.points : [];
+      if (on) {
+        const js = pts.filter((q) => Number.isInteger(q.joint));
+        if (js.length) args.joints = js.map((q) => ({ at: q.joint, radius: q.radius }));
+        if (pts.length) args.points = pts.filter((q) => !Number.isInteger(q.joint)).map((q) => ({ t: q.t, radius: q.radius }));
+        if (args.points && !args.points.length) delete args.points;
+      } else if (pts.length) args.points = pts.map((q) => ({ t: q.t, radius: q.radius }));
+    }
     if (this.cmd === 'curve.onSurface') { if (!this.onSurf) return { ok: false, error: { key: 'nurbs.ui.need.on_surface', vars: {} } }; Object.assign(args, this.onSurf); if (args.closed) { args.startTo = ''; args.endTo = ''; } }   // MW.755
     let r;
     try { r = this.N.tools.run(this.doc, this.cmd, args, this.env); } catch (e) {
@@ -458,11 +516,11 @@ export class Session {
       if (it.trim) d = this.N.doc.setTrim(d, r.id, it.trim);   // a trimmed face stays trimmed
     }
     for (const l of src.links) if (ids.has(l.a) && ids.has(l.b)) d = this.N.doc.link(d, ids.get(l.a), l.edgeA, ids.get(l.b), l.edgeB, l.want);
-    const sols = this.N.solid.solids(src).map((b) => ({ name: b.name, faces: b.faces.map((f) => ids.get(f)).filter(Boolean) })).filter((b) => b.faces.length);
+    const sols = this.N.solid.solids(src).map((b) => ({ name: b.name, faces: b.faces.map((f) => ids.get(f)).filter(Boolean), brep: b.brep || null })).filter((b) => b.faces.length);   // MW.1210: the exact topology rides along (checked again by cleanDoc), so an opened IGES or STEP solid still writes its true surfaces
     if (sols.length) {   // the solids come along as groups of the new faces (checked again by cleanDoc)
       let n = this.N.solid.solids(d).length;
       const used = new Set([...d.items.map((i) => i.id), ...this.N.solid.solids(d).map((b) => b.id)]);
-      const add = sols.map((b) => { do n++; while (used.has('b' + n)); used.add('b' + n); return { id: 'b' + n, name: b.name, faces: b.faces }; });
+      const add = sols.map((b) => { do n++; while (used.has('b' + n)); used.add('b' + n); return { id: 'b' + n, name: b.name, faces: b.faces, ...(b.brep ? { brep: b.brep } : {}) }; });
       d = this.N.doc.cleanDoc({ ...d, solids: [...this.N.solid.solids(d), ...add] });
     }
     if (!src.items.length) return { ok: false, error: { key: 'nurbs.ui.err.import_empty' } };

@@ -81,7 +81,7 @@ CivilCraft는 먼저 파일 확장자로, 그다음 파일의 첫 글자로 형�
 
 1. 온라인 상태에서 위쪽 앱 막대의 {{ui:Save for offline}}를 클릭합니다.
 2. 버튼의 숫자가 올라가며("Saving 12 of 30") 이후 {{ui:Offline ready}}가 표시됩니다. CivilCraft는 용량이 작아(약 0.6 MB) 잠시 걸립니다. 저장된 사본에는 이 도움말과 샘플 현장이 포함됩니다.
-3. 연결이 없을 때는 같은 주소(또는 그 주소의 북마크)를 엽니다. {{ui:Open the sample site}}를 포함해 모든 기능이 작동합니다.
+3. 연결이 없을 때는 같은 주소(또는 그 주소의 북마크)를 엽니다. {{ui:Try a sample file}}를 포함해 모든 기능이 작동합니다.
 
 버튼의 다른 상태:
 
@@ -91,7 +91,7 @@ CivilCraft는 먼저 파일 확장자로, 그다음 파일의 첫 글자로 형�
 {{ui:Offline ready}}를 클릭하면 사본을 저장한 시점을 볼 수 있으며, 두 가지 선택지가 있습니다: {{ui:Save again (get the newest version)}}와 {{ui:Remove the offline copy}}. 현장 방문 전에는 다시 저장하여 사본이 최신 빌드와 일치하도록 하십시오. 자세한 내용은 [오프라인](common:offline)을 참고하십시오.
 
 :::offline
-지금 오프라인입니다. CivilCraft를 오프라인용으로 저장했다면 샘플 현장을 포함해 모든 기능이 작동합니다. 저장하지 않았다면 이 탭에서 계속 작업할 수 있지만, 다시 온라인이 되기 전까지는 새로 고침하지 마십시오. 저장된 사본이 없으면 {{ui:Open the sample site}}는 "The sample could not be loaded"라는 메시지와 함께 실패합니다.
+지금 오프라인입니다. CivilCraft를 오프라인용으로 저장했다면 샘플 현장을 포함해 모든 기능이 작동합니다. 저장하지 않았다면 이 탭에서 계속 작업할 수 있지만, 다시 온라인이 되기 전까지는 새로 고침하지 마십시오. 저장된 사본이 없으면 {{ui:Try a sample file}}는 "The sample could not be loaded"라는 메시지와 함께 실패합니다.
 :::
 
 :::tip

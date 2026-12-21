@@ -452,5 +452,19 @@ section('MW.708: CFF outlines, a font file kept in the part, twelve more fonts')
   ok(P.fileVersion(nk) === 80, `one of the twelve new fonts says version ${P.fileVersion(nk)}`);
 }
 
+section('MW.1118: a font tried on a copy (previewText)');
+{
+  const sk = S.newSketch();
+  const rec = TF.addText(sk, { text: 'Hello', font: 'sans', size: 10 }, font('sans'));
+  const before = JSON.stringify(sk);
+  const copy = TF.previewText(sk, rec.id, { font: 'serif', family: '', file: '' }, font('serif'));
+  ok(JSON.stringify(sk) === before, 'the sketch JSON is identical after a try');
+  const sk2 = JSON.parse(before);
+  const done = TF.changeText(sk2, rec.id, { font: 'serif', family: '', file: '' }, font('serif'));
+  ok(JSON.stringify(TX.textLoops(copy)) === JSON.stringify(TX.textLoops(done)), 'the copy has the loops changeText leaves in the sketch');
+  ok(copy.font === 'serif' && sk.texts[0].font === 'sans', 'the try is serif, the sketch stays sans');
+  ok(JSON.stringify(TX.textLoops(copy)) !== JSON.stringify(TX.textLoops(sk.texts[0])), 'the serif letters differ from the sans ones');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

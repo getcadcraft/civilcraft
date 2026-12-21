@@ -7,8 +7,12 @@
  * and named arguments, children()), for / intersection_for / if / else / let, `$fn $fa $fs`, math functions, concat / len / str / norm /
  * cross / min / max / floor / round / sqrt / pow / sin / cos / atan2 ...
  * 3D: cube sphere cylinder polyhedron, union difference intersection hull, translate rotate scale mirror multmatrix, linear_extrude
- * rotate_extrude (2D: circle square polygon offset), render, group, color (not applied). Not run: include / use of other files, text,
- * minkowski (read as the union), projection, import, surface, resize, children with expressions beyond an index, rands. Said when met.
+ * rotate_extrude (2D: circle square polygon offset), render, group, color (not applied). include / use run the files given as
+ * opts.files (name → text; up to 8 deep, a loop refused, a missing file named in a note). minkowski of convex 3D children is the hull of
+ * the pairwise sums of their points (up to 20,000 sums); otherwise it is read as the union, said in a note. Not run: text, projection,
+ * import, surface, resize, children with expressions beyond an index, rands. Said when met.
+ *   scadValues(text) → { values, notes }: the top-level literal assignments before the first module / function, as fields (see there);
+ *   readScad(bytes, { manifold: M, files: {name: text}, values: {key: value} }): values replace those assignments when it runs.
  * Units: read as millimetres.
  *   readScad(bytes, { manifold: M }) → async scene   (M = the manifold-3d module, set up)
  */
@@ -17,7 +21,8 @@ import { newScene, note, asText, u8, bad, MeshFmtError } from './core.js';
 // ------------------------------------------------------------------------------------------------- lexer
 const KW = new Set(['module', 'function', 'if', 'else', 'for', 'let', 'each', 'true', 'false', 'undef', 'include', 'use', 'intersection_for']);
 function lex(src) {
-  const t = []; let i = 0; const n = src.length;
+  const t = []; let i = 0; const n = src.length; let ln = 1, lp = 0;
+  const push = t.push.bind(t); t.push = (x) => { while (lp < i && lp < n) { if (src[lp] === '\n') ln++; lp++; } x.l = ln; return push(x); };
   while (i < n) {
     const c = src[i];
     if (c <= ' ') { i++; continue; }
@@ -25,7 +30,9 @@ function lex(src) {
     if (c === '/' && src[i + 1] === '*') { const e = src.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; continue; }
     if (c === '"') { let j = i + 1, s = ''; while (j < n && src[j] !== '"') { if (src[j] === '\\') { j++; s += { n: '\n', t: '\t', '\\': '\\', '"': '"' }[src[j]] ?? src[j]; } else s += src[j]; j++; } t.push({ k: 's', v: s }); i = j + 1; continue; }
     if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1]))) { const m = /^(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/.exec(src.slice(i, i + 40)); t.push({ k: 'n', v: parseFloat(m[0]) }); i += m[0].length; continue; }
-    if (/[A-Za-z_$]/.test(c)) { let j = i + 1; while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j++; const w = src.slice(i, j); t.push({ k: KW.has(w) ? 'kw' : 'id', v: w }); i = j; continue; }
+    if (/[A-Za-z_$]/.test(c)) { let j = i + 1; while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j++; const w = src.slice(i, j); t.push({ k: KW.has(w) ? 'kw' : 'id', v: w }); i = j;
+      if (w === 'include' || w === 'use') { let q = i; while (q < n && src[q] <= ' ') q++; if (src[q] === '<') { const e = src.indexOf('>', q); if (e > 0 && e - q < 300) { i = q; t.push({ k: 'path', v: src.slice(q + 1, e).trim() }); i = e + 1; } } }
+      continue; }
     const three = src.slice(i, i + 2); if (['==', '!=', '<=', '>=', '&&', '||'].includes(three)) { t.push({ k: 'op', v: three }); i += 2; continue; }
     t.push({ k: 'op', v: c }); i++;
   }
@@ -36,7 +43,7 @@ function parse(src) {
   const T = lex(src); let p = 0; const peek = () => T[p], next = () => T[p++];
   const isOp = (v) => T[p].k === 'op' && T[p].v === v; const isKw = (v) => T[p].k === 'kw' && T[p].v === v;
   const eat = (v) => { if (isOp(v)) { p++; return true; } return false; };
-  const need = (v) => { if (!eat(v)) throw new MeshFmtError(`This OpenSCAD file has a syntax problem: expected "${v}" near "${T[p].v ?? T[p].k}".`); };
+  const need = (v) => { if (!eat(v)) throw new MeshFmtError(`This OpenSCAD file has a syntax problem: expected "${v}" near "${T[p].v ?? T[p].k}" (line ${T[p].l}).`); };
   const BIN = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6, '^': 7 };
   function expr(min = 0) {
     let l = unary();
@@ -72,7 +79,7 @@ function parse(src) {
     if (x.k === 'id') return { t: 'var', n: x.v };
     if (x.k === 'op' && x.v === '(') { const e = expr(); need(')'); return e; }
     if (x.k === 'op' && x.v === '[') return vec();
-    throw new MeshFmtError(`This OpenSCAD file has a syntax problem near "${x.v ?? x.k}".`);
+    throw new MeshFmtError(`This OpenSCAD file has a syntax problem near "${x.v ?? x.k}" (line ${x.l}).`);
   }
   function vec() {
     if (eat(']')) return { t: 'vec', items: [] };
@@ -90,8 +97,8 @@ function parse(src) {
   function params() { const ps = []; while (!isOp(')')) { const n = next().v; let d = null; if (eat('=')) d = expr(); ps.push({ n, d }); if (!eat(',')) break; } need(')'); return ps; }
   function stmt() {
     if (eat(';')) return null;
-    if (isOp('{')) { p++; const b = []; while (!isOp('}')) { if (T[p].k === 'eof') throw new MeshFmtError('This OpenSCAD file has a "{" that is never closed.'); const s = stmt(); if (s) b.push(s); } p++; return { t: 'block', b }; }
-    if (isKw('include') || isKw('use')) { const k = next().v; while (!(T[p].k === 'op' && T[p].v === '>') && T[p].k !== 'eof') p++; p++; return { t: 'inc', k }; }
+    if (isOp('{')) { p++; const b = []; while (!isOp('}')) { if (T[p].k === 'eof') throw new MeshFmtError('This OpenSCAD file has a "{" that is never closed (the file ends at line ' + T[p].l + ').'); const s = stmt(); if (s) b.push(s); } p++; return { t: 'block', b }; }
+    if (isKw('include') || isKw('use')) { const k = next().v; let path = ''; if (T[p].k === 'path') path = next().v; else { while (!(T[p].k === 'op' && T[p].v === '>') && T[p].k !== 'eof') p++; p++; } return { t: 'inc', k, path }; }
     if (isKw('module')) { p++; const n = next().v; need('('); const ps = params(); const body = stmt(); return { t: 'mod', n, ps, body }; }
     if (isKw('function')) { p++; const n = next().v; need('('); const ps = params(); need('='); const e = expr(); need(';'); return { t: 'fn', n, ps, e }; }
     if (T[p].k === 'id' && T[p + 1].k === 'op' && T[p + 1].v === '=' && !(T[p + 2].k === 'op' && T[p + 2].v === '=')) { const n = next().v; p++; const e = expr(); need(';'); return { t: 'asg', n, e }; }
@@ -100,7 +107,7 @@ function parse(src) {
     if (isKw('let')) { p++; need('('); const a = args(); return { t: 'letS', a, body: stmt() }; }
     let mod = ''; while (T[p].k === 'op' && '*!#%'.includes(T[p].v)) mod += next().v;
     if (T[p].k === 'id') { const n = next().v; need('('); const a = args(); const c = isOp(';') ? (p++, null) : stmt(); return { t: 'inst', n, a, c, mod }; }
-    throw new MeshFmtError(`This OpenSCAD file has a syntax problem near "${T[p].v ?? T[p].k}".`);
+    throw new MeshFmtError(`This OpenSCAD file has a syntax problem near "${T[p].v ?? T[p].k}" (line ${T[p].l}).`);
   }
   const out = []; while (T[p].k !== 'eof') { const s = stmt(); if (s) out.push(s); }
   return out;
@@ -117,7 +124,11 @@ const isVec = Array.isArray;
 export async function readScad(input, opts = {}) {
   const S = newScene('OpenSCAD', 'z', 0.001); const M = opts.manifold; if (!M) throw bad('OpenSCAD', 'the geometry kernel was not given');
   const { Manifold, CrossSection } = M; const ast = parse(asText(u8(input)));
-  const budget = { steps: 0, geo: 0 }; const tick = () => { if (++budget.steps > 3000000) throw new MeshFmtError('This OpenSCAD script runs for too long (more than 3 million steps).'); };
+  const vals = opts.values && typeof opts.values === 'object' ? opts.values : null;
+  const isLit = (e) => e.t === 'lit' || (e.t === 'neg' && e.e.t === 'lit') || (e.t === 'vec' && e.items.length <= 4 && e.items.every((x) => x.t === 'lit' || (x.t === 'neg' && x.e.t === 'lit')));
+  const sameType = (a, b) => (typeof a === 'number' ? typeof b === 'number' && Number.isFinite(b) : typeof a === 'string' ? typeof b === 'string' && b.length <= 1000 : typeof a === 'boolean' ? typeof b === 'boolean' : isVec(a) && isVec(b) && a.length === b.length && b.every((x) => typeof x === 'number' && Number.isFinite(x)));
+  const budget = { steps: 0, geo: 0 }; const t0 = Date.now(), limitMs = Number(opts.ms) > 0 ? Number(opts.ms) : 0;
+  const tick = () => { if (++budget.steps > 3000000) throw new MeshFmtError('This OpenSCAD script runs for too long (more than 3 million steps).'); if (limitMs && (budget.steps & 255) === 0 && Date.now() - t0 > limitMs) throw new MeshFmtError('This OpenSCAD script runs for too long (more than ' + Math.round(limitMs / 1000) + ' seconds).'); };
   const warn = (m) => note(S, m);
   const special = (sc, n, d) => { const v = sc.get(n); return v === undefined ? d : v; };
   const fragments = (sc, r) => { const fn = num(special(sc, '$fn', 0)), fa = num(special(sc, '$fa', 12)), fs = num(special(sc, '$fs', 2)); if (fn > 0) return Math.max(fn, 3); return Math.ceil(Math.max(Math.min(360 / fa, (r * 2 * Math.PI) / fs), 5)); };
@@ -239,7 +250,7 @@ export async function readScad(input, opts = {}) {
       case 'intersection': return combine(kids, 'intersection');
       case 'difference': { const l = kids.filter(Boolean); if (!l.length) return null; return combine(l, 'difference'); }
       case 'hull': return combine(kids.length ? [combine(kids, 'union')] : [], 'union') && (() => { const u = combine(kids, 'union'); if (!u) return null; try { return u.d === 3 ? g3(u.m.hull()) : g2(u.c.hull()); } catch { return u; } })();
-      case 'minkowski': warn('minkowski() was read as a union'); return combine(kids, 'union');
+      case 'minkowski': return minkowski(kids);
       case 'translate': { const v = vec3(argOf(args, ['v'], 0)); return apply(combine(kids, 'union'), (m) => m.translate(v), (c) => c.translate([v[0], v[1]])); }
       case 'scale': { const s = argOf(args, ['v'], 0); const v = isVec(s) ? [num(s[0], 1), num(s[1], 1), num(s[2], 1)] : [num(s, 1), num(s, 1), num(s, 1)]; return apply(combine(kids, 'union'), (m) => m.scale(v), (c) => c.scale([v[0], v[1]])); }
       case 'mirror': { const v = vec3(argOf(args, ['v'], 0)); const n = Math.hypot(...v) || 1; const u = v.map((x) => x / n); return apply(combine(kids, 'union'), (m) => m.mirror(u), (c) => c.mirror([u[0], u[1]])); }
@@ -266,6 +277,37 @@ export async function readScad(input, opts = {}) {
     warn(name + '() is not run'); return combine(kids, 'union');
   }
   function axisAngle(ax, a) { const l = Math.hypot(...ax) || 1; const [x, y, z] = ax.map((v) => v / l); const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]; }
+  // ---- minkowski of convex solids: the hull of the pairwise sums of the points
+  const solidPts = (m) => { const me = m.getMesh(), np = me.numProp, n = me.vertProperties.length / np, seen = new Set(), pts = []; for (let i = 0; i < n; i++) { const p = [me.vertProperties[i * np], me.vertProperties[i * np + 1], me.vertProperties[i * np + 2]]; const k = p.map((x) => x.toFixed(6)).join(','); if (!seen.has(k)) { seen.add(k); pts.push(p); } } return pts; };
+  const isConvex = (m) => { try { const v = m.volume(), h = m.hull().volume(); return v > 0 && Math.abs(h - v) <= 1e-5 * h + 1e-9; } catch { return false; } };
+  function minkowski(kids) {
+    const l = kids.filter(Boolean); if (!l.length) return null;
+    const fallback = (why) => { warn('minkowski() was read as a union (' + why + ')'); return combine(kids, 'union'); };
+    if (l.length === 1) return l[0]; if (l.some((x) => x.d !== 3)) return fallback('only 3D children are summed');
+    if (!l.every((x) => isConvex(x.m))) return fallback('a child is not convex');
+    let pts = solidPts(l[0].m);
+    for (let i = 1; i < l.length; i++) { const b = solidPts(l[i].m); if (pts.length * b.length > 20000) return fallback('more than 20,000 point sums'); const out = []; for (const p of pts) for (const q of b) { tick(); out.push([p[0] + q[0], p[1] + q[1], p[2] + q[2]]); } pts = out; }
+    try { return g3(Manifold.hull(pts)); } catch (er) { return fallback('the hull failed'); }
+  }
+  // ---- include / use
+  const files = opts.files && typeof opts.files === 'object' ? opts.files : {}; const stack = [];
+  const findFile = (name) => { if (Object.hasOwn(files, name) && typeof files[name] === 'string') return files[name]; const b = name.split('/').pop().toLowerCase(); for (const k of Object.keys(files)) if (typeof files[k] === 'string' && k.split(/[\\/]/).pop().toLowerCase() === b) return files[k]; return null; };
+  function loadFile(st, sc, children) {
+    const name = st.path || ''; if (!name) { warn(st.k + ' needs a file name in < >'); return null; }
+    const txt = findFile(name); if (txt === null) { warn('the file "' + name + '" was not given, so its ' + st.k + ' was skipped'); return null; }
+    if (stack.includes(name)) { warn('"' + name + '" includes itself (a loop) and was skipped'); return null; }
+    if (stack.length >= 8) { warn('files are nested more than 8 deep: "' + name + '" was skipped'); return null; }
+    let tree; try { tree = parse(txt); } catch (er) { throw new MeshFmtError('In the file "' + name + '": ' + er.message); }
+    stack.push(name);
+    try {
+      if (st.k === 'include') return run(tree, sc, children);
+      const sc2 = new Scope(null);
+      for (const x of tree) { if (x.t === 'fn') sc2.fns.set(x.n, { ps: x.ps, e: x.e, sc: sc2 }); else if (x.t === 'mod') sc2.mods.set(x.n, { ps: x.ps, body: x.body, sc: sc2 }); }
+      for (const x of tree) { if (x.t === 'asg') exec(x, sc2, null); else if (x.t === 'inc') loadFile(x, sc2, null); }
+      for (const [k, v] of sc2.fns) sc.fns.set(k, v); for (const [k, v] of sc2.mods) sc.mods.set(k, v);
+      return null;
+    } finally { stack.pop(); }
+  }
   // ---- statements → geometry list
   function run(stmts, sc, children) {
     const out = [];
@@ -276,9 +318,9 @@ export async function readScad(input, opts = {}) {
   function exec(s, sc, children) {
     tick();
     switch (s.t) {
-      case 'asg': sc.v.set(s.n, ev(s.e, sc)); return null;
+      case 'asg': { let v = ev(s.e, sc); if (s.top && vals && Object.hasOwn(vals, s.n) && isLit(s.e)) { const g = vals[s.n]; if (sameType(v, g)) v = g; else warn('the value given for "' + s.n + '" has the wrong type and was ignored'); } sc.v.set(s.n, v); return null; }
       case 'fn': case 'mod': return null;
-      case 'inc': warn(s.k + ' of other files is not followed'); return null;
+      case 'inc': return loadFile(s, sc, children);
       case 'block': return run(s.b, new Scope(sc), children);
       case 'if': return truthy(ev(s.c, sc)) ? exec(s.a, sc, children) : s.b ? exec(s.b, sc, children) : null;
       case 'letS': { const s2 = new Scope(sc); for (const x of s.a) s2.v.set(x.n, ev(x.e, s2)); return exec(s.body, s2, children); }
@@ -298,9 +340,10 @@ export async function readScad(input, opts = {}) {
     }
     return null;
   }
+  for (const x of ast) if (x.t === 'asg') x.top = true;
   const root = new Scope(null); const top = run(ast, root, null).filter(Boolean);
   const result = combine(top, 'union');
-  if (!result) throw bad('OpenSCAD', 'the script makes no geometry');
+  if (!result) { const miss = Object.keys(S.notes).filter((k) => /was not given/.test(k)); throw bad('OpenSCAD', 'the script makes no geometry' + (miss.length ? ' (' + miss.slice(0, 3).join('; ') + ')' : '')); }
   let man = result.m; if (result.d === 2) { warn('the script makes only a 2D shape: it was extruded 1 mm so it can be seen'); man = Manifold.extrude(result.c, 1); }
   const mesh = man.getMesh(); const np = mesh.numProp, nv = mesh.vertProperties.length / np; const P = new Float64Array(nv * 3);
   for (let i = 0; i < nv; i++) { P[i * 3] = mesh.vertProperties[i * np]; P[i * 3 + 1] = mesh.vertProperties[i * np + 1]; P[i * 3 + 2] = mesh.vertProperties[i * np + 2]; }
@@ -308,4 +351,58 @@ export async function readScad(input, opts = {}) {
   S.meshes.push({ name: 'OpenSCAD', P, counts: new Int32Array(nt).fill(3), idx: Int32Array.from(mesh.triVerts) });
   S.info.steps = budget.steps; note(S, 'color() is not applied; text() is not run');
   return S;
+}
+
+// ------------------------------------------------------------------------------------------------- the values at the top of a script
+/**
+ * scadValues(text) → { values: [{ key, type: 'number'|'boolean'|'string'|'vector', value, min?, max?, step?, options?: [{value, label}], label?, group? }], notes }
+ * The top-level assignments of a literal (number, true / false, "text", [up to four numbers]) before the first module or function, in order.
+ * The comment after it on the same line gives the range `[min:max]` / `[min:step:max]` or the choices `[a, b]` / `[1:Small, 2:Large]`; a comment line
+ * directly above is the label; a comment block holding [Name] starts a group and one holding [Hidden] hides what follows. A value that is computed is not a field. At most 60.
+ * The text is untrusted: it is only read, never run.
+ */
+export const SCAD_MAX_VALUES = 60;
+export function scadValues(text) {
+  const values = [], notes = []; const src = String(text ?? '').slice(0, 400000); const lines = src.split(/\r?\n/);
+  let group = '', hidden = false, label = '', inBlock = false;
+  const num = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/;
+  const readLit = (s) => {
+    let m = num.exec(s); if (m) return { v: parseFloat(m[0]), t: 'number', n: m[0].length };
+    if (/^true\b/.test(s)) return { v: true, t: 'boolean', n: 4 }; if (/^false\b/.test(s)) return { v: false, t: 'boolean', n: 5 };
+    if (s[0] === '"') { let j = 1, o = ''; while (j < s.length && s[j] !== '"') { if (s[j] === '\\') { j++; o += { n: '\n', t: '\t' }[s[j]] ?? s[j]; } else o += s[j]; j++; } if (j >= s.length) return null; return { v: o, t: 'string', n: j + 1 }; }
+    if (s[0] === '[') { const e = s.indexOf(']'); if (e < 0) return null; const parts = s.slice(1, e).split(','); if (parts.length > 4) return null; const v = []; for (const p of parts) { const q = p.trim(); if (!num.test(q) || num.exec(q)[0].length !== q.length) return null; v.push(parseFloat(q)); } return { v, t: 'vector', n: e + 1 }; }
+    return null;
+  };
+  const clean = (x, k = 80) => String(x).replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, k);
+  for (let raw of lines) {
+    let line = raw.trim();
+    if (inBlock) { const e = line.indexOf('*/'); if (e < 0) continue; inBlock = false; line = line.slice(e + 2).trim(); }
+    if (!line) { label = ''; continue; }
+    let g = /^\/\*\s*\[([^\]]*)\]\s*\*\//.exec(line);
+    if (g) { const n = clean(g[1]); if (n.toLowerCase() === 'hidden') hidden = true; else { hidden = false; group = n; } label = ''; continue; }
+    if (line.startsWith('/*')) { if (!line.includes('*/')) inBlock = true; label = ''; continue; }
+    if (line.startsWith('//')) { label = clean(line.slice(2)); continue; }
+    if (/^(module|function)\b/.test(line)) break;
+    const am = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*/.exec(line);
+    if (!am) { label = ''; continue; }
+    const rest = line.slice(am[0].length); const lit = readLit(rest);
+    const after = lit ? rest.slice(lit.n).trim() : ''; const lab = label; label = '';
+    if (!lit || !after.startsWith(';')) continue;
+    if (hidden || values.length >= SCAD_MAX_VALUES) { if (!hidden && values.length >= SCAD_MAX_VALUES && !notes.includes('cap')) notes.push('cap'); continue; }
+    if (values.some((x) => x.key === am[1])) continue;
+    const cm = /^\/\/\s*(.*)$/.exec(after.slice(1).trim()); const f = { key: am[1], type: lit.t, value: lit.v }; if (lab) f.label = lab; if (group) f.group = group;
+    const spec = cm ? /^\[(.*)\]\s*$/.exec(cm[1].trim()) : null;
+    if (spec && (lit.t === 'number' || lit.t === 'string')) {
+      const body = spec[1]; const parts = body.split(',').map((x) => x.trim()).filter((x) => x !== '');
+      const rng = parts.length === 1 && lit.t === 'number' ? body.trim().split(':').map((x) => x.trim()) : null;
+      if (rng && (rng.length === 2 || rng.length === 3) && rng.every((x) => num.test(x) && num.exec(x)[0].length === x.length)) {
+        const nums = rng.map(parseFloat); f.min = nums[0]; f.max = nums[nums.length - 1]; if (rng.length === 3) f.step = nums[1]; if (!(f.max > f.min) || (f.step !== undefined && !(f.step > 0))) { delete f.min; delete f.max; delete f.step; }
+      } else if (parts.length) {
+        const opts = []; for (const p of parts.slice(0, 100)) { const c = p.indexOf(':'); const vs = c > 0 ? p.slice(0, c).trim() : p, lb = c > 0 ? p.slice(c + 1).trim() : ''; let v = vs; if (lit.t === 'number') { if (!(num.test(vs) && num.exec(vs)[0].length === vs.length)) { opts.length = 0; break; } v = parseFloat(vs); } else v = clean(vs.replace(/^"|"$/g, ''), 200); opts.push({ value: v, label: clean(lb || String(v), 80) }); }
+        if (opts.length) f.options = opts;
+      }
+    }
+    values.push(f);
+  }
+  return { values, notes };
 }

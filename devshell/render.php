@@ -121,7 +121,10 @@ function devshell_shell_js(array $panels, bool $offline): array
     global $R, $edition;
     $v = devshell_app()['shell'] ?? [];
     $out = [$edition === null ? '/assets/js/bootstrap/current/bootstrap.bundle.min.js' : './assets/vendor/bootstrap/' . $v['bootstrap'] . '/bootstrap.bundle.min.js',
-        $R . 'assets/js/site.js', $R . 'assets/js/app-shell.js', $R . 'assets/js/app-settings.js'];
+        $R . 'assets/js/site.js', $R . 'assets/js/app-shell.js'];
+    // MW.1211, as app-shell.inc (dev, and releases from 0.16): the Automatic interface size rule, before app-settings.js.
+    if (devshell_from($edition ?? 'dev', '0.16')) $out[] = $R . 'assets/js/app-ui-auto.js';
+    $out[] = $R . 'assets/js/app-settings.js';
     // The Settings search box, as app-shell.inc loads it (dev, and releases from 0.13).
     if (devshell_from($edition ?? 'dev', '0.13')) $out[] = $R . 'assets/js/app-settings-search.js';
     if ($panels) $out[] = $R . ltrim(AppBuilds::PANELS_SCRIPT, '/');
@@ -129,6 +132,8 @@ function devshell_shell_js(array $panels, bool $offline): array
     $out[] = $R . 'assets/js/app-palette.js';   // FX.43: the command palette, in every build of the site's page
     // 0.12: the site's app-shell.inc loads these in every build (not dev-only); the desktop and browser editions rendered here missed them, so the app had
     // no Bootstrap tooltips, no About (its Help link did nothing), no tour, and its start card had no small buttons, no close x and no "Don't show this again". Same order as app-shell.inc.
+    // MW.1212, as app-shell.inc (dev, and releases from 0.16): the report kind, activity log and file copy, before app-about.js.
+    if (devshell_from($edition ?? 'dev', '0.16')) $out[] = $R . 'assets/js/app-about-log.js';
     foreach (['app-about', 'app-newhere', 'app-popfit', 'app-white-label', 'app-tooltips', 'app-start-tip', 'app-tabs-scroll', 'app-doc-title'] as $__j) $out[] = $R . 'assets/js/' . $__j . '.js';
     // About's picture with a report, as app-shell.inc (dev, and releases from 0.13).
     if (devshell_from($edition ?? 'dev', '0.13')) $out[] = $R . 'assets/js/app-about-capture.js';

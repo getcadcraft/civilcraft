@@ -24,6 +24,7 @@ import { search, displayName, sizeOf } from './plants.js';
 import { emptyLandscape, speciesIndex, bedFill, hedgeFill, schedule } from './planting.js';
 import { cleanGrading, defaults } from './grade.js';
 import { analyse, cleanIrrigation } from './irrigation.js';
+import { gridVolume } from '../grading.js';   // FX.984: the pad and its daylight slopes apart
 
 const XY = { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'], additionalProperties: false };
 const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
@@ -102,21 +103,34 @@ export function landscapeTools(app) {
       inputSchema: { type: 'object', properties: {
         kind: { type: 'string', enum: ['platform', 'berm', 'swale', 'area'] }, name: { type: 'string' }, points: { type: 'array', items: XY, minItems: 2, maxItems: 5000 },
         z: { type: ['number', 'null'] }, fall: { type: 'object', properties: { pct: { type: 'number' }, dir: { type: 'number' } }, required: ['pct', 'dir'], additionalProperties: false },
-        height: { type: 'number' }, depth: { type: 'number' }, bottom: { type: 'number' }, side: { type: 'number' }, swaleFall: { type: 'number' }, cut: { type: 'number' }, fill: { type: 'number' },
+        height: { type: 'number' }, depth: { type: 'number' }, bottom: { type: 'number' }, side: { type: 'number' }, swaleFall: { type: 'number' },
+        cutSlope: { type: 'number', description: 'Platform or berm: the cut side slope as run per 1 of rise (H:V), e.g. 3 for 3:1. Default from the project.' }, fillSlope: { type: 'number', description: 'Platform or berm: the fill side slope as run per 1 of rise (H:V). Default from the project.' },
+        cut: { type: 'number', description: 'Old name of cutSlope (a slope, NOT a volume); cutSlope wins when both are given.' }, fill: { type: 'number', description: 'Old name of fillSlope (a slope, NOT a volume); fillSlope wins when both are given.' },
         spots: { type: 'array', items: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' } }, required: ['x', 'y', 'z'], additionalProperties: false }, maxItems: 1000 },
       }, required: ['kind', 'points'], additionalProperties: false },
       run: (a) => {
         const p = P(), d = defaults(p.state.units);
         if (!p.eg().surface) throw new Error('The site has no existing-ground surface yet: add survey points with elevations first (points_add), then grade. Nothing was made.');   // cut and fill are measured against the ground
         const id = nid();
-        const raw = { id, kind: a.kind, name: a.name || a.kind, pts: a.points, z: a.z ?? null, fall: a.fall || null, height: a.height ?? d.height, cut: a.cut ?? d.cut, fill: a.fill ?? d.fill,
+        const raw = { id, kind: a.kind, name: a.name || a.kind, pts: a.points, z: a.z ?? null, fall: a.fall || null, height: a.height ?? d.height, cut: a.cutSlope ?? a.cut ?? d.cut, fill: a.fillSlope ?? a.fill ?? d.fill,
           depth: a.depth ?? d.depth, bottom: a.bottom ?? d.bottom, side: a.side ?? d.side, ...(a.kind === 'swale' ? { fall: a.swaleFall ?? null } : {}),
           spots: (a.spots || []).map((s, i) => ({ id: 's' + (i + 1), ...s })), contours: [] };
         const rec = cleanGrading([raw], p.state.units)[0];
         if (!rec) throw new Error(a.kind === 'swale' ? 'A swale needs a line of at least two points.' : 'Needs an outline of at least three points.');
         edit('Assistant: grade', (l) => { l.grading = [...(l.grading || []), rec]; });
         const g = p.graded(), item = g.items?.find((x) => x.id === id), v = p.volumes()?.items?.find((x) => x.id === id);
-        return { id, kind: rec.kind, problems: item?.problems || [], cut: v ? r3(v.cut) : 0, fill: v ? r3(v.fill) : 0, units: p.state.units === 'm' ? 'cubic meters' : 'cubic feet' };
+        const unit = p.state.units === 'm' ? 'cubic meters' : 'cubic feet', out = { id, kind: rec.kind, problems: item?.problems || [], cut: v ? r3(v.cut) : 0, fill: v ? r3(v.fill) : 0, units: unit };
+        // FX.984: the platform or berm itself and its daylight slopes apart (cut / fill above are both together); the slopes used are named cutSlope / fillSlope
+        try {
+          const eg = p.eg().surface, top = g.surface, poly = item?.poly?.length >= 3 ? item.poly.map((q) => ({ x: q.x, y: q.y })) : null, day = item?.daylight?.length >= 3 ? item.daylight.map((q) => ({ x: q.x, y: q.y })) : null;
+          if (eg && top && poly && day) {
+            const a0 = gridVolume(eg, top, { region: [poly] }), b0 = gridVolume(eg, top, { region: [day], not: [poly], cell: a0.cell });
+            const sh = (x) => ({ cut: r3(x.cut), fill: r3(x.fill) });
+            out.earthwork = { surface: sh(a0), daylightSlopes: sh(b0), total: { cut: r3(a0.cut + b0.cut), fill: r3(a0.fill + b0.fill) }, units: unit };
+            out.slopes = { cutSlope: rec.cut, fillSlope: rec.fill };
+          }
+        } catch { /* the totals above stand */ }
+        return out;
       },
     },
     {

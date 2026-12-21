@@ -113,5 +113,70 @@ const f2 = V.camFrame(cam([0, 0, 100], [10, 20, 0], [0, 1, 0], 200)), f1 = V.cam
 const m2 = V.blendFrame(f1, f2, 0.5);
 ok(near(m2.half, 100) && V.blendFrame(f1, f2, 0).half === 50 && V.blendFrame(f1, f2, 1).half === 200 && V.blendFrame(f1, f2, 1).target[1] === 20, 'zoom changes by factor, ends land exactly');
 
+// ---- 0.16 MW.1132: sketches in a view, the file, merge
+const SH = await import(DEV + 'sketch-hide.js');
+{
+  const pt = plate();
+  const sk2 = P.addFeature(pt, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: S.newSketch() });
+  ok(SH.hiddenSketchIds(pt.features).length === 0, 'no sketch is hidden at first');
+  ok(SH.setSketchesHidden(pt.features, [sk2.id], true) === 1 && SH.hiddenSketchIds(pt.features).join() === sk2.id, 'a sketch is hidden by its id');
+  ok(SH.setSketchesHidden(pt.features, [sk2.id], true) === 0, 'hiding twice changes nothing');
+  const sav = P.readPart(P.toJSON(pt));
+  ok(SH.hiddenSketchIds(sav.features).join() === sk2.id, 'the hidden flag goes through the file');
+  const keyed = JSON.parse(P.toJSON(plate()));
+  ok(!JSON.stringify(keyed).includes('"hidden"'), 'a part with nothing hidden writes no hidden key');
+  V.addView(pt, { name: 'Clean', cam: cam(), hide: { bodies: [], sketches: [sk2.id, 'f77'], planes: false } });
+  const rd = P.readPart(P.toJSON(pt));
+  ok(rd.savedViews[0].hide.sketches.join() === sk2.id, 'a view keeps the sketch ids; one that is gone is dropped on open');
+  SH.setSketchesHidden(pt.features, [sk2.id], false);
+  ok(SH.hiddenSketchIds(pt.features).length === 0 && !('hidden' in pt.features.find((f) => f.id === sk2.id)), 'showing removes the key');
+  // a folder: bodies made of the folder's steps only
+  ok(SH.folderBodies(['f1', 'f2'], ['f2', 'f3', 'f1+f2', 'f2+f3']).join() === 'f2,f1+f2', 'a folder owns the bodies built from its steps only');
+  const part2 = plate();
+  SH.setSketchesHidden(part2.features, [part2.features[0].id], true);
+  ok(SH.folderHidden(part2, [part2.features[0].id], []) === true, 'a folder of one hidden sketch is hidden');
+  ok(SH.folderHidden(part2, [], []) === false, 'an empty folder is not hidden');
+}
+{
+  const src = plate();
+  V.addView(src, { name: 'Clean', cam: cam([5, 5, 50]), hide: { bodies: [src.features[1].id, 'f40'], sketches: ['f1'], planes: true } });
+  V.addView(src, { name: 'Top', cam: cam([0, 0, 90], [1, 2, 3]), hide: none });
+  const file = JSON.parse(JSON.stringify(V.viewsFile(src)));
+  ok(file.format === 'partcraft-views' && file.version === 1 && file.views.length === 2 && typeof file.print === 'string', 'the file has format, version and the views');
+  const rd = V.readViewsFile(file);
+  ok(rd.ok && rd.views.length === 2 && rd.views[0].cam.eye[0] === 5 && rd.views[1].cam.target.join() === '1,2,3', 'the file reads back with the cameras');
+  // into another part: names clash, hidden lists dropped (not the same part)
+  const other = P.newPart('Other'); const sk = S.newSketch(); S.addRect(sk, [0, 0], [10, 10]); P.addFeature(other, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk });
+  V.addView(other, { name: 'Clean', cam: cam(), hide: none });
+  const m = V.mergeViews(other, rd.views, { body: () => true, sketch: () => true, same: rd.print === V.docPrint(other) });
+  ok(m.added.length === 2 && V.listViews(other).map((v) => v.name).join() === 'Clean,Clean 2,Top', 'merged with " 2" for a clash: ' + V.listViews(other).map((v) => v.name));
+  ok(m.dropped === true && V.listViews(other).every((v) => !v.hide.bodies.length && !v.hide.sketches.length) && V.findView(other, m.added[0]).hide.planes === true, 'another part: hidden lists dropped, camera and planes kept');
+  ok(V.findView(other, m.added[0]).cam.eye.join() === '5,5,50', 'the camera comes as saved');
+  V.removeMany(other, m.added);
+  ok(V.listViews(other).length === 1, 'taking the added views away leaves the old one');
+  // the same part: hidden ids kept when they exist, left out and counted when not
+  ok(rd.print === V.docPrint(src), 'the part reads its own print');
+  const again = plate(); again.features = src.features; 
+  const m2 = V.mergeViews(again, rd.views, { body: (id) => id === src.features[1].id, sketch: (id) => id === 'f1', same: true });
+  ok(m2.left === 1 && !m2.dropped && V.listViews(again)[0].hide.bodies.join() === src.features[1].id, 'same part: ids it has stay, the one it lacks is counted');
+  // full list
+  const full = {}; for (let i = 0; i < V.MAX_VIEWS - 1; i++) V.addView(full, { name: 'n' + i, cam: cam(), hide: none });
+  const m3 = V.mergeViews(full, rd.views, {});
+  ok(m3.added.length === 1 && m3.full === 1 && V.listViews(full).length === 100, 'the list stops at 100; the rest is counted');
+  // hostile files
+  const hostile = (o, why) => ok(V.readViewsFile(o).ok === false, 'refused: ' + why);
+  hostile(null, 'null'); hostile([], 'an array'); hostile({ format: 'other', version: 1, views: [] }, 'wrong format');
+  hostile({ format: 'partcraft-views', version: 2, views: [] }, 'wrong version'); hostile({ format: 'partcraft-views', version: 1 }, 'no views');
+  hostile({ format: 'partcraft-views', version: 1, views: Array.from({ length: 10000 }, (_, i) => ({ id: 'v' + (i + 1) })) }, '10,000 views');
+  const mk = (mut) => { const f = JSON.parse(JSON.stringify(file)); mut(f); return f; };
+  hostile(mk((f) => { f.views[0].name = 'x'.repeat(5000); }), 'a name of 5,000 characters');
+  hostile(mk((f) => { f.views[0].cam.eye[0] = NaN; }), 'a camera with NaN (in memory)');
+  hostile(mk((f) => { f.views[0].cam.eye[0] = null; }), 'a camera with null (as JSON turns NaN)');
+  hostile(mk((f) => { f.views[1].hide = 5; }), 'one bad view refuses the whole file');
+  ok(V.readViewsFile(mk((f) => { f.print = 'x'.repeat(500); })).print === '', 'a long print is ignored');
+  // an older document with no views writes no key
+  ok(!P.toJSON(plate()).includes('savedViews'), 'an older part is unchanged');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

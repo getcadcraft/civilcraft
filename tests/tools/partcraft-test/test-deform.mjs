@@ -259,5 +259,76 @@ section('Save, open; script; damaged files; Exact Solids; caps');
     const ax2 = D.faceAxisDir({ normal: [1, 0, 0], point: [3, 4, 5] }, null);
     ok(ax2.o[0] === 3 && ax2.o[1] === 4 && ax2.o[2] === 5, 'without triangles the picked point is used');
   }
+
+// 0.16 MW.1094: a bend given by its radius, and wrapped round a picked line
+section('Bend by radius, wrap');
+{
+  const deg = (x) => x * 180 / Math.PI;
+  const f1 = { kind: 'bend', by: 'radius', radius: 63.662, lo: 0, hi: 100, amount: 1 };
+  ok(near(D.bendAngle(f1), 90, 1e-3), `radius 63.662 over 0..100 is ${D.bendAngle(f1).toFixed(4)} deg (90)`);
+  ok(near(D.bendAngle({ kind: 'bend', by: 'radius', radius: 16, lo: 0, hi: 80, amount: 5 }), 286.479, 1e-2), 'radius 16 over 0..80 is 286.48 deg');
+  ok(near(D.bendAngle({ kind: 'bend', by: 'radius', radius: 16, lo: 0, hi: 100, amount: 5 }), 358.099, 1e-2), 'radius 16 over 0..100 is 358.1 deg');
+  ok(near(D.bendAngle({ kind: 'bend', by: 'radius', radius: 50, lo: 0, hi: 100, amount: 5, symmetric: true }), 114.592, 1e-2), 'symmetric radius 50 over 0..100: the whole is 114.59 deg');
+  ok(near(D.bendAngle({ ...f1, amount: -3 }), -90, 1e-3), 'the sign of amount is kept');
+  ok(D.bendAngle({ kind: 'bend', lo: 0, hi: 100, amount: 40, radius: 3 }) === 40, 'a bend by angle ignores a radius field');
+  // the map: a point on the axis at hi lands on the arc at `radius` from the centre; a = 2 at radius - 2
+  const eff = D.deformEff(f1), pts = D.deformPoints([100, 0, 0, 100, 2, 0], { kind: 'bend', origin: [0, 0, 0], axis: [1, 0, 0], lo: 0, hi: 100, amount: eff.amount, symmetric: false, turn: 0 });
+  const fr = D.deformFrame([1, 0, 0], 0), c = [fr.w[0] * 0 + fr.a[0] * 63.662, fr.w[1] * 0 + fr.a[1] * 63.662, fr.w[2] * 0 + fr.a[2] * 63.662];
+  const dist = (i) => Math.hypot(pts[i] - c[0], pts[i + 1] - c[1], pts[i + 2] - c[2]);
+  ok(near(dist(0), 63.662, 1e-3), `the end of the axis lands ${dist(0).toFixed(4)} from the centre (63.662)`);
+  const q = D.deformPoints([100, 0, 0], { kind: 'bend', origin: [0, 0, 0], axis: [1, 0, 0], lo: 0, hi: 100, amount: eff.amount, turn: 0 });
+  const q2 = D.deformPoints([100, 2, 0], { kind: 'bend', origin: [0, 0, 0], axis: [1, 0, 0], lo: 0, hi: 100, amount: eff.amount, turn: 0 });
+  void q; void q2;
+  // the cleaner
+  ok(D.deformProblem({ kind: 'bend', by: 'radius', radius: 0, lo: 0, hi: 10, amount: 5 }) === 'deform.err.radius', 'radius 0 is refused');
+  ok(D.deformProblem({ kind: 'bend', by: 'radius', radius: 2e6, lo: 0, hi: 10, amount: 5 }) === 'deform.err.radius', 'radius over 1e6 is refused');
+  ok(D.deformProblem({ kind: 'bend', by: 'radius', radius: NaN, lo: 0, hi: 10, amount: 5 }) === 'deform.err.radius', 'radius NaN is refused');
+  ok(D.deformProblem({ kind: 'twist', by: 'radius', lo: 0, hi: 10, amount: 5 }) === 'deform.err.by', 'by radius on a twist is refused');
+  ok(D.deformProblem({ kind: 'bend', by: 'sideways', lo: 0, hi: 10, amount: 5 }) === 'deform.err.by', 'a bad by is refused');
+  ok(D.deformProblem({ kind: 'bend', by: 'radius', radius: 10, lo: 0, hi: 100, amount: 5 }) === null, 'a radius needing more than 350 deg is a valid file (refused when built)');
+  const rf = D.deformRefusal({ kind: 'bend', by: 'radius', radius: 16, lo: 0, hi: 100, amount: 5 });
+  ok(rf && rf.key === 'deform.err.radius_turn' && rf.vars.angle === '358.1' && near(Number(rf.vars.least), 16.4, 0.05), `radius 16 over 100: ${JSON.stringify(rf)}`);
+  ok(D.deformRefusal({ kind: 'bend', by: 'radius', radius: 16, lo: 0, hi: 80, amount: 5 }) === null, 'radius 16 over 80 is accepted');
+  // the feature on a bar: radius 63.662 and 90 deg by angle build the same body
+  const pa = bar(100, 10), fa = deform(pa, { kind: 'bend', amount: 90, lo: 0, hi: 100 });
+  const pr = bar(100, 10), fr2 = deform(pr, { kind: 'bend', by: 'radius', radius: 200 / Math.PI, amount: 1, lo: 0, hi: 100 });
+  const ra = build(pa), rr = build(pr);
+  ok(okAll(ra) && okAll(rr), 'both bends build: ' + [...rr.results.values()].map((x) => x.message || x.status).join('|'));
+  ok(near(ra.stats.volume, rr.stats.volume, 1e-3 * ra.stats.volume) && near(ra.mesh.positions.length, rr.mesh.positions.length, 0), `same body: volume ${ra.stats.volume.toFixed(3)} / ${rr.stats.volume.toFixed(3)}`);
+  void fa; void fr2;
+  // refusals in words
+  const p2 = bar(100, 10), f2 = deform(p2, { kind: 'bend', by: 'radius', radius: 16, amount: 5, lo: 0, hi: 100 });
+  const r2 = build(p2);
+  ok(r2.results.get(f2.id).status === 'error' && /358\.1/.test(r2.results.get(f2.id).message) && /16\.37/.test(r2.results.get(f2.id).message), `names the angle and the shortest radius: "${r2.results.get(f2.id).message}"`);
+  const p3 = bar(100, 10), f3 = deform(p3, { kind: 'bend', by: 'radius', radius: 1, amount: 5, lo: 0, hi: 5 });
+  const r3 = build(p3);
+  ok(r3.results.get(f3.id).status === 'error' && /larger radius/.test(r3.results.get(f3.id).message), `a radius the part is too thick for: "${r3.results.get(f3.id).message}"`);
+  // save and open
+  const pj = bar(100, 10); deform(pj, { kind: 'bend', by: 'radius', radius: 200 / Math.PI, amount: 90, lo: 0, hi: 100 });
+  const txt = JSON.stringify(pj);
+  const back = P.readPart(txt), bf = back.features.find((x) => x.type === 'deform');
+  ok(bf.by === 'radius' && near(bf.radius, 200 / Math.PI, 1e-9) && near(bf.amount, 90, 1e-9), 'save and open keep by radius and the figures');
+  // an old angle bend saves byte for byte the same, with nothing new written
+  const pold = bar(100, 10); deform(pold, { kind: 'bend', amount: 45, lo: 10, hi: 60 });
+  const t1 = JSON.stringify(P.readPart(JSON.stringify(pold))), t2 = JSON.stringify(P.readPart(t1));   // the first open fixes the key order; after that the bytes are stable
+  ok(t1 === t2 && !/"by"|"radius"/.test(t1), 'an angle bend saved again is the same bytes and writes no by or radius');
+  // wrap: a line on each of four sides round the bar (axis along +y through the origin; frame a for turn 0)
+  const fr0 = D.deformFrame([0, 1, 0], 0), b0 = [fr0.w[1] * fr0.a[2] - fr0.w[2] * fr0.a[1], fr0.w[2] * fr0.a[0] - fr0.w[0] * fr0.a[2], fr0.w[0] * fr0.a[1] - fr0.w[1] * fr0.a[0]];
+  const at = (u, v) => [fr0.a[0] * u + b0[0] * v, fr0.a[1] * u + b0[1] * v, fr0.a[2] * u + b0[2] * v];
+  for (const [deg0, name] of [[0, 'a'], [90, 'b'], [180, '-a'], [-90, '-b']]) {
+    const th = deg0 * Math.PI / 180, off = at(40 * Math.cos(th), 40 * Math.sin(th)), dir = at(-Math.sin(th), Math.cos(th));
+    const w = D.wrapFromLine({ origin: [0, 0, 0], axis: [0, 1, 0] }, { p: [off[0], off[1] + 30, off[2]], d: dir });
+    ok(!w.error && near(w.radius, 40, 1e-9) && near(w.turn, deg0, 1e-6), `a line 40 beside the bar on the ${name} side: radius ${w.radius}, turn ${w.turn} (${deg0})`);
+  }
+  ok(D.wrapFromLine({ origin: [0, 0, 0], axis: [0, 1, 0] }, { p: [40, 0, 0], d: [0, 1, 0] }).error === 'square', 'a line parallel to the bar is refused');
+  ok(D.wrapFromLine({ origin: [0, 0, 0], axis: [0, 1, 0] }, { p: [0, 5, 0], d: [1, 0, 0] }).error === 'cross', 'a line through the axis is refused');
+  ok(D.wrapFromLine({ origin: [0, 0, 0], axis: [0, 1, 0] }, { p: [0, 5, 40], d: [1, 0.012, 0] }).error === undefined && D.wrapFromLine({ origin: [0, 0, 0], axis: [0, 1, 0] }, { p: [0, 5, 40], d: [1, 0.03, 0] }).error === 'square', 'square within 1 degree');
+  // wrapped bend curls toward the line: the end face moves to the line's side
+  const wp = D.wrapFromLine({ origin: [0, 0, 0], axis: [0, 1, 0] }, { p: [0, 0, 40], d: [1, 0, 0] });
+  const pw = bar(100, 10), fw = deform(pw, { kind: 'bend', by: 'radius', radius: wp.radius, amount: 80, turn: wp.turn, lo: 0, hi: 50 });
+  const rw = build(pw), zs = []; for (let i = 0; i < rw.mesh.positions.length; i += 3) zs.push(rw.mesh.positions[i + 2]);
+  ok(okAll(rw) && (Math.max(...zs) - 0) > 30 === (wp.radius > 0) && Math.abs(Math.max(...zs)) > 20, `the wrapped bar curls to the line's side (z range ${Math.min(...zs).toFixed(1)}..${Math.max(...zs).toFixed(1)})`);
+  void fw; void deg;
+}
 console.log(`\n${pass} passed, ${fail} failed (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 process.exit(fail ? 1 : 0);

@@ -93,7 +93,7 @@ GIS alətləri bu düymələrdən birini ilk dəfə istifadə etdikdə, GIS fayl
 
 | Düymə | Yer | Nə edir |
 |---|---|---|
-| {{ui:Open the sample site}} | Boş planda qutu | Nümunə planalmanı yükləyir (əlaqə tələb edir, CivilCraft oflayn istifadə üçün saxlanılmadığı təqdirdə) |
+| {{ui:Try a sample file}} | Boş planda qutu | Nümunə planalmanı yükləyir (əlaqə tələb edir, CivilCraft oflayn istifadə üçün saxlanılmadığı təqdirdə) |
 | {{ui:Remove the boundary}} | Sol panel, Səth | Xarici sərhədi götürür |
 | {{ui:Remove drawn breaklines}} | Sol panel, Səth | Alətlə çəkilmiş bütün sınma xətlərini silir (sınma xətti qruplarını yox) |
 | {{ui:Rebuild the surface from the points}} | Sol panel, Səth (yalnız LandXML səthi) | LandXML TIN-i atır və nöqtələrdən qurur; geri alına bilməz |

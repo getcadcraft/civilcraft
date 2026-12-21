@@ -118,7 +118,7 @@ export async function run(h) {
   const rowNames = () => page.evaluate(() => [...document.querySelectorAll('[data-configs] [data-config-name]')].map((i) => i.value).join());
   ok((await rowNames()) === 'short,tall' && (await page.textContent('[data-rows]')).includes('thick 50, w 100'), 'a CSV design table lists its rows (configurations; the names in their own boxes)');
   const s1 = await pc(() => window.partcraft.hist.undoStack.length);
-  await page.click('[data-rows] [data-row="1"] button');
+  await page.click('[data-rows] [data-row="1"] [data-config-apply]');
   ok(nearRel(await vol(), 100 * 50 * 65, 1e-9) && (await pc(() => window.partcraft.hist.undoStack.length)) === s1 + 1, 'Apply "tall": thick 50, w 100 → 100 × 50 × 65 = 325000, one undo step');
   await shot('05-design-table');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-table-export]')]);
@@ -158,7 +158,8 @@ export async function run(h) {
   await page.click('.pc-actions button:has-text("Suppress")'); await built();
   ok((await pc(() => !!window.partcraft.part.features[1].suppressed)) && (await vol0()) === 0, 'Extrude1 suppressed from its Properties: nothing solid');
   await tab('params');
-  await page.fill('[data-config-new]', 'sketch only'); await page.click('[data-config-save]'); await built(); await settle();
+  await page.fill('[data-config-new]', 'sketch only'); await page.click('[data-config-save]');
+  await page.click('dialog[open] button[data-key="anyway"]'); await built(); await settle();   // 0.16 MW.1123: a part with nothing solid asks first ("Save anyway")
   const so = (await cfgs()).rows.find((r) => r.name === 'sketch only');
   ok(so && JSON.stringify(so.off) === '["f2"]' && (await page.getAttribute('[data-config="sketch only"] [data-config-off]', 'data-config-off')) === 'Extrude1', 'Save current values records Extrude1 as turned off, and the row says so');
   const stepsF = await pc(() => window.partcraft.hist.undoStack.length);
@@ -326,7 +327,7 @@ export async function runSources(h) {
   await tab('params');
   const [cd] = await Promise.all([page.waitForEvent('download'), page.click('[data-table-export]')]);
   const csv = fs.readFileSync(await cd.path(), 'utf8');
-  ok(csv.split('\r\n')[0] === 'name,shaft,grip,shaft source,shaft source note,grip source,grip source note', `7: Export CSV has the source columns (${csv.split('\r\n')[0]})`);
+  ok(csv.split('\r\n')[0] === 'name,shaft,grip,shaft source,shaft source note,shaft source link,shaft source page,shaft source quote,grip source,grip source note,grip source link,grip source page,grip source quote', `7: Export CSV has the source columns (${csv.split('\r\n')[0]})`);
   const copy = JSON.parse(savedFile || saved);
   for (const v of copy.params.vars) delete v.from;
   await pc((t) => window.partcraft.openText(t, 'Copy.partcraft.json'), JSON.stringify(copy)); await built(); await tab('params'); await settle();
@@ -485,7 +486,7 @@ export async function runRules(h) {
   await page.fill(nameBox, 'length'); await page.press(nameBox, 'Enter'); await built(); await settle();
   let rules = (await part()).rules;
   ok(rules[0].when === 'finish == 2 and length > 1000' && rules[1].when === 'length > 1200', '6: renaming len to length: the rules follow');
-  await page.click('[data-params] tr[data-var="finish"] td:nth-child(5) button'); await built(); await settle();
+  await page.click('[data-params] tr[data-var="finish"] button.btn-danger'); await built(); await settle();
   rules = (await part()).rules;
   ok(rules[0].on === false && (await states()) === 'broken,ok', '6: deleting finish: its rule shows Broken and is off');
   await shot('r6-broken');

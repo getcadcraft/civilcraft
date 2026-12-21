@@ -294,7 +294,7 @@ section('MW.268: the marks of a face');
   ok(PM.nearestMark(set, [8, 6], 12, flat) === set[0] && PM.nearestMark(set, [25, 0], 12, flat) === set[1], 'nearestMark takes the nearest in reach');
   ok(PM.nearestMark(set, [15, 0], 12, flat) === null && PM.nearestMark(set, [12, 0], 12, flat) === set[0] && PM.nearestMark([], [0, 0], 12, flat) === null, 'nearestMark: nothing beyond reach');
   // the waiting outline: every kind has one, as high as the shape
-  const tall = { box: [0, 20], cylinder: [0, 30], cone: [0, 15], sphere: [-5, 5], torus: [-3, 3], tube: [0, 30], pyramid: [0, 25], wedge: [0, 20], ellipsoid: [-5, 5] };
+  const tall = { box: [0, 20], cylinder: [0, 30], cone: [0, 15], sphere: [-5, 5], torus: [-3, 3], tube: [0, 30], pyramid: [0, 25], wedge: [0, 20], ellipsoid: [-5, 5], dome: [0, 20] };
   for (const kind of SH.SHAPE_KINDS) {
     const w = PM.shapeOutline(SH.SHAPE_DEFAULTS.shape(kind)).flat().map((p) => p[2]);
     ok(w.length > 8 && near(Math.min(...w), tall[kind][0], 1e-9) && near(Math.max(...w), tall[kind][1], 1e-9), `outline of the ${kind}: ${Math.min(...w)} to ${Math.max(...w)}`);
@@ -396,7 +396,7 @@ section('Exact Solids: the rule');
 
 section('MW.667: Tube profiles and a solid bar');
 {
-  const area = { round: (s) => Math.PI * s * s / 4, square: (s, r = 0) => s * s - (4 - Math.PI) * r * r, hex: (s) => Math.sqrt(3) / 2 * s * s, oct: (s) => 2 * (Math.SQRT2 - 1) * s * s };
+  const area = { round: (s) => Math.PI * s * s / 4, square: (s, r = 0) => s * s - (4 - Math.PI) * r * r, hex: (s) => Math.sqrt(3) / 2 * s * s, oct: (s) => 2 * (Math.SQRT2 - 1) * s * s, poly: (s) => 6 * (s / 2) ** 2 * Math.tan(Math.PI / 6) };
   const KB = await import(DEV + 'krn-build.js'), N = await import(DEV + 'nurbs/index.js'), KRN = await import(DEV + 'kernel/index.js');
   const { createNurbsEngine } = await import(DEV + 'kernel/engine-nurbs.js');
   const reg = KRN.createRegistry(); reg.register(createNurbsEngine(N));
@@ -440,6 +440,198 @@ section('MW.667: Tube profiles and a solid bar');
     ok(j.version === 70 && g.outer === 'oct' && g.inner === 'hex' && g.across === 20 && g.bore === 10 && near(build(back).stats.volume, build(part).stats.volume, 1e-9), `saved as ${j.version} and read back the same`);
     for (const edit of [(q) => { q.outer = 'star'; }, (q) => { delete q.across; }, (q) => { q.bore = 'x'; }]) { const b2 = JSON.parse(JSON.stringify(j)); edit(b2.features[0]); let m = ''; try { P.readPart(JSON.stringify(b2)); } catch (e) { m = e.message; } ok(m.length > 0, 'a tampered tube is refused: ' + m); }
     ok(JSON.parse(P.toJSON(tube({}).part)).version === 17, 'a round tube is still written as 17'); }
+}
+section('MW.1026: polygon tubes and rounded ends');
+{
+  const TP = await import(DEV + 'tube-profile.js'), PP = await import(DEV + 'params-part.js'), PR = await import(DEV + 'params.js');
+  const KB = await import(DEV + 'krn-build.js'), N = await import(DEV + 'nurbs/index.js'), KRN = await import(DEV + 'kernel/index.js');
+  const { createNurbsEngine } = await import(DEV + 'kernel/engine-nurbs.js');
+  const reg = KRN.createRegistry(); reg.register(createNurbsEngine(N));
+  const K2 = { N, reg, async smlib() { throw new Error('smlib not needed'); } };
+  const exact = (part) => KB.buildExact(part, K2, { checkpoints: false });
+  const poly = (n, d) => n * (d / 2) ** 2 * Math.tan(Math.PI / n);
+  const tube = (props) => { const part = P.newPart('T'); const f = shape(part, 'tube', { diameter: 40, wall: 4, height: 10, across: 40, ...props }); return { part, f }; };
+  const names = (r) => [...new Set(r.faces.map((x) => x.name))].sort().join();
+  const both = async (what, props, want, meshTol = 0.006) => {
+    const { part, f } = tube(props), r = build(part), x = await exact(part);
+    ok(okAll(r) && closed(r.mesh) && near(r.stats.volume, want, want * meshTol) && okAll(x) && near(x.stats.volume, want, want * 1e-6) && near(SH.shapeVolume(f), want, want * 1e-12), `${what}: mesh ${r.stats.volume.toFixed(3)}, exact ${x.stats.volume.toFixed(3)}, closed form ${SH.shapeVolume(f).toFixed(3)} vs ${want.toFixed(3)}`);
+    ok(names(r) === names(x), `${what}: the same face names in both builds: ${names(r)} | ${names(x)}`);
+    return { part, f, r, x };
+  };
+  for (const n of [3, 5, 6, 64]) {
+    const segs = TP.tubeOutline({ kind: 'poly', size: 40, corner: 0, n }, 'side');
+    ok(segs.length === n && segs.every((g, k) => g.id === `side:s${k}` && near(Math.hypot((g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2), 20, 1e-12) && near(Math.hypot(...g.b), 20 / Math.cos(Math.PI / n), 1e-12)) && near((segs[0].a[1] + segs[0].b[1]) / 2, -20, 1e-12), `${n} sides: flats 20 from the center, corners outside, s0 faces -v`);
+    await both(`${n}-sided bar`, { outer: 'poly', sides: n, inner: 'none' }, poly(n, 40) * 10, 1e-6);
+  }
+  ok(Math.abs(poly(5, 40) * 10 - 14531) < 1, `pentagon bar: ${(poly(5, 40) * 10).toFixed(1)} = 14,531`);
+  for (const [kind, n] of [['square', 4], ['hex', 6], ['oct', 8]]) ok(JSON.stringify(TP.tubeOutline({ kind, size: 40, corner: 0 }, 'side')) === JSON.stringify(TP.tubeOutline({ kind: 'poly', size: 40, corner: 0, n }, 'side')), `${kind} is the ${n}-sided polygon to the last digit`);
+  { const h = tube({ outer: 'hex', inner: 'none' }), q = tube({ outer: 'poly', sides: 6, inner: 'none' }); ok(SH.shapeVolume(h.f) === SH.shapeVolume(q.f) && build(h.part).stats.volume === build(q.part).stats.volume, 'Polygon 6 = Hexagon'); }
+  const ring = (poly(12, 40) - poly(12, 32)) * 10;
+  { const { f } = await both('12-sided ring, wall 4', { outer: 'poly', sides: 12 }, ring, 1e-6); ok(near(TP.tubeWall(f), 4, 1e-12), 'thinnest wall ' + TP.tubeWall(f)); }
+  await both('12-sided ring cut to 120', { outer: 'poly', sides: 12, sweep: 120 }, ring / 3, 1e-6);
+  await both('64-sided ring cut to 90 from 7', { outer: 'poly', sides: 64, sweep: 90, start: 7 }, (poly(64, 40) - poly(64, 32)) * 10 / 4, 1e-4);
+  await both('round 60 with an octagon bore', { diameter: 60, inner: 'poly', boreSides: 8, bore: 30 }, (Math.PI * 900 - poly(8, 30)) * 10);
+  { const { part, f } = tube({ diameter: 60, inner: 'poly', boreSides: 8, bore: 30, sweep: 200, start: -30 }); const r = build(part), x = await exact(part), v = SH.shapeVolume(f);
+    ok(okAll(r) && closed(r.mesh) && near(r.stats.volume, v, v * 0.006) && okAll(x) && near(x.stats.volume, v, v * 1e-6), `round 60, octagon bore, 200 deg: ${r.stats.volume.toFixed(2)} / ${x.stats.volume.toFixed(2)} vs ${v.toFixed(2)}`); }
+  { const { part, f } = tube({ outer: 'poly', sides: 5, inner: 'none', sweep: 100 }); const r = build(part), x = await exact(part), v = SH.shapeVolume(f);
+    ok(okAll(r) && okAll(x) && near(r.stats.volume, v, v * 1e-6) && near(x.stats.volume, v, v * 1e-6), `pentagon bar cut to 100: ${r.stats.volume.toFixed(3)} / ${x.stats.volume.toFixed(3)} vs ${v.toFixed(3)}`); }
+  ok(TP.tubeSpecs(tube({ outer: 'poly', sides: 9, inner: 'poly', bore: 20 }).f).inner.n === 9 && TP.tubeSpecs(tube({ inner: 'poly', bore: 20 }).f).inner.n === 6, 'a polygon inside follows the outside count, else 6');
+  { const { f } = tube({ outer: 'round', diameter: 40, inner: 'poly', boreSides: 3, bore: 12 }); const g = { ...f, bore: TP.tubeFitBore({ ...f, bore: 39 }) }; ok(TP.tubeWall(g) >= 4 - 1e-9, 'a triangle bore is fitted leaving the wall: ' + g.bore); }
+  for (const [what, props, key] of [['2 sides', { outer: 'poly', sides: 2 }, 'shape.err.tube_sides'], ['65 sides', { outer: 'poly', sides: 65 }, 'shape.err.tube_sides'], ['2.4 sides', { outer: 'poly', sides: 2.4 }, 'shape.err.tube_sides'], ['65 inside sides', { inner: 'poly', boreSides: 65, bore: 10 }, 'shape.err.tube_sides']]) ok(SH.shapeProblem(tube(props).f) === key, `${what}: ${SH.shapeProblem(tube(props).f)}`);
+  // a parameter drives Sides; a fraction and 70 are refused in words
+  { const { part, f } = tube({ outer: 'poly', sides: 6, inner: 'none' }); const prm = { vars: [{ name: 'n', expr: '7' }], links: [{ target: f.id + '.sides', expr: 'n' }] };
+    let a = PR.applyParams(part, prm, PP.partAdapter); ok(a.ok && f.sides === 7, `n = 7 drives Sides: ${f.sides} ${JSON.stringify(a.errors)}`);
+    prm.vars[0].expr = '9'; a = PR.applyParams(part, prm, PP.partAdapter); ok(a.ok && f.sides === 9 && near(build(part).stats.volume, poly(9, 40) * 10, 0.01), 'n = 9: nine sides');
+    for (const v of ['2.4', '70']) { prm.vars[0].expr = v; a = PR.applyParams(part, prm, PP.partAdapter); ok(!a.ok && f.sides === 9 && a.errors.length === 1, `n = ${v} refused: ${a.errors[0]?.message}`); } }
+  { const { part, f } = tube({ inner: 'poly', bore: 20 }); const tg = PP.partAdapter.targets(part).get(f.id + '.boreSides'); ok(tg && tg.get() === 6 && tg.max === 64, 'boreSides can be driven before it is written'); }
+  { const part = P.newPart('Py'); const f = shape(part, 'pyramid'); const tg = PP.partAdapter.targets(part).get(f.id + '.sides'); ok(tg.max === 12 && !tg.exact, "a pyramid's Sides keep their limits"); }
+  // rounded ends
+  const slice = (R, r, deg) => ((deg * Math.PI / 180) * (R * R - r * r) / 2 + Math.PI * ((R - r) / 2) ** 2) * 10;
+  { const { f, x } = await both('round 60, wall 8, 90 deg, rounded ends', { diameter: 60, wall: 8, sweep: 90, roundEnds: true }, slice(30, 22, 90));
+    ok(Math.abs(slice(30, 22, 90) - 3770) < 1, 'volume 3,770: ' + slice(30, 22, 90).toFixed(2));
+    ok(names(x) === ['cut0', 'cut1', 'end', 'inner', 'side', 'start'].map((n) => `${f.id}.${n}`).sort().join(), 'names: ' + names(x));
+    const L = TP.tubeLoop(f); ok(L.every((g, i) => near(Math.hypot(g.b[0] - L[(i + 1) % L.length].a[0], g.b[1] - L[(i + 1) % L.length].a[1]), 0, 1e-9)), 'the loop is closed');
+    const P2 = TP.tubePoints(L, 20000); let ar = 0; for (let i = 0; i < P2.length; i++) { const u = P2[i], w = P2[(i + 1) % P2.length]; ar += (u[0] * w[1] - w[0] * u[1]) / 2; } ok(near(ar * 10, slice(30, 22, 90), 0.01), 'loop area ' + (ar * 10).toFixed(3)); }
+  await both('round bore 20 in round 40, 300 deg from 40', { inner: 'round', bore: 20, sweep: 300, start: 40, roundEnds: true }, slice(20, 10, 300));
+  ok(SH.shapeProblem(tube({ diameter: 60, wall: 8, sweep: 355, roundEnds: true }).f) === 'shape.err.tube_ends', '355 deg with rounded ends refused');
+  ok(SH.shapeProblem(tube({ diameter: 60, wall: 8, sweep: 340, roundEnds: true }).f) === null, '340 deg is fine');
+  ok(!TP.tubeRounded(tube({ outer: 'square', sweep: 90, roundEnds: true }).f) && !TP.tubeRounded(tube({ inner: 'none', sweep: 90, roundEnds: true }).f) && !TP.tubeRounded(tube({ roundEnds: true }).f), 'no rounded ends on a square tube, a solid bar or a whole ring');
+  // the file
+  const version = (props) => JSON.parse(P.toJSON(tube(props).part)).version;
+  ok(version({ outer: 'poly', sides: 5 }) === 144 && version({ inner: 'poly', bore: 10 }) === 144 && version({ sweep: 90, roundEnds: true }) === 144, `polygon or rounded ends: version ${P.VERSION}`);
+  { const j = JSON.parse(P.toJSON(tube({}).part)); ok(j.version === 17 && !['sides', 'boreSides', 'roundEnds'].some((k) => k in j.features[0]), 'a plain tube: version 17, no new key'); }
+  { const { part } = tube({ outer: 'poly', sides: 7, inner: 'poly', boreSides: 5, bore: 20 }); const j = JSON.parse(P.toJSON(part)), g = P.readPart(JSON.stringify(j)).features[0];
+    ok(g.sides === 7 && g.boreSides === 5 && near(build(P.readPart(JSON.stringify(j))).stats.volume, build(part).stats.volume, 1e-9), 'read back the same');
+    for (const [k, v] of [['sides', 2], ['sides', 65], ['boreSides', 4.5]]) { const b = JSON.parse(JSON.stringify(j)); b.features[0][k] = v; let m = ''; try { P.readPart(JSON.stringify(b)); } catch (e) { m = e.message; } ok(/3 to 64/.test(m), `file with ${k} ${v} refused: ${m}`); } }
+}
+
+section('Foot and top flares (0.16 MW.1049)');
+{
+  const one = (kind, props, extra = null) => { const part = P.newPart('F'); if (extra) extra(part); const f = shape(part, kind, props); const r = build(part); return { part, f, r, v: r.stats?.volume, names: new Set((r.faces || []).map((x) => x.name)) }; };
+  const pi = Math.PI;
+  // closed forms worked out here, apart from shape.js: a rounded flare on a cylinder by the theorem of Pappus, a chamfer as a frustum difference
+  const roundRing = (R, s) => 2 * pi * (R * s * s * (1 - pi / 4) + s ** 3 * (5 / 6 - pi / 4));
+  const chamRing = (R, s, h) => pi * h / 3 * ((R + s) ** 2 + (R + s) * R + R * R) - pi * R * R * h;
+  { const a = one('cylinder', { diameter: 20, height: 30, footFlare: 4 });
+    const want = cylTrue(20, 30) + roundRing(10, 4);
+    ok(okAll(a.r) && a.r.stats.status !== 'bad' && closed(a.r.mesh), 'cylinder + rounded foot flare builds, closed');
+    ok(near(a.v, want, want * 0.003), `volume ${a.v.toFixed(2)} vs plate-free closed form ${want.toFixed(2)}: ${pct(a.v, want).toFixed(3)} %`);
+    ok(near(SH.shapeVolume(a.f), want, 1e-9 * want), 'shapeVolume = cylinder + Pappus ring (exact)');
+    ok(a.names.has(`${a.f.id}.foot`) && a.names.has(`${a.f.id}.side`) && a.names.has(`${a.f.id}.start`), 'faces foot, side, start named: ' + [...a.names].join(' '));
+    ok(a.r.faces.filter((x) => x.name === `${a.f.id}.foot`).length === 1, 'the flare is one face');
+    const c = one('cylinder', { diameter: 20, height: 30, footFlare: 4, topFlare: 2, footFlareKind: 'chamfer', footFlareHeight: 3, topFlareKind: 'chamfer' });
+    const w2 = cylTrue(20, 30) + chamRing(10, 4, 3) + chamRing(10, 2, 2);
+    ok(near(c.v, w2, w2 * 0.003) && near(SH.shapeVolume(c.f), w2, 1e-9 * w2) && c.names.has(`${c.f.id}.top`), `foot and top chamfers: ${c.v.toFixed(2)} vs ${w2.toFixed(2)}`); }
+  { // on a plate, then changed and moved: the flare follows, no extra history step
+    const part = P.newPart('Post'); const plate = shape(part, 'box', { length: 60, width: 40, height: 5 });
+    const cyl = shape(part, 'cylinder', { diameter: 20, height: 30, plane: { kind: 'face', feature: plate.id, face: 'end' }, footFlare: 4 });
+    let r = build(part); const n0 = part.features.length;
+    ok(okAll(r) && near(r.stats.volume, 12000 + cylTrue(20, 30) + roundRing(10, 4), 60), `post on the plate: ${r.stats.volume.toFixed(1)}`);
+    cyl.diameter = 26; cyl.at = [8, 3]; r = build(part);
+    ok(okAll(r) && part.features.length === n0 && near(r.stats.volume, 12000 + cylTrue(26, 30) + roundRing(13, 4), 80), `diameter 26, moved: ${r.stats.volume.toFixed(1)}, ${part.features.length} features`); }
+  { const e = one('box', { length: 30, width: 20, height: 20, radius: 3, footFlare: 3 });
+    ok(okAll(e.r) && closed(e.r.mesh), 'rounded box + rounded flare builds, closed');
+    const want = (30 * 20 - (4 - pi) * 9) * 20 + SH.flareVolume(e.f);
+    ok(near(e.v, want, want * 0.003), `rounded box volume ${e.v.toFixed(2)} vs ${want.toFixed(2)}`);
+    const sq = one('box', { length: 30, width: 20, height: 20, footFlare: 3, topFlare: 3, footFlareKind: 'chamfer', topFlareKind: 'chamfer', reverse: true });
+    const w3 = 30 * 20 * 20 + 2 * (3 * (100 * 3 / 2 + 4 * 9 / 3));   // h (P s / 2 + kappa s^2 / 3), P = 100, kappa = 4 (sharp corners)
+    ok(okAll(sq.r) && near(sq.v, w3, 1e-6 * w3) && near(SH.shapeVolume(sq.f), w3, 1e-9 * w3), `square box, chamfers both ends, reversed: ${sq.v.toFixed(3)} = ${w3}`);
+    const sqr = one('box', { length: 30, width: 20, height: 20, footFlare: 3 });
+    ok(okAll(sqr.r) && near(sqr.v, 12000 + SH.flareVolume(sqr.f), 12000 * 0.003), 'square box rounded flare: ' + sqr.v.toFixed(2)); }
+  { const apoth = 10, tn = Math.tan(pi / 6), perim = 6 * 2 * apoth * tn, area = 6 * apoth * apoth * tn;
+    const h = one('tube', { outer: 'hex', across: 20, inner: 'none', height: 20, footFlare: 2, footFlareKind: 'chamfer' });
+    const want = area * 20 + 2 * (perim * 2 / 2 + 6 * tn * 4 / 3);
+    ok(okAll(h.r) && near(h.v, want, 1e-6 * want), `hexagon bar, chamfer foot: ${h.v.toFixed(3)} = ${want.toFixed(3)} (hull is exact)`);
+    ok(h.r.faces.filter((x) => x.name === `${h.f.id}.foot`).length === 1, 'the hexagon flare reads as one face');
+    const hs = one('tube', { outer: 'hex', across: 20, inner: 'none', height: 20, footFlare: 2, topFlare: 2 });
+    ok(okAll(hs.r) && closed(hs.r.mesh) && near(hs.v, SH.shapeVolume(hs.f), SH.shapeVolume(hs.f) * 0.004), 'hexagon bar, rounded foot and top: ' + hs.v.toFixed(2)); }
+  { // as a cut: the pocket is wider at the face
+    const part = P.newPart('Cut'); const blk = shape(part, 'box', { length: 60, width: 60, height: 40 });
+    const cyl = shape(part, 'cylinder', { diameter: 20, height: 30, op: 'cut', plane: { kind: 'face', feature: blk.id, face: 'end' }, footFlare: 4 });
+    const r = build(part), want = 144000 - cylTrue(20, 30) - roundRing(10, 4);
+    ok(okAll(r) && near(r.stats.volume, want, want * 0.002), `flared pocket: ${r.stats.volume.toFixed(1)} vs ${want.toFixed(1)}`); }
+  { // a fillet on another edge still builds after the flare size changes
+    const part = P.newPart('FF'); const plate = shape(part, 'box', { length: 60, width: 40, height: 5 });
+    const cyl = shape(part, 'cylinder', { diameter: 20, height: 30, plane: { kind: 'face', feature: plate.id, face: 'end' }, footFlare: 4 });
+    let r = build(part); const ed = r.edges.find((e) => e.faces.includes(`${plate.id}.start`) && e.faces.includes(`${plate.id}.side:x1`));
+    const fl = P.addFeature(part, 'fillet', { edges: [{ faces: [...ed.faces], at: ed.at }], r: 1 });
+    r = build(part); ok(r.results.get(fl.id).status === 'ok' && okAll(r), 'fillet on a plate edge builds with the flared post');
+    cyl.footFlare = 6; r = build(part);
+    ok(r.results.get(fl.id).status === 'ok' && okAll(r) && r.faces.some((x) => x.name === `${cyl.id}.foot`), 'the fillet still builds after the flare size changes to 6'); }
+  // limits
+  { const mk = (kind, props) => SH.shapeProblem({ ...SH.SHAPE_DEFAULTS.shape(kind), ...props });
+    ok(mk('cylinder', { footFlare: 12, topFlare: 20, footFlareKind: 'chamfer', footFlareHeight: 12 }) === 'shape.err.flare_height', 'heights adding up to the height are refused');
+    ok(mk('cylinder', { footFlare: -1 }) === 'shape.err.flare_size' && mk('cylinder', { footFlare: 2e5 }) === 'shape.err.flare_size', 'size must be above 0 and at most 1e5');
+    ok(mk('cylinder', { footFlare: 1, footFlareKind: 'cone' }) === 'shape.err.flare_kind', 'an unknown kind is refused');
+    ok(mk('cone', { footFlare: 3 }) === null && !SH.shapeHasFlare({ ...SH.SHAPE_DEFAULTS.shape('cone'), footFlare: 3 }), 'a cone takes no flares');
+    ok(!SH.shapeHasFlare({ ...SH.SHAPE_DEFAULTS.shape('box'), frame: true, footFlare: 3 }) && !SH.shapeHasFlare({ ...SH.SHAPE_DEFAULTS.shape('cylinder'), sweep: 90, footFlare: 3 }) && !SH.shapeHasFlare({ ...SH.SHAPE_DEFAULTS.shape('tube'), footFlare: 3 }), 'a frame, a slice and a hollow tube take none');
+    for (const k of ['shape.err.flare_size', 'shape.err.flare_height', 'shape.err.flare_kind']) ok(I18N.t(k) !== k, k + ' has words'); }
+  // the file
+  { const plain = one('cylinder', { diameter: 20, height: 30 }), j = JSON.parse(P.toJSON(plain.part));
+    ok(j.version !== 145 && !JSON.stringify(j).includes('Flare'), 'no flare: no new field, version ' + j.version);
+    const fl = one('cylinder', { diameter: 20, height: 30, footFlare: 4, topFlare: 2, topFlareKind: 'chamfer', topFlareHeight: 3 }), jf = JSON.parse(P.toJSON(fl.part));
+    ok(jf.version === 145 && P.VERSION >= 145, 'a flare: file version 145');
+    const back = P.readPart(JSON.stringify(jf)), g = back.features[0];
+    ok(g.footFlare === 4 && g.topFlareKind === 'chamfer' && g.topFlareHeight === 3 && near(build(back).stats.volume, fl.v, 1e-9), 'read back the same solid');
+    for (const [k, v] of [['footFlare', -1], ['footFlare', 1e6], ['topFlareKind', 'x'], ['topFlareHeight', 0]]) { const b = JSON.parse(JSON.stringify(jf)); b.features[0][k] = v; let m = ''; try { P.readPart(JSON.stringify(b)); } catch (e) { m = e.message; } ok(m !== '', `a file with ${k} ${v} is refused`); } }
+}
+
+section('Dome shape (0.16 MW.1138)');
+{
+  const one = (props, extra = {}) => { const part = P.newPart('D'); const f = shape(part, 'dome', props); const r = build(part); return { part, f, r, v: r.stats ? r.stats.volume : NaN }; };
+  const exact = (d, h, ell) => (ell ? 2 / 3 * Math.PI * (d / 2) ** 2 * h : Math.PI * h * (3 * (d / 2) ** 2 + h * h) / 6);
+  // 1: the hemisphere
+  const a = one({ diameter: 40, height: 20 });
+  ok(okAll(a.r) && closed(a.r.mesh), 'hemisphere builds, closed');
+  ok(near(SH.shapeVolume(a.f), 16755.16, 0.01) && a.v < 16755.2 && near(a.v, 16755.16, 16755.16 * 0.006), `hemisphere 40/20: mesh ${a.v.toFixed(2)} just under 16755.2 (${pct(a.v, 16755.16).toFixed(3)} %, 64 facets)`);
+  const bb = a.r.stats.bbox;   // the Top plane's normal is the world's up axis (y)
+  ok(near(bb.min[1], 0, 1e-6) && near(bb.max[1], 20, 1e-6) && near(bb.max[0], 20, 0.5), 'stands on the plane, 20 high, 40 across: up ' + bb.min[1].toFixed(4) + ' to ' + bb.max[1].toFixed(4));
+  const names = new Set(a.r.faces.map((x) => x.name));
+  ok(a.r.stats.faces === 2 && names.has(`${a.f.id}.side`) && names.has(`${a.f.id}.start`), 'two named faces: ' + [...names].join(' '));
+  // 2: a slice of a sphere
+  const b = one({ diameter: 40, height: 10 });
+  ok(near(SH.shapeVolume(b.f), 6806.8, 0.1) && b.v < 6806.8 && near(b.v, 6806.8, 6806.8 * 0.006), `slice h10: ${b.v.toFixed(2)} under 6806.8`);
+  const bad = one({ diameter: 40, height: 25 });
+  ok(bad.r.results.get(bad.f.id).status !== 'ok' && /half its diameter/i.test(bad.r.results.get(bad.f.id).message || '') && /ellipsoid/i.test(bad.r.results.get(bad.f.id).message || ''), 'height 25 on the sphere form is refused in words naming the other form: ' + bad.r.results.get(bad.f.id).message);
+  ok(SH.shapeProblem({ ...SH.SHAPE_DEFAULTS.shape('dome'), height: 0 }) === 'shape.err.positive' && SH.shapeProblem({ ...SH.SHAPE_DEFAULTS.shape('dome'), diameter: 0 }) === 'shape.err.positive', 'sizes not above 0 are refused');
+  const thin = one({ diameter: 400, height: 1 }); ok(okAll(thin.r) && closed(thin.r.mesh) && thin.v < exact(400, 1) && near(thin.v, exact(400, 1), exact(400, 1) * 0.02), `a very flat slice (400 x 1) still builds: ${thin.v.toFixed(1)} vs ${exact(400, 1).toFixed(1)}`);
+  // 3: half an ellipsoid
+  const c = one({ diameter: 40, height: 30, form: 'ellipsoid' });
+  ok(near(SH.shapeVolume(c.f), 25132.74, 0.01) && c.v < 25132.8 && near(c.v, 25132.74, 25132.74 * 0.006), `half ellipsoid 40/30: ${c.v.toFixed(2)} under 25132.7`);
+  ok(okAll(c.r) && closed(c.r.mesh), 'half ellipsoid is closed');
+  // 4: on a box top face
+  { const part = P.newPart('B'); const box = shape(part, 'box', { length: 60, width: 60, height: 10 });
+    const face = { kind: 'face', feature: box.id, face: 'end' };
+    const cut = shape(part, 'dome', { diameter: 30, height: 8, op: 'cut', plane: face }); let r = build(part);
+    const dish = exact(30, 8); ok(okAll(r) && near(r.stats.volume, 36000 - dish, dish * 0.01) && r.stats.volume > 36000 - dish - 1, `Cut: a dish in the face: ${r.stats.volume.toFixed(2)} vs ${(36000 - dish).toFixed(2)}`);
+    cut.op = 'add'; r = build(part); ok(okAll(r) && near(r.stats.volume, 36000 + dish, dish * 0.01), `Add: a boss: ${r.stats.volume.toFixed(2)} vs ${(36000 + dish).toFixed(2)}`);
+    cut.op = 'new'; r = build(part); ok(r.results.get(cut.id).status !== 'ok', 'New body on a mesh kernel part with a body is said, not built wrong'); }
+  // reverse turns it over
+  { const part = P.newPart('R'); const f = shape(part, 'dome', { diameter: 40, height: 20, reverse: true }); const r = build(part); const bx = r.stats.bbox;
+    ok(near(bx.max[1], 0, 1e-6) && near(bx.min[1], -20, 1e-6), 'Reverse turns it over: up ' + bx.min[1].toFixed(3) + ' to ' + bx.max[1].toFixed(3)); }
+  // curves setting
+  { const part = P.newPart('c'); shape(part, 'dome', { diameter: 40, height: 10 }); const v64 = build(part).stats.volume; part.resolution = 256; const v256 = build(part).stats.volume;
+    ok(v64 < v256 && v256 < 6806.85, `finer Curves moves the dome closer: ${v64.toFixed(1)} -> ${v256.toFixed(1)}`); }
+  // 5: parameters, arrow, save and read
+  { const part = P.newPart('p'); const f = shape(part, 'dome', { diameter: 40, height: 20 });
+    const HM = await import(DEV + 'handle-math.js'); const frame = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], n: [0, 0, 1] };
+    const hd = HM.shapeHandle(f, frame); ok(hd && hd.key === 'height' && hd.value === 20 && hd.dir[2] === 1, 'the arrow drags the height');
+    const fields = ['height', 'diameter'].map((k) => SH.shapeFields(f).includes(k)); ok(fields.every(Boolean) && !SH.shapeFields(f).includes('diameter2'), 'Properties lists diameter and height');
+    ok(I18N.t('shape.field.' + SH.shapeFieldKey('dome', 'diameter')) !== 'shape.field.base' && I18N.t('shape.field.' + SH.shapeFieldKey('dome', 'height')) !== 'shape.field.height', 'size labels have words');
+    const j = JSON.parse(P.toJSON(part)); ok(j.version === 157, 'a dome: file version 157 (' + j.version + ')');
+    const back = P.readPart(JSON.stringify(j)); const g = back.features[0]; ok(g.kind === 'dome' && g.form === 'sphere' && g.diameter === 40 && g.height === 20 && near(build(back).stats.volume, build(part).stats.volume, 1e-9), 'read back the same shape');
+    const e = one({ diameter: 40, height: 30, form: 'ellipsoid' }); const je = JSON.parse(P.toJSON(e.part)); const be = P.readPart(JSON.stringify(je)); ok(be.features[0].form === 'ellipsoid', 'the ellipsoid form survives save and read');
+    const plain = P.newPart('q'); shape(plain, 'cylinder'); ok(JSON.parse(P.toJSON(plain)).version !== 157, 'no dome: no version 157');
+    const bj = JSON.parse(JSON.stringify(j)); bj.features[0].form = 'cube'; let m = ''; try { P.readPart(JSON.stringify(bj)); } catch (er) { m = er.message; } ok(m && !/undefined/.test(m), 'a bad form in a file is refused in words: ' + m);
+    for (const k of ['shape.err.dome_height', 'shape.err.dome_form', 'shape.ui.form', 'shape.ui.form_sphere', 'shape.ui.form_ellipsoid', 'shape.ui.note_dome', 'ui.tb.fmore.shape_dome', 'ui.tb.fmore.shape_dome.title']) ok(I18N.t(k) !== k, k + ' has words');
+    ok(/Part of a sphere/.test(I18N.t('shape.ui.form_sphere')) && /Half ellipsoid/.test(I18N.t('shape.ui.form_ellipsoid')) && /Dome feature/.test(I18N.t('ui.tb.fmore.shape_dome.title')), 'form words and tooltip as the brief says'); }
+  // a part script shows the dome as a line and reads it back
+  { const SC = await import(DEV + 'script.js'); const part = P.newPart('s'); shape(part, 'dome', { diameter: 40, height: 10, form: 'ellipsoid' });
+    const sr = SC.partToScript(part), text = typeof sr === 'string' ? sr : sr.text; ok(/dome/.test(text) && /form ellipsoid/.test(text) && /height 10/.test(text), 'the script has the dome as a step: ' + text.split('\n').filter((l) => /dome|form|height|diameter/.test(l)).join(' | '));
+    const rb = SC.scriptToPart(text), back = rb.part || rb; const g = back.features.find((x) => x.type === 'shape'); ok(g && g.kind === 'dome' && g.form === 'ellipsoid' && g.diameter === 40 && g.height === 10, 'reads back: ' + JSON.stringify(g && [g.kind, g.form, g.diameter, g.height])); }
+  // marks
+  { const MK = await import(DEV + 'shape-marks.js'); const o = MK.shapeOutline({ ...SH.SHAPE_DEFAULTS.shape('dome') }); ok(o.length === 3 && o.every((l) => l.length > 10 && l.every((p) => p.every(Number.isFinite))), 'the outline for the view has a ring and two arcs');
+    const top = Math.max(...o[1].map((p) => p[2])); ok(near(top, 20, 1e-9), 'outline arc reaches the height'); }
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

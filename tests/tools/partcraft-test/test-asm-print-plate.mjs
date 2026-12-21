@@ -112,6 +112,15 @@ const unzip = (data) => { const dv = new DataView(data.buffer, data.byteOffset, 
   const plan = UI.planFor(asm, (pid) => m[pid]);
   // hashes taken from the code before MW.215, same input
   ok(hash(UI.filesFor(plan, 'Gearbox', '3mf').data) === '823068a648a76ddc', 'plates 3MF: byte for byte as before');
+  // 0.16 MW.1113: Fill one plate with one part: the others are left out, the file keeps 'placed'
+  UI.setFill(a.part);
+  const fl = UI.planFor(asm, (pid) => m[pid]);
+  ok(fl.fill === a.part && fl.plates.length === 1 && fl.plates[0].length === 31 && fl.plates[0].every((it) => it.id === a.part) && fl.copyCount === 31, 'fill one plate with the block: 31 copies, the other parts left out');
+  const ff = UI.filesFor(fl, 'Gearbox', '3mf'), fx = text(unzip(ff.data)['3D/3dmodel.model']);
+  ok((fx.match(/<object /g) || []).length === 31 && /name="Block 31"/.test(fx) && !/name="Plate/.test(fx) && !/name="Cube/.test(fx), 'fill: 31 objects named Block 1 … Block 31, no other part');
+  ok(asm.print === undefined || asm.print.copies !== 'fill', 'fill is not kept in the assembly file');
+  UI.setFill(null);
+  ok(hash(UI.filesFor(UI.planFor(asm, (pid) => m[pid]), 'Gearbox', '3mf').data) === '823068a648a76ddc', 'after fill is off the plates are byte for byte as before');
   const old = unzip(UI.filesFor(plan, 'Gearbox', 'stl').data);
   ok([old['Block.stl'], old['Plate.stl'], old['Cube.stl']].map(hash).join() === '6777ec4dbf95ecf8,27028fe764f99966,f58ba35ef069ae31', 'one STL per part: each file byte for byte as before');
   for (const f of PL.PART_FORMATS) {
@@ -206,6 +215,66 @@ const unzip = (data) => { const dv = new DataView(data.buffer, data.byteOffset, 
   // an older reader ignores the key: it builds the assembly from the keys it knows
   const known = ['format', 'version', 'name', 'seq', 'parts', 'instances', 'joints', 'views']; const old = Object.fromEntries(Object.entries(JSON.parse(A.toJSON(asm))).filter(([k]) => known.includes(k)));
   ok(!('print' in old) && A.readAssembly(JSON.stringify(old)).instances.length === asm.instances.length, 'a file without the key (what an older reader keeps) opens the same');
+}
+
+// ---- 0.16 MW.1113: fillPlate, one part as many times as fit
+{
+  const fp = (w, d, o = {}) => PL.fillPlate({ w, d }, { bedW: 220, bedD: 220, gap: 5, ...o });
+  // an independent count: k rows upright (full width), the rest of the depth in turned rows; counted by walking along the bed, not by the formula
+  const along = (len, s, gap) => { let c = 0, x = 0; while (x + s <= len + 1e-9) { c++; x += s + gap; } return c; };
+  const indep = (w, d, W, D, gap) => {
+    let best = Math.max(along(W, w, gap) * along(D, d, gap), along(W, d, gap) * along(D, w, gap));
+    for (const [aw, ad, bw, bd] of [[w, d, d, w], [d, w, w, d]]) for (let k = 1; k <= along(D, ad, gap); k++) {
+      const used = k * (ad + gap), left = D - used; best = Math.max(best, k * along(W, aw, gap) + (left > 0 ? along(W, bw, gap) * along(left, bd, gap) : 0));
+    }
+    return best;
+  };
+  const g = fp(40, 30);
+  ok(g.items.length === 31 && indep(40, 30, 220, 220, 5) === 31, 'the 40 x 30 block: 31 copies, counted the long way too (' + g.items.length + ')');
+  ok(g.items.filter((i) => i.turned).length === 6 && g.rows === 6, 'five rows upright and one row of six turned: ' + g.items.filter((i) => i.turned).length + ' turned, ' + g.rows + ' rows');
+  ok(Math.max(along(220, 40, 5) * along(220, 30, 5), along(220, 30, 5) * along(220, 40, 5)) === 30, 'all one way gives 30');
+  ok(fp(30, 30).items.length === 36, '30 x 30 on 220 with gap 5 gives 36');
+  ok(fp(230, 10).items.length === 0 && fp(230, 10, { bedW: 300, bedD: 220 }).items.length === indep(230, 10, 300, 220, 5), 'a part 230 x 10: none on 220 x 220; on 300 x 220 the count found by hand (' + fp(230, 10, { bedW: 300, bedD: 220 }).items.length + ')');
+  ok(fp(230, 10, { bedW: 300, bedD: 220 }).items.every((i) => !i.turned) && fp(10, 230, { bedW: 300, bedD: 220 }).items.every((i) => i.turned), 'a part is turned only when it does not fit upright');
+  ok(fp(230, 230).items.length === 0 && fp(300, 5).items.length === 0, 'a copy larger than the bed both ways gives none');
+  ok(fp(40, 30, { most: 7 }).items.length === 7 && fp(40, 30).items[0].copy === 1 && fp(40, 30).items[30].copy === 31, 'most caps the count; copies are numbered');
+  ok(JSON.stringify(fp(40, 30)) === JSON.stringify(fp(40, 30)), 'the answer is always the same');
+  // a typed number: the first n in row order, never more than fit
+  const full = fp(40, 30).items, first12 = full.slice(0, 12);
+  ok(first12.every((it, i) => it.y === full[i].y) && first12[0].x === 0 && first12[0].y === 0 && Math.max(...first12.map((i) => i.y)) <= full[12].y, '12 typed: the first twelve in row order, from the corner');
+  // the printing window's plan: typed number, only-fit note, round bed, the file
+  const UIc = await import(DEV + '/print-copies-ui.js');
+  const block = boxMesh(40, 10, 30);   // 40 wide, 10 tall (Y), 30 deep: lies on its large face
+  const set = { bed: [220, 220], round: false, gap: 5, down: null, turns: 0, copies: 'fit', n: 12 };
+  const pf = UIc.copiesPlan(block, set), p12 = UIc.copiesPlan(block, { ...set, copies: 'n', n: 12 }), p99 = UIc.copiesPlan(block, { ...set, copies: 'n', n: 99 });
+  ok(pf.shown === 31 && p12.shown === 12 && !p12.only && p99.shown === 31 && p99.only && p99.fit === 31, 'window plan: as many as fit 31, typed 12 gives 12, typed 99 gives 31 and says only 31 fit');
+  const big = UIc.copiesPlan(boxMesh(230, 10, 230), set);
+  ok(big.tooBig && big.shown === 0, 'a copy too big for the bed: none, flagged');
+  const rd = UIc.copiesPlan(block, { ...set, bed: [200, 200], round: true });
+  ok(rd.round && rd.items.every((it) => { const w = it.turned ? rd.box.d : rd.box.w, d = it.turned ? rd.box.w : rd.box.d; return [[it.x, it.y], [it.x + w, it.y], [it.x, it.y + d], [it.x + w, it.y + d]].every(([x, y]) => Math.hypot(x - 100, y - 100) <= 100 + 1e-6); }), 'a round bed: every copy inside the circle (' + rd.shown + ')');
+  const file = UIc.copiesFile(pf, 'Block', 'Block');
+  const xml = Buffer.from(unzip(file.data)['3D/3dmodel.model']).toString('utf8');
+  ok(file.name === 'Block x31.3mf' && (xml.match(/<object /g) || []).length === 31 && /name="Block 31"/.test(xml), '3MF: one object for each of the 31 copies, named Block 1 … Block 31, file Block x31.3mf');
+}
+// no two boxes closer than the gap, none outside the bed, 200 random sizes with a fixed seed
+{
+  let seed = 20261219; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  let bad = 0, total = 0;
+  for (let n = 0; n < 200; n++) {
+    const w = 5 + rnd() * 120, d = 5 + rnd() * 120, gap = Math.round(rnd() * 12), bedW = 100 + rnd() * 200, bedD = 100 + rnd() * 200, edge = rnd() < 0.2 ? 3 : 0;
+    const r = PL.fillPlate({ w, d }, { bedW, bedD, gap, edge });
+    const bx = r.items.map((it) => ({ x0: it.x, y0: it.y, x1: it.x + (it.turned ? d : w), y1: it.y + (it.turned ? w : d) }));
+    total += bx.length;
+    for (let i = 0; i < bx.length; i++) {
+      const a = bx[i];
+      if (a.x0 < edge - 1e-9 || a.y0 < edge - 1e-9 || a.x1 > bedW - edge + 1e-9 || a.y1 > bedD - edge + 1e-9) bad++;
+      for (let j = i + 1; j < bx.length; j++) { const b = bx[j]; if (Math.max(b.x0 - a.x1, a.x0 - b.x1, b.y0 - a.y1, a.y0 - b.y1) < gap - 1e-9) bad++; }
+    }
+    const best = Math.max(along2(bedW - 2 * edge, w, gap) * along2(bedD - 2 * edge, d, gap), along2(bedW - 2 * edge, d, gap) * along2(bedD - 2 * edge, w, gap));
+    if (r.items.length < best) bad++;
+  }
+  ok(bad === 0 && total > 500, '200 random sizes: none outside the bed, none closer than the gap, never fewer than all one way (' + total + ' boxes)');
+  function along2(len, s, gap) { let c = 0, x = 0; while (x + s <= len + 1e-9) { c++; x += s + gap; } return c; }
 }
 console.log(`\ntest-asm-print-plate: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

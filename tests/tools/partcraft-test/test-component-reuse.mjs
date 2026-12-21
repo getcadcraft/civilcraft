@@ -145,5 +145,133 @@ dp = make(drill);
   C.setComponentReuse(false); const b = run(dp); C.setComponentReuse(true);
   ok(a.r.components.stepwise === 1 && near(a.r.stats.volume, b.r.stats.volume) && a.r.stats.faces === b.r.stats.faces, `a cut that reaches earlier material is built step by step: same solid (${a.r.components.stepwise} step by step)`);
 }
+// ---- 0.16 MW.1070: a component used inside other components is built once too, at every depth
+const nestedScript = (len='8') => `pcscript 1
+component Bolt(d = 4, len = 8)
+sketch Ring
+  on top
+  point c 0, 0
+  circle o c d / 2
+extrude Shaft
+  sketch Ring
+  depth = len
+end
+component Bracket(w = 30)
+sketch Plate
+  on top
+  point a 0, 0
+  point b w, 0
+  point cc w, w
+  point dd 0, w
+  line l1 a b
+  line l2 b cc
+  line l3 cc dd
+  line l4 dd a
+extrude Base
+  sketch Plate
+  depth = 3
+use Bolt(len = ${len}) at (4, 4, 3)
+use Bolt(len = ${len}) at (w - 4, 4, 3)
+use Bolt(len = ${len}) at (4, w - 4, 3)
+use Bolt(len = ${len}) at (w - 4, w - 4, 3)
+end
+component Rail(n = 6)
+sketch Bar
+  on top
+  point a 0, 0
+  point b 80, 0
+  point cc 80, 8
+  point dd 0, 8
+  line l1 a b
+  line l2 b cc
+  line l3 cc dd
+  line l4 dd a
+extrude Base
+  sketch Bar
+  depth = 2
+use Bolt() at (4, 4, 2)
+use Bolt() at (16, 4, 2)
+use Bolt() at (28, 4, 2)
+use Bolt() at (40, 4, 2)
+use Bolt() at (52, 4, 2)
+use Bolt() at (64, 4, 2)
+end
+` + Array.from({length:10},(_,i)=>`use Bracket() at (${i*40}, 0, 0)`).join('\n')+'\n'+Array.from({length:5},(_,i)=>`use Rail() at (${i*100}, 100, 0)`).join('\n')+'\n';
+
+{
+  const off = (t) => { C.setComponentReuse(false); const r = run(make(t)).r; C.setComponentReuse(true); return r; };
+  C.clearComponentCache();
+  const t0 = nestedScript();
+  const a = run(make(t0)).r;
+  const c1 = a.components;
+  const again = run(make(t0)).r.components;
+  const b = off(t0);
+  ok(c1.built === 3 && c1.reused === 22 && c1.stepwise === 0 && c1.nested.built === 1 && c1.nested.reused === 9, `bolt, bracket, rail built once each: ${c1.built} built, ${c1.reused} reused (${JSON.stringify(c1.nested)})`);
+  ok(near(a.stats.volume, b.stats.volume) && a.stats.bodies === b.stats.bodies && JSON.stringify(a.stats.bbox || a.stats.box || null) === JSON.stringify(b.stats.bbox || b.stats.box || null), `same part with reuse off: ${a.stats.volume.toFixed(4)} / ${b.stats.volume.toFixed(4)}, ${a.stats.bodies} bodies`);
+  ok(names(a) === names(b), 'face names of every nested copy match the build without reuse');
+  ok(again.built === 0 && again.reused === 15 && again.total === 15, `the next build places all from the cache (${again.reused} of ${again.total})`);
+  // two brackets passing different bolt lengths: two bolts
+  C.clearComponentCache();
+  const diffLen = 'pcscript 1\n' + nestedScript().split('component Rail')[0].replace('pcscript 1\n', '').replace('component Bracket(w = 30)', 'component Bracket(w = 30, bl = 8)').replace(/use Bolt\(len = 8\)/g, 'use Bolt(len = bl)') + 'use Bracket() at (0, 0, 0)\nuse Bracket(bl = 14) at (60, 0, 0)\nuse Bracket(bl = 14) at (120, 0, 0)\n';
+  const dl = make(diffLen);
+  const d1 = run(dl).r;
+  const dOff = off(diffLen);
+  ok(d1.components.built === 4 && d1.components.nested.built === 2 && near(d1.stats.volume, dOff.stats.volume), `different bolt lengths: ${d1.components.built} built (${d1.components.nested.built} bolts), volume ${d1.stats.volume.toFixed(4)} / ${dOff.stats.volume.toFixed(4)}`);
+  const same = make(diffLen.replace(/bl = 14/g, 'bl = 8'));
+  C.clearComponentCache();
+  ok(run(same).r.components.nested.built === 1, 'the same bolt length from two brackets: one bolt');
+  // one input of bolt changes: each rebuilt once
+  C.clearComponentCache();
+  run(make(t0));
+  const t1 = t0.replace('component Bolt(d = 4, len = 8)', 'component Bolt(d = 5, len = 8)');
+  const ch = run(make(t1)).r, chOff = off(t1);
+  ok(ch.components.built === 3 && ch.components.reused === 22 && near(ch.stats.volume, chOff.stats.volume) && ch.stats.volume !== a.stats.volume, `bolt input changed: ${ch.components.built} built, nothing stale`);
+  // three levels: Pair uses Bolt, Rack uses Pair
+  const three = nestedScript().replace('component Bracket(w = 30)', 'component Pair(w = 30)\nuse Bolt() at (0, 0, 0)\nuse Bolt() at (10, 0, 0)\nend\ncomponent Bracket(w = 30)\nuse Pair() at (0, 0, 3)').split('use Bracket()')[0] + 'use Bracket() at (0, 0, 0)\nuse Bracket() at (50, 0, 0)\nuse Rail() at (0, 60, 0)\n';
+  C.clearComponentCache();
+  const th = run(make(three)).r, thOff = off(three);
+  ok(!bad(th).length && th.components.built === 4 && near(th.stats.volume, thOff.stats.volume) && th.stats.faces === thOff.stats.faces, `three levels deep: ${th.components.built} built (Bolt, Pair, Bracket, Rail), the same solid`);
+  // the key holds the values a component passes on
+  const dd = SC.defsOf(make(diffLen), S.componentIo.lex);
+  ok(C.componentKey(dd.get('Bracket'), { w: 30, bl: 8 }, dd) !== C.componentKey(dd.get('Bracket'), { w: 30, bl: 14 }, dd), 'the key holds the values the inner use is given');
+  // a nested cut that reaches outside the component: built in place, the same solid
+  const cutIn = `pcscript 1
+component Hole(r = 2)
+sketch H
+  on top
+  point h 0, 0
+  circle q h r
+extrude Cut
+  sketch H
+  op cut
+  end through
+end
+component Plate(w = 20)
+sketch P
+  on top
+  point a -20, -20
+  point b 20, -20
+  point cc 20, 20
+  point d -20, 20
+  line l1 a b
+  line l2 b cc
+  line l3 cc d
+  line l4 d a
+extrude Base
+  sketch P
+  depth = 5
+use Hole() at (0, 0, 5)
+end
+use Plate()
+use Plate() at (0, 0, 0)
+`;
+  C.clearComponentCache();
+  const ci = run(make(cutIn)).r, ciOff = off(cutIn);
+  ok(near(ci.stats.volume, ciOff.stats.volume) && ci.stats.faces === ciOff.stats.faces, `a nested cut: same solid as with reuse off (${JSON.stringify(ci.components)})`);
+  // the limits still hold
+  C.clearComponentCache();
+  run(make(t0));
+  ok(C.componentCacheSize() <= C.CACHE_LIMITS.entries, `the cache stays within its limits (${C.componentCacheSize()} entries)`);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

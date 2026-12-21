@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// gpu-with: public_html/assets/apps/partcraft/dev public_html/assets/vendor/manifold-3d public_html/assets/scripts
 /**
  * browser-deform.mjs — 0.14 MW.288 on the page as it ships: https://getcadcraft.com/lab/partcraft (headless Chromium, the mesh kernel).
  *  1. A 10 x 10 x 100 bar, Features > More > Deform, Twist, axis along the length (Y), 0…100, 90°: the far end is turned, the near one not, volume within 1 percent.
@@ -39,7 +40,7 @@ const box3 = () => pc(() => { const P = window.partcraft.regen.mesh.positions; c
 const span = (pts, k) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k]));
 const idAt = (n) => pc((n) => window.partcraft.part.features[n < 0 ? window.partcraft.part.features.length + n : n]?.id, n);
 const feat = (id) => pc((i) => JSON.parse(JSON.stringify(window.partcraft.part.features.find((f) => f.id === i) || null)), id);
-const menu = async (cmd) => { await page.click('.pc-tools [data-features-menu] summary'); await page.click(`.pc-tools [data-features-menu] [data-cmd="${cmd}"]`); await settle(); };
+const menu = async (cmd) => { const r = await pc((c) => { const d = document.querySelector('.pc-tools [data-features-menu]'), b = d?.querySelector(`[data-cmd="${c}"]`); if (!b) return 'no button'; b.click(); if (d) d.open = false; const sm = d?.querySelector('summary'); return JSON.stringify({ hid: d.hidden, g: d.closest('[data-group]')?.hidden, w: sm?.offsetWidth, mode: window.partcraft.state?.mode }); }, cmd); console.log('  menu', cmd, r); await settle(); };
 const newPart = async () => { await pc(() => window.partcraft.openText(JSON.stringify({ format: 'partcraft', version: 2, name: 'Part1', units: 'mm', resolution: 64, seq: 1, rollback: null, features: [] }), 'Part1.partcraft.json')); await settle(); };
 const setField = async (key, v) => { const i = page.locator(`input[data-param-key="${key}"]`).first(); await i.fill(String(v)); await i.press('Enter'); await settle(); };
 const props = () => page.textContent('[data-props]');
@@ -57,7 +58,7 @@ try {
   await page.click('.pc-tools [data-features-menu] summary');
   const items = await page.$$eval('.pc-tools [data-features-menu] [data-cmd]', (b) => b.map((x) => x.textContent.trim()));
   ok(items.includes('Deform') && items.includes('Dome'), 'the Features > More menu lists Deform beside Dome');
-  await page.click('.pc-tools [data-features-menu] summary');
+  await pc(() => { const d = document.querySelector('.pc-tools [data-features-menu]'); if (d) d.open = false; });
 
   // 1. twist
   const B = await addShape({ kind: 'box', length: 10, width: 10, height: 100 });
@@ -236,5 +237,92 @@ try {
   s = await state1();
   ok(!s.bad.length && s.closed, 'the twisted bar is closed and built');
   await shot('mw288-9-handles');
+
+  // 0.16 MW.1094: a bend by radius, and wrapped round a line picked in the view (a strip 20 x 2 x 100: x wide, z thick, y long)
+  console.log('\n== MW.1094 bend by radius');
+  await newPart();
+  await addShape({ kind: 'box', length: 20, width: 2, height: 100 });
+  await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); window.partcraft.host.commit('Axis', () => { P.addFeature(window.partcraft.part, 'axis', { mode: '2pt', points: [{ kind: 'fixed', p: [-30, 0, -40] }, { kind: 'fixed', p: [30, 0, -40] }] }); P.addFeature(window.partcraft.part, 'axis', { mode: '2pt', points: [{ kind: 'fixed', p: [-40, 0, 0] }, { kind: 'fixed', p: [-40, 100, 0] }] }); }); });
+  await settle(); await iso();
+  const axSq = await idAt(-2), axPar = await idAt(-1);
+  await menu('deform');
+  const E = await idAt(-1);
+  await pickKind('bend'); await pickAxis('world:y');
+  await setField(E + '.hi', 100); await setField(E + '.amount', 90);
+  await control('Bend by').selectOption('radius'); await settle();
+  let g = await feat(E);
+  ok(g.by === 'radius' && near(g.radius, 200 / Math.PI, 1e-6), `Bend by Radius fills the radius that gives 90°: ${g.radius}`);
+  let angB = await pc(() => +document.querySelector('[data-deform-angle]')?.dataset.deformAngle);
+  s = await state1();
+  const bxr = await box3();
+  ok(!s.bad.length && s.closed && near(angB, 90, 0.01), `the panel shows ${angB}° and the bend builds`);
+  const e1 = s.faces.find((x) => x.name.endsWith('.end')), s1 = s.faces.find((x) => x.name.endsWith('.start'));
+  ok(e1 && s1 && near(Math.abs(e1.n[2]), 1, 1e-6) && near(Math.abs(s1.n[1]), 1, 1e-6), 'the far end face is square to the near one');
+  await shot('mw1094-1-radius');
+  // 2. radius 31.83: 180; undo is one step
+  await setField(E + '.radius', 31.83); angB = await pc(() => +document.querySelector('[data-deform-angle]')?.dataset.deformAngle);
+  ok(near(angB, 180, 0.05), `radius 31.83 reads ${angB}°`);
+  s = await state1(); ok(!s.bad.length, 'the 180° bend builds');
+  await page.keyboard.press('Control+z'); await settle();
+  g = await feat(E); ok(near(g.radius, 200 / Math.PI, 1e-6), `one undo returns to ${g.radius}`);
+  // 3. To 50 with the radius kept
+  await setField(E + '.radius', 31.83); await setField(E + '.hi', 50);
+  g = await feat(E); angB = await pc(() => +document.querySelector('[data-deform-angle]')?.dataset.deformAngle);
+  s = await state1(); const bx3 = await box3();
+  ok(near(g.radius, 31.83, 1e-9) && near(angB, 90, 0.05) && near(g.amount, 90, 0.05) && !s.bad.length, `To 50 keeps the radius 31.83: ${angB}°, the saved angle ${g.amount.toFixed(3)}`);
+  const reach3 = Math.max(-bx3.lo[2], bx3.hi[2]);
+  ok(near(reach3, 31.83 + 50, 1.5) && near(bx3.hi[1], 31.83 + 1, 1.5), `the rest of the bar runs on straight (z reach ${reach3.toFixed(1)}, y to ${bx3.hi[1].toFixed(1)})`);
+  // 4. back to Angle: the body does not move
+  const before = await box3(), vb = s.vol;
+  await control('Bend by').selectOption('angle'); await settle();
+  g = await feat(E); s = await state1(); const after = await box3();
+  ok(g.by === undefined && g.radius === undefined && near(g.amount, 90, 0.05) && near(s.vol, vb, 1e-3) && near(after.hi[1], before.hi[1], 1e-3) && near(after.lo[2], before.lo[2], 1e-3), `Angle holds ${g.amount.toFixed(3)} and the body did not move`);
+  // 5. refusals
+  await control('Bend by').selectOption('radius'); await settle();
+  await setField(E + '.hi', 5); await setField(E + '.radius', 1); s = await state1();
+  ok(s.bad.length === 1 && /radius/i.test(s.bad[0]) && /1 mm/.test(s.bad[0]), 'radius 1 on the 2 mm strip is refused with the reason: ' + s.bad[0]);
+  await setField(E + '.hi', 100); await setField(E + '.radius', 16); s = await state1();
+  ok(s.bad.length === 1 && /358\.1/.test(s.bad[0]) && /16\.37/.test(s.bad[0]), 'radius 16 with To 100 names the angle and the shortest radius: ' + s.bad[0]);
+  await shot('mw1094-5-refused');
+  await setField(E + '.radius', 63.66); s = await state1(); ok(!s.bad.length, 'a good radius builds again');
+  // 6. wrap round a line picked in the view
+  await edit(E, "f.turn = 0;"); await settle();
+  // the drawn line of an axis runs about 45 mm either side of its start point, so the start point is on it
+  const mid = (id, t = 0) => pc(([id, t]) => { const r = window.partcraft.regen.refGeom.get(id); const o = r.o, d = r.d; const q = [o[0] - t * d[0], o[1] - t * d[1], o[2] - t * d[2]]; return window.partcraft.deformHandles.screen(q); }, [id, t]);
+  await page.getByRole('button', { name: 'Wrap around an axis' }).click(); await page.waitForTimeout(200);
+  let xy = await mid(axPar); 
+  await page.mouse.click(xy[0], xy[1]); await settle();
+  let st = await h.statusText();
+  ok(/square to the bend/i.test(st), 'a line parallel to the bar is refused in words: ' + st);
+  g = await feat(E); ok(near(g.radius, 63.66, 1e-6) && g.turn === 0, 'nothing changed by the refused pick');
+  await page.keyboard.press('Escape'); await settle();
+  g = await feat(E); ok(near(g.radius, 63.66, 1e-6) && g.turn === 0, 'Esc leaves the pick with nothing changed');
+  await page.getByRole('button', { name: 'Wrap around an axis' }).click(); await page.waitForTimeout(200);
+  xy = await mid(axSq, 35); await page.mouse.click(xy[0], xy[1]); await settle();
+  g = await feat(E); s = await state1();
+  ok(g.by === 'radius' && near(g.radius, 40, 1e-4), `the wrap sets the radius to ${g.radius} and the direction ${g.turn}°`);
+  const bxw = await box3();
+  ok(!s.bad.length && bxw.lo[2] < -20, `the strip curls toward the line (z down to ${bxw.lo[2].toFixed(1)}): ` + (s.bad.join() || 'ok'));
+  await shot('mw1094-6-wrapped');
+  await page.keyboard.press('Control+z'); await settle();
+  g = await feat(E); ok(near(g.radius, 63.66, 1e-6), 'the wrap is one undo step');
+  await page.keyboard.press('Control+y'); await settle();
+  // 7. the radius from a parameter
+  await pc(async (id) => { const PP = await import('/assets/apps/partcraft/dev/params-part.js'); window.partcraft.host.commit('Param', () => { const p = window.partcraft.part; p.params = { vars: [{ name: 'rr', expr: '60' }], links: [{ target: id + '.radius', expr: 'rr' }] }; PP.applyPartParams(p); }); }, E); await settle();
+  g = await feat(E); const vA = (await state1()).vol, bA = await box3();
+  ok(near(g.radius, 60, 1e-9), 'a parameter drives the radius: ' + g.radius);
+  await pc(async () => { const PP = await import('/assets/apps/partcraft/dev/params-part.js'); window.partcraft.host.commit('Param', () => { const p = window.partcraft.part; p.params.vars[0].expr = '80'; PP.applyPartParams(p); }); }); await settle();
+  const bB = await box3(); s = await state1();
+  ok(near((await feat(E)).radius, 80, 1e-9) && !s.bad.length && Math.abs(bB.lo[2] - bA.lo[2]) > 1, `changing the parameter rebuilds the bend (z ${bA.lo[2].toFixed(1)} → ${bB.lo[2].toFixed(1)})`);
+  await pc(() => window.partcraft.host.commit('Param', () => { window.partcraft.part.params = { vars: [], links: [] }; })); await settle();
+  await edit(E, "f.radius = 40;"); await settle();
+  // 8. save, close, open
+  const saved2 = await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); return P.toJSON(window.partcraft.part); });
+  const v2 = (await state1()).vol;
+  await newPart();
+  await pc((t) => window.partcraft.openText(t, 'wrap.partcraft.json'), saved2); await settle();
+  g = await feat(E); s = await state1();
+  ok(g.by === 'radius' && near(g.radius, 40, 1e-4) && !s.bad.length && near(s.vol, v2, 1e-3), `saved and reopened: by radius ${g.radius}, same volume ${s.vol.toFixed(2)}`);
+  await shot('mw1094-8-reopened');
 } catch (e) { await h.failed(e); }
 await h.finish();

@@ -8,6 +8,7 @@
  *   actionsFor(rec, { open, canOpen, extras }) → the actions that apply to one file now (rec = Vault.files() row; canOpen = the app opens
  *                                   this kind; open = it is the file open in the app, which adds the app's `extras`): the vault's own
  *                                   rules decide again when the action runs
+ *   openProposals(rec)            → the proposals on a file that wait for an answer (MW.1186)
  *   CODES                         every refusal code vault.js returns (each has an `sx.vault.err.<code>` string)
  *   errorKey(code)                → the string key for a refusal
  *   stateKey(state)               → 'sx.vault.state.<state>'
@@ -22,14 +23,18 @@
  */
 import { titleBlockValues } from './vault-links.js';
 
-export const ACTIONS = ['open', 'checkout', 'checkin', 'undo', 'newrev', 'submit', 'approve', 'reject', 'obsolete', 'archive', 'unarchive', 'breaklock'];
+export const ACTIONS = ['open', 'checkout', 'checkin', 'undo', 'newrev', 'submit', 'approve', 'reject', 'obsolete', 'archive', 'unarchive', 'breaklock', 'propose', 'review'];
 export const CODES = ['no_user', 'not_found', 'exists', 'missing_file', 'outside', 'locked', 'not_locked', 'not_holder', 'released', 'in_review',
-  'obsolete', 'state', 'checked_out', 'nothing_to_submit', 'no_approver', 'not_approver', 'approver_is_author', 'no_reason', 'not_admin', 'no_rev', 'busy', 'archived', 'not_archived', 'copy_failed', 'bad_folder', 'same_folder'];
+  'obsolete', 'state', 'checked_out', 'nothing_to_submit', 'no_approver', 'not_approver', 'approver_is_author', 'no_reason', 'not_admin', 'no_rev', 'busy', 'archived', 'not_archived', 'copy_failed', 'bad_folder', 'same_folder',
+  'bad_proposal', 'too_big', 'too_many', 'no_proposal', 'proposal_closed'];
 
 export const stateKey = (state) => 'sx.vault.state.' + state;
 export const errorKey = (code) => (CODES.includes(code) ? 'sx.vault.err.' + code : 'sx.vault.err.other');
 
-export function actionsFor(rec, { open = false, canOpen = false, extras = [] } = {}) {
+/** The proposals of a record that wait for an answer. */
+export const openProposals = (rec) => (Array.isArray(rec?.proposals) ? rec.proposals.filter((p) => p && p.state === 'open') : []);
+
+export function actionsFor(rec, { open = false, canOpen = false, extras = [], canPropose = false } = {}) {
   if (!rec) return [];
   const lock = rec.lock, mine = !!lock?.mine, other = !!lock && !mine;
   const out = new Set();
@@ -43,6 +48,9 @@ export function actionsFor(rec, { open = false, canOpen = false, extras = [] } =
   if (rec.state === 'review') { out.add('approve'); out.add('reject'); }
   if (!lock && rec.state === 'released') out.add('obsolete');
   if (other) out.add('breaklock');
+  // MW.1186: a file you cannot check out (someone else has it, or it is released or in review) takes proposals; the one who has it reviews them
+  if (canPropose && canOpen && (other || rec.state === 'released' || rec.state === 'review') && rec.state !== 'obsolete') out.add('propose');
+  if (mine && openProposals(rec).length) out.add('review');
   const core = ACTIONS.filter((a) => out.has(a));
   return open && canOpen ? [...core, ...extras] : core;   // extras (an app's own actions) are for the file that is open
 }

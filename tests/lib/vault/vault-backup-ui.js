@@ -6,6 +6,7 @@
  *     st is the panel's state; st.restore = { name, entries, sub, useSub, plan, result, fsx } while a backup is being restored.
  */
 import { makeBackup, readBackup, planRestore, restore, LIMITS } from './vault-backup.js';
+import { listFolder, listCsv, LIST_LIMITS } from './vault-list.js';
 
 const SHOW = 500;
 const GB = (n) => (n / 1024 ** 3).toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -13,7 +14,7 @@ const size = (n) => (n < 1024 * 1024 ? (n / 1024).toLocaleString(undefined, { ma
 const today = () => { const d = new Date(), two = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
 const folderName = (path) => (String(path).split(/[\\/]/).filter(Boolean).pop() || 'project').replace(/[<>:"|?*\u0000-\u001f]/g, '-');
 
-export function createBackupUi({ st, el, t, btn, run, render, print, saveBlob, pickFolder, reopen }) {
+export function createBackupUi({ st, el, t, btn, run, render, print, saveBlob, pickFolder, reopen, facts, kinds }) {
   let node = null, parts = null, input = null, planned = 0;
   const limit = () => ({ gb: GB(LIMITS.bytes), n: LIMITS.files.toLocaleString() });
   const why = (r) => t('sx.vault.backup.err.' + r.code, { path: r.path || '', ...limit() });
@@ -27,6 +28,26 @@ export function createBackupUi({ st, el, t, btn, run, render, print, saveBlob, p
       const name = folderName(st.folder) + '-backup-' + today() + '.zip';
       await saveBlob(name, new Blob(r.parts, { type: 'application/zip' }), 'application/zip');
       st.notice = t('sx.vault.backup.done', { name, n: r.files, size: size(r.bytes) });
+      print(st.notice);
+    });
+  }
+
+  /** 0.16 MW.1076: one CSV line for every file of the folder tree (vault-list.js). `facts(path, bytes)` is the app's small reader, or absent. */
+  const COLS = ['name', 'folder', 'kind', 'size', 'changed', 'added', 'rev', 'state', 'by', 'note', 'objects', 'sheets'];
+  async function listFiles() {
+    await run(async () => {
+      st.error = ''; st.notice = '';
+      let last = 0;
+      let r;
+      try {
+        r = await listFolder(st.fsx, { files: st.vault ? st.files || [] : [], facts, kinds: kinds || [],   // st.files is not cleared when a folder without a history is chosen
+          onProgress: (n, total) => { const now = Date.now(); if (now - last > 200) { last = now; st.notice = t('sx.vault.list.reading', { n, total }); render(); } } });
+      } catch (e) { st.notice = ''; st.error = t('sx.vault.list.err.other', { why: e?.message || '' }); return; }
+      if (!r.ok) { st.notice = ''; st.error = t('sx.vault.list.err.' + r.code, { n: LIST_LIMITS.files.toLocaleString() }); return; }
+      const text = listCsv(r.rows, { head: COLS.map((c) => t('sx.vault.list.col.' + c)), archived: t('sx.vault.csv.archived'), state: (x) => t('sx.vault.state.' + x) });
+      const name = folderName(st.folder) + '-files-' + today() + '.csv';
+      await saveBlob(name, text, 'text/csv');
+      st.notice = (r.skipped ? t('sx.vault.list.done', { name, n: r.rows.length }).replace(/\.$/, '') + t('sx.vault.list.skipped', { k: r.skipped }) : t('sx.vault.list.done', { name, n: r.rows.length }));
       print(st.notice);
     });
   }
@@ -50,9 +71,10 @@ export function createBackupUi({ st, el, t, btn, run, render, print, saveBlob, p
     return el('div', { className: 'cc-vault-backup' },
       el('div', { className: 'cc-vault-acts' },
         btn(t('sx.vault.backup.make'), () => backUp(), 'btn-line', { vaultBackup: '' }),
-        btn(t('sx.vault.backup.restore'), () => input.click(), 'btn-line', { vaultRestore: '' })),
+        btn(t('sx.vault.backup.restore'), () => input.click(), 'btn-line', { vaultRestore: '' }),
+        btn(t('sx.vault.list.make'), () => listFiles(), 'btn-line', { vaultList: '' })),
       input,
-      el('p', { className: 'cc-note' }, t('sx.vault.backup.about', limit())));
+      el('p', { className: 'cc-note' }, t('sx.vault.backup.about', limit()), ' ', t('sx.vault.list.about')));
   }
 
   const sub = () => (st.restore.useSub ? st.restore.sub.trim().replace(/[\\/]+$/, '') : '');

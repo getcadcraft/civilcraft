@@ -1261,7 +1261,23 @@ export class AddonLoader {
       const rows = this.list();
       // owner 2026-11-22: a lab build lists only what the account chose, so the section stays (empty) with its Library link
       root.hidden = !rows.length && !this.devMode && !this.chosenIndex;
-      list.replaceChildren(...rows.map((a) => this.row(a)));
+      if (!root.hidden) { const sec = root.closest('fieldset[data-addons-account-set]'); if (sec) sec.hidden = false; }   // one Add-ons section (owner 2026-12-20): an app without the account part still shows its list
+      // add-ons made for another app are folded into one group at the foot (owner 2026-12-20): a list of dashed "Not loaded" cards hid the ones that run
+      const other = rows.filter((a) => a.state === 'refused' && a.reason === 'app'), mine = rows.filter((a) => !other.includes(a));
+      const extra = typeof this.otherRows === 'function' ? (this.otherRows() || []) : [];   // the account's engines and add-ons for other apps (app-addons-account.js), as cards of the same look
+      const kids = mine.map((a) => this.row(a));
+      if (other.length || extra.length) {
+        const g = document.createElement('li'); g.className = 'shell-addons-other';
+        const dt = document.createElement('details'); dt.className = 'shell-fold';
+        const sm = document.createElement('summary'); sm.textContent = 'Engines and add-ons for other apps (' + (other.length + extra.length) + ')';   // lab-only English stand-in (no new key in lang/shell/en.json for a lab-only change)
+        const ul = document.createElement('ul'); ul.className = 'shell-addons shell-addons-nested';
+        ul.append(...other.map((a) => this.row(a)), ...extra);
+        dt.append(sm, ul); g.append(dt);
+        if (this.otherOpen) dt.open = true;
+        dt.addEventListener('toggle', () => { this.otherOpen = dt.open; });
+        kids.push(g);
+      }
+      list.replaceChildren(...kids);
       const none = root.querySelector('[data-addons-none]');
       if (none) none.hidden = rows.length > 0;
       const dev = root.querySelector('[data-addons-dev]');
@@ -1291,14 +1307,24 @@ export class AddonLoader {
     box.checked = on;
     box.addEventListener('change', async () => { box.disabled = true; await this.setEnabled(a.id, box.checked); });
     const perms = (m.permissions || []).map((p) => { const k = 'shell.addons.perm.' + p; const v = T(k); return v === k ? (p === LIVE_PERMISSION ? 'TeamWork' : p) : v; });   // a product name: no new shell words while it is lab-only
-    return el('li', { class: 'shell-addon', 'data-addon': a.id, 'data-state': a.state },
-      el('label', { class: 'shell-check', for: id }, box, ' ', el('strong', {}, a.name), ' ', el('span', { class: 'shell-addon-ver' }, a.version)),
+    // Owner 2026-12-20: ONE add-ons section (Settings > Account), not two. The row is the whole add-on: the switch, name and version, what the account can do with it
+    // (rowExtras: update badge, pin, channel, Remove, set by app-addons-account.js), the status when something is wrong, and the license, source, permissions and
+    // description folded away behind "About this add-on".
+    const ex = typeof this.rowExtras === 'function' ? (this.rowExtras(a) || []) : [];
+    const extras = Array.isArray(ex) ? ex : (ex.acts || []), more = Array.isArray(ex) ? [] : (ex.more || []);   // acts: on the row's right (Update, Remove); more: inside the fold (keep a version, lab versions)
+    const about = el('details', { class: 'shell-fold shell-addon-about' }, el('summary', {}, 'About this add-on'),
       el('ul', { class: 'meta-items shell-addon-meta' },
         m.license ? el('li', {}, T('shell.addons.license', { license: m.license })) : null,
         el('li', {}, T('shell.addons.source.' + (this.chosenIndex && a.source === 'bundled' ? 'installed' : a.source))),   // chosen in the Library (owner 2026-11-22), not "comes with the app"
         perms.length ? el('li', {}, T('shell.addons.perms', { list: perms.join(', ') })) : null),
       m.description ? el('p', { class: 'shell-hint-text' }, m.description) : null,
-      status ? el('p', { class: 'shell-addon-status', role: 'status' }, status) : null);
+      more.length ? el('p', { class: 'shell-addon-more' }, ...more) : null);
+    return el('li', { class: 'shell-addon', 'data-addon': a.id, 'data-state': a.state },
+      el('div', { class: 'shell-addon-head' },
+        el('label', { class: 'shell-check', for: id }, box, ' ', el('strong', {}, a.name), ' ', el('span', { class: 'shell-addon-ver' }, a.version)),
+        extras.length ? el('span', { class: 'shell-addon-acts' }, ...extras) : null),
+      status ? el('p', { class: 'shell-addon-status', role: 'status' }, status) : null,
+      about);
   }
 }
 

@@ -93,7 +93,7 @@ As ferramentas SIG se cargan a primeira vez que usa un destes botóns, abre un f
 
 | Botón | Onde | Que fai |
 |---|---|---|
-| {{ui:Open the sample site}} | A caixa dun plano baleiro | Carga o levantamento de mostra (necesita conexión, salvo que CivilCraft estea gardado para uso sen conexión) |
+| {{ui:Try a sample file}} | A caixa dun plano baleiro | Carga o levantamento de mostra (necesita conexión, salvo que CivilCraft estea gardado para uso sen conexión) |
 | {{ui:Remove the boundary}} | Panel esquerdo, Superficie | Elimina o límite exterior |
 | {{ui:Remove drawn breaklines}} | Panel esquerdo, Superficie | Elimina todas as liñas de rotura debuxadas coa ferramenta (non os grupos de liñas de rotura) |
 | {{ui:Rebuild the surface from the points}} | Panel esquerdo, Superficie (só superficie LandXML) | Descarta a TIN do LandXML e constrúe a partir dos puntos; non se pode desfacer |

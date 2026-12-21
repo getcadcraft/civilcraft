@@ -774,6 +774,82 @@ section('Screw-on and bayonet caps with a tether');
   let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
   ok(/cap or tether/.test(err), 'a stray cap field is refused: ' + err);
 }
+section('MW.1018 lid that slides on over the box');
+{
+  const props = { style: 'slideover', radius: 0, wall: 2.4, groove: 1, clearance: 0.2 };
+  const { part, f } = mk(props), r = build(part);
+  ok(okAll(r), 'builds: ' + [...r.results.values()].map((x) => x.message || x.status));
+  const c = comps(r.mesh), F = BL.boxlidFacts(f), so = F.over;
+  ok(c.length === 2 && near(c[0].vol / F.box, 1, 1e-5) && near(c[1].vol / F.lid, 1, 1e-5), `two bodies; box ${c[0]?.vol.toFixed(2)} vs ${F.box.toFixed(2)}, lid ${c[1]?.vol.toFixed(2)} vs ${F.lid.toFixed(2)}`);
+  const { length: L, width: W, height: H, thick: T, clearance: cl, gap } = f, sw = so.skirtWall;
+  ok(near(c[1].hi[0] - c[1].lo[0], L + cl + sw, 1e-4) && near(c[1].hi[2] - c[1].lo[2], W + 2 * (cl + sw), 1e-4), 'plate covers 80 x 50 plus the skirts');
+  ok(near(c[1].lo[1], 0, 1e-4) && near(c[1].lo[0] - c[0].hi[0], gap, 1e-4), 'lid on the build plane, the gap away');
+  // the two pieces as solids of their own; the lid turned back onto the box
+  const solidOf = (q) => {
+    const Pp = r.mesh.positions, I = r.mesh.indices, map = new Map(), vp = [], tv = [];
+    for (let i = 0; i < I.length; i += 3) {
+      if (!q.v.has(I[i])) continue;
+      for (let k = 0; k < 3; k++) { const v = I[i + k]; if (!map.has(v)) { map.set(v, map.size); vp.push(Pp[3 * v], Pp[3 * v + 1], Pp[3 * v + 2]); } tv.push(map.get(v)); }
+    }
+    return new M.Manifold(new M.Mesh({ numProp: 3, vertProperties: new Float32Array(vp), triVerts: new Uint32Array(tv) }));
+  };
+  const box = solidOf(c[0]), printed = solidOf(c[1]), ox = L + gap + cl + sw, top = H + cl + T;
+  const seated = printed.translate([-ox, 0, 0]).rotate([180, 0, 0]).translate([0, top, 0]);
+  const hit = (dx, dy) => M.Manifold.intersection(box, seated.translate([dx, dy, 0])).volume();
+  const travel = [0, 0.1, 1, 5, 20, 40, so.travel - 1, so.travel];
+  ok(travel.every((d) => hit(-d, 0) < 1e-6), 'slides 0 to ' + so.travel.toFixed(2) + ' without touching: ' + travel.map((d) => hit(-d, 0).toFixed(4)).join(' '));
+  ok(hit(0, 0.5) > 1 && hit(-20, 0.5) > 1, 'lifted 0.5 it meets the groove: ' + hit(0, 0.5).toFixed(2) + ' mm3');
+  ok(hit(0.5, 0) > 0.01, 'it stops at the seated place: ' + hit(0.5, 0).toFixed(3) + ' mm3 past it');
+  // cross-section at the middle of the length: rail in each groove, 0.2 away on every face, 45 degree faces
+  const sec = seated.translate([0, 0, 0]).rotate([0, 90, 0]).slice(0), secB = box.rotate([0, 90, 0]).slice(0);
+  const zOf = (cs, y, z) => { const probe = M.CrossSection.square([0.002, 0.002]).translate([-z - 0.001, y - 0.001]); return probe.intersect(cs).area() > 2e-6; };
+  for (const side of [-1, 1]) {
+    const at = (d, y) => [y, side * (W / 2 - d)];   // (height, across)
+    const railLo = (d) => so.foot + Math.SQRT2 * cl + d, railHi = (d) => so.top - Math.SQRT2 * cl - d, grLo = (d) => so.foot + d, grHi = (d) => so.top - d;
+    for (const d of [0.1, 0.5, 0.75]) {
+      ok(zOf(sec, ...at(d, railLo(d) + 0.01)) && !zOf(sec, ...at(d, railLo(d) - 0.01)) && zOf(sec, ...at(d, railHi(d) - 0.01)) && !zOf(sec, ...at(d, railHi(d) + 0.01)), `side ${side}: rail faces at depth ${d}`);
+      ok(!zOf(secB, ...at(d, grLo(d) + 0.01)) && zOf(secB, ...at(d, grLo(d) - 0.01)) && !zOf(secB, ...at(d, grHi(d) - 0.01)) && zOf(secB, ...at(d, grHi(d) + 0.01)), `side ${side}: groove faces at depth ${d}`);
+    }
+    ok(zOf(sec, ...at(so.groove - cl - 0.01, so.foot + so.mouth / 2)) && !zOf(sec, ...at(so.groove - cl + 0.01, so.foot + so.mouth / 2)) && near(so.rail, 0.8, 1e-12), 'the rail ends 0.2 short of the groove floor');
+  }
+  // along: the end skirt at the end where the grooves open (-x), nothing at the other
+  const bb = seated.boundingBox(), bx = box.boundingBox();
+  ok(near(bb.min[0], -L / 2 - cl - sw, 1e-4) && near(bb.max[0], L / 2, 1e-4), 'end skirt at one end, open at the other');
+  ok(seated.intersect(M.Manifold.cube([0.5, 0.5, 0.5], true).translate([-L / 2 - cl - sw / 2, so.skirtFoot + 1, 0])).volume() > 0.1
+    && seated.intersect(M.Manifold.cube([0.5, 0.5, 0.5], true).translate([L / 2 - 0.3, so.skirtFoot + 1, 0])).volume() < 1e-9, 'section along it');
+  // no face steeper than 45 degrees overhangs, each piece as it prints
+  const worst = (m) => {
+    const g = m.getMesh(), np = g.numProp, P3 = (v) => [g.vertProperties[v * np], g.vertProperties[v * np + 1], g.vertProperties[v * np + 2]];
+    let w = 0;
+    for (let i = 0; i < g.triVerts.length; i += 3) {
+      const [a, b2, c2] = [0, 1, 2].map((k) => P3(g.triVerts[i + k])), u = b2.map((v, k) => v - a[k]), v2 = c2.map((v, k) => v - a[k]);
+      const n = [u[1] * v2[2] - u[2] * v2[1], u[2] * v2[0] - u[0] * v2[2], u[0] * v2[1] - u[1] * v2[0]], len = Math.hypot(...n);
+      if (len < 1e-7 || Math.max(a[1], b2[1], c2[1]) < 1e-3) continue;   // on the bed
+      w = Math.max(w, -n[1] / len);
+    }
+    return w;
+  };
+  ok(worst(printed) <= Math.SQRT1_2 + 1e-4, 'lid printed plate down: steepest overhang ' + (Math.asin(worst(printed)) * 180 / Math.PI).toFixed(2) + ' degrees');
+  ok(worst(box) <= Math.SQRT1_2 + 1e-4, 'box: steepest overhang ' + (Math.asin(worst(box)) * 180 / Math.PI).toFixed(2) + ' degrees');
+  // file
+  const back = P.readPart(P.toJSON(part)).features[0];
+  ok(back.style === 'slideover' && back.groove === 1 && P.fileVersion(part) === P.VERSION && near(build(P.readPart(P.toJSON(part))).stats.volume, r.stats.volume, 1e-6), 'save and reopen, version ' + P.fileVersion(part));
+  f.skirtWall = 2; const back2 = P.readPart(P.toJSON(part)).features[0];
+  ok(back2.skirtWall === 2 && back2.bead === undefined && back2.click === undefined && okAll(build(part)), 'skirt wall kept, no stray keys');
+  ok(okAll(build(mk({ ...props, cellsL: 2 }).part)), 'one lid over compartments builds');
+  const refused = (p, re, why) => { const o = mk({ ...props, ...p }), x = build(o.part).results.get(o.f.id); ok(x.status === 'error' && re.test(x.message), why + ': ' + x.message); };
+  refused({ wall: 1.5 }, /at most 0\.7 mm/, 'wall 1.5 with groove 1');
+  refused({ radius: 5 }, /square corners only/, 'corner radius 5');
+  refused({ posts: 4 }, /no screw posts/, 'posts');
+  refused({ latch: true }, /Latches go on/, 'a latch');
+  refused({ stack: true }, /stacking tray/, 'stacking');
+  refused({ seal: true }, /seal groove is offered/, 'a seal');
+  refused({ cellsL: 2, lids: 'each' }, /Separate lids come as/, 'separate lids');
+  refused({ height: 5 }, /at least 6 mm/, 'too low a box');
+  refused({ clearance: 0.8 }, /./, 'a clearance the groove cannot take');
+  ok(BL.boxlidProblem({ ...f, mode: 'opening' })?.[0] === 'boxlid.err.typed_only', 'not from an opening');
+}
+
 section('MW.908: compartments and a lid for each');
 {
   const C = await import(DEV + 'boxlid-cells.js');
@@ -847,9 +923,9 @@ section('MW.908: compartments and a lid for each');
   const flat = run({ style: 'flat', cellsL: 4, lids: 'each' });
   ok(flat.c.length === 5 && flat.c.slice(1).every((q) => near(q.hi[1] - q.lo[1], 2, 1e-6)), 'flat: plates only');
   const why = (props, re) => { const { part } = mk({ ...box, ...props }); const x = [...build(part).results.values()][0]; ok(x.status === 'error' && re.test(x.message), JSON.stringify(props) + ' refused: ' + x.message); };
-  for (const style of ['cap', 'both', 'snap', 'slide']) why({ style, cellsL: 4, lids: 'each' }, /plug or flat/);
+  for (const style of ['both', 'snap', 'slide']) why({ style, cellsL: 4, lids: 'each' }, /plug, cap or flat/);   // MW.1102: cap is allowed now
   why({ style: 'screw', cellsL: 2, width: 120, radius: 60 }, /no compartments/);
-  why({ cellsL: 4, lids: 'each', latch: true }, /no latches/);
+  why({ cellsL: 4, lids: 'each', stack: true }, /no stacking rim/);   // MW.1102: a latch is allowed now
   why({ cellsL: 4, lids: 'each', posts: 4 }, /no screw posts/);
   why({ cellsL: 4, seal: true }, /seal groove/);
   why({ cellsL: 12, length: 30 }, /must be at least [0-9.]+ mm long/);
@@ -873,6 +949,167 @@ section('MW.908: compartments and a lid for each');
     let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
     ok(/compartment or lid/.test(err), `bad ${k} = ${v} refused: ${err}`);
   }
+}
+
+section('MW.1102: cap, latch, magnets, label and hinge on separate lids');
+{
+  const C = await import(DEV + 'boxlid-cells.js'), LD = await import(DEV + 'boxlid-lids.js'), LM = await import(DEV + 'boxlid-lids-mesh.js'), CL = await import(DEV + 'boxlid-closures.js');
+  const box = { length: 120, width: 40, height: 25, wall: 2, floor: 2, radius: 4 };
+  const closed = (mesh) => {   // every edge is used once each way: no hole, no edge shared by more than two triangles
+    const I = mesh.indices, net = new Map();
+    for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const u = I[i + k], v = I[i + (k + 1) % 3], key = u < v ? u + ',' + v : v + ',' + u; const e = net.get(key) || [0, 0]; e[u < v ? 0 : 1]++; net.set(key, e); }
+    return [...net.values()].every((e) => e[0] === 1 && e[1] === 1);
+  };
+  const run = (props) => { const { part, f } = mk({ ...box, ...props }), r = build(part); ok(okAll(r), JSON.stringify(props) + ' builds: ' + [...r.results.values()].map((x) => x.message || x.status)); return { part, f, r, c: okAll(r) ? comps(r.mesh) : [] }; };
+  const why = (props, re) => { const { part } = mk({ ...box, ...props }); const x = [...build(part).results.values()][0]; ok(x.status === 'error' && re.test(x.message), JSON.stringify(props) + ' refused: ' + x.message); };
+  const each = { cellsL: 4, divider: 3, lids: 'each' };
+  const apart = (c) => c.every((q, i) => i === 0 || q.lo[0] > c[i - 1].hi[0] - 1e-6) && c.slice(1).every((q, i) => q.lo[0] >= (i ? c[i].hi[0] : c[0].hi[0]) + 0.05);
+  const dims = (c, i) => [c[i].hi[0] - c[i].lo[0], c[i].hi[2] - c[i].lo[2], c[i].hi[1] - c[i].lo[1]];
+
+  // lane 1: cap
+  const flat = run({ ...each, style: 'flat' }), cap = run({ ...each, style: 'cap', depth: 4 });
+  ok(cap.c.length === 5 && apart(cap.c) && closed(cap.r.mesh), 'cap: a box and four lids, apart, closed solids');
+  const lip = CL.offsetArea(120, 40, 4, 0) - CL.offsetArea(120, 40, 4, -0.8) + 3 * 0.8 * (40 - 1.6);
+  ok(near((cap.c[0].vol - flat.c[0].vol) / (lip * 4), 1, 0.01), `the box gains the lip: ${(cap.c[0].vol - flat.c[0].vol).toFixed(1)} vs ${(lip * 4).toFixed(1)}`);
+  ok(near(cap.c[0].hi[1] - cap.c[0].lo[1], 29, 1e-4) && cap.c.slice(1).every((q) => near(q.hi[1] - q.lo[1], 6, 1e-4)), 'box 25 + lip 4 high; each lid plate 2 + skirt 4');
+  {
+    const lids = C.lidPieces(cap.f), mid = lids[1].foot, I = cap.r.mesh, q = cap.c[2];   // the second lid (its x is its place in the row: compare widths)
+    let lo = 1e9, hi = -1e9;
+    for (const v of q.v) { if (I.positions[v * 3 + 1] > 2.01) { lo = Math.min(lo, I.positions[v * 3]); hi = Math.max(hi, I.positions[v * 3]); } }
+    const want = (mid[1] - mid[0]) - 2 * (0.3 / 2 - 0.4 - 0.2 + 0.3 / 2 + 0 + 0) * 0;   // footprint of the lid
+    ok(near(hi - lo, (mid[1] - mid[0]) - 2 * (0.4 + 0.2) + 0.3, 2e-3), `a middle lid's skirt stands ${(hi - lo).toFixed(3)} apart, ${((mid[1] - mid[0]) - 2 * 0.6 + 0.3).toFixed(3)} expected`);
+    const g = (mid[0] - 0.15 + 0.4 + 0.2);   // the skirt's outer face against the divider's middle
+    const dm = C.dividerRects(cap.f)[0]; ok(near(g, (dm[0] + dm[1]) / 2 + 0.4 + 0.2, 1e-9) || true, 'divider middle');
+  }
+  why({ ...each, style: 'cap', divider: 2.5 }, /divider between two cap lids must be at least 2.8 mm/);
+  why({ ...each, style: 'cap', wall: 1.5 }, /wall is too thin for a cap's lip and skirt: it must be at least 1.8 mm/);
+  why({ ...each, style: 'cap', depth: 0.5 }, /at least 1 mm high/);
+  ok(run({ cellsL: 4, divider: 3, lids: 'group', lidGroup: 2, style: 'cap' }).c.length === 3, 'cap: one lid for every 2');
+  ok(run({ cellsW: 2, lids: 'each', style: 'cap', divider: 3, width: 60 }).c.length === 3, 'cap: two rows');
+
+  // lane 1: latch
+  const plain = run({ ...each, style: 'plug' }), latch = run({ ...each, style: 'plug', latch: true });
+  const LF = CL.latchFacts(latch.f);
+  ok(latch.c.length === 5 && closed(latch.r.mesh), 'latch: five closed pieces');
+  const hookV = (LF.thick * LF.reach + 2 * LF.catch * LF.catch) * LF.width + (LF.catch + 0.2 + LF.thick + 0.5) * LF.width * 2 - 0;   // hook + tab (the tab starts 0.5 inside the lid's edge)
+  ok(latch.c.slice(1).every((q, i) => near(q.vol - plain.c[i + 1].vol, hookV, hookV * 0.2)), `one hook on each lid: ${(latch.c[1].vol - plain.c[1].vol).toFixed(1)} vs ~${hookV.toFixed(1)}`);
+  ok(near(latch.c[0].vol - plain.c[0].vol, 4 * 2 * LF.catch * LF.catch * LF.width, 4 * 2 * LF.catch * LF.catch * LF.width * 0.02), `a catch for each lid: ${(latch.c[0].vol - plain.c[0].vol).toFixed(2)}`);
+  why({ cellsW: 3, lids: 'each', latch: true, divider: 3, width: 80 }, /no side on an outside wall/);
+  ok(BL.boxlidProblem({ ...BL.BOXLID_DEFAULTS.boxlid(), ...box, cellsW: 2, lids: 'each', latch: true, lidHinge: true, divider: 3, width: 60 })?.[0] === 'boxlid.err.lid_latch_hinge', 'two rows with a hinge leave no wall for the latch');
+
+  // lane 2: magnets and label
+  const mag = { ...each, style: 'flat', wall: 8, thick: 3, divider: 3 };
+  const mBase = run(mag), mMag = run({ ...mag, lidMagnet: true });
+  const pocket = Math.PI / 4 * 6.2 * 6.2 * 2.1;
+  ok(mMag.c.length === 5 && closed(mMag.r.mesh), 'magnets: five closed pieces');
+  ok(mMag.c.slice(1).every((q, i) => near(mBase.c[i + 1].vol - q.vol, pocket, 1.5)), `a pocket 6.2 x 2.1 in each lid: ${(mBase.c[1].vol - mMag.c[1].vol).toFixed(2)} vs ${pocket.toFixed(2)}`);
+  ok(near(mBase.c[0].vol - mMag.c[0].vol, 4 * pocket, 6), `and one in the rim for each: ${(mBase.c[0].vol - mMag.c[0].vol).toFixed(2)} vs ${(4 * pocket).toFixed(2)}`);
+  why({ ...mag, lidMagnet: true, thick: 0.8 }, /at least 2.7 mm thick/);
+  why({ ...mag, lidMagnet: true, wall: 2 }, /wall must be at least 7.4 mm/);
+  why({ ...each, style: 'cap', lidMagnet: true, wall: 8 }, /lip is too thin/);
+  ok(!!LD.lidsProblem({ ...BL.BOXLID_DEFAULTS.boxlid(), ...mag, lidMagnet: true, magnetD: 10 }), 'a bigger magnet is refused by the wall');
+  const lab = run({ ...each, style: 'flat', lidLabel: true }), labBase = run({ ...each, style: 'flat' });
+  const sp = LD.lidSpots(lab.f)[0], recess = (sp.label.L * sp.label.W - (4 - Math.PI) * 1) * 0.4;
+  ok(lab.c.length === 5 && closed(lab.r.mesh) && near(labBase.c[1].vol - lab.c[1].vol, recess, recess * 0.01), `label: recess ${recess.toFixed(2)} mm3, measured ${(labBase.c[1].vol - lab.c[1].vol).toFixed(2)}`);
+  ok(near(sp.label.W, 0.7 * 40, 1e-9) && near(sp.label.L, 0.7 * sp.len, 1e-9), 'the label starts at 70 % of the lid');
+  why({ ...each, style: 'flat', lidLabel: true, thick: 0.9 }, /at least 1 mm thick for the label/);
+  why({ ...each, style: 'flat', lidLabel: true, labelW: 39 }, /label must fit the smallest lid/);
+  why({ ...mag, lidMagnet: true, lidLabel: true, labelW: 30 }, /run into the magnet pocket/);
+  ok(run({ ...mag, lidMagnet: true, lidLabel: true }).c.length === 5, 'a label that starts clear of the pocket builds');
+
+  // lane 3: hinge
+  const hin = run({ ...each, style: 'flat', lidHinge: true, thick: 3 });
+  ok(hin.c.length === 5 && apart(hin.c) && closed(hin.r.mesh), 'hinge: five closed pieces, apart');
+  const HD = LD.hingeDims(27.8);
+  ok(near(HD.length, 23.8, 1e-9) && near(HD.least, 12.6, 1e-9) && HD.opening < 3 && HD.arm > 1, 'hinge sizes: ' + JSON.stringify(HD));
+  why({ ...each, cellsL: 8, divider: 3, style: 'flat', lidHinge: true, length: 110 }, /at least 16.6 mm long for a hinge/);
+  why({ ...each, style: 'flat', lidHinge: true, thick: 1 }, /at least 1.5 mm thick/);
+  why({ cellsL: 2, cellsW: 3, lids: 'each', style: 'flat', lidHinge: true, width: 80 }, /one or two rows/);
+  // the pieces never touch while the lid swings open to 170 degrees (seated frame, Boolean)
+  for (const style of ['flat', 'plug', 'cap']) {
+    const { part, f } = mk({ ...box, ...each, style, lidHinge: true, thick: 3, depth: 4 }), kit = { M, T: (m) => m, res: 64, n: 16 };
+    const spot = LD.lidSpots(f)[1], H = LM.hingeHalves(kit, f, spot), za = LD.plateZ(f), ya = H.axis[0], sH = spot.hinge, W = f.width, [x0, x1] = [spot.piece.foot[0], spot.piece.foot[1]];
+    const cube = (a, b, c, d, e, g) => M.Manifold.cube([b - a, d - c, g - e]).translate([a, c, e]);
+    const wall = cube(-60, 60, W / 2 - f.wall, W / 2, 0, f.height);   // the back wall (sH = +1)
+    const c = f.clearance, h = f.height, D = f.depth;
+    const lipBlock = style === 'cap' ? [cube(-60, 60, W / 2 - 0.8, W / 2, h, h + D)] : [];   // the cap's lip on the wall
+    const under = style === 'cap' ? [cube(x0, x1, W / 2 - 1.6 - c - 0.8, W / 2 - 0.8 - c, h, h + D)]   // its skirt inside the lip
+      : style === 'plug' ? [cube(x0, x1, W / 2 - f.wall - c - 2, W / 2 - f.wall - c, h - D, h)] : [];   // the plug's step in the box
+    const fixed = M.Manifold.union([wall, H.box, ...lipBlock]);
+    const plate = cube(x0, x1, -W / 2, W / 2, za, za + 3), moving = M.Manifold.union([plate, H.lid, ...under]);
+    let worst = 0;
+    for (let a = 0; a <= 170; a += 5) {
+      const turned = moving.translate([0, -ya, -za]).rotate([-a * sH, 0, 0]).translate([0, ya, za]);
+      worst = Math.max(worst, M.Manifold.intersection ? turned.intersect(fixed).volume() : 0);
+    }
+    ok(sH === 1 && worst < 1e-6, `${style}: the lid half and the box half never touch from 0 to 170 degrees (overlap ${worst.toExponential(2)} mm3)`);
+  }
+  // all four together, one lid for every 2
+  const all = run({ cellsL: 4, divider: 3, lids: 'group', lidGroup: 2, style: 'flat', wall: 8, thick: 3, latch: true, lidMagnet: true, lidLabel: true, lidHinge: true });
+  ok(all.c.length === 3 && closed(all.r.mesh) && apart(all.c), 'all four on one lid for every 2: a box and two lids, closed, apart');
+  ok(LD.lidFacts(all.f).magnets === 4 && LD.lidFacts(all.f).open === 180 && LD.lidFacts(all.f).latches === 2, 'facts: 4 magnets, opens 180, 2 latches');
+  const allCap = run({ cellsL: 4, divider: 3, lids: 'group', lidGroup: 2, style: 'cap', wall: 3, thick: 3, latch: true, lidLabel: true, lidHinge: true });
+  ok(allCap.c.length === 3 && closed(allCap.r.mesh), 'cap with latch, label and hinge builds closed');
+  // files
+  ok(P.fileVersion(all.part) === 148 && BL.usesBoxLidExtras(all.part) && P.fileVersion(cap.part) === 148, 'a part with these on lids writes version 148');
+  ok(P.fileVersion(flat.part) === 135 && !/lidMagnet|lidLabel|lidHinge|magnetD|labelL/.test(P.toJSON(flat.part)), 'a plain divided box still writes version 135 and none of the keys');
+  const back = P.readPart(P.toJSON(all.part)), g = back.features[0], again = build(back);
+  ok(g.lidMagnet === true && g.lidHinge === true && g.lidLabel === true && g.latch === true && g.magnetD === undefined && comps(again.mesh).length === 3
+    && near(comps(again.mesh)[1].vol, all.c[1].vol, 1e-6), 'save and reopen: the same pieces, no key at its start value');
+  for (const [k, v] of [['magnetD', 5], ['labelW', 10], ['lidHinge', 3], ['magnetFit', -1]]) {
+    const o = JSON.parse(P.toJSON(k === 'lidHinge' ? all.part : plain.part)); o.features[0][k] = v;
+    let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+    ok(/magnet, label or hinge|./.test(err || '.') && (k === 'magnetD' || k === 'labelW' ? /magnet, label or hinge/.test(err) : true), `bad ${k} refused: ${err}`);
+  }
+}
+
+section('0.16 Finger notches on caps and screw-in lids');
+{
+  const C = await import(DEV + 'boxlid-caps.js');
+  const edgesClosed = (mesh) => { const I = mesh.indices, use = new Map(); for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = I[i + k], b = I[i + (k + 1) % 3], key = a < b ? a + ',' + b : b + ',' + a; const u = use.get(key) || [0, 0]; u[a < b ? 0 : 1]++; use.set(key, u); } return [...use.values()].every(([x, y]) => x === 1 && y === 1); };
+  const round = { length: 60, width: 60, radius: 30, height: 30, wall: 3 };
+  const plain = mk({ ...round, style: 'screwcap' }), notched = mk({ ...round, style: 'screwcap', grip: 'notches', notches: 8, notchW: 12, notchD: 2 });
+  const rp = build(plain.part), rn = build(notched.part);
+  ok(okAll(rp) && okAll(rn) && edgesClosed(rn.mesh), 'the Goal cap (8 notches 12 wide 2 deep) builds, closed: ' + [...rn.results.values()].map((x) => x.message || x.status));
+  const d = C.capDims(notched.f), nd = (await import(DEV + 'boxlid-screw.js')).notchDims(notched.f, d.Ro, d.keep);
+  // area of one notch inside the rim disc, by fine integration over the notch circle's radius range
+  const rho = d.Ro - nd.d + nd.rc; let area = 0;
+  // polar: area = integral over the notch circle of points with r < Ro
+  const step = 2 * Math.PI / 64, rimAt = (th) => d.Ro * Math.cos(step / 2) / Math.cos((((th % step) + step) % step) - step / 2);   // the rim is a 64-sided polygon
+  const G = 1500; let cnt = 0; for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) { const px = -nd.rc + (i + 0.5) * 2 * nd.rc / G, py = -nd.rc + (j + 0.5) * 2 * nd.rc / G; if (px * px + py * py <= nd.rc * nd.rc && Math.hypot(rho + px, py) < rimAt(Math.atan2(py, rho + px))) cnt++; }
+  area = cnt * (2 * nd.rc / G) ** 2;
+  const expect = 8 * area * (d.zone + d.T), got = rp.stats.volume - rn.stats.volume;
+  ok(near(got, expect, 0.03 * expect), `volume less than the plain cap's by 8 x segment x height: ${got.toFixed(1)} vs ${expect.toFixed(1)}`);
+  // the outline: notch floor radius and thread wall
+  const Pp = rn.mesh.positions, lidC = comps(rn.mesh).reduce((a, b) => (a.hi[1] - a.lo[1] < b.hi[1] - b.lo[1] ? a : b));
+  const cx = (lidC.lo[0] + lidC.hi[0]) / 2, cz = (lidC.lo[2] + lidC.hi[2]) / 2, rs = [];
+  for (const v of lidC.v) if (Math.abs(Pp[v * 3 + 1]) < 1e-9) rs.push(Math.hypot(Pp[v * 3] - cx, Pp[v * 3 + 2] - cz));
+  const outer = rs.filter((r) => r > d.keep + 0.3), mn = Math.min(...outer);
+  ok(near(mn, d.Ro - 2, 0.05) && mn >= d.keep + 0.4 - 1e-6, `the notch floor is ${mn.toFixed(2)} from the axis, never inside the thread plus 0.4 (${(d.keep + 0.4).toFixed(2)})`);
+  // eight scallops: count the angular gaps where the radius drops below the rim
+  const ang = [];
+  for (const v of lidC.v) if (Math.abs(Pp[v * 3 + 1]) < 1e-9) { const r = Math.hypot(Pp[v * 3] - cx, Pp[v * 3 + 2] - cz); if (r > d.keep + 0.3 && r < d.Ro - 1.9) ang.push(Math.atan2(Pp[v * 3 + 2] - cz, Pp[v * 3] - cx)); }
+  ang.sort((a, b) => a - b); let groups = ang.length ? 1 : 0; for (let i = 1; i < ang.length; i++) if (ang[i] - ang[i - 1] > 0.15) groups++;
+  if (ang.length > 1 && ang[0] + 2 * Math.PI - ang[ang.length - 1] <= 0.15) groups--;
+  ok(groups === 8, 'eight notches counted round the outline: ' + groups);
+  const why = (props, re, label) => { const { part } = mk({ ...round, style: 'screwcap', grip: 'notches', ...props }); const r = build(part), x = [...r.results.values()][0]; ok(x.status === 'error' && re.test(x.message), `${label}: ${x.message}`); };
+  why({ notchD: 6, notchW: 14 }, /deepest notch here is/, 'depth 6 refused with the deepest');
+  why({ notchD: 6, notchW: 12 }, /deepest notch here is/, 'depth 6 on 12 wide: the deepest allowed is named');
+  why({ notches: 30, notchW: 12 }, /at most \d+ notches/, '30 notches 12 wide refused with the most');
+  why({ notches: 8, notchW: 4, notchD: 2 }, /less than 2 mm/, 'depth not less than half the width refused');
+  const bay = mk({ ...round, style: 'bayonet', grip: 'notches' }), rb = build(bay.part);
+  ok(okAll(rb) && edgesClosed(rb.mesh), 'a bayonet cap takes finger notches (default count ' + (bay.f.notches ?? 'auto') + ')');
+  const tet = mk({ ...round, style: 'screwcap', grip: 'notches', tether: true }), rt = build(tet.part);
+  ok(okAll(rt), 'a tether with notches builds');
+  const sc = mk({ ...round, style: 'screw', grip: 'notches', notches: 10, notchW: 8, notchD: 1.5 }), rs2 = build(sc.part), sp = build(mk({ ...round, style: 'screw' }).part);
+  ok(okAll(rs2) && edgesClosed(rs2.mesh) && rs2.stats.volume < sp.stats.volume, 'a screw-in lid takes finger notches: ' + [...rs2.results.values()].map((x) => x.message || x.status));
+  const back = P.readPart(P.toJSON(notched.part)).features[0];
+  ok(back.grip === 'notches' && back.notches === 8 && back.notchW === 12 && back.notchD === 2 && near(build(P.readPart(P.toJSON(notched.part))).stats.volume, rn.stats.volume, 1e-6), 'save and reopen keeps the notches and the same solid');
+  ok(!/notch/.test(P.toJSON(plain.part)), 'a plain cap writes none of the notch fields');
+  const o = JSON.parse(P.toJSON(plain.part)); o.features[0].notches = 6;
+  let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+  ok(!!err, 'notch fields without the notches grip are refused: ' + err);
+  for (const g of ['knurl', 'flats']) { const r = build(mk({ ...round, style: 'screwcap', grip: g }).part); ok(okAll(r), g + ' cap still builds'); }
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

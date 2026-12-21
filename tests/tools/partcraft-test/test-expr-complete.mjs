@@ -75,6 +75,26 @@ export async function runExprCompleteTests({ ok, section }) {
   ok(more.rows.every((r) => r.values.gap === 10) && more.rows[0].values.wall === 2 && more.rows[1].off[0] === 'f3' && more.active === 'S' && cfg.rows[0].values.gap === undefined, 'every configuration gets the new value');
   ok(N.withValues(null, new Map()) === null, 'no configurations, none made');
   ok(N.canCreate(have, 'gap') && !N.canCreate(have, 'wall') && !N.canCreate(have, 'sin') && !N.canCreate(have, 'SIN'), 'canCreate follows the Parameters panel rules');
+
+  // 0.16 MW.1119: groups in the name list
+  section('groups in the name list (MW.1119)');
+  const gp = { vars: ['width', 'leg_h', 'leg_w', 'foot_d'].map((name, i) => ({ name, expr: String(i + 1), note: '' })) };
+  gp.vars[1].group = 'Legs'; gp.vars[2].group = 'Legs'; gp.vars[3].group = 'Feet';
+  const groups = [{ name: 'Frame' }, { name: 'Legs', parent: 'Frame' }, { name: 'Feet', parent: 'Legs' }, { name: 'Empty' }];
+  const gvals = new Map(gp.vars.map((v, i) => [v.name, i + 1]));
+  const plain = X.entriesFor(gp, gvals);
+  ok(JSON.stringify(plain) === JSON.stringify(X.entriesFor(gp, gvals, { groups: [] })) && !plain.some((e) => e.kind === 'group' || e.path), 'no groups: the entries are the same as before');
+  const ge = X.entriesFor(gp, gvals, { groups });
+  ok(ge.find((e) => e.name === 'leg_h').path === 'Frame \u203a Legs' && ge.find((e) => e.name === 'foot_d').path === 'Frame \u203a Legs \u203a Feet' && ge.find((e) => e.name === 'width').path === undefined, 'a parameter carries its group path');
+  const grows = ge.filter((e) => e.kind === 'group');
+  ok(grows.map((e) => e.name + e.count).join() === 'Frame3,Legs3,Feet1', 'a group row per group that holds a parameter (Empty has none), counting those inside');
+  ok(grows[1].within.join() === 'Legs,Feet' && grows[1].insert === '', 'within lists the group and those inside; a group writes nothing');
+  ok(names('leg', ge).slice(0, 3).join() === 'leg_h,leg_w,Legs', 'leg: the two parameters, then the group row');
+  ok(names('leg', plain).join() === 'leg_h,leg_w', 'without groups, no group row');
+  ok(X.suggest('width', ge)[0].name === 'width', 'a parameter named in full still leads');
+  const twin = X.entriesFor({ vars: [{ name: 'Legs', expr: '1', group: 'Legs' }] }, new Map(), { groups: [{ name: 'Legs' }] });
+  ok(X.suggest('legs', twin).map((e) => e.kind).join() === 'parameter,group', 'a parameter named like a group comes first');
+  ok(X.tokenAt('5leg', 4) === null && X.tokenAt('2 + leg', 7).text === 'leg', 'tokenAt still refuses after a digit');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -80,6 +80,30 @@ export async function runStdPartsTests({ ok, section, M }) {
   ok(/No template/.test(threw), 'a family without a template says so');
 
   await modelledThreadTests({ ok, section, M, SP, P, K, DEV });
+  await ownShapeTests({ ok, section, M, SP, P, K, Pt });   // 0.16 MW.1105
+
+  // 0.16 MW.1117: the gallery's cards and search (no kernel, no DOM)
+  section('standard part gallery: cards and search');
+  {
+    const G = await import(DEV + 'stdparts-gallery.js');
+    const cards = G.cardsFor(SP, I18N.t);
+    ok(cards.length === SP.ALL_TEMPLATES.length && cards.every((c, i) => c.id === SP.ALL_TEMPLATES[i].id), 'gallery: one card for each template, in the list order');
+    const sizeOf = (id) => { const z = SP.templateSizes(id); return z[0].name.split(' × ')[0] + ' to ' + z[z.length - 1].name.split(' × ')[0]; };
+    for (const id of ['iso4032', 'iso7089']) { const c = cards.find((x) => x.id === id); ok(!c || c.sizes === sizeOf(id), 'gallery: size range of ' + id + ' read from its table: ' + (c && c.sizes)); }
+    ok(cards.every((c) => c.name && c.standard && c.sizes), 'gallery: every card has a name, a standard and a size range');
+    const ids = (q) => G.searchCards(cards, q).map((c) => c.id);
+    ok(ids('').join() === cards.map((c) => c.id).join(), 'gallery: an empty search gives all cards in order');
+    const nuts = G.searchCards(cards, 'nut');
+    ok(nuts.length >= 2 && nuts.every((c) => /nut/i.test(c.words.slice(0, 200)) || /nut/.test(c.words)) && nuts.some((c) => c.id === 'rivet-nut') && !nuts.some((c) => c.id === 'iso4017'), 'gallery: nut finds the nuts and the rivet nut only');
+    ok(ids('4032').join() === 'iso4032', 'gallery: 4032 finds one card: ' + ids('4032'));
+    const m8 = ids('M8'), m8s = ids('m 8');
+    ok(m8.length > 2 && m8.join() === m8s.join() && m8.every((id) => SP.templateSizes(id).some((z) => /^m ?8\b/i.test(z.name))), 'gallery: M8 and "m 8" find the cards that have an M8: ' + m8.join(' '));
+    ok(ids('NUT').join() === ids('nut').join() && ids('  nut ').join() === ids('nut').join(), 'gallery: case and outer spaces are ignored');
+    ok(ids('zzqq').length === 0, 'gallery: a search that finds nothing gives no card');
+    const hex = ids('hex nut');
+    ok(hex.every((id) => ids('nut').includes(id)) && hex.length >= 1, 'gallery: two words must both be held');
+  }
+
 }
 
 /** 0.14 MW.217: hex nuts, bolts and screws with a modeled thread. */
@@ -185,6 +209,64 @@ async function modelledThreadTests({ ok, section, M, SP, P, K, DEV }) {
   ok(inchStack.plan.ok && inchStack.hit.length === 0, 'inch stack (' + inchStack.plan.items.map((i) => i.name).join('; ') + '): no clash', JSON.stringify([inchStack.plan.blocks, inchStack.hit]));
   ok(!stack0(F, s0, { thread: true, clearance: -1 }).ok, 'a bad clearance blocks the plan');
 }
+/** 0.16 MW.1105: the round nut and the hammer-head bolt (PartCraft's own sizes, taken from the hex nut and hex screw rows). */
+async function ownShapeTests({ ok, section, M, SP, P, K, Pt }) {
+  section('round nut and hammer-head bolt (0.16 MW.1105)');
+  const near = (a, b, e) => Math.abs(a - b) <= e;
+  const build = (part) => K.regenerate(part, M, { checkpoints: false });
+  const failedOf = (r) => [...r.results.values()].filter((x) => x.status !== 'ok').map((x) => x.message).join('; ');
+  const disc = (d, n) => n / 2 * (d / 2) ** 2 * Math.sin(2 * Math.PI / n);   // the kernel's circle
+  ok(SP.findTemplate('round-nut') && SP.findTemplate('hammer-bolt') && SP.ALL_TEMPLATES.length === SP.TEMPLATES.length + 3 && SP.TEMPLATES.length === 10, 'both families are listed beside the rivet nut, and the shared list is unchanged');
+  ok(SP.findTemplate('round-nut').standard === "PartCraft's own sizes" && SP.findTemplate('hammer-bolt').name === 'Hammer-head bolt', 'listed by name with the line "PartCraft\'s own sizes"');
+  const sizes = Pt.partSizes('iso4032').map((z) => z.size).filter((z) => +z.slice(1) <= 12);
+  ok(JSON.stringify(SP.templateSizes('round-nut').map((z) => z.size)) === JSON.stringify(sizes) && SP.templateSizes('hammer-bolt').length === sizes.length, 'the sizes are the hex nut and hex screw rows up to M12: ' + sizes.join(' '));
+  // parametric parts, three sizes each
+  const bad = [];
+  for (const size of ['M5', 'M8', 'M12']) {
+    const nutPart = SP.makeTemplate('round-nut', size), x = Pt.makePart('iso4032', size, Pt.partOptions('iso4032', size)).part.dims, n = nutPart.resolution || 64;
+    const rn = build(nutPart), want = (disc(x.s, n) - disc(x.d, n)) * x.m;
+    if (failedOf(rn) || rn.stats.bodies !== 1 || !(Math.abs(rn.stats.volume / want - 1) < 0.01)) bad.push('round nut ' + size + ' ' + rn.stats.volume + ' vs ' + want + failedOf(rn));
+    if (nutPart.configs.rows.length !== sizes.length || nutPart.configs.active !== size) bad.push('round nut configs ' + size);
+    const bp = SP.makeTemplate('hammer-bolt', size), b = Pt.makePart('iso4017', size, Pt.partOptions('iso4017', size)).part.dims, rb = build(bp);
+    const wantB = 2 * b.d * 1.15 * b.d * 0.8 * b.d + disc(b.d, bp.resolution || 64) * b.l;
+    if (failedOf(rb) || rb.stats.bodies !== 1 || !(Math.abs(rb.stats.volume / wantB - 1) < 0.01)) bad.push('hammer bolt ' + size + ' ' + rb.stats.volume + ' vs ' + wantB + failedOf(rb));
+    const bb = rb.stats.bbox;
+    if (!near(bb.max[1], 0.8 * b.d, 1e-6) || !near(bb.min[1], -b.l, 1e-6)) bad.push('hammer bolt extent ' + size + JSON.stringify(bb));
+  }
+  ok(!bad.length, 'both families at M5, M8 and M12: closed, one body, the volume the sizes give within 1 % (ring π/4 (D² − d²) m; head box plus shank)', bad.join(' | '));
+  const m5 = build(SP.makeTemplate('hammer-bolt', 'M5')).stats.bbox;
+  ok(near(m5.max[2] - m5.min[2], 5.75, 1e-6) && near(m5.max[0] - m5.min[0], 10, 1e-6), 'M5 hammer head: 10 × 5.75 × 4 by the starting values');
+  // typed sizes
+  const t20 = SP.makeTemplate('round-nut', 'M8', { D: 20 }), b20 = build(t20).stats.bbox;
+  ok(near(Math.max(b20.max[0] - b20.min[0], b20.max[2] - b20.min[2]), 20, 1e-3) && t20.configs.rows.find((r) => r.name === 'M8').values.D === 20 && t20.configs.rows.find((r) => r.name === 'M10').values.D === 16, 'a typed outside diameter of 20: the M8 ring is 20 wide (its configuration row too; the other sizes keep theirs)');
+  const h12 = SP.makeTemplate('hammer-bolt', 'M5', { hl: 12 }), hb = build(h12), h0 = build(SP.makeTemplate('hammer-bolt', 'M5'));
+  ok(near(hb.stats.bbox.max[0] - hb.stats.bbox.min[0], 12, 1e-6) && near(hb.stats.bbox.max[2] - hb.stats.bbox.min[2], 5.75, 1e-6) && near(hb.stats.bbox.min[1], h0.stats.bbox.min[1], 1e-9), 'a typed head length of 12 changes the head only');
+  const wall = SP.ownProblem('round-nut', 'M8', { D: 9 }), edge = SP.ownProblem('round-nut', 'M8', { D: 10 });
+  ok(wall && /leaves 0\.5 mm of wall/.test(wall.error) && /Type 10 mm or more/.test(wall.error) && edge === null && SP.ownProblem('round-nut', 'M8', { D: 13 }) === null, 'a ring leaving under 1 mm of wall is refused in words: ' + wall?.error);
+  let threw = ''; try { SP.makeTemplate('round-nut', 'M8', { D: 9 }); } catch (e) { threw = e.message; }
+  ok(/wall/.test(threw) && SP.ownProblem('hammer-bolt', 'M5', { hl: 4 })?.error.includes('longer than') && SP.ownProblem('hammer-bolt', 'M5', { hw: -1 }) && SP.ownProblem('round-nut', 'M8', { D: NaN }), 'makeTemplate refuses what ownProblem refuses (a head side not longer than the shank, a negative or missing number)');
+  // saved and opened again
+  const back = P.readPart(P.toJSON(t20));
+  ok(back.configs.rows.length === sizes.length && back.params.vars.find((v) => v.name === 'D').expr === '20' && near(build(back).stats.volume, build(t20).stats.volume, 1e-6), 'file round trip keeps the typed outside diameter');
+  // modeled thread
+  const lens = SP.templateLengths('hammer-bolt', 'M5');
+  ok(lens.length > 10 && lens.some((l) => l.length === 16) && JSON.stringify(lens.map((l) => l.length)) === JSON.stringify(SP.templateLengths('iso4017', 'M5').map((l) => l.length)), 'lengths: the list the hex screw of that size offers (' + lens.length + ', M5 × 16 among them)');
+  const asMesh = (r, move = [0, 0, 0], turn = 0) => { const m = new M.Manifold(new M.Mesh({ numProp: 3, vertProperties: new Float32Array(r.mesh.positions), triVerts: new Uint32Array(r.mesh.indices) })); const t = m.rotate([0, turn, 0]).translate(move); return t; };
+  for (const [nutId, boltId, size, clearance] of [['round-nut', 'hammer-bolt', 'M8', 0.1], ['round-nut', 'iso4017', 'M6', 0.15], ['iso4032', 'hammer-bolt', 'M5', 0.1]]) {
+    const nut = SP.makeTemplate(nutId, size, { thread: 'modelled', clearance }), bolt = SP.makeTemplate(boltId, size, { thread: 'modelled', clearance, length: 20 });
+    const rn = build(nut), rb = build(bolt);
+    ok(!failedOf(rn) && !failedOf(rb) && rn.stats.bodies === 1 && rb.stats.bodies === 1 && !nut.configs && !bolt.configs && nut.stdPart.thread === 'modelled' && rn.stats.genus === 1 && rb.stats.genus === 0, `${nutId} / ${boltId} ${size}, modeled thread: one size, one closed body each (no parameters). ${failedOf(rn)} ${failedOf(rb)}`);
+    // the nut turned onto the bolt: the nut's own thread phase is the bolt's, so some turn of it fits with no overlap
+    let best = Infinity;
+    const boltM = asMesh(rb), h = rn.stats.bbox.max[1] - rn.stats.bbox.min[1];
+    for (let a = 0; a < 360; a += 7.5) { const nm = asMesh(rn, [0, -12 - h, 0], a); const v = boltM.intersect(nm).volume(); best = Math.min(best, v); }
+    ok(best < 0.5, `${nutId} turned onto ${boltId} ${size} at clearance ${clearance}: the least overlap over a turn is ${best.toFixed(4)} mm³`);
+  }
+  const noth = SP.makeTemplate('hammer-bolt', 'M5', { thread: 'modelled', hl: 12 }), tb = build(noth).stats.bbox;
+  ok(near(tb.max[0] - tb.min[0], 12, 1e-6), 'with a modeled thread, a typed head length is still honored at creation');
+  ok(SP.THREADABLE['round-nut'] === 'nut' && SP.THREADABLE['hammer-bolt'] === 'screw' && SP.threadOf('round-nut', 'M8').p === 1.25, 'THREADABLE: nut and screw; threadOf gives M8 pitch 1.25');
+}
+
 const stack0 = (F, s, opts) => F.planStack(s.asm, s.builds, s.st.world, s.plan.hole, opts);
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

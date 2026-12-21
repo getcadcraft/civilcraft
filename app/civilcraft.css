@@ -623,6 +623,7 @@ summary.cv-tool { position: relative; }
 .cv-tn-item { display: flex; align-items: center; gap: .5rem; min-height: 1.9rem; padding: .2rem .5rem; text-align: left; color: inherit; background: none; border: 0; border-radius: calc(var(--radius) - 1px); font-size: .875rem; }
 .cv-tn-item:hover:not(:disabled), .cv-tn-item:focus-visible { background: var(--action, #1f5fbf); color: var(--paper, #fff); outline: none; }
 .cv-tn-item:disabled { opacity: .45; }
+.cv-pc-menu { position: fixed; z-index: 70; min-width: 12rem; }
 .cv-tn-sep { height: 1px; margin: .2rem .25rem; background: var(--line); }
 .cv-tnx .cv-dlg-body, .cv-tn-tree, .cv-tn-body { grid-template-columns: minmax(0, 1fr); }
 .cv-tn-member span, .cv-tnx .cv-note { overflow-wrap: anywhere; }
@@ -776,3 +777,7 @@ div.cv-tnx { display: block; }   /* the explorer is a panel (role dialog), not a
 .cv-cn-ed-zones span:last-child { justify-self: end; }
 .cv-cn-ed-now { text-align: center; }
 .cv-dw.is-docked > .cv-dlg { max-height: 100%; }   /* docked: the panel is as tall as the plan, so its body scrolls and the foot buttons stay in view */
+
+/* s-3037: a Display check box with its element style beside it (below it where the panel is narrow) */
+.cv-es-check { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; min-width: 0; }
+.cv-es-check .cv-select { flex: 1 1 6rem; min-width: 0; max-width: 100%; }

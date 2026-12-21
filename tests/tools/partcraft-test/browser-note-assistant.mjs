@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// gpu-with: public_html/assets/apps/partcraft/dev
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-note-assistant.mjs — 0.14 MW.251: a note ticked For the assistant, read, answered and marked done by an assistant, in
@@ -118,6 +119,30 @@ export async function run(h) {
   ok(!add.isError && add.data.note.number === 2 && add.data.note.on.name === top.name, 'note_add pins note 2 on ' + top.name, add.text);
   ok((await page.$$eval('.pc-note-mark', (bs) => bs.map((b) => b.dataset.note))).join() === '1,2' && /Helper/.test(await rowText(2)), 'marker 2 is drawn and the row is signed');
   await shot('note-ai-5-added');
+  // ------------------------------------------------------------------------------------------------ 0.16 MW.1148: notes on a feature, a parameter, the whole part
+  console.log('\n== 6. 0.16 MW.1148: the assistant adds notes on a feature, a parameter and the whole part');
+  await pc(() => { const p = window.partcraft.part; p.params = { vars: [{ name: 'depth', expr: '20' }], links: [] }; });
+  const fid = await pc(() => window.partcraft.part.features.find((f) => f.type === 'hole').id);
+  const fname = await pc(() => window.partcraft.part.features.find((f) => f.type === 'hole').name);
+  const r1 = await call('note_add', { text: 'hole: check size', feature: fid });
+  const r2 = await call('note_add', { text: 'why this depth', parameter: 'depth' });
+  const r3 = await call('note_add', { text: 'print upright', part: true });
+  await settle();
+  ok(!r1.isError && r1.data.note.on.kind === 'feature' && r1.data.note.on.feature === fname && r1.data.note.on.feature_id === fid, 'note_add feature: on.kind feature with id and name', r1.text);
+  ok(!r2.isError && r2.data.note.on.kind === 'param' && r2.data.note.on.parameter === 'depth' && !r3.isError && r3.data.note.on.kind === 'part', 'note_add parameter and part', r2.text + r3.text);
+  const lst = await call('notes_list', {});
+  ok(lst.data.notes.slice(-3).map((x) => x.on.kind).join() === 'feature,param,part', 'notes_list returns what each is about');
+  const bad1 = await call('note_add', { text: 'x', feature: 'f99' }), bad2 = await call('note_add', { text: 'x', parameter: 'nope' }), bad3 = await call('note_add', { text: 'x', body: 'f1' }), bad4 = await call('note_add', { text: 'x', feature: fid, part: true });
+  ok(bad1.isError && /f99/.test(bad1.text) && bad2.isError && /nope/.test(bad2.text) && bad3.isError && bad4.isError && /exactly one/.test(bad4.text), 'a wrong feature, parameter or body, or two targets, is refused in words');
+  const num = r1.data.note.number;
+  await call('note_reply', { id: num, text: 'checked' }); await call('note_done', { id: num }); await call('note_update', { id: num, text: 'hole: size checked' });
+  await settle();
+  n = await notes();
+  const mine = n.find((x) => x.n === num);
+  ok(mine.done && mine.replies.length === 1 && mine.text === 'hole: size checked', 'reply, done and update work on a feature note');
+  ok(/Feature: /.test(await rowText(num)) && /Whole part/.test(await rowText(r3.data.note.number)), 'the panel reads Feature: and Whole part');
+  await call('note_remove', { id: r3.data.note.number }); await settle();
+  ok((await notes()).length === n.length - 1, 'note_remove works on a whole-part note');
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join(' | ') : ''));
 }
 

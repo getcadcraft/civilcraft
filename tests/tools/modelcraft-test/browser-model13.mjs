@@ -479,7 +479,7 @@ try {
     ok(true, 'opened again in a new page: the restore point is still there');
     // revert to saved: the opened file is the saved state
     await editClick(p2, 'revert-saved');
-    ok(/no changes/.test(await msg(p2)), 'Revert with no changes says so');
+    { await p2.waitForTimeout(250); const m0 = await msg(p2) + ' dirty=' + await p2.evaluate(() => window.modelcraft.model.dirty + '/' + window.modelcraft.restore.canRevert()); ok(/no changes/.test(m0), 'Revert with no changes says so (' + m0.slice(0, 80) + ')'); }
     await p2.evaluate(() => { window.modelcraft.model.change('wipe', (mm) => { for (const f of mm.root.faces.values()) delete f.color; }); window.modelcraft.afterHistory(); });
     ok(await colors(p2) === 0, 'edited after opening');
     await editClick(p2, 'revert-saved');
@@ -556,6 +556,48 @@ try {
     ok(await page.$('[data-render-compare]') === null && await page.$('[data-render-image], .cc-render-pic canvas') !== null, 'Stop comparing: the single picture is back');
     await page.click('[data-render-copy]'); await page.waitForTimeout(500);
     ok(/clipboard|did not allow/.test(await page.textContent('[data-render-status]')), 'Copy picture answers: ' + (await page.textContent('[data-render-status]')).slice(0, 60));
+    await page.close();
+  }
+
+  if (want('444b')) {
+    console.log('== ORS4.44: a background picture behind the model, ground shadow kept');
+    const page = await freshPage(ctx, errs);
+    const dataUrl = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d'); g.fillStyle = 'rgb(200,40,40)'; g.fillRect(0, 0, 200, 300); g.fillStyle = 'rgb(40,40,200)'; g.fillRect(200, 0, 200, 300); return c.toDataURL('image/png'); });
+    await page.evaluate(() => { document.querySelector('[data-export-menu]').open = true; });
+    await page.click('[data-export="render"]');
+    await page.waitForSelector('[data-render-dialog][open]');
+    ok(await page.$('[data-render-backdrop] [data-render-backdrop-pick]') !== null && await page.isHidden('[data-render-backdrop-clear]'), 'the Background picture group is there, Remove is hidden until a picture is chosen');
+    await page.setInputFiles('[data-render-backdrop-file]', { name: 'two-color.png', mimeType: 'image/png', buffer: Buffer.from(dataUrl.split(',')[1], 'base64') });
+    await page.waitForFunction(() => /Behind the model: two-color.png/.test(document.querySelector('[data-render-backdrop-note]')?.textContent || ''), null, { timeout: 15000 });
+    ok(!(await page.isHidden('[data-render-backdrop-clear]')), 'a picture chosen: the note names it and Remove shows');
+    await page.click('[data-render-go]');
+    await page.waitForFunction(() => /^(Done|Stopped|Could not|The high-quality|The background)/.test(document.querySelector('[data-render-status]')?.textContent || ''), null, { timeout: 240000 });
+    const st = await page.textContent('[data-render-status]'); ok(/^Done/.test(st), 'rendered: ' + st.slice(0, 70));
+    const px = await page.evaluate(async () => {
+      const x = document.querySelector('[data-render-dialog] .cc-render-pic canvas, [data-render-dialog] [data-render-image]');
+      const c = document.createElement('canvas'); const w = x.naturalWidth || x.width, h = x.naturalHeight || x.height; c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(x, 0, 0); const d = g.getImageData(0, 0, w, h).data;
+      const at = (fx, fy) => { const i = ((Math.floor(fy * h) * w) + Math.floor(fx * w)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+      let dark = 0, other = 0, total = 0;
+      for (let y = Math.floor(h * 0.5); y < h; y++) for (let X = 0; X < w; X += 2) {
+        const i = (y * w + X) * 4, left = X < w / 2, b = left ? [200, 40, 40] : [40, 40, 200];
+        const k = left ? d[i] / b[0] : d[i + 2] / b[2]; total++;
+        const match = Math.abs(d[i + 1] - b[1] * k) < 10 && Math.abs((left ? d[i + 2] : d[i]) - (left ? b[2] : b[0]) * k) < 10;
+        if (match && k < 0.93 && k > 0.2) dark++; else if (!match) other++;
+      }
+      window.__bd = c.toDataURL('image/png');
+      return { tag: x.tagName, w, h, tl: at(0.02, 0.02), tr: at(0.98, 0.02), bl: at(0.02, 0.98), br: at(0.98, 0.98), mid: at(0.5, 0.5), dark, other, total };
+    });
+    console.log('    ' + JSON.stringify(px));
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 6);
+    ok(near(px.tl, [200, 40, 40]) && near(px.tr, [40, 40, 200]), 'the sky is gone: the top corners are the picture (left red, right blue)');
+    ok(near(px.bl, [200, 40, 40]) || px.bl[0] > 120, 'the ground is gone too: the lower left corner is the picture or its shadow, not the ground');
+    ok(px.dark > 100, 'the ground shadow of the model is kept: ' + px.dark + ' darkened picture pixels below the middle');
+    ok(px.other > 50, 'the model itself is drawn over it: ' + px.other + ' pixels that are not the picture');
+    fs.writeFileSync(path.join(OUT, '444-backdrop-picture.png'), Buffer.from((await page.evaluate(() => window.__bd)).split(',')[1], 'base64'));
+    await page.screenshot({ path: path.join(OUT, '444-backdrop.png') });
+    // remove: the next render has its own sky again
+    await page.click('[data-render-backdrop-clear]'); ok(await page.isHidden('[data-render-backdrop-clear]'), 'Remove takes the picture away');
     await page.close();
   }
 

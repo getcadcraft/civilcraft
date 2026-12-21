@@ -26,7 +26,7 @@ The file is another kind of XML. Export LandXML from the other program.
 Everything in the file is something CivilCraft skips (for example only grid surfaces, or only spiral alignments). The rest of the message says what was there. See [LandXML: what is read and written](topic:landxml-reference).
 
 **"The sample could not be loaded: …"**
-{{ui:Open the sample site}} reads a file from the CadCraft site. With no connection it works only if CivilCraft was saved for offline use (the app bar button shows {{ui:Offline ready}}). Go online, click {{ui:Save for offline}}, and it works offline from then on. See [Offline](common:offline).
+{{ui:Try a sample file}} reads a file from the CadCraft site. With no connection it works only if CivilCraft was saved for offline use (the app bar button shows {{ui:Offline ready}}). Go online, click {{ui:Save for offline}}, and it works offline from then on. See [Offline](common:offline).
 
 **{{ui:Save for offline}} shows {{ui:Could not save}}.**
 Some files did not download. Check the connection and click the button again.

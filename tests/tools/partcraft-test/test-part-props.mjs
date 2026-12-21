@@ -143,5 +143,51 @@ ok(!pl.props, 'taken off, no key left');
 const again = A.readAssembly(JSON.parse(A.toJSON(asm)));
 ok(BOM.bomRows(again)[1].number === 'AB-2' && BOM.propCell(BOM.bomRows(again)[1], 'Finish') === 'Painted', 'an assembly file keeps the fields of its parts');
 
+console.log('\n== MW.1021: codes in braces and worked-out properties');
+{
+  const PC = await import(DEV + 'prop-codes.js');
+  const look = (k) => (Object.hasOwn({ a: '1', b: '{a}' }, k) ? { a: '1', b: '{a}' }[k] : null);
+  ok(PC.fillCodes('{a} {x} {b} {{a}} {', look) === '1 {x} {a} {1} {', 'known codes filled once, unknown left, nested: the inner one, a lone brace stays');
+  ok(PC.fillCodes('{__proto__} {constructor} {toString}', look) === '{__proto__} {constructor} {toString}', 'hostile names come back as typed');
+  ok(PC.fillNote('{dia}12 {a} {widht} {square} {\\H0.7x;{a}} \\{a\\}', look) === 'Ø12 1 \\{widht\\} \\{square\\} {\\H0.7x;1} \\{a\\}', 'a note: diameter sign, unknown and symbol names keep their braces');
+
+  const w = mk('Plate');
+  w.params = { vars: [{ name: 'width', expr: '120' }, { name: 'height', expr: '80' }, { name: 'thickness', expr: '3' }], links: [] };
+  const make = (name, line) => { const f = PP.addField(w, { name, kind: 'formula' }); PP.setValue(w, f.id, line); return f; };
+  const cut = make('Cut size', '{width} x {height} x {thickness}'), area = make('Blank area', '{width*height/1e6} m2'), steel = make('Order', '{prop:Cut size} steel'), bare = make('Bare', '{cut size}; {widht}; {__proto__}; {constructor}');
+  const say = (f) => PP.valueTextOf(w, f);
+  ok(say(cut) === '120 x 80 x 3' && say(area) === '0.0096 m2' && say(steel) === '120 x 80 x 3 steel', 'worked out: ' + [say(cut), say(area), say(steel)].join(' | '));
+  ok(say(bare) === '120 x 80 x 3; {widht}; {__proto__}; {constructor}', 'a bare property name; a slip and hostile names stay');
+  w.params.vars[0].expr = '150';
+  ok(say(cut) === '150 x 80 x 3' && say(steel) === '150 x 80 x 3 steel', 'follows a parameter');
+  w.sizeUnits = { unit: 'in' };
+  ok(say(cut) === '5.9055 x 3.1496 x 0.1181' && say(area) === '0.012 m2', 'lengths in the part unit, a sum as a bare number: ' + say(cut));
+  delete w.sizeUnits;
+  const long = make('Long', 'x'.repeat(200));
+  ok(say(long).length === 200 && refused(() => PP.setValue(w, long.id, 'x'.repeat(201)), /200/), 'a 200 character line, and no longer');
+  const a = make('A', '{B}'), b = make('B', 'see {prop:A}'), me = make('Me', '{Me}{Me}'), user = make('User', '{A}!');
+  ok(say(a) === 'Circular' && say(b) === 'Circular' && say(me) === 'Circular' && say(user) === 'Circular!' && say(cut) === '150 x 80 x 3', 'a circle says so; the others still work');
+  PP.removeField(w, long.id);
+  let prev = make('N0', '{width}');
+  for (let i = 1; PP.fieldsOf(w).length < 100; i++) prev = make('N' + i, `{N${i - 1}}{N${i - 1}}{N${i - 1}}{N${i - 1}}`);
+  const t0 = Date.now();
+  ok(say(prev).length <= 500 && Date.now() - t0 < 5000, 'a chain that multiplies stays short and quick');
+  for (const f of PP.fieldsOf(w).filter((x) => /^N\d/.test(x.name))) PP.removeField(w, f.id);
+  PP.renameField(w, cut.id, 'Cut');
+  ok(say(steel) === '{prop:Cut size} steel', 'a renamed property is not followed: the code shows as typed');
+  PP.renameField(w, cut.id, 'Cut size');
+  const back = reopen(w);
+  ok(JSON.parse(P.toJSON(w)).version === 143 && PP.fieldsOf(back)[0].kind === 'formula' && PP.valueTextOf(back, PP.fieldsOf(back)[0]) === '150 x 80 x 3', 'file version 143; reads back');
+  ok(JSON.parse(P.toJSON(mk())).version < 143, 'a part without one keeps its version');
+  const pn = make('Part number', 'P-{width}');
+  ok(PP.standardText(w, 'number') === 'P-150', 'a worked-out part number is worked out');
+  const asm2 = A.newAssembly('a'); A.insertPart(asm2, w, 'plate');
+  const row = BOM.bomRows(asm2)[0];
+  ok(row.props.get('cut size') === '150 x 80 x 3' && row.number === 'P-150', 'and in the bill of materials');
+  ok(BOM.propField(w, 'Cut size') === null && refused(() => BOM.setPropValue(w, 'Cut size', 'x'), /worked out/), 'not typed in the list');
+  PP.setKind(w, pn.id, 'text');
+  ok(pn.value === 'P-{width}', 'turned into text it keeps the line');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

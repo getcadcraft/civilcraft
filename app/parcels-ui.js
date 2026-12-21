@@ -15,8 +15,10 @@
  *           selected(), redraw(), planEl(), relayout(), armPick(label, cb) }
  */
 
+import { stylesOf as elementStylesOf } from './element-styles.js';
+import { styleControls, styleSelect as elementSelect, existingBox, styleField, putStyle, OWNERSHIP } from './element-styles-ui.js';
 import { t } from './i18n.js';
-import { parseCalls, runCalls, courses, parcelArea, perimeter, legalDescription, parcelLabels, areaWords, rightOfWay, flattenOutline, ROW_TOL, MAX_CORNERS, splitNumber, lotLabel, prefixInUse, nextNames, namesAfter, renumberPlan } from './parcels.js';
+import { parseCalls, runCalls, courses, parcelArea, perimeter, legalDescription, parcelLabels, areaWords, rightOfWay, flattenOutline, ROW_TOL, MAX_CORNERS, splitNumber, lotLabel, prefixInUse, nextNames, namesAfter, renumberPlan, addCorner, removeCorner, removeSide, joinParcels, takeApart, nearestSide, nearestCorner, MAX_MEMBERS } from './parcels.js';
 import { floatPanel } from './float-panel.js';
 import { readStation } from './station-box.js';
 import { bearing, dms, fixed, grouped, formatStation, readLength } from './units.js';
@@ -37,7 +39,7 @@ export function createParcels(ctx) {
     const sel = new Set(selectedIds());
     if (ps.length) out.push(el('ul', { className: 'cv-plainlist', 'data-pc-list': '' }, ...ps.map((p) => el('li', { style: 'margin-bottom:.35rem' },
       el('input', { type: 'checkbox', checked: sel.has(p.id), 'data-pcs-pick': p.id, 'aria-label': t('pcs.pick', { name: p.name }), onchange: () => toggle(p.id), style: 'margin-right:.35rem' }),
-      el('button', { type: 'button', className: 'cv-linkbtn', onclick: (e) => (e.shiftKey ? toggle(p.id) : ctx.select({ kind: 'parcel', id: p.id })) }, p.name), ' ', areaWords(parcelArea(p.pts), U()),
+      el('button', { type: 'button', className: 'cv-linkbtn', onclick: (e) => (e.shiftKey ? toggle(p.id) : ctx.select({ kind: 'parcel', id: p.id })) }, p.name), p.members ? ' ' + t('pc.joined.n', { n: p.members.length }) : '', ' ', areaWords(parcelArea(p.pts), U()),
       styleRow(p, t('pcs.style.of', { name: p.name })), noteEl(p.id)))));
     else out.push(el('p', { className: 'cv-note' }, t('pc.none')));
     const next = styleSelect(currentStyle(), (v) => { current = v; ctx.say(t('pcs.current.said', { name: styles().find((s) => s.id === v)?.name || '' })); }, { id: 'cv-pcs-current', 'data-pcs-current': '' });
@@ -93,7 +95,8 @@ export function createParcels(ctx) {
       ...ctx.row(t('pc.area'), areaWords(ps.reduce((m, p) => m + parcelArea(p.pts), 0), U())),
       ...ctx.row(t('pcs.style'), sel, 'cv-pcs-many')),
     el('ul', { className: 'cv-plainlist' }, ...ps.map((p) => el('li', {}, el('button', { type: 'button', className: 'cv-linkbtn', onclick: () => ctx.select({ kind: 'parcel', id: p.id }) }, p.name), noteEl(p.id)))),
-    el('div', { className: 'cv-actions' }, renumberButton(), stylesButton(all.size === 1 ? [...all][0] : currentStyle()), el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => ctx.select(null) }, t('pcs.clear')))];
+    elementBlock(ids, { es: ps.every((p) => p.es === ps[0].es) ? ps[0].es : '', existing: ps.every((p) => p.existing) }, 'pc-es'),
+    el('div', { className: 'cv-actions' }, joinButton(ids), renumberButton(), stylesButton(all.size === 1 ? [...all][0] : currentStyle()), el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => ctx.select(null) }, t('pcs.clear')))];
   }
 
   function props(p) {
@@ -108,16 +111,18 @@ export function createParcels(ctx) {
       ...ctx.row(t('pc.perimeter'), fixed(perimeter(p.pts), 2) + ' ' + L()),
       ...ctx.row(t('pc.pob'), pob, 'cv-pc-pob'),
       ...ctx.row(t('pcs.style'), styleSelect(styleOf(p, styles()).id, (v) => give([p.id], v), { id: 'cv-pcs-style', 'data-pcs-style': '' }), 'cv-pcs-style')));
+    out.push(elementBlock([p.id], p, 'pc-es'));
     out.push(noteEl(p.id), el('div', { className: 'cv-actions' }, styleSwatch(el, styleOf(p, styles()), 60, 36), stylesButton(styleOf(p, styles()).id)));
+    out.push(...editBlock(p));
     // courses: bearing and distance, or a curve; a radius makes any course a curve (empty = straight)
     const cs = courses(p.pts);
-    out.push(el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-pc-courses': '' },
+    if (!p.members) out.push(el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-pc-courses': '' },
       el('thead', {}, el('tr', {}, ...['#', t('pc.c.course'), t('pc.c.radius', { u: L() }), t('pc.c.turn')].map((h) => el('th', { scope: 'col' }, h)))),
       el('tbody', {}, ...cs.map((c, i) => {
         const chord = Math.hypot(c.to.x - c.from.x, c.to.y - c.from.y);
         const turn = el('select', { className: 'cv-select', style: 'width:auto;min-width:4.5rem', 'aria-label': t('pc.c.turn.of', { n: i + 1 }), 'data-pc-turn': i }, el('option', { value: '-1' }, t('pc.right')), el('option', { value: '1' }, t('pc.left')));
         turn.value = c.kind === 'curve' ? String(c.turn) : '-1';
-        const setR = (R, dir) => edit(p.id, t('pc.undo.curve'), (q) => { if (R === null) delete q.pts[i].b; else q.pts[i].b = dir * Math.tan(Math.asin(chord / (2 * R)) / 2); });
+        const setR = (R, dir) => edit(p.id, t('pc.undo.curve'), (q) => { if (q.members) return; if (R === null) delete q.pts[i].b; else q.pts[i].b = dir * Math.tan(Math.asin(chord / (2 * R)) / 2); });
         const rIn = ctx.numInput(c.kind === 'curve' ? fixed(c.R, 2).replace(/,/g, '') : '', (v) => {
           const s = String(v).trim();
           if (s === '') { setR(null); return true; }
@@ -129,7 +134,7 @@ export function createParcels(ctx) {
         const txt = c.kind === 'line' ? bearing(c.dir) + ', ' + fixed(c.dist, 2) : 'L ' + fixed(c.L, 2) + ', Δ ' + dms((c.delta * 180) / Math.PI) + ', ' + t('pc.chord') + ' ' + bearing(c.chordDir) + ' ' + fixed(c.chord, 2);
         return el('tr', {}, el('td', {}, String(i + 1)), el('td', {}, txt), el('td', {}, rIn), el('td', {}, turn));
       })))));
-    out.push(el('p', { className: 'cv-note' }, t('pc.c.note')));
+    if (!p.members) out.push(el('p', { className: 'cv-note' }, t('pc.c.note')));
     // the legal description
     const legal = legalDescription(p, { units: U(), pob: p.pob || null });
     const ta = el('textarea', { className: 'cv-input cv-legal', id: 'cv-pc-legal', readOnly: true, rows: 10, 'data-pc-legal': '' }, legal);
@@ -149,9 +154,14 @@ export function createParcels(ctx) {
     return out;
   }
 
-  function add(name, pts, label, pob = null) {
+  /** s-3037: the element style controls of one parcel or of all the selected ones. */
+  function elementBlock(ids, shown, attr) {
+    return styleControls(el, P().state, shown, [{ key: 'es', label: t('es.field'), types: OWNERSHIP }],
+      (label, fn) => P().change(label, (st) => { for (const p of st.parcels) if (ids.includes(p.id)) fn(p); }), attr);
+  }
+  function add(name, pts, label, pob = null, element = null) {
     const id = P().nextId('r');
-    P().change(label, (st) => { if (!st.parcels) st.parcels = []; st.parcels.push({ id, name, pts: pts.map((q) => (q.b ? { x: q.x, y: q.y, b: q.b } : { x: q.x, y: q.y })), ...(pob ? { pob } : {}), ...(currentStyle() !== STD ? { style: currentStyle() } : {}) }); });
+    P().change(label, (st) => { if (!st.parcels) st.parcels = []; st.parcels.push({ id, name, pts: pts.map((q) => (q.b ? { x: q.x, y: q.y, b: q.b } : { x: q.x, y: q.y })), ...(pob ? { pob } : {}), ...(currentStyle() !== STD ? { style: currentStyle() } : {}), ...(element?.es ? { es: element.es } : {}), ...(element?.existing ? { existing: true } : {}) }); });
     ctx.select({ kind: 'parcel', id });
     return id;
   }
@@ -335,6 +345,9 @@ export function createParcels(ctx) {
     mirror(wl, wr, 'left', 'right');
     mirror(wr, wl, 'right', 'left');
     let result = null;
+    const element = {};   // s-3037: what the right of way parcel takes
+    const rowStyle = elementSelect(el, elementStylesOf(P().state), OWNERSHIP, '', (v) => putStyle(element, 'es', v), { 'data-row-es': '' });
+    const rowExisting = existingBox(el, false, (on) => putStyle(element, 'existing', on), { 'data-row-existing': '' });
     const sta = (v) => formatStation(v, U());
     const num = (v) => fixed(v, 2) + ' ' + L();
     const bad = (input, on) => { if (on) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); };
@@ -389,6 +402,7 @@ export function createParcels(ctx) {
           pair(lab(t('pc.row.left', { u: L() }), wl), lab(t('pc.row.right', { u: L() }), wr)),
           pair(lab(t('pc.row.sta0'), s0), lab(t('pc.row.sta1'), s1)),
           lab(t('pc.row.tol', { u: L() }), tol),
+          rowExisting, styleField(el, t('es.field'), rowStyle),
           report,
           el('p', { className: 'cv-note', 'data-row-note': '' }, t('pc.row.note')),
           el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-row-cancel': '', onclick: () => close() }, t('pc.dlg.cancel')), make))));
@@ -406,7 +420,7 @@ export function createParcels(ctx) {
       if (!result) return;
       const { r, a } = result, name = freeName(a.name);
       close();
-      add(name, r.pts, t('pc.row.undo'));
+      add(name, r.pts, t('pc.row.undo'), null, element);
       ctx.say(t('pc.row.done', { name, area: areaWords(r.area, U()) }), { untilChange: true });
     }
     x.onclick = () => close();
@@ -435,6 +449,102 @@ export function createParcels(ctx) {
     c2d.fillStyle = C.action; c2d.globalAlpha = 0.12; c2d.fill();
     c2d.globalAlpha = 1; c2d.strokeStyle = C.action; c2d.lineWidth = 2; c2d.setLineDash([8, 5]); c2d.stroke();
     c2d.restore();
+  }
+
+  // ------------------------------------------------------------------ corners, sides, joined parcels (0.16 MW.1061)
+  const wordsOf = (r, extra = {}) => t('pc.edit.err.' + r.why, { max: grouped(MAX_CORNERS, 0), ...extra });
+  /** The edited parcel put in place of the old one: one undo step. */
+  function replaceParcel(id, parcel, label) {
+    P().change(label, (st) => { const i = st.parcels.findIndex((x) => x.id === id); if (i >= 0) st.parcels[i] = { ...parcel, id }; });
+  }
+  function doEdit(kind, id, spec) {
+    const p = find(id);
+    if (!p) return false;
+    const r = kind === 'add' ? addCorner(p, spec.side, spec.at) : kind === 'corner' ? removeCorner(p, spec.i) : removeSide(p, spec.side);
+    if (!r.ok) { ctx.say(wordsOf(r), { untilChange: true }); return false; }
+    replaceParcel(id, r.parcel, t('pc.edit.undo.' + (kind === 'add' ? 'add' : kind === 'corner' ? 'rmcorner' : 'rmside')));
+    ctx.select({ kind: 'parcel', id });
+    ctx.say(t('pc.edit.done.' + (kind === 'add' ? 'add' : kind === 'corner' ? 'rmcorner' : 'rmside'), { name: p.name, n: r.parcel.pts.length }) + (r.pobMoved ? ' ' + t('pc.edit.pob') : ''), { untilChange: true });
+    return true;
+  }
+  /** Add a corner on the side nearest to `w`: `dist` (a length from the side's first corner) when given, else where `w` is. */
+  const addAt = (id, w, dist = null) => { const p = find(id), n = p && nearestSide(p.pts, w); return n ? doEdit('add', id, { side: n.side, at: dist === null ? { x: w.x, y: w.y } : dist }) : false; };
+  const cornerAt = (id, w) => { const p = find(id), n = p && nearestCorner(p.pts, w); return n ? doEdit('corner', id, { i: n.i }) : false; };
+  const sideAt = (id, w) => { const p = find(id), n = p && nearestSide(p.pts, w); return n ? doEdit('side', id, { side: n.side }) : false; };
+
+  /** The panel's buttons: each asks for a click on the plan (Add a corner takes a typed distance first). */
+  function editBlock(p) {
+    if (p.members) return [el('p', { className: 'cv-note', 'data-pc-joined-note': '' }, t('pc.join.note')),
+      el('ul', { className: 'cv-plainlist', 'data-pc-members': '' }, ...p.members.map((m) => el('li', {}, m.name + ' ' + areaWords(parcelArea(m.pts), U())))),
+      el('div', { className: 'cv-actions' }, apartButton(p.id))];
+    const dist = el('input', { type: 'text', className: 'cv-input', id: 'cv-pc-dist', inputMode: 'decimal', autocomplete: 'off', style: 'width:6rem', 'data-pc-dist': '' });
+    const btn = (attr, icon, label, run) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr]: '', onclick: run }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }), ' ', label);
+    return [el('h3', { className: 'cv-h3' }, t('pc.edit.head')),
+      el('div', { className: 'cv-props' }, ...ctx.row(t('pc.edit.dist', { u: L() }), dist, 'cv-pc-dist')),
+      el('div', { className: 'cv-actions' },
+        btn('data-pc-addcorner', 'bi-plus-circle', t('pc.edit.add'), () => {
+          const typed = dist.value.trim();
+          let d = null;
+          if (typed !== '') { const v = readLength(typed, U()); if (!(v.ok && v.value > 0)) { ctx.say(t('pc.edit.err.at'), { untilChange: true }); return; } d = v.value; }
+          ctx.armPick(t('pc.edit.pick.side'), (w) => addAt(p.id, w, d));
+        }),
+        btn('data-pc-rmcorner', 'bi-dash-circle', t('pc.edit.rmcorner'), () => ctx.armPick(t('pc.edit.pick.corner'), (w) => cornerAt(p.id, w))),
+        btn('data-pc-rmside', 'bi-slash-circle', t('pc.edit.rmside'), () => ctx.armPick(t('pc.edit.pick.rmside'), (w) => sideAt(p.id, w)))),
+      el('p', { className: 'cv-note' }, t('pc.edit.note'))];
+  }
+  const joinButton = (ids) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-join': '', onclick: () => joinSelected(ids) }, el('i', { className: 'bi bi-union', 'aria-hidden': 'true' }), ' ', t('pc.join'));
+  const apartButton = (id) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pc-apart': '', onclick: () => apart(id) }, el('i', { className: 'bi bi-intersect', 'aria-hidden': 'true' }), ' ', t('pc.apart'));
+  function joinSelected(ids) {
+    const ps = ids.map(find).filter(Boolean);
+    const r = joinParcels(ps);
+    if (!r.ok) { ctx.say(t('pc.join.err.' + r.why, { max: grouped(MAX_MEMBERS, 0) }), { untilChange: true }); return false; }
+    const id = P().nextId('r'), gone = new Set(ids), at = Math.min(...ps.map((p) => list().indexOf(p)));
+    const joined = { ...r.parcel, id };
+    P().change(t('pc.join.undo'), (st) => {
+      const first = st.parcels[at];
+      st.parcels = st.parcels.filter((x) => !gone.has(x.id) || x === first);
+      st.parcels[st.parcels.indexOf(first)] = joined;
+    });
+    ctx.select({ kind: 'parcel', id });
+    ctx.say(t('pc.join.done', { name: joined.name, n: joined.members.length, area: areaWords(parcelArea(joined.pts), U()) }), { untilChange: true });
+    return true;
+  }
+  function apart(id) {
+    const p = find(id), r = p && takeApart(p);
+    if (!r?.ok) return false;
+    const ids = r.parcels.map((m) => m.id);
+    P().change(t('pc.apart.undo'), (st) => { const i = st.parcels.findIndex((x) => x.id === id); if (i >= 0) st.parcels.splice(i, 1, ...r.parcels); });
+    ctx.select({ kind: 'parcel', id: ids[0], ...(ids.length > 1 ? { more: ids.slice(1) } : {}) });
+    ctx.say(t('pc.apart.done', { name: p.name, n: ids.length }), { untilChange: true });
+    return true;
+  }
+  /** The right-click menu: on a corner (Remove this corner) or on a side (Add a corner here, Remove this side) of a parcel; `tol` = how near, in plan units. */
+  let menuEl = null;
+  function closeMenu() { menuEl?.remove(); menuEl = null; }
+  function menu(w, tol, x, y) {
+    closeMenu();
+    const sel = selectedIds()[0];
+    const order = [...(sel ? [find(sel)] : []), ...list().slice().reverse()].filter(Boolean);
+    for (const p of order) {
+      const c = nearestCorner(p.pts, w), sd = nearestSide(p.pts, w);
+      const onCorner = c && c.dist <= tol, onSide = sd && sd.dist <= tol;
+      if (!onCorner && !onSide) continue;
+      if (sel !== p.id) ctx.select({ kind: 'parcel', id: p.id });
+      const item = (attr, icon, label, run, off = null) => el('button', { type: 'button', role: 'menuitem', className: 'cv-tn-item', [attr]: '', disabled: !!off, title: off || null, onclick: () => { closeMenu(); run(); ctx.refocus?.(); } }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }), el('span', {}, label));
+      const off = p.members ? t('pc.edit.err.joined') : null;
+      const items = p.members ? [item('data-pc-m-apart', 'bi-intersect', t('pc.apart'), () => apart(p.id))]
+        : onCorner ? [item('data-pc-m-rmcorner', 'bi-dash-circle', t('pc.edit.rmcorner.this'), () => doEdit('corner', p.id, { i: c.i }), off)]
+          : [item('data-pc-m-add', 'bi-plus-circle', t('pc.edit.add.at'), () => doEdit('add', p.id, { side: sd.side, at: { x: w.x, y: w.y } }), off),
+            item('data-pc-m-rmside', 'bi-slash-circle', t('pc.edit.rmside.this'), () => doEdit('side', p.id, { side: sd.side }), off)];
+      menuEl = el('div', { className: 'cv-tn-popup cv-pc-menu', role: 'menu', 'aria-label': t('pc.edit.menu'), 'data-pc-menu': '', style: `left:${Math.max(4, Math.min(x, innerWidth - 250))}px;top:${Math.max(4, Math.min(y, innerHeight - 110))}px` }, ...items);
+      menuEl.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); ctx.refocus?.(); } });
+      ctx.root.append(menuEl);
+      menuEl.querySelector('button:not(:disabled)')?.focus();
+      const away = (e) => { if (menuEl && !menuEl.contains(e.target)) { closeMenu(); removeEventListener('pointerdown', away, true); } };
+      setTimeout(() => addEventListener('pointerdown', away, true), 0);
+      return true;
+    }
+    return false;
   }
 
   function pick(w) {
@@ -486,12 +596,12 @@ export function createParcels(ctx) {
     return n ? t('pcs.capped.out', { n, max: grouped(MAX_HATCH, 0) }) : '';
   }
   /** A parcel from elsewhere (the traverse dialog): one step, selected, said. */
-  function addParcel(name, pts, pob = null) {
+  function addParcel(name, pts, pob = null, element = null) {
     const nm = namesAfter(list(), name + ' ', 1)[0];
-    add(nm, pts, t('pc.undo.traverse'), pob);
+    add(nm, pts, t('pc.undo.traverse'), pob, element);
     ctx.say(t('pc.drawn', { name: nm, area: areaWords(parcelArea(pts), U()) }));
   }
-  return { block, props, multiProps, selectedIds, toggle, finish, pick, overlay, sceneItems, hatchNote, remove, find, openCalls, addParcel, openRow, openRenumber, newNames };
+  return { block, props, multiProps, selectedIds, toggle, finish, pick, overlay, sceneItems, hatchNote, remove, find, openCalls, addParcel, openRow, openRenumber, newNames, menu, doEdit, joinSelected, apart };
 }
 
 function inPoly(x, y, pts) { return pointInPolygon(x, y, pts); }

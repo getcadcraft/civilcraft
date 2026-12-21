@@ -20,7 +20,6 @@
     },
     "vendor": {
         "coolprop": "6.6.0",
-        "cpython-wasi": "3.14.7",
         "delaunator": "5.1.0",
         "geotiff": "3.0.5",
         "laz-perf": "0.0.7",
@@ -33,12 +32,11 @@
         "robust-predicates": "3.0.3",
         "sql.js": "1.14.2",
         "three": "0.186.1",
-        "wasmoon": "1.16.0",
         "web-e57": "1.2.0"
     },
     "origin": "https://getcadcraft.com",
     "packed": {
-        "at": "2026-12-18T00:06:23Z",
-        "build": "0.15.1"
+        "at": "2026-12-21T21:15:27Z",
+        "build": "0.16"
     }
 }

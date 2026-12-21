@@ -78,7 +78,7 @@ A configuración de visualización gárdase co proxecto pero non son pasos de de
 
 O plano mostra os puntos, a superficie e todo o que deseña, en vista de planta co norte arriba. Rode a roda para ampliar no punteiro, arrastre o espazo baleiro para desprazar. A lista completa está en [Teclas e rato](topic:keyboard).
 
-- Nun proxecto baleiro unha caixa titulada **Comece cos puntos de levantamento** enumera os primeiros pasos e ofrece {{ui:Open the sample site}}.
+- Nun proxecto baleiro unha caixa titulada **Comece cos puntos de levantamento** enumera os primeiros pasos e ofrece {{ui:Try a sample file}}.
 - Mentres unha ferramenta de debuxo está activa, unha suxestión na parte superior do plano indica onde facer clic e como rematar.
 - Arrastrar un ficheiro sobre o plano mostra "Solte un ficheiro de puntos, LandXML ou proxecto".
 - Os elementos seleccionados resáltanse. Un trazado ou plataforma seleccionados mostran puños cadrados nos seus PI ou esquinas; unha estrutura seleccionada mostra un puño. Arrastre un puño para movelo.

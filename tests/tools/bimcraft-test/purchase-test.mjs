@@ -29,7 +29,7 @@ export async function purchaseMode({ APP, ROOT, WebIFC, IfcModel, quiet, args = 
     const bad1 = P.cleanPurchase({ link: 'javascript:alert(1)', currency: 'euro', quoted: '20-11-2026', price: 'free' });
     ok(bad1.errors.map((e) => e.field).sort().join() === 'currency,link,price,quoted' && P.isEmpty(bad1.purchase), 'a script link, a currency that is not a code, a date not Y-M-D and a price that is not a number are refused, never stored', JSON.stringify(bad1.errors));
     const rows = P.purchaseRows(c.purchase);
-    ok(rows.length === 8 && rows.every(([, type]) => /^IFC(LABEL|TEXT)$/.test(type)) && rows.find((r) => r[0] === 'UnitPrice')[2] === '1250.00', 'eight properties in CadCraft_Purchase, all text, so each can be cleared');
+    ok(rows.length === 12 && rows.every(([, type]) => /^IFC(LABEL|TEXT)$/.test(type)) && rows.find((r) => r[0] === 'UnitPrice')[2] === '1250.00', 'twelve properties in CadCraft_Purchase, all text, so each can be cleared');
     ok(JSON.stringify(P.readPurchase(Object.fromEntries(rows.map(([n, , v]) => [n, v])))) === JSON.stringify(c.purchase) && P.readPurchase({ Supplier: '' }) === null, 'read back the same; an empty set is no purchase data');
     const attrs = P.toSourceAttrs(c.purchase);
     ok(attrs['CC-PURCHASE-UNITPRICE'] === '1250.00' && JSON.stringify(P.fromSourceAttrs(attrs)) === JSON.stringify(c.purchase), 'kept on a Library object as CC-PURCHASE-* source attributes and read back the same');
@@ -63,6 +63,55 @@ export async function purchaseMode({ APP, ROOT, WebIFC, IfcModel, quiet, args = 
     const placed = S.describePlaced({ cls: 'IFCPUMP', equipment: { Name: 'Pump', Width: gen.params.width, Depth: gen.params.depth, Height: gen.params.height }, ports: [{ portName: 'in', kind: 'pipe', system: 'chw', shape: 'round', size: 60.3, nominal: '2', flow: 'SINK' }, { portName: 'out', kind: 'pipe', system: 'chw', shape: 'round', size: 60.3, nominal: '2', flow: 'SOURCE' }] });
     ok(placed.cls === 'IfcPump' && S.compareSides(placed, S.describeItem(same)).ok, 'a placed element read from the model (class, CadCraft_Equipment sizes, its ports) compares the same way', JSON.stringify(S.compareSides(placed, S.describeItem(same)).diffs));
   }
+
+  if (want('order')) {
+    console.log('== order data (MW.1044): fields, statuses, money per state');
+    const c = P.cleanPurchase({ price: '10', currency: 'usd', leadDays: '21', orderNo: ' PO-118 ', ordered: '2026-12-01', due: '2026-12-22', received: '2026-12-20' });
+    ok(!c.errors.length && c.purchase.orderNo === 'PO-118' && c.purchase.ordered === '2026-12-01' && c.purchase.due === '2026-12-22' && c.purchase.received === '2026-12-20', 'the four order fields are cleaned', JSON.stringify(c));
+    const bd = P.cleanPurchase({ ordered: '01-12-2026', due: 'soon', received: '2026-13-40' });
+    ok(bd.errors.map((e) => e.key).sort().join() === 'purchase.err.due,purchase.err.ordered,purchase.err.received' && P.isEmpty(bd.purchase), 'a date not Y-M-D is refused for each of the three', JSON.stringify(bd.errors));
+    const dd = P.cleanPurchase({ ordered: '2026-12-10', due: '2026-12-09' });
+    ok(dd.errors.length === 1 && dd.errors[0].key === 'purchase.err.dueorder' && !dd.purchase.due, 'a due date before the order date is refused');
+    ok(P.cleanPurchase({ received: '2026-12-05' }).errors.length === 0, 'received without ordered is allowed');
+    const rows = P.purchaseRows(c.purchase);
+    ok(rows.find((r) => r[0] === 'OrderNumber')[2] === 'PO-118' && rows.find((r) => r[0] === 'DueDate')[2] === '2026-12-22' && P.purchaseRows({}).every((r) => r[2] === ''), 'pset rows carry the four (as text) and clear when empty');
+    const back = P.readPurchase(Object.fromEntries(rows.map((r) => [r[0], r[2]])));
+    ok(back.orderNo === 'PO-118' && back.received === '2026-12-20', 'round trip through the pset');
+    const at = P.toSourceAttrs(c.purchase);
+    ok(Object.keys(at).length === 3 && !Object.keys(at).some((k) => /ORDER|DUE|RECEIVED/.test(k)), 'not written to a Library object', JSON.stringify(at));
+    const fa = P.fromSourceAttrs({ 'CC-PURCHASE-ORDERNUMBER': 'PO-9', 'CC-PURCHASE-ORDERDATE': '2026-12-01', 'CC-PURCHASE-UNITPRICE': '5', OrderNumber: 'X-1' });
+    ok(fa && !fa.orderNo && !fa.ordered && fa.price === '5.00', 'not read from a Library object either (a maker\'s order code still reads as the part number)', JSON.stringify(fa));
+    ok(P.addDays('2026-12-01', 21) === '2026-12-22' && P.addDays('2026-12-20', 21) === '2027-01-10', 'ordered + 21 calendar days');
+
+    const T = '2026-12-23';
+    const pr = { price: '10.00', currency: 'USD', leadDays: '21' };
+    const mk = (id, q, extra, name = 'Terminal') => ({ ids: [id], name, maker: 'M', model: 'T', quantity: q, purchase: { ...pr, ...extra } });
+    const one = (es, today = T) => P.purchaseList(es, { t, today });
+    const st = (es, today) => { const L = one(es, today); return L.late && L.lines[0].late ? 'late' : L.lines[0].state; };
+    ok(st([mk(1, 12, {})]) === 'toorder', 'status: nothing ordered → toorder');
+    ok(st([mk(1, 4, { ordered: '2026-12-01', due: '2026-12-30' }), mk(2, 8, {})]) === 'partordered', 'status: some ordered → partordered');
+    ok(st([mk(1, 12, { ordered: '2026-12-10', due: '2026-12-30' })]) === 'onorder', 'status: all ordered, not due → onorder');
+    ok(st([mk(1, 8, { ordered: '2026-12-10', due: '2026-12-30', received: '2026-12-20' }), mk(2, 4, { ordered: '2026-12-10', due: '2026-12-30' })]) === 'partreceived', 'status: some received → partreceived');
+    ok(st([mk(1, 12, { ordered: '2026-12-10', due: '2026-12-30', received: '2026-12-20' })]) === 'received', 'status: all received → received');
+    ok(st([mk(1, 12, { ordered: '2026-12-01', due: '2026-12-22' })]) === 'late' && st([mk(1, 12, { ordered: '2026-12-01', due: '2026-12-23' })]) === 'onorder', 'late the day after the due date, not on it');
+    ok(st([mk(1, 12, { ordered: '2026-12-01', due: '2026-12-22' })], '') === 'onorder', 'with no today nothing is late');
+    ok(st([mk(1, 12, { ordered: '2026-12-01', due: '2026-12-22', received: '2026-12-22' })]) === 'received', 'received lines are never late');
+    const L = one([mk(1, 12, { ordered: '2026-12-01', due: '2026-12-22', orderNo: 'PO-118' }, 'Terminal'), mk(2, 5, { ordered: '2026-12-01', due: '2026-12-22', orderNo: 'PO-119', received: '2026-12-20' })]);
+    ok(L.rows.length === 1 && L.head.length === 15 && L.rows[0].length === 15 && L.total.length === 15, 'head, row and total have the same length; the order numbers do not split a line');
+    const r = L.rows[0];
+    ok(r[10] === 'PO-118, PO-119' && r[11] === 'purchase.n_of' + JSON.stringify({ n: 17, N: 17 }) + ' (2026-12-01)' && r[12] === '2026-12-22' && r[13] === 'purchase.n_of' + JSON.stringify({ n: 5, N: 17 }) && r[14] === 'purchase.st.late', 'the line: both order numbers, ordered 17 of 17, due, received 5 of 17, Late', JSON.stringify(r.slice(10)));
+    const L2 = one([mk(1, 12, { ordered: '2026-12-10', due: '2026-12-30', received: '2026-12-20' }), mk(2, 3, {}, 'Terminal'), { ids: [3], name: 'Pump', maker: 'A', model: 'P', quantity: 2, purchase: { price: '100.00', currency: 'USD' } }, { ids: [4], name: 'Pump 2', quantity: 1, purchase: { price: '7.50', currency: 'EUR', ordered: '2026-12-01' } }, { ids: [5], name: 'Bare', quantity: 1, purchase: null }]);
+    const sum = (cur) => Math.round(((L2.status.toorder[cur] || 0) + (L2.status.onorder[cur] || 0) + (L2.status.received[cur] || 0)) * 100) / 100;
+    ok(sum('USD') === L2.totals.USD && sum('EUR') === L2.totals.EUR && L2.status.received.USD === 120 && L2.status.toorder.USD === 230, 'money per state adds up to the total per currency (USD 120 received, 230 to order)', JSON.stringify(L2.status));
+    ok(one([mk(1, 12, { ordered: '2026-12-01', due: '2026-12-22' }), mk(2, 3, {}, 'Other')]).late === 1, 'the late count');
+    const F = P.purchaseList([mk(1, 12, { ordered: '2026-12-01', due: '2026-12-22' }), mk(2, 3, {}, 'Other')], { t, today: T, show: 'toorder' });
+    ok(F.rows.length === 1 && F.rows[0][0] === 'Other' && F.ids.length === 1, 'the filter keeps only the lines of the state (and the list and its ids follow)');
+    const Q = one([{ ids: [1], name: 'Old', quantity: 1, purchase: { price: '3.00' } }, { ids: [2], name: 'Older', quantity: 1, purchase: null }]);
+    ok(Q.rows.every((x) => x[14] === 'purchase.st.toorder') && Q.late === 0, 'an old file: every line To order, no error');
+    const FV = one([{ ids: [1], kind: 'family', name: 'Valve', quantity: 1, purchase: { price: '5.00' } }]);
+    ok(FV.rows[0][14] === '' && FV.rows[0][11] === '', 'a family line has its status blank');
+  }
+
 
   if (want('model')) for (const schema of ['IFC4', 'IFC2X3']) {
     console.log('== ' + schema + ': purchase data on placements, swaps, a family in a generic\'s place');
@@ -99,6 +148,14 @@ export async function purchaseMode({ APP, ROOT, WebIFC, IfcModel, quiet, args = 
     ed.undo();
     ok(ed.placer().placements().find((x) => x.id === r.id).purchase === null, 'one undo step takes it off again');
     ed.redo();
+    // MW.1044: the order is kept on the placement; a keepOrderFor guid keeps what it had
+    go(PM.setPurchaseOp([guid], { supplier: 'Local', price: '99', currency: 'usd', orderNo: 'PO-1', ordered: '2026-12-01', due: '2026-12-22' }), 'order');
+    pl = ed.placer().placements().find((x) => x.id === r.id);
+    ok(pl.purchase.orderNo === 'PO-1' && pl.purchase.due === '2026-12-22', 'the order is written on the placement and read back', JSON.stringify(pl.purchase));
+    go(PM.setPurchaseOp([guid], { supplier: 'Other', price: '99', currency: 'usd' }, [guid]), 'product only');
+    pl = ed.placer().placements().find((x) => x.id === r.id);
+    ok(pl.purchase.supplier === 'Other' && pl.purchase.orderNo === 'PO-1' && pl.purchase.ordered === '2026-12-01', 'a placement the product data is copied to keeps its own order');
+    go(PM.setPurchaseOp([guid], { supplier: 'Local', price: '99', currency: 'usd' }), 'back');
     let threw = '';
     try { go(PM.setPurchaseOp([guid], { link: 'ftp://x' }), 'bad'); } catch (e) { threw = e.key || e.message; }
     ok(threw === 'purchase.err.link', 'a link that is not http(s) is refused with its reason', threw);

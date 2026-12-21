@@ -1,8 +1,8 @@
 {
     "app": "civilcraft",
-    "version": "0.15.1",
-    "released_at": "2026-12-17 18:11 UTC",
-    "git": "dcbd4a1f26 (dev had uncommitted changes)",
+    "version": "0.16",
+    "released_at": "2026-12-21 02:52 UTC",
+    "git": "2218cae6d2 (dev had uncommitted changes)",
     "libs": {
         "coolprop": "6.6.0",
         "cpython-wasi": "3.14.7",
@@ -21,5 +21,28 @@
         "wasmoon": "1.16.0",
         "web-e57": "1.2.0"
     },
-    "notes": "CadCraft 0.15.1"
+    "notes": "CadCraft 0.16.0",
+    "thawed": [
+        {
+            "at": "2026-12-21 19:23 UTC",
+            "why": "Owner 2026-12-21: take the open contributor PRs into 0.16 (DetailCraft 18, 19, 47-56, language-packs 4) and fix five defects (MW.1212 attach-file, PHOTOSKETCH full bleed papers, option catalog, codes CSV guard, BimCraft view bar at 1440)"
+        }
+    ],
+    "patched": [
+        {
+            "at": "2026-12-21 19:24 UTC",
+            "files": [
+                "codes-ui.js",
+                "ifc-native-ui.js",
+                "files-ui.js",
+                "lang/fr.json"
+            ],
+            "why": "Owner 2026-12-21: take the open contributor PRs into 0.16 (DetailCraft 18, 19, 47-56, language-packs 4) and fix five defects (MW.1212 attach-file, PHOTOSKETCH full bleed papers, option catalog, codes CSV guard, BimCraft view bar at 1440)"
+        }
+    ],
+    "refrozen": [
+        {
+            "at": "2026-12-21 19:25 UTC"
+        }
+    ]
 }

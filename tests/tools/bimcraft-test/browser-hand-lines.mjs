@@ -38,13 +38,9 @@ let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+import { launch, labCookie } from '../gpu-remote/browser.mjs';   // here (SwiftShader) or on the workstation (run.sh --lab)
 const adminPhp = path.join(REPO, 'tools/cadcraft-test/admin.php');
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'session', 'handlines69'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ webgl: true });
 const problems = [];
 let limited = 0;
 let ctx = null, page = null;
@@ -52,7 +48,7 @@ async function fresh() {
   if (ctx) await ctx.close();
   ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); } catch (e) { /* private window */ } });   // tests-10: the side panel folds to one open section (shell, 2026-11-09); a page test clicks any section, so folding is off
-  await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await ctx.addCookies(labCookie());
   page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
   page.on('response', (r) => { if (r.status() >= 400) { console.log('  (http ' + r.status() + ' ' + r.url() + ')'); if (r.status() === 429 && /\/api\/v1\/hardware/.test(r.url())) limited++; } });   // the hardware note is rate-limited when tests run back to back
@@ -269,6 +265,53 @@ try {
   await page.click('[data-vt-delete]'); await settled(); await tool('pens'); q = await tp();
   ok(q.drawn === 'steady' && !q.off, 'template deleted: the plan keeps its style as its own', JSON.stringify(q));
   await page.keyboard.press('Escape');
+  // MW.1143 goal 1: a room's four elevations on a sheet waver like the plan, and are ruled again when the plan is
+  {
+    const sg = await page.evaluate(() => window.bimcraftPlan.state.data.derived.spaces[0]?.guid);
+    ok(!!sg, 'MW.1143: the room has a space to draw elevations of');
+    await page.click(`[data-pb-plan="${L[0].guid}"]`); await settled();
+    const setPlanHand = async (h) => { await tool('pens'); await page.selectOption('[data-pen-hand]', h); await settled(); if (h) { await page.fill('[data-pen-handstr]', '100'); await page.dispatchEvent('[data-pen-handstr]', 'change'); await settled(); } await page.keyboard.press('Escape'); };
+    const roomSheet = async (name) => {
+      await page.evaluate(() => window.bimcraftViews.api.openSheet(null));
+      await page.waitForSelector('[data-sh-dialog][open]');
+      let i = 0;
+      for (const side of ['north', 'east', 'south', 'west']) {
+        await page.click(`[data-sh-add="interior:${sg}:${side}"]`);
+        await page.focus(`[data-sh-view="${i}"]`); await page.keyboard.press('ArrowRight');
+        await page.fill('[data-sh-scale-typed]', '1:50'); await page.press('[data-sh-scale-typed]', 'Enter');
+        await page.fill('[data-sh-pos="x"]', (60 + (i % 2) * 190) + ' mm'); await page.press('[data-sh-pos="x"]', 'Tab');
+        await page.fill('[data-sh-pos="y"]', (70 + Math.floor(i / 2) * 110) + ' mm'); await page.press('[data-sh-pos="y"]', 'Tab');
+        i++;
+      }
+      await shot(page, name);
+      const f = await download('[data-sh-pdf]');
+      const svg = await page.$eval('[data-sh-stage] svg', (n) => n.outerHTML);
+      await page.evaluate(() => document.querySelector('[data-sh-dialog]').close());
+      if (SHOTS) fs.writeFileSync(path.join(SHOTS, name + '.pdf'), f.bytes);
+      return { pdf: f.bytes.toString('latin1'), svg };
+    };
+    await setPlanHand('');
+    const ruledRoom = await roomSheet('h-20-room-ruled');
+    await setPlanHand('loose');
+    const looseRoom = await roomSheet('h-21-room-loose');
+    const polys = (svg) => [...svg.matchAll(/<polyline[^>]*points="([^"]+)"/g)].map((m) => m[1].trim().split(/\s+/).map((q) => q.split(',').map(Number)));
+    const wav = polys(looseRoom.svg).filter((p) => p.length >= 8);
+    const lens = wav.map((p) => Math.hypot(p[p.length - 1][0] - p[0][0], p[p.length - 1][1] - p[0][1]) || 1);
+    const devs = await page.evaluate(async ([u, lens]) => { const X = await import(u); return lens.map((l) => X.maxDev('loose', 1, l)); }, [M('hand-lines.js'), lens]);
+    let bent = 0, worst = 0;
+    for (const [wi, p] of wav.entries()) {
+      const [x0, y0] = p[0], [x1, y1] = p[p.length - 1], Ln = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const dv = Math.max(...p.map(([x, y]) => Math.abs((x - x0) * (y1 - y0) - (y - y0) * (x1 - x0)) / Ln));
+      if (dv > 0.01) bent++;
+      worst = Math.max(worst, dv / (2 * (devs[wi] || 1)));   // from the chord, which itself is off the true line by at most maxDev
+    }
+    ok(wav.length >= 8 && bent >= wav.length * 0.9 && worst <= 1.05, 'room elevations on the sheet: points of a line are not on one straight line, within maxDev (' + wav.length + ' strokes, worst ' + worst.toFixed(2) + ')');
+    ok(looseRoom.svg !== ruledRoom.svg && looseRoom.pdf.length > ruledRoom.pdf.length * 1.3, 'room elevations: the sheet PDF has more points than the ruled one', ruledRoom.pdf.length + ' to ' + looseRoom.pdf.length);
+    await setPlanHand('');
+    const backRoom = await roomSheet('h-22-room-ruled-again');
+    ok(backRoom.pdf === ruledRoom.pdf && backRoom.svg === ruledRoom.svg, 'plan set back to Ruled: the room elevations sheet is what it was (byte for byte)');
+    await setPlanHand('steady');   // the style the plan had before this block (the export window's note below needs a hand-drawn view)
+  }
   // the export window
   await page.click('[data-model-cad]'); await page.waitForSelector('[data-cad-note]');
   const note = await page.textContent('[data-cad-note]');
@@ -284,7 +327,6 @@ try {
   await shot(page, 'zz-error').catch(() => {});
 } finally {
   await browser.close();
-  try { execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'down', 'handlines69']); } catch (e) { /* the session ends on its own */ }
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

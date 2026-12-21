@@ -25,19 +25,29 @@ export const problems = [];
 
 export async function start({ viewport = { width: 1440, height: 900 }, url = '/lab/modelcraft?space=model', extra = {} } = {}) {
   const t0 = Date.now();
-  const { chromium } = createRequire(path.join(REPO, 'tools/modelcraft-test/package.json'))('playwright-core');
-  const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-  const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-  const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-  const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(extra.args || [])] });
-  const sess = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'session', TAG], { encoding: 'utf8' }));
+  // On the workstation (tools/gpu-remote/run.sh --lab sets CC_GPU_REMOTE): the shared launcher and the lab cookie run.sh minted; here: as before.
+  const remote = process.env.CC_GPU_REMOTE === '1';
+  let browser, cookies;
+  if (remote) {
+    const G = await import('../gpu-remote/browser.mjs');
+    browser = await G.launch({ webgl: true, args: extra.args || [] }); cookies = G.labCookie();
+  } else {
+    const { chromium } = createRequire(path.join(REPO, 'tools/modelcraft-test/package.json'))('playwright-core');
+    const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+    const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+    const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+    browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(extra.args || [])] });
+    const sess = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'session', TAG], { encoding: 'utf8' }));
+    cookies = [{ name: sess.name, value: sess.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }];
+  }
   const ctx = await browser.newContext({ viewport, locale: 'en-US', ignoreHTTPSErrors: true, serviceWorkers: 'block', acceptDownloads: true, ...(extra.context || {}) });
-  await ctx.addCookies([{ name: sess.name, value: sess.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
+  await ctx.addCookies(cookies);
   await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); } catch {} });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE }).catch(() => {});
   const page = await ctx.newPage();
-  page.on('console', (m) => { if (m.type() === 'error' && !/WebGL|GPU stall|GL_|favicon/i.test(m.text())) problems.push('console: ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/WebGL|GPU stall|GL_|favicon|status of 429/i.test(m.text())) problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+  page.on('response', (r) => { if (r.status() === 429) console.log('  note 429 from ' + r.url()); });
   await page.goto(BASE + url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.modelcraft?.model && window.ccInput?.current(), null, { timeout: 90000 });
   await page.evaluate(async () => {

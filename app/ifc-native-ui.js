@@ -81,7 +81,7 @@ export function createNative(ctx) {
     lastIfc = typeof w.ifcText === 'string' ? { name: w.ifcName, bytes: new TextEncoder().encode(w.ifcText) } : { name: w.ifcName, file: w.ifcText };   // 0.13 PERF.79: a very large file is a Blob: kept as it is, read when asked
     setWarnings([]);
     ctx.saved?.();
-    window.ccWorkspaceEngine?.refresh?.();   // the bar draws the project's name and the unsaved mark now
+    if (typeof window !== 'undefined') window.ccWorkspaceEngine?.refresh?.();   // the bar draws the project's name and the unsaved mark now
     ctx.say(t('ifc.pair.saved', { json: w.jsonName, ifc: w.ifcName, how }) + note);
     return true;
   }

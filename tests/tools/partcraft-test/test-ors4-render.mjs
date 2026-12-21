@@ -65,6 +65,16 @@ export async function runOrs4RenderTests({ ok, section }) {
     const named = [['6061-T6 aluminium plate', 'aluminium'], ['316L', 'stainless'], ['Mild steel', 'steel'], ['Delrin', 'acetal'], ['Unobtainium', 'neutral']];
     ok(named.every(([n, f]) => RF.finishForMaterial({ name: n, density: 3.333 }).finish === f), 'a typed material name maps by common words; an unknown one stays plain gray');
     ok(RF.finishForMaterial(null).from === 'none', 'no material: plain gray');
+    // MW.1127: the Glowing finish and its brightness
+    {
+      const gf = RF.finishById('glowing'), part = { studies: { render: { finish: 'glowing', color: '#ffd9a0', glow: 3000 } } };
+      ok(gf && gf.glow && gf.colorable && RF.readAppearance({ finish: 'glowing', glow: 1e9 }).glow === 100000 && RF.readAppearance({ finish: 'glowing', glow: 'x' }).glow === undefined, 'MW.1127 Glowing finish: brightness kept and clamped, junk dropped');
+      const ap = RF.resolveAppearance(part, null), en = RF.materialEntry(ap, 'Glowing');
+      ok(ap.glow === 3000 && en.pbr.emission_luminance === 3000 && en.pbr.emission_color.every((x) => x >= 0) && RF.lookKey(ap) === 'mat:' + en.id && en.id.endsWith('-g3000'), 'MW.1127 the entry carries emission_luminance = the brightness; the key follows it', en.id);
+      const plain = RF.resolveAppearance({ studies: { render: { finish: 'paint-gloss', color: '#112233', glow: 500 } } }, null);
+      ok(plain.glow === undefined && RF.materialEntry(plain).pbr.emission_luminance === undefined, 'MW.1127 another finish ignores a stored brightness');
+      ok(RF.resolveAppearance({ studies: { render: { finish: 'glowing' } } }, null).glow === 1500, 'MW.1127 no brightness chosen: 1,500');
+    }
     ok(RF.FINISHES.some((f) => f.group === 'anodized' && f.colorable) && RF.FINISHES.filter((f) => f.group === 'painted').length >= 4, 'anodized (clear, black, any color) and painted finishes are there');
     ok(RF.FINISHES.every((f) => EN['pcrender.finish.' + f.id]) && RF.GROUPS.every((g) => EN['pcrender.group.' + g]) && RF.LIGHTING.every((l) => EN['pcrender.light.' + l.id]), 'every finish, group and lighting set has its words');
     ok(RF.readAppearance({ finish: 'nope', color: 'red' }) === null && RF.readAppearance('x') === null, 'a file\'s unknown finish and bad color are dropped');

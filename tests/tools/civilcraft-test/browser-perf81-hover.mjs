@@ -2,6 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 // lane: browser
 // time-limit: 900
+// gpu-with: testfiles/generated/scale11/survey-500k.civilcraft.json
 /**
  * browser-perf81-hover.mjs — PERF.81 step 1 (s-2887: lag while moving the pointer over a big survey), in the real /lab page.
  * Opens a survey project through the page's own file input, fits it, then:
@@ -14,7 +15,8 @@
  */
 import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
-const FILE = arg('--file') || '/var/www/CADCRAFT/testfiles/generated/civil/survey-500k.civilcraft.json';
+const REPO_ROOT = new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const FILE = arg('--file') || (process.env.CC_GPU_REMOTE === '1' ? REPO_ROOT + 'testfiles/generated/scale11/survey-500k.civilcraft.json' : '/var/www/CADCRAFT/testfiles/generated/civil/survey-500k.civilcraft.json');
 const BEFORE = process.argv.includes('--before');
 let pass = 0, fail = 0;
 const check = (ok, what) => { if (ok) pass++; else fail++; console.log((ok ? 'ok   ' : 'FAIL ') + what); };

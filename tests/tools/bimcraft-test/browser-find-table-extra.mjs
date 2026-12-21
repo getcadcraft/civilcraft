@@ -7,7 +7,9 @@ const T = await start('mw610x', 'mw610x');
 const { page, ok, shot } = T;
 page.setDefaultTimeout(90000);
 const heads = () => page.evaluate(() => [...document.querySelectorAll('[data-ftb-sort]')].map((b) => b.dataset.ftbSort));
+const ONLY_REPLACE = process.argv.includes('--replace');   // MW.1022's part alone
 try {
+  if (ONLY_REPLACE) { await replaceSection(); await T.finish(); }
   await T.load();
   const cls = await page.evaluate(() => { const e = window.bimcraftLive.editor; return e ? true : false; });
   ok(cls, 'the fixture model is open');
@@ -73,6 +75,7 @@ try {
   ok(await page.locator('tr[data-ftb-row^="m:"].is-picked').count() >= 1, 'a click on such a row picks the element in the view (no error)');
   await shot('03-other-model');
   await sizesAndMaterial();
+  await replaceSection();
 } catch (e) { T.ok(false, 'script error: ' + (e.stack || e).toString().slice(0, 500)); }
 await T.finish();
 
@@ -237,4 +240,211 @@ async function sizesAndMaterial() {
   await page.evaluate(() => window.bimcraftFindTable.refresh());
   ok(await val(ids.walls[1], 'Size.Height') === '3700' && await val(ids.cols[0], 'Material') === 'Render', 'read back into the model', [await val(ids.walls[1], 'Size.Height'), await val(ids.cols[0], 'Material')]);
   await shot('16-back');
+}
+
+/** MW.1022: find and replace in the table's text cells, the acceptance list: 14 doors D-01 to D-14 on level 1, two on level 2. */
+async function replaceSection() {
+  console.log('== MW.1022: Replace');
+  const M = '/assets/apps/bimcraft/dev/';
+  await T.newPlan();
+  await page.evaluate(async (M) => {
+    const O = await import(M + 'model-ops.js');
+    const api = window.bimcraftRes.api;
+    const S = await import(M + 'model-site.js');
+    if (O.snapshotModel(window.bimcraftLive.editor).levels.length < 2) await api.commit(S.addLevels({ elevations: [3000], height: 3000 }));
+    const lv = O.snapshotModel(window.bimcraftLive.editor).levels;
+    for (const [n, l] of [[14, lv[0].guid], [2, lv[1].guid]]) {
+      const dy = n === 2 ? 20000 : 0;
+      const P = [[0, dy], [32000, dy], [32000, dy + 8000], [0, dy + 8000]];
+      const nBefore = O.snapshotModel(window.bimcraftLive.editor).walls.length;
+      let cerr = '', cr; try { cr = await api.commit(O.drawWalls({ storey: l, segs: P.map((p, i) => ({ a: p, b: P[(i + 1) % 4] })), typeKey: 'ext-2x6', height: 3000, extSide: 'right' })); } catch (x) { cerr = String(x?.message || x); }
+      await new Promise((r) => setTimeout(r, 2500));   // the commit is queued: let the model finish updating before reading it
+      const e = window.bimcraftLive.editor, snap = O.snapshotModel(e);
+      const south = snap.walls.slice(nBefore).filter((w) => Math.abs(w.a[1] - dy) < 1 && Math.abs(w.b[1] - dy) < 1).pop();
+      if (!south) throw new Error('no south wall: ' + JSON.stringify({ cerr, status: document.querySelector('[data-status]')?.textContent, cr: JSON.stringify(cr)?.slice(0, 300), lv: lv.map((x) => x.guid), l, nBefore, n: snap.walls.length, w: snap.walls.slice(-4).map((w) => ({ a: w.a, b: w.b, s: w.storey })) }));
+      for (let i = 0; i < n; i++) { await api.commit(O.placeOpening({ wall: south.guid, typeKey: 'door-single', offset: 1000 + i * 2100, face: 'left' })); await new Promise((r) => setTimeout(r, 250)); }
+    }
+  }, M);
+  await T.settled(); await page.waitForTimeout(1500);
+  const FR = 'Pset_DoorCommon.FireRating';
+  const openDoors = async () => {
+    await page.evaluate(() => window.bimcraftFind.run([{ field: 'cls', op: 'is', value: 'IfcDoor' }], 'all'));
+    await page.waitForTimeout(900);
+    await page.click('button[data-find-table]');
+    await page.waitForSelector('[data-ftb-panel]:not([hidden]) [data-ftb-grid]');
+  };
+  const addCol = async (id) => { await page.click('[data-ftb-cols]'); await page.fill('[data-ftb-colsearch]', id.split('.').pop()); await page.check(`[data-ftb-col="${id}"]`); await page.click('[data-ftb-cols]'); };
+  await openDoors();
+  ok(await page.locator('tr[data-ftb-row]').count() === 16, 'sixteen doors', await page.locator('tr[data-ftb-row]').count());
+  await addCol(FR);
+  const col = (id) => page.evaluate((id) => [...document.querySelectorAll('[data-ftb-sort]')].findIndex((b) => b.dataset.ftbSort === id), id);
+  const values = async (id) => { const c = await col(id); return page.evaluate((c) => [...document.querySelectorAll('tr[data-ftb-row]')].map((r) => r.querySelectorAll('td')[c].textContent), c); };
+  const paste = async (id, list) => {
+    const c = await col(id);
+    await page.locator(`[data-ftb-cell="0:${c}"]`).evaluate((el, text) => { const dt = new DataTransfer(); dt.setData('text/plain', text); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, list.join('\n'));
+    await T.settled(); await page.waitForTimeout(900);
+  };
+  // level 1 first: sorted by Level, then given their marks in row order
+  await page.click('[data-ftb-sort="Storey"]');
+  const num = (i) => String(i + 1).padStart(2, '0');
+  await paste('Mark', Array.from({ length: 16 }, (_, i) => (i < 14 ? 'D-' + num(i) : 'E-' + num(i))));
+  let marks = await values('Mark');
+  ok(marks.slice(0, 14).every((m) => /^D-\d\d$/.test(m)) && marks[0] === 'D-01' && marks[13] === 'D-14', 'marks D-01 to D-14', marks);
+
+  const line = () => page.evaluate(() => document.querySelector('[data-ftb-line]').textContent);
+  const cnt = async () => { await page.waitForTimeout(700); return page.evaluate(() => document.querySelector('[data-ftr-count]').textContent); };
+  const fill = async (find, rep, c = '', { cs = false, whole = false } = {}) => {
+    await page.fill('[data-ftr-find]', find); await page.fill('[data-ftr-with]', rep); await page.selectOption('[data-ftr-col]', c);
+    await page.setChecked('[data-ftr-case]', cs); await page.setChecked('[data-ftr-whole]', whole);
+    return cnt();
+  };
+  const disabled = () => page.locator('[data-ftr-all]').isDisabled();
+  const all = async () => { await page.evaluate(() => { document.querySelector('[data-ftb-line]').textContent = ''; }); await page.click('[data-ftr-all]'); await page.waitForFunction(() => /changed/.test(document.querySelector('[data-ftb-line]')?.textContent || ''), null, { timeout: 60000 }); await page.waitForTimeout(1800); };
+  const act = async (a) => { await page.click(`[data-act="${a}"]`); await page.waitForTimeout(1200); await T.settled(); await page.waitForTimeout(500); };
+
+  console.log('== 7. keyboard: the button by Tab, Enter does not replace, Esc closes');
+  await page.focus('[data-ftb-refresh]'); await page.keyboard.press('Tab');
+  ok(await page.evaluate(() => document.activeElement?.hasAttribute('data-ftb-replace-btn')), 'Tab reaches the Replace button');
+  await page.keyboard.press('Enter');
+  ok(await page.evaluate(() => document.activeElement?.hasAttribute('data-ftr-find')), 'it opens the row, the cursor in Find');
+  await page.keyboard.type('D-'); await page.keyboard.press('Tab'); await page.keyboard.type('DR-'); await page.keyboard.press('Enter');
+  ok((await values('Mark'))[0] === 'D-01', 'Enter in a field replaces nothing');
+  await page.keyboard.press('Escape');
+  ok(await page.locator('[data-ftb-replace]').isHidden() && await page.evaluate(() => document.activeElement?.hasAttribute('data-ftb-replace-btn')), 'Esc closes it, focus back on the button');
+  await page.click('[data-ftb-replace-btn]');
+  const labels = await page.evaluate(() => [...document.querySelectorAll('[data-ftb-replace] input, [data-ftb-replace] select')].every((i) => i.closest('label')?.textContent.trim()));
+  const opts = await page.evaluate(() => [...document.querySelector('[data-ftr-col]').options].map((o) => o.value));
+  ok(labels && await page.getAttribute('[data-ftr-count]', 'aria-live') === 'polite', 'fields labelled, the count line is a polite live region');
+  ok(opts.join() === ['', 'Name', 'Mark', FR].join(), 'the column list: text columns shown only', opts);
+
+  console.log('== 1, 2. replace all, one Undo, Redo');
+  let c = await fill('D-', 'DR-', 'Mark');
+  ok(c === '14 cells in 14 elements will change', 'the count line', c);
+  await shot('20-replace-row');
+  await all();
+  marks = await values('Mark');
+  ok(marks[0] === 'DR-01' && marks[13] === 'DR-14' && marks[14] === 'E-15', 'all fourteen changed', marks);
+  ok(/14 changed/.test(await line()), 'the status line says what changed', await line());
+  await page.locator(`[data-ftb-cell="0:${await col('Mark')}"]`).click(); await page.waitForTimeout(1200);
+  const inProps = () => page.evaluate(() => { const p = document.querySelector('[data-props]'); return p ? p.textContent + [...p.querySelectorAll('input')].map((i) => i.value).join('|') : ''; });
+  ok((await inProps()).includes('DR-01'), 'Properties of the door shows DR-01');
+  await shot('21-replaced');
+  await act('undo');
+  marks = await values('Mark');
+  ok(marks.slice(0, 14).join() === Array.from({ length: 14 }, (_, i) => 'D-' + num(i)).join(), 'one Undo puts all fourteen back (the table follows)', marks);
+  await act('redo');
+  ok((await values('Mark'))[13] === 'DR-14', 'Redo');
+  await act('undo');
+
+  console.log('== 3. match case');
+  c = await fill('d-', 'x', 'Mark');
+  ok(/^14 cells/.test(c) && !await disabled(), 'off: d- finds them', c);
+  c = await fill('d-', 'x', 'Mark', { cs: true });
+  ok(c === 'Nothing to change' && await disabled(), 'on: none, Replace all disabled', c);
+
+  console.log('== 4. whole cell');
+  const names = await values('Name');
+  await paste('Name', ['Door', 'Door 2']);
+  c = await fill('Door', 'Gate', 'Name', { whole: true });
+  ok(c === '1 cell in 1 element will change', 'only the cell that is exactly Door', c);
+  await all();
+  let nm = await values('Name');
+  ok(nm[0] === 'Gate' && nm[1] === 'Door 2', 'Door 2 stays', nm.slice(0, 3));
+
+  console.log('== 5. every text column shown');
+  await paste(FR, ['Gate EI30']);
+  c = await fill('Gate', 'Hatch');
+  ok(c === '2 cells in 1 element will change', 'Name and a text property: cells and elements counted apart', c);
+  await all();
+  ok((await values('Name'))[0] === 'Hatch' && (await values(FR))[0] === 'Hatch EI30', 'both changed', [(await values('Name'))[0], (await values(FR))[0]]);
+
+  console.log('== 8. pattern characters and markup are plain text');
+  await paste(FR, ['(1) .* $']);
+  c = await fill('(1)', '<b>x</b>', FR);
+  ok(c === '1 cell in 1 element will change', '(1) is found as text', c);
+  await all();
+  c = await fill('.*', '$&', FR); ok(/^1 cell /.test(c), '.* as text', c); await all();
+  c = await fill('$', '%', FR); ok(/^1 cell /.test(c), '$ as text', c); await all();
+  ok((await values(FR))[0] === '<b>x</b> %& %', 'shown as those characters', (await values(FR))[0]);
+  ok(await page.locator('[data-ftb-grid] tbody b').count() === 0, 'no markup in the table');
+  await page.locator(`[data-ftb-cell="0:${await col('Mark')}"]`).click(); await page.waitForTimeout(1200);
+  ok((await inProps()).includes('<b>x</b> %& %'), 'and in Properties');
+  await shot('22-plain-text');
+
+  console.log('== 7. a filter narrows it');
+  const level = (await values('Storey'))[0];
+  await page.fill('[data-ftb-filter="Storey"]', '=' + level); await page.waitForTimeout(900);
+  c = await fill('-', '_', 'Mark');
+  ok(c === '14 cells in 14 elements will change', 'only the rows of ' + level, c);
+  await all();
+  ok(await page.inputValue('[data-ftb-filter="Storey"]') === '=' + level, 'the filter stays');
+  await page.fill('[data-ftb-filter="Storey"]', ''); await page.waitForTimeout(900);
+  marks = await values('Mark');
+  ok(marks[0] === 'D_01' && marks[14] === 'E-15' && marks[15] === 'E-16', 'the other level is as it was', marks);
+
+  console.log('== the question over the limit');
+  await page.evaluate(() => window.bimcraftFindTable.askOver(5));
+  c = await fill('D_', 'D-', 'Mark');
+  await page.click('[data-ftr-all]'); await page.waitForSelector('dialog[data-ftr-ask]');
+  ok(/14 cells will change/.test(await page.locator('dialog[data-ftr-ask]').innerText()), 'asked with the count');
+  await page.click('[data-ftr-ask-no]'); await page.waitForTimeout(600);
+  ok((await values('Mark'))[0] === 'D_01', 'Cancel writes nothing');
+  await page.click('[data-ftr-all]'); await page.click('[data-ftr-ask-yes]'); await T.settled(); await page.waitForTimeout(1200);
+  ok((await values('Mark'))[0] === 'D-01', 'Replace all in the question writes');
+  await page.evaluate(() => window.bimcraftFindTable.askOver(2000));
+
+  console.log('== 9. save as IFC, reopen');
+  const snapshot = () => page.evaluate(() => [...document.querySelectorAll('tr[data-ftb-row]')].map((r) => r.dataset.ftbRow + '|' + [...r.querySelectorAll('td')].map((x) => x.textContent).join('|')).sort().join('\n'));
+  const was = await snapshot();
+  const bytes = await page.evaluate(() => { const e = window.bimcraftLive.editor; return Array.from(e.api.SaveModel(e.mid)); });
+  ok(Buffer.from(bytes).toString().includes('<b>x</b> %& %') && Buffer.from(bytes).toString().includes("'D-14'"), 'the new values are in the file');
+  await T.load(Uint8Array.from(bytes), 'replaced.ifc');
+  await openDoors();
+  await addCol(FR).catch(() => {});
+  await page.click('[data-ftb-sort="Storey"]');
+  const now = await snapshot();
+  ok(now === was, 'reopened: the same table', { was: was.split('\n')[0], now: now.split('\n')[0] });
+
+  console.log('== 6. a pinned element, elements of another and of a linked model');
+  const guids = await page.evaluate(() => [...document.querySelectorAll('tr[data-ftb-row]')].map((r) => r.dataset.ftbRow));
+  await page.evaluate(async ([M, g]) => {
+    const P = await import(M + 'pin.js'), e = window.bimcraftLive.editor;
+    e.modelChange(P.setPinned([g], true), { label: 'pin', verb: '' });
+  }, [M, guids[0]]);
+  await page.waitForTimeout(600);
+  await page.evaluate(async ([bytes]) => {
+    await window.bimcraftModels.add(new File([new Uint8Array(bytes)], 'other.ifc'));
+    await window.bimcraftModels.add(new File([new Uint8Array(bytes)], 'linked.ifc'), { link: { id: 'test-link' } });
+    window.bimcraftModels.setActive(window.bimcraftModels.list()[0].mi);
+  }, [bytes]);
+  await page.waitForTimeout(3000);
+  const added = await page.evaluate(async (M) => {
+    const { KEY_SPAN } = await import(M + 'ifc-model.js');
+    const own = window.bimcraftFind.run([{ field: 'cls', op: 'is', value: 'IfcDoor' }], 'all'), list = window.bimcraftModels.list();
+    const base = Math.floor(own[0] / KEY_SPAN);
+    const keys = [...own, ...list.slice(1).flatMap((m) => own.slice(0, 2).map((k) => (k - base * KEY_SPAN) + m.mi * KEY_SPAN))];
+    window.bimcraftFindTable.open({ keys, name: '' });
+    return list.map((m) => m.name);
+  }, M);
+  await page.waitForTimeout(800);
+  const rowsN = await page.locator('tr[data-ftb-row]').count();
+  ok(rowsN === 20, 'sixteen doors and two of each other model', [rowsN, added]);
+  await page.click('[data-ftb-replace-btn]');
+  c = await fill('D-', 'DR-', 'Mark');
+  ok(/^13 cells in 13 elements will change/.test(c) && /1 cell cannot be changed: pinned/.test(c) && /in another model/.test(c) && /in a linked model/.test(c), 'counted with the reason', c);
+  await all();
+  const l = await line();
+  ok(/13 changed/.test(l) && /pinned/.test(l) && /linked/.test(l), 'the status line says what was skipped', l);
+  const after = await page.evaluate((c) => [...document.querySelectorAll('tr[data-ftb-row]')].map((r) => (r.dataset.ftbRow.startsWith('m:') ? 'm ' : r.querySelector('[data-ftb-pin]') ? 'p ' : '') + r.querySelectorAll('td')[c].textContent), await col('Mark'));
+  ok(after.filter((x) => /^p D-/.test(x)).length === 1 && after.filter((x) => /^m D-/.test(x)).length === 4 && after.filter((x) => /^DR-/.test(x)).length === 13, 'left as they were', after);
+  await shot('23-locked');
+
+  console.log('== Everything in the model');
+  await page.click('[data-ftb-close]');
+  await page.evaluate(() => { window.bimcraftFind.run([{ field: 'cls', op: 'is', value: 'IfcDoor' }], 'all'); });
+  await page.click('[data-find-everything]');
+  await page.waitForSelector('[data-ftb-panel]:not([hidden]) [data-ftb-grid]');
+  const every = await page.locator('tr[data-ftb-row]').count();
+  ok(every > 16, 'the table holds every element', every);
+  await shot('24-everything');
 }

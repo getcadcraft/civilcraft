@@ -1673,6 +1673,89 @@ section('MW.468 Keep placing: the state of a run');
   }
 }
 
+// ---------------------------------------------------------------- 0.16 MW.1066: board joiner plate made for slotted boards
+{
+  section('MW.1066 board joiner for slots');
+  const W = await import(DEV + 'wallmount.js'), EX = await import(DEV + 'export.js'), KB = await import(DEV + 'krn-build.js');
+  const front = { kind: 'base', name: 'front' };
+  const put = (props = {}) => { const o = mk('boardjoiner', { plane: front, ...props }); const r = build(o.part); return { ...o, r, x: r.results.get(o.f.id) }; };
+  const slots = (props = {}) => put({ ...W.JOIN_SLOT_DEFAULTS, ...props });
+  const err = (o, re, why) => ok(o.x.status === 'error' && re.test(o.x.message), `${why}: ${o.x.message}`);
+  const verts = (mesh) => Array.from({ length: mesh.positions.length / 3 }, (_, i) => vpos(mesh, i));
+  const box = (mesh) => [0, 1, 2].map((k) => { const v = verts(mesh).map((p) => p[k]); return [Math.min(...v), Math.max(...v)]; });
+  /** The tongue tips at height z: one group of points a tongue, its centre and its extent. */
+  const tips = (mesh, z) => {
+    const groups = [];
+    for (const p of verts(mesh).filter((q) => Math.abs(q[2] - z) < 2e-4)) { let g = groups.find((h) => Math.abs(p[0] - h[0][0]) < 6 && Math.abs(p[1] - h[0][1]) < 14); if (!g) groups.push(g = []); g.push(p); }
+    return groups.map((g) => { const x = g.map((p) => p[0]), y = g.map((p) => p[1]); return { x: (Math.min(...x) + Math.max(...x)) / 2, y: (Math.min(...y) + Math.max(...y)) / 2, w: Math.max(...x) - Math.min(...x), h: Math.max(...y) - Math.min(...y) }; }).sort((a, b) => Math.round(b.y - a.y) || a.x - b.x);
+  };
+  const frustum = (w, h, c) => c * (w * h + (w - 2 * c) * (h - 2 * c)) / 3 + c * (w * (h - 2 * c) + (w - 2 * c) * h) / 6;   // by integration of (w - 2cs)(h - 2cs)
+  const want = (rows, spacingUp = 40) => {
+    const w = 5 - 0.35, h = 15 - 0.35, c = 0.6, L = 4, apart = 40, a1 = w * h, a2 = (w - 2 * c) * (h - 2 * c);
+    return (apart + w + 4.8) * ((rows - 1) * spacingUp + h + 4.8) * 3 + 2 * rows * (a1 * (L - c) + frustum(w, h, c));
+  };
+
+  {
+    const o = slots(), f = o.f;
+    ok(f.joinFor === 'slots' && f.slotW === 5 && f.slotH === 15 && f.spacingUp === 40 && f.spacing === 40 && f.holeEdge === 20 && f.rows === 2 && o.x.status === 'ok', 'Slots starting sizes build: ' + (o.x.message || 'ok'));
+    const t = tips(o.r.mesh, 3 + 4);
+    ok(t.length === 4, `four tongues (two a board): ${t.length}`);
+    ok(t.length === 4 && near(t[0].w, 4.65 - 1.2, 1e-3) && near(t[0].h, 14.65 - 1.2, 1e-3), `tips are the tongue less the lead-in all round: ${t[0]?.w.toFixed(3)} x ${t[0]?.h.toFixed(3)}`);
+    ok(t.length === 4 && near(t[1].x - t[0].x, 40, 1e-3) && near(t[0].y - t[2].y, 40, 1e-3) && near(t[0].y, 20, 1e-3), 'columns 2 x holeEdge + seam apart, rows spacingUp apart, centered on the point');
+    const b = box(o.r.mesh);
+    ok(near(b[0][1] - b[0][0], 40 + 4.65 + 4.8, 0.01) && near(b[1][1] - b[1][0], 40 + 14.65 + 4.8, 0.01) && near(b[2][1] - b[2][0], 7, 1e-3) && near(b[2][0], 0, 1e-4), 'plate size and height: tongues 4 long on a 3 thick plate');
+    // the tongue's full size is just under the chamfer: 4.65 across, 14.65 high
+    const body = verts(o.r.mesh).filter((p) => near(p[2], 6.4, 2e-3) && p[0] > 0 && p[1] > 0);
+    ok(body.length > 0 && near(Math.max(...body.map((p) => p[0])) - Math.min(...body.map((p) => p[0])), 4.65, 1e-3), 'the tongue is 5 less the fit across (4.65)');
+    ok(near(o.r.stats.volume, want(2), 1e-3) && near(W.wallmountVolume(f, H.SCREWS), want(2), 1e-9), `volume ${o.r.stats.volume.toFixed(4)} = hand sum ${want(2).toFixed(4)}`);
+    ok(comps(o.r.mesh).length === 1, 'one closed body');
+    const stl = EX.stlBinary(o.r.mesh, 'x'), n = new DataView(stl.buffer ?? stl, stl.byteOffset ?? 0).getUint32(80, true);
+    ok(n === o.r.mesh.indices.length / 3 && n > 100, `STL holds every triangle: ${n}`);
+    ok(near(o.r.stats.volume, want(2), 1e-3) && W.joinSlotGeometry(f).grid === 1, 'with the starting sizes the slot grid carries on over the seam (1 pitch)');
+  }
+  {
+    const q3 = slots({ rows: 3 }), t = tips(q3.r.mesh, 7);
+    ok(q3.x.status === 'ok' && t.length === 6 && near(t[0].y - t[2].y, 40, 1e-3) && near(t[2].y - t[4].y, 40, 1e-3) && comps(q3.r.mesh).length === 1 && near(q3.r.stats.volume, want(3), 1e-3), 'three rows: six tongues, spacingUp apart, one body, hand volume');
+    const o = slots({ seam: 2, holeEdge: 10, spacingUp: 25 }), p = tips(o.r.mesh, 7);
+    ok(o.x.status === 'ok' && p.length === 4 && near(p[1].x - p[0].x, 22, 1e-3) && near(p[0].y - p[2].y, 25, 1e-3), 'seam 2, edge 10: columns 22 apart; rows 25 apart');
+    for (const rows of [1, 6]) { const q = slots({ rows }); ok(q.x.status === 'ok' && tips(q.r.mesh, 7).length === 2 * rows && comps(q.r.mesh).length === 1, `${rows} row(s): ${2 * rows} tongues, one body`); }
+  }
+  {
+    err(slots({ slotW: 3, clearance: 1.1 }), /tongue is 1\.9 mm at its thinnest.*at least 2 mm/i, 'slot 3 with a fit that takes the tongue under the least');
+    err(slots({ slotW: 2.2 }), /tongue is 1\.85 mm at its thinnest/i, 'a narrow slot');
+    ok(slots({ slotW: 3 }).x.status === 'ok', 'slot 3 with the starting fit still gives a 2.65 tongue');
+    err(slots({ holeEdge: 2 }), /first slot's center is 2 mm from the board's edge.*at least 3\.3 mm/i, 'holeEdge 2');
+    ok(slots({ holeEdge: 3.31 }).x.status === 'ok', 'a hair past the least edge builds');
+    err(slots({ clearance: 0 }), /fit clearance must be more than 0/i, 'no fit');
+    err(slots({ rows: 7 }), /from 1 to 6/i, 'seven rows');
+    err(slots({ rows: 0 }), /from 1 to 6/i, 'no rows');
+    err(slots({ spacingUp: 14 }), /more than 14\.65 mm/i, 'rows closer than a tongue is high');
+    ok(slots({ spacingUp: 14, rows: 1 }).x.status === 'ok', 'one row does not care');
+    err(slots({ slotH: -1 }), /above zero/i, 'a negative slot height');
+    err(slots({ thick: 0.5 }), /plate must be at least 0\.8 mm thick/i, 'a thin plate');
+    err(slots({ wall: 0.5 }), /margin around the pegs must be at least 0\.8 mm/i, 'a thin margin');
+    err(slots({ joinFor: 'holes' }), /./, 'an unknown made-for');
+  }
+  {
+    const round = put(), noFor = P.readPart(P.toJSON(round.part)).features[0];
+    ok(!('joinFor' in round.f) && !('joinFor' in noFor) && !('slotW' in noFor) && !('spacingUp' in noFor), 'round holes write nothing new');
+    ok(near(round.r.stats.volume, 36.2 * 36.2 * 3 + 4 * (64 / 2 * 9 * Math.sin(2 * Math.PI / 64)) * 4, 0.02), 'Made for: Round holes is the MW.805 plate (volume ' + round.r.stats.volume.toFixed(4) + ')');
+    const clip = put({ joinStyle: 'clip', clearance: 0.2 }); ok(near(clip.r.stats.volume, 40 * (10 * 14.4 - 5.2 * 12), 0.01), 'the clip is unchanged');
+    const o = slots({ rows: 3, seam: 1 }), txt = P.toJSON(o.part), back = P.readPart(txt), h = back.features[0];
+    ok(h.joinFor === 'slots' && h.slotW === 5 && h.slotH === 15 && h.spacingUp === 40 && h.spacing === 40 && h.holeEdge === 20 && h.rows === 3 && h.seam === 1 && near(build(back).stats.volume, o.r.stats.volume, 1e-6), 'save and reopen keeps the slot joiner and its sizes');
+    ok(o.r.stats.volume > 0 && P.fileVersion(o.part) >= P.fileVersion(round.part), 'file version: ' + P.fileVersion(o.part) + ' (round holes ' + P.fileVersion(round.part) + ')');
+    const j = JSON.parse(txt); delete j.features[0].slotW; delete j.features[0].spacingUp; const d = P.readPart(JSON.stringify(j)).features[0];
+    ok(d.slotW === 5 && d.spacingUp === 40, 'a file with a slot joiner but no slot sizes takes the starting ones');
+    for (const [k, v] of [['joinFor', 'glue'], ['slotW', -1], ['slotH', 'a'], ['spacingUp', 1e12], ['rows', 9]]) {
+      const x = JSON.parse(txt); x.features[0][k] = v; let e = null; try { P.readPart(JSON.stringify(x)); } catch (y) { e = y.message; }
+      ok(e && /board joiner settings are bad/.test(e), `tampered ${k} = ${JSON.stringify(v)} refused: ${e}`);
+    }
+    ok(!KB.KRN_BUILT.has('hardware'), 'Exact Solids still fall back to the mesh kernel');
+    const keys = Object.keys(PP.PARAM_FIELDS.hardware);
+    ok(['slotW', 'slotH', 'spacingUp'].every((k) => keys.includes(k)), 'slot sizes can be parameters');
+  }
+}
+
 // ---------------------------------------------------------------- 0.15: perforated board (grid of holes, screw holes on bosses, split to fit the bed)
 {
   section('perforated board');
@@ -1774,6 +1857,49 @@ section('Pipe clamp, style Wall strap, pipe 25');
   refused('clamp', { clampStyle: 'strap', width: 4 }, /too narrow for this screw hole/, 'a narrow strap');
   refused('clamp', { clampStyle: 'strap', cbore: true, cboreDepth: 1.8 }, /too deep/, 'a counterbore through the ear');
   refused('clamp', { clampStyle: 'strap', thick: 0.8 }, /too thin/, 'a thin strap');
+}
+
+section('MW.1018 pipe clamp, style Band with tabs');
+{
+  const props = { clampStyle: 'pclip', pipe: 20, play: 0.4, thick: 2, width: 12, earLen: 14, gap: 1.5, screw: 'M4', holeMode: 'clear' };
+  const { part, f } = mk('clamp', props), r = build(part), g = H.pclipGeometry(f);
+  ok(okAll(r) && comps(r.mesh).length === 1, 'one body: ' + r.results.get(f.id).status);
+  ok(near(2 * g.ri, 20.4, 1e-9) && near(2 * g.Ro, 24.4, 1e-9), 'inside 20.4, outside 24.4');
+  // the cross-section by hand: the annulus less the slit, the two tabs beyond the ring, the two inside rounds
+  const { ri, Ro, Y, x1, round: rr, cx } = g, half = f.gap / 2;
+  const F = (R, y) => (y * Math.sqrt(R * R - y * y) + R * R * Math.asin(y / R)) / 2;   // integral of sqrt(R2 - y2)
+  const ring = Math.PI * (Ro * Ro - ri * ri) - 2 * (F(Ro, half) - F(ri, half));
+  const tabs = 2 * (x1 * (Y - half) - (F(Ro, Y) - F(Ro, half)));
+  const O = [0, 0], Q = [Math.sqrt(Ro * Ro - Y * Y), Y], Pt = [cx, Y], C = [cx, Y + rr], pts = [O, Q, Pt, C];
+  const poly = pts.reduce((a, p, i) => a + p[0] * pts[(i + 1) % 4][1] - pts[(i + 1) % 4][0] * p[1], 0) / 2;
+  const fillet = poly - Ro * Ro / 2 * (Math.atan2(C[1], C[0]) - Math.atan2(Y, Q[0])) - rr * rr / 2 * Math.acos((C[1] - Pt[1]) * C[1] / (rr * Math.hypot(cx, Y + rr)));
+  const want = (ring + tabs + 2 * fillet) * 12 - 2 * Math.PI * (g.hole / 2) ** 2 * f.thick;
+  ok(fillet > 0 && near(r.stats.volume / want, 1, 0.02), `volume ${r.stats.volume.toFixed(2)} vs ${want.toFixed(2)} (round ${fillet.toFixed(3)} mm2 each)`);
+  const c = comps(r.mesh)[0];
+  ok(near(c.hi[0], x1, 1e-3) && near(c.hi[1] - c.lo[1], 12, 1e-4), 'tabs reach ' + c.hi[0].toFixed(3) + ', 12 along the pipe');
+  // the two tab faces stand 1.5 apart
+  const ys = []; for (const v of c.v) { const p = vpos(r.mesh, v); if (near(p[0], x1, 1e-3)) ys.push(+Math.abs(p[2]).toFixed(3)); }
+  ok(ys.length > 0 && near(Math.min(...ys), 0.75, 1e-3) && near(Math.max(...ys), 2.75, 1e-3), 'tabs 1.5 apart, each 2 thick: ' + [...new Set(ys)].join(' '));
+  const facts = H.clampFacts(f);
+  ok(near(facts.ringId, 20.4, 1e-9) && near(facts.ringOd, 24.4, 1e-9) && near(facts.hole, 4.5, 1e-9), 'facts');
+  const back = P.readPart(P.toJSON(part)).features[0];
+  ok(back.clampStyle === 'pclip' && back.earLen === 14 && back.cbore === undefined && back.standoff === undefined && back.slots === undefined && P.fileVersion(part) === P.VERSION, 'save and reopen keeps it and only its own fields, version ' + P.fileVersion(part));
+  f.pipe = 25; const r25 = build(part);
+  ok(okAll(r25) && near(H.clampFacts(f).ringId, 25.4, 1e-9) && r25.stats.volume > r.stats.volume, 'pipe 25 rebuilds');
+  ok(okAll(build(mk('clamp', { ...props, screws: 2, width: 20 }).part)) && okAll(build(mk('clamp', { ...props, thick: 0.8, gap: 0 }).part)) && okAll(build(mk('clamp', { ...props, gap: 10 }).part)), 'two screws, a 0.8 band with no gap, a gap of the radius');
+  refused('clamp', { ...props, earLen: 6 }, /at least 8\.5 mm/, 'tabs 6 with M4');
+  refused('clamp', { ...props, thick: 0.6 }, /at least 0\.8 mm/, 'a band too thin');
+  refused('clamp', { ...props, gap: 11 }, /at most 10 mm/, 'a gap over the radius');
+  refused('clamp', { ...props, width: 6 }, /width at least 6\.9 mm/, 'too narrow');
+  for (const [k, v] of [['pipe2', 15], ['pieces', 2], ['foot', true], ['standoff', true], ['slots', true], ['cbore', true]]) {
+    refused('clamp', { ...props, [k]: v }, /band with tabs takes one pipe/, k);
+    const file = JSON.parse(P.toJSON(mk('clamp', props).part)); file.features[0][k] = v;
+    let msg = ''; try { P.readPart(JSON.stringify(file)); } catch (e) { msg = e.message; }
+    ok(/band with tabs cannot have/.test(msg), 'file with ' + k + ': ' + msg);
+  }
+  ok(H.clampShows(f, 'earLen') && H.clampShows(f, 'thick') && H.clampShows(f, 'gap') && !H.clampShows(f, 'wall') && !H.clampShows(f, 'clearance') && !H.clampShows(f, 'cboreD') && !H.clampShows(f, 'standoffT') && !H.clampShows(f, 'slotW'), 'fields listed');
+  const ringBack = P.readPart(P.toJSON(mk('clamp').part)).features[0];
+  ok(ringBack.clampStyle === undefined && ringBack.earLen === undefined, 'a ring clamp keeps only its own fields');
 }
 
 section('MW.904 stand-off plate (strap) and slotted bore (ring)');

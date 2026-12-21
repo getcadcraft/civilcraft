@@ -553,6 +553,70 @@ section('0.14 MW.293: a cone is refused');
   }
 }
 
+section('a set number of holes (MW.1107)');
+{
+  const R100 = [[[0, 0], [100, 0], [100, 60], [0, 60]]];
+  const base = { ...CG.CELLGRID_DEFAULTS.cellgrid(), shape: 'circle', size: 5, wall: 3, margin: 5, layout: 'straight', edge: 'whole' };   // pitch 8
+  const cells = (props, loops = R100) => CM.cellOutlines(M, loops, { ...base, ...props }).cells;
+  const bbox = (cs) => { const x = cs.map((c) => c.c[0]), y = cs.map((c) => c.c[1]); return [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]; };
+  const refusal = (props, loops = R100) => { try { cells(props, loops); return ''; } catch (e) { return e.message; } };
+  let cs = cells({ perRow: 6, rowCount: 3 });
+  let b = bbox(cs);
+  ok(cs.length === 18 && near((b[0] + b[1]) / 2, 50, 1e-6) && near((b[2] + b[3]) / 2, 30, 1e-6), '6 x 3 straight: 18 cells, centered on the face: ' + cs.length);
+  ok(near(b[1] - b[0], 40, 1e-9) && near(b[3] - b[2], 16, 1e-9), 'at the lattice steps (8 mm)');
+  ok(cs.every((c, k) => c.k === k) && cs[0].j === 0 && cs[6].j === 1, 'numbered by row, then column');
+  cs = cells({ perRow: 6, rowCount: 3, layout: 'staggered' });
+  const rows = (cs) => { const m = new Map(); for (const c of cs) m.set(c.j, (m.get(c.j) || 0) + 1); return [...m.values()].join(); };
+  b = bbox(cs);
+  ok(cs.length === 17 && rows(cs) === '6,5,6' && near((b[0] + b[1]) / 2, 50, 1e-6) && near((b[2] + b[3]) / 2, 30, 1e-6), 'staggered: rows of 6, 5, 6 = 17: ' + rows(cs));
+  const r1 = cs.filter((c) => c.j === 1).map((c) => c.c[0]), r0 = cs.filter((c) => c.j === 0).map((c) => c.c[0]);
+  ok(near(r1[0] - r0[0], 4, 1e-9) && near(Math.max(...r1) - Math.min(...r1), 32, 1e-9), 'the shorter row is half a step in, the sides are even');
+  // one count only: the other is as many as fit
+  const sixty = cells({ perRow: 6 }), rowsFit = new Set(sixty.map((c) => c.j)).size;
+  b = bbox(sixty);
+  ok(sixty.length === 6 * rowsFit && rowsFit >= 5 && near((b[2] + b[3]) / 2, 30, 1e-6), `perRow only: 6 x ${rowsFit}, centered`);
+  const three = cells({ rowCount: 3 }); b = bbox(three);
+  ok(three.length % 3 === 0 && three.length / 3 >= 10 && near((b[0] + b[1]) / 2, 50, 1e-6), `rowCount only: ${three.length / 3} per row, 3 rows`);
+  ok(cells({ perRow: 0, rowCount: 0 }).length === cells({}).length, '0 = as many as fit: the plain lattice');
+  // too many
+  let m = refusal({ perRow: 30, rowCount: 3 });
+  ok(/30 holes per row and 3 rows do not fit/.test(m) && /At most 1\d fit in a row and \d rows fit/.test(m), 'refused with the numbers: ' + m);
+  ok(/rows do not fit/.test(refusal({ perRow: 6, rowCount: 20 })), 'too many rows refused');
+  // angle 30: still centered, block turned
+  cs = cells({ perRow: 4, rowCount: 3, angle: 30 }); b = bbox(cs);
+  ok(cs.length === 12 && near((b[0] + b[1]) / 2, 50, 1e-6) && near((b[2] + b[3]) / 2, 30, 1e-6) && near(Math.hypot(cs[1].c[0] - cs[0].c[0], cs[1].c[1] - cs[0].c[1]), 8, 1e-9) && near(Math.atan2(cs[1].c[1] - cs[0].c[1], cs[1].c[0] - cs[0].c[0]), Math.PI / 6, 1e-9), 'angle 30: the block is turned about its middle');
+  cs = cells({ perRow: 4, rowCount: 2, at: [5, -3] }); b = bbox(cs);
+  ok(near((b[0] + b[1]) / 2, 55, 1e-6) && near((b[2] + b[3]) / 2, 27, 1e-6), 'shifted by at');
+  // an outline with a hole in the middle
+  const holed = [R100[0], [[44, 24], [44, 36], [56, 36], [56, 24]]];
+  ok(/do not fit/.test(refusal({ perRow: 5, rowCount: 3 }, holed)), 'a block that covers the hole is refused: ' + refusal({ perRow: 5, rowCount: 3 }, holed).slice(0, 50));
+  ok(cells({ perRow: 2, rowCount: 2, margin: 0 }, [R100[0], [[49, 29], [49, 31], [51, 31], [51, 29]]]).length === 4, 'a block that dodges the hole is cut');
+  // every shape
+  for (const shape of ['square', 'slot', 'teardrop', 'hexagon']) {
+    const n = cells({ shape, perRow: 3, rowCount: 3, layout: shape === 'hexagon' ? 'staggered' : 'straight', size: 6, wall: 3, slotLength: 12 }).length;
+    ok(n === 9 || (shape === 'hexagon' && n === 8), `${shape}: ${n} cells`);
+  }
+  // layouts that cannot take counts
+  ok(/straight or staggered/.test(CG.cellgridProblem ? t0(CG.cellgridProblem({ ...base, layout: 'random', perRow: 3 })) : ''), 'random layout with counts is refused in words');
+  function t0(p) { return p ? I18N.t(p[0], p[1] || {}) : ''; }
+  // through the kernel: 18 holes cut, in one subtraction, and the file
+  const { part, sk } = plate(rect(100, 60));
+  const f = grid(part, sk, { shape: 'circle', size: 5, wall: 3, margin: 5, layout: 'straight', perRow: 6, rowCount: 3 });
+  const r = build(part);
+  const removedV = PLATE_VOL - r.stats.volume;
+  ok(okAll(r) && near(removedV, 18 * Math.PI * 6.25 * 3, 18 * Math.PI * 6.25 * 3 * 0.01), `18 holes cut: removed ${removedV.toFixed(1)}`);
+  const j = JSON.parse(P.toJSON(part)), back = P.readPart(JSON.stringify(j)).features.at(-1);
+  ok(j.version === 151 && back.perRow === 6 && back.rowCount === 3, 'saved as version 151 and read back');
+  const refusedFile = (props) => { const x = JSON.parse(P.toJSON(part)); Object.assign(x.features.at(-1), props); try { P.readPart(JSON.stringify(x)); return ''; } catch (e) { return e.message; } };
+  ok(refusedFile({ perRow: -2 }) !== '' && refusedFile({ perRow: 2.5 }) !== '' && refusedFile({ layout: 'random' }) !== '', 'damaged counts are refused');
+  delete f.perRow; delete f.rowCount;
+  const oj = JSON.parse(P.toJSON(part));
+  ok(!/perRow|rowCount/.test(JSON.stringify(oj.features)) && oj.version < 151, 'a grid without counts writes none and keeps its version ' + oj.version);
+  f.perRow = 40; f.rowCount = 3;
+  const r2 = build(part);
+  ok(!okAll(r2) && /do not fit/.test([...r2.results.values()].map((x) => x.error || x.message || '').join(' ')), 'the feature fails in words when too many are asked');
+}
+
 section('2,000 cells: the time');
 {
   const { part, sk } = plate((s) => S.addRect(s, [2, 2], [98, 58]));

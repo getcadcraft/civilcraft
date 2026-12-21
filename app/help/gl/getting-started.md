@@ -24,7 +24,7 @@ CivilCraft funciona hoxe como unha versión inicial no navegador, que aínda se 
 
 1. Abra CivilCraft no seu navegador.
 2. Agarde a que a pantalla se encha: unha barra de ferramentas na parte superior, un panel á esquerda, o plano no centro e un panel **Propiedades** á dereita.
-3. Nun plano baleiro vese unha caixa titulada **Comece cos puntos de levantamento**. Enumera os primeiros pasos e ten unha ligazón, {{ui:Open the sample site}}.
+3. Nun plano baleiro vese unha caixa titulada **Comece cos puntos de levantamento**. Enumera os primeiros pasos e ten unha ligazón, {{ui:Try a sample file}}.
 
 Para usar CivilCraft sen conexión máis tarde, prema {{ui:Save for offline}} na barra da aplicación e agarde a {{ui:Offline ready}}. Inclúe esta axuda, o emprazamento de exemplo e as bibliotecas 3D e GIS. Vexa [Sen conexión](common:offline). Prema {{key:F1}} ou {{ui:Help}} en calquera momento para abrir esta axuda xunto á aplicación.
 
@@ -32,7 +32,7 @@ Para usar CivilCraft sen conexión máis tarde, prema {{ui:Save for offline}} na
 
 O emprazamento de exemplo é un pequeno levantamento en pés US: 276 puntos en coordenadas de plano estatal, unha cresta, unha vaguada cunha liña de fondo e dous topes de beira. Vén coa aplicación, así que pode seguilo sen un ficheiro propio.
 
-1. Prema {{ui:Open the sample site}} na caixa do plano.
+1. Prema {{ui:Try a sample file}} na caixa do plano.
    Ábrese o diálogo **Importar puntos**. Di "276 puntos lidos como PNEZD (desde a fila de cabeceira), separados por comas." e mostra as primeiras filas.
 2. Prema {{ui:Import}}.
    O plano énchese de puntos, curvas de nivel e o bordo da superficie. A barra de estado inferior di que os puntos se importaron e cantos triángulos ten a superficie (546).

@@ -16,6 +16,7 @@ const { saveDwg } = await load('dwg-save.js'); const { readDwg } = await load('d
 const C = await load('drawing-content.js');
 const DS = await load('dimstyles.js'); const TS = await load('textstyles.js');
 const { DIM_DEFAULTS } = await load('dims.js');
+const { withGradient } = await load('hatch-gradient.js'); const { withReal } = await load('hatch-real.js');
 
 let pass = 0, fail = 0;
 const ok = (c, m, x = '') => { if (c) pass++; else { fail++; console.log('  FAIL ' + m + (x ? ' - ' + x : '')); } };
@@ -41,6 +42,13 @@ function office(units = 'millimeters') {
     d.add({ type: 'insert', block: 'DOOR', layer: 'A-DOOR', x: 0, y: 0, sx: 1, sy: 1, rot: 0 });
     d.add({ type: 'line', layer: 'A-WALL', x1: 0, y1: 0, x2: 5000, y2: 0 });
     d.add({ type: 'line', layer: 'A-HW', x1: 0, y1: 10, x2: 50, y2: 10 });
+    // MW.1150: the fills the other drawing's hatches carry
+    const sq = (x) => [x, 0, x + 10, 0, x + 10, 10, x, 10];
+    d.add({ type: 'hatch', layer: '0', loops: [sq(0)], solid: false, pattern: 'ZIGZAG', pscale: 1, patdef: [{ angle: 45, x: 0, y: 0, dx: 0, dy: 2, dashes: [3, -1] }, { angle: 135, x: 0, y: 0, dx: 0, dy: 2, dashes: [3, -1] }] });
+    d.add({ type: 'hatch', layer: '0', loops: [sq(20)], solid: false, pattern: 'ANSI31', pscale: 1 });
+    d.add(withGradient({ type: 'hatch', layer: '0', loops: [sq(40)], solid: true, pattern: 'SOLID' }, { n: 'SPHERICAL', a: 0, c: 1, o: 0, t: 1, c1: '#ff0000', c2: '#00ff00' }));
+    d.add(withGradient({ type: 'hatch', layer: '0', loops: [sq(60)], solid: true, pattern: 'SOLID' }, { s: [[0, '#ff0000'], [0.5, '#00ff00'], [1, '#0000ff']], a: 0.5 }));
+    d.add(withGradient({ type: 'hatch', layer: '0', loops: [sq(80)], solid: true, pattern: 'SOLID' }, { n: 'SPHERICAL', a: 0, c: 1, o: 0, t: 1, c1: '#ff0000', c2: '#00ff00' }));   // equal to the first: folds
   });
   return d;
 }
@@ -59,6 +67,10 @@ if (wi > 0) {
   const dir = process.argv[wi + 1]; fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'office.dxf'), writeDxf2000(source).text);
   fs.writeFileSync(path.join(dir, 'office.dwg'), bytes);
+  // MW.1150: a file with 300 different patterns, for the browser's timing check
+  const many = new Doc();
+  many.change('t', () => { for (let i = 0; i < 300; i++) many.add({ type: 'hatch', layer: '0', loops: [[0, 0, 10, 0, 10, 10, 0, 10]], solid: false, pattern: 'P' + i, pscale: 1, patdef: [{ angle: i % 180, x: 0, y: 0, dx: 0, dy: 1 + i / 100, dashes: [] }] }); });
+  fs.writeFileSync(path.join(dir, 'many.dxf'), writeDxf2000(many).text);
 }
 
 ok(lookup('CONTENT') === undefined || lookup('CONTENT').name === 'CONTENT', 'the name CONTENT is free or ours');
@@ -149,6 +161,54 @@ for (const [fmt, src] of Object.entries(files)) {
   ok(l.layers.length === 1 && !l.blocks.length && !l.linetypes.length && l.textStyles.length === 1 && l.dimStyles.length === 1, 'untrusted tables are cleaned', JSON.stringify(l));
   const many = C.listContent({ layers: Array.from({ length: C.LIST_CAP + 7 }, (_, i) => ({ name: 'L' + i })) }, new Doc());
   ok(many.layers.length === C.LIST_CAP && many.more.layers === 7, 'a heading is capped, with the rest counted');
+}
+
+// MW.1150: hatch patterns and gradient fills from another drawing
+for (const fmt of ['DXF 2000', 'DWG']) {
+  const src = files[fmt];
+  const l = C.listContent(src, new Doc());
+  ok(l.hatches.length === 1 && l.hatches[0].name === 'ZIGZAG' && l.hatches[0].usable && l.hatches[0].lines.length === 2, fmt + ': ZIGZAG listed, ANSI31 (built in) is not', JSON.stringify(l.hatches.map((h) => h.name)));
+  ok(l.gradients.length === 2 && l.gradients.some((g) => g.gradient.n === 'SPHERICAL' && g.uses === 2) && l.gradients.some((g) => g.gradient.s?.length === 3), fmt + ': two gradients, equal ones folded, stops kept', JSON.stringify(l.gradients.map((g) => [g.name, g.uses])));
+  const doc = new Doc(); doc.meta.units = 'millimeters';
+  const text = JSON.stringify([doc.layerState(), [...doc.blocks]]), steps = doc.undoStack.length;
+  const mine = new Map(), lib = new Map(), grads = new Map();
+  const pick = { hatches: ['ZIGZAG'], gradients: l.gradients.map((g) => g.key) };
+  let r = C.takeFills(pick, { src, mmPerUnit: 1, mine, fileLib: lib, grads, keepMine: true });
+  ok(r.added.length === 3 && lib.has('ZIGZAG') && mine.has('ZIGZAG') && grads.size === 2, fmt + ': added to the session list, Your patterns and Your gradients', JSON.stringify(r));
+  ok(lib.get('ZIGZAG').lines[0].dy === 2 && lib.get('ZIGZAG').lines[0].dashes.join() === '3,-1', fmt + ': lines unscaled in the same units');
+  r = C.takeFills(pick, { src, mmPerUnit: 1, mine, fileLib: lib, grads, keepMine: true });
+  ok(r.kept.length === 3 && !r.added.length && !r.replaced.length, fmt + ': same names are kept', JSON.stringify(r));
+  mine.set('ZIGZAG', { description: '', lines: [{ angle: 0, x: 0, y: 0, dx: 0, dy: 9, dashes: [] }] });
+  r = C.takeFills({ hatches: ['ZIGZAG'] }, { src, mmPerUnit: 1, mine, fileLib: lib, grads, keepMine: true, replace: true });
+  ok(r.replaced.length === 1 && mine.get('ZIGZAG').lines[0].dy === 2, fmt + ': Replace overwrites', JSON.stringify(r));
+  ok(JSON.stringify([doc.layerState(), [...doc.blocks]]) === text && doc.undoStack.length === steps, fmt + ': the drawing is untouched, no undo step');
+  const lib2 = new Map(), inch = C.takeFills({ hatches: ['ZIGZAG'] }, { src, mmPerUnit: 25.4, mine: new Map(), fileLib: lib2, grads: new Map() });
+  ok(Math.abs(lib2.get('ZIGZAG').lines[0].dy - 2 / 25.4) < 1e-8 && Math.abs(inch.scale - 1 / 25.4) < 1e-15, fmt + ': a millimeter pattern in an inch drawing is scaled by 1/25.4', JSON.stringify(lib2.get('ZIGZAG')));
+}
+{
+  // a pattern with too many lines or dashes is listed as not usable; 300 patterns list fast; a real-size pattern keeps its kind
+  const one = (n, lines) => ({ type: 'hatch', layer: '0', loops: [[0, 0, 1, 0, 1, 1]], solid: false, pattern: n, pscale: 1, patdef: lines });
+  const ln = { angle: 0, x: 0, y: 0, dx: 0, dy: 1, dashes: [1, -1] };
+  const ents = [one('TOOMANY', Array.from({ length: 65 }, () => ln)), one('TOOLONG', [{ ...ln, dashes: Array.from({ length: 33 }, () => 1) }]), one('DIFF', [ln]), one('DIFF', [{ ...ln, dy: 2 }]), one('DIFF', [ln]),
+    ...Array.from({ length: 300 }, (_, i) => one('P' + i, [{ ...ln, dy: 1 + i }]))];
+  const t0 = performance.now();
+  const l = C.listContent({ entities: ents, blocks: [{ name: 'B', entities: [one('INBLOCK', [ln])] }], layouts: [{ name: 'S', entities: [one('ONSHEET', [ln])] }] }, new Doc());
+  const ms = performance.now() - t0;
+  console.log('  300+ patterns listed in ' + ms.toFixed(1) + ' ms');
+  ok(ms < 1000 && l.hatches.length === 300 + 5, 'many patterns listed fast', ms + ' ' + l.hatches.length);
+  ok(l.hatches.find((h) => h.name === 'TOOMANY').usable === false && l.hatches.find((h) => h.name === 'TOOMANY').why === 'lines', 'too many lines: not usable, with the reason');
+  ok(l.hatches.find((h) => h.name === 'TOOLONG').usable === false && l.hatches.find((h) => h.name === 'TOOLONG').why === 'dashes', 'too many dashes: not usable, with the reason');
+  ok(l.hatches.find((h) => h.name === 'DIFF').differs === true && l.hatches.find((h) => h.name === 'DIFF').lines[0].dy === 1 && l.hatches.find((h) => h.name === 'DIFF').uses === 3, 'same name, other lines: the first is kept and flagged');
+  ok(l.hatches.some((h) => h.name === 'INBLOCK') && l.hatches.some((h) => h.name === 'ONSHEET'), 'hatches inside blocks and on sheets are read');
+  const lib = new Map(), r = C.takeFills({ hatches: ['TOOMANY', 'P5'] }, { src: { entities: ents }, fileLib: lib });
+  ok(r.unusable.length === 1 && r.unusable[0].why === 'lines' && lib.has('P5') && !lib.has('TOOMANY'), 'an unusable pattern is not brought in');
+  const hostile = C.listContent({ entities: [null, { type: 'hatch', pattern: 'X', patdef: [{ angle: NaN, x: 0, y: 0, dx: 0, dy: 1, dashes: [] }] }, { type: 'hatch', pattern: 7 }, { type: 'hatch', xd: { CADCRAFT_GRAD: 5 } }] }, new Doc());
+  ok(hostile.hatches.length === 1 && !hostile.hatches[0].usable && hostile.hatches[0].why === 'values', 'values that are not numbers: not usable', JSON.stringify(hostile.hatches));
+  const real = { kind: 'brick', bond: 'stretcher', length: 225, height: 75, joint: 10 };
+  const rl = C.listContent({ entities: [withReal({ type: 'hatch', layer: '0', loops: [[0, 0, 1, 0, 1, 1]], solid: false }, real)] }, new Doc());
+  ok(rl.hatches.length === 1 && rl.hatches[0].real?.kind === 'brick', 'a real-size pattern is listed with its sizes', JSON.stringify(rl.hatches));
+  const m = new Map(); C.takeFills({ hatches: [rl.hatches[0].name] }, { src: { entities: [withReal({ type: 'hatch', layer: '0', loops: [[0, 0, 1, 0, 1, 1]], solid: false }, real)], meta: { units: 'millimeters' } }, mmPerUnit: 25.4, fileLib: m });
+  ok(Math.abs([...m.values()][0].real.length - 225 / 25.4) < 1e-9, 'real-size sizes follow the unit scale');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

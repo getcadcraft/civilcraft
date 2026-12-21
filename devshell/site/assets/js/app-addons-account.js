@@ -1040,7 +1040,7 @@ export function fileResultText(r, t = defaultT) {
  * (the Library on the site, where Add shows the whole set first), "Download everything for offline" and (0.9 OF.4, when `fromFile` is given) "Add from a file". Signed out of the account in this tab it offers
  * Sign in (/library/connect). Plain DOM, textContent only. `acc` is an AddonsAccount.
  */
-export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library', win = typeof window !== 'undefined' ? window : null, fromFile = null } = {}) {
+export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library', win = typeof window !== 'undefined' ? window : null, fromFile = null, loader = null } = {}) {
   const doc = el.ownerDocument;
   const mk = (tag, text, cls) => { const n = doc.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
   const btn = (text, cls, fn) => { const b = mk('button', text, cls); b.type = 'button'; b.addEventListener('click', fn); return b; };
@@ -1053,9 +1053,52 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
   // Owner 2026-12-13 (a Revit reader fix packaged as 0.1.7 did not reach an open lab): the button asks the site first. checkUpdates() alone compares
   // with the list of the last sync, up to SYNC_EVERY_MS old, so a version published since then was never found. Offline or signed out: the kept list.
   const checkUpdates = async () => { say(t('addons.account.checking', 'Checking…')); try { await acc.sync(); } catch { /* the kept list */ } updates = await acc.checkUpdates(); try { sizes = await acc.updateSizes([...updates.auto, ...updates.confirm].map((u) => u.id)); } catch { sizes = {}; } say(''); draw(); };
+  // what the account can do with one add-on: the newer version on offer, keep a version, stable or lab versions, Remove. For the loader's row (a = its entry) or a loose one.
+  const refreshRows = () => { try { if (loader && typeof loader.changed === 'function') loader.changed(); } catch { /* the rows stay as they were */ } };
+  const itemControls = (it, a, split = false) => {
+    const acts = [], more = [];
+    const up = updates && [...updates.auto, ...updates.confirm].find((u) => u.id === it.id);
+    const pv = it.package && it.package.version;
+    const shown = a ? a.version : (up ? up.from : null);
+    const newer = up ? up.to : (pv && shown && compareVersions(pv, shown) > 0 ? pv : null);
+    if (newer && it.kind !== 'engine') {
+      const ask = up && !updates.auto.includes(up) ? t('addons.account.upask1', 'Needs your yes because {why}.', { why: why[up.why] || up.why }) : '';
+      const b = btn(t('addons.account.updateTo', 'Update to {v}', { v: newer }), 'btn-plot btn-xs-cc', async () => {
+        say(t('addons.account.updating', 'Updating…'));
+        const r = await acc.applyUpdates([it.id]);
+        if (r.ok) { updates = null; draw(); say(t('addons.account.updated', 'Updated {n} together.', { n: r.done.length }) + ' ' + t('addons.account.reloadNeeded', 'Reload the page to use it.')); }
+        else say(t('addons.account.upfail', 'Nothing was changed: {name} failed ({why}).', { name: nameOf(r.id), why: reasonText[r.reason] || r.reason }));
+      });
+      if (ask) b.title = ask;
+      acts.push(b);
+    } else if (newer) acts.push(mk('span', t('addons.account.newer', 'newer: {v}', { v: newer }), 'badge text-bg-warning'));
+    if (acc.signedIn && acc.signedIn() && it.kind !== 'engine') {
+      const cur = it.pin && it.pin !== 'none' ? it.pin : '';
+      if (cur) ((a || split) ? more : acts).push(mk('span', t('addons.account.pinned', 'pinned to {v}', { v: cur }), 'badge text-bg-info'));
+      if (cur || pv) ((a || split) ? more : acts).push(btn(cur ? t('addons.account.unpin', 'Follow newest') : t('addons.account.pin', 'Keep {v}', { v: pv }), 'btn-link-cc', async () => {
+        const r = await acc.pin(it.id, cur ? null : pv);
+        say(r.ok ? '' : (r.message || t('addons.account.pinfail', 'Could not change the pin.')));
+      }));
+      const lab = (it.channel || 'stable') === 'lab';
+      ((a || split) ? more : acts).push(btn(lab ? t('addons.account.chStable', 'Stable versions only') : t('addons.account.chLab', 'Try lab versions'), 'btn-link-cc', async () => {
+        const r = await acc.setChannel(it.id, lab ? 'stable' : 'lab');
+        say(r.ok ? '' : (r.message || t('addons.account.chfail', 'Could not change the channel.')));
+      }));
+    }
+    acts.push(btn(t('addons.account.remove', 'Remove'), 'btn-line btn-xs-cc', async () => {
+      const r = await acc.remove(it.id);
+      if (!r.ok && r.dependents && r.dependents.length) { say(t('addons.account.usedBy', '{id} is used by {list}.', { id: it.name || it.id, list: r.dependents.join(', ') })); return; }
+      if (r.ok && r.orphans && r.orphans.length) say(t('addons.account.orphans', 'Removed. Also taken off the list because nothing else needs them: {list}.', { list: r.orphans.map(nameOf).join(', ') }));
+      draw();
+    }));
+    return split || a ? { acts, more } : acts.concat(more);
+  };
+  if (loader) loader.rowExtras = (a) => { const it = acc.items.find((x) => x.id === a.id); return it ? itemControls(it, a) : []; };
+  let lastSig = '';
   const draw = () => {
+    const keeps = [...el.children].filter((c) => c.hasAttribute && c.hasAttribute('data-keep'));   // the loader's list and the Add-on options live INSIDE this section: they stay while it is drawn again
     el.textContent = '';
-    el.appendChild(mk(el.tagName === 'FIELDSET' ? 'legend' : 'strong', t('addons.account.title', 'Your add-ons')));
+    el.appendChild(mk(el.tagName === 'FIELDSET' ? 'legend' : 'strong', t('addons.account.title', 'Add-ons')));
     if (!acc.signedIn || !acc.signedIn()) {
       const row = mk('p', t('addons.account.signedout', 'Sign in to use the add-ons you added in the Library on this device.'), 'small');
       row.appendChild(doc.createTextNode(' '));
@@ -1063,37 +1106,46 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
       el.appendChild(row);
     }
     if (!acc.items.length) el.appendChild(mk('p', t('addons.account.none', 'Nothing added yet. Add-ons you add follow your account to every edition.'), 'text-muted small'));
-    const ul = mk('ul', null, 'list-unstyled mb-2');
-    for (const it of acc.items) {
-      const li = mk('li', null, 'd-flex align-items-center gap-2');
-      li.appendChild(mk('span', it.name || it.id));
-      if (it.package && it.package.version) li.appendChild(mk('span', 'v' + it.package.version, 'text-muted small'));
-      if (it.source && /^needed-by:/.test(it.source)) li.appendChild(mk('span', t('addons.account.because', 'added because {id} needs it', { id: it.source.slice(10) }), 'text-muted small'));
-      if (!it.available) li.appendChild(mk('span', it.why || t('addons.account.notHere', 'Not available in this edition'), 'badge text-bg-secondary'));
-      const b = btn(t('addons.account.remove', 'Remove'), 'btn-line btn-sm-cc ms-auto', async () => {
-        const r = await acc.remove(it.id);
-        if (!r.ok && r.dependents && r.dependents.length) { say(t('addons.account.usedBy', '{id} is used by {list}.', { id: it.name || it.id, list: r.dependents.join(', ') })); return; }
-        if (r.ok && r.orphans && r.orphans.length) say(t('addons.account.orphans', 'Removed. Also taken off the list because nothing else needs them: {list}.', { list: r.orphans.map(nameOf).join(', ') }));
-        draw();
-      });
-      if (acc.signedIn && acc.signedIn() && it.kind !== 'engine') {
-        const cur = it.pin && it.pin !== 'none' ? it.pin : '';
-        const pv = it.package && it.package.version;
-        if (cur) li.appendChild(mk('span', t('addons.account.pinned', 'pinned to {v}', { v: cur }), 'badge text-bg-info'));
-        if (cur || pv) li.appendChild(btn(cur ? t('addons.account.unpin', 'Follow newest') : t('addons.account.pin', 'Keep {v}', { v: pv }), 'btn-link-cc', async () => {
-          const r = await acc.pin(it.id, cur ? null : pv);
-          say(r.ok ? '' : (r.message || t('addons.account.pinfail', 'Could not change the pin.')));
-        }));
-        const lab = (it.channel || 'stable') === 'lab';
-        li.appendChild(btn(lab ? t('addons.account.chStable', 'Stable versions only') : t('addons.account.chLab', 'Try lab versions'), 'btn-link-cc', async () => {
-          const r = await acc.setChannel(it.id, lab ? 'stable' : 'lab');
-          say(r.ok ? '' : (r.message || t('addons.account.chfail', 'Could not change the channel.')));
-        }));
-      }
-      li.appendChild(b);
-      ul.appendChild(li);
+    // Owner 2026-12-20: ONE add-ons section. The loader's rows (switch, version, About fold: addons.js row()) hold the account's controls too (rowExtras); only an item the
+    // loader has no row for (an engine, a package for another app) is listed here.
+    const loaded = loader && typeof loader.list === 'function' ? loader.list() : [];
+    const have = new Set(loaded.map((x) => x.id));
+    lastSig = loaded.map((x) => x.id).join(',');
+    const loose = acc.items.filter((it) => !have.has(it.id));
+    if (!acc.items.length && !loaded.length) el.appendChild(mk('p', t('addons.account.none', 'Nothing added yet. Add-ons you add follow your account to every edition.'), 'text-muted small'));
+    const slot = keeps.find((k) => k.dataset.keep === 'list');
+    if (slot) el.appendChild(slot);
+    // An item this app has no row for (an engine, an add-on made for another app): the same framed card, in the loader's "other apps" group; without a loader, a plain list.
+    const looseCard = (it) => {
+      const kindWord = it.kind === 'engine' ? t('addons.account.kindEngine', 'Engine') : t('addons.account.kindAddon', 'Add-on');
+      const { acts, more } = itemControls(it, null, true);
+      const v = it.package && it.package.version ? it.package.version : '';
+      const about = mk('details', null, 'shell-fold shell-addon-about');
+      about.appendChild(mk('summary', 'About this add-on'));   // lab-only English stand-in, like the loader's row
+      const meta = mk('ul', null, 'meta-items shell-addon-meta');
+      meta.appendChild(mk('li', kindWord));
+      if (Array.isArray(it.for) && it.for.length) meta.appendChild(mk('li', t('addons.account.madeFor', 'Made for {apps}', { apps: it.for.join(', ') })));
+      if (it.source && /^needed-by:/.test(it.source)) meta.appendChild(mk('li', t('addons.account.because', 'added because {id} needs it', { id: it.source.slice(10) })));
+      if (it.size_bytes) meta.appendChild(mk('li', downloadSize(it.size_bytes)));
+      about.appendChild(meta);
+      if (it.summary) about.appendChild(mk('p', it.summary, 'shell-hint-text'));
+      if (more.length) { const m = mk('p', null, 'shell-addon-more'); for (const n of more) m.appendChild(n); about.appendChild(m); }
+      const head = mk('div', null, 'shell-addon-head');
+      const nm = mk('span', null, 'shell-check'); nm.appendChild(mk('strong', it.name || it.id)); if (v) { nm.appendChild(doc.createTextNode(' ')); nm.appendChild(mk('span', v, 'shell-addon-ver')); }
+      head.appendChild(nm);
+      const act = mk('span', null, 'shell-addon-acts'); for (const n of acts) act.appendChild(n); head.appendChild(act);
+      const li = mk('li', null, 'shell-addon'); li.setAttribute('data-addon', it.id); li.setAttribute('data-state', it.available === false ? 'refused' : 'off');
+      li.appendChild(head);
+      if (!it.available) li.appendChild(mk('p', it.why || t('addons.account.notHere', 'Not available in this edition'), 'shell-addon-status'));
+      li.appendChild(about);
+      return li;
+    };
+    if (loader) { loader.otherRows = () => acc.items.filter((it) => !new Set(loader.list().map((x) => x.id)).has(it.id)).map(looseCard); }
+    else if (loose.length) {
+      const ul = mk('ul', null, 'shell-addons');
+      for (const it of loose) ul.appendChild(looseCard(it));
+      el.appendChild(ul);
     }
-    el.appendChild(ul);
     // updates: the whole set together
     const up = mk('div', null, 'mb-2');
     up.appendChild(mk('strong', t('addons.account.updates', 'Updates'), 'd-block'));
@@ -1146,9 +1198,14 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
       say(r.ok ? t('addons.account.ready', 'Ready for offline.') : t('addons.account.notready', 'Not everything could be downloaded: {list}.', { list: r.failed.map((f) => nameOf(f.id) + ' (' + (reasonText[f.reason] || f.reason) + ')').join(', ') }));
     }));
     if (fileHint) el.appendChild(fileHint);
+    for (const k of keeps) if (k.dataset.keep === 'end') el.appendChild(k);   // the add-on options and the hint close the section
+    refreshRows();   // the loader's rows pick up this draw's update badges and buttons
   };
   draw();
-  return acc.on(draw);
+  // the loader finishes after this section was first drawn: draw again when the set of add-ons it lists changed (not for its other changes: refreshRows would loop)
+  const offLoader = loader && typeof loader.on === 'function' ? loader.on((rows) => { const sig = (Array.isArray(rows) ? rows : loader.list()).map((x) => x.id).join(','); if (sig !== lastSig) draw(); }) : null;
+  const offAcc = acc.on(draw);
+  return () => { try { offLoader && offLoader(); } catch { /* gone */ } try { offAcc && offAcc(); } catch { /* gone */ } };
 }
 
 // ------------------------------------------------------------------------------------------------ AL.6: the offer when a file is opened

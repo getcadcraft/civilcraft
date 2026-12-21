@@ -1369,6 +1369,46 @@
     "Result line of Rebuild curve.",
     "Curva reconstruida: quedan {n} puntos de control (eran {was}), distancia máxima {mm} mm."
   ],
+  "nurbs.ui.rebuild_surface.done": [
+    "Rebuilt: {nu} × {nv} control points, degree {du} × {dv}, {su} × {sv} spans (was {wnu} × {wnv}, degree {wdu} × {wdv}). Greatest distance from the surface as it was: {mm} mm.",
+    "Result line of Rebuild surface; the distance is measured on a grid and rounded up.",
+    "Reconstruida: {nu} × {nv} puntos de control, grado {du} × {dv}, {su} × {sv} tramos (eran {wnu} × {wnv}, grado {wdu} × {wdv}). Mayor distancia a la superficie anterior: {mm} mm."
+  ],
+  "nurbs.ui.rebuild_surface.within": [
+    "Within the {tol} mm allowed.",
+    "Added to the Rebuild surface result when a tolerance was typed.",
+    "Dentro de los {tol} mm permitidos."
+  ],
+  "nurbs.ui.opt.rs_method": [
+    "Rebuild",
+    "Rebuild surface: the field that chooses how.",
+    "Reconstruir"
+  ],
+  "nurbs.ui.opt.rs_by": [
+    "Size as",
+    "Rebuild surface: size given as control points or as spans.",
+    "Tamaño en"
+  ],
+  "nurbs.ui.opt.rs_nu_spans": [
+    "Spans in u",
+    "Rebuild surface: number of spans along u.",
+    "Tramos en u"
+  ],
+  "nurbs.ui.opt.rs_nv_spans": [
+    "Spans in v",
+    "Rebuild surface: number of spans along v.",
+    "Tramos en v"
+  ],
+  "nurbs.ui.opt.sizeby.points": [
+    "Control points",
+    "Rebuild surface: the size is a number of control points.",
+    "Puntos de control"
+  ],
+  "nurbs.ui.opt.sizeby.spans": [
+    "Spans",
+    "Rebuild surface: the size is a number of spans (a span is the piece between two knots).",
+    "Tramos"
+  ],
   "nurbs.ui.opt.holes": [
     "Holes too",
     "Curve from edges: also copy the borders of the holes of a face or trimmed surface.",
@@ -1919,6 +1959,26 @@
     "After a path result.",
     "Está cerrada."
   ],
+  "nurbs.ui.arc3.done": [
+    "Arc made. Radius {r} mm, center {c}, angle {angle}°, length {len} mm.",
+    "Result of Arc through three points.",
+    "Arco creado. Radio {r} mm, centro {c}, ángulo {angle}°, longitud {len} mm."
+  ],
+  "nurbs.ui.arc3.whole": [
+    "Circle made. Radius {r} mm, center {c}, length {len} mm. It is closed.",
+    "Result of Arc through three points with Whole circle ticked.",
+    "Círculo creado. Radio {r} mm, centro {c}, longitud {len} mm. Está cerrado."
+  ],
+  "nurbs.ui.line.done": [
+    "Line made. Length {len} mm.",
+    "Result of Line between two points.",
+    "Línea creada. Longitud {len} mm."
+  ],
+  "nurbs.ui.opt.whole": [
+    "Whole circle",
+    "Option: the full circle through the three points.",
+    "Círculo completo"
+  ],
   "nurbs.ui.join.hint": [
     "Pick curves in any order: curves of this panel, edges of the part and lines, arcs, circles or splines of a sketch (click again to drop one).",
     "Hint of the Join command.",
@@ -2239,33 +2299,141 @@
     "Fair surface: why it stopped.",
     "Se detuvo porque otra pasada no mejora nada."
   ],
-  "nurbs.ui.unfold.title": ["Unfold body", "Button and dialog heading: unfold a whole body into flat pieces for paper, card or sheet.", "Desplegar cuerpo"],
-  "nurbs.ui.unfold.tip": ["Lay the whole body flat in joined pieces with cut lines, fold lines and glue tabs", "Tooltip of Unfold body.", "Extienda todo el cuerpo en piezas unidas con líneas de corte, de doblez y pestañas para pegar"],
-  "nurbs.ui.unfold.preview": ["Flat pieces of the body", "Accessible name of the drawing.", "Piezas planas del cuerpo"],
-  "nurbs.ui.unfold.close": ["Close", "Close the dialog.", "Cerrar"],
-  "nurbs.ui.unfold.opt_tabs": ["Glue tabs", "Checkbox.", "Pestañas para pegar"],
-  "nurbs.ui.unfold.opt_numbers": ["Edge numbers", "Checkbox: matching numbers on the two edges that are glued together.", "Números de borde"],
-  "nurbs.ui.unfold.opt_bends": ["Bend lines on curved sides", "Checkbox: also write the gentle bend lines of curved sides into the files.", "Líneas de curvado en caras curvas"],
-  "nurbs.ui.unfold.width": ["Tab width (mm)", "Label of a number box.", "Ancho de pestaña (mm)"],
-  "nurbs.ui.unfold.shape": ["Tab shape", "Label of a list.", "Forma de pestaña"],
-  "nurbs.ui.unfold.shape_trapezoid": ["Trapezoid", "Tab shape.", "Trapecio"],
-  "nurbs.ui.unfold.shape_triangle": ["Triangle", "Tab shape.", "Triángulo"],
-  "nurbs.ui.unfold.shape_square": ["Square", "Tab shape.", "Recta"],
-  "nurbs.ui.unfold.reset": ["Automatic cuts", "Button: forget the hand-picked cuts, joins and tab sides.", "Cortes automáticos"],
-  "nurbs.ui.unfold.hint": ["Click a fold line to cut there; click a cut edge to join there; Shift+click a cut edge to move its tabs to the other side.", "Help line over the drawing.", "Haga clic en una línea de doblez para cortar ahí; en un borde de corte para unir ahí; Mayús+clic en un borde de corte para pasar sus pestañas al otro lado."],
-  "nurbs.ui.unfold.line_fold": ["Fold line: click to cut here", "Tooltip on a line.", "Línea de doblez: clic para cortar aquí"],
-  "nurbs.ui.unfold.line_cut": ["Cut edge: click to join here, Shift+click to move the tabs", "Tooltip on a line.", "Borde de corte: clic para unir aquí, Mayús+clic para mover las pestañas"],
-  "nurbs.ui.unfold.did_cut": ["Cut there.", "After a click.", "Se cortó ahí."],
-  "nurbs.ui.unfold.did_join": ["Joined there.", "After a click.", "Se unió ahí."],
-  "nurbs.ui.unfold.no_join": ["Those faces would overlap or are not next to each other, so they stay apart.", "After a click that could not join.", "Esas caras se encimarían, así que quedan separadas."],
-  "nurbs.ui.unfold.did_flip": ["Tabs moved to the other side.", "After Shift+click.", "Las pestañas pasaron al otro lado."],
-  "nurbs.ui.unfold.report": ["Pieces: {pieces}. Faces: {faces}. Folds: {folds}. Tabs: {tabs}. Numbered pairs: {pairs}. Drawing {w} by {h} mm at true size.", "Summary under the drawing.", "Piezas: {pieces}. Caras: {faces}. Dobleces: {folds}. Pestañas: {tabs}. Pares numerados: {pairs}. Dibujo de {w} por {h} mm a tamaño real."],
-  "nurbs.ui.unfold.stretch": ["Largest stretch: {pct} % (a flat straight edge against the curved line on the body it stands for).", "Summary: the worst length difference.", "Mayor estiramiento: {pct} % (un borde recto plano frente a la línea curva del cuerpo que representa)."],
-  "nurbs.ui.unfold.valleys": ["Valley folds (red): {n}.", "Summary.", "Dobleces en valle (rojo): {n}."],
-  "nurbs.ui.unfold.gores": ["A part curves both ways: it is laid out in flat strips that meet when rolled up.", "Summary for a sphere or similar.", "Una parte se curva en dos sentidos: se extiende en tiras planas que se juntan al enrollarlas."],
-  "nurbs.ui.unfold.untabbed": ["Edges with no room for a tab: {mm} mm in all. Tape them.", "Summary.", "Bordes sin espacio para pestaña: {mm} mm en total. Únalos con cinta."],
-  "nurbs.ui.unfold.open": ["Free edges of an open surface: {n}.", "Summary.", "Bordes libres de una superficie abierta: {n}."],
-  "nurbs.ui.unfold.file": ["unfolded-body", "Base name of the saved files (no extension).", "cuerpo-desplegado"],
+  "nurbs.ui.unfold.title": [
+    "Unfold body",
+    "Button and dialog heading: unfold a whole body into flat pieces for paper, card or sheet.",
+    "Desplegar cuerpo"
+  ],
+  "nurbs.ui.unfold.tip": [
+    "Lay the whole body flat in joined pieces with cut lines, fold lines and glue tabs",
+    "Tooltip of Unfold body.",
+    "Extienda todo el cuerpo en piezas unidas con líneas de corte, de doblez y pestañas para pegar"
+  ],
+  "nurbs.ui.unfold.preview": [
+    "Flat pieces of the body",
+    "Accessible name of the drawing.",
+    "Piezas planas del cuerpo"
+  ],
+  "nurbs.ui.unfold.close": [
+    "Close",
+    "Close the dialog.",
+    "Cerrar"
+  ],
+  "nurbs.ui.unfold.opt_tabs": [
+    "Glue tabs",
+    "Checkbox.",
+    "Pestañas para pegar"
+  ],
+  "nurbs.ui.unfold.opt_numbers": [
+    "Edge numbers",
+    "Checkbox: matching numbers on the two edges that are glued together.",
+    "Números de borde"
+  ],
+  "nurbs.ui.unfold.opt_bends": [
+    "Bend lines on curved sides",
+    "Checkbox: also write the gentle bend lines of curved sides into the files.",
+    "Líneas de curvado en caras curvas"
+  ],
+  "nurbs.ui.unfold.width": [
+    "Tab width (mm)",
+    "Label of a number box.",
+    "Ancho de pestaña (mm)"
+  ],
+  "nurbs.ui.unfold.shape": [
+    "Tab shape",
+    "Label of a list.",
+    "Forma de pestaña"
+  ],
+  "nurbs.ui.unfold.shape_trapezoid": [
+    "Trapezoid",
+    "Tab shape.",
+    "Trapecio"
+  ],
+  "nurbs.ui.unfold.shape_triangle": [
+    "Triangle",
+    "Tab shape.",
+    "Triángulo"
+  ],
+  "nurbs.ui.unfold.shape_square": [
+    "Square",
+    "Tab shape.",
+    "Recta"
+  ],
+  "nurbs.ui.unfold.reset": [
+    "Automatic cuts",
+    "Button: forget the hand-picked cuts, joins and tab sides.",
+    "Cortes automáticos"
+  ],
+  "nurbs.ui.unfold.hint": [
+    "Click a fold line to cut there; click a cut edge to join there; Shift+click a cut edge to move its tabs to the other side.",
+    "Help line over the drawing.",
+    "Haga clic en una línea de doblez para cortar ahí; en un borde de corte para unir ahí; Mayús+clic en un borde de corte para pasar sus pestañas al otro lado."
+  ],
+  "nurbs.ui.unfold.line_fold": [
+    "Fold line: click to cut here",
+    "Tooltip on a line.",
+    "Línea de doblez: clic para cortar aquí"
+  ],
+  "nurbs.ui.unfold.line_cut": [
+    "Cut edge: click to join here, Shift+click to move the tabs",
+    "Tooltip on a line.",
+    "Borde de corte: clic para unir aquí, Mayús+clic para mover las pestañas"
+  ],
+  "nurbs.ui.unfold.did_cut": [
+    "Cut there.",
+    "After a click.",
+    "Se cortó ahí."
+  ],
+  "nurbs.ui.unfold.did_join": [
+    "Joined there.",
+    "After a click.",
+    "Se unió ahí."
+  ],
+  "nurbs.ui.unfold.no_join": [
+    "Those faces would overlap or are not next to each other, so they stay apart.",
+    "After a click that could not join.",
+    "Esas caras se encimarían, así que quedan separadas."
+  ],
+  "nurbs.ui.unfold.did_flip": [
+    "Tabs moved to the other side.",
+    "After Shift+click.",
+    "Las pestañas pasaron al otro lado."
+  ],
+  "nurbs.ui.unfold.report": [
+    "Pieces: {pieces}. Faces: {faces}. Folds: {folds}. Tabs: {tabs}. Numbered pairs: {pairs}. Drawing {w} by {h} mm at true size.",
+    "Summary under the drawing.",
+    "Piezas: {pieces}. Caras: {faces}. Dobleces: {folds}. Pestañas: {tabs}. Pares numerados: {pairs}. Dibujo de {w} por {h} mm a tamaño real."
+  ],
+  "nurbs.ui.unfold.stretch": [
+    "Largest stretch: {pct} % (a flat straight edge against the curved line on the body it stands for).",
+    "Summary: the worst length difference.",
+    "Mayor estiramiento: {pct} % (un borde recto plano frente a la línea curva del cuerpo que representa)."
+  ],
+  "nurbs.ui.unfold.valleys": [
+    "Valley folds (red): {n}.",
+    "Summary.",
+    "Dobleces en valle (rojo): {n}."
+  ],
+  "nurbs.ui.unfold.gores": [
+    "A part curves both ways: it is laid out in flat strips that meet when rolled up.",
+    "Summary for a sphere or similar.",
+    "Una parte se curva en dos sentidos: se extiende en tiras planas que se juntan al enrollarlas."
+  ],
+  "nurbs.ui.unfold.untabbed": [
+    "Edges with no room for a tab: {mm} mm in all. Tape them.",
+    "Summary.",
+    "Bordes sin espacio para pestaña: {mm} mm en total. Únalos con cinta."
+  ],
+  "nurbs.ui.unfold.open": [
+    "Free edges of an open surface: {n}.",
+    "Summary.",
+    "Bordes libres de una superficie abierta: {n}."
+  ],
+  "nurbs.ui.unfold.file": [
+    "unfolded-body",
+    "Base name of the saved files (no extension).",
+    "cuerpo-desplegado"
+  ],
   "nurbs.ui.3dm.reading": [
     "Reading {file}…",
     "Status line while a .3dm file is read.",
@@ -2315,5 +2483,135 @@
     "{file} holds no curves or surfaces to bring in as exact. Open it as a mesh instead.",
     "Status line.",
     "{file} no contiene curvas ni superficies que traer como exactas. Ábralo como malla."
+  ],
+  "nurbs.ui.chain.tick": [
+    "One setting along the chain",
+    "Fillet of several edges: the tick that makes edges which flow into each other one run with one setting.",
+    "Un solo ajuste a lo largo de la cadena"
+  ],
+  "nurbs.ui.chain.on": [
+    "These {n} edges form one run, {length} mm long. One round runs along all of them; the places below are percent of the whole run. The edges must flow into each other (a turn of at most {deg} degree at each joint).",
+    "Fillet: help line when the tick is on. {deg} is 1.",
+    "Estas {n} aristas forman una cadena de {length} mm. Un solo redondeo recorre todas; los lugares de abajo son porcentaje de toda la cadena. Las aristas deben fluir una en otra (un giro de {deg} grado como máximo en cada unión)."
+  ],
+  "nurbs.ui.chain.off": [
+    "These {n} edges form a run, but each edge keeps its own setting (the tick is off).",
+    "Fillet: help line when the tick is off.",
+    "Estas {n} aristas forman una cadena, pero cada arista conserva su propio ajuste (la casilla está apagada)."
+  ],
+  "nurbs.ui.chain.joints": [
+    "A radius at each joint",
+    "Fillet of a run: button that makes a row for each joint of the run.",
+    "Un radio en cada unión"
+  ],
+  "nurbs.ui.chain.joints.tip": [
+    "Make a row for each joint where two edges of the run meet (a run that goes all the way round: from its start), at the radius above. Type the radius of each row.",
+    "Fillet: tooltip of the joint button.",
+    "Crea una fila por cada unión donde se encuentran dos aristas de la cadena (si la cadena da la vuelta completa: desde su inicio), con el radio de arriba. Escriba el radio de cada fila."
+  ],
+  "nurbs.ui.chain.joint_at": [
+    "Joint {n} (%)",
+    "Fillet of a run: label of a row made by the joint button; {n} counts from 0 at the start of the run.",
+    "Unión {n} (%)"
+  ],
+  "nurbs.ui.err.chain_none": [
+    "There is no joint to give a radius. Pick two or more edges that follow each other and keep One setting along the chain ticked.",
+    "Fillet: the joint button with no run.",
+    "No hay una unión a la que dar un radio. Elija dos o más aristas que se siguen y deje marcada la casilla Un solo ajuste a lo largo de la cadena."
+  ],
+  "nurbs.ui.solid.chain": [
+    "One round along a run of {n} edges, {length} mm long{closed}. {points}Worst deviation {dev} mm; worst jump at a joint {jump} mm over {joints} joints.",
+    "Status line after a fillet along a run of edges.",
+    "Un redondeo a lo largo de una cadena de {n} aristas, {length} mm{closed}. {points}Desviación máxima {dev} mm; salto máximo en una unión {jump} mm en {joints} uniones."
+  ],
+  "nurbs.ui.solid.chain_closed": [
+    ", all the way round",
+    ", status line: the run closes on itself.",
+    ", dando la vuelta completa"
+  ],
+  "nurbs.ui.solid.chain_points": [
+    "Radius at each place (typed → measured): {list}. ",
+    "Status line: the list of places of a run.",
+    "Radio en cada lugar (escrito → medido): {list}. "
+  ],
+  "nurbs.ui.exact.reading": [
+    "Reading {file} with exact surfaces…",
+    "Status line while an IGES or STEP file is read into exact faces.",
+    "Leyendo {file} con superficies exactas…"
+  ],
+  "nurbs.ui.exact.report": [
+    "From {file}: {solids}, {faces}, each on its exact surface with its trim. Left out: {left}.",
+    "Status line: what came from an IGES or STEP file read with exact surfaces. solids and faces are phrases such as '1 solid' and '7 faces'; left is a list or the word for nothing.",
+    "De {file}: {solids}, {faces}, cada una sobre su superficie exacta con su recorte. No se incluyó: {left}."
+  ],
+  "nurbs.ui.exact.solids_one": [
+    "1 solid",
+    "Count phrase: exactly one solid.",
+    "1 sólido"
+  ],
+  "nurbs.ui.exact.solids_other": [
+    "{n} solids",
+    "Count phrase: n solids.",
+    "{n} sólidos"
+  ],
+  "nurbs.ui.exact.faces_one": [
+    "1 face",
+    "Count phrase: exactly one face.",
+    "1 cara"
+  ],
+  "nurbs.ui.exact.faces_other": [
+    "{n} faces",
+    "Count phrase: n faces.",
+    "{n} caras"
+  ],
+  "nurbs.ui.exact.left_none": [
+    "nothing",
+    "What was left out when nothing was.",
+    "nada"
+  ],
+  "nurbs.ui.exact.left_kind": [
+    "Faces on a {kind} surface, a kind not read: {n}",
+    "One item of the left-out list: faces on a surface kind the reader does not know. kind is the file's own name for the surface, lower case.",
+    "Caras sobre una superficie {kind}, un tipo que no se lee: {n}"
+  ],
+  "nurbs.ui.exact.left_unread": [
+    "Faces that would not read: {n}",
+    "One item of the left-out list: faces that could not be read.",
+    "Caras que no se pudieron leer: {n}"
+  ],
+  "nurbs.ui.exact.left_limit_items": [
+    "Over the limit of 5,000 curves and surfaces: {n}",
+    "One item of the left-out list: the panel's limit on curves and surfaces.",
+    "Por encima del límite de 5,000 curvas y superficies: {n}"
+  ],
+  "nurbs.ui.exact.left_limit_solid": [
+    "Solids of more than 500 faces, kept as separate faces: {n}",
+    "One item of the left-out list: the panel's limit on faces sewn into one solid.",
+    "Sólidos de más de 500 caras, conservados como caras sueltas: {n}"
+  ],
+  "nurbs.ui.exact.left_open": [
+    "Groups of faces that do not close, kept as separate faces: {n}",
+    "One item of the left-out list: a body whose faces do not close.",
+    "Grupos de caras que no cierran, conservados como caras sueltas: {n}"
+  ],
+  "nurbs.ui.exact.err.kind": [
+    "This file is not an IGES or STEP file.",
+    "Error: the file name is not .igs, .iges, .step or .stp.",
+    "Este archivo no es un archivo IGES ni STEP."
+  ],
+  "nurbs.ui.exact.err.too_big": [
+    "This file is too big to read with exact surfaces (the limit is {mb} MB).",
+    "Error: file size limit.",
+    "Este archivo es demasiado grande para leerlo con superficies exactas (el límite es {mb} MB)."
+  ],
+  "nurbs.ui.exact.err.read": [
+    "This file cannot be read with exact surfaces: {why}",
+    "Error: the engine or the reader refused the file. why is a short reason from the reader.",
+    "Este archivo no se puede leer con superficies exactas: {why}"
+  ],
+  "nurbs.ui.exact.err.none": [
+    "This file holds no surfaces that can be read exactly.",
+    "Error: no face came out of the file.",
+    "Este archivo no contiene superficies que se puedan leer de forma exacta."
   ]
 }

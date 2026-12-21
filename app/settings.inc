@@ -101,6 +101,7 @@
   <legend><?= Lang::e('set.assist.legend') ?></legend>
   <label class="shell-check"><input type="checkbox" name="cvAssist"> <?= Lang::e('set.assist.on') ?></label>
   <p class="shell-hint-text"><?= Lang::e('set.assist.hint') ?></p>
+  <p class="shell-hint-text shell-assist-status" data-assist-status role="status"></p>
   <label class="shell-check cv-set-sub"><input type="checkbox" name="cvAssistRead"> <?= Lang::e('set.assist.read') ?></label>
   <label class="shell-check cv-set-sub"><input type="checkbox" name="cvAssistEdit"> <?= Lang::e('set.assist.edit') ?></label>
   <label class="shell-check cv-set-sub"><input type="checkbox" name="cvAssistSave"> <?= Lang::e('set.assist.save') ?></label>

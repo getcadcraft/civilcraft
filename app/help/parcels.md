@@ -114,12 +114,33 @@ One parcel is drawn with at most 20,000 hatch lines or dashes, and all parcels t
 
 Not part of this: pattern files from other programs, gradient fills, a hatch that stops around the labels in the files, and styles for alignments, surfaces or points.
 
+## Add or remove corners and sides
+
+A parcel's corners can be dragged (select the parcel first). To change how many it has, **right-click** on the plan:
+
+- on a side: **Add a corner here** puts a corner at the click, on the side. A curved side becomes two arcs of the same circle, so both halves keep the radius and the area does not change. **Remove this side** runs the two sides next to it on until they meet, and the corners at both ends of the side become one.
+- on a corner: **Remove this corner** joins its two sides into one straight side.
+
+The same three are buttons in the parcel's Properties (**Add a corner**, **Remove a corner**, **Remove a side**): click one, then click the side or the corner on the plan. For **Add a corner** you can first type a **distance from the side's first corner** (along the curve on a curved side) and then click anywhere near that side.
+
+A change that cannot be made is refused, with the reason in the status line: a parcel keeps at least three corners; **Remove this side** needs straight neighbors that are not parallel and that meet beyond the side, not behind it (a rectangle has none); and no change may make the outline cross itself. Each is one undo step. The outline keeps its direction, so the legal description still runs the same way round. It starts at the first corner; if that corner is removed it starts at the next one, and a point of beginning you typed in words for the old corner is cleared.
+
+## Join parcels and take them apart
+
+Two lots that share a boundary can be shown as one holding without losing either. Tick or Shift-click two or more parcels and choose **Join, keeping the parcels**. The result is one parcel: its outline is the lots run together along the sides they share (a shared run may be only part of a side), it is named by the lowest lot number of the series the lots share ("Lot 101"; otherwise the names joined with a plus), and it takes the style of the first parcel picked. The lots stay inside it as its members, with their own names, numbers and styles.
+
+A joined parcel is labeled as one: its name, the **total area**, a line such as **2 parcels**, and the courses of the **outer outline** only. The lines between the members are drawn dashed at half the weight of the outline and, when the style shows labels, each member's own name is written small at its middle. In the parcel list and in a parcel table it is one row, with **(2 parcels)** after the name. Its area, perimeter, legal description and the files you export (LandXML, DXF and DWG, the PDF plot) are those of the outer outline.
+
+Parcels that do not share a boundary, that only touch at a point, that overlap, or that would close a hole inside are refused with the reason. Joining a joined parcel with another keeps all the members in one parcel (members are never nested), and one joined parcel holds at most 200.
+
+A joined parcel's corners cannot be dragged, added or removed: choose **Take apart** (in its Properties, or by right-click) and the member parcels come back as they were, with their names, ids and styles. Join and Take apart are one undo step each. The members are saved in the project file. An older version of the app (0.15 or before) that opens the file shows the joined outline and drops the members.
+
 ## A parcel table on the plan
 
 **Add a parcel table** (under **Parcels** in the right panel, or **Surface**, **More**) lists the parcels with their name, area and perimeter. Choose **All parcels** (parcels you draw later join the table) or tick the ones to list, then click where the top left corner goes.
 
 **Add a course table** lists the courses of one parcel: the course number, then bearing and distance for a straight course, or radius, length and central angle for a curve. The figures are the ones the labels show. Both buttons are also in a parcel's Properties, where that parcel is chosen already.
 
-A table follows its parcels: rename one or move a corner and its row changes; delete one and its row goes. Click a table to select it, drag it to move it, and change the text height (mm on paper, like the labels) or switch columns off in the right panel. {{key:Delete}} removes it. Each change is one undo step. Tables are saved in the project file and go into the PDF plot and the DWG and DXF exports on the layer `V-PROP-TABL`. Switching off **Text and labels** hides them. The text height is 2 mm to start with and can be 0.5 to 20 mm. A table lists at most 2,000 rows, with a line under it saying how many are not shown, and a project holds at most 100 tables.
+A joined parcel is one row, with the number of its parcels after the name, for example **Lot 101 (2 parcels)**; its area and perimeter are those of the outer outline. A table follows its parcels: rename one or move a corner and its row changes; delete one and its row goes. Click a table to select it, drag it to move it, and change the text height (mm on paper, like the labels) or switch columns off in the right panel. {{key:Delete}} removes it. Each change is one undo step. Tables are saved in the project file and go into the PDF plot and the DWG and DXF exports on the layer `V-PROP-TABL`. Switching off **Text and labels** hides them. The text height is 2 mm to start with and can be 0.5 to 20 mm. A table lists at most 2,000 rows, with a line under it saying how many are not shown, and a project holds at most 100 tables.
 
 Click inside a parcel on the plan to select it ({{key:Shift}}+click adds it to the selection); drag a corner to move it, or press {{key:Delete}} to remove it. Parcels are saved in the project file.

@@ -102,6 +102,7 @@ export const COMMANDS = [
   C('surface.table-parcels', 'surface', 'bi-table', T('Surface', 'table-parcels'), { label: 'ptb.tb.parcels' }),   // 0.15 MW.835: tables on the plan
   C('surface.table-courses', 'surface', 'bi-signpost-split', T('Surface', 'table-courses'), { label: 'ptb.tb.courses' }),
   C('surface.table-points', 'surface', 'bi-list-ol', T('Surface', 'table-points'), { label: 'ptb.tb.points' }),
+  C('surface.element-styles', 'surface', 'bi-palette', T('Surface', 'element-styles'), { label: 'es.tb' }),   // s-3037: the Element styles panel (element-styles-ui.js)
   C('surface.sections', 'surface', 'bi-layout-three-columns', T('Surface', 'sections'), { defKeys: ['X'] }),
   C('surface.mass', 'surface', 'bi-buildings', T('Surface', 'mass'), { label: 'ms.tb' }),   // 0.7 LC.1 (session massing): the Mass tool
   C('surface.river', 'surface', 'bi-water', T('Surface', 'river'), { label: 'sx.su957.tb' }),   // 0.8 SU.957: the River tool (river-ui.js)
@@ -263,7 +264,7 @@ const DISCIPLINES = {
     ['tinedit', ['surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm'], ['surface.tin-flip', 'surface.tin-line', 'surface.tin-unedit', 'surface.tin-reset']],   // 0.13.1 s-2582
     ['terrains', ['surface.terrains', 'surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours']],
     ['analyze', ['surface.grades', 'surface.measure', 'surface.eg-earthwork', 'surface.eg-progress'], ['surface.surface-volume', 'surface.geo-soil', 'surface.asbuilt']],
-    ['surfaceview', ['surface.triangles']],   // FX.845: the plan's triangle edges
+    ['surfaceview', ['surface.triangles', 'surface.element-styles']],   // FX.845: the plan's triangle edges
   ],
   site: [
     ['sitedesign', ['design.pad', 'surface.parking', 'surface.fences', 'surface.ramp'], ['surface.erosion', 'surface.mass', 'surface.mass-options', 'surface.solar', 'surface.eg-site']],

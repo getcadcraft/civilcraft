@@ -7,17 +7,18 @@
  */
 import { startHarness, cliArgs } from './browser-harness.mjs';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const args = cliArgs();
 const out = process.argv.includes('--out') ? args.out : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../tmp/shots/mw245');
 const h = await startHarness({ state: args.state, out, exact: false });
 const { page, ctx, ok, pc, shot, tool, built } = h;
 const DEV = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public_html/assets/apps/partcraft/dev/') + '/';
-(await import(DEV + 'i18n.js')).init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
-const A = await import(DEV + 'assembly.js'), P = await import(DEV + 'part.js'), S = await import(DEV + 'sketch.js');
+(await import(pathToFileURL(DEV).href + 'i18n.js')).init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
+const A = await import(pathToFileURL(DEV).href + 'assembly.js'), P = await import(pathToFileURL(DEV).href + 'part.js'), S = await import(pathToFileURL(DEV).href + 'sketch.js');
 
 /** A 40 × 30 × 5 plate with a through hole; configurations M6, M8, M10 by hole diameter. */
 function plate() {
@@ -110,13 +111,13 @@ try {
   const text = await pc(async () => JSON.stringify(window.partcraft.asm));
   const file = A.toJSON(A.readAssembly(JSON.parse(text)));
   await h.open();
-  await pc(() => document.querySelectorAll('[data-autosave-dialog]').forEach((d) => { d.close(); d.remove(); }));
+  await pc(() => document.querySelectorAll('[data-autosave-dialog]').forEach((d) => { d.close?.(); d.remove(); }));
   await pc((t) => window.partcraft.openText(t, 'Two.partcraft-asm.json'), file); await asmWait();
   ok((await insts()).map((i) => i.name).join() === before && await holeD(first) === 9 && await holeD(second) === 6.6 && JSON.parse(file).version === 13, `opened again: ${before}, 9 and 6.6 mm, file version 13`);
 
   console.log('\n== 3. paste rows');
   await h.open();
-  await pc(() => document.querySelectorAll('[data-autosave-dialog]').forEach((d) => { d.close(); d.remove(); }));
+  await pc(() => document.querySelectorAll('[data-autosave-dialog]').forEach((d) => { d.close?.(); d.remove(); }));
   await pc((t) => window.partcraft.openText(t, 'Plate.partcraft.json'), P.toJSON(part)); await built();
   await page.click('[data-tab="params"]');
   const names = () => page.$$eval('[data-configs] [data-config-name]', (n) => n.map((x) => x.value).join());
@@ -163,14 +164,19 @@ try {
   ok(w.includes('8.4') && w.includes('» M10') && w.includes('M6') && !w.includes('» M6'), 'M8\'s value changed and M10 applied: the table follows');
   const pdf = await save(() => tool('dr-pdf'));
   const pdfText = spawnSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8' }).stdout || '';
-  ok(/Configuration\s+d/.test(pdfText) && /» M10\s+11/.test(pdfText) && /M8\s+8\.4/.test(pdfText), 'the PDF shows the table');
+  if (pdfText) ok(/Configuration\s+d/.test(pdfText) && /» M10\s+11/.test(pdfText) && /M8\s+8\.4/.test(pdfText), 'the PDF shows the table');
+  else {   // no pdftotext on the workstation: read the page's content streams for the table's words
+    const raw = fs.readFileSync(pdf); let all = ''; let at = 0;
+    for (;;) { const a = raw.indexOf('stream\n', at); if (a < 0) break; const z = raw.indexOf('\nendstream', a); const body = raw.subarray(a + 7, z); try { all += zlib.inflateSync(body).toString('latin1') + '\n'; } catch { all += body.toString('latin1') + '\n'; } at = z + 10; }
+    ok(/Configuration/.test(all) && /M10/.test(all) && /M8/.test(all) && /8\.4/.test(all), 'the PDF carries the table words (no pdftotext on the workstation: read from the content streams)');
+  }
   await shot('mw245-6-follows');
 
   console.log('\n== 5b. the part saved and opened again keeps the table');
   const savedPart = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
   await pc(() => window.partcraft.leaveDrawing());
   await h.open();
-  await pc(() => document.querySelectorAll('[data-autosave-dialog]').forEach((d) => { d.close(); d.remove(); }));
+  await pc(() => document.querySelectorAll('[data-autosave-dialog]').forEach((d) => { d.close?.(); d.remove(); }));
   await pc((t) => window.partcraft.openText(t, 'Plate.partcraft.json'), savedPart); await built();
   await tool('drawing'); await settled();
   w = await words();

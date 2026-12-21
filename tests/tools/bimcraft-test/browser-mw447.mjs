@@ -107,6 +107,7 @@ try {
 
   await step('1. a desk, then a second near its end: it jumps on, end to end, with the mark; Alt places freely', async () => {
     await openItem('Parametric table', 'Parametric table, rectangular');
+    await page.evaluate(() => { const d = document.querySelector('[data-lib-advanced]'); if (d) d.open = true; });   // FX.1324: connectors sit under Advanced
     ok(await page.isVisible('[data-lib-conn]') && (await page.$$('[data-lib-conn-row]')).length === 2, 'the table lists its two connectors (East, West) in the Library detail');
     await page.click('[data-lib-place]');
     await page.waitForSelector('[data-placebar]', { state: 'visible' });

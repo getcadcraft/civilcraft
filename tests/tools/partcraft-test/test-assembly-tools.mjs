@@ -28,6 +28,17 @@ export async function runAssemblyToolsTests({ ok, section, oc = null, skip = (m)
   const MB = await import(DEV + 'measure-brep.js');
   const BOM = await import(DEV + 'bom.js');
   const EX = await import(DEV + 'explode.js');
+  {   // 0.16 MW.1019: Insert with several files: the limit, the names and the line at the end
+    section('insert several files');
+    const IM = await import(DEV + 'asm-insert-many.js'), { t } = await import(DEV + 'i18n.js');
+    const files = Array.from({ length: 51 }, (_, i) => 'p' + i), got = IM.splitBatch(files);
+    ok(got.take.length === 50 && got.left === 1 && got.take[0] === 'p0' && got.take[49] === 'p49' && IM.splitBatch(['a']).left === 0, '51 files: the first 50 in order, 1 left out');
+    ok(IM.partName('bracket.partcraft.json') === 'bracket' && IM.partName('x.json') === 'x' && IM.cut('a\nb\u202ec', 9) === 'a b c' && IM.cut('x'.repeat(100), 10).length === 10, 'names are cleaned and cut');
+    ok(IM.summary(t, { parts: 3, subs: 0, skipped: [], left: 0 }) === '3 parts inserted.', 'three in');
+    const line = IM.summary(t, { parts: 1, subs: 1, skipped: [{ file: 'n.json', why: 'Not a part.' }], left: 1 });
+    ok(line === '1 part inserted. 1 sub-assembly inserted. Skipped: n.json (Not a part). 1 file was left out: at most 50 go in at once.', line);
+    ok(IM.summary(t, { parts: 0, subs: 0, skipped: [{ file: 'a', why: 'x' }], left: 0 }).startsWith('0 parts inserted.'), 'nothing went in');
+  }
   const AD = await import(DEV + 'asm-drawing.js');
   const { toPdf } = await import(DEV + 'drawing.js');
   const F = await import(path.join(REPO, 'tools/partcraft-test/fixtures.mjs'));

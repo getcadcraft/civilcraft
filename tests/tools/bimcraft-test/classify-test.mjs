@@ -133,6 +133,48 @@ export async function classifyMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       'walls by type: the type row shows the code when its walls agree (B2010) and "varies" when they differ (one wall has its own Uniclass code)', withCols.walls.rows[0]);
     ok(JSON.stringify(SCH.schedules(OPS.snapshotModel(ed), loops, fmt).doors.head) === JSON.stringify(plain.doors.head), 'without the option the schedules are as before');
 
+    // MW.1147: group a schedule by a classification system in one choice (the project setting for code columns stays OFF)
+    {
+      const SL = await import(path.join(APP, 'schedule-layouts.js'));
+      const w1 = W(), sn = OPS.snapshotModel(ed), lay = { units: 'mm', t: (k) => ({ 'model.sch.total': 'Total', 'sched.subtotal': 'Subtotal', 'sched.novalue': '—', 'sched.cls.none': 'No code' }[k] || k), standard: {} };
+      const mk = (systems) => { const a = SCH.schedules(sn, loops, fmt); CS.offerClassGroups(a, { systems: systems.map((x) => ({ id: x, name: C.systemById(x).name })), codes: (sys) => CM.effectiveCodes(w1, sys) }); return a; };
+      const all = mk(['uniclass', 'uniformat']);
+      const tab = (k) => SL.describeSchedule(k, all[k], sn);
+      const grp = (k, layout) => SL.layOut(tab(k), layout, lay).laid;
+      const heads = (l) => l.lines.filter((x) => x.kind === 'group').map((x) => x.label);
+      const wt = tab('walls'), plainLaid = SL.layOut(wt, {}, lay).laid;
+      ok(wt.cls && wt.cls.systems.map((x) => x.id).join() === 'uniclass,uniformat' && !wt.head.includes('Uniclass'), 'group by system: the walls schedule is offered both systems, with no code column added (setting off)');
+      const g = grp('walls', { groupBy: 'cls:uniclass' });
+      ok(heads(g).join('|') === 'EF_25_10 Walls|Ss_25_10_32 Framed wall structure systems', 'walls: headings read "<code> <title>"', heads(g));
+      const ci = g.colIds.indexOf('count'), li = g.colIds.indexOf('length');
+      const rowsOf = g.lines.filter((x) => x.kind === 'row'), subs = g.lines.filter((x) => x.kind === 'subtotal'), tot = g.lines.find((x) => x.kind === 'total');
+      ok(rowsOf.length === 2 && rowsOf[0].vals[ci] === 1 && rowsOf[1].vals[ci] === 3 && subs.length === 2 && subs[1].vals[ci] === 3 && !rowsOf.some((x) => x.cells.includes('varies')),
+        'one wall type, one wall with its own code and three with the type\'s: the type row appears under each code with its own count (1 and 3), a subtotal each, no "varies" group', rowsOf.map((x) => x.cells));
+      const sumv = (ls, j) => ls.reduce((a, x) => a + (x.vals[j] || 0), 0), pr = plainLaid.lines.filter((x) => x.kind === 'row');
+      ok(sumv(rowsOf, ci) === sumv(pr, ci) && sumv(rowsOf, li) === sumv(pr, li) && sumv(rowsOf, g.colIds.indexOf('net')) === sumv(pr, plainLaid.colIds.indexOf('net')) && sumv(rowsOf, g.colIds.indexOf('gross')) === sumv(pr, plainLaid.colIds.indexOf('gross')) && sumv(rowsOf, g.colIds.indexOf('deductions')) === sumv(pr, plainLaid.colIds.indexOf('deductions')),
+        'the parts add up to the unsplit row: no wall counted twice, none dropped (count, length, gross, deductions, net)');
+      ok(rowsOf.flatMap((x) => x.ids).sort().join() === pr.flatMap((x) => x.ids).sort().join() && tot && tot.vals[ci] === sumv(pr, ci), 'the elements of the parts are the elements of the row; the grand total is the same as ungrouped');
+      ok(subs[0].vals[li] === rowsOf[0].vals[li], 'a subtotal is the figures of the rows under its heading');
+      const gd = grp('doors', { groupBy: 'cls:uniclass' }), gu = grp('doors', { groupBy: 'cls:uniformat' });
+      ok(heads(gd).join('|') === 'EF_25_30 Doors and windows' && heads(gu).join('|') === 'No code' && grp('windows', { groupBy: 'cls:uniclass' }).lines.some((x) => x.label === 'EF_25_30 Doors and windows') && heads(grp('rooms', { groupBy: 'cls:uniclass' })).join('|') === 'No code',
+        'doors, windows and rooms group too; the two systems group by their own codes; elements with no code come under "No code"', [heads(gd), heads(gu)]);
+      ok(heads(grp('walls', { groupBy: 'cls:uniformat' })).join('|') === 'B2010', 'UniFormat on the walls: all four carry B2010, one group, nothing split');
+      const no = grp('walls', { groupBy: 'cls:nope' });
+      ok(heads(no).length === 0 && JSON.stringify(no.lines.map((x) => x.cells)) === JSON.stringify(plainLaid.lines.map((x) => x.cells)), 'a set-up naming a system the project no longer has: no grouping, the schedule as it was');
+      ok(JSON.stringify(grp('walls', { groupBy: null }).lines.map((x) => x.cells)) === JSON.stringify(plainLaid.lines.map((x) => x.cells)) && JSON.stringify(SL.layOut(tab('walls'), { groupBy: 'type' }, lay).laid.head) === JSON.stringify(SL.layOut(wt, { groupBy: 'type' }, lay).laid.head), 'No grouping: exactly as before; grouping by an ordinary column still works');
+      const sf = SL.flat(g);
+      ok(sf.rows.length === g.lines.length - 1 && sf.total && sf.ids.length === sf.rows.length && /^EF_25_10 Walls/.test(sf.rows[0][0]), 'the flat schedule (sheet, CSV, workbook) carries the same groups and subtotals');
+      const sh = SL.sheetOf(g, 'mm');
+      ok(JSON.stringify(sh).includes('EF_25_10 Walls') && JSON.stringify(sh).includes('Subtotal'), 'the workbook sheet has the headings and subtotals');
+      ok(!SL.describeSchedule('walls', SCH.schedules(sn, loops, fmt).walls, sn).cls && ((await SL.layOut(SL.describeSchedule('walls', SCH.schedules(sn, loops, fmt).walls, sn), { groupBy: 'cls:uniclass' }, lay)).laid.lines.every((x) => x.kind !== 'group')), 'a project with no system is not offered the choice');
+      // the setting ON: the columns and the old way still work
+      const on = CS.addClassificationColumns(mk(['uniclass', 'uniformat']), { systems: ['uniclass', 'uniformat'], codes: (sys) => CM.effectiveCodes(w1, sys), label: (x) => C.systemById(x).name, varies: 'varies' });
+      const t2 = SL.describeSchedule('walls', on.walls, sn), g2 = SL.layOut(t2, { groupBy: 'cls:uniclass' }, lay).laid, old = SL.layOut(t2, { groupBy: 'uniclass' }, lay).laid;
+      const uc = g2.head.indexOf('Uniclass');
+      ok(old.lines.some((x) => x.label === 'Uniclass: varies'), 'setting on: grouping by the column the old way still gives the "varies" group');
+      ok(uc >= 0 && g2.lines.filter((x) => x.kind === 'row').map((x) => x.cells[uc]).join() === 'EF_25_10,Ss_25_10_32' && !g2.lines.some((x) => x.cells.includes('varies')), 'setting on: the group by choice splits the rows and the code column of each part says its own code', g2.lines.map((x) => x.cells));
+    }
+
     // save, reopen: the round trip, read three ways
     const bytes = ed.save();
     txt = dec(bytes);

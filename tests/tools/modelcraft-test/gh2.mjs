@@ -345,6 +345,105 @@ export async function run({ ok, close, section, APP }) {
     }
   }
 
+  section('One-step recipes (0.16 MW.1095): recipe-commands.js');
+  {
+    const R = await imp('recipe-commands.js'), isStacked = M.isStacked;
+    // the four starting items pass cleanGroupOps unchanged
+    for (const k of R.RECIPES) { const it = R.recipeStart(k); ok(it && J(G.cleanGroupOps([it])) === J([it]), `${k}: the starting item passes cleanGroupOps as it is`); }
+    const mi = R.recipeStart('mirror'), ar = R.recipeStart('array'), ra = R.recipeStart('radial'), cu = R.recipeStart('cut');
+    ok(J([mi.params.x, mi.params.y, mi.params.z]) === '[true,false,false]', 'Mirror: across red only');
+    ok(ar.params.mode === 'linear' && ar.params.count === 3 && J(ar.params.rel) === '[1,0,0]' && J(ar.params.abs) === '[0,0,0]', 'Array: 3 copies, one size of the result apart, along red');
+    ok(ra.params.mode === 'radial' && ra.params.count === 6 && ra.params.axis === 'z' && ra.params.angle === 360 && ra.params.fill === true && J(ra.params.center) === '[0,0,0]', 'Array around an axis: 6 copies sharing a whole turn about blue, center at the origin');
+    ok(cu.type === 'boolean' && cu.params.op === 'difference' && cu.params.target === '', 'Cut: a Boolean, difference, no cutter yet');
+    ok(R.recipeStart('nonsense') === null, 'an unknown recipe gives nothing');
+    // canRecipe refusals
+    ok(R.canRecipe({ selected: 0 }).ok === false && /Select some geometry/.test(R.canRecipe({ selected: 0 }).why), 'canRecipe: nothing selected is refused with words');
+    ok(R.canRecipe({ selected: 1, dyn: true }).ok === false && R.canRecipe({ selected: 1, dyn: true }).why === I18N.t('m3d.model.mods_source_only'), 'canRecipe: a stretched component is refused with the words of the Modifiers section');
+    ok(R.canRecipe({ selected: 2 }).ok === true, 'canRecipe: something selected is fine');
+    // loose faces: a group is made inside the same change, the recipe on it; ONE undo leaves the loose faces
+    const loose = () => { const m = new M.Model(); m.change('box', (mm) => { M.addPolygon(mm.root, [[2, 3, 0], [3, 3, 0], [3, 4, 0], [2, 4, 0]], [0, 0, 1]); M.pushPull(mm.root, [...mm.root.faces.keys()].at(-1), 1); }); return m; };
+    const sels = (m) => [...m.root.faces.keys()].map((f) => ({ t: 'f', id: f }));
+    {
+      const m = loose(), nF = m.root.faces.size;
+      const r = m.change(I18N.t('app.recipe.mirror'), (mm) => R.makeRecipe(mm, mm.root, sels(mm), 'mirror'));
+      const d = m.def(m.root.insts.get(r.iid).def);
+      ok(r.how === 'wrapped' && m.root.faces.size === 0 && isStacked(d) && d.mods.ops.length === 1 && d.mods.ops[0].type === 'mirror', 'Mirror on loose faces: grouped and stacked in one change');
+      const b = m.bbox(m.root, V.IDENT);
+      ok(close(b.min[0], 2 - 1) && close(b.max[0], 3) , `the other half is across the plane through the group's lowest corner: x from ${b.min[0]} to ${b.max[0]}`);
+      ok(d.insts.size === 2, 'the result is two placements of the source');
+      m.undo();
+      ok(m.root.faces.size === nF && m.root.insts.size === 0 && ![...m.defs.values()].some((q) => q.mods), 'ONE undo leaves the loose faces and no group behind');
+      m.redo();
+      ok(m.root.insts.size === 1 && m.root.faces.size === 0, 'redo brings the recipe back');
+    }
+    // Back to the original: one plain group at the same place; undo brings the recipe back
+    {
+      const m = loose(); const r = m.change('mirror', (mm) => R.makeRecipe(mm, mm.root, sels(mm), 'mirror'));
+      const before = m.root.insts.get(r.iid).m.slice();
+      ok(R.stackedAt(m, m.root, [{ t: 'i', id: r.iid }]) === r.iid, 'stackedAt finds the stacked placement');
+      const back = m.change('back', (mm) => R.backToOriginal(mm, mm.root, r.iid));
+      const inst = m.root.insts.get(r.iid), d = m.def(inst.def);
+      ok(!isStacked(d) && d.kind === 'group' && back.others === 0 && J(inst.m) === J(before) && !m.def(r.iid) , 'Back to the original: the source is an ordinary group at the same matrix');
+      ok(![...m.defs.values()].some((q) => isStacked(q)), 'the recipe definition is gone when nothing else uses it');
+      const bb = m.bbox(m.root, V.IDENT); ok(close(bb.min[0], 2) && close(bb.max[0], 3), 'one box again (x 2 to 3)');
+      m.undo(); ok(isStacked(m.def(m.root.insts.get(r.iid).def)), 'Undo brings the mirror back');
+      let msg = ''; try { m.change('x', (mm) => R.backToOriginal(mm, mm.root, 'nope')); } catch (e) { msg = e.message; }
+      ok(msg === I18N.t('app.recipe.not_stacked'), 'Back to the original on something else is refused with words');
+    }
+    // another placement of the same recipe keeps it
+    {
+      const m = loose(); const r = m.change('mirror', (mm) => R.makeRecipe(mm, mm.root, sels(mm), 'mirror'));
+      const second = m.change('copy', (mm) => mm.place(mm.root, mm.root.insts.get(r.iid).def, V.translation([10, 0, 0])));
+      const back = m.change('back', (mm) => R.backToOriginal(mm, mm.root, r.iid));
+      ok(back.others === 1 && isStacked(m.def(m.root.insts.get(second).def)) && !isStacked(m.def(m.root.insts.get(r.iid).def)), 'Back to the original on one placement: the other keeps its recipe, and it is said (1)');
+    }
+    // a group placement: the same path as Add a modifier; Array on a stacked component adds under what is there
+    {
+      const { m, iid } = cube(1, 1, 1, 'Post');
+      const r1 = m.change('array', (mm) => R.makeRecipe(mm, mm.root, [{ t: 'i', id: iid }], 'array'));
+      ok(r1.how === 'started' && r1.iid === iid && m.def(m.root.insts.get(iid).def).insts.size === 3 && X(m)[1] > 2.99, 'Array on a group: three copies in a row (x to 3)');
+      const r2 = m.change('radial', (mm) => R.makeRecipe(mm, mm.root, [{ t: 'i', id: iid }], 'radial'));
+      const d = m.def(m.root.insts.get(iid).def);
+      ok(r2.how === 'added' && d.mods.ops.map((o) => o.params.mode).join() === 'linear,radial' && d.insts.size === 18, 'Array around an axis on a stacked component: added under it, 3 x 6 = 18 placements');
+      // count 5 in the stack: five
+      m.change('count', (mm) => { const dd = mm.def(mm.root.insts.get(iid).def); const next = structuredClone(dd.mods.ops); next[0].params.count = 5; G.setModifiers(mm, dd, next); });
+      ok(m.def(m.root.insts.get(iid).def).insts.size === 30, 'Copies changed to 5: five in a row (30 placements with the ring)');
+    }
+    {
+      const { m, iid } = cube(1, 1, 1, 'Ring');
+      m.change('radial', (mm) => R.makeRecipe(mm, mm.root, [{ t: 'i', id: iid }], 'radial'));
+      ok(m.def(m.root.insts.get(iid).def).insts.size === 6, 'Array around an axis alone: six copies in a ring');
+    }
+    // Cut: a Boolean with no cutter yet leaves the source placed once
+    {
+      const { m, iid } = cube(1, 1, 1, 'Block');
+      const r = m.change('cut', (mm) => R.makeRecipe(mm, mm.root, [{ t: 'i', id: iid }], 'cut'));
+      const d = m.def(m.root.insts.get(iid).def);
+      ok(isStacked(d) && d.mods.ops[0].type === 'boolean' && d.insts.size === 1 && r.how === 'started', 'Cut: the stack holds a Boolean waiting for its cutter');
+    }
+    // a stretched component is refused and nothing changes
+    {
+      const { m, iid } = cube(1, 1, 1, 'Stretch');
+      m.change('dyn', (mm) => { mm.def(mm.root.insts.get(iid).def).dyn = { src: 'x', size: [1, 1, 1] }; });
+      let msg = ''; try { m.change('r', (mm) => R.makeRecipe(mm, mm.root, [{ t: 'i', id: iid }], 'mirror')); } catch (e) { msg = e.message; }
+      ok(msg === I18N.t('m3d.model.mods_source_only') && !isStacked(m.def(m.root.insts.get(iid).def)), 'a stretched component is refused with the Modifiers words, nothing changed');
+    }
+    // a stack too long to build: nothing is left behind (the group made in the same change is rolled back)
+    {
+      const m = loose(); const nF = m.root.faces.size;
+      let msg = ''; const big = R.recipeStart('array'); big.params.count = 1000;
+      try { m.change('r', (mm) => { const iid = mm.makeGroup(mm.root, sels(mm), 'group'); const g = mm.def(mm.root.insts.get(iid).def); const o = G.modifierDef(mm, g, [big, big]); mm.root.insts.get(iid).def = o.id; }); } catch (e) { msg = e.message; }
+      ok(msg && m.root.faces.size === nF && m.root.insts.size === 0, 'a stack that cannot be built leaves the loose faces as they were');
+    }
+    // saved and opened again
+    {
+      const m = loose(); m.change('mirror', (mm) => R.makeRecipe(mm, mm.root, sels(mm), 'mirror'));
+      const again = new M.Model(); again.load(JSON.parse(JSON.stringify(m.toJSON())));
+      const d = again.def([...again.root.insts.values()][0].def);
+      ok(isStacked(d) && d.mods.ops[0].type === 'mirror' && d.insts.size === 2, 'saved and opened again: the recipe is there');
+    }
+  }
+
   section('The mesh stack still works, and scale is one more item');
   {
     const md = MD.MODS;

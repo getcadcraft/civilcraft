@@ -98,6 +98,7 @@ try {
   await partPanel();
   await pc(() => window.partcraft.run('combine')); await built(); await wait(500);
   await page.locator('[data-props] select', { has: page.locator('option[value="intersect"]') }).selectOption('cut'); await built(); await wait(500);
+  if (await page.locator('[data-combine-apply]').count()) { await page.click('[data-combine-apply]'); await built(); }   // 0.16 MW.1152: Combine waits for Apply
   const cut = await pc(() => { const w = window.partcraft, f = w.part.features.at(-1); return { op: f.op, keep: f.keep, target: f.target, tools: f.tools, bodies: w.regen.bodies.map((b) => [b.id, b.volume]), status: w.regen.results.get(f.id).status }; });
   const hole = 100 * 60 * 20 - Math.PI * 100 * 20;
   ok(cut.status === 'ok' && cut.op === 'cut' && cut.keep === true && cut.target === A && cut.tools.join() === B, `Combine cut, Keep ticked by itself (${JSON.stringify(cut)})`);

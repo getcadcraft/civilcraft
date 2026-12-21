@@ -189,7 +189,9 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
  */
 export function editTools(spec, at, change) {
   const s = clone(spec), all = groupsOf(s);
-  const g = all.find((x) => x.id === at.group);
+  // FX.1167 (FX.861): a group id can repeat on several tabs (CivilCraft): the group is the one on the tab clicked, else the one that holds the tool
+  const g = (at.tab && s.tabs ? (s.tabs.find((t) => t.id === at.tab)?.groups || []).find((x) => x.id === at.group) : null)
+    || all.find((x) => x.id === at.group && (!at.tool || x.tools.includes(at.tool))) || all.find((x) => x.id === at.group);
   const none = { spec, changed: false };
   switch (change.op) {
     case 'remove': { if (!g) return none; const i = g.tools.indexOf(at.tool); if (i < 0) return none; g.tools.splice(i, 1); return { spec: s, changed: true }; }

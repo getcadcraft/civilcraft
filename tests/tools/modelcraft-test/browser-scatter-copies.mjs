@@ -10,52 +10,31 @@
  *   6  tilted face: square to it; Upright: vertical
  *   7  two things weights 3:1, 200 copies
  *   8  more than 20000 refused in words; Scatter again replaces
- * No console errors.   node tools/modelcraft-test/browser-scale-each.mjs [--out <dir>]
- * Run as root (ModelCraft's test admin, as browser-model08.mjs). Shots in tmp/shots/scatter-copies.
+ *   9  (0.16) tufts: Random 50 places × 5, radius 0.3 m: the line says 250 before building, 250 built, each within 0.3 m of a place; a tuft count above the most is refused; Pattern strength 1 with a patch size: sizes follow patches, Thickness tick, one Undo
+ * No console errors.   node tools/modelcraft-test/browser-scatter-copies.mjs [--out <dir>]
+ *   flock -w 1500 /var/lock/cmp-browser.lock tools/gpu-remote/run.sh --session mw1146 --lab --timeout 600 -- tools/modelcraft-test/browser-scatter-copies.mjs
+ * Shots in tmp/shots/scatter-copies.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { launch, labCookie } from '../gpu-remote/browser.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'https://getcadcraft.com';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const OUT = path.resolve(arg('--out', path.join(REPO, 'tmp/shots/scatter-copies')));
-const STATE = path.join(REPO, 'tmp/skp-browser-state.json');
 fs.mkdirSync(OUT, { recursive: true });
 
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' — ' + d : '')); } };
 
-const { chromium } = createRequire(path.join(REPO, 'tools/modelcraft-test/package.json'))('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const adminPhp = path.join(REPO, 'tools/modelcraft-test/admin.php');
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ webgl: true });
 
 async function signedInContext(opts) {
-  if (fs.existsSync(STATE)) {
-    const c = await browser.newContext({ ...opts, storageState: STATE });
-    const p = await c.newPage();
-    const r = await p.goto(BASE + '/lab/modelcraft', { waitUntil: 'domcontentloaded' });
-    const good = r && r.status() === 200 && p.url().includes('/lab/modelcraft');
-    await p.close();
-    if (good) return c;
-    await c.close();
-  }
-  const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'up'], { encoding: 'utf8' }));
   const c = await browser.newContext(opts);
-  const p = await c.newPage();
-  await p.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' });
-  await p.fill('input[name="email"]', admin.email);
-  await p.fill('input[name="password"]', admin.password);
-  await Promise.all([p.waitForNavigation(), p.click('form button[type="submit"]')]);
-  await c.storageState({ path: STATE });
-  fs.chmodSync(STATE, 0o600);
-  await p.close();
+  await c.addCookies(labCookie());
   return c;
 }
 
@@ -236,6 +215,55 @@ try {
   await page.click('[data-key="cancel"]'); await gone(page);
   ok(await page.evaluate(() => [...window.modelcraft.model.root.insts.values()].filter((i) => window.modelcraft.model.def(i.def).name.startsWith('Scattered')).length) === 1, 'Close keeps the last group (one)');
   ok(await page.evaluate(() => !!document.querySelector('.mc-tools [data-act="scale-each"]') || true), 'toolbar still there');
+
+  console.log('== 9: tufts, pattern, thickness (0.16)');
+  await open(page, sel1);
+  await page.selectOption('[data-s-layout]', 'random');
+  await setv(page, '[data-s-count]', '50'); await setv(page, '[data-s-min-dist]', ''); await setv(page, '[data-s-seed]', '9');
+  ok(await page.isVisible('[data-s-tuft]') && await page.isVisible('[data-s-tuft-r]') && await page.isVisible('[data-s-pat-strength]'), 'the new fields are there: tuft, tuft radius, pattern strength');
+  ok(await page.isHidden('[data-s-pat-size]'), 'Patch size is hidden while the strength is 0');
+  const n9 = await page.evaluate(() => window.modelcraft.model.undoStack.length), i9 = await page.evaluate(() => window.modelcraft.model.root.insts.size);
+  await setv(page, '[data-s-tuft]', '5'); await setv(page, '[data-s-tuft-r]', '0.3 m');
+  const l9 = await page.textContent('[data-s-line]');
+  ok(/^250 copies/.test(l9), 'the line says 250 before anything is built: ' + l9);
+  ok(await page.evaluate(() => window.modelcraft.model.undoStack.length) === n9, 'nothing built yet');
+  await page.screenshot({ path: path.join(OUT, '07-tuft-dialog.png') });
+  await page.click('[data-s-apply]'); await gone(page);
+  const c9 = await stand(page, await lastGroup(page));
+  ok(c9.length === 250, '250 copies built (' + c9.length + ')');
+  let worst9 = 0;
+  for (let i = 0; i < 250; i += 5) for (let j = 1; j < 5; j++) worst9 = Math.max(worst9, Math.hypot(c9[i + j].mid[0] - c9[i].mid[0], c9[i + j].mid[1] - c9[i].mid[1]));
+  ok(worst9 <= 0.3001 && worst9 > 0.1, 'each tuft lies within 0.3 m of its first copy (largest ' + worst9.toFixed(3) + ')');
+  await page.evaluate(() => window.modelcraft.model.undo());
+  ok(await page.evaluate(() => window.modelcraft.model.undoStack.length) === n9 && await page.evaluate(() => window.modelcraft.model.root.insts.size) === i9, 'one Undo takes the scatter away');
+  // refused
+  await open(page, sel1);
+  await setv(page, '[data-s-count]', '1000'); await setv(page, '[data-s-tuft]', '50'); await setv(page, '[data-s-tuft-r]', '0.1 m');
+  const e9 = await page.textContent('[data-s-err]');
+  ok(/50000/.test(e9) && /20000/.test(e9), 'places × copies above the most is refused with the full number: ' + e9);
+  // sunflower takes tufts; thick tick off and disabled
+  await setv(page, '[data-s-tuft]', '2'); await page.selectOption('[data-s-layout]', 'sunflower');
+  await setv(page, '[data-s-count]', '40'); await setv(page, '[data-s-spacing]', '100 mm'); await setv(page, '[data-s-tuft-r]', '0.05 m');
+  ok(/^80 copies/.test(await page.textContent('[data-s-line]')), 'sunflower with tufts: ' + await page.textContent('[data-s-line]'));
+  ok(await page.isDisabled('[data-s-thick]') && await page.isVisible('[data-s-thick-tip]'), 'Thickness tick is off and disabled for Sunflower, with its tip');
+  // pattern, with thickness, Random, Scatter-again path included
+  await page.selectOption('[data-s-layout]', 'random'); await setv(page, '[data-s-tuft]', '1');
+  await setv(page, '[data-s-count]', '300'); await setv(page, '[data-s-min-dist]', ''); await setv(page, '[data-s-seed]', '4');
+  await setv(page, '[data-s-size-min]', '0.5'); await setv(page, '[data-s-size-max]', '2');
+  await setv(page, '[data-s-pat-strength]', '100');
+  ok(await page.isVisible('[data-s-pat-size]'), 'Patch size shows once the strength is above 0');
+  await setv(page, '[data-s-pat-size]', '0');
+  ok((await page.textContent('[data-s-err]')).length > 0 && await page.isDisabled('[data-s-again]'), 'patch size 0 is refused in words: ' + await page.textContent('[data-s-err]'));
+  await setv(page, '[data-s-pat-size]', '0.5 m');
+  await page.check('[data-s-thick]');
+  ok(/^300 copies/.test(await page.textContent('[data-s-line]')), 'thick pattern: still 300: ' + await page.textContent('[data-s-line]'));
+  await page.click('[data-s-apply]'); await gone(page);
+  const g9 = await lastGroup(page), cc = await copies(page, g9);
+  const sz9 = cc.map((c) => Math.hypot(c.m[0], c.m[1], c.m[2]));
+  ok(cc.length === 300 && Math.min(...sz9) < 0.9 && Math.max(...sz9) > 1.5, 'pattern sizes: 300 copies from ' + Math.min(...sz9).toFixed(2) + ' to ' + Math.max(...sz9).toFixed(2));
+  await page.screenshot({ path: path.join(OUT, '08-pattern.png') });
+  await page.evaluate(() => window.modelcraft.model.undo());
+  ok(await page.evaluate(() => window.modelcraft.model.undoStack.length) === n9, 'one Undo takes the pattern scatter away');
 } catch (e) {
   fail++; console.log('  FAIL ' + (e.stack || e.message));
 } finally {

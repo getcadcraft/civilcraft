@@ -70,6 +70,16 @@ near(angleOf(q), 0, 'a full circle round the rim comes back', 1e-9);
 q = [0, 0, 0, 1];
 for (let i = 0; i < 90; i++) q = V.qMul(V.qFromVector(V.dragTurn(on(i * deg), on((i + 1) * deg), size)), q);
 near(angleOf(q), Math.PI / 2, 'a quarter circle rolls a quarter turn', 1e-9);
+// 0.16 MW.1132: over the pole and back: 600 one-pixel drags up the middle of a 600 px view are one full turn; no stop, no NaN straight down
+q = [0, 0, 0, 1];
+let nan = false, atDown = null;
+for (let i = 0; i < 600; i++) {
+  q = V.qMul(V.qFromVector(V.dragTurn([400, 300 - i], [400, 299 - i], size)), q);
+  if (q.some((x) => !Number.isFinite(x))) nan = true;
+  if (i === 149) atDown = V.qRotate(q, [0, 0, 1]);   // a quarter turn: the view direction now lies along the up axis
+}
+near(angleOf(q), 0, 'a full circle of small drags over the pole comes back to the start', 1e-9);
+ok(!nan && atDown && atDown.every(Number.isFinite) && Math.abs(Math.abs(atDown[1]) - 1) < 1e-9, 'looking straight up or down: finite numbers, the turn carries on');
 for (const s of [0.5, 2]) {
   const a = V.dragTurn([380, 300], [420, 310], size, 1), b = V.dragTurn([380, 300], [420, 310], size, s);
   ok(a.every((x, i) => Math.abs(b[i] - s * x) < 1e-12), 'speed ' + s + ' scales the turn');

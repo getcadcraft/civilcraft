@@ -5,15 +5,13 @@
  * from the first task to the last), the total, curve and month table, the CSV, the last finish two weeks later (+800), edit and delete, then Export IFC with
  * "Cost plan and schedule" ticked (IFC4 and IFC 4.3) and the file opened again.
  *   node tools/bimcraft-test/browser-cost-time.mjs [--shots <dir>]
- * Run as root: a session minted for its own test admin. Fails on any console error.
+ * Run: tools/gpu-remote/run.sh --session mw1028 --lab -- tools/bimcraft-test/browser-cost-time.mjs. Fails on any console error.
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { fixtureIfc } from './ifc-fixture.mjs';
+import { launch, labCookie } from '../gpu-remote/browser.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'https://getcadcraft.com';
 const si = process.argv.indexOf('--shots');
 const SHOTS = si > 0 ? process.argv[si + 1] : null;
@@ -24,18 +22,13 @@ const num = (s) => Number(String(s).replace(/,/g, ''));
 const file = (name, text, mimeType = 'text/csv') => ({ name, mimeType, buffer: Buffer.from(text) });
 const schedule = (lastFinish) => 'Task,Start,Finish,Field,Value\nGround floor,2026-11-02,2026-11-29,Storey,Level 1\nSlab,2026-11-30,2026-12-13,Class,IfcSlab\nUpper walls,2026-12-14,' + lastFinish + ',Storey,Level 2\n';
 
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimenergy'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ webgl: true });   // here or on the workstation (tools/gpu-remote/run.sh --lab), never a browser on the VPS
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
-await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+await ctx.addCookies(labCookie());
 await ctx.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'skipped'); } catch { /* private window */ } });   // the first-run tour card would cover the panel's buttons
 const page = await ctx.newPage();
-page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error') { if (/status of 429/.test(m.text())) console.log('  note: ' + m.text() + ' (the server was rate limiting during this run, not this page)'); else problems.push('console: ' + m.text()); } });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 page.on('dialog', (d) => d.accept());
 const waitStatus = (re, timeout = 60000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
@@ -242,6 +235,121 @@ try {
 } catch (e) {
   fail++; console.log('  FAIL ' + (e.stack || e));
   await shot('mw561-failed');
+}
+try {
+  console.log('== MW.1028 the estimate by classification code, resources in IFC');
+  const readXlsx = (buf) => page.evaluate(async (arr) => { const m = await import('/assets/apps/bimcraft/dev/assets-bim-xlsx.js'); return m.readXlsx(new Uint8Array(arr)); }, [...buf]);
+  const money2 = (x) => Math.round(num(x) * 100);
+  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.setInputFiles('[data-file]', file('fixture.ifc', fixtureIfc(), 'application/x-step'));
+  await waitStatus(/^Opened /, 90000);
+  await loadSchedule('2027-01-10');
+  await openCost();
+  const prices = 'id,match,unit,mat,lab,waste\nconc,concrete,m3,150,40,0.05\nwallm,wall,m2,80,20,0.05\n';
+  await q('[data-cost5d-paste]').fill(prices);
+  await q('[data-cost5d-paste]').dispatchEvent('change');
+  await q('[data-cost5d-import]').click();
+  await q('[data-cost5d-save]').click();
+  await pane.getByText('Saved in the file.', { exact: true }).waitFor();
+  const base = await run();
+  ok(base.total > 0, 'prices loaded: total ' + base.total);
+  // 4. no system in use: the muted line, no tree, the exports as before
+  ok(await q('[data-cost5d-codes-none]').count() === 1 && await q('[data-cost5d-codes-tree]').count() === 0, 'no system in use: one muted line, no tree');
+  const csv0 = (await download(() => q('[data-cost5d-est-csv]').click())).toString();
+  const x0 = await readXlsx(await download(() => q('[data-cost5d-est-xlsx]').click()));
+  ok(csv0.split('\r\n')[0].split(',').length === 10 && x0.sheets.length === 1, 'no system: the CSV head has 10 columns and the workbook one sheet', csv0.split('\r\n')[0] + ' / ' + x0.sheets.map((x) => x.name).join());
+  // Project classification: Uniclass on, defaults on
+  await page.evaluate(() => document.querySelector('[data-cls-open]').click());
+  await page.waitForSelector('dialog[data-cls-project]');
+  await page.check('[data-cls-use="uniclass"]');
+  await page.check('[data-cls-defaults]');
+  await page.click('[data-cls-save]');
+  await page.waitForSelector('dialog[data-cls-project]', { state: 'detached' });
+  await openCost();
+  const withCodes = await run();
+  ok(withCodes.total === base.total, 'the same total with a system on: ' + withCodes.total);
+  const codeBox = q('[data-cost5d-codes]');
+  await codeBox.waitFor();
+  const nodes = await codeBox.locator('[data-cost5d-chapter-sum]').evaluateAll((n) => n.map((x) => x.getAttribute('data-cost5d-chapter-sum') + ' | ' + x.textContent));
+  console.log('  seen: ' + JSON.stringify(nodes));
+  const topSums = await codeBox.locator('[data-cost5d-codes-tree] > details > summary [data-cost5d-chapter-cost]').allInnerTexts();
+  const topCents = topSums.reduce((t, x) => t + money2(x), 0);
+  ok(nodes.length >= 1 && topCents === Math.round(base.total * 100), 'By classification code: the codes plus No code add up to the By price total to the cent ' + base.total + ' (' + topSums.join(' + ') + ')', JSON.stringify(nodes));
+  await shot('mw1028-codes', codeBox);
+  // 2. one element with a code of its own: its lines move; Undo, then Cost the schedule again, moves them back
+  const treeNow = () => codeBox.locator('[data-cost5d-codes-tree] summary').evaluateAll((n) => n.map((x) => x.textContent.replace(/\s+/g, ' ')));
+  const before = await treeNow();
+  const keyW = await page.evaluate(() => window.bimcraftKeys('W-101'));
+  await page.evaluate((k) => window.bimcraftVis.pick([k]), keyW);
+  await page.click('[data-rtab="props"]');
+  await page.waitForSelector('[data-cls]', { state: 'attached' });
+  await page.evaluate(() => { const d = document.querySelector('[data-cls]'); if (d && !d.open) d.open = true; });
+  await page.waitForSelector('[data-cls-code="uniclass"]', { timeout: 10000 });
+  await page.fill('[data-cls-code="uniclass"]', 'EF_99_99');
+  await page.press('[data-cls-code="uniclass"]', 'Enter');
+  await page.waitForTimeout(1500);
+  await openCost();
+  await run();
+  const after = await treeNow();
+  console.log('  seen before: ' + JSON.stringify(before) + '\n  seen after: ' + JSON.stringify(after));
+  ok(after.some((x) => x.includes('EF_99')) && JSON.stringify(after) !== JSON.stringify(before), 'a wall given a code of its own: its lines are under that code');
+  await page.locator('[data-act="undo"]').first().click();
+  await page.waitForTimeout(1500);
+  await openCost();
+  await run();
+  ok(JSON.stringify(await treeNow()) === JSON.stringify(before), 'Undo, then Cost the schedule again: the lines are back under their codes');
+  // 3. two systems: the list switches the tree, each adds up to the same total
+  await page.evaluate(() => document.querySelector('[data-cls-open]').click());
+  await page.waitForSelector('dialog[data-cls-project]');
+  await page.check('[data-cls-use="uniformat"]');
+  await page.click('[data-cls-save]');
+  await page.waitForSelector('dialog[data-cls-project]', { state: 'detached' });
+  await openCost();
+  await run();
+  const pick2 = q('[data-cost5d-codes-system]');
+  ok(await pick2.count() === 1 && (await pick2.locator('option').allTextContents()).length === 2, 'two systems in use: a list picks one');
+  for (const sys of ['uniformat', 'uniclass']) {
+    await pick2.selectOption(sys);
+    await q('[data-cost5d-codes="' + sys + '"]').waitFor();
+    const sums = await q('[data-cost5d-codes="' + sys + '"] [data-cost5d-codes-tree] > details > summary [data-cost5d-chapter-cost]').allInnerTexts();
+    ok(sums.reduce((t, x) => t + money2(x), 0) === Math.round(base.total * 100), sys + ': the codes plus No code add up to ' + base.total + ' (' + sums.join(' + ') + ')');
+  }
+  // 5. the workbook and the CSV
+  const csv1 = (await download(() => q('[data-cost5d-est-csv]').click())).toString();
+  const x1 = await readXlsx(await download(() => q('[data-cost5d-est-xlsx]').click()));
+  const names = x1.sheets.map((x) => x.name);
+  const head1 = x1.sheets[0].rows[0];
+  ok(names.length === 3 && names[1] === 'By Uniclass' && names[2] === 'By UniFormat' && head1.length === 12 && String(head1[10]).includes('Uniclass') && String(head1[11]).includes('UniFormat') && csv1.split('\r\n')[0].split(',').length === 12, 'the workbook has the estimate sheet with a Uniclass column and a sheet for the system; the CSV the same column', names.join() + ' | ' + csv1.split('\r\n')[0]);
+  const sheet = x1.sheets[1].rows, totalRow = sheet.at(-1);
+  const subs = sheet.filter((r) => r[2] === 'Subtotal' && /^[A-Za-z]{2}$/.test(String(r[0]).split(' ')[0]) || (r[2] === 'Subtotal' && !String(r[0]).includes('_')));
+  ok(money2(totalRow[8]) === Math.round(base.total * 100), 'the system sheet total equals the total: ' + totalRow[8]);
+  // IFC resources: a wall price with material 80 and labor 20, waste 5 %
+  await page.setInputFiles('[data-4d-input]', file('schedule-r.csv', 'Task,Start,Finish,Field,Value\nAll,2026-11-02,2027-01-10,Storey,Level 1\n'));
+  await waitStatus(/schedule-r/);
+  await openCost();
+  await run();
+  await q('[data-cost5d-ifc-plan]').check();
+  await q('[data-cost5d-ifc-version]').selectOption('IFC4');
+  const bytes = await download(() => q('[data-cost5d-ifc-export]').click());
+  const text = bytes.toString();
+  const cnt = (k) => (text.match(new RegExp('=' + k + '\\(', 'g')) || []).length;
+  console.log('  seen: material ' + cnt('IFCCONSTRUCTIONMATERIALRESOURCE') + ', labor ' + cnt('IFCLABORRESOURCE') + ', cost items ' + cnt('IFCCOSTITEM'));
+  ok(cnt('IFCCONSTRUCTIONMATERIALRESOURCE') >= 1 && cnt('IFCLABORRESOURCE') >= 1 && cnt('IFCCONSTRUCTIONMATERIALRESOURCE') === cnt('IFCLABORRESOURCE'), 'the IFC copy has a material and a labor resource per priced item');
+  const m = /IFCCONSTRUCTIONMATERIALRESOURCE\('[^']*',#\d+,'([^']*)'/.exec(text);
+  ok(!!m && /MARK|CadCraft 5D/.test(text.slice(text.indexOf('IFCCONSTRUCTIONMATERIALRESOURCE'), text.indexOf('IFCCONSTRUCTIONMATERIALRESOURCE') + 400)), 'resource names and kind in the file: ' + (m && m[1]));
+  const rates = text.slice(text.indexOf('IFCCONSTRUCTIONMATERIALRESOURCE')).match(/IFCMONETARYMEASURE\(([\d.]+)\)/g) || [];
+  ok(/IFCMONETARYMEASURE\(157\.5\)/.test(text) && /IFCMONETARYMEASURE\(40\.?\)/.test(text), 'the resources carry the rates: material 150 with 5 % waste = 157.5, labor 40 (' + rates.slice(0, 4).join(' ') + ')');
+  const bytes2 = await download(() => q('[data-cost5d-ifc-export]').click());
+  ok((bytes2.toString().match(/=IFCLABORRESOURCE\(/g) || []).length === cnt('IFCLABORRESOURCE'), 'exported twice in a row: one set of resources');
+  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.setInputFiles('[data-file]', { name: 'res.ifc', mimeType: 'application/x-step', buffer: bytes });
+  await waitStatus(/^Opened /, 90000);
+  await openCost();
+  const back = await run();
+  ok(back.total > 0 && /Total/.test(back.text), 'the exported file opens again and the cost plan reads: ' + back.total);
+} catch (e) {
+  fail++; console.log('  FAIL ' + (e.stack || e));
+  await shot('mw1028-failed');
 }
 await browser.close();
 for (const p of problems) { fail++; console.log('  FAIL ' + p); }

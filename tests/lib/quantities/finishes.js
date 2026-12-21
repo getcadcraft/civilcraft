@@ -13,7 +13,8 @@
  *                  coat?: { coats, primer, cover, primerCover (m² per litre), cans: [litres…], waste (percent) },   only for kind 'coat'
  *                  rolls?: { width, length, repeat, match, trim },                only for kind 'sheet' sold in rolls (rolls.js)
  *                  substrate?: { name, thickness } }…],                           what goes under it (screed, backing board, plaster)
- *     rooms: { <room key>: { floor?: finish id, walls?: finish id, ceiling?: finish id, skirting?: { name, height }, start?: edge number the paper starts on (0 = the first),
+ *     rooms: { <room key>: { floor?: finish id, walls?: finish id, ceiling?: finish id, skirting?: { name, height, stock?: stock length, caps?: 'door' | 'none' (either one asks for the pieces),
+ *                            wet?: { height, cover? (m² per liter), coats?, band? (width) }, floorStart?: 'br' | 'tl' | 'tr' | 'centre' | 'joint' (the straight floor grid's start; none = the lowest corner), start?: edge number the paper starts on (0 = the first),
  *                            pattern?: 'brick' | 'diagonal' (how the floor tile is laid; none = a straight grid) } },
  *     casings?: casings.js settings (written only when door casings are counted),
  *     zones: [{ id, name, room: <room key>, surface: 'wall' | 'floor' | 'ceiling', finish: finish id,
@@ -28,6 +29,12 @@
  *             decides which openings are too small to deduct ('finish.wall'), tested on the part inside the covered height.
  *   floor     the room inside its wall faces, less the islands inside it. ceiling: the same, by the method's 'finish.ceiling'.
  *   skirting  the room's wall length less the width of its doors.
+ *             pieces (when asked, `pieces` on the row): inside and outside corners where the outline turns by 30 degrees or more (toward or away
+ *             from the room, by the sign of the turn against the ring's own winding; islands give outside corners; a separator's ends give none),
+ *             end caps where a piece stops at a door, joiners = ceil(run / stock) - 1 on each straight run, stock lengths by stockPieces.
+ *   bags      a substrate with `bagYield` (liters a bag gives): ceil(volume in liters x (1 + waste) / yield); none typed, none counted.
+ *   wet room  a row `waterproofing`: floor + walls less doors and the part of windows inside the height; liters = area x coats / cover; band =
+ *             floor edge less doors + inside corners x height. Starting figures are ours.
  *   tiles     laid as a grid from one corner of the surface (the lowest corner of its box), one joint between tiles. A tile
  *             wholly on the surface is a WHOLE tile; a tile partly on it (an edge, a corner, round an opening) is a CUT tile.
  *             Tiles to order = (whole + cut) × (1 + waste), rounded up: every cut tile is counted as a new tile, offcuts are
@@ -60,7 +67,7 @@
  *       totals = [{ finish, name, kind, net, tiles: { whole, cut, order, estimated } | null, substrate: { name, volume } | null, volume, rows }…]
  */
 import { cleanRolls } from './rolls.js';
-import { cleanCasings } from './casings.js';
+import { cleanCasings, stockPieces } from './casings.js';
 import { measure, wallSide, outlineArea, addMeasures, deducts } from './rules.js';
 
 export const FINISH_FORMAT = 'cadcraft-finishes';
@@ -127,6 +134,11 @@ export function cleanFinishes(raw) {
       const s = f.substrate;
       if (!plain(s) || !tidy(s.name, LIMITS.name) || !pos(s.thickness, 1e4)) { bad('finish_substrate', at); continue; }
       out.substrate = { name: tidy(s.name, LIMITS.name), thickness: s.thickness };
+      // bags (written only when typed; a finish of kind coat or board is left alone): liters of mixed material one bag gives, and the waste on top
+      if (s.bagYield !== undefined && s.bagYield !== null && (f.kind === 'tile' || f.kind === 'sheet')) {
+        if (pos(s.bagYield, 1e5)) out.substrate.bagYield = s.bagYield; else { bad('finish_bags', at); continue; }
+        if (s.waste !== undefined && s.waste !== null && s.waste !== 0) { if (zeroPos(s.waste, 100)) out.substrate.waste = s.waste; else { bad('finish_bags', at); continue; } }
+      }
     }
     ids.add(f.id);
     doc.finishes.push(out);
@@ -142,11 +154,27 @@ export function cleanFinishes(raw) {
       if (ids.has(r[s])) out[s] = r[s]; else bad('room_finish', at + ' ' + s);
     }
     if (r.skirting !== undefined && r.skirting !== null) {
-      if (plain(r.skirting) && tidy(r.skirting.name, LIMITS.name) && pos(r.skirting.height, 1e4)) out.skirting = { name: tidy(r.skirting.name, LIMITS.name), height: r.skirting.height };
-      else bad('room_skirting', at);
+      if (plain(r.skirting) && tidy(r.skirting.name, LIMITS.name) && pos(r.skirting.height, 1e4)) {
+        out.skirting = { name: tidy(r.skirting.name, LIMITS.name), height: r.skirting.height };
+        // pieces (written only when typed; counting them starts when either is set)
+        if (r.skirting.stock !== undefined && r.skirting.stock !== null) { if (pos(r.skirting.stock, 1e5)) out.skirting.stock = r.skirting.stock; else bad('room_skirting', at); }
+        if (r.skirting.caps !== undefined && r.skirting.caps !== null) { if (r.skirting.caps === 'door' || r.skirting.caps === 'none') out.skirting.caps = r.skirting.caps; else bad('room_skirting', at); }
+      } else bad('room_skirting', at);
+    }
+    if (r.wet !== undefined && r.wet !== null) {
+      const w = r.wet;
+      if (plain(w) && pos(w.height, 1e5) && (w.cover === undefined || w.cover === null || pos(w.cover, 1000)) && (w.coats === undefined || w.coats === null || (Number.isInteger(w.coats) && w.coats >= 1 && w.coats <= 20)) && (w.band === undefined || w.band === null || zeroPos(w.band, 1e4))) {
+        out.wet = { height: w.height };
+        if (w.cover > 0) out.wet.cover = w.cover;
+        if (w.coats > 0) out.wet.coats = w.coats;
+        if (w.band > 0) out.wet.band = w.band;
+      } else bad('room_wet', at);
     }
     if (r.start !== undefined && r.start !== null && r.start !== 0) {
       if (Number.isInteger(r.start) && r.start > 0 && r.start < 1e4) out.start = r.start; else bad('room_start', at);   // the edge the paper starts on
+    }
+    if (r.floorStart !== undefined && r.floorStart !== null && r.floorStart !== 'bl') {
+      if (['br', 'tl', 'tr', 'centre', 'joint'].includes(r.floorStart)) out.floorStart = r.floorStart; else bad('room_floorstart', at);   // where the straight floor grid starts (Best start); the corner start is not written
     }
     if (r.pattern !== undefined && r.pattern !== null && r.pattern !== '' && r.pattern !== 'grid') {
       if (FLOOR_PATTERNS.includes(r.pattern)) out.pattern = r.pattern; else bad('room_pattern', at);
@@ -297,21 +325,32 @@ export function tileCount({ outer, holes = [], tile }) {
 }
 export const tilesToOrder = (count, wastePct = 0) => Math.ceil(((count.whole || 0) + (count.cut || 0)) * (1 + (wastePct > 0 ? wastePct : 0) / 100) - 1e-9);
 
+/** Bags of a substrate: ceil(liters x (1 + waste) / liters one bag gives); null when no yield is typed (never a made-up default). volume in mm³. */
+export function bagsOf(volume, substrate) {
+  const y = substrate?.bagYield;
+  if (!(y > 0)) return null;
+  if (!(volume > 0)) return 0;
+  return Math.ceil(volume / 1e6 * (1 + (substrate.waste > 0 ? substrate.waste : 0) / 100) / y - 1e-9);
+}
+
 /** One surface under one finish: the areas as measured, the tiles when it is tiled, the substrate under it, its own volume. */
-export function surfaceOf(finish, m, { outer = null, holes = [], estimate = false, pattern = null, setOut = null } = {}) {
+export function surfaceOf(finish, m, { outer = null, holes = [], estimate = false, pattern = null, floorStart = null, setOut = null } = {}) {
   const out = { gross: m.gross, deductions: m.deductions, net: m.net, tiles: null, substrate: null, volume: 0 };
   if (!finish) return out;
   out.volume = m.net * (finish.thickness || 0);
-  if (finish.substrate) out.substrate = { name: finish.substrate.name, thickness: finish.substrate.thickness, volume: m.net * finish.substrate.thickness };
+  if (finish.substrate) {
+    out.substrate = { name: finish.substrate.name, thickness: finish.substrate.thickness, volume: m.net * finish.substrate.thickness };
+    if (finish.substrate.bagYield > 0) out.substrate.bags = bagsOf(out.substrate.volume, finish.substrate);
+  }
   if (finish.kind === 'tile' && finish.tile && m.net > 0) {
     const T = finish.tile, pitch = (T.length + T.joint) * (T.width + T.joint);
     const measured = !!outer && !estimate;
-    const laid = measured && setOut ? setOut({ shape: { outer, holes }, tile: T, setout: { pattern: pattern || 'grid' }, list: false }) : null;
+    const laid = measured && setOut ? setOut({ shape: { outer, holes }, tile: T, setout: { pattern: pattern || 'grid', ...(floorStart ? { floorStart } : {}) }, list: false }) : null;
     let c;
     if (!measured) c = { whole: 0, cut: Math.ceil(m.net / pitch - 1e-9), cells: 0, estimated: true };
-    else if (pattern && laid) c = laid;
+    else if ((pattern || floorStart) && laid) c = laid;
     else c = tileCount({ outer, holes, tile: T });
-    if (pattern && !laid) c = { ...c, estimated: true };
+    if ((pattern || floorStart) && !laid) c = { ...c, estimated: true };
     out.tiles = { whole: c.whole, cut: c.cut, order: tilesToOrder(c, T.waste), wastePct: T.waste, estimated: !!c.estimated };
     const exact = laid && !laid.estimated;
     const joint = exact ? laid.jointLength : m.net * (1 / (T.length + T.joint) + 1 / (T.width + T.joint));
@@ -350,6 +389,85 @@ function band(edge, from, to, rule) {
   return { m, outer: rect(0, from, edge.length, to), holes, openings: ops.map((o) => o.id) };
 }
 
+/** The turn under which two edges of an outline are taken as in line (a run of short chords on a curved wall is no corner). */
+export const INLINE_TURN = 30;
+/**
+ * The skirting of a room as pieces: inside corners, outside corners, end caps, joiners and stock lengths. `edges` are the room's
+ * edges in order round each ring ({ a, b, ring (0 = the outline, more = an island inside it), wall (null = a separator), length,
+ * openings }): without the points a and b it answers null. A corner turns toward the room (inside) or away from it (outside); the
+ * winding is taken from the ring's own area. A separator's ends give no corner. Two edges within INLINE_TURN degrees are in line.
+ */
+export function skirtingPieces(edges, { cw = 0, stock = 0, caps = 'door' } = {}) {
+  const list = (edges || []).filter((e) => e && e.length > 0);
+  if (!list.length || !list.every((e) => Array.isArray(e.a) && Array.isArray(e.b))) return null;
+  const rings = new Map();
+  for (const e of list) { const k = e.ring || 0; if (!rings.has(k)) rings.set(k, []); rings.get(k).push(e); }
+  const eps = 1e-6;
+  let inside = 0, outside = 0, capsN = 0;
+  const runs = [];
+  for (const [ring, es] of rings) {
+    let area2 = 0;
+    for (const e of es) area2 += e.a[0] * e.b[1] - e.b[0] * e.a[1];
+    const wind = area2 >= 0 ? 1 : -1;
+    // each edge's pieces of skirting: its length less the doors (and their casings)
+    const segs = es.map((e) => {
+      const cuts = [];
+      let end = 0;
+      for (const o of [...(e.openings || [])].filter((x) => x.door).sort((x, y) => x.offset - y.offset)) {
+        const x0 = Math.max(cw ? end : 0, o.offset - cw), x1 = Math.min(e.length, o.offset + o.width + cw);
+        if (cw) end = Math.max(end, x1);
+        if (x1 > x0) cuts.push([x0, x1]);
+      }
+      const out = [];
+      let at = 0;
+      for (const [x0, x1] of cuts) { if (x0 - at > eps) out.push([at, x0]); at = Math.max(at, x1); }
+      if (e.length - at > eps) out.push([at, e.length]);
+      return out;
+    });
+    const n = es.length;
+    const seq = [];   // every piece in order: { len, join (continues the piece before) }
+    const turn = (i) => {
+      const p = es[i], q = es[(i + 1) % n];
+      const d1 = [p.b[0] - p.a[0], p.b[1] - p.a[1]], d2 = [q.b[0] - q.a[0], q.b[1] - q.a[1]];
+      return Math.atan2(d1[0] * d2[1] - d1[1] * d2[0], d1[0] * d2[0] + d1[1] * d2[1]);
+    };
+    for (let i = 0; i < n; i++) {
+      const prev = es[(i + n - 1) % n], mine = segs[i], before = segs[(i + n - 1) % n];
+      const touchesStart = mine.length && mine[0][0] <= eps, prevTouchesEnd = before.length && before[before.length - 1][1] >= prev.length - eps;
+      const t = n > 1 ? turn((i + n - 1) % n) : 0;
+      const inline = Math.abs(t) < INLINE_TURN * Math.PI / 180;
+      const real = es[i].wall !== null && prev.wall !== null && n > 1 && Math.hypot(prev.b[0] - es[i].a[0], prev.b[1] - es[i].a[1]) < 5;
+      const joined = touchesStart && prevTouchesEnd && real && inline;
+      if (touchesStart && prevTouchesEnd && real && !inline) {
+        const sgn = Math.sign(t) * wind;
+        if (ring === 0 ? sgn > 0 : sgn < 0) inside++; else outside++;
+      }
+      mine.forEach(([x0, x1], k) => {
+        seq.push({ len: x1 - x0, join: k === 0 && joined });
+        if (x0 > eps) capsN++;                       // the piece starts at a door
+        if (x1 < es[i].length - eps) capsN++;        // the piece stops at a door
+      });
+    }
+    // runs: a piece continues the one before when it is joined; the first of a ring that is all joined makes one run
+    if (!seq.length) continue;
+    let start = seq.findIndex((p) => !p.join);
+    if (start < 0) { runs.push(seq.reduce((s, p) => s + p.len, 0)); continue; }
+    let cur = 0;
+    for (let k = 0; k < seq.length; k++) {
+      const p = seq[(start + k) % seq.length];
+      if (!p.join && k > 0) { runs.push(cur); cur = 0; }
+      cur += p.len;
+    }
+    runs.push(cur);
+  }
+  const out = { inside, outside, caps: caps === 'none' ? 0 : capsN, joiners: null, lengths: null, runs: runs.length };
+  if (stock > 0) {
+    out.joiners = runs.reduce((s, r) => s + Math.max(0, Math.ceil(r / stock - 1e-9) - 1), 0);
+    out.lengths = stockPieces(runs, stock);
+  }
+  return out;
+}
+
 export function roomFinishes(doc, rooms, { rules = {}, setOut = null } = {}) {
   const rows = [];
   const fin = (id) => finishById(doc, id);
@@ -370,7 +488,7 @@ export function roomFinishes(doc, rooms, { rules = {}, setOut = null } = {}) {
       }
       if (own) {
         const net = Math.max(0, m.net - taken);
-        push(room, surface, own, {}, surfaceOf(own, taken > 0 ? { gross: m.gross, deductions: m.deductions + taken, net } : m, { outer: shape.outer, holes: shape.holes || [], estimate: taken > 0, setOut, pattern: surface === 'floor' ? set.pattern || null : null }));
+        push(room, surface, own, {}, surfaceOf(own, taken > 0 ? { gross: m.gross, deductions: m.deductions + taken, net } : m, { outer: shape.outer, holes: shape.holes || [], estimate: taken > 0, setOut, pattern: surface === 'floor' ? set.pattern || null : null, floorStart: surface === 'floor' ? set.floorStart || null : null }));
       }
     }
     // ---- walls: each stretch, the zones' bands first, the room's wall finish on what they leave
@@ -407,7 +525,32 @@ export function roomFinishes(doc, rooms, { rules = {}, setOut = null } = {}) {
         });
       });
       const m = measure(len, doors.map((d) => d.w));
-      push(room, 'skirting', null, { name: set.skirting.name, to: set.skirting.height, length: m.net, openings: doors.map((d) => d.id) }, { gross: m.gross, deductions: m.deductions, net: m.net, tiles: null, substrate: null, volume: 0 });
+      const pieces = (set.skirting.stock > 0 || set.skirting.caps) ? skirtingPieces(room.edges || [], { cw, stock: set.skirting.stock || 0, caps: set.skirting.caps || 'door' }) : null;
+      push(room, 'skirting', null, { name: set.skirting.name, to: set.skirting.height, length: m.net, openings: doors.map((d) => d.id), ...(pieces ? { pieces } : {}) }, { gross: m.gross, deductions: m.deductions, net: m.net, tiles: null, substrate: null, volume: 0 });
+    }
+    // ---- wet room: waterproofing of the floor and the walls up to a height, and the band along the floor edge
+    if (set.wet && room.floor) {
+      const w = set.wet, H = w.height;
+      const floor = Math.max(0, polyArea(room.floor.outer) - (room.floor.holes || []).reduce((s, h) => s + polyArea(h), 0));
+      let wall = 0, edgeLen = 0, doorW = 0;
+      for (const e of room.edges || []) {
+        if (e.wall === null || !(e.length > 0)) continue;
+        let w0 = e.length, dw = 0, win = 0;
+        const doors = (e.openings || []).filter((o) => o.door).map((o) => [Math.max(0, o.offset), Math.min(e.length, o.offset + o.width)]).sort((x, y) => x[0] - y[0]);
+        let end = 0;
+        for (const [x0, x1] of doors) { const a = Math.max(x0, end); if (x1 > a) dw += x1 - a; end = Math.max(end, x1); }
+        for (const o of e.openings || []) {
+          if (o.door) continue;
+          const x0 = Math.max(0, o.offset), x1 = Math.min(e.length, o.offset + o.width), y0 = Math.max(0, o.sill || 0), y1 = Math.min(H, (o.sill || 0) + o.height);
+          if (x1 > x0 && y1 > y0) win += (x1 - x0) * (y1 - y0);
+        }
+        w0 -= dw; wall += Math.max(0, w0 * H - win); edgeLen += e.length; doorW += dw;
+      }
+      const corners = skirtingPieces(room.edges || [], { cw: 0, stock: 0, caps: 'none' });
+      const inside = corners ? corners.inside : 0;
+      const area = floor + wall, coats = w.coats || 1;
+      const band = (edgeLen - doorW) + inside * H;
+      push(room, 'waterproofing', null, { name: '', to: H, length: band, openings: [], wet: { height: H, floor, walls: wall, area, coats, cover: w.cover || null, litres: w.cover > 0 ? area / 1e6 * coats / w.cover : null, bandWidth: w.band || null, bandLength: band, inside } }, { gross: area, deductions: 0, net: area, tiles: null, substrate: null, volume: 0 });
     }
   }
   // ---- offcuts: one pool of leftovers per finish that asks for it

@@ -127,6 +127,70 @@ try {
   await open(saved, 'Again');
   ok((await last()).dir?.kind === 'line' && nearRel(await vol(), v0, 1e-9), 'reopened: same direction, same volume');
 
+  // ---- 0.16 MW.1073: the End list along a line (mesh kernel, before Exact Solids goes on in section 7)
+  console.log('\n== 6b. Up to a vertex, a face, an offset and the next face along a line (End list in the panel)');
+  const t30 = Math.tan(30 * D);
+  const upJson = () => pc(() => {
+    const { P, S } = window.partcraft, part = P.newPart('UpTo'), D2 = Math.PI / 180;
+    const b = S.newSketch(); S.addLine(b, [0, 0], [50 * Math.sin(30 * D2), 50 * Math.cos(30 * D2)], { construction: true });
+    P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: b });
+    const c = S.newSketch(); S.addRect(c, [-10, -10], [10, 10]);
+    const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: c });
+    P.addFeature(part, 'extrude', { sketch: s2.id, depth: 40 });
+    return P.toJSON(part);
+  });
+  const setEnd = async (label) => {
+    const sel = page.locator('[data-props] select').filter({ has: page.locator('option', { hasText: 'Up to vertex' }) }).first();
+    ok(await sel.isEnabled(), 'the End list is enabled with Direction Along a line');
+    await sel.selectOption({ label }); await settle();
+  };
+  const edit = (fn, arg) => pc(([src, a]) => { const p = window.partcraft, f = p.part.features.at(-1); new Function('f', 'a', src)(f, a); p.rebuild(); }, [fn, arg]);
+  await open(await upJson(), 'UpTo');
+  await direction('Along a line'); await pickLine();
+  await setEnd('Up to vertex');
+  r = await last();
+  ok(r.status === 'error' && /vertex/i.test(r.message), `no vertex picked yet: ${r.message}`);
+  await edit("f.vertex = { kind: 'fixed', p: [3, 40, 7] };");
+  r = await last();
+  ok(r.status === 'ok' && !r.message && nearRel(await vol(), 16000, 1e-6), `Up to a vertex 40 up: volume ${await vol()} (16000), "${r.message}"`);
+  ok(await vertex([-10 + 40 * t30, 40, 10], 1e-3) && await vertex([-10, 0, 10], 1e-3), 'the top cap is the square moved 40 tan 30 = 23.094 along x');
+  await shot('mw1073-1-vertex');
+  await edit("f.vertex = { kind: 'fixed', p: [3, 55, 7] };");
+  ok(nearRel(await vol(), 22000, 1e-6), `the vertex at 55: volume ${await vol()} (22000)`);
+  await edit("f.end = 'upto'; delete f.vertex; f.upto = { kind: 'fixed', n: [0, 1, 0], o: [0, 25, 0] };");
+  ok(nearRel(await vol(), 10000, 1e-6), `Up to a plane parallel to the sketch at 25: ${await vol()} (10000)`);
+  await edit("f.end = 'offset'; f.offset = 5;");
+  ok(nearRel(await vol(), 8000, 1e-6), `Offset 5 short: ${await vol()} (8000)`);
+  const a20 = 20 * D, ht = 25 * Math.cos(a20) / (t30 * Math.sin(a20) + Math.cos(a20));
+  await edit("f.end = 'upto'; delete f.offset; f.upto = { kind: 'fixed', n: [Math.sin(20 * Math.PI / 180), Math.cos(20 * Math.PI / 180), 0], o: [0, 25, 0] };");
+  ok(nearRel(await vol(), 400 * ht, 1e-6), `Up to a plane tilted 20 degrees: ${await vol()} (${(400 * ht).toFixed(4)})`);
+  await shot('mw1073-2-tilted');
+  await edit("f.upto = { kind: 'fixed', n: [Math.cos(30 * Math.PI / 180), -Math.sin(30 * Math.PI / 180), 0], o: [80, 0, 0] };");
+  r = await last();
+  ok(r.status === 'error' && /parallel/i.test(r.message), `a line parallel to the target plane: ${r.message}`);
+  await edit("f.upto = { kind: 'fixed', n: [0, 1, 0], o: [0, -5, 0] };");
+  r = await last();
+  ok(r.status === 'error' && /behind/i.test(r.message), `a target behind the sketch: ${r.message}`);
+  await edit("f.upto = { kind: 'fixed', n: [0, 1, 0], o: [0, 25, 0] }; f.two = true; f.depth2 = 5;");
+  r = await last();
+  ok(r.status === 'error' && r.message.length > 5, `two directions: ${r.message}`);
+  await edit("delete f.two; delete f.depth2;");
+  const saved8 = await pc(() => window.partcraft.P.toJSON(window.partcraft.part)), v8 = await vol();
+  await open(saved8, 'UpToAgain');
+  ok((await last()).status === 'ok' && nearRel(await vol(), v8, 1e-9), 'save and reopen: same volume');
+  // the next face: a block above (a second feature earlier in the history is simplest through the model)
+  await pc(() => {
+    const p = window.partcraft, { P, S } = p, f = p.part.features.at(-1), sk = S.newSketch(); S.addRect(sk, [-60, -60], [60, 60]);
+    const s0 = P.addFeature(p.part, 'sketch', { plane: { kind: 'fixed', n: [0, 1, 0], o: [0, 50, 0] }, sketch: sk });
+    const blk = P.addFeature(p.part, 'extrude', { sketch: s0.id, depth: 10 });
+    p.part.features.splice(p.part.features.indexOf(f), 0, ...p.part.features.splice(-2, 2));
+    f.end = 'next'; delete f.upto; p.rebuild();
+  });
+  await settle();
+  r = await last();
+  ok(r.status === 'ok' && nearRel(await vol(), 120 * 120 * 10 + 400 * 50, 1e-6), `Up to the next face, a block above: ${await vol()} (${120 * 120 * 10 + 400 * 50}): ${r.message}`);
+  await shot('mw1073-3-next');
+
   console.log('\n== 7. Exact Solids on: the add-on builds it, the same shape');
   await open(await partJson(false, 30), 'Boss');
   await direction('Along a line'); await pickLine(); await typeDepth(40);

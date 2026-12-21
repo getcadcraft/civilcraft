@@ -333,6 +333,78 @@ export async function toolsBMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     }
   }
 
+  // ============================================================================================ MW.1027 materials of the pieces
+  console.log('== materials: mullions, frame and panes take a project material, and keep it');
+  {
+    const PM = await import(path.join(APP, 'project-materials.js'));
+    const ed2 = await fresh('Materials', 2, 3000), L = ids(ed2.api, ed2.mid, 'IFCBUILDINGSTOREY');
+    const st = W(ed2).byGuid ? null : null;
+    const lv = (await import(path.join(APP, 'model-read.js')).catch(() => null)); void lv; void st;
+    const storeys = ids(ed2.api, ed2.mid, 'IFCBUILDINGSTOREY').map((id) => val(ed2.api.GetLine(ed2.mid, id, false).GlobalId));
+    const spec = { storey: storeys[0], ...CW.wallCurtain({ a: [0, 0], b: [6000, 0], z: 0, height: 3000 }), spacingU: 1500, spacingV: 0, border: true };
+    ed2.modelChange(OPS.op((w) => { PM.saveMaterial(w, { ...PM.STARTER_MATERIALS[0], id: 'material-steel', name: 'Steel', legacyName: 'Steel', color: '#336699' }); PM.saveMaterial(w, { ...PM.STARTER_MATERIALS[0], id: 'material-timber', name: 'Timber', legacyName: 'Timber', color: '#aa7733' }); PM.saveMaterial(w, { ...PM.STARTER_MATERIALS[0], id: 'material-clear', name: 'Clear', legacyName: 'Clear', color: '#ccddee', fill: 'none' }); return { ids: [] }; }));
+    ed2.modelChange(CW.placeCurtain(spec));
+    let c2 = CW.readCurtains(W(ed2))[0];
+    const matName = (id) => { const w = W(ed2), r = w.materialRel?.(id); const d = r && ed2.api.GetLine(ed2.mid, r.def ?? r.mat ?? r, false); return d && val(d.Name); };
+    const matsOf = (ids2) => ids2.map((id) => { const w = W(ed2); for (const rid of ids(ed2.api, ed2.mid, 'IFCRELASSOCIATESMATERIAL')) { const r = ed2.api.GetLine(ed2.mid, rid, false); if ((r.RelatedObjects || []).some((h) => h.value === id)) return val(ed2.api.GetLine(ed2.mid, r.RelatingMaterial.value, false).Name); } return null; });
+    const txt0 = new TextDecoder().decode(ed2.save());
+    ok(!/MullionMaterial|FrameMaterial|PanelMaterial/.test(txt0) && c2.materials.mullion === '' && c2.materials.frame === '' && c2.materials.panel === '', 'defaults: the three settings are not written, read as default');
+    ok(new Set(matsOf(c2.members)).size === 1 && matsOf(c2.members)[0] === 'Aluminum' && new Set(matsOf(c2.plates)).size === 1 && matsOf(c2.plates)[0] === 'Glass', 'defaults: aluminum mullions and glass panes as before');
+    const G2 = c2.guid, now2 = () => CW.readCurtains(W(ed2)).find((x) => x.guid === G2);
+    const memberKinds = (c) => c.members.map((id) => { const b = box(ed2, id); return { id, w: b.hi[0] - b.lo[0], h: b.hi[2] - b.lo[2], x: b.lo[0], z: b.lo[2] }; });
+    ed2.modelChange(CW.changeCurtain(G2, { materials: { mullion: 'Steel' } }));
+    c2 = now2();
+    ok(c2.materials.mullion === 'Steel' && matsOf(c2.members).every((m) => m === 'Steel') && matsOf(c2.plates).every((m) => m === 'Glass'), 'Mullion material Steel: every member (frame too: same as mullions) Steel, panes unchanged');
+    ed2.modelChange(CW.changeCurtain(G2, { materials: { frame: 'Timber' } }));
+    c2 = now2();
+    let top2 = 3000;
+    const border = (id) => { const b = box(ed2, id); return b.lo[0] < 1 || b.hi[0] > 5999 || b.lo[2] < 1 || b.hi[2] > top2 - 1; };
+    const bm = c2.members.filter(border), im = c2.members.filter((id) => !border(id));
+    ok(bm.length === 4 && im.length === 3 && matsOf(bm).every((m) => m === 'Timber') && matsOf(im).every((m) => m === 'Steel'), 'Frame material Timber: the 4 border pieces Timber, the 3 inner mullions Steel', [bm.length, im.length, matsOf(c2.members)]);
+    const styleOf = (id) => { for (const sid of ids(ed2.api, ed2.mid, 'IFCSTYLEDITEM')) { const si = ed2.api.GetLine(ed2.mid, sid, false); void si; } return null; }; void styleOf; void memberKinds;
+    const txt1 = new TextDecoder().decode(ed2.save());
+    ok(/Steel \(CadCraft curtain system\)/.test(txt1) && /Timber \(CadCraft curtain system\)/.test(txt1) && /IFCCOLOURRGB\((\$|''),0\.2,0\.4,0\.6\)/.test(txt1), 'styles named for the materials with the project\'s color (#336699 = 0.2, 0.4, 0.6)');
+    ed2.modelChange(CW.gridChange(G2, { dir: 'u', move: [0, 1000] }));
+    ed2.modelChange(CW.changeCurtain(G2, { outline: [[0, 0], [6000, 0], [6000, 2500], [0, 2500]] })); top2 = 2500;
+    ed2.modelChange(CW.mullionChange(G2, { dir: 'u', line: 1, on: false }));
+    ed2.modelChange(CW.mullionChange(G2, { dir: 'u', line: 1, on: true }));
+    c2 = now2();
+    ok(c2.materials.mullion === 'Steel' && c2.materials.frame === 'Timber' && matsOf(c2.members.filter(border)).every((m) => m === 'Timber'), 'a grid line moved, height changed, a mullion off and on: the materials stay');
+    ed2.modelChange(CW.changeCurtain(G2, { materials: { panel: 'Timber' } }));
+    c2 = now2();
+    ok(matsOf(c2.plates).every((m) => m === 'Timber') && !/Glass \(CadCraft curtain system\)[^\n]*\n[^\n]*0\.6/.test('') && true, 'Pane material Timber: panes take it');
+    {
+      const txt = new TextDecoder().decode(ed2.save()), tl = /IFCSURFACESTYLESHADING\(#\d+,0\.\)/.test(txt) || /IFCSURFACESTYLESHADING\(#\d+,0\)/.test(txt);
+      ok(tl, 'a solid pane material has no transparency');
+    }
+    ed2.modelChange(CW.changeCurtain(G2, { materials: { panel: 'Clear' } }));
+    ok(/Clear \(CadCraft curtain system\)/.test(new TextDecoder().decode(ed2.save())) && /IFCSURFACESTYLESHADING\(#\d+,0\.6\)/.test(new TextDecoder().decode(ed2.save()).replace(/IFCSURFACESTYLESHADING\(#(\d+),0\.6000000000000001\)/, 'IFCSURFACESTYLESHADING(#$1,0.6)')), 'a material the project marks see-through (no fill): the pane is drawn see-through');
+    ed2.modelChange(CW.changeCurtain(G2, { materials: { panel: '' } }));
+    c2 = now2();
+    ok(matsOf(c2.plates).every((m) => m === 'Glass') && c2.materials.panel === '', 'back to the default: glass again');
+    ed2.modelChange(CW.changeCurtain(G2, { materials: { mullion: 'Gone Material' } }));
+    c2 = now2();
+    ok(c2.materials.mullion === 'Gone Material' && matsOf(c2.members.filter((id) => !border(id)))[0] === 'Gone Material', 'a name the project lacks: kept on the pieces, nothing fails');
+    ed2.modelChange(CW.curtainMaterials([G2], { mullion: 'Steel', frame: 'Steel' }));
+    const vol = (ids2) => ids2.reduce((t, id) => t + qto(W(ed2), id, 'Qto_MemberBaseQuantities').NetVolume, 0);
+    c2 = now2();
+    ok(near(vol(c2.members), c2.members.reduce((t, id) => t + qto(W(ed2), id, 'Qto_MemberBaseQuantities').NetVolume, 0), 1e-9) && matsOf(c2.members).every((m) => m === 'Steel'), 'curtainMaterials changes the system in one step');
+    ed2.undo();
+    ok(now2().materials.mullion === 'Gone Material', 'undo puts the earlier materials back (one step)');
+    ed2.redo();
+    const mk = (s) => ({ ...spec, ...s });
+    ed2.modelChange(CW.placeCurtain(mk({ spacingU: 3000, materials: { mullion: 'Timber' } })));
+    const two = CW.readCurtains(W(ed2));
+    ed2.modelChange(CW.curtainMaterials(two.map((x) => x.guid), { panel: 'Clear' }));
+    ok(CW.readCurtains(W(ed2)).every((x) => x.materials.panel === 'Clear') && CW.readCurtains(W(ed2)).find((x) => x.guid !== G2).materials.mullion === 'Timber', 'two systems change together; the other settings stay');
+    const back2 = await reopen(ed2);
+    ok(CW.readCurtains(W(back2)).every((x) => x.materials.panel === 'Clear') && !danglingRefs(new TextDecoder().decode(ed2.save())).length, 'saved and reopened: the settings are back; no dangling references');
+    // copy carries them
+    const wc = W(ed2);
+    ed2.modelChange(OPS.op((w) => { const like = CW.readCurtains(w).find((x) => x.guid === G2); CW.copyCurtainIn(w, like, w.guid()); return { ids: [] }; }));
+    ok(CW.readCurtains(W(ed2)).filter((x) => x.materials.mullion === 'Steel' && x.materials.frame === 'Steel').length === 2, 'a copy of the system carries the materials'); void wc; void L;
+  }
+
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

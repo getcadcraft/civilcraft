@@ -865,6 +865,43 @@ section('path', () => {
   ok(run.ids.length === 1 && Math.abs(run.report.path.radius - 5) < 1e-12 && run.report.path.lines === 2, 'path: the command adds one curve and reports the measured radius');
 });
 
+// ------------------------------------------------------------------------------------------------ MW.1089
+section('arc3', () => {
+  const r = C.arc3([0, 0, 0], [10, 0, 10], [20, 0, 0]);
+  ok(near(r.radius, 10, 1e-9) && V.dist(r.center, [10, 0, 0]) < 1e-9 && near(r.angle, Math.PI, 1e-12) && near(r.length, 10 * Math.PI, 1e-9), 'arc3: half circle of radius 10 about 10, 0, 0', JSON.stringify([r.radius, r.center, r.angle]));
+  let off = 0;
+  for (let i = 0; i <= 200; i++) off = Math.max(off, Math.abs(V.dist(C.point(r.curve, i / 200), r.center) - 10));
+  ok(off < 1e-9, 'arc3: every point of the curve at the radius', String(off));
+  const e = C.endsOf(r.curve);
+  ok(V.dist(e.start, [0, 0, 0]) < 1e-9 && V.dist(e.end, [20, 0, 0]) < 1e-9 && V.dist(C.point(r.curve, 0.5), [10, 0, 10]) < 1e-9, 'arc3: start, middle and end met');
+  ok(near(C.arcLength(r.curve), 31.4159265, 1e-6), 'arc3: measured length 31.416');
+  const L = C.arc3([10, 0, 0], [-10, 0, 0], [0, -10, 0]);
+  ok(near(L.angle, 1.5 * Math.PI, 1e-12) && near(L.length, 47.1238898, 1e-6) && near(C.arcLength(L.curve), 47.1238898, 1e-6), 'arc3: the long way round, 270 degrees, length 47.124', String(L.angle));
+  const eL = C.endsOf(L.curve);
+  ok(V.dist(eL.end, [0, -10, 0]) < 1e-9 && V.dist(C.point(L.curve, 1 / 3), [-10, 0, 0]) > -1, 'arc3: long arc ends on the third point');
+  let hit = 1e9; for (let i = 0; i <= 400; i++) hit = Math.min(hit, V.dist(C.point(L.curve, i / 400), [-10, 0, 0]));
+  ok(hit < 0.1, 'arc3: the long arc passes the second point', String(hit));
+  const W = C.arc3([0, 0, 0], [10, 0, 10], [20, 0, 0], true);
+  ok(near(W.angle, 2 * Math.PI, 1e-12) && near(C.arcLength(W.curve), 20 * Math.PI, 1e-6) && V.dist(C.endsOf(W.curve).start, C.endsOf(W.curve).end) < 1e-9, 'arc3: whole circle 62.832, closed');
+  const tilt = C.arc3([1, 2, 3], [4, 6, 3], [7, 2, 9]);
+  let o2 = 0; for (let i = 0; i <= 100; i++) o2 = Math.max(o2, Math.abs(V.dist(C.point(tilt.curve, i / 100), tilt.center) - tilt.radius));
+  ok(o2 < 1e-9 && V.dist(C.endsOf(tilt.curve).end, [7, 2, 9]) < 1e-9, 'arc3: a slanted plane stays on its circle', String(o2));
+  for (const [nm, pts] of [['one line', [[0, 0, 0], [5, 5, 5], [10, 10, 10]]], ['equal points', [[0, 0, 0], [0, 0, 0], [5, 0, 0]]], ['a long thin sliver', [[0, 0, 0], [1e6, 1e-5, 0], [2e6, 0, 0]]]]) {
+    let x = null; try { C.arc3(...pts); } catch (q) { x = q; }
+    ok(x && x.code === 'nurbs.err.arc3_line', 'arc3: ' + nm + ' refused');
+  }
+  let x = null; try { T.run(Dc.newDoc(), 'curve.arc3', { points: [[0, 0, 0], [1, 0, 1], [2, 0, 0], [3, 0, 0]] }); } catch (q) { x = q; }
+  ok(x && x.code === 'nurbs.err.arc3_many', 'arc3: four points refused in words');
+  const run = T.run(Dc.newDoc(), 'curve.arc3', { points: [[0, 0, 0], [10, 0, 10], [20, 0, 0]] });
+  ok(run.ids.length === 1 && near(run.report.arc3.radius, 10, 1e-9), 'arc3: the command adds one curve and reports the radius');
+  const ln = T.run(Dc.newDoc(), 'curve.line', { points: [[0, 0, 0], [10, 20, 30]] });
+  ok(near(ln.report.line.length, 37.4165739, 1e-6) && ln.doc.items.at(-1).curve.deg === 1, 'line: 37.417 mm, degree 1');
+  x = null; try { T.run(Dc.newDoc(), 'curve.line', { points: [[1, 1, 1], [1, 1, 1]] }); } catch (q) { x = q; }
+  ok(x && x.code === 'nurbs.err.cv_count', 'line: equal points refused');
+  x = null; try { T.run(Dc.newDoc(), 'curve.line', { points: [[0, 0, 0], [1, 1, 1], [2, 2, 2]] }); } catch (q) { x = q; }
+  ok(x && x.code === 'nurbs.err.line_many', 'line: three points refused in words');
+});
+
 section('join-mixed', () => {
   let d = Dc.newDoc();
   const add = (c, name) => { const x = Dc.add(d, 'curve', c, { name }); d = x.doc; return x.id; };

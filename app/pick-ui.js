@@ -247,7 +247,7 @@ export function mountPick(ctx) {
     const fg = ctx.flUi.grip(ST.sel);   // 0.4 V14: a feature line's vertices
     if (fg) { const h = test(fg.list, fg.label, fg.get, fg.keys || null); return h && fg.apply ? { ...h, apply: fg.apply } : h; }   // apply: 0.12 SU.2168, a line with tangent curves is moved by its PIs (features-edit-ui.js)
     const pc = ST.sel?.kind === 'parcel' ? ctx.pcUi.find(ST.sel.id) : null;   // 0.15 MW.835: a selected parcel's corners drag like a pad's
-    if (pc) return test(pc.pts, t('pc.undo.corner'), () => ctx.pcUi.find(pc.id)?.pts, ST.project.keysOf('parcels', pc.id));
+    if (pc) return pc.members?.length ? null : test(pc.pts, t('pc.undo.corner'), () => ctx.pcUi.find(pc.id)?.pts, ST.project.keysOf('parcels', pc.id));
     if (d) return test(d.pts, t('cv.undo.pad.corner'), () => ctx.findPad(d.id)?.pts, ST.project.keysOf('pads', d.id));
     const st = ctx.selStruct();
     if (st && test([st], '', null)) { const list = ctx.net().structures; return { list, i: list.indexOf(st), label: t('cv.undo.st.move'), get: () => ctx.net()?.structures, keys: ['k:network'] }; }

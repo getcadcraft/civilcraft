@@ -93,7 +93,7 @@ GIS ကိရိယာများသည် ဤခလုတ်များထဲ
 
 | ခလုတ် | ဘယ်မှာလဲ | ဘာလုပ်သလဲ |
 |---|---|---|
-| {{ui:Open the sample site}} | ဗလာ plan ပေါ်ရှိ ဘောက်စ် | နမူနာ survey ကို တင်ပါသည် (ချိတ်ဆက်မှု လိုအပ်ပါသည်၊ CivilCraft ကို offline အသုံးပြုရန် သိမ်းထားခြင်း မရှိမှသာ)။ |
+| {{ui:Try a sample file}} | ဗလာ plan ပေါ်ရှိ ဘောက်စ် | နမူနာ survey ကို တင်ပါသည် (ချိတ်ဆက်မှု လိုအပ်ပါသည်၊ CivilCraft ကို offline အသုံးပြုရန် သိမ်းထားခြင်း မရှိမှသာ)။ |
 | {{ui:Remove the boundary}} | ဘယ်ဘက် panel၊ Surface | အပြင်ဘက် boundary ကို ဖယ်ပါသည်။ |
 | {{ui:Remove drawn breaklines}} | ဘယ်ဘက် panel၊ Surface | ကိရိယာဖြင့် ဆွဲထားသော breakline အားလုံးကို ဖယ်ပါသည် (breakline အုပ်စုများ မဟုတ်ပါ)။ |
 | {{ui:Rebuild the surface from the points}} | ဘယ်ဘက် panel၊ Surface (LandXML မျက်နှာပြင်သာ) | LandXML TIN ကို ဖျက်ပြီး points မှ တည်ဆောက်ပါသည်; ပြန်မဖျက်နိုင်ပါ။ |

@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, labCookie, machine, BASE } from '../gpu-remote/browser.mjs';
-import { boxStep, MODEL_BOARD } from './kicad-step-fixture.mjs';
+import { boxStep, boxVrml, MODEL_BOARD } from './kicad-step-fixture.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(HERE, '../../tmp/shots/partcraft-kicad-models');
@@ -52,7 +52,8 @@ const openBoard = async () => {
 const dir = path.join(OUT, 'models');
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir, { recursive: true });
-for (const [name, body] of [['r_0805.step', boxStep('r', [-1, -0.5, 0], [1, 0.5, 0.6])], ['JACK.stp', boxStep('jack', [0, -1, 0], [4, 1, 3])], ['soic8.wrl', '#VRML V2.0 utf8\n'], ['readme.txt', 'x']]) fs.writeFileSync(path.join(dir, name), body);
+// 0.16 MW.1088: R1 from a VRML file (a box 0.63 x 0.315 x 0.2 file units = 1.6 x 0.8 x 0.5 mm at 2.54, red, with an Inline that is never fetched), J1 from STEP although a (bad) jack.wrl is there too, U1's .wrl has no faces
+for (const [name, body] of [['r_0805.wrl', boxVrml([-0.315, -0.1575, 0], [0.315, 0.1575, 0.2], [1, 0, 0], 'Inline { url "http://127.0.0.1:9/never.wrl" }')], ['JACK.stp', boxStep('jack', [0, -1, 0], [4, 1, 3])], ['jack.wrl', 'not vrml'], ['soic8.wrl', '#VRML V2.0 utf8\n# nothing\nShape { }\n'], ['readme.txt', 'x']]) fs.writeFileSync(path.join(dir, name), body);
 try {
   await fresh();
   console.log(await machine(page));
@@ -71,22 +72,47 @@ try {
   await fresh();
   await openBoard();
     await page.setInputFiles('dialog[open] [data-kicad-folder-input]', dir);
-  await page.waitForFunction(() => /Part models for/.test(document.querySelector('dialog[open] #pc-ask-h')?.textContent || '') && /Placed/.test(document.querySelector('dialog[open] .pc-dialog-text')?.textContent || ''), null, { timeout: 90000 });
+  await page.waitForFunction(() => /Part models for/.test(document.querySelector('dialog[open] #pc-ask-h')?.textContent || '') && /from VRML/.test(document.querySelector('dialog[open] .pc-dialog-text')?.textContent || ''), null, { timeout: 90000 });
   const rep = await page.$eval('dialog[open] .pc-dialog-text', (e) => e.textContent);
-  ok(/Placed 2 parts as models from 2 STEP files/.test(rep) && /Left as boxes \(2\)/.test(rep) && /U1 \(only a \.wrl/.test(rep) && /X1 \(the footprint names no model\)/.test(rep), 'the report: ' + rep.slice(0, 260));
+  ok(/1 from STEP, 1 from VRML, 2 left as boxes/.test(rep) && /U1 \(soic8\.wrl has no faces/.test(rep) && /X1 \(the footprint names no model\)/.test(rep) && /VRML numbers are read as 2\.54 mm per file unit/.test(rep) && !/times too (small|large)/.test(rep), 'the report: ' + rep.slice(0, 400));
+  ok((await Promise.all(['unit1', 'unit25.4'].map((k) => page.$('dialog[open] button[data-key="' + k + '"]')))).every(Boolean) && !(await page.$('dialog[open] button[data-key="unit2.54"]')), 'the unit buttons: 1 mm and 25.4 mm (2.54 is the one in use)');
   await shot('02-report');
+  await shot('02b-report');
+  const unitSwitch = true;
+  void unitSwitch;
   await okBtn();
   await page.evaluate(() => window.partcraft.built());
   const s1 = await summary();
   ok(imports(s1).join() === 'R1,J1' && s1.bad === 0, 'R1 and J1 are imported solids, every feature rebuilds: ' + s1.types.join(' '));
-  const want = 50 * 30 * 1.6 + 1.2 + 24 + 6 * 4 * 2 + 2 * 2 * 2.5;
+  const want = 50 * 30 * 1.6 + 1.6002 * 0.8001 * 0.508 + 24 + 6 * 4 * 2 + 2 * 2 * 2.5;
   ok(s1.vol && Math.abs(s1.vol / want - 1) < 0.01, `volume ${s1.vol && s1.vol.toFixed(1)} (expect about ${want.toFixed(1)}: board + two models + two boxes)`);
   ok(s1.bbox && near(s1.bbox.min[1], -4.6) && near(s1.bbox.max[1], 2.5), 'the back-side model hangs 4.6 mm under the top face: ' + JSON.stringify(s1.bbox));
   // the model sits where it should: R1 on the top face at x 19.5..20.5 (a vertical slice would need the mesh; the volume above and the bbox are the check, and the sketch of its box is gone)
   ok(!(s1.types.includes('extrude:R1') || s1.types.includes('extrude:J1')), 'the boxes of R1 and J1 are replaced');
   const status = await page.evaluate(() => document.querySelector('[data-status]')?.textContent || '');
-  ok(/2 parts placed as models, 2 stay boxes/.test(status), 'status: ' + status.trim());
+  ok(/1 parts from STEP, 1 from VRML, 2 stay boxes/.test(status), 'status: ' + status.trim());
   await shot('03-models');
+
+  // ---- 2b: the unit
+  await fresh();
+  await openBoard();
+  await page.setInputFiles('dialog[open] [data-kicad-folder-input]', dir);
+  await page.waitForFunction(() => /from VRML/.test(document.querySelector('dialog[open] .pc-dialog-text')?.textContent || ''), null, { timeout: 90000 });
+  await page.click('dialog[open] button[data-key="unit1"]');
+  await page.waitForFunction(() => /per file unit/.test(document.querySelector('dialog[open] .pc-dialog-text')?.textContent || '') && /too small/.test(document.querySelector('dialog[open] .pc-dialog-text')?.textContent || ''), null, { timeout: 90000 });
+  const rep1 = await page.$eval('dialog[open] .pc-dialog-text', (e) => e.textContent);
+  ok(/read as 1 mm per file unit/.test(rep1) && /r_0805\.wrl looks [\d.]+ times too small: check the unit/.test(rep1), 'unit 1 mm: the report says too small: ' + rep1.slice(0, 500));
+  await shot('02c-unit1');
+  await okBtn();
+  await page.evaluate(() => window.partcraft.built());
+  const u1 = await summary();
+  ok(imports(u1).join() === 'R1,J1' && u1.bad === 0 && Math.abs(u1.vol - (want - 1.6002 * 0.8001 * 0.508 + 0.63 * 0.315 * 0.2)) < 0.5, 'unit 1: the VRML model is 0.63 mm long (volume ' + (u1.vol && u1.vol.toFixed(2)) + ')');
+  await page.click('.pc-tools [data-cmd="undo"]');
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.partcraft.built());
+  const u2 = await summary();
+  ok(imports(u2).join() === 'R1,J1' && u2.bad === 0 && Math.abs(u2.vol - s1.vol) < 0.01, 'one Undo brings 2.54 back (volume ' + (u2.vol && u2.vol.toFixed(2)) + ' = ' + (s1.vol && s1.vol.toFixed(2)) + ')');
+  await shot('02d-undone');
 
   // ---- 3: save and reopen
   await page.evaluate(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); window.__saved = P.toJSON(window.partcraft.part); await window.partcraft.openText(P.toJSON(P.newPart('Other')), 'Other.partcraft.json'); await window.partcraft.built(); });
@@ -98,7 +124,7 @@ try {
   await fresh();
   await openBoard();
   await page.setInputFiles('dialog[open] [data-kicad-folder-input]', dir);
-  await page.waitForFunction(() => /Placed/.test(document.querySelector('dialog[open] .pc-dialog-text')?.textContent || ''), null, { timeout: 90000 });
+  await page.waitForFunction(() => /from VRML/.test(document.querySelector('dialog[open] .pc-dialog-text')?.textContent || ''), null, { timeout: 90000 });
   await okBtn();
   await page.evaluate(() => window.partcraft.built());
   ok(imports(await summary()).length === 2, 'placed again');

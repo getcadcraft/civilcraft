@@ -43,6 +43,7 @@
  *   installOffsetAlignments(Project) adds p.offsetAlignments() → [{ rec, oa }], p.offsetAlignment(rec), p.offsetDeps()
  */
 
+import { styleKeys } from './element-styles.js';
 import { t } from './i18n.js';
 import { Alignment, transitionShape } from './alignment.js';
 import { buildProfile } from './profile.js';
@@ -94,6 +95,7 @@ export function cleanOffsetAlignment(o) {
   for (const k of ['from', 'to', 'start']) if (fin(o[k]) && Math.abs(o[k]) <= 1e9) out[k] = o[k];
   if (fin(out.from) && fin(out.to) && out.to <= out.from) delete out.to;
   if (o.on === false) out.on = false;
+  Object.assign(out, styleKeys(o));
   return out;
 }
 

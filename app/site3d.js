@@ -44,6 +44,8 @@
  * cylinders from the rim down to the sump (lowest invert − sump depth).
  */
 
+import { stylesOf } from './element-styles.js';
+import { styleLines3D } from './element-scene.js';
 import { rayTri } from './vec.js';
 import { DIA_UNIT } from './pipes.js';
 import { cutFillMeshes, EXACT_MAX_TRIANGLES } from './cutfill-3d.js';   // FX.1092
@@ -116,6 +118,7 @@ export function siteInput(project, { species = null } = {}) {
   const items = g.items || [];
   return {
     units: s.units,
+    styled: s,   // element styles: what each element keeps
     eg, fg,
     clipped: !!(s.merge?.clips || []).length,   // FX.776
     terrains: project.terrainViews3d ? project.terrainViews3d() : [],   // 0.12 CV.10: terrains shown on their own
@@ -217,7 +220,7 @@ export function buildSite3D(input, opts = {}) {
     const n = Math.max(2, Math.min(64, Number(opts.bandCount ?? input.bandCount) || 8));
     const map = opts.color === 'map' && opts.drape && !opts.cutfillMeshes && !(it.key === 'eg' && !show.mapeg) && !(it.key === 'egclip' && !show.mapclip);   // 0.4 V3: map layers draped on the surface (white, so the picture shows true)
     const bands = opts.color !== 'single' && !map ? { levels: bandLevels(st, n), colors: Array.from({ length: n }, (_, i) => rgb(bandColor(i / Math.max(1, n - 1), !!opts.dark))) } : null;
-    const exact = opts.cutfillMeshes && (it.key === 'eg' || it.key === 'fg') ? opts.cutfillMeshes.meshes[it.key] : null;   // FX.1092: depth per vertex, color per pixel
+    const exact = opts.cutfillMeshes?.meshes?.[it.key] || null;   // FX.1092: depth per vertex, color per pixel
     const m = exact || surfaceMesh(it.s, origin, exag, bands, map ? [1, 1, 1] : rgb(it.color));
     if (map && !exact) m.uvs = drapeUVs(m.positions, origin, opts.drape);
     scene.meshes.push({ key: it.key, name: it.name, ...m });
@@ -265,6 +268,7 @@ export function buildSite3D(input, opts = {}) {
     if (pad.seg.length) scene.lines.push(pad.done({ key: 'pads', name: t('scene.layer.pads'), color: C.pad }));
     if (day.seg.length) scene.lines.push(day.done({ key: 'daylight', name: t('scene.layer.dayl'), color: C.daylight }));
   }
+  if (input.styled) scene.lines = styleLines3D(scene.lines, input.styled, stylesOf(input.styled));   // element styles (s-3037)
 
   buildBodies3D({
     show, exag, C, notes, L, scene, label, input, meshBuilder,
@@ -432,6 +436,21 @@ export function cutFillFor(input, exag, spec) {
   const origin = siteOrigin(input), ex = Math.min(10, Math.max(1, Number(exag) || 1));
   const r = cutFillMeshes(input.eg, input.fg, { origin, exag: ex, regions: spec.regions, normals: { eg: creaseNormals(input.eg, ex), fg: creaseNormals(input.fg, ex) }, colorAt: spec.colorAt });
   return r.ok ? { ...r, spec: spec.shader } : null;
+}
+
+/**
+ * FX.1093: the same exact colors for a KEPT volume surface (surface-volume-ui.js exact3d()): its own two surfaces (any of eg, fg, sf<n>), its own bands and
+ * colors, and only inside its outline (spec.regions; none = the whole overlap). The two meshes are keyed as the scene keys its surfaces ('eg', 'fg', 'xs:<id>').
+ */
+export function cutFillForPair(input, exag, spec) {
+  if (!spec) return null;
+  const pick = (k) => (k === 'eg' ? input.eg : k === 'fg' ? input.fg : (input.extraSurfaces || []).find((x) => x.id === k)?.surface) || null;
+  const A = pick(spec.base), B = pick(spec.comp);
+  if (!A || !B) return null;
+  if ((A.tris.length + B.tris.length) / 3 > EXACT_MAX_TRIANGLES) return null;
+  const ex = Math.min(10, Math.max(1, Number(exag) || 1)), sk = (k) => (k === 'eg' || k === 'fg' ? k : 'xs:' + k);
+  const r = cutFillMeshes(A, B, { origin: siteOrigin(input), exag: ex, regions: spec.regions, normals: { eg: creaseNormals(A, ex), fg: creaseNormals(B, ex) }, colorAt: spec.colorAt });
+  return r.ok ? { ...r, meshes: { [sk(spec.base)]: r.meshes.eg, [sk(spec.comp)]: r.meshes.fg }, spec: spec.shader } : null;
 }
 
 export function surfaceMesh(s, O, exag, bands, single) {

@@ -206,6 +206,32 @@ export async function run({ ok, section, APP }) {
     model.change('del', (mm) => { for (const [iid, i] of mm.root.insts) if (i.def === made.G) mm.root.insts.delete(iid); });
     const after = ev.now(model.def(made.k));
     ok(want(after.mesh, () => 1).bad === 0 && after.info[0].mask === 'gone', 'mask deleted: the whole surface again, and it says the mask is gone'); }
+  // MW.1158: wood grain: the same seed the same shape, another seed another; a pattern part: closed, body untouched
+  { const pts = (seed) => { const a = []; for (let k = 0; k < 200; k++) a.push(R.height('woodgrain', k * 0.071, k * 0.0313, { seed })); return a; };
+    const a = pts(3), b = pts(3), c = pts(4);
+    ok(a.every((x, i) => x === b[i]) && a.some((x, i) => Math.abs(x - c[i]) > 0.05), 'woodgrain: the same seed gives the same shape, another seed another');
+    let maxStep = 0; for (let k = 0; k <= 400; k++) { const v = k / 400; maxStep = Math.max(maxStep, Math.abs(R.height('woodgrain', 0, v, { seed: 5 }) - R.height('woodgrain', R.PERIOD.woodgrain[0], v, { seed: 5 }))); }
+    ok(maxStep < 1e-9, 'woodgrain: no step where copies meet along u (' + maxStep + ')');
+    // lines run along u: the height changes far less along u than across it, away from knots
+    let du = 0, dv = 0; for (let k = 0; k < 300; k++) { const u = k * 0.013, v = 0.02 + (k % 7) * 0.001; du += Math.abs(R.height('woodgrain', u + 0.05, v, { seed: 5 }) - R.height('woodgrain', u, v, { seed: 5 })); dv += Math.abs(R.height('woodgrain', u, v + 0.05, { seed: 5 }) - R.height('woodgrain', u, v, { seed: 5 })); }
+    ok(dv > 1.5 * du, `woodgrain: long lines along u (change along ${du.toFixed(2)}, across ${dv.toFixed(2)})`);
+    const geo = (s) => run1(fine, { pattern: 'woodgrain', size: 0.02, depth: 0.0004, seed: s, part: true, partColor: '#8a5a2b' }).mesh;
+    const body0 = fine.toArrays(), g = geo(2), g2 = geo(2), arr = g.toArrays();
+    ok(arr.p.length > body0.p.length && arr.nf > body0.nf, 'pattern part: the shown mesh holds a second part');
+    // the body's points stay, in place and in order
+    ok(body0.p.every((x, i) => arr.p[i] === x), 'pattern part: the body\'s points do not move');
+    ok(g.P.slice(0, g.nv * 3).every((x, i) => x === g2.P[i]), 'pattern part: the same twice');
+    const painted = []; for (let f = 0; f < g.nf; f++) if (!g.faceDead(f) && g.facePaint(f) === '#8a5a2b') painted.push(f);
+    const PI = await I('mesh/pieces.js'), part = PI.takeFaces(g, painted), pi = part.info();
+    ok(painted.length > 100 && painted.length < g.faceCount && pi.closed && pi.volume > 0, `pattern part: ${painted.length} faces in its color, closed (no open edge), volume ${(pi.volume * 1e9).toFixed(1)} mm³`);
+    const top = Math.max(...Array.from({ length: part.nv }, (_, v) => part.P[v * 3 + 2])), bz = Math.max(...Array.from({ length: fine.nv }, (_, v) => fine.P[v * 3 + 2]));
+    ok(top > bz + 0.0003 && top <= bz + 0.0004 + 1e-12, `pattern part: stands up to the depth (${((top - bz) * 1000).toFixed(3)} mm) and touches the body`);
+    const off = run1(fine, { pattern: 'woodgrain', size: 0.02, depth: 0.0004, part: false }).mesh;
+    ok(off.faceCount === fine.faceCount && maxMove(fine, off) > 0.0002, 'pattern part off: as before, the body carries the pattern');
+    const into = run1(fine, { pattern: 'woodgrain', size: 0.02, depth: -0.0004, part: true }).mesh;
+    ok(into.faceCount === fine.faceCount && into.info().closed, 'pattern part on with the depth in: no part, the pattern is cut in as before');
+    const old = MD.MODS.relief.clean({ pattern: 'bricks', size: 0.01 });
+    ok(old.part === false && old.partColor === '#8a5a2b', 'a file from before: the new settings take their defaults'); }
   // the worker's job: the same result with the pixels passed as data
   { const job = await I('mesh/mod-job.js'), arr = fine.toArrays(), m1 = mod({ pattern: 'picture', image: 'tabc', size: 0.04 });
     const out = job.evaluate({ mesh: arr, mods: [m1], refs: [[0, structuredClone({ image: img })]] });

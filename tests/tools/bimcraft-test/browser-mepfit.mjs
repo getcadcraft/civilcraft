@@ -23,20 +23,14 @@ const FILE = path.join(ROOT, 'tmp/mepfit/mepfit.ifc');
 fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (extra ? ' — ' + String(extra).slice(0, 400) : '')); } };
-const php = (script, cmd) => JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', script, cmd], { cwd: ROOT }).toString().trim().split('\n').pop());
+import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 if (!fs.existsSync(FILE)) { console.log('  FAIL ' + path.relative(ROOT, FILE) + ' is missing: run node bin/test-bimcraft.mjs --mepfit --write'); process.exit(1); }
-const { cookie } = php('tools/addons-test/admin.php', 'session');
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((x) => path.join(cacheDir, build, x)).find((x) => fs.existsSync(x));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ webgl: true });
 const problems = [];
 const t0 = Date.now();
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
-  const [cn, cv] = cookie.split('=');
-  await ctx.addCookies([{ name: cn, value: cv, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
+  await ctx.addCookies(labCookie());
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(e.message));
@@ -114,6 +108,50 @@ try {
     const p = await page.evaluate(() => ({ used: document.querySelector('[data-mepc-curve-used]')?.textContent || '', said: document.querySelector('[data-mepc-say]')?.textContent || '', table: !!document.querySelector('[data-mepc-table="pipes"]') }));
     ok(p.table && /Demand curve used: The table of your code/.test(p.used), '#1992 a typed table is used for the check: "' + p.used + '"', JSON.stringify(p));
     await page.screenshot({ path: path.join(SHOTS, 'calc-pipes.png') });
+  }
+  // ---------------------------------------------------------------------------------------------- MW.1052 taps on a duct's top and bottom face
+  {
+    const U = lay.url, storey = lay.storey;
+    const sched = () => page.evaluate(async (url) => {
+      const M = await import(url), ed = window.bimcraftLive.editor, W = await import(url.replace('mep-model.js', 'model-write.js'));
+      return M.runSchedules(new W.ModelWriter(ed.W, ed.api, ed.mid)).fittings.filter((f) => f.kind === 'duct').map((f) => f.what + ' ' + f.n + ' ' + f.size).sort();
+    }, U);
+    const draw = async (run) => { await page.evaluate(async ([url, st, r]) => { const M = await import(url); window.bimcraftMep.commit(M.placeRun({ storey: st, ...r }), { label: 'Duct run', verb: 'Drew' }); }, [U, storey, run]); await page.waitForTimeout(1200); };
+    const base = await sched();
+    const rd = (pts, w = 200) => ({ kind: 'duct', system: 'supply', shape: 'round', w, points: pts });
+    await draw({ kind: 'duct', system: 'supply', shape: 'rect', w: 600, h: 300, points: [[0, 16000, 3000], [6000, 16000, 3000]] });
+    await draw(rd([[2000, 17000, 1000], [2000, 16000, 1000], [2000, 16000, 2850]]));   // from beside, over to under the duct, then up to it
+    const s1 = (await sched()).filter((x) => !base.includes(x));
+    ok(s1.some((x) => /^tap\.bottom 1 /.test(x)) && !s1.some((x) => /^tee /.test(x)), 'MW.1052 a branch up to the underside is listed as a bottom tap, not a tee: ' + s1.join(' | '), s1.join(' | '));
+    await draw(rd([[4000, 16000, 5000], [4000, 16000, 3150]]));
+    await draw(rd([[3000, 18000, 3000], [3000, 16000, 3000]]));
+    const s2 = (await sched()).filter((x) => !base.includes(x)).join(' | ');
+    ok(/tap\.bottom 1/.test(s2) && /tap\.top 1/.test(s2) && /tee 1/.test(s2), 'MW.1052 the schedule keeps Tap bottom, Tap top and the side Tee apart: ' + s2, s2);
+    const words = await page.evaluate(() => { const T = window.bimcraftLive?.t; return T ? [T('mep.fit.tap.bottom'), T('mep.fit.tap.top')] : null; });
+    // the plan: the tap's outline and mark
+    if (!(await page.evaluate(() => !!window.bimcraftPlan?.state?.on))) await page.click('[data-model-toggle]');
+    await page.waitForFunction(() => window.bimcraftPlan?.state?.on && window.bimcraftPlan.view?.scene, null, { timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const shapes = await page.evaluate(() => (window.bimcraftPlan?.view?.scene?.symbols || []).filter((x) => x.lines && x.lines.some((l) => Math.abs(l[1] - 16000) < 400 && Math.abs(l[0] - 2000) < 400) && x.thin && x.thin.length >= 2).map((x) => [x.lines.length, x.thin.length]));
+    ok(shapes.length >= 1, 'MW.1052 the plan draws the branch outline with a thin mark at the bottom tap', JSON.stringify(shapes));
+    await page.screenshot({ path: path.join(SHOTS, 'taps-plan.png') });
+    // undo / redo (the last step is the side branch, the one before it the top tap)
+    const act = async (name) => { await page.evaluate((n) => document.querySelector('[data-act="' + n + '"]').click(), name); await page.waitForTimeout(1500); };
+    await act('undo'); await act('undo');
+    const u1 = (await sched()).filter((x) => !base.includes(x)).join(' | ');
+    ok(!/tap\.top/.test(u1) && /tap\.bottom/.test(u1) && !/tee /.test(u1), 'MW.1052 Undo twice removes the side branch and the top tap: ' + u1, u1);
+    await act('redo'); await act('redo');
+    const r1 = (await sched()).filter((x) => !base.includes(x)).join(' | ');
+    ok(r1 === s2, 'MW.1052 Redo brings them back: ' + r1, r1);
+    // save as IFC and open again
+    const bytes = await page.evaluate(() => Array.from(window.bimcraftLive.editor.save()));
+    const tmp = path.join(ROOT, 'tmp/mepfit/taps-saved.ifc'); fs.writeFileSync(tmp, Buffer.from(bytes));
+    await page.reload({ waitUntil: 'load' });
+    await page.setInputFiles('[data-file]', tmp);
+    await waitStatus(/^Opened /);
+    await page.waitForTimeout(1500);
+    const s3 = (await sched()).filter((x) => !base.includes(x)).join(' | ');
+    ok(s3 === s2, 'MW.1052 saved as IFC and opened again: the schedule reads the same: ' + s3, s2 + ' // ' + s3);
   }
   ok(!problems.length, 'no console errors', problems.join(' | '));
 } finally { await browser.close(); }

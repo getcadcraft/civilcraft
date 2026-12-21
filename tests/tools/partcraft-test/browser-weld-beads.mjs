@@ -33,6 +33,7 @@ const openText = async (t) => { await pc((t) => window.partcraft.openText(t, 'We
 const partText = (kind, o = {}) => pc(([kind, o]) => {
   const { P, S } = window.partcraft, part = P.newPart('Weld'), front = { kind: 'base', name: 'front' };
   const rect = (plane, a, b, depth, op) => { const sk = S.newSketch(); S.addRect(sk, a, b); const s = P.addFeature(part, 'sketch', { plane, sketch: sk }); return P.addFeature(part, 'extrude', { sketch: s.id, depth, ...(op ? { op } : {}) }); };
+  if (kind === 'web') { rect(front, [0, -50], [200, 50], 8); const at = P.addFeature(part, 'plane', { mode: 'offset', planes: [front], d: 8 }); rect({ kind: 'ref', feature: at.id }, [0, -4], [200, 4], 60, 'new'); return P.toJSON(part); }
   if (kind === 'butt') { rect(front, [0, 0], [100, 50], 5); rect(front, [100 + (o.lift || 0), 0], [200, 50], 5, 'new'); return P.toJSON(part); }
   rect(front, [-20, -20], [180, 30], 10);
   const at = P.addFeature(part, 'plane', { mode: 'offset', planes: [front], d: 10 + (o.lift || 0) });
@@ -111,6 +112,48 @@ try {
   await page.locator('[data-props] [data-weld-none]').click(); await built(); await tick(i); s = await state();
   ok(s.beads.length === 2 && s.beads.every((b) => near(b.v, 320, 1e-4)) && s.beads.some((b) => near(b.min[0], 0) && near(b.max[0], 40)) && s.beads.some((b) => near(b.min[0], 60) && near(b.max[0], 100)), `two beads, one each side: ${s.beads.map((b) => b.min[0].toFixed(1) + '..' + b.max[0].toFixed(1)).join(', ')}`);
   await page.screenshot({ path: 'tmp/mw818-block.png' });
+
+  console.log('\n== 7: intermittent welds on the two sides of a web (a 200 x 100 x 8 plate, a 200 x 8 x 60 web)');
+  await openText(await partText('web')); await weld(); s = await state();
+  const longs = s.joints.map((j, k) => (near(j.len, 200) ? k : -1)).filter((k) => k >= 0);
+  ok(s.status === 'ok' && longs.length === 2 && s.joints.every((j) => j.kind === 'fillet' || near(j.len, 8)), `two fillet joints of 200 mm: ${s.joints.map((j) => j.text).join(' | ')}`);
+  await page.locator('[data-props] [data-weld-none]').click(); await built();
+  for (const k of longs) await tick(k);
+  const opts = await pc(() => [...document.querySelectorAll('[data-props] [data-weld-run] option')].map((o) => o.textContent));
+  ok(opts.join() === 'Continuous,Tacks,Intermittent', 'Bead offers Continuous, Tacks, Intermittent: ' + opts.join());
+  ok(!(await page.locator('[data-props] [data-weld-sides]').count()), 'the weld length, pitch and sides are hidden until Intermittent');
+  const u1 = await pc(() => window.partcraft.undoDepth);
+  await page.locator('[data-props] [data-weld-run]').selectOption('stitch'); await built();
+  await typeNum('stitchLength', 50); await typeNum('stitchPitch', 100); s = await state();
+  ok(await page.locator('[data-props] [data-weld-sides]').count() === 1, 'Intermittent shows Weld length, Pitch and On both sides of a plate');
+  const xr = (l) => JSON.stringify(l.map((b) => [+b.min[0].toFixed(3), +b.max[0].toFixed(3)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  ok(s.beads.length === 4 && /Welds: 4\. Total length: 200 mm\./.test(s.sum), `In line: "${s.sum}"`);
+  ok(xr(s.beads) === '[[0,50],[0,50],[100,150],[100,150]]', `the welds are at 0-50 and 100-150 on each side, opposite each other: ${xr(s.beads)}`);
+  await page.screenshot({ path: 'tmp/mw1115-chain.png' });
+  await page.locator('[data-props] [data-weld-sides]').selectOption('staggered'); await built(); s = await state();
+  const L = s.beads.filter((b) => b.max[1] <= 0.01), R = s.beads.filter((b) => b.min[1] >= -0.01);
+  ok(s.beads.length === 4 && /Welds: 4\. Total length: 200 mm\./.test(s.sum), `Staggered: "${s.sum}"`);
+  ok([xr(L), xr(R)].sort().join() === '[[0,50],[100,150]],[[50,100],[150,200]]', `one side at 0-50, 100-150 and the other at 50-100, 150-200: ${xr(L)} | ${xr(R)}`);
+  await page.screenshot({ path: 'tmp/mw1115-staggered.png' });
+  await typeNum('stitchPitch', 30); s = await state();
+  const said2 = await pc(() => document.querySelector('[data-status]')?.textContent || '');
+  ok(/cannot be less than the weld length/.test(said2) && s.beads.length === 4, `a pitch of 30 under the length is refused in words: "${said2}"`);
+  await page.keyboard.press('Control+z'); await built(); await page.keyboard.press('Control+z'); await built(); s = await state();
+  const f1 = await pc(() => window.partcraft.part.features.find((x) => x.type === 'weld'));
+  ok(f1.stitchSides === 'chain' || f1.stitchSides === undefined, 'Undo goes back to In line (or before): ' + f1.stitchSides);
+  await page.keyboard.press('Control+y'); await built(); await page.keyboard.press('Control+y'); await built(); s = await state();
+  const f2 = await pc(() => window.partcraft.part.features.find((x) => x.type === 'weld'));
+  ok(f2.stitchSides === 'staggered' && s.beads.length === 4, 'Redo brings back Staggered with four welds: ' + f2.stitchSides);
+  const txt2 = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  await openText(await partText('butt')); await openText(txt2); s = await state();
+  await pc(() => window.partcraft.selectFeature?.(window.partcraft.part.features.find((f) => f.type === 'weld').id));
+  if (!(await page.locator('[data-props] [data-weld-run]').count())) await page.click(`.pc-tree [data-id="${await pc(() => window.partcraft.part.features.find((f) => f.type === 'weld').id)}"]`);
+  await built(); s = await state();
+  const f3 = await pc(() => window.partcraft.part.features.find((x) => x.type === 'weld'));
+  ok(JSON.parse(txt2).version === 152 && f3.stitch === true && f3.stitchSides === 'staggered' && s.beads.length === 4 && /Welds: 4/.test(s.sum), `saved (version ${JSON.parse(txt2).version}) and opened again: ${s.beads.length} welds, ${f3.stitchLength} mm every ${f3.stitchPitch} mm`);
+  await page.locator('[data-props] [data-weld-run]').selectOption('full'); await built();
+  const f4 = await pc(() => window.partcraft.part.features.find((x) => x.type === 'weld'));
+  ok(!('stitch' in f4) && !JSON.stringify(f4).includes('stitch'), 'back to Continuous: no stitch fields in the step');
 
   console.log('\n== the help topic');
   ok(await pc(async () => (await (await fetch('/assets/apps/partcraft/dev/help/help.js')).text()).includes('Weld beads')), 'the compiled help has the Weld beads section');

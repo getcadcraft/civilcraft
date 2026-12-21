@@ -30,6 +30,7 @@
  *   installTerrains(Project)                              adds p.terrainBuilt(tn), p.terrainItems(), p.terrainDeps()
  */
 
+import { cleanPartStyles } from './element-styles.js';
 import { t } from './i18n.js';
 import { flatten, stroked, strokeOf } from './featureline.js';
 import { buildSurface, surfaceFromFaces, pointInPoly } from './tin.js';
@@ -61,6 +62,12 @@ export function cleanTerrain(o) {
     ...(Array.isArray(o.filters) && o.filters.length ? { filters: [...new Set(o.filters.slice(0, 100).map((x) => (/^tf\d{1,16}$/.test(String(x)) ? String(x) : null)).filter(Boolean))].slice(0, 50) } : {}),   // 0.12 CV.6: the filters that fed it (Update)
     ...(cleanObjects(o.objects).length ? { objects: cleanObjects(o.objects) } : {}),   // 0.13 FX.778: design objects it is made of (pad, corridor, closed design line, feature group)
     ...(o.contours === true ? { contours: true } : {}), ...(o.view3d === true ? { view3d: true } : {}),   // 0.12 CV.10: shown on its own: its contours on the plan, its surface in the 3D view
+    // element styles: what else it shows on its own, its own contour spacing, and a style for each shown item
+    ...(typeof o.labels === 'boolean' ? { labels: o.labels } : {}),
+    ...Object.fromEntries(['triangles', 'edge', 'points', 'breaklines', 'slopes'].filter((k) => o[k] === true).map((k) => [k, true])),
+    ...(Number.isFinite(o.interval) && o.interval > 0 && o.interval <= 1000 ? { interval: o.interval } : {}),
+    ...(Number.isInteger(o.major) && o.major >= 2 && o.major <= 20 ? { major: o.major } : {}),
+    ...(cleanPartStyles(o.es) ? { es: cleanPartStyles(o.es) } : {}), ...(o.existing === true ? { existing: true } : {}),
   };
 }
 
@@ -315,7 +322,8 @@ export function installTerrains(Project) {
   Project.prototype.terrainContours = function (tn) {
     const B = this.terrainBuilt(tn), d = this.state.display;
     if (!B.surface) return [];
-    return this.memo('tncontours:' + tn.id, oneDeps(tn, this.state, this.pointsVersion) + ((tn.objects || []).length ? JSON.stringify(tn.objects) + this.surfaceDeps() + this.gradeDeps() : '') + '|' + d.interval + '|' + (d.smooth || ''), () => this.contoursOf(B.surface));
+    const interval = tn.interval || d.interval;   // element styles: a terrain may have its own contour spacing
+    return this.memo('tncontours:' + tn.id, oneDeps(tn, this.state, this.pointsVersion) + ((tn.objects || []).length ? JSON.stringify(tn.objects) + this.surfaceDeps() + this.gradeDeps() : '') + '|' + interval + '|' + (d.smooth || ''), () => this.contoursOf(B.surface, interval));
   };
   /** The terrains shown in the 3D view on their own (surface + contours), whether or not there is an existing ground. */
   Project.prototype.terrainViews3d = function () {
@@ -339,7 +347,8 @@ export function installTerrains(Project) {
       const sf = this.terrainBuilt(tn).surface;
       if (!sf) continue;
       const E = sf.edges(), { X, Y, ox, oy } = sf;
-      for (let i = 0; i < E.length; i += 2) out.push({ layer: 'C-TOPO-TINN', kind: 'poly', pts: [{ x: X[E[i]] + ox, y: Y[E[i]] + oy }, { x: X[E[i + 1]] + ox, y: Y[E[i + 1]] + oy }] });
+      const st = { type: 'Terrain triangles', name: tn.es?.triangles || tn.es?.surface || '', existing: !!tn.existing };
+      for (let i = 0; i < E.length; i += 2) out.push({ layer: 'C-TOPO-TINN', kind: 'poly', pts: [{ x: X[E[i]] + ox, y: Y[E[i]] + oy }, { x: X[E[i + 1]] + ox, y: Y[E[i + 1]] + oy }], st });
     }
     return out;
   };

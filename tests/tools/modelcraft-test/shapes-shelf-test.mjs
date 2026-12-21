@@ -551,6 +551,22 @@ export async function run({ ok, close, section, APP = APP0 }) {
     close(S.headFormPlan({ brow: 0.2, flat: 0.3 }).flat, 0.18, 1e-12, 'the flat cut stays above the brow');
   }
 
+  {
+    const { touchDrag } = await import(pathToFileURL(path.join(APP, 'shapes-shelf-touch.js')));
+    section('Shapes shelf touch drag (0.16 MW.1091)');
+    let d = touchDrag();
+    ok(d.down(0, 0, 0) === 'wait' && d.move(2, 3, 50) === 'wait', 'a small move before the hold waits');
+    ok(d.move(0, 60, 100) === 'scroll' && d.up(0, 60, 120) === 'none', 'a move beyond the slop before the hold is a scroll, and the lift places nothing');
+    d = touchDrag(); d.down(5, 5, 1000);
+    ok(d.move(7, 6, 1300) === 'drag' && d.move(200, 100, 1320) === 'drag' && d.up(200, 100, 1340) === 'drop', 'held 300 ms: armed, then every move drags and the lift drops');
+    d = touchDrag(); d.down(5, 5, 0);
+    ok(d.arm(100) === false && d.arm(250) === true && d.move(90, 90, 260) === 'drag', 'the timer arms after the hold time');
+    ok(d.cancel() === 'none' && d.move(1, 1, 300) === 'none' && d.up(1, 1, 310) === 'none', 'cancel ends it: no drag, no drop');
+    d = touchDrag(); d.down(5, 5, 0);
+    ok(d.up(5, 5, 80) === 'none', 'a quick tap is not a drop');
+    d = touchDrag({ holdMs: 100, slop: 30 }); d.down(0, 0, 0);
+    ok(d.move(20, 0, 50) === 'wait' && d.move(21, 0, 120) === 'drag', 'holdMs and slop can be set');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -416,6 +416,90 @@ export function rebuild(s, nu, nv, du = 3, dv = 3) {
   return { surface: out, report: { exact: false, deviation: dev } };
 }
 
+// MW.1035: Rebuild surface by spans or control points, kept only when the new surface stays within a typed tolerance.
+const spansOf = (U, n, p) => B.distinctKnots(U).length - 1;
+const MEASURE_PER_SPAN = 12;   // sample points per knot span (of both surfaces together); the help says "at least 8"
+
+/** The greatest distance between two surfaces at equal parameters over [0, 1]²: a grid with MEASURE_PER_SPAN points in each span
+ *  of the union of both knot vectors (knot lines, corners and edges included), then the best few points are climbed locally.
+ *  A sampled measure, not a proof. → { max, samples: [nu, nv] } */
+export function surfaceDistance(a, b) {
+  const lines = (A, B2) => {
+    const set = [...A, ...B2].map((x) => Math.round(x * 1e12) / 1e12).filter((x) => x >= 0 && x <= 1);
+    const ks = [...new Set(set)].sort((x, y) => x - y), out = [];
+    for (let i = 0; i + 1 < ks.length; i++) for (let k = 0; k < MEASURE_PER_SPAN; k++) out.push(ks[i] + (ks[i + 1] - ks[i]) * k / MEASURE_PER_SPAN);
+    out.push(1);
+    return out;
+  };
+  const us = lines(a.knotsU, b.knotsU), vs = lines(a.knotsV, b.knotsV);
+  const d = (u, v) => V.dist(S.point(a, u, v), S.point(b, u, v));
+  let max = 0; const best = [];
+  for (let i = 0; i < us.length; i++) for (let j = 0; j < vs.length; j++) {
+    const x = d(us[i], vs[j]);
+    if (x > max) max = x;
+    if (best.length < 6 || x > best[best.length - 1][0]) { best.push([x, i, j]); best.sort((p, q) => q[0] - p[0]); if (best.length > 6) best.pop(); }
+  }
+  for (const [x0, i, j] of best) {   // climb from the best grid points, keeping to the unit square
+    let u = us[i], v = vs[j], f = x0, hu = (us[Math.min(i + 1, us.length - 1)] - us[Math.max(i - 1, 0)]) / 2 || 0.01, hv = (vs[Math.min(j + 1, vs.length - 1)] - vs[Math.max(j - 1, 0)]) / 2 || 0.01;
+    for (let it = 0; it < 40 && Math.max(hu, hv) > 1e-9; it++) {
+      let moved = false;
+      for (const [du, dv] of [[hu, 0], [-hu, 0], [0, hv], [0, -hv], [hu, hv], [-hu, -hv], [hu, -hv], [-hu, hv]]) {
+        const uu = Math.min(1, Math.max(0, u + du)), vv = Math.min(1, Math.max(0, v + dv)), g = d(uu, vv);
+        if (g > f) { f = g; u = uu; v = vv; moved = true; }
+      }
+      if (!moved) { hu /= 2; hv /= 2; }
+    }
+    if (f > max) max = f;
+  }
+  return { max, samples: [us.length, vs.length] };
+}
+
+/** Rebuild surface with a size in control points or spans, or the fewest control points within a tolerance.
+ *  o = { method: 'count' | 'tolerance', by: 'points' | 'spans', nu, nv, du, dv, tol }. With tol > 0 the result is refused (nurbs.err.rebuild_surface_tol)
+ *  when the measured distance is over it. Weights are not carried (the surface is fitted as points). */
+export function rebuildSurface(s, o = {}) {
+  const { method = 'count', by = 'points', du = 3, dv = 3 } = o, tol = Number(o.tol) || 0;
+  if (!['count', 'tolerance'].includes(method)) fail('nurbs.err.rebuild_surface_opt');
+  if (!['points', 'spans'].includes(by)) fail('nurbs.err.rebuild_surface_opt');
+  if (!(tol >= 0)) fail('nurbs.err.rebuild_surface_tolerance');
+  const was = { nu: s.cvs.length, nv: s.cvs[0].length, du: s.degU, dv: s.degV, spansU: spansOf(s.knotsU), spansV: spansOf(s.knotsV) };
+  const s01 = S.reparam(s);
+  const MAX = 1000;
+  let out, nu, nv, p, q;
+  if (method === 'tolerance') {
+    if (!(tol > 0)) fail('nurbs.err.rebuild_surface_tolerance');
+    if (!(du >= 1 && du <= 15 && dv >= 1 && dv <= 15 && Number.isInteger(du) && Number.isInteger(dv))) fail('nurbs.err.degree', { max: 15 });
+    p = du; q = dv;
+    const f = (u, v) => S.point(s01, u, v);
+    let target = tol, got = null, last = null;
+    for (let k = 0; k < 4; k++, target /= 2) {   // the fit's own check is coarser than ours: tighten until ours agrees
+      const r = F.fitSurfaceTo(f, p, q, target, { maxCvs: 60, start: [p + 1, q + 1] });
+      last = { surface: r.surface, ...surfaceDistance(s01, r.surface) };
+      if (last.max <= tol) { got = last; break; }
+      if (r.surface.cvs.length >= 60 && r.surface.cvs[0].length >= 60) break;
+    }
+    if (!got) fail('nurbs.err.rebuild_surface_tol', { mm: Math.ceil(last.max * 1e6) / 1e6, tol });
+    out = got.surface; nu = out.cvs.length; nv = out.cvs[0].length;
+    return finish(out, got.max, got.samples);
+  }
+  if (!Number.isInteger(nu = o.nu) || !Number.isInteger(nv = o.nv) || nu < 1 || nv < 1) fail('nurbs.err.rebuild_surface_size');
+  if (!(du >= 1 && du <= 15 && dv >= 1 && dv <= 15 && Number.isInteger(du) && Number.isInteger(dv))) fail('nurbs.err.degree', { max: 15 });
+  p = du; q = dv;
+  if (by === 'spans') { nu += p; nv += q; }
+  else if (nu < p + 1 || nv < q + 1) fail('nurbs.err.rebuild_surface_points', { min: Math.max(p + 1, q + 1), du: p, dv: q });
+  if (nu > MAX || nv > MAX) fail('nurbs.err.too_many', { max: MAX });
+  const Su = Math.max(nu * 4, 16), Sv = Math.max(nv * 4, 16);
+  const tu = Array.from({ length: Su + 1 }, (_, i) => i / Su), tv = Array.from({ length: Sv + 1 }, (_, j) => j / Sv);
+  out = F.fitSurfaceGrid(tu.map((u) => tv.map((v) => S.point(s01, u, v))), tu, tv, p, q, B.clampedUniform(nu, p), B.clampedUniform(nv, q));
+  const m = surfaceDistance(s01, out);
+  if (tol > 0 && m.max > tol) fail('nurbs.err.rebuild_surface_tol', { mm: Math.ceil(m.max * 1e6) / 1e6, tol });
+  return finish(out, m.max, m.samples);
+  function finish(surface, dev, samples) {
+    const now = { nu: surface.cvs.length, nv: surface.cvs[0].length, du: surface.degU, dv: surface.degV, spansU: spansOf(surface.knotsU), spansV: spansOf(surface.knotsV) };
+    return { surface, report: { exact: false, deviation: dev, rebuildSurface: { ...now, was, deviation: dev, tol: tol > 0 ? tol : null, samples } } };
+  }
+}
+
 /** Carry the surface on past an edge by `length` (mm, measured along the cross direction at the edge's middle). Exact: the
  *  last knot span's own polynomial is continued (de Casteljau past the end), so the joint is as smooth as the span itself;
  *  the joint knot is left at multiplicity p (the shape there is the same polynomial on both sides). */

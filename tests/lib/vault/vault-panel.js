@@ -22,6 +22,8 @@
  *       afterCheckin(rec)                 the open file is now the vault's copy (mark it saved)
  *       extras: ['fields', …]             extra per-file action names (strings sx.vault.act.<name>), shown for the open file
  *       runExtra(name, rec, H)            → true when handled;  revActions(rec, r, H) → node | null (a revision row's buttons)
+ *       propose(rec, H) / review(rec, H)  MW.1186: Propose changes on a file you cannot check out / go through the proposals sent to the one you hold;
+ *                                         saveNote() → sentence | null (SAVE refused)
  *       detail(rec, H)                    → node | null (under a Revisions list);  afterApprove(rec, H);  onSelect();  onClose()
  *     }
  *   H (handed to the adapter) = { st, run(fn), say(r, key, vars), btn(label, onclick, cls, data), render(), refresh(), print, t, el }
@@ -31,7 +33,7 @@ import { fromHostFolder } from './vault-fs.js';
 import { cloudFs } from './vault-cloud.js';
 import { whereUsed, usesOf, bom, bomCsv, revisionTable } from './vault-links.js';
 import { actionsFor, errorKey, stateKey, identity, saveIdentity, folderNote, readOnlyKey, settingsForm, settingsPatch, ASME_SKIP,
-  searchFiles, searchPaths, searchWords, fileName, folderOf } from './vault-model.js';
+  searchFiles, searchPaths, searchWords, fileName, folderOf, openProposals } from './vault-model.js';
 import { createBackupUi } from './vault-backup-ui.js';
 
 const MAX_UNTRACKED = 200;
@@ -137,6 +139,7 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
     if (name === 'checkin') return run(async () => {
       let uses;
       if (isOpen(rec)) {
+        if (app.beforeCheckin && !(await app.beforeCheckin(rec))) return;   // 0.16: the app may ask first (a project policy); optional, absent = no question
         const cur = app.current?.(rec);
         if (cur && cur.wrong) { st.error = t('sx.vault.err.format', { name: rec.path }); return; }
         if (cur) { await st.fsx.write(rec.path, cur.bytes); uses = cur.links; }
@@ -153,6 +156,8 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
     if (name === 'archive') return run(async () => say(await v.archive(rec.id, { reason: text }), 'sx.vault.done.archive', { name: rec.path }));
     if (name === 'unarchive') return run(async () => say(await v.unarchive(rec.id), 'sx.vault.done.unarchive', { name: rec.path }));
     if (name === 'breaklock') return run(async () => say(await v.breakLock(rec.id, { reason: text }), 'sx.vault.done.breaklock', { name: rec.path }));
+    if (name === 'propose' && app.propose) return app.propose(rec, H);   // MW.1186: the app opens a working copy and sends it
+    if (name === 'review' && app.review) return app.review(rec, H);
     if (await app.runExtra?.(name, rec, H)) return;
   }
   // actions that take a typed value first (approver, reason, note)
@@ -223,7 +228,7 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
       el('input', { type: 'radio', name: 'cc-vault-detail', value: k, checked: st.detail === k, onchange: () => { st.detail = k; render(); } }), ' ', t('sx.vault.detail.' + k)));
     let list;
     const moved = (e) => e.type === 'rename' && fileName(e.from || '') === fileName(e.to || '') && folderOf(e.from || '') !== folderOf(e.to || '');
-    if (st.detail === 'history') list = st.events.map((e) => el('li', {}, el('strong', {}, moved(e) ? t('sx.vault.ev.moved', { to: e.to }) : t('sx.vault.ev.' + e.type.replace(/-/g, '_'), { rev: e.rev || '', to: e.to || '', next: e.next || '' })), ' ',
+    if (st.detail === 'history') list = st.events.map((e) => el('li', {}, el('strong', {}, moved(e) ? t('sx.vault.ev.moved', { to: e.to }) : t('sx.vault.ev.' + e.type.replace(/-/g, '_'), { rev: e.rev || '', to: e.to || '', next: e.next || '', n: e.n || '', accepted: e.accepted ?? '', declined: e.declined ?? '', base: e.base?.rev || '' })), ' ',
       el('span', { className: 'cc-note' }, [when(e.at), e.by + (e.machine ? ' (' + e.machine + ')' : ''), e.approver ? t('sx.vault.by.approver', { who: e.approver }) : '', e.type === 'add' && e.from ? t('sx.vault.ev.copied_from', { from: e.from }) : '', e.reason || e.note || ''].filter(Boolean).join(' · '))));
     else if (st.detail === 'revisions') list = [...rec.revs].reverse().map((r) => el('li', { className: 'cc-vault-rev-row', dataset: { vaultRev: r.rev } }, el('strong', {}, r.rev), ' ', el('span', { className: 'cc-note' }, [when(r.at), r.by, r.approver ? t('sx.vault.by.approver', { who: r.approver }) : '', r.note].filter(Boolean).join(' · ')),
       app.revActions?.(rec, r, H) || null));
@@ -419,7 +424,9 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
   }
 
   function fileRow(rec, grouped = false) {
-    const acts = actionsFor(rec, { open: isOpen(rec), canOpen: canOpenRec(rec), extras: app.extras || [] });
+    const acts = actionsFor(rec, { open: isOpen(rec), canOpen: canOpenRec(rec), extras: app.extras || [], canPropose: !!app.propose });
+    const nOpen = openProposals(rec).length;
+    const answers = (Array.isArray(rec.proposals) ? rec.proposals : []).filter((p) => p && p.state === 'closed' && p.answer && String(p.by).toLowerCase() === String(st.who.user).toLowerCase()).slice(-2);
     const arc = rec.archived;
     const lock = rec.lock;
     const lockText = lock ? t(lock.mine ? 'sx.vault.lock.mine' : lock.stale ? 'sx.vault.lock.stale' : 'sx.vault.lock.other', { who: lock.user, machine: lock.machine, when: when(lock.at) }) : '';
@@ -434,6 +441,8 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
       searching ? folderNoteOf(rec.path) : null,
       el('span', { className: 'cc-vault-chip is-' + rec.state }, t(stateKey(rec.state))),
       lock ? el('span', { className: 'cc-note cc-vault-lock' + (lock.mine ? ' is-mine' : '') }, lockText) : null,
+      nOpen ? el('span', { className: 'cc-note cc-vault-prop', dataset: { vaultProposals: nOpen } }, t('sx.vault.prop.count', { n: nOpen })) : null,
+      ...answers.map((p) => el('span', { className: 'cc-note cc-vault-propanswer', dataset: { vaultAnswer: p.n } }, t('sx.vault.prop.answer', { n: p.n, who: p.answer.by, accepted: p.accepted | 0, declined: p.declined | 0 }) + (p.answer.note ? ' — ' + p.answer.note : ''))),
       modified ? el('span', { className: 'cc-note cc-vault-mod' }, t(lock?.mine ? 'sx.vault.modified' : 'sx.vault.modified.unlocked')) : null,
       missing ? el('span', { className: 'cc-note cc-vault-mod' }, t('sx.vault.missing')) : null,
       arc ? el('span', { className: 'cc-note cc-vault-arc' }, t('sx.vault.archived.line', { who: arc.by, when: when(arc.at), reason: arc.reason })) : null,
@@ -575,6 +584,8 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
      * checked out to you. → the sentence to print when SAVE must not go ahead, else null. Read fresh from the vault each time.
      */
     async saveBlocked() {
+      const note = app.saveNote?.();   // MW.1186: a working copy of a proposal is sent, never saved over a file
+      if (note) return note;
       const m = app.openRef?.();
       if (!m || !st.vault || m.folder !== st.folder) return null;
       let rec = null;
@@ -589,6 +600,6 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
     async useFolder(fsx, name) { st.fsx = fsx; st.folder = name; st.handle = null; st.query = ''; st.showArchived = false; forgetPicks(); st.vault = await openVault(fsx, ctx()); await refresh(); },
   };
   const H = { st, run, say, btn, render, refresh, print, t, el };
-  const backup = createBackupUi({ st, el, t, btn, run, render, print, pickFolder, reopen, saveBlob: (name, data, mime) => app.saveBlob?.(name, data, mime) });
+  const backup = createBackupUi({ st, el, t, btn, run, render, print, pickFolder, reopen, saveBlob: (name, data, mime) => app.saveBlob?.(name, data, mime), facts: app.facts, kinds: app.factKinds });
   return api;
 }

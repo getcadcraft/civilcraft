@@ -8,7 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startHarness, cliArgs } from './browser-harness.mjs';
 
 const { state, out } = cliArgs();
@@ -16,8 +16,8 @@ const KRN = process.argv.includes('--exact-solids');
 const h = await startHarness({ state, out, exact: false });
 const { page, ctx, ok, pc, built, shot, OUT } = h;
 const DEV = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public_html/assets/apps/partcraft/dev/');
-(await import(DEV + '/i18n.js')).init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + '/lang/en.json', 'utf8')) });
-const A = await import(DEV + '/assembly.js'), P = await import(DEV + '/part.js'), S = await import(DEV + '/sketch.js');
+(await import(pathToFileURL(DEV + '/i18n.js').href)).init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + '/lang/en.json', 'utf8')) });
+const A = await import(pathToFileURL(DEV + '/assembly.js').href), P = await import(pathToFileURL(DEV + '/part.js').href), S = await import(pathToFileURL(DEV + '/sketch.js').href);
 const front = { kind: 'base', name: 'front' };
 const block = (name) => { const part = P.newPart(name); const sk = S.newSketch(); S.addRect(sk, [-20, -20], [20, 20]); const s = P.addFeature(part, 'sketch', { plane: front, sketch: sk }); P.addFeature(part, 'extrude', { sketch: s.id, op: 'add', end: 'blind', depth: 40 }); return part; };
 
@@ -153,6 +153,69 @@ try {
   ok(outOf && outOf.r.clashes.length === 0 && outOf.r.touching.length === 0, 'pulled out 10 mm: empty lists');
   if (into) { await setOffset(into.v); save('look-' + tag + '-5-pushed', (await call('view_screenshot', { view: 'right' })).image.data); }
   await shot('look-' + tag + '-6-assembly-screen');
+
+  console.log('\n== 6. 0.16 MW.1133: assembly_measure, between two parts');
+  const V = await import(pathToFileURL(DEV + '/vec.js').href);
+  const asm2 = A.newAssembly('Apart');
+  const p1 = A.insertPart(asm2, block('Left')), p2 = A.insertPart(asm2, block('Right'));
+  const spanX = await (async () => { await pc((t) => window.partcraft.openText(t, 'Apart0.partcraft-asm.json'), A.toJSON(asm2)); await pc(() => window.partcraft.asmBuilt()); return pc(() => { const b = [...window.partcraft.asmBuilds.values()][0], xs = []; for (let k = 0; k < b.mesh.positions.length; k += 3) xs.push(b.mesh.positions[k]); return { lo: Math.min(...xs), hi: Math.max(...xs), faces: b.faces.map((f) => ({ name: f.name, n: f.n, type: f.type })) }; }); })();
+  const width = spanX.hi - spanX.lo;
+  const nameFacing = (nx) => spanX.faces.find((f) => f.type === 'plane' && f.n && Math.abs(f.n[0] - nx) < 1e-6 && Math.abs(f.n[1]) < 1e-6 && Math.abs(f.n[2]) < 1e-6)?.name;
+  const [fPos, fNeg] = [nameFacing(1), nameFacing(-1)];
+  ok(!!fPos && !!fNeg, 'the block\'s sideways faces have names (' + fPos + ', ' + fNeg + ')');
+  A.moveInstance(asm2, p2.id, V.translation([width + 10, 0, 0]));
+  p1.name = 'Left'; p2.name = 'Right';
+  await pc((t) => window.partcraft.openText(t, 'Apart.partcraft-asm.json'), A.toJSON(asm2));
+  await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(500);
+  const sel0 = await pc(() => JSON.stringify(window.partcraft.asmSel || null)), cam1 = await camera(), u3 = await steps();
+  const asmUndo = () => pc(() => window.partcraft.asmHist.undoStack.length);
+    let m1 = await call('assembly_measure', { a: { part: 'Left', thing: fPos }, b: { part: 'Right', thing: fNeg } });
+  ok(!m1.isError && Math.abs(m1.data.between.distance - 10) < 1e-3 && Math.abs(m1.data.between.planeGap - 10) < 1e-3 && m1.data.between.closest.length === 2, 'two facing faces: 10 mm, plane gap 10, two closest points', m1.text.slice(0, 400));
+  ok(m1.data.a.part.name === 'Left' && m1.data.b.part.name === 'Right' && m1.untrusted, 'each side names its part; marked as text from the file');
+  const whole = await call('assembly_measure', { a: { part: 'Left' }, b: { part: 'Right' } });
+  const clr = await call('assembly_clearance', { gap: 50 });
+  ok(!whole.isError && Math.abs(whole.data.between.distance - 10) < 1e-3 && clr.data.pairs.length === 1 && Math.abs(clr.data.pairs[0].distance - whole.data.between.distance) < 1e-3, 'whole part to whole part: 10, the figure Clearance lists', whole.text.slice(0, 300));
+  const pt = await call('assembly_measure', { a: { part: 'Right', thing: [0, 0, 0] }, b: [0, 0, 0] });
+  ok(!pt.isError && Math.abs(pt.data.between.distance - (width + 10)) < 1e-3, 'a point in the part\'s own coordinates is carried to where it stands: ' + (width + 10), pt.text.slice(0, 200));
+  // turn the second part 30 degrees about the upright axis
+  const R = V.rotationAbout([0, 0, 0], [0, 1, 0], 30); R[12] = width + 10;
+  A.moveInstance(asm2, p2.id, R);
+  await pc((t) => window.partcraft.openText(t, 'Apart2.partcraft-asm.json'), A.toJSON(asm2));
+  await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(500);
+  const m30 = await call('assembly_measure', { a: { part: 'Left', thing: fPos }, b: { part: 'Right', thing: fPos } });
+  ok(!m30.isError && Math.abs(m30.data.between.angle - 30) < 1e-3 && m30.data.between.planeGap === undefined, 'turned 30 degrees: angle 30 between the outward normals, no plane gap', m30.text.slice(0, 300));
+  A.moveInstance(asm2, p2.id, V.translation([width + 10, 0, 0]));
+  await pc((t) => window.partcraft.openText(t, 'Apart3.partcraft-asm.json'), A.toJSON(asm2));
+  await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(500);
+  // move 5 mm farther through the assistant's own joint tool needs a joint; the placement edit is the file's
+  A.moveInstance(asm2, p2.id, V.translation([width + 15, 0, 0]));
+  await pc((t) => window.partcraft.openText(t, 'Apart4.partcraft-asm.json'), A.toJSON(asm2));
+  await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(500);
+  const m15 = await call('assembly_measure', { a: { part: 'Left', thing: fPos }, b: { part: 'Right', thing: fNeg } });
+  ok(!m15.isError && Math.abs(m15.data.between.distance - 15) < 1e-3, '5 mm farther: 15', m15.text.slice(0, 200));
+  const sel1 = await pc(() => JSON.stringify(window.partcraft.asmSel || null));
+  ok(sel1 === sel0 && await camera() === cam1, 'selection and view untouched by the calls (selection ' + sel0 + ' → ' + sel1 + ')');
+  const au1 = await asmUndo(); // opening files above does not add steps by itself; the call below must add none
+  await call('assembly_measure', { a: { part: 'Left' }, b: { part: 'Right' } });
+  ok(await asmUndo() === au1 && await camera() === cam1 && sel1 === await pc(() => JSON.stringify(window.partcraft.asmSel || null)), 'a call changes no undo step, camera or selection');
+  // refusals
+  const dup = A.newAssembly('Dup'); const d1 = A.insertPart(dup, block('Same')), d2 = A.insertPart(dup, null, { pid: d1.part, place: V.translation([100, 0, 0]) }); d1.name = 'Same'; d2.name = 'Same';
+  d2.hidden = true;
+  await pc((t) => window.partcraft.openText(t, 'Dup.partcraft-asm.json'), A.toJSON(dup));
+  await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(400);
+  const r1 = await call('assembly_measure', { a: { part: 'Same' }, b: { part: d1.id } });
+  ok(r1.isError && /give the id: /.test(r1.text), 'a shared name: ' + r1.text.slice(0, 120));
+  const r2 = await call('assembly_measure', { a: { part: 'Gone' } });
+  ok(r2.isError && /no part "Gone"/.test(r2.text), 'a part that is not there: ' + r2.text.slice(0, 120));
+  const r3 = await call('assembly_measure', { a: { part: d1.id, thing: 'nothing.here' }, b: { part: d2.id } });
+  ok(r3.isError && /no such face/.test(r3.text) && /faces_list/.test(r3.text), 'a face the part does not have, with where the names are: ' + r3.text.slice(0, 160));
+  const r4 = await call('assembly_measure', { a: { part: d1.id }, b: { part: d2.id } });
+  ok(!r4.isError && /hidden/.test(r4.text) && r4.data.b.part.hidden === true && Math.abs(r4.data.between.distance - (100 - width)) < 1e-3, 'a hidden part is measured and the answer says so', r4.text.slice(0, 300));
+  await pc((t) => window.partcraft.openText(t, 'Block2.partcraft.json'), JSON.stringify(block('Block')));
+  await built();
+  const r5 = await call('assembly_measure', { a: { part: 'Block' } });
+  ok(r5.isError && /use measure/i.test(r5.text), 'with a part open: says to use measure: ' + r5.text.slice(0, 120));
+  await shot('look-' + tag + '-7-assembly-measure');
 } catch (e) {
   ok(false, 'stopped: ' + (e.stack || e.message));
 }

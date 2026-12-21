@@ -49,7 +49,7 @@ ok(inShadow(r, [2500, 2000]) && !inShadow(r, [4500, 2000]) && !inShadow(r, [500,
 ok(shadowOf([box(0, 0, 1000, 1000, 0, 3000)], fakeSun(45, 270), { level: 3000 }).pieces.length === 0, 'nothing above the receiver casts');
 // any solid as triangles, merged by the app's polygon kernel
 import { castTriangles, shadowRegions, sunCourse } from '../../public_html/assets/apps/bimcraft/dev/sun-shadows.js';
-import { dayFrames, yearFrames, sunFrame, sunFrameText, frameName, sheetGrid } from '../../public_html/assets/apps/bimcraft/dev/sun-shadows-study.js';
+import { dayFrames, yearFrames, sunFrame, sunFrameText, frameName, sheetGrid, gifSize, GIF_DELAY_MS } from '../../public_html/assets/apps/bimcraft/dev/sun-shadows-study.js';
 const M = await (await import('../../public_html/assets/vendor/manifold-3d/current/manifold.js')).default(); M.setup();
 /** A closed box as triangles with outward faces. */
 function solid(x, y, w, d, z0, z1) {
@@ -111,6 +111,29 @@ const { faceShadows } = await import('../../public_html/assets/apps/bimcraft/dev
   const s2 = faceShadows(M.CrossSection, { receivers: tall, casters: tall, sun: fakeSun(45, 180), dir: [0, 1], near: 100, cuts: [[[0, 0], [4000, 0], [4000, 3000], [0, 3000]]] });
   ok(inLoops(s2.loops, [2000, 4000]) && !inLoops(s2.loops, [2000, 1500]) && !inLoops(s2.loops, [2000, 7000]), 'the far wall takes the near wall\'s shadow up to 6000 - 1800 = 4200');
   ok(faceShadows(M.CrossSection, { receivers: tris, casters: tris, sun: { up: false }, dir: [0, 1] }).loops.length === 0, 'night: nothing on the faces');
+}
+
+// MW.1085: the GIF output
+import { gifBytes, gifPalette } from '../../public_html/assets/apps/bimcraft/dev/gif-write.js';
+import fsGif from 'node:fs';
+{
+  const D = 'public_html/assets/apps/', root = new URL('../../', import.meta.url).pathname;
+  ok(fsGif.readFileSync(root + D + 'bimcraft/dev/gif-write.js').equals(fsGif.readFileSync(root + D + 'partcraft/dev/gif-write.js')), 'gif-write.js is the same file in BimCraft and PartCraft');
+  ok(GIF_DELAY_MS === 500, 'two frames a second');
+  let g = gifSize(1800, 1200); ok(g.w === 900 && g.h === 600, 'gifSize 1800 x 1200 -> 900 x 600');
+  g = gifSize(1801, 1203); ok(g.w === 900 && g.h === 601 && Number.isInteger(g.h), 'gifSize rounds to whole numbers: ' + g.w + ' x ' + g.h);
+  g = gifSize(400, 300); ok(g.w === 400 && g.h === 300, 'never larger than the source');
+  g = gifSize(1000, 4000, 500); ok(g.w === 500 && g.h === 2000, 'a different maximum width');
+  const w = 8, h = 6, frames = [0, 1, 2].map((k) => { const a = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) a.set([k * 100, 255 - k * 100, 40, 255], i * 4); return a; });
+  const bytes = gifBytes(frames, { w, h, delayMs: GIF_DELAY_MS, loop: 0 });
+  ok(String.fromCharCode(...bytes.subarray(0, 6)) === 'GIF89a', 'header GIF89a');
+  ok(bytes[6] === w && bytes[8] === h, 'logical size read back');
+  const delays = [];
+  for (let i = 0; i < bytes.length - 8; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4) delays.push(bytes[i + 4] | bytes[i + 5] << 8);
+  ok(delays.length === 3 && delays.every((d) => d === 50), 'three frames of 50 hundredths: ' + delays.join(','));
+  const ns = [...bytes].findIndex((b, i) => b === 0x21 && bytes[i + 1] === 0xff);
+  ok(bytes[ns + 15] === 1 && bytes[ns + 16] === 0 && bytes[ns + 17] === 0, 'loop count 0 (for ever)');
+  ok(gifPalette(frames).length === 3, 'a three color palette');
 }
 console.log(`sun-shadows: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

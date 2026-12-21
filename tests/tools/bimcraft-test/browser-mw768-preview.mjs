@@ -162,6 +162,139 @@ try {
   await page.click('[data-batch-discard]');
   await page.evaluate(() => { document.querySelector('.bc-right').style.display = ''; });
 
+  console.log('== 0.16: the card lists the Design checks findings the plan would add or clear');
+  const design = page.locator('[data-batch-design]');
+  const setup = (await rpc('tools.call', { name: 'ifc_batch', arguments: { steps: [
+    { tool: 'walls_add', args: { level, points: [[20000, 0], [26000, 0], [26000, 4000], [20000, 4000], [20000, 0]] } }] } })).result?.structuredContent;
+  const roomWalls = setup?.steps?.[0]?.result?.walls || [];
+  ok(roomWalls.length === 4, 'a closed room of four walls to start from', JSON.stringify(setup)?.slice(0, 400));
+  const lvls = (await val('model_describe', {})).levels, upper = lvls[1].name;
+  await val('floor_add', { level, points: [[20000, 0], [26000, 0], [26000, 4000], [20000, 4000]] });
+  await val('floor_add', { level: upper, points: [[20000, 0], [26000, 0], [26000, 4000], [20000, 4000]] });
+  await page.click('[data-rtab="design"]');
+  await page.waitForSelector('[data-design-group="stairs"]', { timeout: 20000 });
+  const stairsText = await page.textContent('[data-design-group="stairs"]');
+  ok(new RegExp('No stair reaches ' + upper).test(stairsText), 'acceptance 1: Design checks lists the level no stair reaches', stairsText.slice(0, 200));
+  const partition = [{ tool: 'walls_add', args: { level, points: [[23000, 0], [23000, 4000]] } }];
+  let pd = await val('ifc_batch', { steps: partition, preview: true, label: 'partition' });
+  await card.waitFor({ timeout: 15000 });
+  const t2 = await design.innerText();
+  ok(await design.count() === 1 && /would add \d+ finding/.test(t2) && /has no door/.test(t2) && /already there/.test(t2) && /No stair reaches/.test(t2) === false, 'acceptance 2: the card lists the new no-door findings, the stair finding is already there', t2);
+  ok(await page.locator('[data-batch-apply]').isEnabled(), 'Apply stays on');
+  ok(pd.would.design.added.length >= 1 && pd.would.design.added.some((x) => x.kind === 'nodoor' && x.title && x.guids.length) && pd.would.design.kept >= 1, 'acceptance 5: would.design holds the findings', JSON.stringify(pd.would.design));
+  await page.screenshot({ path: path.join(REPO, 'tmp/mw1048-card.png') });
+  const addedN = pd.would.design.added.length;
+  await page.click('[data-batch-discard]');
+  const dr = await val('ifc_batch', { steps: partition, dry_run: true });
+  ok(dr.design?.added?.length === addedN && await card.count() === 0, 'acceptance 5: dry_run answers the same and shows no card', JSON.stringify(dr.design));
+  // 6: the typed smallest room area follows: with 13 m2 the two 12 m2 halves are not rooms at all, so the plan clears the big room's finding
+  await page.evaluate(() => localStorage.setItem('bimcraft.designlimits', JSON.stringify({ roomMin: 13 })));
+  pd = await val('ifc_batch', { steps: partition, preview: true });
+  await card.waitFor({ timeout: 15000 });
+  const t6 = await design.innerText();
+  ok(pd.would.design.added.length === 0 && pd.would.design.cleared >= 1 && /find nothing new/.test(t6) && /clear 1 finding/.test(t6), 'acceptance 6: the card follows the typed smallest area', t6);
+  await page.click('[data-batch-discard]');
+  await page.evaluate(() => localStorage.removeItem('bimcraft.designlimits'));
+  // 3: a door in the room clears its finding
+  pd = await val('ifc_batch', { steps: [{ tool: 'opening_add', args: { wall: roomWalls[0], kind: 'door', offset: 1000 } }], preview: true });
+  await card.waitFor({ timeout: 15000 });
+  const t3 = await design.innerText();
+  ok(/clear [1-9]\d* finding/.test(t3) && pd.would.design.cleared >= 1 && pd.would.design.added.length === 0, 'acceptance 3: a door clears the room\'s no-door finding (and the building\'s no-way-in one)', t3);
+  await page.click('[data-batch-discard]');
+  // 4: a name only
+  pd = await val('ifc_batch', { steps: [{ tool: 'element_set', args: { guid: roomWalls[1], attribute: 'Name', value: 'East wall' } }], preview: true });
+  await card.waitFor({ timeout: 15000 });
+  const t4 = await design.innerText();
+  ok(/find nothing new/.test(t4) && /clear 0 findings/.test(t4), 'acceptance 4: a name only: nothing new', t4);
+  await page.click('[data-batch-discard]');
+  // 7: Apply the partition, then the panel lists what the card named
+  pd = await val('ifc_batch', { steps: partition, preview: true });
+  await card.waitFor({ timeout: 15000 });
+  const named = pd.would.design.added.map((x) => x.title);
+  await page.click('[data-batch-apply]');
+  await card.waitFor({ state: 'detached', timeout: 30000 });
+  await page.click('[data-rtab="design"]');
+  await page.waitForTimeout(1500);
+  const panel = await page.textContent('[data-design-group="rooms"]').catch(() => '') + await page.textContent('[data-design-group="openings"]').catch(() => '');
+  ok(named.length >= 1 && named.every((x) => panel.includes(x)), 'acceptance 7: after Apply the panel lists the findings the card named', JSON.stringify(named) + ' / ' + panel.slice(0, 300));
+
+  console.log('== 0.16 MW.1153: a room smaller than the area you type (panel and card)');
+  {
+    const small = [[40000, 0], [42000, 0], [42000, 2600], [40000, 2600], [40000, 0]];
+    const made2 = (await rpc('tools.call', { name: 'ifc_batch', arguments: { steps: [{ tool: 'walls_add', args: { level, points: small } }] } })).result?.structuredContent;
+    const w2 = made2?.steps?.[0]?.result?.walls || [];
+    ok(w2.length === 4, 'a closed room of 2.0 m x 2.6 m', JSON.stringify(made2)?.slice(0, 300));
+    await val('opening_add', { wall: w2[0], kind: 'door', offset: 600 });
+    const listed = await val('rooms_list', { level });
+    const sp = listed.rooms.find((x) => x.area_m2 > 3 && x.area_m2 < 5.3);
+    ok(!!sp, 'the room is listed with an area under 5.3 m2', JSON.stringify(listed.rooms.map((x) => x.area_m2)));
+    if (sp) await val('room_set', { guid: sp.guid, name: 'Bedroom 2' });
+    await page.evaluate(() => localStorage.removeItem('bimcraft.designlimits'));
+    await page.click('[data-rtab="design"]');
+    await page.waitForSelector('[data-design-finding^="roomsmall:"]', { timeout: 20000 });
+    const row = page.locator('[data-design-finding^="roomsmall:"]').filter({ hasText: 'Bedroom 2' });
+    const rt = await row.first().innerText();
+    ok(/Bedroom 2.* is smaller than 6\.5 m²(?!\d)/.test(rt) && await row.first().getAttribute('data-level') === 'look' && /Area: 4[\d,.]+ (mm|m)²/.test(rt), '1: the finding is listed, level look, with its area', rt.replace(/\n+/g, ' / '));
+    ok(await page.locator('[data-design-group="rooms"] [data-design-finding^="roomsmall:"]').count() >= 1, '1: it is in the Rooms group');
+    ok(/our starting figure/.test(await row.first().locator('[data-design-basis]').innerText()), '5: the basis says our starting figure');
+    await row.first().locator('button, [role="button"], summary').first().click().catch(() => {});
+    await page.waitForTimeout(600);
+    const picked = await val('selection_get', {});
+    ok((picked.selected || []).length >= 1, '1: a click selects the room and its walls', JSON.stringify(picked).slice(0, 200));
+    await page.evaluate(() => { const d = document.querySelector('[data-design-limits]'); if (d) d.open = true; });
+    const box = page.locator('[data-design-limit="roomLive"]');
+    ok(await box.count() === 1 && await box.getAttribute('placeholder') === '6.5' && /Smallest room to live in/.test(await page.locator('label.bc-design-limit', { has: box }).innerText()) && /starting/i.test(await page.locator('[data-design-limit-from="roomLive"]').innerText()), '2: the box, start 6.5, marked as our starting figure');
+    await box.fill('4'); await box.press('Enter');
+    await page.waitForTimeout(800);
+    ok(await page.locator('[data-design-finding^="roomsmall:"]').filter({ hasText: 'Bedroom 2' }).count() === 0, '2: typing 4 clears the finding');
+    ok(/yours/i.test(await page.locator('[data-design-limit-from="roomLive"]').innerText()), '2: the box says it is your figure');
+    await box.fill('8'); await box.press('Enter');
+    await page.waitForTimeout(800);
+    const row8 = page.locator('[data-design-finding^="roomsmall:"]').filter({ hasText: 'Bedroom 2' });
+    ok(await row8.count() === 1 && /smaller than 8 m²/.test(await row8.first().innerText()) && /your figure/.test(await row8.first().locator('[data-design-basis]').innerText()), '2 and 5: typing 8 finds it again and the basis is your figure', await row8.first().innerText().catch(() => ''));
+    await box.fill('0'); await box.press('Enter');
+    await page.waitForTimeout(800);
+    ok(await page.locator('[data-design-finding^="roomsmall:"]').count() === 0, '2: typing 0 switches the finding off');
+    await box.fill('500'); await box.press('Enter');
+    await page.waitForTimeout(500);
+    const refused = await page.locator('[data-design-limit-from="roomLive"]').innerText();
+    ok(/100/.test(refused) && await page.locator('[data-design-limit="roomLive"].is-invalid').count() === 1, '2: 500 is refused in words with the range', refused);
+    await box.fill('7'); await box.press('Enter');
+    await page.waitForTimeout(500);
+    ok(JSON.parse(await page.evaluate(() => localStorage.getItem('bimcraft.designlimits') || '{}')).roomLive === 7, '2: the typed figure is kept for a reload');
+    // 3: a 1.2 m2 room gives no finding; a room named Bath at any size gives none
+    const tiny = (await rpc('tools.call', { name: 'ifc_batch', arguments: { steps: [{ tool: 'walls_add', args: { level, points: [[50000, 0], [51200, 0], [51200, 1000], [50000, 1000], [50000, 0]] } }] } })).result?.structuredContent?.steps?.[0]?.result?.walls || [];
+    await val('opening_add', { wall: tiny[0], kind: 'door', offset: 100 });
+    await val('ifc_batch', { steps: [{ tool: 'walls_add', args: { level, points: [[60000, 0], [62000, 0], [62000, 2000], [60000, 2000], [60000, 0]] } }] });
+    const all = (await val('rooms_list', { level })).rooms;
+    const bath = all.find((x) => x.area_m2 > 2.5 && x.area_m2 < 4 && x.guid !== sp?.guid);
+    if (bath) await val('room_set', { guid: bath.guid, name: 'Bath' });
+    await page.evaluate(() => localStorage.setItem('bimcraft.designlimits', JSON.stringify({ roomLive: 30 })));
+    await page.click('[data-rtab="design"]'); await page.waitForTimeout(1200);
+    const names = await page.locator('[data-design-finding^="roomsmall:"]').allInnerTexts();
+    ok(!!bath && names.length >= 1 && !names.some((x) => /Bath/.test(x)) && !names.some((x) => /1\.[0-9] m²/.test(x.split('\n').slice(-3).join(' ')) && /Area: 1\./.test(x)), '3: Bath gets no finding at any size, the 1.2 m2 space none either', names.map((x) => x.replace(/\n+/g, ' / ')).join(' | '));
+    await page.evaluate(() => localStorage.removeItem('bimcraft.designlimits'));
+    await page.click('[data-rtab="design"]'); await page.waitForTimeout(800);
+    // 4: a batch that cuts a 12 m2 room into 7 and 5
+    const big = (await rpc('tools.call', { name: 'ifc_batch', arguments: { steps: [{ tool: 'walls_add', args: { level, points: [[70000, 0], [74000, 0], [74000, 3000], [70000, 3000], [70000, 0]] } }] } })).result?.structuredContent?.steps?.[0]?.result?.walls || [];
+    await val('opening_add', { wall: big[0], kind: 'door', offset: 500 });
+    const cut = [{ tool: 'walls_add', args: { level, points: [[72333, 0], [72333, 3000]] } }];
+    const pv4 = await val('ifc_batch', { steps: cut, preview: true, label: 'cut a room' });
+    await card.waitFor({ timeout: 15000 });
+    const t4b = await design.innerText();
+    ok(pv4.would.design.added.some((x) => x.kind === 'roomsmall' && x.title && x.guids.length) && /would add \d+ finding/.test(t4b) && /smaller than 6\.5 m²/.test(t4b), '4: the card lists the new room-size finding', t4b);
+    ok(await page.locator('[data-batch-apply]').isEnabled(), '4: Apply stays on');
+    await page.click('[data-batch-apply]');
+    await card.waitFor({ state: 'detached', timeout: 30000 });
+    const wallNew = (await val('walls_find', {})).walls?.find?.((x) => Math.abs((x.start?.[0] ?? x.a?.[0] ?? 0) - 72333) < 5)?.guid;
+    if (wallNew) {
+      const pv5 = await val('ifc_batch', { steps: [{ tool: 'elements_delete', args: { guids: [wallNew] } }], preview: true });
+      await card.waitFor({ timeout: 15000 });
+      ok(pv5.would.design.cleared >= 1 && /clear [1-9]\d* finding/.test(await design.innerText()), '4: a batch that removes that wall says it clears the finding', await design.innerText());
+      await page.click('[data-batch-discard]');
+    } else console.log('     (could not find the new wall to remove it again)');
+  }
+
   console.log('== help');
   const help = await page.evaluate(async () => (await fetch('/assets/apps/bimcraft/dev/help/help.js', { cache: 'no-store' })).text());
   ok(/preview: true/.test(help), 'the compiled help served to the lab says it');

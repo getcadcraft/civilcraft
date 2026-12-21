@@ -24,6 +24,7 @@ import { formatStation, fixed } from './units.js';
 import { structGeom } from './structs.js';   // 0.6 WL.27: rectangular structure types
 import { splitByMarker, markerOf, markerShape } from './point-markers.js';   // 0.15: point groups' markers
 import { nearestAci } from './dwg/model.js';
+import { lineStyle } from './element-scene.js';   // element styles: a template point's line
 
 export const LAYERS = [
   { name: 'C-TOPO-MINR', token: 'minor', aci: 8, get label() { return t('scene.layer.minr'); } },
@@ -58,6 +59,9 @@ export const LAYERS = [
   { name: 'C-STRM-TEXT', token: 'blue', aci: 5, get label() { return t('scene.layer.strmtext'); } },
   { name: 'C-STRM-PROB', token: 'red', aci: 1, get label() { return t('scene.layer.prob'); } },
 ];
+
+/** An alignment's key stations (alignment.js keyStations kinds) → the standard's word for the point. */
+const SUB_POINT = { PC: 'PC', PT: 'PT', PI: 'PI', TS: 'PC', SC: 'PC', CS: 'PT', ST: 'PT', PCC: 'PC', PRC: 'PC' };
 
 /** 0.13 FX.800: the plan's view attributes. The layer of construction elements and the layer of dimension-type labels (measure-tools.js LAYER,
  *  C-ANNO-LABL: spot, station and slope labels). Kept as strings here so scene.js stays free of the label module. */
@@ -122,9 +126,24 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
     }
   }
   if (S.breaklines) for (const b of state.breaklines || []) items.push({ layer: 'C-TOPO-BRKL', kind: 'poly', pts: b.pts, z: true });
-  const split = S.points && !S.pointLabels && state.pointTable ? splitByMarker(state.pointTable, state.pointGroups) : null;
+  // element styles: description keys give their points a style (state.pointStyle); those points are items of their own
+  const styled = S.points && state.pointStyle ? state.pointStyle : null;
+  const split = S.points && !S.pointLabels && state.pointTable && !styled ? splitByMarker(state.pointTable, state.pointGroups) : null;
   const markers = [];   // [{ marker, x, y, z }] for the points a group's marker draws
-  if (S.points && !S.pointLabels && state.pointTable && state.pointTable.length >= POINTS_ITEM_FROM) items.push({ layer: 'V-NODE', kind: 'points', table: state.pointTable, ...(split ? { skip: split.skip } : {}) });   // 0.11: millions of points are not millions of items
+  if (styled) {
+    const find = state.pointGroups?.some((g) => g.marker) ? markerOf(state.pointGroups) : null, sets = new Map();
+    for (const p of state.pointTable || state.points || []) {
+      const st = styled(p), m = !st && find ? find(p) : null;
+      if (m) {
+        const k = m.kind + '|' + m.size + '|' + m.color;
+        let q = sets.get(k);
+        if (!q) { sets.set(k, (q = { marker: m, x: [], y: [], z: [] })); markers.push(q); }
+        q.x.push(p.x); q.y.push(p.y); q.z.push(Number.isFinite(p.z) ? p.z : 0);
+      } else items.push({ layer: 'V-NODE', kind: 'point', x: p.x, y: p.y, z: Number.isFinite(p.z) ? p.z : 0, ...(st ? { st } : {}) });
+      if (S.pointLabels) items.push({ layer: 'V-NODE-TEXT', kind: 'text', x: p.x + 1.2 * unitPerMm, y: p.y + 0.4 * unitPerMm, rot: 0, mm: 1.5, align: 'left', text: p.n + (S.pointLabelText !== 'n' && Number.isFinite(p.z) ? '  ' + fixed(p.z, 2) : '') + (S.pointLabelText === 'nzd' && p.d ? '  ' + p.d : ''), ...(st ? { st } : {}) });
+    }
+  }
+  else if (S.points && !S.pointLabels && state.pointTable && state.pointTable.length >= POINTS_ITEM_FROM) items.push({ layer: 'V-NODE', kind: 'points', table: state.pointTable, ...(split ? { skip: split.skip } : {}) });   // 0.11: millions of points are not millions of items
   else if (S.points && !S.pointLabels && state.pointTable) eachPoint({ table: state.pointTable, skip: split?.skip }, (x, y, z) => items.push({ layer: 'V-NODE', kind: 'point', x, y, z }));   // 0.11: the same items, read off the table's columns
   else if (S.points) {
     const find = state.pointGroups?.some((g) => g.marker) ? markerOf(state.pointGroups) : null, sets = new Map();
@@ -142,6 +161,7 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
   if (split) markers.push(...split.sets);
   for (const q of markers) items.push({ layer: 'V-NODE', kind: 'markers', marker: q.marker, color: q.marker.color, unit: unitPerMm, x: q.x, y: q.y, z: q.z });
   if (S.pads) for (const pd of state.pads || []) {
+    const from = items.length;
     if (pd.outlineRuns) { for (const run of pd.outlineRuns) items.push({ layer: 'C-GRAD-PADS', kind: 'poly', pts: run, elev: pd.z }); }   // FX.776: a clipped pad's outline, cut at the clip edge
     else items.push({ layer: 'C-GRAD-PADS', kind: 'poly', pts: pd.pts, closed: true, elev: pd.z });
     if (pd.daylight?.length) {
@@ -151,14 +171,18 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
     }
     const c = centroid(pd.pts);
     items.push({ layer: 'C-GRAD-PADS', kind: 'text', x: c.x, y: c.y, rot: 0, mm: 2.2, align: 'center', middle: true, text: t('scene.pad.label', { name: pd.name || t('scene.pad.default'), z: fixed(pd.z, 2) }), mask: true });
+    if (pd.st) for (let i = from; i < items.length; i++) { const day = items[i].layer !== 'C-GRAD-PADS'; items[i].st = { type: day ? 'Pad daylight' : 'Pad top', name: day ? pd.st.day : pd.st.top, existing: pd.st.existing }; }
   }
   if (S.pads) for (const c of state.corridors || []) {
     const L = c.lines || {};
+    const at = items.length, mine = (k) => { const st = lineStyle(c.st, k); if (st) items[items.length - 1].st = st; };
     if (c.runs) {   // 0.12 #2167: a corridor cut by a clip boundary, each line in the runs that are left
-      for (const k of ['EOP_L', 'EOP_R', 'SH_L', 'SH_R']) for (const r of c.runs[k] || []) if (r.length >= 2) items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: r, z: true });
+      for (const k of ['EOP_L', 'EOP_R', 'SH_L', 'SH_R']) for (const r of c.runs[k] || []) if (r.length >= 2) { items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: r, z: true }); mine(k); }
       for (const k of ['DL_L', 'DL_R']) for (const r of c.runs[k] || []) if (r.length >= 2) items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: r, z: true });
     } else {
-    for (const k of ['EOP_L', 'EOP_R', 'SH_L', 'SH_R']) if (L[k]?.length >= 2) items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: L[k], z: true });
+    for (const k of ['EOP_L', 'EOP_R', 'SH_L', 'SH_R']) if (L[k]?.length >= 2) { items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: L[k], z: true }); mine(k); }
+    // the other template points are drawn when their point has an element style
+    if (c.st) for (const k of Object.keys(L)) if (!/^(EOP|SH|DL)_[LR]$|^CL/.test(k) && L[k]?.length >= 2 && lineStyle(c.st, k)) { items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: L[k], z: true }); mine(k); }
     for (const k of ['DL_L', 'DL_R']) if (L[k]?.length >= 2) items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: L[k], z: true });
     }
     for (const sec of c.sections || []) for (const side of ['L', 'R']) { const q = sec[side]; if (q && Math.hypot(q[3].x - q[2].x, q[3].y - q[2].y) > 1e-6) items.push({ layer: 'C-GRAD-SLOP', kind: 'poly', pts: [q[2], q[3]] }); }
@@ -178,6 +202,9 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
   }
   if (S.alignments) for (const a of state.alignments || []) {
     const al = a.alignment;
+    const main = a.offset ? 'Offset alignment' : 'Alignment line';
+    const tag = (from, type = main) => { if (a.st) for (let i = from; i < items.length; i++) items[i].st = { type, name: a.st.name, existing: a.st.existing }; };
+    const first = items.length;
     if (a.offset && al?.ok) {   // 0.13 WB.11: an offset alignment: its line and its name; its stationing is the parent's, drawn on the parent
       for (const e of al.elements) {
         if (e.type === 'line') items.push({ layer: 'C-ROAD-CNTR', kind: 'poly', pts: [e.p0, e.p1] });
@@ -185,10 +212,12 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
       }
       const q0 = al.pointAt(al.start);
       items.push({ layer: 'C-ROAD-CNTR', kind: 'text', x: q0.x - Math.cos(q0.dir) * 3 * unitPerMm, y: q0.y - Math.sin(q0.dir) * 3 * unitPerMm, rot: 0, mm: 1.8, align: 'right', middle: true, text: a.name });
+      tag(first);
       continue;
     }
     if (!al?.ok) {
       if (a.pis?.length >= 2) items.push({ layer: 'C-ROAD-CNTR', kind: 'poly', pts: a.pis, dashed: true });
+      tag(first);
       continue;
     }
     for (const e of al.elements) {
@@ -199,13 +228,14 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
         items.push({ layer: 'C-ROAD-CNTR', kind: 'arc', c: e.c, r: e.r, a0: e.ccw ? e.a0 : a1, a1: e.ccw ? a1 : e.a0 });
       }
     }
+    tag(first);
     // stationing: ticks every minor step, labels every major step
     const major = 100, minor = u === 'm' ? 20 : 50;
     const tick = 1.5 * unitPerMm;
     for (const t of al.ticks(minor)) {
       const isMaj = Math.abs(t.sta / major - Math.round(t.sta / major)) < 1e-9;
       const nx = Math.sin(t.dir), ny = -Math.cos(t.dir);   // to the right
-      const k = isMaj ? tick * 1.6 : tick;
+      const k = isMaj ? tick * 1.6 : tick, from = items.length;
       items.push({ layer: 'C-ROAD-STAN', kind: 'poly', pts: [{ x: t.x - nx * k, y: t.y - ny * k }, { x: t.x + nx * k, y: t.y + ny * k }] });
       if (isMaj) {
         let rot = t.dir - Math.PI / 2;   // reads along the tick, from the left side outward
@@ -214,19 +244,23 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
         if (Math.cos(rot) < -1e-9 || (Math.abs(Math.cos(rot)) <= 1e-9 && Math.sin(rot) < 0)) { rot += Math.PI; align = 'left'; }
         items.push({ layer: 'C-ROAD-STAN', kind: 'text', x: t.x + nx * off, y: t.y + ny * off, rot, mm: 1.8, align, middle: true, text: formatStation(t.sta, u, 0) });
       }
+      tag(from, isMaj ? 'Alignment station major tick' : 'Alignment station minor tick');
     }
     for (const k of al.keyStations()) {
       if (k.kind === 'Start' || k.kind === 'End') continue;
       const sta = k.sta, pt0 = al.pointAt(sta), p = { x: pt0.x, y: pt0.y }, nx = Math.sin(pt0.dir), ny = -Math.cos(pt0.dir);
-      const kk = 3 * unitPerMm;
+      const kk = 3 * unitPerMm, from = items.length, point = SUB_POINT[k.kind] || 'PI';
       items.push({ layer: 'C-ROAD-STAN', kind: 'poly', pts: [{ x: p.x, y: p.y }, { x: p.x + nx * kk, y: p.y + ny * kk }] });
+      tag(from, 'Alignment ' + point + ' point');
       // along the tick, outward to the right, kept upright
       let rot = pt0.dir - Math.PI / 2, align = 'left';
       if (Math.cos(rot) < -1e-9) { rot += Math.PI; align = 'right'; }
       items.push({ layer: 'C-ROAD-STAN', kind: 'text', x: p.x + nx * (kk + 0.8 * unitPerMm), y: p.y + ny * (kk + 0.8 * unitPerMm), rot, mm: 1.6, align, middle: true, text: t('scene.sta.' + k.kind.toLowerCase(), { sta: formatStation(sta, u) }) });
+      tag(items.length - 1, 'Alignment ' + point + ' data');
     }
-    const p0 = al.pointAt(al.start);
+    const p0 = al.pointAt(al.start), at = items.length;
     items.push({ layer: 'C-ROAD-CNTR', kind: 'text', x: p0.x - Math.cos(p0.dir) * 3 * unitPerMm, y: p0.y - Math.sin(p0.dir) * 3 * unitPerMm, rot: 0, mm: 2.2, align: 'right', middle: true, text: a.name || t('scene.al.default') });
+    tag(at);
   }
   if (S.pipes !== false && state.network?.net) {
     const { net, check } = state.network;
@@ -317,6 +351,7 @@ export function labelsAlong(pts, spacing, minLen) {
 export function toDxfEntities(scene, mmPerUnit) {
   const out = [];
   for (const it of scene.items) {
+    const from = out.length;
     if (it.kind === 'poly') out.push(it.z ? { type: 'poly3d', layer: it.layer, pts: it.pts, closed: it.closed, ...(it.xdata ? { xdata: it.xdata } : {}) } : { type: 'poly', layer: it.layer, pts: it.pts, closed: it.closed, elev: it.elev || 0 });
     else if (it.kind === 'arc') out.push({ type: 'arc', layer: it.layer, c: it.c, r: it.r, a0: it.a0, a1: it.a1 });
     else if (it.kind === 'segs') { for (const g of it.segs) out.push({ type: 'line', layer: it.layer, a: { x: g[0], y: g[1] }, b: { x: g[2], y: g[3] } }); }   // 0.15 MW.840: hatch lines ('fill', a solid tint, is not written)
@@ -338,6 +373,7 @@ export function toDxfEntities(scene, mmPerUnit) {
       const dx = it.middle ? Math.sin(it.rot) * h / 2 : 0, dy = it.middle ? -Math.cos(it.rot) * h / 2 : 0;
       out.push({ type: 'text', layer: it.layer, x: it.x + dx, y: it.y + dy, h, rot: it.rot, text: it.text, align: it.align });
     }
+    if (it.dxf) for (let i = from; i < out.length; i++) Object.assign(out[i], it.dxf);   // an element style's own color and dashes (element-scene.js)
   }
   return out;
 }

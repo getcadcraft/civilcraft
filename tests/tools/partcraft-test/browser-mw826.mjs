@@ -99,6 +99,7 @@ try {
   await open(await pin());
   const bs0 = await bodies();
   await menu('combine');
+  if (await page.locator('[data-combine-apply]').count()) { await page.click('[data-combine-apply]'); await built(); }   // 0.16 MW.1152: Combine waits for Apply
   f = await last();
   ok(f.type === 'combine' && f.target === bs0[0].id && f.tools[0] === bs0[1].id, `More › Combine: target ${f.target}, tool ${f.tools}`);
   await control('Operation').selectOption('cut'); await page.waitForTimeout(150); await built();

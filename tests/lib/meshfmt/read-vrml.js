@@ -5,9 +5,10 @@
  * Group, Transform (translation, rotation, scale, scaleOrientation, center), Switch / LOD / Collision / Billboard / Anchor,
  * DEF / USE, Shape with Appearance › Material diffuseColor (and Color nodes), IndexedFaceSet (coordIndex, colorIndex, colorPerVertex,
  * ccw), Box, Sphere, Cylinder, Cone, IndexedTriangleSet, TriangleSet, IndexedQuadSet, ElevationGrid, PointSet. Transforms are baked.
- * Not read: textures, normals, lights, viewpoints, animation (ROUTE), PROTO instances, Inline files (counted).
- *   readVrml(bytes) / readX3d(bytes) → async scene   (Y up, metres)
+ * VRML 1.0 ascii goes to read-vrml1.js (a state machine, MW.1194). Not read: textures, normals, lights, viewpoints, animation (ROUTE), PROTO instances, Inline files (counted).
+ *   readVrml(bytes) / readX3d(bytes) → async scene   (Y up; metres, or the unit a file written by write-vrml.js names in its second line)
  */
+import { readVrml1 } from './read-vrml1.js';
 import { newScene, note, asText, u8, MeshBuilder, sane, bad, inflate, isGzip, parseXml, nums, I4, mmul, Tm, Sm, Rm, mergeMeshes, primitive, applyMatrix, detOf, flipFaces, xform } from './core.js';
 
 // ------------------------------------------------------------------------------------------------- VRML text → node tree
@@ -192,11 +193,14 @@ export async function readVrml(input) {
   let b = u8(input); if (isGzip(b)) b = u8(await inflate(b, 'gzip'));
   const text = asText(b);
   if (!/^#VRML\s+V2\.0/.test(text.slice(0, 40))) {
-    if (/^#VRML\s+V1/.test(text.slice(0, 40))) throw bad('VRML', 'this is VRML 1.0, which is not read (VRML 97 and X3D are)');
+    if (/^#VRML\s+V1\.0\s+ascii/.test(text.slice(0, 40))) return readVrml1(text);
+    if (/^#VRML\s+V1/.test(text.slice(0, 40))) throw bad('VRML', 'this VRML 1 file is not VRML 1.0 ascii, which is the only version 1 form read');
     if (/<X3D\b/.test(text.slice(0, 2000))) return readX3d(b);
     throw bad('VRML', 'it does not start with #VRML V2.0');
   }
   const S = newScene('VRML', 'y', 1); build(parseVrml(text), S, 'VRML');
+  // a file of ours says in its second line which unit its numbers are in (write-vrml.js); VRML itself says meters, and so does every file without that line
+  const un = /^#[^\n]*\n# unit of the numbers: (millimeter|inch|meter)/.exec(text.slice(0, 200)); if (un) S.unit = { millimeter: 0.001, inch: 0.0254, meter: 1 }[un[1]];
   if (!S.meshes.length && !S.points) throw bad('VRML', 'no geometry was found'); return S;
 }
 export async function readX3d(input) {

@@ -255,5 +255,32 @@ const reopen = (p) => Project.fromJSON(JSON.parse(JSON.stringify(p.toJSON()))).p
   ok(Project.fromJSON(old).project.volSurfaces().length === 0, 'an old file opens with none');
 }
 
+section('FX.1205: cut area + fill area never exceed the overlap of the two surfaces; volumes match a fine hand sum');
+{
+  // two rolling grids of different extent and offset: base 0..300 x 0..200, comparison 60..420 x 40..260 -> overlap 240 x 160 = 38,400
+  const grid = (x0, y0, w, h, nx, ny, f) => {
+    const pts = [], faces = [];
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = x0 + (w * i) / nx, y = y0 + (h * j) / ny; pts.push([x, y, f(x, y)]); }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; faces.push([a, b, d], [a, d, c]); }
+    return surf(pts, faces);
+  };
+  const fb = (x, y) => 10 + 0.02 * x + 1.5 * Math.sin(x / 37) * Math.cos(y / 41);
+  const fc = (x, y) => 10 + 0.02 * x + 1.5 * Math.sin(x / 37) * Math.cos(y / 41) + 0.8 * Math.sin((x + y) / 53) - 0.3;
+  const base = grid(0, 0, 300, 200, 60, 40, fb), comp = grid(60, 40, 360, 220, 72, 44, fc);
+  const overlap = 240 * 160;
+  const r = SV.compareSurfaces(base, comp, { method: 'prism' });
+  ok(r.ok && r.cutArea + r.fillArea <= overlap + 1e-6 && near(r.cutArea + r.fillArea, overlap, 1e-4), 'cut area + fill area = the overlap, not more', [r.cutArea, r.fillArea, overlap]);
+  ok(r.cutArea < overlap && r.fillArea < overlap && r.cutArea > 0 && r.fillArea > 0, 'each on its own is less than the overlap', [r.cutArea, r.fillArea]);
+  // an independent sum: bilinear-free midpoint sampling of the true height difference on a fine grid (both surfaces are piecewise-planar, so the
+  // difference of the node-interpolated heights is what is sampled via compareSurfaces grid method at a fine cell)
+  const g = SV.compareSurfaces(base, comp, { method: 'grid', cell: 1 });
+  ok(near(g.cut, r.cut, r.cut * 0.01) && near(g.fill, r.fill, r.fill * 0.01), 'the grid method at cell 1 agrees within 1%', [g.cut, r.cut, g.fill, r.fill]);
+  ok(near(g.cutArea + g.fillArea, overlap, overlap * 0.02), 'the grid areas add to the overlap within 2%', [g.cutArea, g.fillArea]);
+  // a site outline smaller than the overlap bounds every area by the site
+  const site = [{ x: 100, y: 60 }, { x: 300, y: 60 }, { x: 300, y: 180 }, { x: 100, y: 180 }];
+  const rs = SV.compareSurfaces(base, comp, { method: 'prism', region: [site] });
+  ok(rs.ok && near(rs.cutArea + rs.fillArea, 200 * 120, 1e-4), 'inside a site outline of 24,000 the areas add to 24,000', [rs.cutArea, rs.fillArea]);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

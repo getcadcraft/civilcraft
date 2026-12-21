@@ -83,5 +83,31 @@ const m = build(moved, drawing);
   const m2 = build(moved, d);
   ok(rm.removed >= 1 && m2.sheet.dims.every((q) => !q.lost), 'Remove takes out what is left: ' + JSON.stringify(rm) + ' -> ' + m2.sheet.dims.length + ' left');
 }
+
+// MW.1056: one hand tool for every holder: the finder lists dims, marks, series, symbols and leader notes by id
+{
+  const d = clone(drawing);
+  const ser = DD.addOrdinate(d, { view: 'top', axis: 'x', origin: st(corner), side: -1, offset: 14 });
+  DD.addOrdPoint(d, ser, st(ctr));
+  d.notes.push({ id: 'g1', kind: 'finish', view: 'top', at: [0, 0], ref: st(corner) });
+  d.notes.push({ id: 'g2', kind: 'datum', view: 'top', at: [50, 20] });                 // no ref yet: it can gain one
+  d.notes.push({ id: 'g3', kind: 'edge', general: true });
+  d.items = [{ id: 'a1', kind: 'leader', view: 'top', at: [0, 0], ref: st(corner), off: [5, 5], s: 'x', h: 3.5, head: 'arrow' }, { id: 'a2', kind: 'note', sheet: 's1', at: [10, 10], s: 'free', h: 3.5 }];
+  ok(RA.holderById(d, dDia)?.list === 'dims' && RA.holderById(d, ser)?.list === 'ordinates' && RA.holderById(d, 'g1')?.list === 'notes' && RA.holderById(d, 'a1')?.list === 'items', 'holderById finds a dimension, a series, a symbol and a leader note by id');
+  ok(RA.holderById(d, 'g2')?.get()[0] === undefined && !RA.holderById(d, 'g3') && !RA.holderById(d, 'a2') && !RA.holderById(d, 'nope'), 'a symbol with no anchor is held (it gains one), the sheet-wide edge symbol, a free note and an unknown id are not');
+  const hs = RA.holderById(d, ser);
+  ok(hs.get().length === 2 && hs.get()[0].k === corner.anchor.k, 'a series lists its origin first, then its points');
+  const mv = build(moved, d);
+  ok(mv.sheet.ordinates.find((q) => q.id === ser).lostRefs.join() === '1', 'the moved hole loses the series point (index 1) only');
+  const before = JSON.stringify(RA.holderById(d, ser).item.origin), at35 = A.pickAnchor(A.viewCandidates(mv.model.ix, mv.maps.top.basis), [35, 20], 0.4, ['point']);
+  RA.holderById(d, ser).set(1, st(at35));
+  const mv2 = build(moved, d), so = mv2.sheet.ordinates.find((q) => q.id === ser);
+  ok(!so.lost && JSON.stringify(d.ordinates[0].origin) === before && so.numbers[1].value > 34.9 && so.numbers[1].value < 35.1, 'set(1, anchor) by hand: the series is whole, the origin untouched, the number reads 35');
+  ok(RA.reattachLost(clone(d), mv.data, mv.model, mv.maps).left >= 0, 'the all-at-once repair still runs over the same lists');
+  const sym = RA.holderById(d, 'g2'); sym.set(0, st(corner), [0, 0]);
+  ok(d.notes[1].ref.k === st(corner).k && d.notes[1].at.join() === '0,0', 'a symbol with no anchor gains one with its new view point (a leader keeps its offset)');
+  RA.holderById(d, 'a1').set(0, st(ctr), [30, 20]);
+  ok(d.items[0].ref.k === st(ctr).k && d.items[0].at.join() === '30,20' && d.items[0].off.join() === '5,5', 'a leader note takes a new anchor and view point, its offset and text stay');
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

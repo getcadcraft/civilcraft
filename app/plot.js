@@ -94,8 +94,8 @@ export function planSheet(scene, { extents, paper = 'tabloid', landscape = true,
     const color = it.color || RGB[layerAci.get(it.layer)] || '#000000', width = it.width || WIDTH[it.layer] || 0.18;
     if (it.kind === 'fill') fills.push({ color: tint(it.color, it.strength), pts: it.pts.map(tx) });   // 0.15 MW.840: a parcel style's solid tint
     else if (it.kind === 'segs') strokes.unshift({ color, width, segs: it.segs.map((g) => [tx({ x: g[0], y: g[1] }), tx({ x: g[2], y: g[3] })]) });   // hatch lines, under the linework
-    else if (it.kind === 'poly') strokes.push({ color, width, pts: it.pts.map(tx), closed: !!it.closed });
-    else if (it.kind === 'arc') strokes.push({ color, width, arc: { ...tx(it.c), r: it.r * s, a0: it.a0, a1: it.a1 } });
+    else if (it.kind === 'poly') strokes.push({ color, width, pts: it.pts.map(tx), closed: !!it.closed, ...(it.dash?.length ? { dash: it.dash } : {}) });
+    else if (it.kind === 'arc') strokes.push({ color, width, arc: { ...tx(it.c), r: it.r * s, a0: it.a0, a1: it.a1 }, ...(it.dash?.length ? { dash: it.dash } : {}) });
     else if (it.kind === 'point') points.push({ color, ...tx(it) });
     else if (it.kind === 'points') eachPoint(it, (x, y) => points.push({ color, ...tx({ x, y }) }));   // 0.11: the survey points as one item
     else if (it.kind === 'markers') markers.push(markerStroke(it, tx));

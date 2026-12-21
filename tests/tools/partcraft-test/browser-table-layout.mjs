@@ -6,6 +6,7 @@
  * drawing, a template, the keyboard.
  *   [--out dir]     Run ONLY on the workstation (tools/gpu-remote/run.sh --lab).
  */
+// gpu-with: public_html/assets/apps/partcraft/dev public_html/assets/scripts public_html/assets/vendor/manifold-3d
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -34,6 +35,7 @@ export async function run(h) {
   const settled = async () => { await wait(120); await page.waitForFunction(() => window.partcraft.drawing?.sheet && window.partcraft.drawing.data && !window.partcraft.drawing.pending, null, { timeout: 30000 }); await wait(60); };
   const toScreen = (x, y) => pc(([x, y]) => { const g = document.querySelector('[data-sheet] svg g').getScreenCTM(); const p = new DOMPoint(x, y).matrixTransform(g); return [p.x, p.y]; }, [x, y]);
   const clickSheet = async (x, y) => { const p = await toScreen(x, y); await page.mouse.click(p[0], p[1]); await wait(180); };
+  const esc = async () => { if (!(await pc(() => !!(window.partcraft.drawing?.sel || window.partcraft.drawing?.tool)))) return; await page.focus('[data-sheet] svg'); await page.keyboard.press('Escape'); await wait(200); await settled(); };   // with nothing selected Escape would close the sheet
   const menu = async (cmd) => { await page.click('[data-annot-menu] > summary'); await page.click(`[data-annot-menu] [data-cmd="dr-${cmd}"]`); await wait(200); };
   const drawing = (asm = false) => pc((a) => JSON.parse(JSON.stringify((a ? window.partcraft.asm.drawing : window.partcraft.part.drawing) || {})), asm);
   const sheetTexts = () => pc(() => window.partcraft.drawing.sheet.texts.map((q) => ({ t: q.text, x: q.x, y: q.y, a: q.anchor, b: !!q.bold })));
@@ -104,8 +106,7 @@ export async function run(h) {
   ok(b2.a === 'middle' && b2.b && a2.b, 'on the sheet B2 is centered and row 2 looks like a header');
   const look = JSON.stringify(texts.filter((q) => ['4', '6', '10'].includes(q.t)));
   await shot('table');
-  await page.click('[data-props] [data-draw="sheet-size"]').catch(() => {});
-  await pc(() => { window.partcraft.drawing.sel = null; }); await page.focus('[data-sheet] svg'); await clickSheet(20, 20); await settled();
+  await esc();
   const svg = fs.readFileSync(await download(() => page.click('[data-props] [data-sheet-format="svg"]')), 'utf8');
   ok(/text-anchor="middle"[^>]*>6</.test(svg), 'the SVG has the centered text');
   const pdf = await download(() => tool('dr-pdf'));
@@ -140,7 +141,7 @@ export async function run(h) {
   const clash = await pc(() => { const s = window.partcraft.drawing.sheet; const bx = [s.w - 125, s.h - 10 - 17, s.w - 10, s.h - 10]; return Object.entries(s.maps).filter(([id]) => s.views?.[id]).map(([id]) => [id, s.views[id]]).filter(([, v]) => v.x < bx[2] && v.x + v.w > bx[0] && v.y < bx[3] && v.y + v.h > bx[1]).map(([id]) => id).concat(s.views ? [] : ['no view boxes']); });
   ok(clash.length === 0, 'no view overlaps the table: ' + clash);
   await shot('revtable');
-  await clickSheet(20, 20); await settled();
+  await esc();
   const svg2 = fs.readFileSync(await download(() => page.click('[data-props] [data-sheet-format="svg"]')), 'utf8');
   ok(['>Mod<', '>Change<', '>Dated<'].every((s) => svg2.includes(s)) && !svg2.includes('>Description<'), 'the SVG carries the three headings');
   const words = pdfWords(await download(() => tool('dr-pdf')));
@@ -171,7 +172,7 @@ export async function run(h) {
   await box('desc', 'up').focus(); await page.keyboard.press('Enter'); await settled();
   ok(await page.evaluate(() => !!document.activeElement?.closest('[data-revcol-row="desc"]')), 'after moving with the keyboard the focus stays on that column');
   await menu('revtag'); await clickSheet(60, 250); await settled();
-  await page.click('[data-props] [data-rev-issue]').catch(async () => { await page.keyboard.press('Escape'); await clickSheet(20, 20); await page.click('[data-props] [data-rev-issue]'); });
+  await page.click('[data-props] [data-rev-issue]').catch(async () => { await esc(); await page.click('[data-props] [data-rev-issue]'); });
   await page.fill('#pc-issue-rev', 'C'); await page.fill('#pc-issue-desc', 'Tagged'); await page.click('dialog[open] button[data-key="issue"]'); await wait(300); await settled();
   const tag = await pc(() => window.partcraft.drawing.sheet.items.find((q) => q.kind === 'revtag')?.text);
   const d8 = await drawing();
@@ -204,8 +205,8 @@ export async function run(h) {
   });
   await pc((t) => { window.partcraft.openText(t, 'Pair.partcraft-asm.json'); }, asm); await wait(800);
   if (await page.isVisible('dialog[open] button[data-key="discard"]')) await page.click('dialog[open] button[data-key="discard"]');
-  await page.waitForFunction(() => window.partcraft.mode === 'assembly', null, { timeout: 20000 }); await built();
-  await toSheet();
+  await pc(() => window.partcraft.asmBuilt()); await wait(500);
+  await tool('drawing'); await settled();
   ok(await page.isVisible(fold + ' > summary'), 'an assembly drawing has the Columns block');
   await page.selectOption('[data-props] [data-template-pick]', 'Ours'); await page.click('[data-props] [data-template-apply]'); await settled();
   ok((await drawing(true)).revTable?.cols.length === 3, 'the template gives the columns to a new drawing');

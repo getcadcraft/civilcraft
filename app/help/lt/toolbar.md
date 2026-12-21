@@ -93,7 +93,7 @@ GIS įrankiai įkeliami pirmą kartą, kai naudojate vieną iš šių mygtukų, 
 
 | Mygtukas | Kur | Ką daro |
 |---|---|---|
-| {{ui:Open the sample site}} | Langelis tuščiame plane | Įkelia pavyzdinį geodezinį matavimą (reikia ryšio, nebent CivilCraft įrašytas naudojimui neprisijungus) |
+| {{ui:Try a sample file}} | Langelis tuščiame plane | Įkelia pavyzdinį geodezinį matavimą (reikia ryšio, nebent CivilCraft įrašytas naudojimui neprisijungus) |
 | {{ui:Remove the boundary}} | Kairysis skydelis, Paviršius | Pašalina išorinę ribą |
 | {{ui:Remove drawn breaklines}} | Kairysis skydelis, Paviršius | Pašalina visas įrankiu nubrėžtas lūžio linijas (ne lūžio linijų grupes) |
 | {{ui:Rebuild the surface from the points}} | Kairysis skydelis, Paviršius (tik LandXML paviršius) | Pašalina LandXML TIN ir kuria iš taškų; negalima anuliuoti |

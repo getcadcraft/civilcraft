@@ -244,7 +244,7 @@ export function parcelItems(parcel, style, { units = 'ft', unitPerMm = 1, max = 
   }
   const line = { ...(style.color ? { color: style.color } : {}), ...(style.weight ? { width: style.weight } : {}) };
   for (const it of parcelLabels(parcel, { units, unitPerMm })) {
-    if (it.layer === 'V-PROP') items.push({ ...it, ...line, layer: style.layer });
+    if (it.layer === 'V-PROP') items.push({ ...it, ...line, ...(it.inner ? { width: (style.weight || 0.25) / 2 } : {}), layer: style.layer });   // 0.16 MW.1061: the lines between a joined parcel's members: dashed, half weight
     else if (style.labels) items.push({ ...it, ...(style.color ? { color: style.color } : {}), layer: textLayer(style) });
   }
   return { items, count, factor };
@@ -265,7 +265,9 @@ export function styledParcels(parcels, styles, { units = 'ft', unitPerMm = 1 } =
     const n = want.get(p);
     const max = total > MAX_HATCH_ALL && n !== undefined ? Math.max(10, Math.floor((n / total) * MAX_HATCH_ALL)) : MAX_HATCH;
     const r = parcelItems(p, styleOf(p, styles), { units, unitPerMm, max });
-    for (const it of r.items) items.push(it);
+    // element styles: a parcel with a style of its own (or marked existing) gets its outline and labels from it (element-scene.js)
+    const st = p.es || p.existing ? { type: 'Ownership', name: p.es || '', existing: !!p.existing } : null;
+    for (const it of r.items) { if (st && it.kind !== 'fill' && it.kind !== 'segs') it.st = st; items.push(it); }
     if (n !== undefined) report.set(p.id, { count: r.count, factor: r.factor });
   }
   return { items, report };
@@ -294,7 +296,7 @@ export function withStyleLayers(layers, items) {
 
 // ------------------------------------------------------------------ drawing on a canvas (the plan and the swatches)
 /** A fill, a hatch, or an outline carrying its style's color or width: drawn by paintStyled, not by the layer's own pass. */
-export const isStyled = (it) => it.kind === 'fill' || it.kind === 'segs' || ((it.kind === 'poly' || it.kind === 'arc') && (it.color !== undefined || it.width !== undefined));
+export const isStyled = (it) => it.kind === 'fill' || it.kind === 'segs' || ((it.kind === 'poly' || it.kind === 'arc') && (it.color !== undefined || it.width !== undefined || it.dash !== undefined));
 /**
  * Draws styled items in a context whose transform is already project coordinates less (ox, oy). px = project units per
  * screen pixel, pxPerMm = screen pixels per mm of line weight, ink = the color of a line that names none.
@@ -320,7 +322,8 @@ export function paintStyled(c, items, { ox = 0, oy = 0, px = 1, pxPerMm = 96 / 2
     c.beginPath();
     if (it.kind === 'poly') { it.pts.forEach((q, i) => (i ? c.lineTo(q.x - ox, q.y - oy) : c.moveTo(q.x - ox, q.y - oy))); if (it.closed) c.closePath(); }
     else c.arc(it.c.x - ox, it.c.y - oy, it.r, it.a0, it.a1, false);
-    c.strokeStyle = it.color || ink; c.lineWidth = (it.width ? Math.max(0.8, it.width * pxPerMm) : 1) * px; c.stroke();
+    c.strokeStyle = it.color || ink; c.lineWidth = (it.width ? Math.max(0.8, it.width * pxPerMm) : 1) * px;
+    c.setLineDash(it.dash ? it.dash.map((v) => v * pxPerMm * px) : []); c.stroke();
   }
   c.restore();
 }

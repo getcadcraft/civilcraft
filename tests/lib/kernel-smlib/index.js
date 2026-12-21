@@ -106,7 +106,7 @@ const OPS = { union: 0, subtract: 1, intersect: 2 };
 const FEATURES = ['fillet', 'chamfer', 'shell', 'offset', 'extrude', 'revolve', 'sweep', 'loft'];
 const PRIMS = ['box', 'cylinder', 'cone', 'sphere', 'torus'];
 
-function capsOf(loaded, hasNurbs) {
+function capsOf(loaded, hasNurbs, hasHeal = false) {
   const exact = Object.fromEntries(PRIMS.map((k) => [k, 'exact']));
   return {
     loaded, async: false,
@@ -122,6 +122,8 @@ function capsOf(loaded, hasNurbs) {
     // (1e-16 on the same parts): 'exact' is then the best a measure can be here, and each call says which it was (`by`).
     boolean: 'exact', measure: hasNurbs ? 'exact' : 'approximate', tessellate: 'approximate', faces: 'exact', edges: 'exact',
     stepWrite: 'none', stepRead: 'none', transform: 'exact',
+    // MW.1192: the kernel's own repair call, when the loaded build carries it ('none' otherwise: heal() then says krn.err.no_heal)
+    heal: hasHeal ? 'exact' : 'none',
     features: FEATURES.slice(),
     exports: hasNurbs ? ['krn.smlib', 'krn.nurbs', 'mesh'] : ['krn.smlib', 'mesh'],
     imports: hasNurbs ? ['krn.smlib', 'krn.nurbs', 'krn.topo'] : ['krn.smlib', 'krn.topo'],
@@ -135,7 +137,7 @@ export function createSmlibEngine({ load, nurbs = null, id = 'smlib' } = {}) {
 
   const engine = {
     id, kernel: 'exact', contract: CONTRACT, loaded: false, caps: capsOf(false, !!nurbs),
-    ready, primitive, boolean, tessellate, measure, faces, edges, toStep, fromStep, exportSolid, importSolid, feature, transform, dispose,
+    ready, primitive, boolean, tessellate, measure, faces, edges, toStep, fromStep, exportSolid, importSolid, feature, transform, heal, dispose,
     /** Not in the contract: how many solids the module holds (the leak check of the gate). */
     live: () => ({ handles: solids.size, native: M ? M.liveCount() : 0 }),
     /** Not in the contract: the exact topology of a solid as plain data (bind_topo.cpp's shape; what exportSolid writes). */
@@ -147,7 +149,7 @@ export function createSmlibEngine({ load, nurbs = null, id = 'smlib' } = {}) {
     if (!loading) {
       loading = Promise.resolve().then(load).then((mod) => {
         if (!mod || typeof mod.box !== 'function' || typeof mod.liveCount !== 'function') throw new KernelError('krn.err.failed', { cause: 'module_shape', vars: {} });
-        M = mod; engine.loaded = true; engine.caps = capsOf(true, !!nurbs); loading = null;
+        M = mod; engine.loaded = true; engine.caps = capsOf(true, !!nurbs, typeof mod.heal === 'function'); loading = null;
         return engine;
       }, (e) => { loading = null; throw e instanceof KernelError ? e : new KernelError('krn.err.failed', { cause: 'load', vars: { message: String((e && e.message) || e) } }); });
     }
@@ -631,6 +633,44 @@ export function createSmlibEngine({ load, nurbs = null, id = 'smlib' } = {}) {
       return { solid: r.solid, extendedOffset: r.extendedOffset, reseamed: im.reseamed };
     } catch (e) { if (!(e instanceof KernelError) || e.code === 'krn.err.not_ready') throw e; return null; }
     finally { if (h2 !== null && M) { try { M.dispose(h2); } catch (_) { /* gone with the instance */ } } }
+  }
+
+  /**
+   * MW.1192. The solid repaired by the kernel's own healer (SmApiHealBrep), run on a copy: the body keeps its exact surfaces and
+   * edges (rounds and shells stay as built). Result { solid, report }; the kernel's healer takes no distance, so none is read
+   * (`joinDist` is absent from the report; opts.join is refused, krn.err.args). Counts come from reading the body before and after
+   * (free edges, faces, edges, vertices, validity, volume). A repair the kernel refuses is krn.err.failed with its status, the
+   * solid untouched; one that ends invalid or with less than half the volume is krn.err.failed (cause 'invalid' | 'half') and the
+   * copy is freed. A body the repair left as it was is handed back as the same solid. A build without the call: krn.err.no_heal.
+   */
+  function heal(solid, opts = {}) {
+    if (!M) throw new KernelError('krn.err.not_ready', {});
+    if (typeof M.heal !== 'function') throw new KernelError('krn.err.no_heal', {});
+    if (opts && opts.join !== undefined && opts.join !== null) throw bad('join');
+    const t0 = now(), s = entry(solid);
+    const b = measureBest(s, MEASURE_ACCURACY, opts.measureBy);
+    const r = call('heal', s.h);
+    const nh = r.solid, fail = (cause) => { try { M.dispose(nh); } catch (_) { /* gone */ } return new KernelError('krn.err.failed', { cause, vars: { status: r.status || 0, report: null } }); };
+    const B = r.before, A = r.after;
+    if (!A.valid) throw fail('invalid');
+    const same = A.stats.faces === B.stats.faces && A.stats.edges === B.stats.edges && A.stats.vertices === B.stats.vertices && A.freeEdges === B.freeEdges && B.valid;
+    const report = { freeBefore: B.freeEdges, freeAfter: A.freeEdges, validBefore: !!B.valid, validAfter: !!A.valid, facesBefore: B.stats.faces, facesAfter: A.stats.faces,
+      edgesBefore: B.stats.edges, edgesAfter: A.stats.edges, verticesBefore: B.stats.vertices, verticesAfter: A.stats.vertices,
+      sewn: Math.max(0, B.freeEdges - A.freeEdges), facesDropped: Math.max(0, B.stats.faces - A.stats.faces), verticesMerged: Math.max(0, B.stats.vertices - A.stats.vertices),
+      volumeBefore: b.volume, status: r.status, method: 'exact' };
+    if (same) {
+      // nothing to repair: the body is handed back as it came, the copy freed
+      call('dispose', nh);
+      report.volumeAfter = b.volume;
+      return { ok: true, engine: id, method: s.topo || A.stats.analytic ? 'exact' : 'approximate', solid, volume: b.volume, area: b.area, centroid: b.centroid, measured: { by: b.by, method: b.method }, faces: A.stats.faces, edges: A.stats.edges, vertices: A.stats.vertices, shells: A.stats.shells, genus: A.stats.shells - A.stats.euler / 2, changed: false, report, ms: now() - t0 };
+    }
+    let out;
+    try { out = finish(t0, nh, s.name, opts, { changed: true }, s.aka); } catch (e) { throw e; }
+    report.volumeAfter = out.volume;
+    if (isNum(out.volume) && isNum(b.volume) && b.volume > 0 && out.volume < b.volume / 2) { call('dispose', out.solid.n !== undefined ? entry(out.solid).h : nh); solids.delete(out.solid.n); throw new KernelError('krn.err.failed', { cause: 'half', vars: { status: r.status || 0, report } }); }
+    if (out.method !== 'exact') report.method = 'surface';
+    out.report = report;
+    return out;
   }
 
   function dispose(solid) {

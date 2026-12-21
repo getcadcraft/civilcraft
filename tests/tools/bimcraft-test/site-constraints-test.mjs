@@ -314,6 +314,70 @@ export async function siteConstraintsMode({ APP, ROOT, WebIFC, IfcModel, quiet }
     ok(near(tools.site_describe.run({}).building.angle_deg, 0, 0.01), 'undo once puts the building back');
   }
 
+  console.log('== MW.1047: plot limits (height, coverage, floor area ratio)');
+  {
+    const SP = await import(path.join(APP, 'model-site-plot.js'));
+    const mk = async (lv = 2) => { const tx = N.newBuilding({ name: 'Plot', levels: N.stackLevels(lv, 3000, (i) => 'Level ' + (i + 1)), fileName: 'sp.ifc', now: new Date('2026-12-17T12:00:00Z') }); return boot(new TextEncoder().encode(tx)); };
+    let e = await mk(2);
+    const w = () => new ModelWriter(WebIFC, e.api, e.mid);
+    const lv = () => OPS.snapshotModel(e).levels;
+    const box = (level, x0, y0, x1, y1, h = 2700) => e.modelChange(OPS.drawWalls({ storey: level.guid, segs: [{ a: [x0, y0], b: [x1, y0] }, { a: [x1, y0], b: [x1, y1] }, { a: [x1, y1], b: [x0, y1] }, { a: [x0, y1], b: [x0, y0] }], typeKey: 'int-2x4', height: h }));
+    ok(SP.readPlot(w()).maxHeight === null && SP.plotProblems(w(), { t }).length === 0, 'an old file / new model: no limits, no problems');
+    let m = SP.plotMeasures(w());
+    ok(m.siteArea_m2 === null && m.coverage === null && m.ratio === null && m.notes.includes('nosite') && m.height === null, 'no site outline, no walls: nothing measured, the note says draw the outline', m);
+    e.modelChange(MS.setSiteOutline({ storey: lv()[0].guid, points: [[0, 0], [20000, 0], [20000, 30000], [0, 30000]] }));
+    box(lv()[0], 5000, 5000, 15000, 17000); box(lv()[1], 5000, 5000, 15000, 17000);
+    m = SP.plotMeasures(w());
+    // site 600 m2; one house 10 x 12 m outside faces (walls are centre lines, int-2x4 = 114.3 thick): footprint just over 120 m2
+    ok(near(m.siteArea_m2, 600, 0.001), 'site area 600 m2', m.siteArea_m2);
+    ok(m.covered_m2 > 119 && m.covered_m2 < 123 && near(m.coverage, m.covered_m2 / 6, 0.001), 'covered ground is the outer outline, about 120 m2, coverage about 20 percent', m);
+    ok(near(m.floor_m2, 2 * m.covered_m2, 0.01) && near(m.ratio, m.floor_m2 / 600, 0.0001) && m.ratio > 0.39 && m.ratio < 0.42, 'floor area is both levels: ratio about 0.4', m);
+    ok(near(m.height.value, 5700, 1) && m.height.from === 'Level 1' && !m.notes.includes('jut'), 'height: level 2 at 3000 + 2700 = 5700 from the lowest level; no jut note', m.height);
+    let threw = null;
+    for (const [k, v] of [['maxHeight', 0], ['maxHeight', -5], ['maxCoverage', 101], ['maxCoverage', -1], ['maxRatio', 0], ['maxRatio', 51]]) { try { e.modelChange(SP.setPlot({ [k]: v })); } catch (x) { threw = (threw || '') + x.key + ';'; } }
+    ok(threw === 'model.err.sp.height;model.err.sp.height;model.err.sp.coverage;model.err.sp.coverage;model.err.sp.ratio;model.err.sp.ratio;', 'bounds refused with the three keys', threw);
+    ok(SP.readPlot(w()).maxHeight === null, 'a refused change leaves nothing');
+    let n0 = e.changes.length;
+    e.modelChange(SP.setPlot({ maxHeight: 5000, maxCoverage: 15, maxRatio: 0.3, reference: 'Plan 12-B' }), { label: 'Plot limits' });
+    ok(e.changes.length === n0 + 1, 'saving is one undo step');
+    const P = SP.readPlot(w());
+    ok(P.maxHeight === 5000 && P.maxCoverage === 15 && P.maxRatio === 0.3 && P.reference === 'Plan 12-B', 'read back', P);
+    let pr = SP.plotProblems(w(), { t }), codes = pr.map((p) => p.code).sort().join(',');
+    ok(codes === 'site.plot.coverage,site.plot.height,site.plot.ratio' && pr.every((p) => /Plan 12-B/.test(p.text) && p.severity === 'warning'), 'three warnings, each with the reference', pr.map((p) => p.text));
+    ok(/5\.7/.test(pr.find((p) => p.code === 'site.plot.height').text) && /5\.0|5 /.test(pr.find((p) => p.code === 'site.plot.height').text), 'the height warning carries figure and limit', pr[0]?.text);
+    ok(SC.siteProblems(w(), { t }).filter((p) => p.code.startsWith('site.plot.')).length === 3, 'they are part of siteProblems');
+    // edge: limit equal to the rounded figure is not over
+    const R = SP.plotRows(w());
+    e.modelChange(SP.setPlot({ maxHeight: R.rows[0].have, maxCoverage: R.rows[1].have, maxRatio: R.rows[2].have }));
+    ok(SP.plotProblems(w(), { t }).length === 0, 'limits equal to the shown figures: no warning (rounded the way the dialog shows)');
+    e.modelChange(SP.setPlot({ maxHeight: R.rows[0].have - 2, maxCoverage: R.rows[1].have - 0.1, maxRatio: R.rows[2].have - 0.01 }));
+    ok(SP.plotProblems(w(), { t }).length === 3, 'one step under each figure: three warnings');
+    e.modelChange(SP.setPlot({ maxHeight: 9000, maxCoverage: 40, maxRatio: 0.8 }));
+    ok(SP.plotProblems(w(), { t }).length === 0 && SP.plotRows(w()).rows.every((r) => r.diff < 0), 'limits above the figures: none, and every row has room left');
+    // ground level
+    e.modelChange(SP.setPlot({ maxHeight: 9000, heightFrom: lv()[1].guid }));
+    m = SP.plotMeasures(w());
+    ok(near(m.height.value, 2700, 1) && m.height.from === 'Level 2', 'measured from the upper level: one storey less', m.height);
+    ok(m.floorLevels.join() === 'Level 2', 'levels below the ground level are not in the floor area', m.floorLevels);
+    // save, reopen
+    const bytes = e.save(), txt = new TextDecoder().decode(bytes);
+    ok(/CadCraft_SitePlot/.test(txt) && /MaxHeight/.test(txt), 'the saved file carries CadCraft_SitePlot');
+    e.undo(); e.undo();
+    e = await boot(bytes);
+    ok(SP.readPlot(w()).maxHeight === 9000 && SP.readPlot(w()).heightFrom === lv()[1].guid, 'reopened: the limits are there');
+    // clear all: the set goes
+    e.modelChange(SP.setPlot({}));
+    ok(SP.readPlot(w()).maxHeight === null && !/CadCraft_SitePlot/.test(new TextDecoder().decode(e.save())), 'all empty: no warnings and no property set');
+    // a jutting upper floor and a basement
+    e = await mk(2);
+    e.modelChange(MS.setSiteOutline({ storey: lv()[0].guid, points: [[0, 0], [20000, 0], [20000, 30000], [0, 30000]] }));
+    box(lv()[0], 5000, 5000, 15000, 15000); box(lv()[1], 5000, 5000, 18000, 15000);
+    m = SP.plotMeasures(w());
+    ok(m.notes.includes('jut'), 'an upper floor that juts out: the note says it is not counted', m.notes);
+    // old file without a site pset and a roof note
+    ok(SP.plotProblems(w(), { t }).length === 0, 'no limits typed on this one: nothing checked');
+  }
+
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

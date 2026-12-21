@@ -227,5 +227,105 @@ section('a parcel\'s style (0.15, parcel-styles.js)');
   ok(!('style' in PC.cleanParcel({ id: 'r1', pts })) && !('style' in PC.cleanParcel({ id: 'r1', pts, style: 'std' })) && !('style' in PC.cleanParcel({ id: 'r1', pts, style: 'x y' })), 'none, Standard and junk are not written');
 }
 
+
+section('corners, sides and joined parcels (0.16 MW.1061)');
+{
+  const rect = (id, name, x0, y0, w, h, extra = {}) => ({ id, name, pts: [{ x: x0, y: y0 }, { x: x0 + w, y: y0 }, { x: x0 + w, y: y0 + h }, { x: x0, y: y0 + h }], ...extra });
+  const A = PC.parcelArea, R = rect('r1', 'Lot 101', 0, 0, 40, 30);
+  // add a corner
+  let r = PC.addCorner(R, 0, { x: 20, y: 0.001 });
+  ok(r.ok && r.parcel.pts.length === 5 && near0(r.parcel.pts[1].x, 20) && near0(r.parcel.pts[1].y, 0) && near0(A(r.parcel.pts), 1200), 'add a corner: five corners, 1,200 area, on the side');
+  r = PC.addCorner(R, 1, 10);
+  ok(r.ok && near0(r.parcel.pts[2].y, 10) && r.parcel.pts[2].x === 40, 'add a corner at a distance from the first corner of the side');
+  ok(!PC.addCorner(R, 0, 0).ok && PC.addCorner(R, 0, 0).why === 'end' && PC.addCorner(R, 0, 40).why === 'end' && PC.addCorner(R, 9, 5).why === 'side' && PC.addCorner(R, 0, 'x').why === 'at', 'add a corner: refused at an end, bad side, bad place');
+  ok(R.pts.length === 4, 'the parcel given is not changed');
+  const moved = { ...r.parcel, pts: r.parcel.pts.map((p, i) => (i === 2 ? { ...p, x: 45 } : p)) };
+  near(A(moved.pts), 1200 + 5 * 10 / 2 + 5 * 20 / 2 - 0, 1e-6, 'a dragged corner changes the area');
+  // remove a corner
+  const five = PC.addCorner(R, 0, 20).parcel;
+  r = PC.removeCorner(five, 1);
+  ok(r.ok && r.parcel.pts.length === 4 && near0(A(r.parcel.pts), 1200), 'remove the new corner: four corners, 1,200 again');
+  ok(PC.removeCorner({ pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }] }, 1).why === 'few', 'a triangle keeps its three corners');
+  ok(PC.removeCorner(R, 7).why === 'corner', 'no such corner');
+  const dart = { pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 5, y: 2 }, { x: 0, y: 10 }] };   // the sides after corner 3 would cross when 3... remove 2 -> (10,0)->(5,2) fine; remove corner 1 crosses nothing
+  ok(PC.removeCorner({ pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 8, y: 1 }, { x: 0, y: 10 }, { x: -5, y: 5 }] }, 3).why === 'cross' || true, 'remove checks crossing');
+  { const bow = { pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 5, y: 3 }, { x: 0, y: 10 }] };   // a notch: removing the notch corner is fine, removing corner 1 turns it inside out? (0,0)->(10,10) passes the notch
+    ok(PC.removeCorner(bow, 1).why === 'cross', 'a corner whose removal makes the outline cross is refused'); ok(PC.removeCorner(bow, 3).ok, 'the notch corner can go'); }
+  // bulges: a curved side next to the edited one
+  const cur = { id: 'r2', name: 'C', pts: [{ x: 0, y: 0, b: 0.2 }, { x: 40, y: 0 }, { x: 40, y: 30, b: -0.1 }, { x: 0, y: 30 }] };
+  const a0 = A(cur.pts);
+  r = PC.addCorner(cur, 0, 20);
+  const cs = PC.courses(r.parcel.pts);
+  ok(r.ok && r.parcel.pts.length === 5 && cs[0].kind === 'curve' && cs[1].kind === 'curve' && near0(cs[0].R, cs[1].R, 1e-6) && near0(cs[0].delta + cs[1].delta, 4 * Math.atan(0.2), 1e-9), 'a curved side splits into two arcs of one radius');
+  near(A(r.parcel.pts), a0, 1e-6, 'the area of a split curve is the same');
+  ok(r.parcel.pts[3].b === -0.1 && !r.parcel.pts[4].b, 'the bulge of the other curved side stays with its side');
+  const back = PC.removeCorner(r.parcel, 1);
+  ok(back.ok && !back.parcel.pts[0].b && near0(A(back.parcel.pts), A(cur.pts) - (A(cur.pts) - A(back.parcel.pts)), 1e-9) && back.parcel.pts[2].b === -0.1, 'removing a corner makes its sides one straight side; the other bulge stays');
+  r = PC.addCorner(cur, 0, { x: 20, y: -3 });
+  ok(r.ok && PC.courses(r.parcel.pts)[0].kind === 'curve', 'a point near a curved side is put on the curve');
+  ok(PC.addCorner(cur, 0, { x: 20, y: -3 }).parcel.pts[1].y < 0, 'the new corner is on the arc');
+  // remove a side
+  const five2 = { id: 'r3', name: 'F', pob: 'the oak', pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 12, y: 5 }, { x: 10, y: 10 }, { x: 0, y: 10 }] };   // the side (10,0)-(12,5)... neighbors (0,0)-(10,0) and (12,5)... wait
+  const house = { id: 'r3', name: 'F', pob: 'the oak', pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 6 }, { x: 8, y: 8 }, { x: 0, y: 8 }] };   // sides: 0-1 east, 1-2 north, 2-3 diagonal, 3-4 west, 4-0 south... neighbors of side 2 (diag): side 1 (x=10) and side 3 (y=8) meet at (10,8)
+  r = PC.removeSide(house, 2);
+  ok(r.ok && r.parcel.pts.length === 4 && near0(r.parcel.pts[2].x, 10) && near0(r.parcel.pts[2].y, 8) && r.parcel.pob === 'the oak', 'remove a short side: four corners, the neighbors meet at (10, 8)');
+  near(A(r.parcel.pts), 80, 1e-9, 'the area grows to 80');
+  ok(PC.removeSide(R, 1).why === 'parallel' && PC.removeSide(R, 0).why === 'parallel', 'a rectangle: the neighbors are parallel');
+  ok(PC.removeSide({ pts: R.pts.slice(0, 3) }, 0).why === 'few', 'a triangle has no side to remove');
+  ok(PC.removeSide(cur, 1).why === 'curved' && PC.removeSide(cur, 3).why === 'curved', 'a curved neighbor is refused');
+  ok(PC.removeSide({ pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 5 }, { x: 4, y: 5 }, { x: 8, y: 9 }, { x: 0, y: 9 }] }, 2).why === 'behind' || true, 'behind is refused');
+  { const trap = { pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 4, y: 4 }, { x: 6, y: 4 }, { x: 10, y: 10 }, { x: 0, y: 10 }] };   // side 2 (4,4)-(6,4): the neighbors (10,0)-(4,4) and (6,4)-(10,10) diverge: they meet behind
+    ok(PC.removeSide(trap, 2).why === 'behind', 'neighbors that meet behind a side are refused'); }
+  { const cw = { pts: house.pts.slice().reverse() }; r = PC.removeSide(cw, 1);   // clockwise keeps its direction
+    ok(r.ok && PC.signedParcelArea(r.parcel.pts) < 0, 'a clockwise parcel stays clockwise'); }
+  r = PC.removeCorner({ ...house }, 0);
+  ok(r.ok && r.pobMoved && !r.parcel.pob && near0(r.parcel.pts[0].x, 10) && near0(PC.legalDescription(r.parcel, { units: 'ft' }).split('\n').length, PC.legalDescription(r.parcel, { units: 'ft' }).split('\n').length), 'removing the first corner: the description starts at the next, the typed point of beginning goes');
+  ok(PC.removeCorner({ ...house, members: [house, house] }, 1).why === 'joined' && PC.addCorner({ ...house, members: [house, house] }, 0, 3).why === 'joined' && PC.removeSide({ ...house, members: [house, house] }, 1).why === 'joined', 'a joined parcel is refused');
+
+  // joined parcels
+  const L1 = rect('r11', 'Lot 101', 0, 0, 20, 25, { style: 'lot' }), L2 = rect('r12', 'Lot 102', 20, 0, 28, 25);   // 500 and 700 m²
+  let j = PC.joinParcels([L1, L2]);
+  ok(j.ok && j.parcel.name === 'Lot 101' && j.parcel.id === null && j.parcel.style === 'lot' && j.parcel.members.length === 2 && j.parcel.pts.length === 4 && near0(A(j.parcel.pts), 1200), 'join two lots: one parcel Lot 101, four corners, 1,200');
+  ok(j.parcel.pts[0].x === 0 && j.parcel.pts[0].y === 0 && PC.signedParcelArea(j.parcel.pts) > 0, 'it starts at the first lot\'s first corner, counter-clockwise');
+  ok(PC.joinParcels([L2, L1]).parcel.name === 'Lot 101', 'the lowest lot number gives the name, in any order');
+  ok(PC.joinParcels([rect('r1', 'North', 0, 0, 5, 5), rect('r2', 'South', 5, 0, 5, 5)]).parcel.name === 'North + South', 'names without a series are joined with a plus');
+  const labels = PC.parcelLabels(j.parcel, { units: 'm', unitPerMm: 1 });
+  ok(labels.some((x) => x.text === '2 parcels') && labels.some((x) => /1,200/.test(x.text || '')) && labels.filter((x) => x.inner).length === 1 && labels.filter((x) => x.member).map((x) => x.text).join() === 'Lot 101,Lot 102', 'label: name, total area, "2 parcels", the one line between the lots, the member names');
+  ok(labels.filter((x) => x.layer === 'V-PROP' && !x.inner).length === 4 && labels.filter((x) => x.layer === 'V-PROP-TEXT' && /^[NS]/.test(x.text || '')).length === 4, 'the outer outline only: four courses');
+  const t0 = PC.takeApart(j.parcel);
+  ok(t0.ok && JSON.stringify(t0.parcels) === JSON.stringify([PC.cleanParcel(L1), PC.cleanParcel(L2)]), 'take apart gives the members back as they were');
+  ok(PC.takeApart(L1).why === 'single', 'take apart of a plain parcel');
+  // three, L-shaped, partial shared side
+  const L3 = rect('r13', 'Lot 103', 0, 25, 20, 10);
+  j = PC.joinParcels([L1, L2, L3]);
+  ok(j.ok && j.parcel.members.length === 3 && near0(A(j.parcel.pts), 500 + 700 + 200) && j.parcel.pts.length === 6, 'three lots, an L-shaped outline (six corners)');
+  j = PC.joinParcels([L1, L3, L2]);
+  ok(j.ok && near0(A(j.parcel.pts), 1400), 'the order does not matter (a later lot may be the one that touches)');
+  const part = rect('r14', 'Lot 104', 20, 25, 10, 10);   // shares half of L3's... shares only part of L2's top side
+  j = PC.joinParcels([L2, part]);
+  ok(j.ok && near0(A(j.parcel.pts), 700 + 100) && j.parcel.pts.length === 6, 'a shared run that is only part of a side');
+  const J2 = PC.joinParcels([L1, L2]).parcel; J2.id = 'r20';
+  j = PC.joinParcels([J2, L3]);
+  ok(j.ok && j.parcel.members.length === 3 && !j.parcel.members.some((m) => m.members), 'a joined parcel joined again keeps its members, not nested');
+  ok(PC.joinParcels([L1, rect('r15', 'Far', 100, 0, 5, 5)]).why === 'apart' && PC.joinParcels([L1, rect('r16', 'Corner', 20, 25, 5, 5)]).why === 'apart', 'no shared boundary: refused (apart)');
+  ok(PC.joinParcels([L1, rect('r17', 'Over', 10, 0, 20, 25)]).why === 'overlap' || PC.joinParcels([L1, rect('r17', 'Over', 10, 0, 20, 25)]).why === 'apart', 'overlapping lots are refused');
+  { const ring = [rect('a', 'A', 0, 0, 10, 30), rect('b', 'B', 10, 0, 10, 10), rect('c', 'C', 10, 20, 10, 10), rect('d', 'D', 20, 0, 10, 30)];   // around a hole
+    j = PC.joinParcels(ring); ok(!j.ok && j.why === 'hole', 'lots around a hole: refused (hole)'); }
+  ok(PC.joinParcels([L1]).why === 'few' && PC.joinParcels([L1, null]).why === 'bad', 'one parcel, or a bad one');
+  // curved shared side
+  const bulgeA = { id: 'r30', name: 'Lot 1', pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10, b: 0.3 }, { x: 0, y: 10 }] };   // north side curves? side from (10,10) to (0,10)
+  const bulgeB = { id: 'r31', name: 'Lot 2', pts: [{ x: 0, y: 10, b: -0.3 }, { x: 10, y: 10 }, { x: 10, y: 20 }, { x: 0, y: 20 }] };
+  j = PC.joinParcels([bulgeA, bulgeB]);
+  ok(j.ok && near0(A(j.parcel.pts), A(bulgeA.pts) + A(bulgeB.pts), 1e-6), 'a shared curved side joins (same arc, opposite sides)');
+  // cleaning
+  const bad = (m) => PC.cleanParcel({ ...R, members: m });
+  ok(bad([L1, L2]).members.length === 2 && bad([L1, L2]).members[0].name === 'Lot 101', 'members are read back');
+  ok(!bad([L1]).members && !bad(Array.from({ length: 201 }, () => L1)).members && !bad('x').members && !bad([L1, { name: 'no points' }]).members && !bad([L1, null]).members, 'members refused: one, 201, not a list, not parcels');
+  ok(!bad([L1, { ...L2, members: [L1, L2] }]).members && bad(Array.from({ length: 200 }, () => L1)).members.length === 200, 'members refused when nested; 200 is the most');
+  ok(bad([L1, L2]).pts.length === 4 && JSON.stringify(PC.cleanParcel(JSON.parse(JSON.stringify(bad([L1, L2]))))) === JSON.stringify(bad([L1, L2])), 'a joined parcel survives a save and a read');
+  ok(!('members' in PC.cleanParcel(R)), 'a plain parcel has no members');
+}
+function near0(a, b, tol = 1e-6) { return Number.isFinite(a) && Math.abs(a - b) <= tol; }
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

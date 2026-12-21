@@ -582,7 +582,7 @@ export function removeSolid(doc, id, { faces = false } = {}) {
 }
 
 /** Surfaces into the doc (fresh ids), then one solid of them (blend.js builds its fillet tools and thickened solids with it). */
-export function addFaces(doc, list, name, tol, { topology = false } = {}) {
+export function addFaces(doc, list, name, tol, { topology = false, weld = null, gap = null } = {}) {
   const used = new Set([...doc.items.map((i) => i.id), ...solids(doc).map((b) => b.id)]);
   const items = list.map(({ surface, trim, name: n, aka }) => {
     const it = { id: nextItemId(doc, used), name: cleanName(n || name), kind: 'surface', surface: S.cleanSurface(surface) };
@@ -592,7 +592,7 @@ export function addFaces(doc, list, name, tol, { topology = false } = {}) {
     return it;
   });
   const d = { ...doc, items: [...doc.items, ...items] };
-  return addSolid(d, items.map((i) => i.id), { name, tol, topology });
+  return addSolid(d, items.map((i) => i.id), { name, tol, topology, weld, gap });
 }
 
 /** 0.12 KRN.1: a primitive carries its exact topology (brep.js) from the moment it is made; report.exact says whether it does. */
@@ -723,6 +723,14 @@ function inPoly(L, x, y) {
 /** Fewer loop points: straight runs (in (u, v)) merged; then, while too many, the points whose removal moves the loop least on the
  *  surface (3-D distance under tol / 4) go first. */
 function simplify(s, L, tol) {
+  // MW.1137: points of a loop closer to the one before than a quarter of the tolerance are one point (where a fillet's wall meets its touch line the
+  // engine puts several there; they made spikes that the display re-sew counted as doubled edges when the radius changes along the touch line)
+  {
+    const out = [], near = (p, q) => V.dist(S.point(s, p[0], p[1]), S.point(s, q[0], q[1])) <= tol / 4;
+    for (const p of L) if (!out.length || !near(p, out[out.length - 1])) out.push(p);
+    while (out.length > 3 && near(out[0], out[out.length - 1])) out.pop();
+    if (out.length >= 3) L = out;
+  }
   let R = L.filter((p, i) => {
     const a = L[(i + L.length - 1) % L.length], b = L[(i + 1) % L.length];
     const cr = (p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]);

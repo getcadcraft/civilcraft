@@ -19,6 +19,7 @@ export * as trim from './trim.js';
 export * as solid from './solid.js';
 export * as analytic from './analytic.js';   // 0.12 KRN.1 phase 1: exact solids (analytic records, exact topology, exact Booleans)
 export * as brep from './brep.js';
+export * as heal from './heal.js';   // MW.1187: heal faces and wires, with a report
 export * as exact from './exact.js';
 export * as ssi from './ssi.js';   // 0.12 KRN.1 phase 3: free-form intersection, free-form faces, the surface Boolean
 export * as freeform from './freeform.js';

@@ -93,5 +93,37 @@ ok(!SF.changes(sc2, await SF.scan(folder, 'support')).any, 'nothing changed: no 
 const big = { list: async () => ['support/x.lin'], read: async () => new Uint8Array(SF.MAX_FILE + 1) };
 ok((await SF.scan(big, 'support')).skipped[0]?.why === 'size', 'a file over the limit is skipped');
 
+
+// ---- MW.1177: a folder outside the set's folder (the file keeps only its name), and two folders
+{
+  const base = SS.newSheetSet('Plain');
+  const text0 = SS.writeSheetSet(base);
+  ok(JSON.stringify(Object.keys(JSON.parse(text0))) === JSON.stringify(['format', 'version', 'name', 'properties', 'layoutNames', 'sheets', 'subsets']), 'a set without the new field writes the same keys as before');
+  ok(SS.writeSheetSet(SS.readSheetSet(text0).set) === text0, 'a set without the new field is byte-identical after read and write');
+  const withIn = SS.setSupportFolder(base, 'support');
+  ok(!SS.writeSheetSet(withIn).includes('supportOutsideV1'), 'an inside folder writes no outside field');
+  const out = SS.setSupportOutside(base, 'Shared CAD');
+  ok(out.supportOutsideV1 === 'Shared CAD', 'the outside folder name is set');
+  const txt = SS.writeSheetSet(out);
+  ok(JSON.parse(txt).supportOutsideV1 === 'Shared CAD' && JSON.parse(txt).supportFolder === undefined, 'written as the name only, no supportFolder (an older build sees no support folder)');
+  ok(SS.readSheetSet(txt).set.supportOutsideV1 === 'Shared CAD', 'read back');
+  ok(SS.readSheetSet(text0).set.supportOutsideV1 === undefined, 'absent in an old file');
+  ok(SS.setSupportFolder(out, 'support').supportOutsideV1 === undefined && SS.setSupportOutside(withIn, 'X').supportFolder === undefined, 'choosing one kind takes the other off');
+  ok(SS.setSupportOutside(out, '').supportOutsideV1 === undefined, 'empty takes it off');
+  for (const bad of ['a/b', 'a\\b', 'x'.repeat(300), '  ', 7]) ok(SS.setSupportOutside(base, bad).supportOutsideV1 === undefined, 'refused name: ' + String(bad).slice(0, 8));
+  const both = JSON.stringify({ format: SS.FORMAT, version: 1, name: 'n', supportFolder: 'support', supportOutsideV1: 'Other', sheets: [] });
+  ok(SS.readSheetSet(both).set.supportOutsideV1 === undefined, 'a hand-written file with both keeps the inside folder');
+  // two folders: your own first, then the set's; on a name both hold the later one is the one in use
+  const mk = (files) => ({ list: async () => Object.keys(files), read: async (q) => files[q] });
+  const ownSc = await SF.scan(mk({ 'a.lin': enc('*WAVY,own\nA,3,-3\n'), 'own.lin': enc('*OWNONLY,o\nA,1,-1\n') }), '');
+  const setSc = await SF.scan(mk({ 'support/a.lin': enc('*WAVY,set\nA,9,-9\n') }), 'support');
+  const seen = [], map = new Map();
+  const hooks = { linetype: (list) => { for (const l of list) { map.set(l.name, l.pattern.join(',')); seen.push(l.name); } return list.length; } };
+  await SF.loadSupport(ownSc, hooks, { readLin, parsePat });
+  await SF.loadSupport(setSc, hooks, { readLin, parsePat });
+  ok(seen.join() === 'OWNONLY,WAVY,WAVY' || seen.join() === 'WAVY,OWNONLY,WAVY', 'your folder loads first, the set\'s after', seen.join());
+  ok(map.get('WAVY') === '9,-9' && map.get('OWNONLY') === '1,-1', 'on a name both hold the set\'s wins');
+}
+
 console.log(`support-folder-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

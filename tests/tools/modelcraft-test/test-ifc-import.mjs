@@ -80,3 +80,96 @@ for (const def of bad.defs) for (const i of def.insts || []) if (i.ifc) i.ifc = 
 const clean = new Model(); clean.load(bad);
 assert.equal(elements(clean).length, 0);
 console.log('  ok   damaged input is refused; bad IFC data in a model file is dropped');
+
+// ---- layers: the sample house with IfcPresentationLayerAssignment records over its wall and slab representations ----
+const { retag } = await load('io/ifc-graft.js');
+const { cleanLayer, MAX_LAYERS } = await load('io/ifc-read.js');
+const text = fs.readFileSync(path.join(ROOT, 'public_html/assets/apps/bimcraft/dev/samples/sample-house.ifc'), 'utf8');
+const repsOf = (cls) => {
+  const out = [];
+  for (const mm of text.matchAll(new RegExp('^#\\d+=' + cls + '\\((?:[^,]*,){6}(#\\d+)', 'gm'))) {
+    const pds = text.match(new RegExp('^' + mm[1] + '=IFCPRODUCTDEFINITIONSHAPE\\(\\$,\\$,\\(([^)]*)\\)', 'm'));
+    if (pds) out.push(...pds[1].split(','));
+  }
+  return out;
+};
+let nextId = Math.max(...[...text.matchAll(/^#(\d+)=/gm)].map((x) => +x[1])) + 1;
+const withLayers = (list, base = text) => {
+  const add = list.map(([name, reps, kind = 'IFCPRESENTATIONLAYERASSIGNMENT']) => '#' + nextId++ + '=' + kind + "('" + name + "',$,(" + reps.join(',') + '),$' + (kind.endsWith('STYLE') ? ',$' : '') + ');').join('\n');
+  return new TextEncoder().encode(base.replace('ENDSEC;\nEND-ISO', add + '\nENDSEC;\nEND-ISO'));
+};
+const wallReps = repsOf('IFCWALL'), slabReps = repsOf('IFCSLAB');
+assert.ok(wallReps.length >= 13 && slabReps.length >= 2, 'the sample has wall and slab representations');
+const two = withLayers([['A-WALL-EXT', wallReps], ['S-SLAB', slabReps, 'IFCPRESENTATIONLAYERWITHSTYLE']]);
+const layered = await readIfc(two);
+assert.equal(layered.layers, 2);
+const layerCount = (pkg, l) => pkg.elements.filter((e) => e.layer === l).length;
+assert.equal(layerCount(layered, 'A-WALL-EXT'), 13);
+assert.ok(layerCount(layered, 'S-SLAB') >= 2);
+assert.ok(layered.elements.some((e) => !e.layer), 'doors and windows are on no layer');
+console.log('  ok   layers read (also the with-style form): walls and slabs on two layers, the rest on none');
+
+const openMode = async (tags, own = []) => {
+  const m = new Model();
+  for (const nm of own) m.tags.push({ name: nm });
+  const pkg = await readIfc(two), meshes = await buildMeshes(pkg.shapes);
+  const r = m.change('open', (mm) => { const x = graftIfc(mm, pkg, meshes, { name: 'house', t: words, tags }); mm.place(mm.root, x.def.id, I); return x; }, ['root']);
+  return { m, r };
+};
+const shape = (m) => JSON.stringify({ tags: m.tags.map((g) => g.name).sort(), per: elements(m).map((i) => i.name + '|' + (i.tag || '')).sort() });
+const byClass = await openMode('class'), byLayer = await openMode('layer'), none = await openMode('none');
+assert.ok(byClass.m.tags.some((g) => g.name === 'wall') && !byClass.m.tags.some((g) => g.name === 'A-WALL-EXT'));
+assert.deepEqual(byLayer.m.tags.map((g) => g.name).sort(), ['A-WALL-EXT', 'S-SLAB']);
+assert.equal(elements(byLayer.m).filter((i) => i.tag === 'A-WALL-EXT').length, 13);
+assert.equal(elements(byLayer.m).filter((i) => !i.tag).length, 48 - elements(byLayer.m).filter((i) => i.tag).length);
+assert.equal(elements(byLayer.m).find((i) => i.ifc.layer === 'S-SLAB').ifc.layer, 'S-SLAB');
+assert.equal(byLayer.r.report.byClass.wall, 13, 'the class line counts by class in every mode');
+assert.equal(byLayer.r.report.layers, 2);
+assert.equal(none.m.tags.length, 0); assert.ok(elements(none.m).every((i) => !i.tag && i.ifc.cls));
+assert.ok(elements(none.m).some((i) => i.ifc.layer), 'the layer is stored whatever the mode');
+console.log('  ok   graft in each mode: class tags, layer tags, none');
+
+// retag back and forth leaves the model as a fresh graft in that mode
+for (const [from, to] of [['class', 'layer'], ['layer', 'none'], ['none', 'class'], ['class', 'none'], ['layer', 'class']]) {
+  const a = await openMode(from), fresh = await openMode(to);
+  a.m.change('retag', (mm) => retag(mm, mm.defs.get(a.r.def.id), to, words));
+  assert.equal(shape(a.m), shape(fresh.m), from + ' → ' + to);
+}
+{
+  const a = await openMode('class');
+  for (const to of ['layer', 'none', 'class', 'layer', 'class']) a.m.change('retag', (mm) => retag(mm, mm.defs.get(a.r.def.id), to, words));
+  assert.equal(shape(a.m), shape(await openMode('class').then((x) => x.m)));
+  // saved and loaded, the made-tag mark is still there: the switch to none removes the layer tags
+  const b = await openMode('layer'), again = new Model(); again.load(JSON.parse(JSON.stringify(b.m.toJSON())));
+  again.change('retag', (mm) => retag(mm, mm.defs.get(b.r.def.id), 'none', words));
+  assert.equal(again.tags.length, 0);
+  // undo brings the class tags back
+  const c = await openMode('class'); c.m.change('retag', (mm) => retag(mm, mm.defs.get(c.r.def.id), 'layer', words));
+  c.m.undo(); assert.ok(c.m.tags.some((g) => g.name === 'wall')); c.m.undo(); assert.equal(c.m.root.insts.size, 0);
+}
+// the person's own tags are kept: reused under layer, still there under none, and the class tag of the same name too
+{
+  const o = await openMode('layer', ['S-SLAB', 'wall']);
+  assert.ok(o.m.tags.some((g) => g.name === 'S-SLAB' && !g.ifcMade), 'own tag reused');
+  assert.ok(elements(o.m).some((i) => i.tag === 'S-SLAB'));
+  o.m.change('retag', (mm) => retag(mm, mm.defs.get(o.r.def.id), 'none', words));
+  assert.deepEqual(o.m.tags.map((g) => g.name).sort(), ['S-SLAB', 'wall']);
+  assert.ok(elements(o.m).every((i) => !i.tag));
+}
+console.log('  ok   retag back and forth equals a fresh graft; undo; own tags kept');
+
+// names are untrusted: control characters out, trimmed, 80 characters; more than 500 layers are capped
+assert.equal(cleanLayer('  A\u0000-W\u0007ALL\n  '), 'A -W ALL');
+assert.equal(cleanLayer('x'.repeat(300)).length, 80);
+{
+  const many = Array.from({ length: 520 }, (_, k) => ['L' + k, [wallReps[k % wallReps.length]]]);
+  many.unshift(['  bad\u0001name' + 'y'.repeat(300), [slabReps[0]]]);
+  const pkg = await readIfc(withLayers(many.map(([n, r]) => [n.replace(/\u0001/g, '\\X\\01'), r])));
+  assert.equal(pkg.layers, MAX_LAYERS);
+  assert.equal(pkg.layersOver, 521 - MAX_LAYERS);
+  assert.ok(pkg.elements.every((e) => !e.layer || e.layer.length <= 80));
+}
+console.log('  ok   layer names cleaned and cut; layers capped at ' + MAX_LAYERS);
+// a file with no layers
+assert.equal((await readIfc(sample)).layers, 0);
+console.log('  ok   a file with no layers');

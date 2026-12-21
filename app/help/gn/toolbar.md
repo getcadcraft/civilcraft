@@ -93,7 +93,7 @@ GIS herramienta oñemboguata primera vez oñeʼẽ botón ha, GIS archivo oñeʼ
 
 | Botón | Dónde | Mba'e ojapo |
 |---|---|---|
-| {{ui:Open the sample site}} | Caja plano vacío-pe | Oñemboguata relevamiento muestra (conexión ojeporeka, CivilCraft offline ndaipóri jave) |
+| {{ui:Try a sample file}} | Caja plano vacío-pe | Oñemboguata relevamiento muestra (conexión ojeporeka, CivilCraft offline ndaipóri jave) |
 | {{ui:Remove the boundary}} | Panel izquierdo, Superficie | Omboty límite exterior |
 | {{ui:Remove drawn breaklines}} | Panel izquierdo, Superficie | Omboty líneas de quiebre herramienta-pe dibujadas (grupos ndaiporiva) |
 | {{ui:Rebuild the surface from the points}} | Panel izquierdo, Superficie (LandXML superficie-pe) | Omboty LandXML TIN ha puntos rupi ojapo; ndojejoavýi |

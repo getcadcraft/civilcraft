@@ -7,6 +7,8 @@
  *     menu(...)     the right-click menu (Set as active profile, Rename, Delete profile), kept inside the window
  *   Every change is ONE undo step (project.change on the alignment). ctx: { ST, ui, el, say, findAl, refresh, renderProps, renderProfile }
  */
+import { stylesOf } from './element-styles.js';
+import { styleSelect, putStyle } from './element-styles-ui.js';
 import { t } from './i18n.js';
 import { PROFILE_COLORS, MAX_PROFILES, profilesOf, countOf, addProfile, renameProfile, setActive, deleteProfile, setColor } from './profiles.js';
 
@@ -100,7 +102,10 @@ export function createProfilesUi(ctx) {
       nm.addEventListener('change', () => { if (!act.rename(a, q.id, nm.value)) nm.value = nameOf(a, q.id); });
       nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nm.dispatchEvent(new Event('change')); } });
       const del = el('button', { type: 'button', className: 'cv-x', 'data-prof-delete': q.id, disabled: one, 'aria-label': t('prof.delete') + ': ' + q.name, title: t('prof.delete'), onclick: () => act.remove(a, q.id) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }));
-      const row = el('li', { className: 'cv-prof-row' + (q.active ? ' is-active' : ''), 'data-prof-row': q.id }, activeBtn, sel, nm, del);
+      // s-3037: the element style of this profile's line (the active profile keeps its own beside the alignment)
+      const cur = findAl(a.id) || a, es = q.active ? cur.profEs : (cur.profiles || []).find((p) => p.id === q.id)?.es;
+      const esSel = styleSelect(el, stylesOf(P().state), ['Profile line'], es, (v) => edit(t('es.undo.assign'), a, (x) => { const target = q.active ? x : (x.profiles || []).find((p) => p.id === q.id); if (target) putStyle(target, q.active ? 'profEs' : 'es', v); }), { 'data-prof-es': q.id, 'aria-label': t('es.field.of', { name: q.name }), title: t('es.field'), style: 'flex:1 1 100%' });
+      const row = el('li', { className: 'cv-prof-row' + (q.active ? ' is-active' : ''), 'data-prof-row': q.id, style: 'flex-wrap:wrap' }, activeBtn, sel, nm, del, esSel);
       row.addEventListener('contextmenu', (e) => { e.preventDefault(); menu(e.clientX, e.clientY, a, q.id, nm); });
       return row;
     });

@@ -11,6 +11,8 @@
  *           afterPoints(numbers) }
  */
 
+import { stylesOf } from './element-styles.js';
+import { styleSelect, styleField, putStyle, OWNERSHIP } from './element-styles-ui.js';
 import { t } from './i18n.js';
 import { parseTraverse, runTraverse, traverseReport } from './traverse.js';
 import { parseAngle } from './parcels.js';
@@ -45,6 +47,8 @@ export function createTraverse(ctx) {
     const lab = (input, text) => el('label', { for: input.id }, text);
     const bsRow = el('div', { className: 'cv-row', 'data-tv-bs': '' }, lab(bsPt, t('tv.bs.pt')), bsPt, lab(bsAz, t('tv.bs.az')), bsAz);
     let res = null;
+    const element = {};   // s-3037: the element style the parcel takes
+    const esRow = styleField(el, t('es.field'), styleSelect(el, stylesOf(ctx.project().state), OWNERSHIP, '', (v) => putStyle(element, 'es', v), { 'data-tv-es': '' }));
     function start() {
       if (startPt.value.trim()) { const q = pointBy(startPt.value); return q ? { x: q.x, y: q.y, n: q.n } : { error: t('pc.dlg.nopt', { n: startPt.value.trim() }) }; }
       if (!north.value.trim() && !east.value.trim()) return { error: t('pc.dlg.nostart') };
@@ -98,7 +102,8 @@ export function createTraverse(ctx) {
           bsRow,
           el('div', { className: 'cv-row' }, lab(ends, t('tv.ends')), ends, endPt),
           el('label', { for: legs.id, className: 'cv-block-label' }, t('tv.legs')), legs,
-          report),
+          report,
+          esRow),
         el('div', { className: 'cv-dlg-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => dlg.close() }, t('pc.dlg.cancel')), csv, addPc, addPts)));
     closeBtn.onclick = () => dlg.close();
     csv.onclick = () => { if (res) ctx.download(ctx.fileStem() + ' - traverse.csv', new Blob(['﻿' + traverseReport(res, { units: U() })], { type: 'text/csv' })); };
@@ -118,7 +123,7 @@ export function createTraverse(ctx) {
       if (!res || res.close !== 'loop') return;
       const pts = [{ x: res.startPoint.x, y: res.startPoint.y }, ...res.stations.slice(0, -1).map((st) => ({ x: st.ax, y: st.ay }))];
       dlg.close();
-      ctx.addParcel(t('tv.parcel'), pts, res.startPoint.n ? t('pc.dlg.from.pt', { n: res.startPoint.n }) : null);
+      ctx.addParcel(t('tv.parcel'), pts, res.startPoint.n ? t('pc.dlg.from.pt', { n: res.startPoint.n }) : null, element);
     };
     dlg.addEventListener('close', () => { dlg.remove(); ctx.refocus(); });
     ctx.root.append(dlg);

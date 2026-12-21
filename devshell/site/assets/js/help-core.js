@@ -145,8 +145,9 @@ export function wnOs(nav = navigator, desktop = null) {
   if (/linux|x11|cros/.test(plat) || /Linux|X11|CrOS/.test(ua)) return 'linux';
   return 'web';
 }
-export function wnEdition(e, fromPage) {
+export function wnEdition(e, fromPage, desktop = null) {
   const s = String(e || fromPage || '').toLowerCase();
+  if (!s && desktop) return 'studio';   // FX.1064: Studio's bridge is on the page but its edition word is not (a Store or installed build): that is Studio, never "web"
   if (/supercad/.test(s)) return 'supercad';
   if (/studio|desktop/.test(s)) return 'studio';
   if (/ios|ipad|iphone|android|mobile/.test(s)) return 'mobile';

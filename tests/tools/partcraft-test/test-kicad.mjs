@@ -109,7 +109,7 @@ ok(made.report.length >= 2 && /placeholders/.test(made.report[1]) && made.report
 
 // ---- part models (MW.879): the model block, the file-name match, the placing, both sides, the part built from them
 const KM = await import(DEV + 'kicad-models.js');
-const { boxStep, MODEL_BOARD } = await import('./kicad-step-fixture.mjs');
+const { boxStep, boxVrml, MODEL_BOARD } = await import('./kicad-step-fixture.mjs');
 const board2 = MODEL_BOARD;
 const b2 = K.readBoard(board2);
 const m1 = b2.parts[0].models[0];
@@ -117,13 +117,13 @@ ok(b2.parts.length === 4 && m1.path.endsWith('R_0805.wrl') && m1.offset[0] === 0
 ok(KM.modelKey('${KICAD6_3DMODEL_DIR}/a/R_0805.wrl') === 'r_0805' && KM.modelKey('C:\\x\\Jack.STEP') === 'jack' && KM.modelKey('dir/soic8.stp') === 'soic8', 'the match key: file name only, no folder or variable, no extension, any case');
 const names = ['models/r_0805.step', 'models/JACK.stp', 'models/soic8.wrl', 'models/readme.txt'];
 const mm = KM.matchModels(b2, names);
-ok(mm.rows[0].status === 'match' && mm.rows[0].name === 'models/r_0805.step' && mm.rows[1].name === 'models/JACK.stp' && mm.rows[2].status === 'none' && mm.rows[2].why.key === 'kicad.models.why.wrl_only' && mm.rows[3].why.key === 'kicad.models.why.none', 'a .wrl entry matches a .step of the same name; a .wrl alone, and a footprint without a model, are said apart');
+ok(mm.rows[0].status === 'match' && mm.rows[0].name === 'models/r_0805.step' && mm.rows[1].name === 'models/JACK.stp' && mm.rows[2].status === 'match' && mm.rows[2].kind === 'vrml' && mm.rows[0].kind === 'step' && mm.rows[3].why.key === 'kicad.models.why.none', 'a .wrl entry matches a .step of the same name; a .wrl alone is a vrml match (0.16), a footprint without a model is said apart');
 ok(KM.matchModels(b2, ['x.step']).rows[0].why.key === 'kicad.models.why.missing', 'no file of that name: "missing"');
 const enc = (s) => new TextEncoder().encode(s);
 const file = (name, bytes) => ({ name, size: bytes.length, bytes: async () => bytes });
 const files = [file('models/r_0805.step', enc(boxStep('r', [-1, -0.5, 0], [1, 0.5, 0.6]))), file('models/JACK.stp', enc(boxStep('jack', [0, -1, 0], [4, 1, 3]))), file('models/soic8.wrl', enc('#VRML')), file('models/readme.txt', enc('hi'))];
 const ld = await KM.loadModels(b2, files);
-ok(ld.placed.join() === 'R1,J1' && ld.boxes.map((x) => x.ref).join() === 'U1,X1' && ld.files === 2, 'two parts get models (one STEP read each), the other two stay boxes and are listed', JSON.stringify(ld.boxes));
+ok(ld.placed.join() === 'R1,J1' && ld.boxes.map((x) => x.ref).join() === 'U1,X1' && ld.files === 3, 'two parts get models (one STEP read each), the other two stay boxes and are listed', JSON.stringify(ld.boxes));
 const bounds = (mdl) => { const d = MI.decodeMesh(mdl.mesh); const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < d.positions.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], d.positions[i + k]); hi[k] = Math.max(hi[k], d.positions[i + k]); } return { lo, hi }; };
 const MI = await import(DEV + 'meshimport.js');
 const r1 = bounds(ld.models.get('R1')), j1 = bounds(ld.models.get('J1'));
@@ -139,6 +139,50 @@ ok(hid.hidden && KM.matchModels({ parts: [{ ref: 'A', models: [hid] }] }, ['a.st
 // refusals: not STEP, open shell, too big, caps
 const bad = await KM.loadModels(b2, [file('r_0805.step', enc('hello, not step')), file('jack.step', { length: 30 * 1024 * 1024, subarray: () => new Uint8Array(0) })].map((f, i) => (i ? { ...f, size: 30 * 1024 * 1024 } : f)));
 ok(bad.boxes.length === 4 && bad.boxes[0].why.key === 'kicad.models.why.not_step' && bad.boxes[1].why.key === 'kicad.models.why.big', 'a file that is not STEP, and one over the size limit, leave boxes with their reasons', JSON.stringify(bad.boxes.map((x) => x.why.key)));
+
+// ---- VRML models (MW.1088): matching order, unit scale, limits, an Inline that is not fetched
+{
+  const k = (n) => KM.matchModels(b2, n).rows;
+  ok(k(['a/R_0805.wrl', 'a/R_0805.step'])[0].name === 'a/R_0805.step' && k(['a/R_0805.wrl', 'a/R_0805.step'])[0].kind === 'step', 'both X.step and X.wrl: the STEP is taken');
+  ok(k(['r_0805.x3d', 'r_0805.wrl'])[0].name === 'r_0805.wrl' && k(['r_0805.x3d'])[0].kind === 'vrml' && k(['r_0805.x3d'])[0].name === 'r_0805.x3d', 'else the .wrl, then the .x3d');
+  const MI2 = await import(DEV + 'meshimport.js');
+  const bnd = (mdl) => { const d = MI2.decodeMesh(mdl.mesh); const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < d.positions.length; i += 3) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], d.positions[i + q]); hi[q] = Math.max(hi[q], d.positions[i + q]); } return { lo, hi, nt: d.indices.length / 3 }; };
+  const vbox = boxVrml([-0.315, -0.1575, 0], [0.315, 0.1575, 0.2], [1, 0, 0], 'Inline { url "http://127.0.0.1:9/never-fetched.wrl" }');
+  const vf = [file('m/r_0805.wrl', enc(vbox)), file('m/JACK.stp', enc(boxStep('jack', [0, -1, 0], [4, 1, 3]))), file('m/soic8.wrl', enc('#VRML V2.0 utf8\nInline { url "x.wrl" }\n'))];
+  let fetched = 0; const realFetch = globalThis.fetch; globalThis.fetch = (...a) => { fetched++; return realFetch(...a); };
+  const v1 = await KM.loadModels(b2, vf);
+  const v2 = await KM.loadModels(b2, vf, { vrmlUnit: 1 });
+  const v3 = await KM.loadModels(b2, vf, { vrmlUnit: 25.4 });
+  globalThis.fetch = realFetch;
+  ok(fetched === 0, 'an Inline in a VRML file is never fetched');
+  ok(v1.placed.join() === 'R1,J1' && v1.byKind.vrml === 1 && v1.byKind.step === 1 && v1.vrmlUnit === 2.54, 'a VRML and a STEP model on one board, counted by kind', JSON.stringify(v1.byKind));
+  const a1 = bnd(v1.models.get('R1'));
+  ok([...a1.lo, ...a1.hi].every((x, i) => Math.abs(x - [19.6, -10.3, 0, 20.4, -8.7, 0.508][i]) < 2e-3), 'unit 2.54: 1.6 x 0.8 x 0.5 mm, turned and placed as a STEP model is', JSON.stringify(a1));
+  const a2 = bnd(v2.models.get('R1'));
+  ok(near(a2.hi[1] - a2.lo[1], 0.63, 1e-4) && near(a2.hi[2] - a2.lo[2], 0.2, 1e-4), 'unit 1: 0.63 mm long', JSON.stringify(a2));
+  const a3 = bnd(v3.models.get('R1'));
+  ok(near(a3.hi[1] - a3.lo[1], 16.002, 1e-3), 'unit 25.4: 16 mm long');
+  ok(!v1.notes.some((n) => /too_/.test(n.key)) && v2.notes.some((n) => n.key === 'kicad.models.note.too_small' && n.vars.n > 6) && v3.notes.some((n) => n.key === 'kicad.models.note.too_large'), 'the size note: none at 2.54, "too small" at 1 mm, "too large" at 25.4 (the model is still placed)', JSON.stringify(v2.notes));
+  ok(v1.models.get('R1').fcol && v1.models.get('R1').fcol.p.join() === '#ff0000' && !v1.models.get('R1').solids?.[0]?.name, 'the VRML color is kept per triangle (fcol)', JSON.stringify(v1.models.get('R1').fcol));
+  ok(v1.boxes.find((b) => b.ref === 'U1')?.why.key === 'kicad.models.why.no_faces' && v1.notes.some((n) => n.key === 'kicad.models.note.vrml_skipped' && n.vars.name === 'r_0805.wrl'), 'a VRML with no faces leaves the box and says why; the Inline of another file is counted as skipped', JSON.stringify(v1.boxes));
+  // MW.1194: a part whose model is a VRML 1.0 file is taken like a VRML 97 one (same box, same place, same color)
+  const v1txt = '#VRML V1.0 ascii\nSeparator { Material { diffuseColor 1 0 0 } Coordinate3 { point [ ' + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? 0.315 : -0.315, i & 2 ? 0.1575 : -0.1575, i & 4 ? 0.2 : 0].join(' ')).join(', ') + ' ] } IndexedFaceSet { coordIndex [ ' + [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]].map((f) => f.join(',') + ',-1').join(' ') + ' ] } }\n';
+  const w1 = await KM.loadModels(b2, [file('m/r_0805.wrl', enc(v1txt))]);
+  const c1 = w1.models.get('R1') && bnd(w1.models.get('R1'));
+  ok(w1.placed.includes('R1') && w1.byKind.vrml === 1 && c1 && [...c1.lo, ...c1.hi].every((x, i) => Math.abs(x - [19.6, -10.3, 0, 20.4, -8.7, 0.508][i]) < 2e-3) && w1.models.get('R1').fcol.p.join() === '#ff0000', 'a VRML 1.0 part model is placed like a VRML 97 one, in its color', JSON.stringify(w1.boxes));
+  const both = await KM.loadModels(b2, [file('r_0805.step', enc(boxStep('r', [-1, -0.5, 0], [1, 0.5, 0.6]))), file('r_0805.wrl', enc(vbox))]);
+  ok(both.byKind.step === 1 && both.byKind.vrml === 0, 'X.step and X.wrl together: the STEP model is used');
+  const big = await KM.loadModels(b2, [{ name: 'r_0805.wrl', size: KM.MAX_FILE_BYTES + 1, bytes: async () => { throw new Error('read before the size check'); } }]);
+  ok(big.boxes.find((b) => b.ref === 'R1').why.key === 'kicad.models.why.big', 'a .wrl over the size limit is refused before it is read');
+  const junk = await KM.loadModels(b2, [file('r_0805.wrl', enc('#VRML V2.0 utf8\nShape { geometry IndexedFaceSet { coord Coordinate { point [0 0 0, 1 0 0, 0 1 0] } coordIndex [0,1,2,-1] } }\n'))]);
+  ok(junk.boxes.find((b) => b.ref === 'R1').why.key === 'kicad.models.why.open', 'a single triangle is not a closed solid: a box, with the reason', JSON.stringify(junk.boxes[0]));
+  const br = await KM.loadModels(b2, [file('r_0805.wrl', enc('not vrml'))]);
+  ok(br.boxes.find((b) => b.ref === 'R1').why.key === 'kicad.models.why.vrml_unreadable', 'a file that is not VRML: a box, with the reason');
+  const vp = K.boardPart(b2, { name: 'v', models: v1.models });
+  PP.applyPartParams(vp);
+  const rv = KR.regenerate(vp, M);
+  ok(![...rv.results.values()].some((x) => x.status !== 'ok'), 'a part with a VRML and a STEP model rebuilds on the mesh kernel');
+}
 
 // the part: models replace the boxes; the others stay boxes
 const mpart = K.boardPart(b2, { name: 'm', models: ld.models });

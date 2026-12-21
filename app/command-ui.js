@@ -63,6 +63,7 @@ export function mountCommand(ctx) {
         if (ctx.moUi.command(c)) break;   // 0.8 EG.58 (civil_PART_3): mass-options
         if (ctx.solarUi.command(c)) break;   // 0.8 EG.15 (civil_PART_3): solar
         if (ctx.abUi.command(c)) break;   // MW.866: asbuilt
+        if (ctx.esUi.command(c)) break;   // s-3037: element-styles
         if (ctx.egUi.command(c)) break;   // 0.8 round 2: eg-rain, eg-earthwork, eg-route, eg-site, eg-pond, eg-progress
         if (ctx.rvUi.command(c)) { refresh(); break; }   // 0.8 SU.957: river, river-xs, river-results
         if (ctx.pfUi.command(c)) { refresh(); break; }   // 0.8 SU.914: free-section, ramp

@@ -532,6 +532,27 @@ export async function regsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       void execFileSync;
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
+  // MW.1084: what a NEW guard and a NEW wheelchair ramp start from, the strictest of the ticked packs; a figure no pack gives is absent
+  console.log('== railing and ramp start values');
+  {
+    const sample = R.cleanPack(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/bimcraft-test/fixtures/regs-start-sample.json'), 'utf8')));
+    ok(sample.ok, 'the made-up start-values pack passes cleanPack' + (sample.errors.length ? ': ' + sample.errors.join('; ') : ''));
+    const prof = R.resolve(new Map([[sample.pack.id, sample.pack]]), 'us-sample-start-values');
+    const gb = R.cleanPack(read('gb-eng-building-regs.json')), gbProf = R.resolve(new Map([[gb.pack.id, gb.pack]]), gb.pack.id);
+    const gbPct = gb.pack.rules.find((r) => r.id === 'access.ramp.gradient.max').value;
+    const rs = R.railStartFrom([prof]), rp = R.rampStartFrom([prof]);
+    ok(rs.height === 1100 && rs.gap === 100 && Object.keys(rs).length === 2, 'railStart: guard height 1100 and opening 100');
+    ok(rp.slope === 20 && rp.landing === 1500 && rp.width === 1200, 'rampStart: 5 percent is 1 in 20, landing 1500, width 1200');
+    ok(Object.keys(R.railStartFrom([gbProf])).length === 0, 'railStart with a pack that gives no guard figure is {}');
+    const g = R.rampStartFrom([gbProf]);
+    ok(g.slope === Math.round(10000 / gbPct) / 100 && g.slope === 12 && g.landing === undefined && g.width === undefined, 'rampStart from the England pack: its gradient only (8.33 percent is 12, not 0.12)');
+    const both = R.rampStartFrom([gbProf, prof]);
+    ok(both.slope === 20 && both.landing === 1500 && both.width === 1200, 'two packs: the flatter gradient, the longest landing, the widest width');
+    ok(R.rampStartFrom([prof, gbProf]).slope === 20 && Object.keys(R.railStartFrom([])).length === 0 && Object.keys(R.rampStartFrom([])).length === 0, 'order does not matter; no pack gives {}');
+    const wide = R.cleanPack({ ...sample.pack, id: 'us-sample-start-two', rules: [{ ...sample.pack.rules[0], value: 1000 }, { ...sample.pack.rules[1], value: 120 }] });
+    const rs2 = R.railStartFrom([prof, R.resolve(new Map([[wide.pack.id, wide.pack]]), 'us-sample-start-two')]);
+    ok(rs2.height === 1100 && rs2.gap === 100, 'railStart of two packs: the highest guard, the smallest opening');
+  }
   A.setActivePack('us-irc-2021');
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;

@@ -4,6 +4,7 @@
  * mountProps(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { styleControls } from './element-styles-ui.js';
 import { isRoadway } from './roadway.js';   // 0.13 FX.846
 import { t } from './i18n.js';
 import { el, num, fillDl } from './ui-util.js';
@@ -160,6 +161,8 @@ export function mountProps(ctx) {
       consBox.addEventListener('change', () => { const on = consBox.checked; ctx.project.change(t(on ? 'fl.undo.cons.on' : 'fl.undo.cons.off'), () => { const x = findAl(a.id); if (on) x.construction = true; else delete x.construction; }, { keys: ctx.project.keysOf('alignments', a.id) }); say(t(on ? 'fl.cons.said.on' : 'fl.cons.said.off', { name: a.name })); });
       out.push(el('label', { className: 'cv-check', for: 'cv-al-cons', title: t('fl.cons.tip') }, consBox, ' ', t('fl.cons.label')));
     }
+    out.push(styleControls(el, ctx.project.state, a, [{ key: 'es', label: t('es.field'), types: ['Alignment line'] }],   // s-3037: element style
+      (label, fn) => ctx.project.change(label, () => fn(findAl(a.id)), { keys: ctx.project.keysOf('alignments', a.id) }), 'al-es'));
     const why = curveWhy(a.pis, { minR: a.minR || 0 });
     if (why.length) out.push(whyBlock(a, why));
     else if (al.errors.length) out.push(el('div', { className: 'cv-report is-error' }, el('ul', {}, ...al.errors.map((e) => el('li', {}, e)))));
@@ -588,6 +591,9 @@ export function mountProps(ctx) {
         ...row(t('cv.pad.area'), areaText(Math.abs(polyArea(d.pts)), units())),
         ...row(t('dr.c.corners'), String(d.pts.length))));
     }
+    // s-3037: element styles of the pad's top, daylight and wall lines (drawn at once: nothing to re-grade)
+    out.push(styleControls(el, ctx.project.state, d, [{ key: 'es', label: t('es.pad.top'), types: ['Pad top'] }, { key: 'esDay', label: t('es.pad.day'), types: ['Pad daylight'] }, { key: 'esWall', label: t('es.pad.wall'), types: ['Linear feature'] }],
+      (label, fn) => ctx.project.change(label, () => { const p = findPad(d.id); fn(p); if (p.pend) fn(p.pend); }, { keys: ctx.project.keysOf('pads', d.id) }), 'pad-es'));
     out.push(...applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: [d0], key: 'pad-' + d.id, missing: () => [],   // 0.15 FX.1088: one re-grade, one undo step, for everything waiting on this pad
       apply: () => { applyPad(ctx.project, d.id, t('ap.undo.pad')); say(t('ap.applied', { names: d.name })); },
       discard: () => { discardPad(ctx.project, d.id, t('ap.undo.discard')); say(t('ap.discarded')); } }));

@@ -196,6 +196,37 @@ export async function acousticsMode({ APP, WebIFC, IfcModel, quiet }) {
   try { tool.run({ finishes: { [west.id]: { floor: 'lava' } } }); } catch (e) { thrown = e; }
   ok(thrown && thrown.code === 'invalid_argument' && /Use one of/.test(thrown.next[0]), 'an unknown finish is refused with the list to choose from');
 
+  console.log('== panels (MW.1079)');
+  const PN = await import(path.join(APP, 'acoustics-panels.js'));
+  const pnBase = { name: 'P', surface: 'wall', area_m2: 6, alpha: [0.1, 0.3, 0.6, 0.8, 0.9, 0.9], rated: { kind: 'gap', mm: 50 }, built: { kind: 'gap', mm: 50 }, source: 'report 12' };
+  const okp = PN.cleanPanel(pnBase);
+  ok(okp && okp.name === 'P' && okp.area_m2 === 6 && okp.rated.mm === 50 && okp.id, 'cleanPanel keeps a good panel and gives it an id');
+  const pnBads = [{ name: '' }, { surface: 'floor' }, { area_m2: 0 }, { area_m2: -1 }, { area_m2: 'x' }, { alpha: [1, 2] }, { alpha: [0.1, 0.1, 0.1, 0.1, 0.1, -1] }, { rated: { kind: 'gap' } }, { rated: { kind: 'gap', mm: 0 } }, { built: { kind: 'hung', mm: 2001 } }, { built: { kind: 'wobbly' } }];
+  ok(pnBads.every((b) => PN.cleanPanel({ ...pnBase, ...b }) === null) && PN.cleanPanel(null) === null, 'cleanPanel refuses each bad field (name, surface, area, figures, distance, kind)');
+  ok(PN.cleanPanel({ ...pnBase, source: 'x'.repeat(300) }).source.length === 120 && PN.cleanPanel({ ...pnBase, alpha: null, finish: 'carpet' }).alpha === null && PN.cleanPanel({ ...pnBase, rated: undefined }).rated.kind === 'unknown', 'source is cut to 120; a finish instead of figures is kept; a missing mounting reads as not stated');
+  ok(PN.cleanPanels(Array.from({ length: 80 }, () => pnBase)).length === 60 && PN.cleanPanels('x').length === 0, 'at most 60 panels per room');
+  const pnA6 = PN.panelAlpha(okp, A.MATERIALS), pnF6 = PN.panelAlpha({ alpha: null, finish: 'carpet' }, A.MATERIALS);
+  ok(pnA6.join() === pnBase.alpha.join() && pnF6.join() === A.MATERIALS.carpet.alpha.join() && PN.panelAlpha({ alpha: null, finish: null }, A.MATERIALS) === null, 'panelAlpha: own figures, else the finish, else none');
+  const pnEx = PN.panelExtras([okp, PN.cleanPanel({ ...pnBase, name: 'Q', area_m2: 2, alpha: null, finish: 'carpet' }), PN.cleanPanel({ ...pnBase, name: 'none', alpha: null })], A.MATERIALS);
+  ok(pnEx.length === 2 && pnEx[0].a.every((v, i) => near(v, 6 * pnBase.alpha[i], 1e-12)) && pnEx[1].a.every((v, i) => near(v, 2 * A.MATERIALS.carpet.alpha[i], 1e-12)), 'panelExtras: area × α per band by hand; a panel with no figures adds nothing');
+  const pnM = (kind, mm) => ({ kind, mm });
+  const pnSm = PN.sameMounting;
+  ok(pnSm(pnM('direct'), pnM('direct')) === 'same' && pnSm(pnM('direct'), pnM('gap', 50)) === 'differs' && pnSm(pnM('gap', 50), pnM('hung', 50)) === 'differs' && pnSm(pnM('unknown'), pnM('direct')) === 'unknown' && pnSm(pnM('gap', 50), pnM('unknown')) === 'unknown' && pnSm(pnM('unknown'), pnM('unknown')) === 'unknown', 'sameMounting over the kinds');
+  ok(pnSm(pnM('hung', 200), pnM('hung', 210)) === 'same' && pnSm(pnM('hung', 200), pnM('hung', 220)) === 'same' && pnSm(pnM('hung', 200), pnM('hung', 223)) === 'differs' && pnSm(pnM('gap', 10), pnM('gap', 15)) === 'same' && pnSm(pnM('gap', 10), pnM('gap', 15.5)) === 'differs' && pnSm(pnM('gap', 50), pnM('gap', 56)) === 'differs' && pnSm(pnM('gap', 50), pnM('gap', 55)) === 'same', 'sameMounting edges: 10 % (200 vs 220 same, 223 differs) or 5 mm (10 vs 15 same, 15.5 differs)');
+  const pnRooms = [{ id: 'b', name: 'Study', levelName: 'L2' }, { id: 'a', name: 'Hall', levelName: 'L1' }, { id: 'c', name: 'Aula', levelName: 'L1' }];
+  const pnBy = { a: [PN.cleanPanel({ ...pnBase, name: 'Zed', built: { kind: 'direct' } }), PN.cleanPanel({ ...pnBase, name: '=x', rated: { kind: 'unknown' } })], b: [PN.cleanPanel({ ...pnBase, name: 'B1', alpha: null })], c: [PN.cleanPanel({ ...pnBase, name: 'C1' })] };
+  const pnRows = PN.scheduleRows(pnRooms, pnBy, A.MATERIALS);
+  ok(pnRows.map((r) => r.room + '/' + r.panel).join() === 'Aula/C1,Hall/=x,Hall/Zed,Study/B1', 'scheduleRows sorted by level, room, name: ' + pnRows.map((r) => r.room + '/' + r.panel).join());
+  ok(near(pnRows[0].mean, 0.65, 1e-9) && pnRows[3].mean === null && pnRows[3].alpha === null && pnRows[0].check === 'same' && pnRows[1].check === 'unknown' && pnRows[2].check === 'differs', 'mean of 250 to 2000 Hz (0.3, 0.6, 0.8, 0.9: 0.65 → 0.65; hand: ' + ((0.3 + 0.6 + 0.8 + 0.9) / 4) + ') to 0.05; a panel with no figures has empty figures');
+  const pnL = { head: ['Level', 'Room', 'Panel', 'Surface', 'Area', '125', '250', '500', '1000', '2000', '4000', 'Mean', 'Rated', 'Built', 'Check', 'Source'], surface: { wall: 'Wall', ceiling: 'Ceiling', free: 'Free' }, mounting: { direct: 'Direct', gap: 'Gap', hung: 'Hung', unknown: 'Not stated' }, check: { same: 'Same', differs: 'Differs', unknown: 'Not stated' } };
+  const pnCsv = PN.scheduleCsv(pnRows, pnL);
+  ok(pnCsv.startsWith('\ufeff') && pnCsv.includes('\r\n') && pnCsv.split('\r\n').length === 6 && pnCsv.includes(",\"'=x\",") === false && pnCsv.includes(",'=x,") && pnCsv.includes('Hall,Zed,Wall,6.00,0.10,0.30'), 'scheduleCsv: byte order mark, CRLF, five lines, the =x cell starts with an apostrophe');
+  const pnP = PN.panelProblems(pnRows, (k, v) => k + JSON.stringify(v || {}));
+  ok(pnP.length === 2 && pnP[0].text.includes('"room":"Hall"') && pnP[0].text.includes('"panel":"Zed"') && pnP[1].text.includes('"n":1'), 'panelProblems: one for the panel that differs (names room and panel) and one count line for the one not stated');
+  const pnShell = { volume_m3: 240, surfaces: [{ area_m2: 268, alpha: flat(0.1) }] }, withP = { ...pnShell, extra: PN.panelExtras([okp], A.MATERIALS) };
+  const rWithout = A.reverb(pnShell), rWith = A.reverb(withP);
+  ok(rWith.mid.T < rWithout.mid.T && near(rWith.bands[2].A - rWithout.bands[2].A, 6 * 0.6, 1e-9), 'reverb with the panel extra: ' + rWithout.mid.T.toFixed(3) + ' s → ' + rWith.mid.T.toFixed(3) + ' s; A rises by 6 m² × 0.6');
+
   console.log(`\nacoustics: ${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
 }

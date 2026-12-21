@@ -50,6 +50,11 @@ export async function runSelectRulesTests({ ok, section, M = null }) {
     let msg = null; try { R.faceIndicesOf(body(box), bad); R.edgeIndicesOf(body(box), bad); } catch (e) { msg = e instanceof R.RuleError ? e.message : 'WRONG:' + e.message; }
     ok(msg && !msg.startsWith('WRONG') && !/^rule\./.test(msg), `a bad rule “${bad}” says so in words (${msg})`);
   }
+  ok(fcount(box, 'beside top') === 4 && fcount(box, 'beside top and top') === 0 && fcount(box, 'beside (top or bottom)') === 4 && fcount(box, 'not beside top') === 2, 'MW.1032 box: beside top = the 4 sides, never the top itself');
+  ok(fcount(holed, 'beside top') === 5 && fcount(holed, 'beside top and round') === 1 && fcount(holed, 'beside not flat') === 2 && fcount(holed, 'beside round') === 2, 'MW.1032 box with a hole: beside top adds the hole wall; beside not flat = top and bottom');
+  ok(fcount(box, 'beside (beside top)') === 2 && fcount(box, 'beside sides') === 2 && fcount(holed, 'beside round and not round') === 2, 'MW.1032 beside nests: beside (beside top) = top and bottom');
+  for (const bad of ['beside', 'beside and top', 'beside (top']) { let msg = null; try { R.faceIndicesOf(body(box), bad); } catch (e) { msg = e instanceof R.RuleError ? e.message : 'WRONG'; } ok(msg && msg !== 'WRONG', `MW.1032 bad rule “${bad}” refused in words`); }
+  { let msg = null; try { R.edgeIndicesOf(body(box), 'beside top'); } catch (e) { msg = e instanceof R.RuleError ? e.message : 'WRONG'; } ok(msg && msg !== 'WRONG', 'MW.1032 beside is a face word: refused for edges'); }
   const refs = R.selectEdges(body(box), 'vertical');
   ok(refs.length === 4 && refs.every((e) => e.faces.length === 2 && e.at.length === 3) && R.selectFaces(body(box), 'top')[0].name === box.faces.find((f) => f.type === 'plane' && f.n[1] > 0.9).name, 'the references are the script reader\'s: { faces, at } and { name, at }');
 

@@ -18,6 +18,7 @@ const READERS = {
   splat: () => import('./read-splat.js').then((m) => m.readSplat),
   blend: () => import('./read-blend.js').then((m) => m.readBlend),
   scad: () => import('./read-scad.js').then((m) => m.readScad),
+  csg: () => import('./read-scad.js').then((m) => m.readScad),   // 0.16 MW.1195: the same language, the files a script program saves its tree in
   u3d: () => import('./read-u3d.js').then((m) => m.readU3d),
   pdf: () => import('./read-pdf3d.js').then((m) => m.readPdf3d),
   spz: () => import('./read-splat.js').then((m) => m.readSpz),

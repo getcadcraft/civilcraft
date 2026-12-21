@@ -265,7 +265,7 @@ export class PlanView {
       const s = this.toScreen(t.x, t.y), fs = t.mm * PX_PER_MM / 0.72;
       ctx.save();
       ctx.translate(s.x, s.y); ctx.rotate(-(t.rot || 0));
-      ctx.font = '600 ' + fs.toFixed(1) + 'px ' + LABEL_FONT;
+      ctx.font = '600 ' + fs.toFixed(1) + 'px ' + (t.font ? '"' + t.font + '", ' : '') + LABEL_FONT;
       ctx.textAlign = t.align === 'center' ? 'center' : t.align === 'right' ? 'right' : 'left';
       const y = t.middle ? fs * 0.36 : 0;
       if (t.mask) {

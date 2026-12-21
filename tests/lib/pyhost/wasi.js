@@ -56,7 +56,8 @@ const split = (p) => String(p).split('/').filter((s) => s && s !== '.');
 export class WasiExit extends Error { constructor(code) { super('exit ' + code); this.code = code; } }
 
 export class Wasi {
-  constructor({ args = [], env = {}, fs = new MemFS(), stdout = () => {}, stderr = () => {}, stdin = null, now = () => Date.now() } = {}) {
+  constructor({ args = [], env = {}, fs = new MemFS(), stdout = () => {}, stderr = () => {}, stdin = null, now = () => Date.now(), sealed = false } = {}) {
+    this.sealed = sealed === true; this.tick = 0; this.seed = 0x9e3779b9;   // sealed (MW.1030): a fixed clock and fixed-seed random bytes, so a run repeats exactly
     this.args = args.map(String);
     this.env = Object.entries(env).map(([k, v]) => `${k}=${v}`);
     this.fs = fs; this.now = now;
@@ -141,10 +142,25 @@ export class Wasi {
       environ_get(env, buf) { return putStrings(w.env, env, buf); },
       clock_res_get(id, out) { dv().setBigUint64(out, 1000n, true); return E.SUCCESS; },
       clock_time_get(id, prec, out) {
+        if (w.sealed) {   // 2000-01-01T00:00:00Z for the wall clock; the other clocks count up one microsecond per call, so a wait for time to pass ends
+          const ns = id === 0 ? 946684800000000000n : BigInt(++w.tick) * 1000n;
+          dv().setBigUint64(out, ns, true); return E.SUCCESS;
+        }
         const ns = id === 0 ? BigInt(Math.round(w.now() * 1e6)) : BigInt(Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) * 1e6));
         dv().setBigUint64(out, ns, true); return E.SUCCESS;
       },
-      random_get(p, n) { const b = u8().subarray(p, p + n); for (let i = 0; i < n; i += 65536) crypto.getRandomValues(b.subarray(i, Math.min(n, i + 65536))); return E.SUCCESS; },
+      random_get(p, n) {
+        if (w.sealed) {   // mulberry32 from a fixed seed: the same bytes on every machine
+          const b = u8();
+          for (let i = 0; i < n; i++) {
+            w.seed = (w.seed + 0x6d2b79f5) | 0;
+            let t = Math.imul(w.seed ^ (w.seed >>> 15), 1 | w.seed);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            b[p + i] = ((t ^ (t >>> 14)) >>> 0) & 255;
+          }
+          return E.SUCCESS;
+        }
+        const b = u8().subarray(p, p + n); for (let i = 0; i < n; i += 65536) crypto.getRandomValues(b.subarray(i, Math.min(n, i + 65536))); return E.SUCCESS; },
       proc_exit(code) { throw new WasiExit(code); },
       sched_yield() { return E.SUCCESS; },
       poll_oneoff(inp, out, nsubs, nevents) {

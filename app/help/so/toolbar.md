@@ -93,7 +93,7 @@ Qalabyada GIS waxay soo kordhaan markii ugu horreysay ee aad isticmaasho mid ka 
 
 | Badhan | Meesha | Waxa uu sameeyo |
 |---|---|---|
-| {{ui:Open the sample site}} | Sanduuqa ku jira qorshe madhan | Wuxuu soo rogaa sahanka tusaalaha (wuxuu u baahan yahay xiriir, marka CivilCraft aan loo kaydin isticmaal laynka) |
+| {{ui:Try a sample file}} | Sanduuqa ku jira qorshe madhan | Wuxuu soo rogaa sahanka tusaalaha (wuxuu u baahan yahay xiriir, marka CivilCraft aan loo kaydin isticmaal laynka) |
 | {{ui:Remove the boundary}} | Panelka bidix, Dusha | Wuxuu ka saaraa xadka dibadda |
 | {{ui:Remove drawn breaklines}} | Panelka bidix, Dusha | Wuxuu tirtiraa breakline kasta oo qalabka lagu sawiray (ma aha kooxaha breakline-ka) |
 | {{ui:Rebuild the surface from the points}} | Panelka bidix, Dusha (dusha LandXML kaliya) | Wuxuu tirtiraa TIN-ka LandXML oo wuxuu dhisaa barrooyinka; lama soo celin karo |

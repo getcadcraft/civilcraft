@@ -472,6 +472,29 @@ export async function schedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     ok(SD.modelSchedules(ed, { units: 'mm', t }).all.finishmaterials?.rows.length > 0, 'the schedule is among the model\'s schedules');
   }
 
+  console.log('== MW.1129 skirting pieces, bags and a wet room on the real rooms');
+  {
+    const S4 = OPS.snapshotModel(ed);
+    const opts = () => ({ fmtLen: (mm) => String(Math.round(mm)), fmtArea: (a) => (a / 1e6).toFixed(2), fmtVol: (v) => (v / 1e9).toFixed(3), t });
+    const loops = SD.modelSchedules(ed, { units: 'mm', t }).loopsFor;
+    const mk = (extra = {}, sub = {}, room = {}) => ({ format: 'cadcraft-finishes', version: 1, finishes: [{ id: 'ti', name: 'Floor tile', kind: 'tile', thickness: 8, tile: { length: 300, width: 300, joint: 3, waste: 0 }, substrate: { name: 'Screed', thickness: 50, ...sub } }],
+      rooms: { [room1.guid]: { floor: 'ti', skirting: { name: 'Oak 70', height: 70 }, ...room } }, zones: [], ...extra });
+    const run = (doc) => FM.finishSchedules(doc, S4, loops, opts());
+    const ins = FM.roomInputs(S4, loops).find((r) => r.key === room1.guid);
+    ok(ins.edges.every((e) => Array.isArray(e.a) && Array.isArray(e.b) && e.ring === 0), 'each edge of a room hands over its two points and its ring', ins.edges[0]);
+    const plain = run(mk()).finishmaterials;
+    ok(!plain.rows.some((r) => /Skirting|Waterproofing|Bags/.test(r[0])), 'nothing typed: no skirting piece, bag or wet-room line');
+    const X = run(mk({}, { bagYield: 12.5 }, { skirting: { name: 'Oak 70', height: 70, stock: 2400, caps: 'door' }, wet: { height: 2000, cover: 1, coats: 2, band: 120 } })).finishmaterials;
+    const line = (item) => X.rows.find((r) => r[0] === t('fin.mat.' + item));
+    const doorsHere = ins.edges.flatMap((e) => e.openings).filter((o) => o.door).length;
+    ok(line('skirtinside')[7] === '4' && line('skirtoutside')[7] === '0' && Number(line('skirtcaps')[7]) === 2 * doorsHere && /Lengths of 2400: \d+/.test(line('skirtjoiners')[8]), 'a rectangular room: 4 inside corners, no outside, two caps a door, joiners with lengths to buy', X.rows.filter((r) => /Skirting/.test(r[0])));
+    // 4885.7 x 3885.7 = 18.985 m2 x 50 mm = 949.2 liters / 12.5 = 75.9: 76 bags
+    ok(line('bags')[7] === '76' && Number(line('bags')[5]) > 949 && Number(line('bags')[5]) < 950, 'screed in bags: 949 liters, 76 bags of 12.5', line('bags'));
+    ok(line('waterproof') && Number(line('waterproof')[5]) > 0 && Number(line('waterband')[4]) > 15000 && /rounded up/.test(X.note) && /wet height/.test(X.note), 'wet room: area, liters, band, and the rules in the note', [line('waterproof'), line('waterband')]);
+    const back = FM.finishSchedules({ ...mk({}, {}, { floorStart: 'tr' }) }, S4, loops, opts());
+    ok(back.finishtotals.rows.length === 1, 'a floor start in the document is read');
+  }
+
   // ================================================================================================ MW.860 materials and sizes in the schedules; the furniture schedule
   console.log('== MW.860 materials and sizes typed in the schedules; the furniture schedule');
   {

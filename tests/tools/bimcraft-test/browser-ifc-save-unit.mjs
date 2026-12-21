@@ -41,7 +41,15 @@ const fresh = async (name) => {
   await page.waitForSelector('[data-plan-wrap]:not([hidden])');
   await page.waitForFunction(() => window.bimcraftMep && window.bimcraftLive?.editor && window.bimcraftSaveUnit, null, { timeout: 90000 });
   await page.waitForTimeout(2000);
+  await roomCheck(true);
 };
+/** The setting through its own checkbox: the test account keeps settings between runs, so every run sets what it needs and puts it back. */
+const roomCheck = (on) => page.evaluate((v) => {
+  const c = document.querySelector('[name="bcSaveRoomCheck"]');
+  if (!c) return null;
+  if (window.bimcraftSettings.saveRoomCheck !== v) { c.checked = !v; c.click(); }
+  return { now: window.bimcraftSettings.saveRoomCheck, label: c.parentElement.textContent.trim() };
+}, on);
 const openBytes = async (name, buffer) => {
   await page.setInputFiles('[data-file]', { name, mimeType: 'application/x-step', buffer });
   await page.waitForFunction((n) => new RegExp('Opened .*' + n).test(document.querySelector('[data-status]')?.textContent || ''), name.replace(/\.ifc$/, ''), { timeout: 90000 });
@@ -58,12 +66,15 @@ const commit = async (kind, spec) => {
     const op = kind === 'walls' ? O.drawWalls({ storey, segs: spec, height: 3000 })
       : kind === 'bounds' ? S.drawBounds({ storey, kind: 'area', scheme: 'gross', lines: spec })
         : S.placeArea({ storey, scheme: 'gross', seed: spec });
+    const n = ed.changes.length;
     window.bimcraftMep.commit(op, { label: 'test', verb: 'Placed' });
-    await new Promise((r) => setTimeout(r, 1500));
+    // the page takes a change in its turn (a reload of the last one may still run): wait for this one to be in
+    for (let i = 0; i < 150 && window.bimcraftLive.editor.changes.length <= n; i++) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 2000));
   }, { kind, spec });
 };
 const unit = () => page.evaluate(() => { const s = document.querySelector('[data-ifc-unit]'); return s && { value: s.value, first: s.options[0].textContent, values: [...s.options].map((o) => o.value).join(), next: s.previousElementSibling?.getAttribute('data-ifc-schema') !== null }; });
-const setUnit = (v) => page.selectOption('[data-ifc-unit]', v);
+const setUnit = (v) => page.selectOption('[data-ifc-unit]', v, { force: true });
 const status = () => page.evaluate(() => document.querySelector('[data-status]')?.textContent || '');
 const clickSave = () => page.evaluate(() => { const b = document.querySelector('[data-save]'); const off = b.disabled; b.click(); return !off; });
 const dialog = () => page.locator('dialog[data-ifc-schema-dialog]');
@@ -113,8 +124,8 @@ try {
   });
   await shot('1-before');
   const first = await save();
-  const bare = (s) => s.replace(/^FILE_NAME\(.*$/m, '');
-  ok(bare(text(first.bytes)) === bare(today) && unitLine(first.bytes) === '.MILLI.' && !/Saved in/.test(await status()), 'the file is what it was before (header time aside), millimeters', first.name + ' ' + unitLine(first.bytes));
+  const bare = (s) => s.replace(/^FILE_NAME\(.*$/m, '').replace(/^#\d+=IFCPROPERTYSINGLEVALUE\('DocInfo'.*$/m, '').replace(/^#\d+=IFCPROPERTYSET\('[^']*',#\d+,'CadCraft_Shell'.*$/m, '').split('\n').filter((l) => l.trim()).join('\n');   // the document stamp (times, revision) differs per save
+  ok(bare(text(first.bytes)).split('\n').filter((l) => !/CadCraft_Shell/.test(l)).join('\n') === bare(today).split('\n').filter((l) => !/CadCraft_Shell/.test(l)).join('\n') && unitLine(first.bytes) === '.MILLI.' && !/Saved in/.test(await status()), 'the file is what it was before (header time aside), millimeters', first.name + ' ' + unitLine(first.bytes) + ' ' + JSON.stringify(bare(text(first.bytes)).split('\n').filter((l) => !bare(today).split('\n').includes(l)).slice(0, 4)) + ' / only before: ' + JSON.stringify(bare(today).split('\n').filter((l) => !bare(text(first.bytes)).split('\n').includes(l)).slice(0, 4)));
 
   console.log('== 2. feet');
   await setUnit('ft');
@@ -124,7 +135,8 @@ try {
   ok(points(feet.bytes).some((v) => Math.abs(v - 6 / 0.3048) < 1e-6), 'the wall reads 19.685');
   ok(/Saved in feet\./.test(await status()), 'the done line says feet', await status());
   const after = await page.evaluate(() => ({ changes: window.bimcraftLive.editor.changes.length, unsaved: window.bimcraftLive.editor.unsavedSteps }));
-  ok(after.changes === before.changes && (await wallLength()) === 6000 && (await unit()).first === 'As the file (mm)', 'the open model is unchanged, still millimeters', JSON.stringify([before, after]));
+  ok(after.unsaved === before.unsaved && after.changes - before.changes <= 1 &&   // the shell's own stamp may add one step; the unit adds none
+     (await wallLength()) === 6000 && (await unit()).first === 'As the file (mm)', 'the open model is unchanged, still millimeters', JSON.stringify([before, after]));
   await commit('walls', [{ a: [0, 4000], b: [6000, 4000] }]);
   ok((await wallLength()) === 6000, 'and still editable');
   await setUnit('');
@@ -149,7 +161,7 @@ try {
 
   console.log('== 4. meters with IFC 4.3');
   await commit('walls', [{ a: [0, 8000], b: [6000, 8000] }]);
-  await page.selectOption('[data-ifc-schema]', 'IFC4X3_ADD2');
+  await page.selectOption('[data-ifc-schema]', 'IFC4X3_ADD2', { force: true });
   await setUnit('m');
   let dl = null; const take = (d) => { dl = d; }; page.on('download', take);
   await clickSave(); await page.waitForTimeout(5000);
@@ -162,7 +174,7 @@ try {
   page.off('download', take);
   const m = dl && await read(dl);
   ok(m && /FILE_SCHEMA\(\('IFC4X3/.test(text(m.bytes)) && unitLine(m.bytes) === '$' && points(m.bytes).includes(6), 'the file is IFC4X3 in meters', m && unitLine(m.bytes));
-  await page.selectOption('[data-ifc-schema]', 'IFC4');
+  await page.selectOption('[data-ifc-schema]', 'IFC4', { force: true });
 
   console.log('== 5. the project bundle');
   await setUnit('ft');
@@ -179,6 +191,13 @@ try {
   await commit('walls', [{ a: [0, 0], b: [6000, 0] }]);
   await commit('bounds', [{ a: [0, 10000], b: [4000, 10000] }, { a: [4000, 10000], b: [4000, 13000] }, { a: [4000, 13000], b: [0, 13000] }]);
   await commit('area', [2000, 11500]);
+  const state6 = await page.evaluate(async () => {
+    const url = [...performance.getEntriesByType('resource')].map((e) => e.name).find((n) => /\/bimcraft\/dev\/model-ops\.js/.test(n));
+    const B = await import(url.replace('model-ops.js', 'room-bounds.js')), W = await import(url.replace('model-ops.js', 'model-write.js'));
+    const ed = window.bimcraftLive.editor, w = new W.ModelWriter(ed.W, ed.api, ed.mid);
+    return { areas: B.readAreas(w).map((a) => [a.name, a.enclosed]), bounds: B.readBounds(w).length, changes: ed.changes.map((c) => c.label), check: window.bimcraftSettings.saveRoomCheck };
+  });
+  console.log('    model: ' + JSON.stringify(state6));
   await clickSave();
   await dialog().waitFor();
   const said6 = await dialog().innerText();
@@ -189,6 +208,11 @@ try {
   ok(await noDownload(() => dialog().locator('[data-ifc-schema-choice="show"]').click()), 'Show writes nothing');
   const sel = await page.evaluate(() => { const v = window.bimcraftLive.viewer; return { n: v.selection.size, spaces: v.spacesOn, panel: document.querySelector('[data-props]')?.textContent.slice(0, 200) }; });
   ok(sel.n === 1 && sel.spaces === true && /Area 1|Space/i.test(sel.panel || ''), 'Show selects the area and shows spaces', JSON.stringify(sel));
+  await page.waitForTimeout(1000);
+  // the plan keeps room for its bars (padLeft), so the view's own center is not the middle of what shows: the area's point must be on screen, with the scale of an 8 m window
+  const at = await page.evaluate(() => { const v = window.bimcraftMep.api.pv(), q = v.toScreen([2000, 11500]); return [Math.round(q.x), Math.round(q.y), Math.round(v.w), Math.round(v.h2), +v.scale.toFixed(3)]; });
+  console.log('    probe: ' + JSON.stringify(await page.evaluate(() => { const L = window.bimcraftLive, m = L.modelUi, v = window.bimcraftMep.api.pv(); return { on: m?.on, lvl: m?.level, cc: typeof m?.centerPlan, w: v.w, h: v.h2, sc: v.scale, fitted: v.fitted, moved: v.userMoved, layout: m?.viewMode?.() }; })));
+  ok(at[0] > 0.1 * at[2] && at[0] < 0.9 * at[2] && at[1] > 0.1 * at[3] && at[1] < 0.9 * at[3] && at[4] > 0.03, 'Show brings the plan to the area (its point is on screen, near the middle) [x, y, w, h, scale]', JSON.stringify(at));
   await shot('6-show');
   await clickSave();
   const w6 = page.waitForEvent('download');
@@ -223,8 +247,8 @@ try {
   await dialog().locator('[data-ifc-schema-choice="cancel"]').click();
 
   console.log('== 8. the setting off, and the save tool');
-  const has = await page.evaluate(() => { const c = document.querySelector('[name="bcSaveRoomCheck"]'); if (!c) return null; const was = c.checked; c.click(); return { was, now: window.bimcraftSettings.saveRoomCheck, label: c.parentElement.textContent.trim() }; });
-  ok(has && has.was === true && has.now === false, 'the setting is in Settings, on by default, and can be turned off', JSON.stringify(has));
+  const has = await roomCheck(false);
+  ok(has && has.now === false && /not enclosed/.test(has.label), 'the setting is in Settings and can be turned off', JSON.stringify(has));
   const off = await save();
   ok(!(await dialog().count()) && unitLine(off.bytes) === 'FOOT', 'setting off: no question, the file is written');
   const rpc = (name, args) => page.evaluate(([n, a]) => window.bimcraftControl.handle({ jsonrpc: '2.0', id: 1, method: 'tools.call', params: { name: n, arguments: a } }, 'mw1008', { name: 'Test script', version: '1' }), [name, args]);
@@ -237,6 +261,7 @@ try {
   const bad = await rpc('model_save', { unit: 'yd' });
   ok(/must be one of/.test(JSON.stringify(bad)), 'unit yd is refused with the list', JSON.stringify(bad)?.slice(0, 300));
 
+  await roomCheck(true);
   console.log('== 9. the pick is remembered');
   await setUnit('cm');
   await fresh('Unit again');
@@ -247,6 +272,7 @@ try {
   console.log('    status: ' + await status().catch(() => ''));
   await shot('zz-failed').catch(() => {});
 }
+await roomCheck(true).then(() => page.waitForTimeout(3000)).catch(() => {});
 ok(problems.length === 0, 'no console errors', problems.slice(0, 4).join(' | '));
 await browser.close();
 console.log(`\nbrowser-ifc-save-unit: ${pass} ok, ${fail} failed`);

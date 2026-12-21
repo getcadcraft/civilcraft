@@ -58,6 +58,11 @@ const mapUi = fs.readFileSync(path.join(APP, 'gis-map-ui.js'), 'utf8');
 ok(/data-map-ign|mapIgn: ''/.test(mapUi) && /addIgn\(d\.mapIgnAdd\)/.test(mapUi), 'the Map layers dialog has the one-click section');
 
 // ---------------------------------------------------------------- (b) the five add-ons
+if (!fs.existsSync(path.join(APP, 'addons/site-fr-ban'))) {   // a public clone carries no add-on: the map layers above are what there is to check
+  console.log('  (the French site add-ons are not here: skipped)');
+  console.log(`ign: ${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}
 const AD = { 'site-fr-ban': 'fr-ban', 'site-fr-rgealti': 'fr-rgealti', 'site-fr-bdtopo': 'fr-bdtopo', 'site-fr-pci': 'fr-pci', 'site-fr-plu': 'fr-plu' };
 const SRC = {}, index = JSON.parse(fs.readFileSync(path.join(APP, 'addons/index.json'), 'utf8')).addons;
 for (const [id, sid] of Object.entries(AD)) {

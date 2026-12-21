@@ -17,7 +17,7 @@ const DEV = path.join(REPO, 'public_html/assets/apps/partcraft/dev/');
 
 export async function runDrawDimTests({ ok, section, M = null, oc = null }) {
   const K = await import(DEV + 'kernel.js'), P = await import(DEV + 'part.js'), S = await import(DEV + 'sketch.js'), D = await import(DEV + 'drawing.js');
-  const DM = await import(DEV + 'drawing-model.js'), A = await import(DEV + 'drawing-anchors.js'), DD = await import(DEV + 'drawing-dims.js'), AU = await import(DEV + 'drawing-dim-auto.js'), F = await import(DEV + 'drawing-follow.js'), G = await import(DEV + 'gdt.js');
+  const DM = await import(DEV + 'drawing-model.js'), A = await import(DEV + 'drawing-anchors.js'), DD = await import(DEV + 'drawing-dims.js'), AU = await import(DEV + 'drawing-dim-auto.js'), F = await import(DEV + 'drawing-follow.js'), G = await import(DEV + 'gdt.js'), RA = await import(DEV + 'drawing-reattach.js');
   const { solveSketch } = await import(DEV + 'solver.js');
   const I18N = await import(DEV + 'i18n.js');
   try { I18N.init({ strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) }); } catch { /* optional */ }
@@ -127,6 +127,11 @@ export async function runDrawDimTests({ ok, section, M = null, oc = null }) {
     ok(near(Math.hypot(...once), 20, 1e-3) && near(Math.atan2(once[1], once[0]) * 180 / Math.PI, -60, 1e-2) && near(twice[0], place[0], 1e-3) && near(twice[1], place[1], 1e-3), 'on the next sector\'s bisector, at the same distance, and back');
     const sq = [[[0, 0], [10, 0]], [[0, 0], [0, 10]]], f90 = DD.flipAngle({ off: [5, 5] }, { lines: sq });
     ok(near(DD.angleOf(sq, f90).value, 90) && near(f90[0], 5, 1e-3) && near(f90[1], -5, 1e-3), 'a right angle stays 90° and still moves');
+    const sharp = [[[0, 0], [80, 0]], [[0, 0], [40, 40 * Math.sqrt(3)]]], g = { shape: 'angle', lines: sharp }, plain = { toSheet: (x, y) => [x, y], s: 1 };
+    const dm = { type: 'angle', off: [15 * Math.cos(Math.PI / 6), 15 * Math.sin(Math.PI / 6)], refs: [] };
+    const carried = (d) => d.segs.some((q) => [[q[0], q[1]], [q[2], q[3]]].every(([x, y]) => x * 0.5 + y * Math.sqrt(3) / 2 < 0.01 && Math.abs(x * Math.sqrt(3) / 2 - y * 0.5) < 0.05) && Math.hypot(q[2] - q[0], q[3] - q[1]) > 3);
+    const flipped = DD.drawDim({ ...dm, off: DD.flipAngle(dm, { lines: sharp }) }, g, plain);
+    ok(!carried(DD.drawDim(dm, g, plain)) && carried(flipped) && near(flipped.value, 120), 'flipped, the second edge\'s line is carried past the corner to the arc');
     ok(DD.flipAngle({ off: [1, 1] }, { lines: [[[0, 0], [1, 0]], [[0, 1], [1, 1]]] }) === null, 'parallel lines have no other angle');
     const map = b.maps.top, e = st(bot), [p, q] = [map.project(e.a), map.project(e.b)].sort((m, n) => m[0] - n[0]);
     const from = [p[0] + 10, p[1] + 5], to = [from[0] + 10, from[1] + 10 * Math.sqrt(3)];
@@ -148,6 +153,58 @@ export async function runDrawDimTests({ ok, section, M = null, oc = null }) {
     const curve = Array.from({ length: 12 }, (_, i) => { const a0 = i * Math.PI / 24, a1 = (i + 1) * Math.PI / 24; return [50 * Math.cos(a0), 50 * Math.sin(a0), 50 * Math.cos(a1), 50 * Math.sin(a1)]; });
     ok(A.drawnLineAt([], 'top', curve, [(curve[5][0] + curve[5][2]) / 2, (curve[5][1] + curve[5][3]) / 2], 1) === null, 'a piece of a curve is not a line');
     ok(A.drawnLineAt([], 'top', [[0, 0, 30, 0]], [15, 0.2], 1)?.anchor.item === undefined, 'a straight drawn segment of the view is');
+  }
+  // MW.1057: dimensions to the lines, rectangles and circles drawn in a view
+  { const sk = (id, shape, pts, extra = {}) => ({ id, kind: 'sketch', view: 'top', shape, pts, pen: 'visible', ends: 'none', ...extra });
+    const items = [sk('a1', 'line', [[10, 10], [40, 10]]), sk('a2', 'rect', [[50, 5], [70, 25]]), sk('a3', 'circle', [[20, 30], [26, 30]]), sk('a4', 'poly', [[0, 40], [10, 45], [30, 45]])];
+    const pts = items.map(A.itemPoints);
+    ok(pts[0].length === 3 && pts[1].length === 8 && pts[2].length === 1 && pts[3].length === 5 && near(pts[2][0].r, 6), 'a drawn line has its ends and middle; a rectangle 4 corners and 4 side middles; a circle its center with r');
+    ok(near(A.itemPoint(items[1], 1002).uv[0], 60) && near(A.itemPoint(items[1], 1002).uv[1], 25), 'a side middle is numbered 1000 + the side');
+    ok(A.itemPoint({ ...items[0], view: undefined, sheet: 1 }, 0) === null, 'a shape on the paper has no points to take hold of');
+    const good = { k: 'sk', item: 'a1', i: 1, uv: [40, 10] };
+    ok(A.readAnchor(good)?.k === 'sk' && A.readAnchor({ ...good, r: 3 }).r === 3, 'the anchor reads');
+    const bads = [{ ...good, item: 'x1' }, { ...good, item: 'a0' }, { ...good, item: 'a1; drop' }, { ...good, i: -1 }, { ...good, i: 1.5 }, { ...good, i: 11000 }, { ...good, uv: [1] }, { ...good, uv: [NaN, 1] }, { ...good, uv: [1e12, 1] }, { ...good, r: -1 }, { ...good, r: 'x' }, { k: 'sk', i: 0, uv: [0, 0] }];
+    ok(bads.every((q) => A.readAnchor(q) === null), 'bad ids, indexes and numbers are refused (' + bads.filter((q) => A.readAnchor(q) !== null).length + ' got through)');
+    ok(JSON.stringify(A.stored({ k: 'sk', item: 'a3', i: 0, uv: [20.1234567891, 30], r: 6.00000000001 })) === '{"k":"sk","item":"a3","i":0,"uv":[20.123457,30],"r":6}', 'stored rounds like a view point');
+    const mk = (its, scale) => { const d = fresh(); d.items = clone(its); if (scale) d.scale = scale; return d; };
+    const rd = (d, id) => build({ ...part, drawing: d }, d).sheet.dims.find((x) => x.id === id);
+    const d1 = mk(items), A1 = (i, it = 'a1') => ({ k: 'sk', item: it, i, uv: A.itemPoint(items.find((q) => q.id === it), i).uv });
+    const idL = DD.addDim(d1, { view: 'top', type: 'aligned', refs: [A1(0), A1(1)], off: [0, -6] });
+    let q = rd(d1, idL); ok(q && !q.lost && near(q.value, 30, 1e-6) && q.text === '30', 'a linear dimension between the ends of a drawn line reads its length (' + q?.text + ')');
+    const moved = clone(d1); moved.items[0].pts[1] = [40, 22]; q = rd(moved, idL); ok(q && !q.lost && near(q.value, Math.hypot(30, 12), 1e-6), 'when an end is moved it reads the new length');
+    const idH = DD.addDim(d1, { view: 'top', type: 'h', refs: [A1(0, 'a2'), A1(1, 'a2')], off: [0, -6] }), idV = DD.addDim(d1, { view: 'top', type: 'v', refs: [A1(1, 'a2'), A1(2, 'a2')], off: [6, 0] });
+    ok(near(rd(d1, idH).value, 20) && near(rd(d1, idV).value, 20), 'two dimensions give the sides of a drawn rectangle');
+    const idM = DD.addDim(d1, { view: 'top', type: 'v', refs: [A1(1000, 'a2'), A1(1002, 'a2')], off: [6, 0] }); ok(near(rd(d1, idM).value, 20), 'side middles take dimensions');
+    const idD = DD.addDim(d1, { view: 'top', type: 'diameter', refs: [{ ...A1(0, 'a3'), r: 6 }], off: [0, 0] }), idR = DD.addDim(d1, { view: 'top', type: 'radius', refs: [{ ...A1(0, 'a3'), r: 6 }], off: [0, 0] });
+    ok(rd(d1, idD) && near(rd(d1, idD).value, 12) && rd(d1, idD).text.includes('12') && near(rd(d1, idR).value, 6), 'a drawn circle: diameter 12, radius 6');
+    const big = clone(d1); big.items[2].pts[1] = [30, 30]; ok(near(rd(big, idD).value, 20), 'the diameter follows the circle when it is stretched');
+    // a drawn point and a corner of the part
+    const corner = A.viewCandidates(b.model.ix, b.maps.top.basis).points.find((p) => p.anchor.k === 'v');
+    const idC = DD.addDim(d1, { view: 'top', type: 'aligned', refs: [A.stored(corner.anchor), A1(0)], off: [0, -6] });
+    ok(rd(d1, idC) && !rd(d1, idC).lost && rd(d1, idC).value > 0, 'drawn point to a corner of the part');
+    const idT = DD.addDim(d1, { view: 'top', type: 'aligned', refs: [{ k: 'il', uv: [[10, 10], [40, 10]], item: 'a1', seg: 0 }], off: [0, -6] });
+    ok(near(rd(d1, idT)?.value, 30), 'a click on a drawn line gives its own length');
+    // 1:2: the same figures, drawn half as large
+    const half = clone(d1); half.scale = 0.5; q = rd(half, idL);
+    ok(q && q.text === '30' && near(Math.hypot(q.s[1][0] - q.s[0][0], q.s[1][1] - q.s[0][1]), 15, 1e-3), 'at 1:2 the figure stays 30 and the extent is drawn half as long (' + q?.text + ')');
+    // deleted shape: lost, kept at its last place; paper shapes and another view are lost too
+    const gone = clone(d1); gone.items = gone.items.filter((x) => x.id !== 'a1'); q = rd(gone, idL);
+    ok(q && q.lost === true && q.text.includes('?'), 'with the shape deleted the dimension is flagged (?) at its last place');
+    const away = clone(d1); away.items[0].view = 'front'; ok(rd(away, idL).lost === true, 'a shape moved to another view is lost');
+    const paper = clone(d1); delete paper.items[0].view; paper.items[0].sheet = 1; ok(rd(paper, idL).lost === true, 'a shape on the paper holds no dimension');
+    const short = clone(d1); short.items[0].shape = 'line'; short.items[0].pts = [[10, 10]]; ok(rd(short, idL).lost === true, 'a shape with fewer points is lost');
+    // a chain over drawn points, and the reattach repair leaves them alone
+    ok(RA.findAnchor(b.model.ix, A1(0)) === null, 'the one-click repair finds nothing "in the same place" for a drawn point');
+    const dc = mk(items), c1 = DD.addDim(dc, { view: 'top', type: 'h', refs: [A1(0), A1(1)], off: [0, -6] }), c2 = DD.addDim(dc, { view: 'top', type: 'h', refs: [A1(1), { ...A1(0, 'a2') }], off: [0, -6] });
+    ok(near(rd(dc, c1).value, 30) && near(rd(dc, c2).value, 10), 'a chain over drawn points reads each step');
+    // saved and read; the file version
+    const back = P.readPart(P.toJSON({ ...part, drawing: d1 })).drawing;
+    ok(JSON.stringify(back.dims.map((m) => m.refs)) === JSON.stringify(d1.dims.map((m) => m.refs)) && P.fileVersion({ ...part, drawing: d1 }) >= 137, 'saved and read back with its anchors, and the file asks for a newer reader');
+    const badFile = clone(d1); badFile.dims[0].refs[0].item = 'zz';
+    let refused = false; try { const r = P.readPart(P.toJSON({ ...part, drawing: badFile })); refused = !(r.drawing?.dims || []).some((m) => m.id === badFile.dims[0].id); } catch { refused = true; }
+    ok(refused, 'a damaged anchor is dropped or refused when read');
+    // dimensions are not in the clipboard: a copy of a drawn shape holds none (the ids are new)
+    ok(!JSON.stringify(items).includes('"dims"'), 'drawn shapes carry no dimension');
   }
   // a view scaled and broken still prints true sizes
   { const d2 = clone(drawing); d2.scale = 0.5; DM.addBreak(d2, { of: 'front', axis: 'u', from: 40, to: 60 });
@@ -645,6 +702,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await runDrawUnitTests({ ok, section, M });
   await runDrawRingTests({ ok, section, M });
   await runDrawOrdinateTests({ ok, section, M });
+  await (await import('./test-mw1109-dims.mjs')).runMW1109Tests({ ok, section, M });   // 0.16 MW.1109
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }

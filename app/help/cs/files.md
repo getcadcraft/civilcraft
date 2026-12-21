@@ -81,7 +81,7 @@ CivilCraft funguje vždy jen na vašem počítači: otevření načte soubor v p
 
 1. Když jste online, klikněte v horní liště aplikace na {{ui:Save for offline}}.
 2. Tlačítko počítá nahoru ("Ukládání 12 z 30") a pak zobrazí {{ui:Offline ready}}. CivilCraft je malý (asi 0.6 MB), takže to chvíli trvá. Uložená kopie obsahuje i tuto nápovědu a ukázkovou lokalitu.
-3. Bez připojení otevřete stejnou adresu (nebo záložku na ni). Vše funguje, včetně {{ui:Open the sample site}}.
+3. Bez připojení otevřete stejnou adresu (nebo záložku na ni). Vše funguje, včetně {{ui:Try a sample file}}.
 
 Ostatní stavy tlačítka:
 
@@ -91,7 +91,7 @@ Ostatní stavy tlačítka:
 Klikněte na {{ui:Offline ready}}, abyste viděli, kdy se kopie uložila, se dvěma volbami: {{ui:Save again (get the newest version)}} a {{ui:Remove the offline copy}}. Před návštěvou lokality uložte znovu, aby kopie odpovídala nejnovějšímu sestavení. Více v [Offline](common:offline).
 
 :::offline
-Jste nyní offline. Pokud byl CivilCraft uložen pro práci offline, vše funguje, včetně ukázkové lokality. Pokud ne, pracujte dál v této kartě, ale neobnovujte ji, dokud nebudete znovu online; bez uložené kopie selže {{ui:Open the sample site}} s hlášením "Ukázku nelze načíst".
+Jste nyní offline. Pokud byl CivilCraft uložen pro práci offline, vše funguje, včetně ukázkové lokality. Pokud ne, pracujte dál v této kartě, ale neobnovujte ji, dokud nebudete znovu online; bez uložené kopie selže {{ui:Try a sample file}} s hlášením "Ukázku nelze načíst".
 :::
 
 :::tip

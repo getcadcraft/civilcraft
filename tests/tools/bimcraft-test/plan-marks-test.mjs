@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /* i18n-ignore-file — developer test. MW.85 finish run: plan-marks.js (door, window and wall marks; tag like this one). No DOM. */
-import { markFrame, markGeometry, markText, offsetOf, placeAt, defaultOffset, markExample, markTargets, markSpecs, markClashes, markNudge, markRef, markAllSpecs, markAllPlan, wallMaterialText, longestPiece } from '../../public_html/assets/apps/bimcraft/dev/plan-marks.js';
+import { markFrame, markGeometry, markText, offsetOf, placeAt, defaultOffset, markExample, markTargets, markSpecs, markClashes, markNudge, markRef, markAllSpecs, markAllPlan, wallMaterialText, longestPiece, srcFor, markSrcOf } from '../../public_html/assets/apps/bimcraft/dev/plan-marks.js';
 import { validSpec, cleanSpec, annoGeometry } from '../../public_html/assets/apps/bimcraft/dev/plan-annos.js';
 let pass = 0, fail = 0;
 const ok = (c, m, d) => { if (c) pass++; else { fail++; console.log('FAIL ' + m, d ?? ''); } };
@@ -215,5 +215,26 @@ ok(sT.place.length === 2 && sT.place.every((s) => s.leader && s.shape === 'hex' 
 const sD = markSpecs({ items: markTargets({ ctx: sctx, storey: 'L1', example: markExample({ ...sp2('d1', 'duct'), kind: 'mark' }), tags: [] }).items, example: markExample({ ...sp2('d1', 'duct', { src: 'size' }), kind: 'mark' }), view: 'v', level: 'x', ctx: sctx, storey: 'L1' });
 ok(sD.place.length === 2 && sD.place.every((s) => s.src === 'size'), 'Tag like this one on ducts copies the words choice');
 ok(longestPiece([[0, 0], [10, 0], [10, 50]]).L === 50 && longestPiece([[0, 0, 0], [0, 0, 5]]) === null, 'longestPiece');
+// MW.1093: keynote as the words of a mark, on every kind but a stair step
+{
+  const kw = [{ ...walls[0], keynote: '04 21 13.A1' }, walls[1]];
+  const ko = [{ ...openings[0], keynote: 'Z.1' }, openings[1], { ...openings[5], keynote: 'Q-9' }];
+  const kctx = { walls: kw, openings: ko, services: { runs: [{ id: 1, guid: 'dk', of: 'duct', storey: 'L1', pts: [[0, 1000], [3000, 1000]], half: 150, words: { size: '300x200', sys: 'SA' }, typeName: 'T', mark: '', keynote: 'D.7' }], devices: [{ id: 2, guid: 'tm', of: 'terminal', storey: 'L1', p: [500, 500], rot: 0, half: 300, mark: 'T1', typeName: 'Diffuser', words: { flow: '10 L/s' }, keynote: 'T.2' }, { id: 3, guid: 'fx', of: 'fixture', storey: 'L1', p: [900, 900], rot: 0, half: 350, mark: '', typeName: 'Sink', words: { flow: '' } }] } };
+  const kr = (of, guid, src = 'keynote') => ({ kind: 'mark', of, ref: markRef(of, guid), src, shape: 'box', offset: [0, -400], leader: true, storey: 'L1', view: 'plan:L1' });
+  const kt = (of, guid) => markText(kr(of, guid), markFrame(kr(of, guid), kctx), 'mm');
+  ok(kt('wall', 'w0') === '04 21 13.A1' && kt('door', 'a') === 'Z.1' && kt('window', 'f') === 'Q-9', 'keynote words on a wall, a door and a window');
+  ok(kt('duct', 'dk') === 'D.7' && kt('terminal', 'tm') === 'T.2', 'keynote words on a duct and a terminal');
+  ok(kt('wall', 'w90') === '' && kt('door', 'b') === '' && kt('fixture', 'fx') === '', 'an element with none: no words');
+  ok(markGeometry({ ...kr('wall', 'w90') }, kctx, { ratio: 50 })?.text === '–' || markGeometry({ ...kr('wall', 'w90') }, kctx, { ratio: 50 })?.prims.some((p) => p.s === '–'), 'a keynote mark with none draws a dash and stays on the plan');
+  ok(srcFor('door', 'keynote') === 'keynote' && srcFor('duct', 'keynote') === 'keynote' && srcFor('fixture', 'keynote') === 'keynote' && srcFor('door', 'core') === 'mark', 'srcFor lets keynote through on every kind');
+  ok(markSrcOf('keynote') === 'keynote' && markSrcOf('nonsense') === 'mark', 'markSrcOf knows keynote');
+  const changed = { ...kctx, walls: [{ ...kw[0], keynote: 'X.9' }, kw[1]] };
+  ok(markText(kr('wall', 'w0'), markFrame(kr('wall', 'w0'), changed), 'mm') === 'X.9', 'a changed keynote changes the mark on the next draw');
+  const P = markAllPlan({ ctx: kctx, storey: 'L1', kinds: ['door', 'window', 'wall', 'duct', 'terminal', 'fixture'], src: 'keynote', tags: [] });
+  ok(P.specs.length === 5 && P.specs.every((x) => x.src === 'keynote'), 'Tag all with Keynote: only the elements that have one', P.specs.length);
+  ok(P.noKeynote.wall === 1 && P.noKeynote.door === 1 && P.noKeynote.fixture === 1 && P.noKeynote.window === 0, 'the ones skipped for having none are counted', JSON.stringify(P.noKeynote));
+  const P2 = markAllPlan({ ctx: kctx, storey: 'L1', kinds: ['wall'], src: 'mark', tags: [] });
+  ok(P2.specs.length === 2 && Object.values(P2.noKeynote).every((n) => n === 0), 'Tag all without Keynote is as before: no skips counted');
+}
 console.log(`plan-marks: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

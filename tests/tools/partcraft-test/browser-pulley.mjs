@@ -7,6 +7,7 @@
  * a 4 mm rope groove, a 22 x 7 bearing seat with its lip, a 20 deep groove in a 30 mm pulley refused in words, D bore with set screw, collars,
  * Kind switched from another piece, Undo, save and open again.
  * MW.889: the belt drive (tick, Fit to a whole belt, plain band and why, refusals, Undo/Redo, parameter, suppress, save, STL, off again).
+ * MW.1130: the Curved tooth form (--only-1130 runs just that part).
  *   PC_EXACT=0 node tools/partcraft-test/browser-pulley.mjs [--state <file>] [--out <dir>]
  */
 import fs from 'node:fs';
@@ -43,6 +44,115 @@ const mesh = () => pc(() => {
 const atR = (pts, r) => [...new Set(pts.filter((p) => Math.abs(p[0] - r) < 1e-3).map((p) => +p[1].toFixed(4)))].sort((a, b) => a - b);
 const one = async (what) => { const m = await mesh(), e = await bad(); ok(!e && m.open === 0 && m.shells === 1, `${what}: one watertight body (${m.shells} shell, ${m.open} open edges) ${e}`); return m; };
 
+
+// 0.16 MW.1130: the Curved tooth form and its two ready profiles
+const curvedSection = async () => {
+  console.log('== MW.1130 curved tooth form');
+  await newPart(); await settle(); await cmd('hardware-pulley');
+  const C = await idAt(0);
+  await selectBy('teeth', 'teeth');
+  const forms = await page.$$eval('[data-props] select', (l) => l.map((s) => [...s.options].map((o) => o.textContent.trim())).find((o) => o.includes('Flat-sided')) || []);
+  ok(forms.join('|') === 'Round|Flat-sided|Curved (three arcs)', 'Tooth form lists Round, Flat-sided and Curved: ' + forms.join('|'));
+  const before = await feat(C); ok(!('curveR' in before) && !('profile' in before), 'a Round toothed pulley carries no curve numbers');
+  await selectBy('curved', 'curved');
+  ok((await hasField(C, 'curveR')) && (await hasField(C, 'flankR')) && (await hasField(C, 'tipR')) && !(await hasField(C, 'toothR')) && !(await hasField(C, 'grooveBottomW')) && !(await hasField(C, 'toothAngle')), 'Curved shows Bottom arc, Side arc and Rim rounding; the round and flat boxes are hidden');
+  const profSel = page.locator('[data-props] select', { has: page.locator('option[value="c2"]') });
+  const profile = () => profSel.first().inputValue();
+  const profOpts = await profSel.first().evaluate((s) => [...s.options].map((o) => o.textContent.trim()).join('|'));
+  ok(profOpts === '2 mm curved tooth|3 mm curved tooth|Typed', 'Profile lists: ' + profOpts);
+  ok(await page.locator('[data-props] [data-pulley-profile]').count() === 1, 'the starting-values note is shown: ' + (await note('pulley-profile')).slice(0, 60));
+  await selectBy('c2', 'c2');
+  let f = await feat(C);
+  ok(f.beltPitch === 2 && f.grooveDepth === 0.75 && f.curveR === 0.555 && f.flankR === 1 && f.tipR === 0.15 && f.pitchOffset === 0.254 && f.beltTeeth === 20, '2 mm curved tooth fills pitch 2, depth 0.75, bottom 0.555, side 1, rounding 0.15, offset 0.254');
+  const pd = () => page.evaluate(() => { const e = document.querySelector('[data-props] [data-pulley-pitch]'); const g = document.querySelector('[data-props] [data-pulley-depth]'); return { pitch: +e.dataset.pulleyPitch, od: +e.dataset.pulleyOd, depth: g ? +g.dataset.pulleyDepth : NaN, text: e.textContent.trim() }; });
+  let r = await pd(); console.log('    ' + r.text);
+  ok(near(r.pitch, 12.7324, 1e-3) && near(r.od, 12.7324 - 2 * 0.254, 1e-3) && /pitch diameter 12\.732/.test(r.text), `20 teeth: pitch diameter ${r.pitch.toFixed(4)}, outside diameter ${r.od.toFixed(4)} (pitch less twice 0.254)`);
+  const grooves = (floorR) => pc((fr) => {
+    const m = window.partcraft.regen.mesh, p = m.positions, S = new Set(); let rmax = 0;
+    for (let i = 0; i < p.length; i += 3) { const q = Math.hypot(p[i], p[i + 2]); if (q > rmax) rmax = q; if (Math.abs(q - fr) < 1e-3) S.add(Math.round(Math.atan2(p[i + 2], p[i]) * 180 / Math.PI * 4)); }
+    return { n: S.size, rmax };
+  }, floorR);
+  let g = await grooves(r.od / 2 - r.depth);
+  ok(g.n === 20 && near(g.rmax * 2, r.od, 1e-3), `the wheel has ${g.n} grooves; outside diameter on the mesh ${(g.rmax * 2).toFixed(4)}`);
+  m = await one('curved wheel, 2 mm profile');
+  await shot('mw1130-curved-c2');
+  // the groove section: three arcs and no corner. Walk the outline's first groove from the mesh's lowest face (the profile of one tooth) and check the direction never jumps.
+  const turn = await pc(async () => {
+    const PM = await import('/assets/apps/partcraft/dev/pulley-mesh.js'), f = window.partcraft.part.features[0], o = PM.pulleyOutline(f, 64);
+    let worst = 0;
+    for (let i = 0; i < o.length; i++) { const a = o[(i + o.length - 1) % o.length], b = o[i], c = o[(i + 1) % o.length]; let d = Math.abs(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])); if (d > Math.PI) d = 2 * Math.PI - d; worst = Math.max(worst, d); }
+    return { n: o.length, worst: worst * 180 / Math.PI };
+  });
+  ok(turn.n > 20 * 10 && turn.worst < 40, `groove outline: ${turn.n} points, the largest turn between neighbouring segments ${turn.worst.toFixed(2)} degrees (no corner)`);
+  // type the side radius: Profile reads Typed
+  await setField(C, 'flankR', 1.1);
+  ok((await profile()) === 'typed' && !(await bad()), 'typing the side radius: Profile reads Typed');
+  const typed = await feat(C); ok(typed.profile === 'typed' && typed.flankR === 1.1, 'the feature keeps "typed"');
+  // the 3 mm profile: every measure changes
+  await selectBy('c2', 'c3');
+  f = await feat(C);
+  ok(f.beltPitch === 3 && f.grooveDepth === 1.14 && f.curveR === 0.85 && f.flankR === 1.52 && f.tipR === 0.25 && f.pitchOffset === 0.381, '3 mm curved tooth: pitch 3, depth 1.14, bottom 0.85, side 1.52, rounding 0.25, offset 0.381');
+  r = await pd(); ok(near(r.pitch, 60 / Math.PI, 1e-3) && near(r.od, 60 / Math.PI - 0.762, 1e-3), `20 teeth at 3 mm: pitch diameter ${r.pitch.toFixed(4)}, outside ${r.od.toFixed(4)}`);
+  await one('curved wheel, 3 mm profile');
+  await shot('mw1130-curved-c3');
+  // Undo steps back one choice at a time
+  await page.keyboard.press('Control+z'); await settle();
+  f = await feat(C); ok((await profile()) === 'typed' && f.flankR === 1.1 && f.beltPitch === 2, 'Undo: back to the typed 2 mm numbers (Profile Typed)');
+  await page.keyboard.press('Control+z'); await settle();
+  f = await feat(C); ok((await profile()) === 'c2' && f.flankR === 1, 'Undo again: the side radius 1 and Profile 2 mm curved tooth');
+  // print fit widens and deepens
+  const d1 = (await pd()).depth; await setField(C, 'toothFit', 0);
+  const d0 = (await pd()).depth; ok(near(d1 - d0, 0.1, 1e-9) && near(d0, 0.75, 1e-9), `print fit 0.1 deepens the groove by 0.1 (${d0} -> ${d1})`);
+  const w0 = await pc(() => window.partcraft.regen.mesh.indices.length); await setField(C, 'toothFit', 0.1); await one('print fit 0.1');
+  // refusal in words
+  await setField(C, 'grooveDepth', 0.5);
+  ok(/shallow/i.test(await bad()), 'a 0.5 mm deep groove is refused in words: ' + await bad());
+  await setField(C, 'grooveDepth', 0.75); ok(!(await bad()), 'and builds again at 0.75');
+  // save and open: the same wheel
+  const hashOf = () => pc(() => { const m = window.partcraft.regen.mesh; let h = 0; for (let i = 0; i < m.positions.length; i++) h = (h * 31 + Math.round(m.positions[i] * 1e4)) | 0; return m.positions.length + ':' + h; });
+  const h1 = await hashOf();
+  const txt = await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); return P.toJSON(window.partcraft.part); });
+  await pc((t) => window.partcraft.openText(t, 'c.partcraft.json'), txt); await settle();
+  f = await feat(await idAt(0)); ok(f.toothForm === 'curved' && f.profile === 'c2' && f.curveR === 0.555 && f.flankR === 1 && f.tipR === 0.15, 'saved and opened: Curved, the profile and the three radii kept');
+  ok((await hashOf()) === h1, 'the reopened wheel is the same mesh');
+  { const A = await idAt(0); await page.click(`.pc-tree [data-feature="${A}"], [data-tree] [data-id="${A}"]`, { timeout: 3000 }).catch(() => pc((i) => window.partcraft.select?.(i), A)); await settle(); ok((await profile()) === 'c2', 'the reopened feature shows Profile 2 mm curved tooth'); }
+  // the belt drive: a second pulley and a belt, teeth of the same curved shape
+  const Cc = await idAt(0);
+  await setField(Cc, 'mateTeeth', 30);
+  await page.locator('[data-pulley-drive] input[type="checkbox"]').first().click(); await settle();
+  await page.locator('[data-pulley-drive] select', { has: page.locator('option[value="belt"]') }).first().selectOption('belt'); await settle();
+  const dm = await mesh(); ok(!(await bad()) && dm.open === 0 && dm.shells === 3, `belt drive on: three closed bodies (${dm.shells} shells, ${dm.open} open edges) ${await bad()}`);
+  console.log('    ' + await note('pulley-drive-facts'));
+  await shot('mw1130-curved-drive');
+  await page.keyboard.press('Control+z'); await settle(); await page.keyboard.press('Control+z'); await settle();
+  // a Round pulley still carries no curve keys in its file
+  await selectBy('curved', 'round'); f = await feat(await idAt(0));
+  ok(!('curveR' in f) && !('profile' in f) && !('flankR' in f) && !('tipR' in f), 'back to Round: the curve numbers leave the feature (the file is as before)');
+};
+
+const splinedSection = async () => {
+  // MW.1116: a splined shaft hole
+  console.log('== MW.1116 splined shaft');
+  await newPart(); await settle(); await cmd('hardware-pulley');
+  const SP = await idAt(0);
+  await selectBy('hex', 'spline');   // the Shaft list (option 'spline' alone also matches the piece-kind list: test fix 2026-12-20)
+  ok((await hasField(SP, 'splines')) && (await hasField(SP, 'splineRoot')) && !(await hasField(SP, 'flat')), 'Shaft Splined: Splines and Spline root diameter show, Flat does not');
+  await setField(SP, 'bore', 6); await setField(SP, 'splines', 25); await setField(SP, 'splineRoot', 5.4); await setField(SP, 'clearance', 0.1);
+  const ms = await one('splined shaft');
+  const rr = ms.pts.filter((p) => p[0] < 3.5).map((p) => p[0]);
+  ok(near(Math.max(...rr), 3.1, 1e-3) && near(Math.min(...rr), 2.8, 1e-3), `hole reach ${Math.max(...rr).toFixed(4)} and ${Math.min(...rr).toFixed(4)} (3.1 and 2.8)`);
+  await shot('mw1116-pulley');
+  await setField(SP, 'splines', 2);
+  ok(/spline/i.test(await bad()), 'two splines refused: ' + await bad());
+  await setField(SP, 'splines', 25);
+  const spv = await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); return P.toJSON(window.partcraft.part); });
+  await pc((t) => window.partcraft.openText(t, 'sp.partcraft.json'), spv); await settle();
+  const spf = await feat(await idAt(0)); ok(spf.shaft === 'spline' && spf.splines === 25 && spf.splineRoot === 5.4, 'saved and opened: kept');
+};
+
+let m;
+if (process.argv.includes('--only-1116')) { try { await newPart(); await settle(); await splinedSection(); } catch (e) { await h.failed(e); } await h.finish(); process.exit(0); }
+if (process.argv.includes('--only-1130')) { try { await curvedSection(); } catch (e) { await h.failed(e); } await h.finish(); process.exit(0); }
 try {
   console.log('\n== MW.774 pulley');
   await newPart(); await settle();
@@ -310,6 +420,10 @@ try {
   await exactInit(page.context()); await page.reload(); await page.waitForFunction(() => window.partcraft?.part); await settle();
   await pc((s) => window.partcraft.openText(s, 'd.partcraft.json'), keptD); await settle();
   ok((await shells()).list.length === 3 && !(await bad()), 'Exact Solids on: the drive still builds, three bodies');
+
+  await splinedSection();
+
+  await curvedSection();
 
   const limited = h.problems.filter((p) => /429/.test(p)), rest = h.problems.filter((p) => !/429/.test(p));
   console.log(`    429 console lines set aside: ${limited.length}`);

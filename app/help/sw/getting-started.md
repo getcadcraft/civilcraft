@@ -24,7 +24,7 @@ CivilCraft leo inaendeshwa kama toleo la mapema la kivinjari ambalo bado linaten
 
 1. Fungua CivilCraft kwenye kivinjari chako.
 2. Subiri skrini ijae: upau wa zana juu, paneli upande wa kushoto, mpango katikati na paneli ya **Sifa** upande wa kulia.
-3. Kwenye mpango usio na kitu utaona kisanduku chenye kichwa **Anza na nukta za upimaji**. Kinaorodhesha hatua za kwanza na kina kiungo, {{ui:Open the sample site}}.
+3. Kwenye mpango usio na kitu utaona kisanduku chenye kichwa **Anza na nukta za upimaji**. Kinaorodhesha hatua za kwanza na kina kiungo, {{ui:Try a sample file}}.
 
 Ili kutumia CivilCraft bila muunganisho baadaye, bofya {{ui:Save for offline}} kwenye upau wa programu na usubiri {{ui:Offline ready}}. Inajumuisha msaada huu, eneo la mfano, pamoja na maktaba za 3D na GIS. Tazama [Nje ya mtandao](common:offline). Bonyeza {{key:F1}} au bofya {{ui:Help}} wakati wowote kufungua msaada huu kando ya programu.
 
@@ -32,7 +32,7 @@ Ili kutumia CivilCraft bila muunganisho baadaye, bofya {{ui:Save for offline}} k
 
 Eneo la mfano ni upimaji mdogo kwa futi za US: nukta 276 kwenye viwianishi vya state plane, kilele, mkondo wenye mstari wa mtiririko na ukingo wa benki mbili. Linakuja na programu, kwa hiyo unaweza kufuata bila faili yako mwenyewe.
 
-1. Bofya {{ui:Open the sample site}} kwenye kisanduku kilicho kwenye mpango.
+1. Bofya {{ui:Try a sample file}} kwenye kisanduku kilicho kwenye mpango.
    Kisanduku cha **Ingiza nukta** kinafunguka. Kinasema "nukta 276 zimesomwa kama PNEZD (kutoka safu ya kichwa), zimetenganishwa kwa koma." na kinaonyesha safu za kwanza.
 2. Bofya {{ui:Import}}.
    Mpango unajaa nukta, kontua na ukingo wa uso. Upau wa hali chini unasema nukta zimeingizwa na uso una pembetatu ngapi (546).

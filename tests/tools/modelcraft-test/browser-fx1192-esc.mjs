@@ -7,6 +7,7 @@ const { page, ev, frame, finish } = await start();
 const st = () => ev(() => { const m = window.modelcraft.model; return { undo: m.undoStack.length, defs: m.defs.size, dirty: !!(m.dirty ?? m.isDirty?.()), title: document.title, tool: window.modelcraft.tools.name }; });
 const b = await st(); console.log('  before', JSON.stringify(b));
 await ev(() => window.ccInput.run('beginner.cylinder')); await frame();
+await page.waitForFunction(() => window.modelcraft.tools.name === 'place', null, { timeout: 15000 }).catch(() => {});   // the pick can take a moment on a slow link (the test's own timing)
 const a = await st(); console.log('  picked', JSON.stringify(a));
 await page.keyboard.press('Escape'); await frame();
 const c = await st(); console.log('  after Esc', JSON.stringify(c));

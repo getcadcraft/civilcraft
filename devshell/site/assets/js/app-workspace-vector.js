@@ -158,6 +158,8 @@ export function menubar(E) {
   const text = (k) => (has(k) ? window.ccShellT(k) : String(k || ''));
   const target = (c) => (c && c.virtual ? document.body : c && c.id === 'app.about' ? document.querySelector('[data-about]') : c && c.sel ? E.A.root.querySelector(c.sel) || document.querySelector(c.sel) : null);   // ABT.1: the About dialog is the shell's; its button lives only in menus, so the command is filed whenever the dialog exists
   let open = null;   // {btn, panel}
+  // 0.16 (owner 2026-12-20: every command on the PRO-cad layouts): a command with no button of its own that the app's adapter still builds (it runs by its typed name, or opens a tab first) is in the menu too, run and greyed by the adapter
+  const typedOnly = (cmd) => !!cmd && !cmd.virtual && !target(cmd) && !!E.A.tool && E.A.tool(cmd.id, 'menubar')?.built === true;
 
   function groups(set) {
     const c = I(); if (!c) return [];
@@ -165,7 +167,7 @@ export function menubar(E) {
     try { for (const t of A.ribbon ? A.ribbon() : []) for (const g of t.groups) for (const id of [...g.large, ...g.stacks.flat()]) { const cmd = c.commands.find((x) => x.id === id); if (cmd && !ribbonLabel.has(cmd.group)) ribbonLabel.set(cmd.group, g.label); } } catch (e) { /* no ribbon: plain words */ }
     const menus = new Map(menuOrder(set).map((m) => [m, new Map()]));
     for (const cmd of c.commands) {
-      if (!target(cmd)) continue;
+      if (!target(cmd) && !typedOnly(cmd)) continue;
       const m = menuOf(cmd, set), g = menus.get(m);
       if (!g.has(cmd.group)) g.set(cmd.group, { key: cmd.group, label: ribbonLabel.get(cmd.group) || pretty(cmd.group), ids: [] });
       g.get(cmd.group).ids.push(cmd);
@@ -225,7 +227,7 @@ export function menubar(E) {
     for (const b of panel.querySelectorAll('[data-vw-cmd]')) {
       const id = b.dataset.vwCmd, cmd = c.commands.find((x) => x.id === id);
       if (b.dataset.vwCmd.startsWith('addon')) { b.setAttribute('aria-disabled', 'false'); b.dataset.vwWhy = ''; b.removeAttribute('aria-checked'); continue; }   // VX.3: an add-on's own entry is always available
-      let why = c.why && id !== 'app.about' ? c.why(id) : '';   // ABT.1: About is always available (the dialog is the shell's)
+      let why = typedOnly(cmd) && A.can ? (A.can(id, 'menubar').reason || (A.can(id, 'menubar').enabled ? '' : T('shell.state.off'))) : c.why && id !== 'app.about' ? c.why(id) : '';   // ABT.1: About is always available (the dialog is the shell's)
       const d = E.declared ? E.declared(id, 'menubar') : null;   // one state language (UI.25): the layout's declaration for this item
       if (d && !d.enabled && !why) why = T('shell.state.off');
       b.hidden = !!d && !d.visible;
@@ -253,7 +255,7 @@ export function menubar(E) {
     if (id.startsWith('addon')) { Promise.resolve(E.addon?.runId(id)).then(() => E.soon()).catch((e) => say(String(e?.message || e), true)); return; }   // VX.3
     if (!c) return;
     if (b.getAttribute('aria-disabled') === 'true') { explain(b.getAttribute('aria-label') || id, b.dataset.vwWhy); return; }
-    Promise.resolve(c.run(id)).then(() => E.soon()).catch((e) => say(String(e?.message || e), true));
+    Promise.resolve(typedOnly(c.commands.find((x) => x.id === id)) && A.run ? A.run(id, 'menubar', b) : c.run(id)).then(() => E.soon()).catch((e) => say(String(e?.message || e), true));
   }
 
   function mount(o, host) {

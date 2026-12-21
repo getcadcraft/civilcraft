@@ -79,7 +79,7 @@ Display settings are saved with the project but are not undo steps: {{key:Mod+Z}
 
 The plan shows the points, the surface and everything you design, in plan view with north up. Wheel to zoom at the pointer, drag empty space to pan. The full list is in [Keys and mouse](topic:keyboard).
 
-- On an empty project a box titled **Start with survey points** lists the first steps and offers {{ui:Open the sample site}}.
+- On an empty project a box titled **Start with survey points** lists the first steps and offers {{ui:Try a sample file}}.
 - While a drawing tool is active, a hint at the top of the plan says what to click and how to finish.
 - Dragging a file over the plan shows "Drop a point file, LandXML or project".
 - Selected things are highlighted. A selected alignment or pad shows square grips at its PIs or corners; a selected structure shows one grip. Drag a grip to move it.

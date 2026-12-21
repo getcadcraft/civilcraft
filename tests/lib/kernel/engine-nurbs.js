@@ -237,7 +237,7 @@ export function createNurbsEngine(N, { manifold = null, tol: defTol = 0.05 } = {
       // marched and fitted) whenever cc-nurbs' surface path can do it, with no mesh module needed — each Result says what it was
       surfaces: { plane: 'exact', cylinder: 'exact', cone: 'exact', sphere: 'exact', torus: 'exact', nurbs: manifold || N.sbool || N.ssi ? 'approximate' : 'none' },
       boolean: 'exact', measure: 'exact', tessellate: 'approximate', faces: 'exact', edges: 'exact', stepWrite: 'exact', stepRead: 'exact',
-      features: ['extrude', 'revolve'], transform: 'exact', exports: ['krn.nurbs', 'krn.topo', 'step', 'mesh'], imports: ['krn.nurbs', 'krn.topo', 'step'],
+      features: ['extrude', 'revolve'], transform: 'exact', heal: 'exact', exports: ['krn.nurbs', 'krn.topo', 'step', 'mesh'], imports: ['krn.nurbs', 'krn.topo', 'step'],
     },
     ready: () => Promise.resolve(engine),
     primitive(kind, args = {}, opts = {}) {
@@ -360,6 +360,17 @@ export function createNurbsEngine(N, { manifold = null, tol: defTol = 0.05 } = {
       const one = { doc, id: r.id }, num = run(() => numbersOr(one, opts));
       need(opts, num.method, num.why);
       return result(id, num.method, t0, { solid: keep(one.doc, one.id), ...num });
+    },
+    /** MW.1187. The solid's faces healed (cc-nurbs heal.js): sewn within opts.join, loops closed and turned, faces turned, tiny edges
+     *  (opts.sliver) removed. Result { solid, report }; refused (krn.err.failed, cause 'half' | 'invalid' | 'join') with the input untouched. */
+    heal(solid, opts = {}) {
+      const t0 = clock(), s = get(solid);
+      if (!N.heal) unsupported('heal');
+      const r = run(() => N.heal.healSolid(s.doc, s.id, { join: opts.join === undefined ? null : opts.join, sliver: opts.sliver || 0, flip: opts.flip !== false, closeLoops: opts.closeLoops !== false, tol: opts.tol || defTol }));
+      if (!r.ok) fail('krn.err.failed', { cause: r.code, vars: { report: r.report } });
+      const one = { doc: r.doc, id: r.id }, num = run(() => numbersOr(one, opts));
+      need(opts, num.method, num.why);
+      return result(id, num.method, t0, { solid: r.changed ? keep(one.doc, one.id) : solid, report: r.report, closed: r.closed, ...num });
     },
     /** 0.12 phase 3c. 'extrude' and 'revolve' make a new solid (solid = null) from a profile: exact topology (shapes.js). */
     feature(name, solid, args = {}, opts = {}) {

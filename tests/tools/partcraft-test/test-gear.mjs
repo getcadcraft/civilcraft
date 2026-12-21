@@ -219,7 +219,7 @@ section('Parameters, edit, suppress, save and open (version 8), tampered files, 
     ok(msg.length > 0, `a bad ${what} is refused when opening ("${msg}")`);
   }
   const KB = await import(DEV + 'krn-build.js');
-  ok(!KB.KRN_BUILT.has('gear') && !KB.KRN_BUILT.has('knurl'), 'gear and knurl are not in KRN_BUILT: with Exact Solids on, the part falls back to the mesh kernel and says so');
+  ok(KB.KRN_BUILT.has('gear') && !KB.KRN_BUILT.has('knurl'), 'gear (the ratchet wheel only, MW.1072) is in KRN_BUILT, knurl is not: every other kind falls back to the mesh kernel and says so');
   // a gear on a face of a box, as a Cut
   const p2 = P.newPart('GF'); P.addFeature(p2, 'shape', { kind: 'box', length: 60, width: 60, height: 12, plane: { kind: 'base', name: 'top' } });
   gear(p2, 'spur', { op: 'cut', bore: 0, module: 2, teeth: 20, width: 5, plane: { kind: 'face', feature: p2.features[0].id, face: 'end' } });
@@ -340,7 +340,7 @@ section('Face coupling (MW.39)');
     ok(msg.length > 5, `tampered ${k}=${JSON.stringify(v)} refused: ${msg}`);
   }
   const prm = PP.paramFields ? 1 : 1; ok(prm === 1, 'parameters module loads');
-  ok(!(await import(DEV + 'krn-build.js')).KRN_BUILT.has('gear'), 'gear is not built by Exact Solids: the part falls back to the mesh kernel and says so');
+  ok((await import(DEV + 'krn-build.js')).KRN_BUILT.has('gear'), 'gear is in KRN_BUILT for the ratchet wheel; other kinds throw the fallback in TOOLS.gear (test-krn-gear.mjs)');
 }
 
 section('MW.461: a D or double-D bore for a motor shaft');
@@ -642,6 +642,84 @@ section('MW.903: the ratchet wheel');
     back.features[0].teeth = 20; const r = build(back); ok(okAll(r) && closed(r.mesh) && !near(r.stats.volume, w.r.stats.volume, 1), 'teeth changed to 20: rebuilds');
     for (const [k, v] of [['depth', -1], ['rake', 50], ['teeth', 500], ['tipLand', 'x'], ['outer', 0]]) { const t2 = JSON.parse(JSON.stringify(j)); t2.features[0][k] = v; let msg = ''; try { P.readPart(JSON.stringify(t2)); } catch (e) { msg = e.message; } ok(msg.length > 5, `tampered ${k} refused: ${msg}`); }
     const old = P.newPart('OLD'); P.addFeature(old, 'gear', { kind: 'spur', ...GD.GEAR_DEFAULTS.gear('spur') }); const oj = JSON.parse(P.toJSON(old)); ok(oj.version === 8 && !('depth' in oj.features[0]) && !('rake' in oj.features[0]), 'a spur gear still saves as version 8 with no ratchet field'); }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+section('MW.1072: the ratchet wheel as exact pieces');
+{
+  const base = { kind: 'ratchet', outer: 40, teeth: 16, depth: 3, rake: 0, tipLand: 0.4, rootR: 0.5, hand: 'left', width: 8, bore: 6 };
+  const TAU = 2 * Math.PI, W = (x) => x - Math.floor(x / TAU) * TAU;
+  const dist = (s, q) => {
+    if (s.type === 'line') { const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], t = Math.max(0, Math.min(1, ((q[0] - s.a[0]) * dx + (q[1] - s.a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(q[0] - s.a[0] - t * dx, q[1] - s.a[1] - t * dy); }
+    const aa = Math.atan2(s.a[1] - s.c[1], s.a[0] - s.c[0]), am = Math.atan2(s.mid[1] - s.c[1], s.mid[0] - s.c[0]), ab = Math.atan2(s.b[1] - s.c[1], s.b[0] - s.c[0]), aq = Math.atan2(q[1] - s.c[1], q[0] - s.c[0]);
+    const sg = W(am - aa) < W(ab - aa) ? 1 : -1;
+    if (W(sg * (aq - aa)) <= W(sg * (ab - aa)) + 1e-12) return Math.abs(Math.hypot(q[0] - s.c[0], q[1] - s.c[1]) - s.r);
+    return Math.min(Math.hypot(q[0] - s.a[0], q[1] - s.a[1]), Math.hypot(q[0] - s.b[0], q[1] - s.b[1]));
+  };
+  const onSegs = (p) => { const segs = G.ratchetSegs(p); let worst = 0; for (const q of G.ratchetOutline(p, 720)) worst = Math.max(worst, Math.min(...segs.map((s) => dist(s, q)))); return worst; };
+  const cases = [['left', {}], ['right', {}], ['left, rake 10', { rake: 10 }], ['right, rake 10', { hand: 'right', rake: 10 }], ['tip flat 0', { tipLand: 0 }], ['root round 0', { rootR: 0 }], ['both 0, right', { tipLand: 0, rootR: 0, hand: 'right' }], ['5 teeth, left (back follows the root circle)', { teeth: 5, depth: 8 }], ['5 teeth, right', { teeth: 5, depth: 8, hand: 'right' }], ['3 teeth, rake 20', { teeth: 3, rake: 20 }]];
+  for (const [label, extra] of cases) {
+    const p = { ...base, ...extra }, segs = G.ratchetSegs(p);
+    const gap = Math.max(...segs.map((s, i) => Math.hypot(s.b[0] - segs[(i + 1) % segs.length].a[0], s.b[1] - segs[(i + 1) % segs.length].a[1])));
+    ok(onSegs(p) < 1e-9 && gap < 1e-12, `${label}: every polygon point lies on a piece within 1e-9, the pieces close (worst ${onSegs(p).toExponential(1)})`);
+  }
+  { const s = G.ratchetSegs(base); ok(s.length === 64 && s.filter((x) => x.type === 'line').length === 32, 'per tooth: tip arc, steep line, fillet arc, back line'); }
+  { const s = G.ratchetSegs({ ...base, tipLand: 0, rootR: 0 }); ok(s.length === 32 && s.every((x) => x.type === 'line'), 'tip flat 0 and root round 0: lines only'); }
+  { const s = G.ratchetSegs({ ...base, teeth: 5, depth: 8 }); ok(s.filter((x) => x.type === 'arc' && Math.abs(x.r - 12) < 1e-9).length === 5, '5 teeth: an arc on the root circle per tooth'); }
+  // the area by hand, sharp teeth, no tip flat, radial steep face: 16 x (two triangles); with true arcs the exact area of the default wheel equals the fine polygon's
+  { const q = { ...base, rootR: 0, tipLand: 0, hand: 'right' }, area = (s) => { let a = 0; for (const x of s) a += (x.a[0] * x.b[1] - x.b[0] * x.a[1]) / 2; return a; };
+    ok(near(area(G.ratchetSegs(q)), 16 * 0.5 * 17 * 20 * Math.sin(22.5 * Math.PI / 180), 1e-9), 'sharp wheel: exact area is the hand value'); }
+  { const bs = G.boreSegs({ bore: 6, boreShape: 'd', flat: 5, boreClear: 0.1 }); ok(bs.length === 2 && bs[0].type === 'arc' && bs[1].type === 'line' && Math.abs(bs[0].r - 3.1) < 1e-12, 'D bore: an arc of the clear radius and a flat'); }
+  ok(G.boreSegs({ bore: 6 })[0].type === 'circle' && G.boreSegs({ bore: 0 }) === null, 'round bore: one circle; no bore: none');
+}
+
+section('MW.1116: a splined bore (a star of 2N straight sides)');
+{
+  const area = (pts) => { let a = 0; for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length]; a += x1 * y2 - x2 * y1; } return a / 2; };
+  const GG = await import(DEV + 'gear.js');
+  const base = { module: 2, teeth: 20, width: 10, bore: 6 };
+  const sp = { ...base, boreShape: 'spline', splines: 25, splineRoot: 5.4, boreClear: 0.1 };
+  const star = G.splineStar(sp), rad = star.map((q) => Math.hypot(q[0], q[1]));
+  ok(star.length === 50 && near(Math.max(...rad), 3.1, 1e-12) && near(Math.min(...rad), 2.8, 1e-12), `Goal: ${star.length} corners, radii ${Math.min(...rad)} and ${Math.max(...rad)}`);
+  ok(near(star[0][0], 3.1, 1e-12) && near(star[0][1], 0, 1e-12) && star.every((q, i) => i === 0 || q[2] > star[i - 1][2]), 'a groove faces +x; corners counter-clockwise with their angles');
+  ok(G.boreLoop(sp, 64).length === 50 && G.boreHole(sp).r === 3.1 && G.boreHole(sp).shape === 'spline', 'boreLoop gives the 2N corners; reach is D/2 + clearance');
+  const exact = 25 * 3.1 * 2.8 * Math.sin(Math.PI / 25);
+  ok(near(area(star), exact, 1e-9), `area ${area(star).toFixed(6)} = N R r sin(pi/N) ${exact.toFixed(6)}`);
+  const sg = G.boreSegs(sp); ok(sg.length === 50 && sg.every((q, i) => q.type === 'line' && near(q.b[0], sg[(i + 1) % 50].a[0], 1e-12)), 'boreSegs: 50 joined lines, the same corners');
+  const v0 = one('spur', { ...base, bore: 0 }).r.stats.volume;
+  for (const n of [4, 25, 60]) {
+    const p2 = { ...sp, splines: n, splineRoot: 5.4 }, o = one('spur', p2), a = area(G.splineStar(p2));
+    ok(okAll(o.r) && closed(o.r.mesh) && near(v0 - o.r.stats.volume, a * 10, 2e-3), `spur with ${n} splines: closed, hole volume ${(v0 - o.r.stats.volume).toFixed(4)} = ${(a * 10).toFixed(4)}`);
+  }
+  { const p2 = { ...sp, splines: 4, splineRoot: 3.2, boreClear: 0 }, o = one('spur', p2); ok(okAll(o.r) && closed(o.r.mesh) && near(v0 - o.r.stats.volume, area(G.splineStar(p2)) * 10, 2e-3), 'N = 4 with a deep groove (root 3.2): the cap is not a fan, volume right'); }
+  for (const k of ['helical', 'herringbone']) { const o = one(k, sp); ok(okAll(o.r) && closed(o.r.mesh), `${k} with a splined bore builds, closed`); }
+  { const fb = { teeth: 24, outer: 40, inner: 20, base: 4, bore: 6 }, f0 = one('face', { ...fb, bore: 0 }).r.stats.volume, p2 = { ...fb, boreShape: 'spline', splines: 12, splineRoot: 5.2, boreClear: 0.1 }, o = one('face', p2);
+    ok(okAll(o.r) && closed(o.r.mesh) && f0 - o.r.stats.volume > 0, `face coupling takes the splined bore (hole ${(f0 - o.r.stats.volume).toFixed(3)})`); }
+  // refusals
+  const pr = (o) => G.gearProblem({ ...spec, width: 10, bore: 6, boreShape: 'spline', splines: 25, splineRoot: 5.4, ...o });
+  ok(pr({}) === null, 'the Goal numbers are accepted');
+  ok(pr({ splines: 3 })?.[0] === 'gear.err.spline_count' && pr({ splines: 61 })?.[0] === 'gear.err.spline_count' && pr({ splines: 12.5 })?.[0] === 'gear.err.spline_count', 'splines: below 4, above 60 or not whole: refused');
+  ok(pr({ splineRoot: 6 })?.[0] === 'gear.err.spline_root' && pr({ splineRoot: 3 })?.[0] === 'gear.err.spline_root' && pr({ splineRoot: 3.01 }) === null, 'root diameter: not below D, not at or below D/2');
+  ok(pr({ bore: 35, splineRoot: 33 })?.[0] === 'gear.err.bore', 'the splined hole reach counts against the wall');
+  // round, D, double D unchanged by the new code: the same meshes with or without the spline fields lying around
+  for (const bp of [{ boreShape: 'round' }, { boreShape: 'd', flat: 4.5, boreClear: 0.1 }, { boreShape: 'dd', flat: 4, boreClear: 0.1 }]) {
+    const a = one('spur', { ...base, bore: 5, ...bp }).r, b = one('spur', { ...base, bore: 5, ...bp, splines: 9, splineRoot: 4 }).r;
+    ok(a.stats.volume === b.stats.volume && a.mesh.positions.length === b.mesh.positions.length, `${bp.boreShape}: the same mesh whatever the spline fields hold`);
+  }
+  // file
+  const dp = P.newPart('S'); gear(dp, 'spur', sp);
+  const dj = JSON.parse(P.toJSON(dp)), dg = dj.features.find((x) => x.type === 'gear');
+  ok(dg.boreShape === 'spline' && dg.splines === 25 && dg.splineRoot === 5.4 && dg.boreClear === 0.1, 'save writes shape, splines, root, clearance');
+  const db = P.readPart(JSON.stringify(dj)), dg2 = db.features.find((x) => x.type === 'gear');
+  ok(dg2.boreShape === 'spline' && dg2.splines === 25 && dg2.splineRoot === 5.4 && near(build(db).stats.volume, build(dp).stats.volume, 1e-9), 'open keeps the fields and the volume');
+  const rp = P.newPart('R'); gear(rp, 'spur', { ...base }); const dd = P.newPart('DD'); gear(dd, 'spur', { ...base, boreShape: 'd', flat: 4.5 });
+  ok(JSON.parse(P.toJSON(rp)).features.every((x) => x.splines === undefined && x.splineRoot === undefined) && JSON.parse(P.toJSON(dd)).features.every((x) => x.splines === undefined && x.splineRoot === undefined), 'a round or D gear writes no spline key');
+  for (const [k, v] of [['splines', 3], ['splines', 2.5], ['splineRoot', -1]]) {
+    const t2 = JSON.parse(P.toJSON(dp)); t2.features.find((x) => x.type === 'gear')[k] = v;
+    let msg = ''; try { P.readPart(JSON.stringify(t2)); } catch (e2) { msg = e2.message; }
+    ok(msg.length > 5, `tampered ${k}=${v} refused`);
+  }
+  ok(GG.gearFieldsShown({ kind: 'spur', bore: 6, boreShape: 'spline' }).includes('splines') && !GG.gearFieldsShown({ kind: 'spur', bore: 6, boreShape: 'spline' }).includes('flat') && !GG.gearFieldsShown({ kind: 'spur', bore: 6, boreShape: 'd' }).includes('splines'), 'Properties: splines and root only while Splined; the flat hidden');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

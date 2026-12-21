@@ -69,7 +69,7 @@ export function columnLabel(id, units) {
 
 /** The parcel columns, written as the labels write them. */
 function parcelCell(p, id, units) {
-  if (id === 'name') return p.name;
+  if (id === 'name') return p.members?.length ? p.name + ' ' + t('pc.joined.n', { n: p.members.length }) : p.name;   // 0.16 MW.1061
   const U = unitOf(units), ft = units !== 'm';
   if (id === 'area') { const a = parcelArea(p.pts); return grouped(a, 0) + ' ' + U.area + '  ' + (ft ? fixed(a / 43560, 3) + ' ac' : fixed(a / 10000, 4) + ' ha'); }
   return fixed(perimeter(p.pts), 2);

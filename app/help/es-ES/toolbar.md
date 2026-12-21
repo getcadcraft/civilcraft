@@ -93,7 +93,7 @@ Las herramientas SIG se cargan la primera vez que usa uno de estos botones, abre
 
 | Botón | Dónde | Qué hace |
 |---|---|---|
-| {{ui:Open the sample site}} | El cuadro de un plano vacío | Carga el levantamiento de muestra (necesita conexión, salvo que CivilCraft se haya guardado para uso sin conexión) |
+| {{ui:Try a sample file}} | El cuadro de un plano vacío | Carga el levantamiento de muestra (necesita conexión, salvo que CivilCraft se haya guardado para uso sin conexión) |
 | {{ui:Remove the boundary}} | Panel izquierdo, Superficie | Quita el contorno exterior |
 | {{ui:Remove drawn breaklines}} | Panel izquierdo, Superficie | Elimina cada línea de ruptura dibujada con la herramienta (no los grupos de líneas de ruptura) |
 | {{ui:Rebuild the surface from the points}} | Panel izquierdo, Superficie (solo superficie LandXML) | Descarta la TIN de LandXML y construye a partir de los puntos; no se puede deshacer |

@@ -383,6 +383,34 @@ export async function runDrawNoteTests({ ok, section, M = null }) {
     const a = sh.maps.iso.modelToSheet([0, 0, 0]), b = sh.maps.iso.modelToSheet([0, 60, 0]);
     ok(sh.strokes.some((s) => s.dash && s.segs.some((g) => near(g[0], a[0]) && near(g[3], b[1]))), 'with its trail lines');
   }
+  section('MW.1021 codes for values in notes, table cells and an own border');
+  {
+    const PP = await imp('part-props.js'), DD = await imp('drawing-dims.js');
+    const part = box('Coded', 100, 50, 20).part;
+    part.params = { vars: [{ name: 'width', expr: '150' }], links: [] };
+    const f = PP.addField(part, { name: 'Cut size', kind: 'formula' });
+    PP.setValue(part, f.id, '{width} long');
+    part.material = { name: 'Steel', density: 7.85 };
+    const rg = K.regenerate(part, M);
+    const d = base();
+    const s = 'Mass {mass}, {prop:Cut size}, {material}, {volume}, {area} {dia}12 {widht}';
+    const id = I.addItem(d, { kind: 'note', sheet: 's1', at: [30, 250], s, h: 3.5 });
+    let rec = T.newTable({ rows: 1, cols: 2, h: 2.5, width: 30 });
+    rec = T.setCell(T.setCell(rec, rec.cells.length - 1, 0, '{param:width}'), rec.cells.length - 1, 1, '{nothing}');
+    I.addItem(d, { kind: 'table', sheet: 's1', at: [250, 200], table: rec });
+    d.border = { name: 'own', w: 420, h: 297, lines: [[0, 0, 420, 0, 1]], texts: [{ x: 10, y: 10, size: 3, text: '{prop:Cut size} / {param:width} / {title} / {prop:none}', anchor: 'start' }] };
+    const model = DD.dimModel(part, rg, []);
+    const sh = D.composeSheet(D.meshViews(rg.mesh, { M, drawing: d }), { name: 'Coded', drawing: d, date, model, material: 'Steel', mass: { g: 785, partial: false } });
+    const words = sh.texts.map((q) => q.text);
+    const said = words.find((w) => w.startsWith('Mass '));
+    ok(said === 'Mass 785 g, 150 long, Steel, 100000 mm³, 16000 mm² Ø12 {widht}', 'the note is filled: ' + said);
+    ok(I.itemById(d, id).s === s, 'the stored text keeps the codes');
+    ok(words.includes('150') && words.includes('{nothing}'), 'a table cell is filled, an unknown code stays');
+    ok(words.includes('150 long / 150 / Coded / {prop:none}'), 'an own border takes prop: and param: codes');
+    const asmLike = D.drawingValues({ name: 'A', date, scale: '1:1', sheet: '1', size: 'A3', material: '', revision: '', mass: '1 g', model: null });
+    ok(asmLike.fill('{mass} {prop:Cut size} {volume}', true) === '1 g \\{prop:Cut size\\} \\{volume\\}', 'an assembly drawing: title values and mass only');
+  }
+
   void EX;
 }
 

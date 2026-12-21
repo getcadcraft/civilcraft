@@ -25,6 +25,26 @@ import { ownEngine, ownState, watchOwn, ownSetup } from './app-ai-ownkey.js';
 import { createDictation, insertAtCaret } from './app-ai-dictate.js';   // MW.580: speak the question
 import { mountAssist } from './app-ai-assist.js';   // bk-r3-assistant-10: model data only, the history ("Why did this happen?"), Report a problem, the step card, the knowledge pack   // the seam for the "Your own AI key" add-on: no provider code in the shell
 
+// MW.1201: the words of the depth choice and of the check by sight. Lab only: they go into the shell's language file with the release (the shell's file takes no lab-only key),
+// so until then the box falls back to these when the language system has no entry. {x} = a value.
+const DEPTH_WORDS = {
+  'shell.ask.depth': 'How carefully',
+  'shell.ask.depth.quick': 'Quick',
+  'shell.ask.depth.quick.title': 'Quick: a short run of steps, no extended reasoning, no picture check.',
+  'shell.ask.depth.thorough': 'Thorough',
+  'shell.ask.depth.thorough.title': 'Thorough: extended reasoning where your model has it. After a change, one picture of the view goes to your own model to check the result.',
+  'shell.ask.verify.checked': 'Checked by sight: the result looks like what you asked.',
+  'shell.ask.verify.corrected': 'Corrected and checked by sight.',
+  'shell.ask.verify.unsettled': 'The check by sight did not settle: look at the drawing yourself.',
+  'shell.ask.verify.skipped.suggest': 'Check by sight skipped: the changes are suggestions, so the view has not changed yet.',
+  'shell.ask.verify.skipped.off': 'Check by sight skipped: this model is set not to read pictures.',
+  'shell.ask.verify.skipped.refused': 'Check by sight skipped: the model did not take the picture.',
+  'shell.ask.verify.skipped.picture': 'Check by sight skipped: the view could not be pictured.',
+  'shell.ask.verify.stopped': 'The check by sight stopped: {message}',
+};
+const TD = (k, v) => { const w = T(k, v); return w && w !== k ? w : String(DEPTH_WORDS[k] || k).replace(/\{(\w+)\}/g, (m, n) => (v && v[n] !== undefined ? String(v[n]) : m)); };
+const DEPTH_KEY = 'cadcraft.ask.depth';
+
 const cfg = readCfg('cc-ai-ask');
 if (cfg && cfg.app && !window.ccAsk) boot();
 
@@ -32,6 +52,7 @@ function boot() {
   aiStyles();
   let ask = null, control = null, off = () => {}, draft = '', toSettings = null, starters = [], offOwn = () => {}, selLine = null, selTools = null, offSel = () => {};
   const assist = mountAssist({ app: cfg.app, appName: cfg.appName });
+  let depth = store.get(DEPTH_KEY + '.' + cfg.app) === 'thorough' ? 'thorough' : 'quick';   // MW.1201: remembered per app, Quick to start
   let why = null;   // BK.147: the steps shown under "Why did this happen?" (null = not asked)
   assist.on(() => render());
   // AC.5: the tested prompt starters of this app's skill packs, as a gallery under the box (a click fills the box; the person edits and sends). Absent where the packs file is not reachable.
@@ -98,6 +119,8 @@ function boot() {
     if (q.state === 'waiting') kids.push(h('p', { class: 'cct-note', 'data-k': 'wait' }, T('shell.ask.wait.hint', { sentence: WAIT_SENTENCE }), ' ',
       h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'copy', onclick: () => { try { navigator.clipboard.writeText(WAIT_SENTENCE); } catch (e) { /* no clipboard */ } } }, T('shell.ask.copy'))));
     if (q.state === 'answered' && q.answer) kids.push(h('p', { class: 'cct-ask-a', 'data-k': 'answer' }, h('strong', { text: (q.client || T('shell.assistants.someone')) + ': ' }), q.answer));
+    if (q.state === 'answered' && q.verify) kids.push(h('p', { class: 'cct-snip ' + (['checked', 'corrected'].includes(q.verify.state) ? 'is-ok' : 'is-warn'), 'data-k': 'verify', 'data-state': q.verify.state, role: 'note',
+      text: q.verify.state === 'skipped' ? TD('shell.ask.verify.skipped.' + q.verify.why) : q.verify.state === 'stopped' ? TD('shell.ask.verify.stopped', { message: q.verify.message }) : TD('shell.ask.verify.' + q.verify.state) }));   // MW.1201
     if (q.state === 'answered' && q.check && q.check.figures && q.check.figures.length) kids.push(h('p', { class: 'cct-snip ' + (q.check.ok ? 'is-ok' : 'is-warn'), 'data-k': 'figures', role: q.check.ok ? null : 'note',
       text: q.check.ok ? T('shell.ask.figures.ok') : T('shell.ask.figures.bad', { figures: q.check.untraced.slice(0, 8).map((x) => x.text).join(', ') }) }));   // BK.141
     if (q.state === 'failed' || q.state === 'no_route') kids.push(h('p', { class: 'cct-err', role: 'alert', text: q.error }));
@@ -132,7 +155,7 @@ function boot() {
     const withIt = h('p', { class: 'cct-snip', 'data-k': 'selection', 'aria-live': 'polite' }); fillSel(withIt);   // 0.14 MW.214: what goes with the question
     ta.addEventListener('focus', () => fillSel(withIt));
     const selBar = h('div', { class: 'cct-bar cct-seltools', 'data-k': 'seltools', hidden: true }); fillTools(selBar);   // 0.15 MW.604
-    kids.push(h('div', { class: 'cct-f' }, ta), withIt, selBar, h('p', { 'data-k': 'mic-note', hidden: true }), h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'send', onclick: send }, T('shell.ask.send')), micEl(), qs.some((q) => !['working', 'waiting'].includes(q.state)) ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'clear', onclick: () => ask.clear() }, T('shell.ask.clear')) : null));
+    kids.push(h('div', { class: 'cct-f' }, ta), withIt, selBar, h('p', { 'data-k': 'mic-note', hidden: true }), h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'send', onclick: send }, T('shell.ask.send')), depthEl(), micEl(), qs.some((q) => !['working', 'waiting'].includes(q.state)) ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'clear', onclick: () => ask.clear() }, T('shell.ask.clear')) : null));
     // BK.147 "Why did this happen?" and BK.124 / BK.148 "Report a problem": both work with no assistant connected
     kids.push(h('div', { class: 'cct-bar cct-ask-more' },
       h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'why', title: T('shell.assist.why.title'), onclick: () => { why = assist.why(12); render(); } }, h('i', { class: 'bi bi-clock-history', 'aria-hidden': 'true' }), ' ', T('shell.assist.why')),
@@ -203,11 +226,18 @@ function boot() {
     render();
   }
 
+  /** MW.1201: Quick / Thorough beside the send button; two buttons with aria-pressed, the choice kept in this browser for this app. */
+  function depthEl() {
+    const b = (d) => h('button', { type: 'button', class: 'cct-btn btn-xs-cc ' + (depth === d ? 'cct-primary' : 'btn-line'), 'data-k': 'depth-' + d, 'aria-pressed': depth === d ? 'true' : 'false', title: TD('shell.ask.depth.' + d + '.title'),
+      onclick: () => { depth = d; store.set(DEPTH_KEY + '.' + cfg.app, d); render(); } }, TD('shell.ask.depth.' + d));
+    return h('span', { class: 'cct-depth', 'data-k': 'depth', role: 'group', 'aria-label': TD('shell.ask.depth') }, b('quick'), ' ', b('thorough'));
+  }
+
   async function send() {
     dictate.stop();
     const t = draft.trim(); if (!t || !ask) return;
     draft = '';
-    try { await ask.submit(t); } catch (e) { draft = t; }
+    try { await ask.submit(t, { depth }); } catch (e) { draft = t; }
     render();
   }
 

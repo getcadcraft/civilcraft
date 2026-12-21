@@ -71,7 +71,11 @@ export async function runThreadSizeTests({ ok, section, M = null }) {
     ok(big.error && /20 mm is not smaller than the diameter 10 mm/.test(big.error), 'pitch 20 on 10 mm: ' + big.error);
     ok(TS.checkSize({ ...mine, name: 'Y', d: 6.35, pitch: 20, unit: 'tpi', form: 'unc' }).entry?.unit === 'tpi', 'a pitch in threads per inch is accepted')
     ok(no({ d: 10, pitch: 9, form: 'tr' }).error?.includes('quarter'), 'a depth that leaves no core: ' + no({ d: 10, pitch: 9, form: 'tr' }).error);
-    ok(/lead/.test(no({ d: 10, pitch: 4, starts: 3 }).error || ''), 'lead above the diameter refused');
+    // 0.16 MW.1105: the lead may be up to π × d (45° at the outside diameter); it was "below d" before
+    ok(!no({ d: 10, pitch: 4, starts: 3 }).error && !no({ d: 20, pitch: 5, starts: 8, name: 'Worm' }).error, 'lead 12 on Ø10 and lead 40 on Ø20 (32°) are accepted');
+    const exact = no({ d: 20, pitch: Math.PI * 20 / 8, starts: 8 }), over = no({ d: 20, pitch: 8, starts: 8 }), tiny = no({ d: 20, pitch: Math.PI * 20 / 8 * 1.0001, starts: 8 });
+    ok(!exact.error && /lead 64 mm/.test(over.error || '') && /at most 62\.83/.test(over.error) && /45°/.test(over.error) && tiny.error, 'exactly 45° (lead 62.832 on Ø20) is accepted; pitch 8 × 8 starts (lead 64) and a hair above 45° are refused in words: ' + over.error);
+    ok(TS.checkSize({ ...mine, name: 'Own40', d: 20, pitch: 5, starts: 8 }).entry?.starts === 8, 'a size of your own at lead 40 is accepted');
     ok(/built-in/.test(no({ name: 'M10' }).error || ''), 'a built-in name is refused');
     ok(/already/.test(no({ name: 'Taken' }).error || ''), 'a name taken is refused');
     ok(!!no({ name: '  ' }).error && !!no({ form: 'sq' }).error && !!no({ d: -1 }).error && !!no({ pitch: NaN }).error && !!no({ starts: 99 }).error && !!no({ unit: 'cm' }).error && !!TS.checkSize(null).error, 'empty name, a form with no table, bad numbers, bad unit refused');
@@ -147,6 +151,46 @@ export async function runThreadSizeTests({ ok, section, M = null }) {
     ok(P.fileVersion(b.part) >= 68 && back.features.at(-1).form === 'photo' && back.features.at(-1).size === 'auto', 'saved as version ' + P.fileVersion(b.part) + ' and read back');
     // a size of your own with a filter's name, made before this family, still works
     ok(TS.saveSize({ name: 'M52×0.75', form: 'iso', d: 52, pitch: 0.75 }).ok, 'a size of your own may carry the same name');
+    TS.resetSizes();
+  }
+
+  section('thread sizes: a class of your own (0.16)');
+  {
+    const base = { name: 'M10 fine fit', form: 'iso', d: 10, pitch: 1.25 };
+    const co = (o) => TH.threadCallout('iso', 'M10 fine fit', { external: o.ext, length: 20 });
+    ok(TS.saveSize(base).ok && co({ ext: true }) === 'M10 fine fit - 6g, thread 20 long' && co({ ext: false }).includes(' - 6H,'), 'no class fields: the form\'s class, as before: ' + co({ ext: true }));
+    ok(!('clsExt' in TS.getList()[0]) && !JSON.stringify(JSON.parse(TS.listText()).sizes[0]).includes('cls'), 'absent fields stay absent in the list and the file');
+    ok(TS.saveSize({ ...base, clsExt: '4g6g', clsInt: '5H' }, 0).ok, 'both classes accepted');
+    ok(co({ ext: true }) === 'M10 fine fit - 4g6g, thread 20 long' && co({ ext: false }) === 'M10 fine fit - 5H, thread 20 deep', 'callout: ' + co({ ext: true }) + ' | ' + co({ ext: false }));
+    ok(TH.threadName('iso', 'M10 fine fit', true) === 'M10 fine fit', 'the name has no class');
+    ok(TS.saveSize({ ...base, clsExt: '  ', clsInt: '5H' }, 0).ok && co({ ext: true }).includes(' - 6g,') && co({ ext: false }).includes(' - 5H,'), 'an empty shaft class falls back to 6g');
+    ok(TS.saveSize({ ...base, clsExt: 'None', clsInt: '5H' }, 0).ok && TS.getList()[0].clsExt === TS.NO_CLASS && co({ ext: true }) === 'M10 fine fit, thread 20 long', 'none: ' + co({ ext: true }));
+    for (const bad of ['<b>', '1234567890123', '-x', 'a;b', 'a\nb', 5, {}]) {
+      const r = TS.checkSize({ ...base, clsInt: bad });
+      ok(r.error && /Class in a bore/.test(r.error), 'refused: ' + JSON.stringify(bad) + ' → ' + r.error);
+    }
+    ok(TS.checkSize({ ...base, clsExt: '123456789012' }).entry?.clsExt === '123456789012' && TS.checkSize({ ...base, clsExt: 'h6 / 5g' }).entry, '12 characters and a slash are accepted');
+    const before = TS.getList().length; TS.saveSize({ ...base, clsExt: '<b>' }, 0); ok(TS.getList().length === before && TS.getList()[0].clsExt === TS.NO_CLASS, 'a refused edit saves nothing');
+    // inch left-hand thread: LH after an own class and after the name when none
+    ok(TS.saveSize({ name: 'My inch', form: 'unc', d: 6, pitch: 20, unit: 'tpi', clsExt: '3A', clsInt: 'none' }).ok, 'an inch size with a class');
+    const lh = (ext) => TH.threadCallout('unc', 'My inch', { external: ext, length: 10, hand: 'left' });
+    ok(lh(true).includes(' - 3A LH,') && lh(false) === 'My inch LH, thread 10 deep', 'LH kept: ' + lh(true) + ' | ' + lh(false));
+    ok(TH.threadCallout('iso', 'M10', { external: true, length: 20 }) === 'M10×1.5 - 6g, thread 20 long' && TH.threadCallout('iso', 'M10', { external: false, length: 20 }).includes(' - 6H,'), 'a built-in size keeps 6g / 6H');
+    // list file, part, worker data
+    TS.saveSize({ ...base, clsExt: '4g6g', clsInt: '5H' }, 0);
+    const text = TS.listText(), back = TS.readListText(text);
+    ok(back.sizes?.[0].clsExt === '4g6g' && back.sizes[0].clsInt === '5H' && JSON.parse(text).version === 1, 'file round trip, version 1');
+    const old = JSON.stringify({ format: TS.FILE_FORMAT, version: 1, sizes: [{ name: 'Old', form: 'iso', d: 8, pitch: 1, unit: 'mm', starts: 1, note: '' }] });
+    ok(TS.readListText(old).sizes?.[0] && !('clsExt' in TS.readListText(old).sizes[0]), 'a 0.15-shaped entry reads as before');
+    ok(TS.allSizes().find((e) => e.name === 'M10 fine fit').clsExt === '4g6g', 'sizes handed to the worker carry the classes');
+    const b = boss({ form: 'iso', size: 'M10 fine fit' }, 10);
+    const res = K.regenerate(b.part, M), rec = res.threads.get(b.th.id);
+    ok(rec.callout.includes(' - 4g6g,'), 'a thread on a shaft: ' + rec.callout);
+    const pj = P.toJSON(b.part);
+    ok(JSON.parse(pj).threadSizes[0].clsExt === '4g6g', 'the part carries the class');
+    TS.resetSizes();
+    const p2 = P.readPart(pj);
+    ok(K.regenerate(p2, M).threads.get(p2.features.at(-1).id).callout.includes(' - 4g6g,'), 'opened with an empty list the callout still reads 4g6g');
     TS.resetSizes();
   }
 }

@@ -182,6 +182,7 @@ function lsqMany(lists, t, p, U) {
     return lists.map((_, k) => X.map((r) => r.slice(k * dim, k * dim + dim)));
   }
   const k = n - 1, rows = [];
+  if (k === 0) return lists.map((L) => [L[0].slice(), L[m].slice()]);   // MW.1035: two control points, both ends fixed: nothing to solve
   for (let i = 1; i < m; i++) rows.push(rowAt(p, U, n, t[i]));
   const NtN = Array.from({ length: k }, (_, a) => Array.from({ length: k }, (_, b) => { let s = 0; for (const r of rows) s += r[a + 1] * r[b + 1]; return s; }));
   for (let a = 0; a < k; a++) if (NtN[a][a] < 1e-12) NtN[a][a] = 1e-12;

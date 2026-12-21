@@ -32,6 +32,59 @@ end
 `;
 const many = (n, factor) => 'pcscript 1\n' + PEG(factor) + Array.from({ length: n }, (_, i) => `use Peg(height = ${[8, 12, 16][i % 3]}) at (${(i % 20) * 12}, 0, ${Math.floor(i / 20) * 12})`).join('\n') + '\n';
 
+// 0.16 MW.1070: Bolt used by Bracket (4) and Rail (6), 10 brackets and 5 rails
+const nestedScript = (len='8') => `pcscript 1
+component Bolt(d = 4, len = 8)
+sketch Ring
+  on top
+  point c 0, 0
+  circle o c d / 2
+extrude Shaft
+  sketch Ring
+  depth = len
+end
+component Bracket(w = 30)
+sketch Plate
+  on top
+  point a 0, 0
+  point b w, 0
+  point cc w, w
+  point dd 0, w
+  line l1 a b
+  line l2 b cc
+  line l3 cc dd
+  line l4 dd a
+extrude Base
+  sketch Plate
+  depth = 3
+use Bolt(len = ${len}) at (4, 4, 3)
+use Bolt(len = ${len}) at (w - 4, 4, 3)
+use Bolt(len = ${len}) at (4, w - 4, 3)
+use Bolt(len = ${len}) at (w - 4, w - 4, 3)
+end
+component Rail(n = 6)
+sketch Bar
+  on top
+  point a 0, 0
+  point b 80, 0
+  point cc 80, 8
+  point dd 0, 8
+  line l1 a b
+  line l2 b cc
+  line l3 cc dd
+  line l4 dd a
+extrude Base
+  sketch Bar
+  depth = 2
+use Bolt() at (4, 4, 2)
+use Bolt() at (16, 4, 2)
+use Bolt() at (28, 4, 2)
+use Bolt() at (40, 4, 2)
+use Bolt() at (52, 4, 2)
+use Bolt() at (64, 4, 2)
+end
+` + Array.from({length:10},(_,i)=>`use Bracket() at (${i*40}, 0, 0)`).join('\n')+'\n'+Array.from({length:5},(_,i)=>`use Rail() at (${i*100}, 100, 0)`).join('\n')+'\n';
+
 export async function run(h) {
   const { page, ok, pc, built, shot, OUT } = h;
   const settle = async () => { await page.waitForTimeout(200); await built(); await page.waitForTimeout(400); };
@@ -117,6 +170,27 @@ export async function run(h) {
   await openText('changed.pcscript', many(200, ' * 1.5'));
   s = await state();
   ok(!s.bad && s.made.built === 3 && s.made.reused === 197, 'one definition line changed: ' + said(s.made));
+
+  // ---- 0.16 MW.1070: a component inside other components is built once
+  await openText('nested.pcscript', nestedScript());
+  s = await state();
+  ok(!s.bad && s.made.built === 3 && s.made.reused === 22 && s.made.nested.built === 1, 'bolt, bracket, rail built once each: ' + said(s.made) + ' ' + JSON.stringify(s.made.nested));
+  ok(/3 built, 22 reused/.test(await h.statusText()), 'the status line counts the inner ones: ' + await h.statusText());
+  await shot('reuse-5-nested');
+  await pick('d1');
+  await page.click('[data-comp-reuse]');
+  await page.waitForTimeout(20);
+  await built();
+  await page.waitForTimeout(300);
+  const nOff = await state();
+  ok(nOff.made.on === false && nOff.made.reused === 0 && nOff.made.built === 0, 'nested script, reuse off: every instance on its own: ' + said(nOff.made));
+  await page.click('[data-comp-reuse]');
+  await settle();
+  const nOn = await state();
+  ok(h.nearRel(nOff.volume, nOn.volume, 1e-6) && nOff.bodies === nOn.bodies && nOff.faces === nOn.faces, `same part with reuse off: volume ${nOn.volume.toFixed(4)} / ${nOff.volume.toFixed(4)}, bodies ${nOn.bodies} / ${nOff.bodies}`);
+  await openText('nested2.pcscript', nestedScript().replace('component Bolt(d = 4, len = 8)', 'component Bolt(d = 5, len = 8)'));
+  s = await state();
+  ok(!s.bad && s.made.built === 3 && s.made.nested.built === 1 && s.volume !== nOn.volume, 'one input of Bolt changed: ' + said(s.made));
 
   console.log(`  time, rebuild with an empty cache: 3 instances ${t3.join(' / ')} ms; 200 instances ${t200.join(' / ')} ms; 200 with reuse off ${offMs} ms`);
   ok(t200[1] < offMs, '200 with reuse rebuild faster than with reuse off');

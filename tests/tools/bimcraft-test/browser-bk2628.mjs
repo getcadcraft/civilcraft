@@ -37,6 +37,7 @@ try {
   ok((await inPage(() => document.querySelector('[data-evfin-type]')?.options.length)) === 1, 'the finish type list holds the type made');
   await page.click('[data-ev-tool="finish"]');
   const box = async () => inPage(() => { const r = [...document.querySelectorAll('[data-ev-wall]')].map((n) => n.getBoundingClientRect()).sort((a, b) => b.width - a.width)[0]; return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  await page.locator('[data-ev-wall]').first().scrollIntoViewIfNeeded(); await page.waitForTimeout(300);   // FX.1168: the drawing sits below the tool panel; a person scrolls to it, the mouse cannot click below the window
   let b = await box();
   const before = (await L.changes()).length;
   await page.mouse.click(b.x + b.w * 0.2, b.y + b.h * 0.9); await page.waitForTimeout(200);

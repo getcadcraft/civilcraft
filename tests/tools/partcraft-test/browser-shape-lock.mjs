@@ -111,6 +111,7 @@ try {
   console.log('\n== 2. Combine subtract with body 1 as the tool');
   await emptyClick();
   await page.click('[data-features-menu] > summary'); await page.click('[data-features-menu] [data-cmd="combine"]'); await settle();
+  if (await page.locator('[data-combine-apply]').count()) { await page.click('[data-combine-apply]'); await settle(); }   // 0.16 MW.1152: Combine waits for Apply
   let last = await pc(() => window.partcraft.part.features.at(-1));
   ok(last.type === 'combine' && last.target === 'f4' && JSON.stringify(last.tools) === '["f2"]' && last.keep === true, `Combine: body 2 changes, body 1 is the tool and is kept (${last.target} ← ${last.tools}, keep ${last.keep})`);
   ok(await pc(() => document.querySelector('[data-props] select[data-target] option[value="f2"]')?.disabled === true), 'the Target list greys the locked body');

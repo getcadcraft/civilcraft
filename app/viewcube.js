@@ -19,6 +19,8 @@
  *     menu: {label, items: [{label, value}], value, onChange(value)},   optional (e.g. "WCS")
  *     onDrag(dx, dy),                            optional: dragging the cube orbits with the app's own
  *                                                controls (CSS px); without it the cube turns the view itself
+ *     axisColors: false | true | 'bold',          optional (else the person's Settings choice, axesSetting): the cube's edges take the axis colors of the 3D view (X red, Y green,
+ *                                                Z blue), each edge by the axis it runs along: soft (true: about half strength, full on hover) or 'bold'
  *     corner: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left',   only the side (left / right) is the app's: top or
  *                                                bottom is one choice for every app (Settings › Global › View cube position,
  *                                                localStorage cc-viewcube-at = 'top' | 'bottom', no entry = top; cubeAt, cubeCorner)
@@ -425,6 +427,13 @@ const CSS = `
 .cc-vc .vc-face-bg { fill: color-mix(in srgb, var(--sheet-2) 82%, var(--ink) 18%); }
 .cc-vc .vc-shade { fill: var(--ink); pointer-events: none; }
 .cc-vc .vc-edge { fill: none; stroke: color-mix(in srgb, var(--ink-2) 80%, transparent); stroke-width: 1.25; vector-effect: non-scaling-stroke; pointer-events: none; }
+.cc-vc .vc-axis-edge { display: none; fill: none; stroke-width: 2.25; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; opacity: .55; transition: opacity .15s; }
+.cc-vc.has-axes .vc-axis-edge { display: inline; }
+.cc-vc.has-axes:hover .vc-axis-edge, .cc-vc.has-axes:focus-within .vc-axis-edge, .cc-vc.has-axes.is-active .vc-axis-edge { opacity: 1; }
+.cc-vc.has-axes-bold .vc-axis-edge { opacity: 1; stroke-width: 2.75; }
+.cc-vc .vc-axis-edge.ax-x { stroke: var(--layer-red); }
+.cc-vc .vc-axis-edge.ax-y { stroke: var(--layer-green); }
+.cc-vc .vc-axis-edge.ax-z { stroke: var(--layer-blue); }
 .cc-vc .vc-label { fill: var(--ink-2); font-size: 25px; font-weight: 650; font-variant: small-caps; letter-spacing: .03em; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .cc-vc .vc-ring { fill: none; stroke: color-mix(in srgb, var(--line) 50%, transparent); stroke-width: 9; stroke-linecap: round; pointer-events: none; }
 .cc-vc .vc-ring.is-hot { stroke: color-mix(in srgb, var(--action) 55%, transparent); }
@@ -485,6 +494,11 @@ const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
  *  view is one choice shared by every app: localStorage cc-viewcube-at ('bottom'; anything else = top). app-settings.js writes it and fires the
  *  window event 'cc-viewcube-at'; a mounted cube moves at once (also when another tab changes it). */
 export const CUBE_AT_KEY = 'cc-viewcube-at';
+/** The edge-color choice (Settings > Global > View cube position, owner 2026-12-20): 'off' | 'soft' (the default) | 'bold', in the shared entry cc-settings-global (field vcAxes; app-settings.js
+ *  fires the window event 'cc-viewcube-axes'). → false | true (soft) | 'bold', the form mountViewCube's axisColors takes. */
+export function axesSetting(win) {
+  try { const v = JSON.parse(win?.localStorage?.getItem('cc-settings-global') || 'null')?.vcAxes; return v === 'off' ? false : v === 'bold' ? 'bold' : true; } catch { return true; }   // no choice stored = soft (owner 2026-12-20)
+}
 export function cubeAt(win) { try { return win?.localStorage?.getItem(CUBE_AT_KEY) === 'bottom' ? 'bottom' : 'top'; } catch { return 'top'; } }
 /** The corner a cube takes: the shared top / bottom, on the side the app asked for (right unless it said left). */
 export const cubeCorner = (corner, at) => (at === 'bottom' ? 'bottom' : 'top') + (/-left$/.test(String(corner || '')) ? '-left' : '-right');
@@ -544,6 +558,13 @@ export function mountViewCube(host, opts = {}) {
   const win = doc.defaultView;
   const root = doc.createElement('div');
   root.className = 'cc-vc';
+  // the edge colors: an explicit axisColors option wins; else the person's Settings choice (followed live, also from another tab)
+  const axesNow = () => (opts.axisColors !== undefined ? opts.axisColors : axesSetting(win));
+  const applyAxes = () => { const m = axesNow(); root.classList.toggle('has-axes', !!m); root.classList.toggle('has-axes-bold', m === 'bold'); };
+  const onAxes = (e) => { if (!e?.key || e.key === 'cc-settings-global') applyAxes(); };
+  applyAxes();
+  win?.addEventListener?.('cc-viewcube-axes', applyAxes);
+  win?.addEventListener?.('storage', onAxes);
   // where it sits: the free place when one is stored (and the view has a size), else the corner (top / bottom shared, side the app's)
   const par = () => root.offsetParent || host;
   const areaOf = () => ({ w: par().clientWidth || 0, h: par().clientHeight || 0 });
@@ -586,6 +607,7 @@ export function mountViewCube(host, opts = {}) {
   // everything moves together inside stageG (layoutOffset keeps cube + ring centred in the widget)
   const stageG = svgEl(doc, 'g', { class: 'vc-stage' }, svg);
   const ringBack = svgEl(doc, 'path', { class: 'vc-ring' }, stageG);
+  const lettersBack = svgEl(doc, 'g', { class: 'vc-letters vc-letters-back' }, stageG);   // a letter on the far side of the ring sits here, behind the cube and faint (owner 2026-12-20)
   const cubeG = svgEl(doc, 'g', { class: 'vc-cube' }, stageG);
   const ringFront = svgEl(doc, 'path', { class: 'vc-ring' }, stageG);
   const ringHit = svgEl(doc, 'path', { class: 'vc-ring-hit', 'data-vc-ring': '' }, stageG);
@@ -614,6 +636,12 @@ export function mountViewCube(host, opts = {}) {
       cells.push(svgEl(doc, 'rect', { class: 'vc-cell', x: x0, y: y0, width: x1 - x0, height: y1 - y0, 'data-vc-key': key }, g));
     }
     svgEl(doc, 'rect', { class: 'vc-edge', x: -50, y: -50, width: 100, height: 100 }, g);
+    // each of the face's four edges in the color of the world axis it runs along (shown only with the axisColors option)
+    // the color is the APP's axis: in a Y-up app (opts.yUp, threeCubeOptions) the cube's vertical is the app's Y (green) and the cube's depth axis the app's Z (blue)
+    const axisOf = (v) => { const i = v.findIndex((c) => c !== 0); return ['x', opts.yUp ? 'z' : 'y', opts.yUp ? 'y' : 'z'][i]; };
+    for (const [x1, y1, x2, y2, ax] of [[-50, -50, 50, -50, axisOf(F.a)], [-50, 50, 50, 50, axisOf(F.a)], [-50, -50, -50, 50, axisOf(F.b)], [50, -50, 50, 50, axisOf(F.b)]]) {
+      svgEl(doc, 'line', { class: 'vc-axis-edge ax-' + ax, x1, y1, x2, y2 }, g);
+    }
     const label = svgEl(doc, 'text', { class: 'vc-label', x: 0, y: 0 }, g);
     label.textContent = labels[name];
     faces[name] = { g, shade, cells, label };
@@ -817,13 +845,23 @@ export function mountViewCube(host, opts = {}) {
     // edge-on the ring is a bar: draw it thinner so it reads as the ground line, not a slab
     const ringW = f2(4 + 5 * Math.min(1, Math.abs(B.d[2]) / 0.35));
     ringBack.style.strokeWidth = ringW; ringFront.style.strokeWidth = ringW;
-    const P = compassPoints(view, north), vis = letterVisibility(view, north);
+    const P = compassPoints(view, north), vis = letterVisibility(view, north), NE = northEast(north);
+    const cc = []; for (const cx of [-1, 1]) for (const cy of [-1, 1]) for (const cz of [-1, 1]) cc.push(project(view, [cx, cy, cz], B));
+    const box = [Math.min(...cc.map((q) => q[0])), Math.max(...cc.map((q) => q[0])), Math.min(...cc.map((q) => q[1])), Math.max(...cc.map((q) => q[1]))];   // the cube's outline: minX, maxX, minY, maxY
     for (const k of Object.keys(letters)) {
       const [x, y] = P[k];
       letters[k].t.setAttribute('x', f2(x * H)); letters[k].t.setAttribute('y', f2(y * H));
       letters[k].hit.setAttribute('cx', f2(x * H)); letters[k].hit.setAttribute('cy', f2(y * H));
       letters[k].t.classList.toggle('is-hot', hotLetter === k);
-      letters[k].t.setAttribute('opacity', f2(vis[k]));
+      // The letter on the far side of the ring is drawn BEHIND the cube, faint where the cube covers it; the near and side letters stay over it.
+      // A letter on the near or a side of the ring is solid; only a far-side letter is faded, and only where the cube covers it (owner 2026-12-20).
+      const dirK = k === 'n' ? NE.N : k === 's' ? mul(NE.N, -1) : k === 'e' ? NE.E : mul(NE.E, -1);
+      const far = dot(dirK, B.d) > 0.12;
+      const gap = Math.max(x - box[1], box[0] - x, y - box[3], box[2] - y);   // cube units outside the cube's outline (≤ 0 = under it)
+      const g = Math.max(0, Math.min(1, gap / 0.3));
+      const want = far ? lettersBack : lettersG;
+      if (letters[k].t.parentNode !== want) want.appendChild(letters[k].t);
+      letters[k].t.setAttribute('opacity', far ? f2(vis[k] * (0.35 + 0.65 * g)) : '1');   // a letter facing you is always solid, over the cube if it must be; the far one is behind the cube and faint, or gone where it would pile onto the near one (owner 2026-12-20)
       if (vis[k] < 0.5) letters[k].hit.setAttribute('display', 'none'); else letters[k].hit.removeAttribute('display');
     }
     const fo = faceOn(view);
@@ -960,7 +998,7 @@ export function mountViewCube(host, opts = {}) {
     setNorth(rad) { if (Number.isFinite(rad)) { north = rad; draw(true); } },
     setVisible(on) { root.hidden = !on; if (on) draw(true); },
     setMenuValue(v) { if (menuSel) menuSel.value = String(v); },
-    destroy() { win?.removeEventListener?.('cc-viewcube-at', onAt); win?.removeEventListener?.('storage', onStore); win?.removeEventListener?.(PLACE_EVENT, place); win?.removeEventListener?.('resize', place); try { ro?.disconnect(); } catch { /* fine */ } root.remove(); },
+    destroy() { win?.removeEventListener?.('cc-viewcube-axes', applyAxes); win?.removeEventListener?.('storage', onAxes); win?.removeEventListener?.('cc-viewcube-at', onAt); win?.removeEventListener?.('storage', onStore); win?.removeEventListener?.(PLACE_EVENT, place); win?.removeEventListener?.('resize', place); try { ro?.disconnect(); } catch { /* fine */ } root.remove(); },
   };
 }
 

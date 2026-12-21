@@ -56,5 +56,23 @@ const RS = await import(path.join(APP, 'res-sheets.js'));
 const pdf = Buffer.from(RS.setPdf([RS.blankSheet('A-1', 'One'), RS.blankSheet('A-2', 'Two'), RS.blankSheet('A-3', 'Three'), RS.blankSheet('A-4', 'Four')], { paper: 'a3', outline: true })).toString('latin1');
 ok((pdf.match(/\/Type \/Page /g) || []).length === 4 && (pdf.match(/\/Dest \[/g) || []).length === 4 && /\/Title \(A-3 Three\)/.test(pdf) && pdf.indexOf('(A-1 One)') < pdf.indexOf('(A-4 Four)'), 'PDF: four pages, four bookmarks in order');
 ok(!Buffer.from(RS.setPdf([RS.blankSheet('A-1', 'One')], { paper: 'a3' })).toString('latin1').includes('/Outlines'), 'PDF without outline option is as before');
+// MW.1029: views that overlap or leave the drawing area, title block words that did not fit
+{
+  const v = (i, box) => ({ i, ref: 'v' + i, title: 'View ' + i, box });
+  const sh = (id, views, extra = {}) => ({ id, number: id.toUpperCase(), views, area: [10, 28, 410, 287], ...extra });
+  const kinds = (s, k) => S.advice([s]).filter((a) => a.kind === k);
+  ok(S.advice([sh('a', [v(0, [20, 40, 100, 100]), v(1, [120, 40, 200, 100])])]).length === 0, 'apart: nothing listed');
+  ok(kinds(sh('a', [v(0, [20, 40, 100, 100]), v(1, [99, 40, 200, 100])]), 'overlap').length === 0, 'overlap: exactly 1 mm is fine');
+  ok(kinds(sh('a', [v(0, [20, 40, 100, 100]), v(1, [98.9, 40, 200, 100])]), 'overlap').length === 1, 'overlap: just over 1 mm');
+  ok(kinds(sh('a', [v(0, [20, 40, 100, 100]), v(1, [50, 99, 200, 150])]), 'overlap').length === 0 && kinds(sh('a', [v(0, [20, 40, 100, 100]), v(1, [50, 98.9, 200, 150])]), 'overlap').length === 1, 'overlap: both directions are measured');
+  const three = kinds(sh('a', [v(0, [20, 40, 100, 100]), v(1, [300, 40, 380, 100]), v(2, [60, 60, 140, 120])]), 'overlap');
+  ok(three.length === 1 && three[0].views.map((x) => x.title).join() === 'View 0,View 2' && three[0].sheet === 'a', 'three views, two overlap: one line naming both', three);
+  ok(kinds(sh('a', [v(0, [11, 29, 410, 287])]), 'offpage').length === 0 && kinds(sh('a', [v(0, [8.9, 40, 100, 100])]), 'offpage').length === 1, 'offpage: left edge, 1 mm');
+  ok(kinds(sh('a', [v(0, [20, 40, 411.1, 100])]), 'offpage').length === 1 && kinds(sh('a', [v(0, [20, 40, 100, 288.1])]), 'offpage').length === 1 && kinds(sh('a', [v(0, [20, 26.9, 100, 100])]), 'offpage').length === 1 && kinds(sh('a', [v(0, [20, 27.5, 100, 100])]), 'offpage').length === 0, 'offpage: each side');
+  ok(S.advice([{ id: 'a', number: 'A', views: [v(0, [-50, 0, 10, 10])] }]).length === 0, 'no drawing area known: no off-page line');
+  ok(S.advice([sh('a', [])]).length === 0 && S.advice([{ id: 'a', number: 'A' }]).length === 0, 'no views: nothing');
+  ok(kinds(sh('a', [], { titleCut: ['client', 'title'] }), 'titlefit')[0]?.cut.join() === 'client,title' && kinds(sh('a', [], { titleCut: [] }), 'titlefit').length === 0, 'titlefit follows titleCut');
+  ok(S.advice(sheets).length === 0 && S.advice(sheets, { issued: true }).length === 6, 'callers with no options or old sheets: as before');
+}
 console.log(good + ' ok, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);

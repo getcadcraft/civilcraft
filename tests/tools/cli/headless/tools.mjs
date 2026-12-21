@@ -54,7 +54,7 @@ export const WINDOW_ONLY = {
   modelcraft: { same: { render_still: 'render_still' }, only: '*', why: 'ModelCraft\'s one headless tool is render_still (a model file to a picture); its other tools, and render_queue, work on the model open in a window' },
   detailcraft: { same: {}, only: '*', why: 'DetailCraft has no headless tools yet' },
   civilcraft: { same: {}, only: ['points_select', 'project_save', 'dwg_export'], why: 'selecting is on screen; the window\'s Save and its DWG drawing (made from its panels) need the window — headless: site_save; LandXML is also opened only in the window' },
-  partcraft: { same: {}, only: ['app_info', 'break_run', 'parameter_sensitivity', 'view_screenshot', 'pick_ray', 'assembly_describe', 'assembly_clashes', 'assembly_clearance', 'assembly_group', 'assembly_parts_list_mark', 'assembly_parts_list_tree', 'assembly_move_point', 'assembly_joints', 'assembly_motion_study', 'assembly_joint_set', 'assembly_motion_show', 'assembly_explodes', 'animation_record_explode', 'animation_get', 'animation_clear', 'animation_play', 'animation_video', 'assembly_motion_video'], why: 'app_info describes the window and view_screenshot its view; pick_ray points into that view and part; break_run and parameter_sensitivity run in the window (parameter_sensitivity has no headless twin yet); the assembly tools work on the assembly open in the window' },
+  partcraft: { same: {}, only: ['app_info', 'break_run', 'parameter_sensitivity', 'view_screenshot', 'pick_ray', 'assembly_describe', 'assembly_clashes', 'assembly_clearance', 'assembly_measure', 'assembly_group', 'assembly_parts_list_mark', 'assembly_parts_list_tree', 'assembly_move_point', 'assembly_joints', 'assembly_motion_study', 'assembly_joint_set', 'assembly_motion_show', 'assembly_explodes', 'animation_record_explode', 'animation_get', 'animation_clear', 'animation_play', 'animation_video', 'assembly_motion_video'], why: 'app_info describes the window and view_screenshot its view; pick_ray points into that view and part; break_run and parameter_sensitivity run in the window (parameter_sensitivity has no headless twin yet); the assembly tools work on the assembly open in the window' },
 };
 
 /**
@@ -371,15 +371,15 @@ export function headlessTools(env) {
       return { from: real, out, bytes: r.bytes.length, format: r.format, objects: s.doc.count(), notes: r.notes };
     } });
 
-  T({ name: 'drawing_plot', group: 'export', title: 'Plot to PDF',
-    description: 'A vector PDF (or SVG, by the file name) of a sheet (layout, as set up) or of the model (extents or a window, on a paper at a scale or fitted). The SVG is the plot preview\'s picture in mm, pictures left out. PNG is not made: convert the SVG or PDF. Papers: iso-a4 … iso-a0, letter, legal, ansi-b … ansi-d, arch-c … arch-e. Scales "1:50", "1/4\\" = 1\'-0\\"" or "fit".',
-    inputSchema: obj({ doc: S.doc, out: S.path, layout: { type: 'string', maxLength: 255 }, window: box, paper: { type: 'string', enum: ['iso-a4', 'iso-a3', 'iso-a2', 'iso-a1', 'iso-a0', 'letter', 'legal', 'ansi-b', 'ansi-c', 'ansi-d', 'arch-c', 'arch-d', 'arch-e'], default: 'iso-a3' }, portrait: { type: 'boolean', default: false }, scale: { type: 'string', maxLength: 40, default: 'fit' }, mono: { type: 'boolean', default: true }, pen: { type: 'number', minimum: 0.05, maximum: 2, default: 0.25 }, overwrite: S.overwrite }, ['doc', 'out']),
+  T({ name: 'drawing_plot', group: 'export', title: 'Plot to PDF, SVG or PNG',
+    description: 'A vector PDF (or SVG or PNG, by the file name) of a sheet (layout, as set up) or of the model (extents or a window, on a paper at a scale or fitted). The SVG is the plot preview\'s picture in mm, pictures left out. The PNG is the same sheet drawn as pixels (black on white; lettering in Liberation Sans; dpi 50 to 600, default 150; placed pictures left out and counted). Papers: iso-a4 … iso-a0, letter, legal, ansi-b … ansi-d, arch-c … arch-e. Scales "1:50", "1/4\\" = 1\'-0\\"" or "fit".',
+    inputSchema: obj({ doc: S.doc, out: S.path, layout: { type: 'string', maxLength: 255 }, window: box, paper: { type: 'string', enum: ['iso-a4', 'iso-a3', 'iso-a2', 'iso-a1', 'iso-a0', 'letter', 'legal', 'ansi-b', 'ansi-c', 'ansi-d', 'arch-c', 'arch-d', 'arch-e'], default: 'iso-a3' }, portrait: { type: 'boolean', default: false }, scale: { type: 'string', maxLength: 40, default: 'fit' }, mono: { type: 'boolean', default: true }, pen: { type: 'number', minimum: 0.05, maximum: 2, default: 0.25 }, dpi: { type: 'integer', minimum: 50, maximum: 600, default: 150, description: 'Size of a .png picture (dots per inch of the sheet).' }, overwrite: S.overwrite }, ['doc', 'out']),
     run: async (a) => {
       const d = get(env, a.doc, 'cad');
-      if (!/^(pdf|svg)$/.test(extOf(a.out))) throw new Error('The plot is written to a .pdf or .svg file' + (extOf(a.out) === 'png' ? ' (PNG is not made: convert the SVG or PDF).' : '.'));
-      const r = await d.s.plot({ layout: a.layout || null, area: a.window || 'extents', paper: a.paper, portrait: a.portrait, scale: a.scale, mono: a.mono, pen: a.pen, svg: extOf(a.out) === 'svg' });
+      if (!/^(pdf|svg|png)$/.test(extOf(a.out))) throw new Error('The plot is written to a .pdf, .svg or .png file.');
+      const r = await d.s.plot({ layout: a.layout || null, area: a.window || 'extents', paper: a.paper, portrait: a.portrait, scale: a.scale, mono: a.mono, pen: a.pen, svg: extOf(a.out) === 'svg', png: extOf(a.out) === 'png', dpi: a.dpi });
       const out = write(env, a.out, r.bytes, { overwrite: a.overwrite });
-      return { out, bytes: r.bytes.length, sheetMm: { w: r.sheet.w, h: r.sheet.h }, scale: r.sheet.scale, fitsOnPaper: r.sheet.fits, unprintableCharacters: r.missing };
+      return { out, bytes: r.bytes.length, sheetMm: { w: r.sheet.w, h: r.sheet.h }, scale: r.sheet.scale, fitsOnPaper: r.sheet.fits, unprintableCharacters: r.missing ?? r.missingGlyphs, ...(extOf(a.out) === 'png' ? { pixels: { w: r.width, h: r.height }, dpi: r.dpi, picturesLeftOut: r.pictures } : {}) };
     } });
 
   T({ name: 'usd_export', group: 'export', title: 'Export USD',

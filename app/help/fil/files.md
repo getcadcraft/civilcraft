@@ -81,7 +81,7 @@ Gumagana ang CivilCraft sa iyong computer lang sa alinmang kaso: ang pagbubukas 
 
 1. Habang online, i-click ang {{ui:Save for offline}} sa app bar sa itaas.
 2. Nagbibilang ang button ("Sine-save 12 sa 30") at pagkatapos ay ipinapakita ang {{ui:Offline ready}}. Maliit ang CivilCraft (mga 0.6 MB), kaya sandali ito. Kasama sa naka-save na kopya ang help na ito at ang sample site.
-3. Kapag walang koneksyon, buksan ang parehong address (o bookmark nito). Gumagana ang lahat, kasama ang {{ui:Open the sample site}}.
+3. Kapag walang koneksyon, buksan ang parehong address (o bookmark nito). Gumagana ang lahat, kasama ang {{ui:Try a sample file}}.
 
 Ang iba pang estado ng button:
 
@@ -91,7 +91,7 @@ Ang iba pang estado ng button:
 I-click ang {{ui:Offline ready}} para makita kung kailan na-save ang kopya, na may dalawang pagpipilian: {{ui:Save again (get the newest version)}} at {{ui:Remove the offline copy}}. I-save ulit bago ang site visit para tumugma ang kopya sa pinakabagong build. Higit pa sa [Offline](common:offline).
 
 :::offline
-Offline ka ngayon. Kung na-save ang CivilCraft para sa offline na paggamit, gumagana ang lahat, kasama ang sample site. Kung hindi, ipagpatuloy ang trabaho sa tab na ito, pero huwag itong i-reload hangga't wala kang koneksyon; kung walang naka-save na kopya, mabibigo ang {{ui:Open the sample site}} na may "The sample could not be loaded".
+Offline ka ngayon. Kung na-save ang CivilCraft para sa offline na paggamit, gumagana ang lahat, kasama ang sample site. Kung hindi, ipagpatuloy ang trabaho sa tab na ito, pero huwag itong i-reload hangga't wala kang koneksyon; kung walang naka-save na kopya, mabibigo ang {{ui:Try a sample file}} na may "The sample could not be loaded".
 :::
 
 :::tip

@@ -15,6 +15,15 @@
  *   POST /share           {path}: a file inside a root gets an id → {ok, id, name, size, path}
  *   GET  /files/{id}      the bytes · DELETE /files/{id} forgets an upload or a result
  *   GET  /openapi.json    this API as OpenAPI 3.1
+ *   GET  /tools/{name}    one tool: its description and argument schema
+ *   POST /tools/{name}    the arguments object as the body (none = {})  → the same answer and errors as /call
+ *   GET  /events          text/event-stream: call.start, progress, log, call.end (no arguments, no results), a comment every 15 s;
+ *                         `change {call, tool, group, file, kind, n}` after the call.end of a call that changed a file inside a root (kind edited,
+ *                         saved or written; file with forward slashes, with `root` (its index) when several roots are given; n counts that file's changes
+ *                         since the server started; no arguments, results, element ids or absolute path; not filtered by X-Event-Level);
+ *                         `Last-Event-ID: n` replays what the ring (five minutes, 2,000 events) still holds, `gap` says what it no longer does;
+ *                         `X-Event-Level: warning` keeps log events at that level and above. At most 8 streams (the ninth: 429).
+ *                         Every call answers with `X-Call-Id`, the `call` of its events.
  *
  * Rules (as live-server.mjs): `Authorization: Bearer <token>` on every request, compared in constant time, never in a URL ·
  * on a loopback address a Host other than the server's own is refused (DNS rebinding) · a request with an Origin header is
@@ -39,6 +48,8 @@ const MB = 1048576;
 const MAX_JSON = 4 * MB;
 const MAX_FILES = 1000;
 const MAX_QUEUE = 16;
+const MAX_STREAMS = 8, RING_MAX = 2000, RING_MS = 5 * 60 * 1000, STREAM_BUFFER = MB;
+const LEVELS = ['debug', 'info', 'warning', 'error'];
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
 const STATUS = { invalid_argument: 400, not_found: 404, permission_needed: 403, outside_folders: 403, busy: 503, not_open: 409, unsupported: 422, too_large: 413, result_too_large: 413, conflict: 409, needs_person: 409, failed: 422 };
 const TYPES = { pdf: 'application/pdf', svg: 'image/svg+xml', png: 'image/png', json: 'application/json', html: 'text/html; charset=utf-8', xml: 'application/xml', csv: 'text/csv; charset=utf-8' };
@@ -53,7 +64,7 @@ function safeName(name) {
   return n && Buffer.byteLength(n) <= 200 ? n : null;
 }
 
-export async function startServer({ roots = [], allow = ['read'], token = randomToken(), port = DEFAULT_PORT, host = '127.0.0.1', cors = [], timeout = 120, maxBody = 200, maxStore = 1024, log = null } = {}) {
+export async function startServer({ roots = [], allow = ['read'], token = randomToken(), port = DEFAULT_PORT, host = '127.0.0.1', cors = [], timeout = 120, maxBody = 200, maxStore = 1024, log = null, heartbeat = 15000 } = {}) {
   for (const g of allow) if (!TOOL_GROUPS.includes(g)) throw new Error('Unknown permission "' + g + '". Groups: ' + TOOL_GROUPS.join(', ') + '.');
   if (typeof token !== 'string' || token.length < 16) throw new Error('The token needs at least 16 characters.');
   const own = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cadcraft-serve-')));   // uploads and results
@@ -65,8 +76,50 @@ export async function startServer({ roots = [], allow = ['read'], token = random
   const maxUpload = Math.floor(maxBody * MB), maxHeld = Math.floor(maxStore * MB);
   const note = (e) => { try { log && log(e); } catch { /* the log */ } };
 
+  // ---- the event stream: numbered here, in the main thread (the tool thread is ended on a time limit and starts again) ----
+  const ring = [];   // {id, at, kind, level, frame}
+  const streams = new Set();   // {res, level}
+  let lastId = 0;
+  const callId = () => crypto.randomBytes(4).toString('hex');
+  const frameOf = (id, kind, data) => (id ? 'id: ' + id + '\n' : '') + 'event: ' + kind + '\ndata: ' + JSON.stringify(data) + '\n\n';
+  const levelNo = (l) => Math.max(0, LEVELS.indexOf(l));
+  function writeTo(s, frame) {
+    if (s.res.destroyed || s.res.writableEnded) return streams.delete(s);
+    s.res.write(frame);   // never waited for: a slow reader must not hold a call
+    if (s.res.writableLength > STREAM_BUFFER) { streams.delete(s); s.res.destroy(); }
+  }
+  function emit(kind, data) {
+    const id = ++lastId, at = Date.now(), level = kind === 'log' ? data.level : null, frame = frameOf(id, kind, data);
+    ring.push({ id, at, level, frame });
+    while (ring.length > RING_MAX || (ring.length && at - ring[0].at > RING_MS)) ring.shift();
+    for (const s of [...streams]) if (level === null || levelNo(level) >= s.level) writeTo(s, frame);
+  }
+  const changes = new Map();   // file → how many changes of it since the server started
+  const countChange = (c) => { const k = (c.root === undefined ? '' : c.root + ':') + c.file, n = (changes.get(k) || 0) + 1; changes.set(k, n); return n; };
+  const say = (level, message, call) => emit('log', { ...(call ? { call } : {}), level, message });
+  const beat = setInterval(() => { for (const s of [...streams]) writeTo(s, ': keep-alive\n\n'); }, heartbeat);
+  beat.unref();
+  function openStream(req, res, corsHeaders) {
+    const lvl = req.headers['x-event-level'];
+    if (lvl !== undefined && !LEVELS.includes(String(lvl))) throw new HttpError(400, 'invalid_argument', 'X-Event-Level is one of ' + LEVELS.join(', ') + '.');
+    const given = req.headers['last-event-id'];
+    if (given !== undefined && !/^\d{1,15}$/.test(String(given))) throw new HttpError(400, 'invalid_argument', 'Last-Event-ID is the number of the last event you got.');
+    if (streams.size >= MAX_STREAMS) throw new HttpError(429, 'busy', 'There are already ' + MAX_STREAMS + ' event streams open. Close one and try again.');
+    const s = { res, level: lvl === undefined ? 0 : levelNo(String(lvl)) };
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Connection: 'keep-alive', 'X-Accel-Buffering': 'no', ...corsHeaders });
+    res.write(': open\n\n');
+    if (given !== undefined) {
+      const n = Number(given), first = ring.length ? ring[0].id : lastId + 1;
+      if (n > lastId) res.write(frameOf(0, 'gap', { from: 1, to: lastId }));   // the server was started again: its numbers began anew
+      else if (n + 1 < first) res.write(frameOf(0, 'gap', { from: n + 1, to: first - 1 }));
+      for (const e of ring) if ((n > lastId || e.id > n) && (e.level === null || levelNo(e.level) >= s.level)) res.write(e.frame);
+    }
+    streams.add(s);   // from here on, in the same tick: nothing falls between the replay and the live events
+    res.on('close', () => streams.delete(s));
+  }
+
   // ---- the tool thread: one call at a time, each with its own time limit ----
-  let worker = null, ready = null, tools = [], seq = 0, current = null, waiting = 0, tail = Promise.resolve();
+  let worker = null, ready = null, tools = [], known = [], seq = 0, current = null, waiting = 0, tail = Promise.resolve();
   function spawn() {
     const w = new Worker(new URL('./serve-worker.mjs', import.meta.url), { workerData: { roots: [...roots, own], allow }, stdout: true });
     w.stdout.pipe(process.stderr, { end: false });
@@ -78,7 +131,8 @@ export async function startServer({ roots = [], allow = ['read'], token = random
         if (current && current.w === w) current.fail(new HttpError(500, 'failed', 'The call stopped the tool process (' + why + '). Open files were closed.'));
       };
       w.on('message', (m) => {
-        if (m.ready) { tools = m.tools; resolve(); }
+        if (m.ready) { tools = m.tools; known = m.known || []; resolve(); }
+        else if (m.note) { if (current && current.w === w && m.seq === current.seq && current.call) emit('progress', { call: current.call, done: m.done, ...(m.total !== undefined ? { total: m.total } : {}), ...(m.message ? { message: String(m.message).slice(0, 200) } : {}) }); }
         else if (current && current.w === w && m.seq === current.seq) current.done(m);
       });
       w.on('error', (e) => gone(e.message));
@@ -86,26 +140,44 @@ export async function startServer({ roots = [], allow = ['read'], token = random
     });
     ready.catch(() => { /* reported by whoever waits for it */ });
   }
-  async function run(op, message) {
+  /** `meta.call` (an id) and `meta.tool`: the call is written to the event stream (name and ids only, never arguments or results). */
+  async function run(op, message, meta = {}) {
     if (waiting >= MAX_QUEUE) throw new HttpError(503, 'busy', 'The server has ' + MAX_QUEUE + ' calls waiting. Try again shortly.');
     waiting++;
+    const call = meta.call || null;
     const turn = tail.then(async () => {
       if (closed) throw new HttpError(503, 'busy', 'The server is closing.');
       if (!worker) spawn();
       await ready;
-      const w = worker, id = ++seq;
-      let timer;
+      const w = worker, id = ++seq, t0 = Date.now();
+      let timer, outcome = { ok: false, code: 'failed' }, changed = null;
+      if (call) emit('call.start', { call, tool: meta.tool || null, at: new Date(t0).toISOString() });
       try {
-        return await new Promise((done, fail) => {
-          current = { w, seq: id, done, fail };
+        const r = await new Promise((done, fail) => {
+          current = { w, seq: id, done, fail, call };
           timer = setTimeout(() => {
             worker = null; current = null;
             w.terminate();
-            fail(new HttpError(504, 'busy', 'The call ran longer than ' + timeout + ' seconds and was stopped. Open files were closed: open them again.'));
+            const e = new HttpError(504, 'busy', 'The call ran longer than ' + timeout + ' seconds and was stopped. Open files were closed: open them again.');
+            e.timedOut = true;
+            fail(e);
           }, timeout * 1000);
           w.postMessage({ ...message, op, seq: id });
         });
-      } finally { clearTimeout(timer); current = null; }
+        outcome = r.error ? { ok: false, code: r.error.code } : { ok: true };
+        if (!r.error && r.change) changed = r.change;
+        if (call && r.error && ['permission_needed', 'outside_folders'].includes(r.error.code)) say('warning', 'The call was refused (' + r.error.code + ').', call);
+        return r;
+      } catch (e) {
+        outcome = { ok: false, code: e.timedOut ? 'timeout' : e.code || 'failed' };
+        if (call && e.timedOut) say('error', 'The call ran longer than ' + timeout + ' seconds and was stopped; open files were closed.', call);
+        else if (call && e instanceof HttpError === false) say('error', 'The call stopped the tool process.', call);
+        throw e;
+      } finally {
+        clearTimeout(timer); current = null;
+        if (call) emit('call.end', { call, ok: outcome.ok, ...(outcome.ok ? {} : { code: outcome.code }), ms: Date.now() - t0 });
+        if (call && changed) emit('change', { call, tool: meta.tool || changed.tool, group: changed.group, file: changed.file, ...(changed.root !== undefined ? { root: changed.root } : {}), kind: changed.kind, n: countChange(changed) });
+      }
     });
     tail = turn.catch(() => {});
     try { return await turn; } finally { waiting--; }
@@ -159,7 +231,7 @@ export async function startServer({ roots = [], allow = ['read'], token = random
     const source = inRoots(id !== undefined ? fileOf(id).path : input);
     const ext = to.toLowerCase(), from = path.extname(source).slice(1).toLowerCase();
     // a drawing or a model to paper is what `cadcraft plot` does; everything else is `cadcraft convert`
-    const plot = (['dwg', 'dxf'].includes(from) && ['pdf', 'svg'].includes(ext)) || (from === 'ifc' && ['pdf', 'svg', 'png', 'dwg', 'dxf'].includes(ext));
+    const plot = (['dwg', 'dxf'].includes(from) && ['pdf', 'svg', 'png'].includes(ext)) || (from === 'ifc' && ['pdf', 'svg', 'png', 'dwg', 'dxf'].includes(ext));
     const flags = {};
     for (const [k, v] of Object.entries(options)) {
       if (!CONVERT_OPTIONS.includes(k)) throw new HttpError(400, 'invalid_argument', 'There is no option "' + k + '". Options: ' + CONVERT_OPTIONS.join(', ') + '.');
@@ -180,6 +252,41 @@ export async function startServer({ roots = [], allow = ['read'], token = random
     } finally {
       if (!fs.readdirSync(dir).length) fs.rmSync(dir, { recursive: true, force: true });
     }
+  }
+
+  // ---- MW.1198: prerendered views: a drawing read once, its views as pictures in a folder of the server's own (cadcraft prerender) ----
+  const viewsDir = path.join(own, 'views'), viewSizes = new Map();
+  const dirSize = (d) => fs.readdirSync(d).reduce((n, f) => n + fs.statSync(path.join(d, f)).size, 0);
+  async function prerenderCall(body) {
+    if (!allow.includes('export')) throw new HttpError(403, 'permission_needed', 'Prerendering writes files, so it needs the export permission. Start the server with --allow export.');
+    const { id, input, size, color } = body;
+    if ((id === undefined) === (input === undefined)) throw new HttpError(400, 'invalid_argument', 'Give one of "id" (an uploaded file) or "input" (a path inside a root).');
+    if (size !== undefined && !(Number.isInteger(size) && size >= 200 && size <= 4000)) throw new HttpError(400, 'invalid_argument', '"size" is the long side in pixels, a whole number from 200 to 4000.');
+    if (color !== undefined && typeof color !== 'boolean') throw new HttpError(400, 'invalid_argument', '"color" is true or false.');
+    const source = inRoots(id !== undefined ? fileOf(id).path : input);
+    if (!['dwg', 'dxf'].includes(path.extname(source).slice(1).toLowerCase())) throw new HttpError(422, 'unsupported', 'Prerendering reads a .dwg or .dxf drawing.');
+    if (stored >= maxHeld) throw new HttpError(507, 'too_large', 'The server\'s space for uploads and results (' + maxStore + ' MB) is full. Delete some files.');
+    fs.mkdirSync(viewsDir, { recursive: true });
+    const r = await run('prerender', { input: source, out: viewsDir, size: size ?? 1600, color: color === true });
+    if (r.error) return r;
+    const v = r.result;
+    if (!viewSizes.has(v.id)) { const n = dirSize(path.join(viewsDir, v.id)); viewSizes.set(v.id, n); stored += n; }
+    return { result: { id: v.id, cached: v.cached, name: v.view.name, made: v.view.made, files: v.files.map((f) => ({ name: f, url: '/views/' + v.id + '/' + f })), views: v.view.views.map((x) => ({ n: x.n, name: x.name, kind: x.kind, png: x.png, svg: x.svg, snap: x.snap, pixels: x.pixels, layers: x.layers.length, picturesLeftOut: x.pictures })) } };
+  }
+  /** One file of a view, by the names view.json lists (never a path from the request). */
+  function viewFile(res, id, name, corsHeaders = {}) {
+    let list = null;
+    try { list = JSON.parse(fs.readFileSync(path.join(viewsDir, id, 'view.json'), 'utf8')); } catch { /* not there */ }
+    const ok = list && list.format === 'cadcraft-view' && (name === 'view.json' || list.views.some((v) => name === v.png || name === v.svg || name === v.snap));
+    if (!ok) throw new HttpError(404, 'not_found', 'There is no such view file.');
+    const real = path.join(viewsDir, id, name), ext = path.extname(name).slice(1).toLowerCase();
+    const h = { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Content-Length': fs.statSync(real).size, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', ...corsHeaders };
+    if (ext === 'svg') h['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'";
+    res.writeHead(200, h);
+    const stream = fs.createReadStream(real);
+    stream.on('error', () => res.destroy());
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
   }
 
   function remove(id) {
@@ -203,15 +310,17 @@ export async function startServer({ roots = [], allow = ['read'], token = random
   };
   const errorBody = (code, message, next = []) => ({ ok: false, error: { code, message, next } });
 
-  async function json(req) {
-    if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) throw new HttpError(415, 'invalid_argument', 'Content-Type must be application/json.');
+  async function json(req, lenient = false) {
+    if (!lenient && !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) throw new HttpError(415, 'invalid_argument', 'Content-Type must be application/json.');
     const limit = Math.min(MAX_JSON, maxUpload);
     if (Number(req.headers['content-length']) > limit) throw new HttpError(413, 'too_large', 'The request is too large.');
     let size = 0;
     const chunks = [];
     for await (const c of req) { size += c.length; if (size > limit) throw new HttpError(413, 'too_large', 'The request is too large.'); chunks.push(c); }
     let v;
-    try { v = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'invalid_argument', 'The body is not JSON.'); }
+    const text = Buffer.concat(chunks).toString('utf8');
+    if (lenient && !text.trim()) return {};   // POST /tools/{name} with no body: no arguments
+    try { v = JSON.parse(text); } catch { throw new HttpError(400, 'invalid_argument', 'The body is not JSON.'); }
     if (!v || typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, 'invalid_argument', 'The body is a JSON object.');
     return v;
   }
@@ -226,9 +335,9 @@ export async function startServer({ roots = [], allow = ['read'], token = random
     const corsHeaders = {};
     if (origin !== undefined) {
       if (!cors.includes(origin)) return send(res, 403, errorBody('permission_needed', 'Requests from web pages are refused. Start the server with --cors <origin> to allow one.'));
-      Object.assign(corsHeaders, { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Access-Control-Expose-Headers': 'Content-Disposition' });
+      Object.assign(corsHeaders, { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Access-Control-Expose-Headers': 'Content-Disposition, X-Call-Id' });
       for (const [k, v] of Object.entries(corsHeaders)) res.setHeader(k, v);
-      if (req.method === 'OPTIONS') return send(res, 204, null, { 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' });
+      if (req.method === 'OPTIONS') return send(res, 204, null, { 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Last-Event-ID, X-Event-Level', 'Access-Control-Max-Age': '600' });
     }
     const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
     if (!m || !tokenMatches(m[1], token)) { note({ refused: 'token' }); return send(res, 401, errorBody('permission_needed', 'A valid token is needed (Authorization: Bearer …).'), { 'WWW-Authenticate': 'Bearer realm="cadcraft serve"', Connection: 'close' }); }
@@ -237,6 +346,13 @@ export async function startServer({ roots = [], allow = ['read'], token = random
     const only = (want) => { if (method !== want) { res.setHeader('Allow', want); throw new HttpError(405, 'invalid_argument', want + ' only.'); } };
     const answer = (r) => (r.error ? send(res, r.status || STATUS[r.error.code] || 422, { ok: false, error: r.error }) : send(res, 200, { ok: true, result: r.result }));
     note({ method, path: p });
+    const allowHint = () => '--allow with the group the tool belongs to (' + TOOL_GROUPS.join(', ') + ')';
+    /** /call and /tools/{name}: one path, the same permission checks and answers. */
+    const callTool = (name, args) => {
+      const call = callId();
+      res.setHeader('X-Call-Id', call);
+      return run('call', { name, args }, { call, tool: tools.some((t) => t.name === name) ? name : null });
+    };
 
     if (p === '/health') { only('GET'); return send(res, 200, { ok: true, name: 'cadcraft', version: PACKAGE_VERSION }); }
     if (p === '/tools') { only('GET'); return send(res, 200, { ok: true, tools }); }
@@ -245,13 +361,35 @@ export async function startServer({ roots = [], allow = ['read'], token = random
       only('POST');
       const b = await json(req);
       if (typeof b.tool !== 'string') throw new HttpError(400, 'invalid_argument', '"tool" names the tool to call.');
-      return answer(await run('call', { name: b.tool, args: b.arguments === undefined ? {} : b.arguments }));
+      return answer(await callTool(b.tool, b.arguments === undefined ? {} : b.arguments));
+    }
+    if (p === '/events') { only('GET'); return openStream(req, res, corsHeaders); }
+    const one_tool = /^\/tools\/([^/]{1,120})$/.exec(p);
+    if (one_tool) {
+      let name = '';
+      try { name = decodeURIComponent(one_tool[1]); } catch { /* not a name */ }
+      if (!/^[A-Za-z0-9_.-]{1,80}$/.test(name)) throw new HttpError(404, 'not_found', 'There is no such tool. GET /tools lists them.');
+      if (method === 'GET') {
+        const t = tools.find((x) => x.name === name);
+        if (t) return send(res, 200, { ok: true, tool: t });
+        if (known.includes(name)) throw new HttpError(403, 'permission_needed', 'The tool "' + name + '" needs a permission this server was not started with. Start the server with ' + allowHint('') + '.');
+        throw new HttpError(404, 'not_found', 'There is no such tool. GET /tools lists them.');
+      }
+      only('POST');
+      return answer(await callTool(name, await json(req, true)));
     }
     if (p === '/convert') {
       only('POST');
       const r = await convert(await json(req));
       return r.error ? answer(r) : send(res, 200, { ok: true, ...r.result });
     }
+    if (p === '/prerender') {
+      only('POST');
+      const r = await prerenderCall(await json(req));
+      return r.error ? answer(r) : send(res, 200, { ok: true, ...r.result });
+    }
+    const vf = /^\/views\/([0-9a-f]{32})\/([A-Za-z0-9._-]{1,64})$/.exec(p);
+    if (vf) { only('GET'); return void viewFile(res, vf[1], vf[2], corsHeaders); }
     if (p === '/share') {
       only('POST');
       const b = await json(req);
@@ -293,6 +431,8 @@ export async function startServer({ roots = [], allow = ['read'], token = random
   async function close() {
     if (closed) return;
     closed = true;
+    clearInterval(beat);
+    for (const s of [...streams]) { streams.delete(s); try { s.res.end(); } catch { /* gone */ } }
     await new Promise((r) => { server.close(() => r()); server.closeAllConnections(); });
     if (worker) await worker.terminate();
     dropOwn();
@@ -329,6 +469,14 @@ export function openApi(tools) {
     File: object({ id: { type: 'string' }, name: { type: 'string' }, size: { type: 'integer' }, path: { type: 'string', description: 'Where the server keeps it; tools take it as a path argument.' } }, ['id', 'name', 'size', 'path']),
   };
   for (const t of tools) schemas['args_' + t.name] = { description: t.description, ...t.inputSchema };
+  const perTool = {};
+  for (const t of tools) {
+    const summary = String(t.description || t.name).split(/(?<=[.!?])\s/)[0].slice(0, 200);
+    perTool['/tools/' + t.name] = {
+      get: op('tool_' + t.name + '_schema', 'Describe ' + t.name + ': its argument schema.', jsonOf(object({ ok: { type: 'boolean' }, tool: { type: 'object' } }))),
+      post: op('tool_' + t.name, summary, jsonOf(object({ ok: { type: 'boolean' }, result: {} })), { description: t.description, ...{ requestBody: { required: false, ...jsonOf(ref('args_' + t.name)) } } }),
+    };
+  }
   return {
     openapi: '3.1.0',
     info: { title: 'cadcraft serve', version: PACKAGE_VERSION, description: 'The CadCraft model tools over HTTP, on your own machine or server.', license: { name: 'Apache-2.0', identifier: 'Apache-2.0' } },
@@ -337,11 +485,15 @@ export function openApi(tools) {
       '/health': { get: op('health', 'Is the server up?', jsonOf(object({ ok: { type: 'boolean' }, name: { type: 'string' }, version: { type: 'string' } }))) },
       '/tools': { get: op('tools', 'The tools the permissions allow.', jsonOf(object({ ok: { type: 'boolean' }, tools: { type: 'array', items: { type: 'object' } } }))) },
       '/call': { post: op('call', 'Run a tool.', jsonOf(object({ ok: { type: 'boolean' }, result: {} })), body({ oneOf: tools.map((t) => object({ tool: { const: t.name }, arguments: ref('args_' + t.name) }, ['tool'])) })) },
+      '/prerender': { post: op('prerender', 'A drawing read once and its views written as pictures in a folder of the server\'s own (needs the export permission): view.json, and for the model and each layout <n>.png, <n>.svg, <n>.snap.json. A second call for the same drawing is answered from the folder (cached: true).', jsonOf(object({ ok: { type: 'boolean' }, id: { type: 'string' }, cached: { type: 'boolean' }, name: { type: 'string' }, made: { type: 'string' }, files: { type: 'array', items: object({ name: { type: 'string' }, url: { type: 'string' } }) }, views: { type: 'array', items: { type: 'object' } } })), body(object({ id: { type: 'string', description: 'An uploaded drawing (or give input).' }, input: { type: 'string', description: 'A .dwg or .dxf path inside a root (or give id).' }, size: { type: 'integer', minimum: 200, maximum: 4000, description: 'Long side of the pictures in pixels (default 1600).' }, color: { type: 'boolean', description: 'Layer colors instead of black on white.' } }))) },
+      '/views/{id}/{file}': { get: op('view_file', 'One file of a prerendered view, by a name view.json lists. Sent as unchanging (immutable, a year); an SVG carries a Content-Security-Policy that allows no script.', { content: { '*/*': { schema: { type: 'string', format: 'binary' } } } }, { parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', pattern: '^[0-9a-f]{32}$' } }, { name: 'file', in: 'path', required: true, schema: { type: 'string' } }] }) },
       '/convert': { post: op('convert', 'Turn a file into another kind; the result is downloaded by id.', jsonOf(object({ ok: { type: 'boolean' }, file: ref('File'), files: { type: 'array', items: ref('File') }, report: { type: 'object' } })), body(object({ id: { type: 'string', description: 'An uploaded file (or give input).' }, input: { type: 'string', description: 'A path inside a root (or give id).' }, to: { type: 'string', description: 'pdf, svg, png, dwg, dxf, step, stl, xml …' }, options: object(Object.fromEntries(CONVERT_OPTIONS.map((k) => [k, { type: BOOLEAN_OPTIONS.includes(k) ? 'boolean' : ['string', 'number'] }]))) }, ['to']))) },
       '/files': { post: op('upload', 'Upload a file.', jsonOf(ref('File')), { parameters: [{ name: 'name', in: 'query', required: true, schema: { type: 'string' } }], requestBody: { required: true, ...binary } }) },
       '/share': { post: op('share', 'Give a file inside a root an id, to download it.', jsonOf(ref('File')), body(object({ path: { type: 'string' } }, ['path']))) },
       '/files/{id}': { get: op('download', 'The bytes of a file.', binary, idParam), delete: op('forget', 'Forget a file; an upload or result is deleted.', jsonOf(object({ ok: { type: 'boolean' } })), idParam) },
       '/openapi.json': { get: op('openapi', 'This description.', jsonOf({ type: 'object' })) },
+      '/events': { get: op('events', 'The event stream (text/event-stream): call.start, progress, log, call.end, and change {call, tool, group, file, kind: edited|saved|written, n, root?} after a call that changed a file inside a root (a path with forward slashes, never an absolute one; no arguments or results; X-Event-Level does not filter it). Headers: Last-Event-ID to catch up, X-Event-Level for the log level.', { content: { 'text/event-stream': { schema: { type: 'string' } } } }, { parameters: [{ name: 'Last-Event-ID', in: 'header', required: false, schema: { type: 'string', pattern: '^[0-9]+$' } }, { name: 'X-Event-Level', in: 'header', required: false, schema: { type: 'string', enum: LEVELS } }] }) },
+      ...perTool,
     },
     components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } }, schemas },
   };

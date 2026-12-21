@@ -14,6 +14,8 @@
  * Keys on the section canvas: ← → previous / next, Home / End first / last.
  */
 
+import { stylesOf } from './element-styles.js';
+import { sectionLooks } from './element-scene.js';
 import { t } from './i18n.js';
 import { PadDetector } from './wheel-pad.js';
 import { wheelAlwaysZoom } from './input-mouse.js';   // 0.15 FX.1298   // D7.56: a trackpad's two-finger swipe pans
@@ -71,7 +73,7 @@ export function createSections(ctx) {
     ui.read.textContent = t('sec.read', { cut: volumeText(tot.cut, U()), fill: volumeText(tot.fill, U()) });
     if (ui.basis) ui.basis.value = P().state.display?.secBasis === 'top' ? 'top' : 'bottom';
     const U0 = unitOf(U());
-    sv.set({ section: sec, station: t('sec.station', { sta: sta(sec.sta) }), exaggeration: ve || null, snap: hoverSnap, measure: meas,
+    sv.set({ looks: sectionLooks(P().state, stylesOf(P().state)), section: sec, station: t('sec.station', { sta: sta(sec.sta) }), exaggeration: ve || null, snap: hoverSnap, measure: meas,
       labels: { mh: (v) => t('sec.m.dh', { v: fixed(v, 2), u: U0.short }), mv: (v) => t('sec.m.dv', { v: fixed(v, 2), u: U0.short }), ms: (g) => (g === null ? '' : t('sec.m.slope', { g: fixed(g * 100, 2), r: Math.abs(g) > 1e-9 ? '1:' + fixed(1 / Math.abs(g), 1) : '—' })), md: (v) => t('sec.m.dist', { v: fixed(v, 2), u: U0.short }), cut: t('sec.area.cut', { a: fixed(sec.cut, 2), u: areaU() }), fill: t('sec.area.fill', { a: fixed(sec.fill, 2), u: areaU() }), ve: t('sec.ve', { ve: sv.ve >= 10 ? Math.round(sv.ve) : fixed(sv.ve || 1, 1) }) } });
     // the exaggeration is known only after fitting: draw the label again with it
     sv.data.labels.ve = t('sec.ve', { ve: sv.ve >= 10 ? Math.round(sv.ve) : fixed(sv.ve, 1) });

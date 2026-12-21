@@ -267,7 +267,7 @@ function moreTools(app, P, findAl) {
     },
     {
       name: 'landxml_export', group: 'export', title: 'Export LandXML',
-      description: 'The site as LandXML 1.2 (points, existing and graded surfaces, alignments with ground and design profiles, feature lines, the pipe network), as Export › LandXML writes it.',
+      description: 'The site as LandXML 1.2 (points, existing and graded surfaces, alignments with ground and design profiles, feature lines, the pipe network), as Export › LandXML writes it. Where the file goes: with `path` (Studio only) it is written to that .xml file inside the folders the person allowed; without `path`, in the browser, it is downloaded as <project name>.xml to the browser\'s downloads folder. An existing file is not overwritten unless overwrite is true.',
       inputSchema: { type: 'object', properties: { path: PATH, overwrite: { description: 'true replaces an existing file at the path (default false: an existing file is never overwritten).', type: 'boolean', default: false } }, additionalProperties: false },
       run: async (a) => {
         const p = P();

@@ -47,6 +47,7 @@
  *   [{ g, p }]); `editGis(label, (features, s) => features)` is one undo step that keeps the Map it replaced.
  */
 
+import { styleKeys, cleanPartStyles, cleanElementStyles, cleanName as styleName } from './element-styles.js';
 import { cleanProfileKeys, profilesOf } from './profiles.js';   // 0.13 FX.846
 import { cleanBlk } from './block-points.js';
 import { cleanPc, resolveCtl } from './point-controls.js';   // 0.13 WB.10: template point controls
@@ -122,7 +123,7 @@ import { cleanPond } from './detention.js';   // 0.8 EG.12: detention ponds save
 import { cleanSite } from './site-context.js';   // 0.8 EG.63: the address, sources and results kept in the file
 import { cleanProgress } from './progress.js';   // 0.8 EG.39: the survey rows kept in the file   // 0.8 LC.16 W1/W2: water mains (water-ui.js)
 import { cleanPowerlines } from './powerline/model.js';   // 0.7 PL: the Power lines workspace (docs/0.7-PART8.md)
-import { cleanDescKeys, cleanLineCodes, grouper, figures, parseDesc } from './desckeys.js';
+import { cleanDescKeys, cleanLineCodes, grouper, figures, figureLine, parseDesc } from './desckeys.js';
 import { PointTable } from './point-table.js';   // 0.11 (perf-finish-11 civil, the cap lifted): the survey points as typed arrays   // 0.4 V16: description keys, line codes
 import { t } from './i18n.js';
 import { ChunkHistory, objectJournal, recoverState, recoverExtras, join, KEYS, serializeKeys } from './history/index.js';
@@ -660,7 +661,7 @@ export class Project {
     const s = this.state.surface, keys = s.descKeys || [], lineCodes = s.lineCodes || cleanLineCodes();
     return this.memo('fig:' + (only ? [...only].join('|') : '*') + (coded ? ':coded' : ''), this.pointsVersion + '|' + JSON.stringify([s.descKeys, s.lineCodes]), () => {
       const t = this._pts, groupOf = grouper(keys), info = new Array(t.dict.length);
-      const of = (d) => { const q = parseDesc(d, lineCodes); return { code: q.code, ctrl: q.ctrl, g: q.code ? groupOf({ d }) : null }; };
+      const of = (d) => { const q = parseDesc(d, lineCodes); return { code: q.code, ctrl: q.ctrl || q.curve, g: q.code ? groupOf({ d }) : null }; };
       const at = (c) => info[c] || (info[c] = of(t.dict[c]));
       let codedSet = null;
       if (coded) {
@@ -717,7 +718,7 @@ export class Project {
     // breakline groups: one line per code, split and closed by line codes (0.4 V16; a code without line codes joins all
     // its points in number order, as before)
     const bl = new Set(Object.entries(this.state.surface.groups).filter(([, use]) => use === 'breakline').map(([k]) => k));
-    if (bl.size) for (const f of this.figures(bl)) out.push({ name: f.code, pts: [...f.pts, ...(f.closed ? [f.pts[0]] : [])].map((p) => ({ x: p.x, y: p.y, z: p.z })), fromGroup: true });
+    if (bl.size) for (const f of this.figures(bl)) out.push({ name: f.code, pts: ((l) => (f.closed ? [...l, l[0]] : l))(figureLine(f)), fromGroup: true });
     for (const b of this.state.surface.breaklines) out.push(b);
     out.push(...featureBreaklines(this.state.features, 'eg', this.state.units));   // 0.4 V14; 0.12 CV.5: stroked
     return out;
@@ -802,9 +803,9 @@ export class Project {
     return this.memo('contours:' + tag, this.surfaceDeps() + '|' + this.padsDeps(tag) + '|' + d.interval + '|' + (d.smooth || ''), () => this.contoursOf(surface));
   }
   /** 0.9.1: a surface's contours at the display interval, smoothed as the display says (contour-smooth.js); every screen, plot and export reads these. */
-  contoursOf(surface) {
+  contoursOf(surface, interval) {
     const d = this.state.display;
-    return (surface && smoothContours(surface, Number(d.interval) || 1, { level: d.smooth })) || [];
+    return (surface && smoothContours(surface, Number(interval || d.interval) || 1, { level: d.smooth })) || [];
   }
   alignment(a) { return this.memo('al:' + a.id, JSON.stringify([a.pis, a.start]), () => buildAlignment({ pis: a.pis, start: Number(a.start) || 0 })); }
   egProfile(a) {
@@ -1428,6 +1429,7 @@ export class Project {
       features: this.state.features || [],   // 0.4 V14
       parcels: this.state.parcels || [],   // 0.4 V21
       ...((this.state.parcelStyles || []).length ? { parcelStyles: this.state.parcelStyles } : {}),   // 0.15 MW.840: only once a style was added or changed (older builds ignore the key)
+      ...((this.state.elementStyles || []).length ? { elementStyles: this.state.elementStyles } : {}),   // element styles: only what differs from the ready standard
       ...((this.state.masses || []).length ? { masses: this.state.masses } : {}),   // 0.7 LC.1: building masses
       ...((this.state.rivers || []).length ? { rivers: this.state.rivers } : {}),   // 0.8 SU.957: rivers (models only; results are computed again)
       ...((this.state.zoning || []).length ? { zoning: this.state.zoning } : {}),
@@ -1592,6 +1594,7 @@ export class Project {
     if (obj.display && typeof obj.display === 'object') for (const k of Object.keys(DISPLAY_DEFAULTS)) { const v = obj.display[k]; if (typeof v === typeof DISPLAY_DEFAULTS[k] && (typeof v !== 'number' || (fin(v) && v > 0)) && (k !== 'surface' || v === 'eg' || v === 'fg')) s.display[k] = v; }
     if (typeof obj.display?.smooth === 'string' && Object.hasOwn(SMOOTH_LEVELS, obj.display.smooth) && SMOOTH_LEVELS[obj.display.smooth]) s.display.smooth = obj.display.smooth;   // 0.9.1 contour smoothing: only written when on, so older files stay byte-identical
     for (const k of ['construction', 'textLabels', 'dimensions']) if (typeof obj.display?.[k] === 'boolean') s.display[k] = obj.display[k];   // 0.13 FX.800: the plan's view attributes; absent = shown (not default keys, so files that never touched them stay byte-identical)
+    { const es = cleanPartStyles(obj.display?.es); if (es) s.display.es = es; }   // element styles of the shown surface's items
     if (obj.display?.cutfill === true) s.display.cutfill = true;   // 0.8 SU.914: the cut and fill map; not a default key, so files that never turned it on stay byte-identical
     const id = (v, pre) => (/^[a-z]+\d+$/.test(String(v)) ? String(v) : p.nextId(pre));
     // 0.9 SU.1110: the project's templates first (the corridors' regions name them); untrusted, ids tp<n>
@@ -1620,14 +1623,14 @@ export class Project {
       const design = cleanDesign(a.design);   // 0.7.1 71.24: design speed and class (older files: none)
       const rail = cleanRail(a.rail, s.units);   // 0.7.1 71.26: a track (older files: none)
       const profName = typeof a.profName === 'string' ? str(a.profName, 120).trim() : '';   // civilcraft#8: the first LandXML design profile's name
-      return { id: id(a.id, 'a'), name: str(a.name, 120) || t('scene.al.default'), start: fin(a.start) ? a.start : 0, pis, pvis, corridor, sampling: cleanSampling(a.sampling, s.units), ...(more.length ? { corridors: more } : {}), ...(minR ? { minR } : {}), ...(design ? { design } : {}), ...(roadStd ? { roadStd } : {}), ...(rail ? { rail } : {}), ...(profName ? { profName } : {}), ...profKeys, ...(a.construction === true ? { construction: true } : {}), ...(typeof a.roadway === 'boolean' ? { roadway: a.roadway } : {}), ...(cleanRef(a.ref) ? { ref: cleanRef(a.ref) } : {}) };   // 0.13 FX.780: ref = copied from another project file
+      return { id: id(a.id, 'a'), name: str(a.name, 120) || t('scene.al.default'), start: fin(a.start) ? a.start : 0, pis, pvis, corridor, sampling: cleanSampling(a.sampling, s.units), ...(more.length ? { corridors: more } : {}), ...(minR ? { minR } : {}), ...(design ? { design } : {}), ...(roadStd ? { roadStd } : {}), ...(rail ? { rail } : {}), ...(profName ? { profName } : {}), ...profKeys, ...styleKeys(a), ...(a.construction === true ? { construction: true } : {}), ...(typeof a.roadway === 'boolean' ? { roadway: a.roadway } : {}), ...(cleanRef(a.ref) ? { ref: cleanRef(a.ref) } : {}) };   // 0.13 FX.780: ref = copied from another project file
     }, 1000);
     const cleanPad = (d) => {
       // 0.10.1 #1970: a corner may carry its own elevation (a sloped pad, a ramp); it was dropped on open before
       const q = list(d?.pts, (c) => { const o = xy(c); if (o && fin(c.z) && Math.abs(c.z) < 1e6) o.z = c.z; return o; }, 1e4);
       if (q.length < 3 || !fin(d.z)) return null;
       const sides = cleanPadSides(d.sides, s.units, q.length);   // 0.7.1 71.22: slopes per side, retaining walls
-      return { name: str(d.name, 120) || t('scene.pad.default'), pts: q, z: d.z, cut: fin(d.cut) && d.cut > 0 ? d.cut : 2, fill: fin(d.fill) && d.fill > 0 ? d.fill : 2, ...(sides ? { sides } : {}) };
+      return { name: str(d.name, 120) || t('scene.pad.default'), pts: q, z: d.z, cut: fin(d.cut) && d.cut > 0 ? d.cut : 2, fill: fin(d.fill) && d.fill > 0 ? d.fill : 2, ...(sides ? { sides } : {}), ...styleKeys(d), ...(styleName(d.esDay) ? { esDay: styleName(d.esDay) } : {}), ...(styleName(d.esWall) ? { esWall: styleName(d.esWall) } : {}) };
     };
     s.pads = list(obj.pads, (d) => {
       const b = cleanPad(d);
@@ -1639,6 +1642,7 @@ export class Project {
     s.features = list(obj.features, (f) => { const c = cleanFeature(f, s.units); if (c) c.id = id(f?.id, 'f'); return c; }, 1000);   // 0.4 V14
     s.parcels = list(obj.parcels, (f) => { const c = cleanParcel(f); if (c) c.id = id(f?.id, 'r'); return c; }, 2000);   // 0.4 V21
     if (Array.isArray(obj.parcelStyles) && obj.parcelStyles.length) s.parcelStyles = cleanStyles(obj.parcelStyles);   // 0.15 MW.840 (untrusted)
+    { const es = cleanElementStyles(obj.elementStyles); if (es.length) s.elementStyles = es; }   // element styles (untrusted)
     s.planTables = cleanPlanTables(obj.planTables);   // 0.15 MW.835 (untrusted)
     s.masses = list(obj.masses, (f) => { const c = cleanMass(f, s.units); if (c) c.id = id(f?.id, 'm'); return c; }, MAX_MASSES);   // 0.7 LC.1 (untrusted)
     s.rivers = list(obj.rivers, (r) => cleanRiver(r), 50).filter((r, i, a) => a.findIndex((y) => y.id === r.id) === i);   // 0.8 SU.957 (untrusted; ids rv<n>, own counter in river-ui.js)

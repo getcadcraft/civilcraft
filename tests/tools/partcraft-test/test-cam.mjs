@@ -646,6 +646,7 @@ export async function runCamTests({ ok, section, near, oc = null, skip = (m) => 
   // tool libraries and the stock-versus-model colour
   await (await import('./test-cam-library.mjs')).runCamLibraryTests({ ok, section, near });
   await (await import('./test-cam-machines.mjs')).runCamMachineTests({ ok, section, near });   // 0.14 MW.372
+  await (await import('./test-cam-materials.mjs')).runCamMaterialTests({ ok, section, near });   // 0.16 MW.1038
   // second reader: gcode-toolpath (cncjs) on the GRBL text
   {
     const require = createRequire(path.join(HERE, 'package.json'));
@@ -1015,6 +1016,50 @@ async function tabTests({ ok, section, near }, { O, C, CP, S }) {
   ok(!('tabAt' in plain) && !('finish' in plain) && !('finishFeed' in plain), 'a job that does not use them has none of the three keys');
   const refuse = (f) => { const x = JSON.parse(JSON.stringify(fin.st)); f(x.ops[0].params); try { C.readStudy(x); return false; } catch { return true; } };
   ok(refuse((q) => { q.tabAt = [[0, 2]]; }) && refuse((q) => { q.tabAt = 'x'; }) && refuse((q) => { q.finish = -1; }), 'a damaged tabAt or finish in a file is refused');
+  await finishedTests({ ok, section, near }, { O, C, CP, S, D });
+}
+
+/** 0.16 MW.1157: the finished view's data: an inside cut view, tabs from each contour's own path, pin holes. */
+async function finishedTests({ ok, section, near }, { O, C, CP, S, D }) {
+  section('CAM: finished part data, inside cut views and pin holes (0.16 MW.1157)');
+  const F = await import(DEV + 'cam-finished.js');
+  const top = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1], n: [0, 1, 0] };
+  const sk = S.newSketch(); S.addRect(sk, [0, 0], [120, 80]); S.addRect(sk, [40, 30], [80, 50]);
+  const ls = D.loopsOf(sk).loops, outer = ls.find((l) => l.depth === 0), win = ls.find((l) => l.depth === 1);
+  const sheet = { sketches: [{ id: 'f1', sketch: sk, frame: top }] };
+  const op = (id, lid, side, tabs) => C.newOp('contour', { id, tool: 'em6', geo: { faces: [], edges: [], sketch: { id: 'f1', loops: [lid], side: { [lid]: side }, use: {}, depth: null } }, params: { stepdown: 3, tabs, tabHeight: 2, tabWidth: 6, lead: 0 } });
+  const st = C.newStudy(); st.ops = [op('w', win.id, 'inside', 2), op('o', outer.id, 'outside', 4)];
+  const model = C.machineModel(sheet, st.setup), prog = CP.generateProgram(st, sheet, { model });
+  const [pw, po] = prog.paths;
+  ok(!pw.error && !po.error, 'both contours cut', String(pw.error || po.error));
+  const cw = pw.info.cutView && pw.info.cutView[0], co = po.info.cutView && po.info.cutView[0];
+  ok(cw && cw.inside === true && cw.grow === false && cw.channel.length === 1 && cw.outline.length === 1, 'the inside contour has a cut view marked inside, with a channel and an outline');
+  ok(co && co.grow === true && !co.inside, 'the outside cut view is unchanged: grow, not inside');
+  ok(pw.info.tabView && pw.info.tabView[0].tabs.length === 2 && pw.info.tabView[0].cv === 0 && po.info.tabView[0].tabs.length === 4 && po.info.tabView[0].cv === 0, 'each contour says its own tabs (2 and 4) and which cut view they belong to');
+  const P = F.finishedParts(prog.paths, model.stock, true);
+  ok(P.tabs.length === 6, 'six tab bridges, two on the window and four on the plate', String(P.tabs.length));
+  const cx = (t) => t.poly.reduce((a, q) => a + q[0], 0) / 4, cy = (t) => t.poly.reduce((a, q) => a + q[1], 0) / 4;
+  const inWin = (t) => cx(t) > 50 && cx(t) < 110 && cy(t) > 40 && cy(t) < 80;
+  ok(P.tabs.filter(inWin).length === 2, 'two bridges sit inside the window, from its own path');
+  ok(P.frameHoles.length === 1 && P.raised.length === 1 && P.raised[0].holes.length === 1, 'the window is no second hole in the frame (the plate channel holds it) and is a hole in the raised outline');
+  ok(near(Math.abs(P.raised[0].holes[0].reduce((a, q, i, l) => { const n = l[(i + 1) % l.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2, 40 * 20, 0.5), 'the hole in the raised outline is the window, 40 x 20');
+  // an inside cut alone: the opening goes through the frame
+  const st2 = C.newStudy(); st2.ops = [st.ops[0]];
+  const pr2 = CP.generateProgram(st2, sheet, { model: C.machineModel(sheet, st2.setup) }), P2 = F.finishedParts(pr2.paths, model.stock, true);
+  ok(P2.frameHoles.length === 1 && P2.raised.length === 0 && P2.tabs.length === 2, 'an inside cut alone: one opening through the frame, nothing raised, two bridges');
+  // a window smaller than the tool: no channel, nothing drawn, no throw
+  ok(F.finishedParts([{ info: { cutView: [{ grow: false, inside: true, channel: [], outline: [[[0, 0], [1, 0], [1, 1]]], z: [0, 1], R: 3, tabW: 6, tabH: 2, tabTop: 2 }] } }], model.stock, true).frameHoles.length === 0, 'an inside view with no channel draws nothing');
+  // pin holes
+  const h = F.pinHoles([[10, 10], [110, 10]], 6, 8);
+  ok(h.length === 2 && h[0].length === 32 && h[0].every((q) => near(Math.hypot(q[0] - 10, q[1] - 10), 3, 1e-9)), 'two pins: two holes of 32 sides at the pin diameter');
+  ok(F.pinHoles([], 6).length === 0, 'no pins, no holes');
+  // a pin hole that reaches over the channel's edge is one hole with it; apart or inside it stays as it is
+  const chan = [[4, 4], [126, 4], [126, 86], [4, 86]], ar = (l) => { let a = 0; for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+  const [over] = F.pinHoles([[3.5, 50]], 6), mo = F.mergeHoles([chan, over]);
+  ok(mo.length === 1 && ar(mo[0]) > ar(chan) + 5 && ar(mo[0]) < ar(chan) + Math.PI * 9, 'a pin hole over the channel edge is one hole with it: ' + mo.length + ' ' + ar(mo[0]).toFixed(2));
+  ok(F.mergeHoles([chan, F.pinHoles([[136.5, 50]], 6)[0]]).length === 2, 'a pin hole apart from the channel stays its own');
+  ok(F.mergeHoles([chan, F.pinHoles([[60, 50]], 6)[0]]).length === 1, 'a pin hole inside the channel is dropped (already open)');
+  ok(F.mergeHoles([chan, F.pinHoles([[126, 40]], 6)[0]]).length === 1, 'a pin on the very line of the channel edge merges too');
 }
 
 const qz = (v) => { const r = Math.round(v * 1000) / 1000; return Object.is(r, -0) ? 0 : r; };

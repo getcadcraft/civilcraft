@@ -150,6 +150,45 @@ try {
   } else ok(false, 'an equation box exists on the Parameters tab');
   await page.click('#pc-tab-props');
 
+  console.log('\n== groups inside groups (MW.1119)');
+  {
+    const plain = () => page.$$eval(LIST + ' .pc-ac-item:not([data-create])', (a) => a.map((x) => x.dataset.name));   // the offer to create a parameter from the typed words is not a name in the list
+    const gp = JSON.parse(P.toJSON(pt));
+    gp.params = { vars: [['width', '100'], ['leg_h', '15'], ['leg_w', '4'], ['foot_d', '2']].map(([name, expr]) => ({ name, expr, note: '', ...(name.startsWith('leg') ? { group: 'Legs' } : name === 'foot_d' ? { group: 'Feet' } : {}) })), links: [] };
+    gp.paramGroups = [{ name: 'Frame' }, { name: 'Legs', parent: 'Frame' }, { name: 'Feet', parent: 'Legs' }];
+    await pc(([t]) => window.partcraft.openText(t, 'MW1119.partcraft.json'), [JSON.stringify(gp)]);
+    await page.click('.pc-tree [data-id="f2"]'); await page.waitForSelector(depth); await settle();
+    await clear(depth); await page.keyboard.type('=leg');
+    ok((await plain()).join() === 'leg_h,leg_w,Legs', `"=leg" lists leg_h, leg_w, then the group line (${(await plain()).join(', ')})`);
+    const rows = await page.$$eval(LIST + ' .pc-ac-item:not([data-create])', (a) => a.map((x) => ({ text: x.textContent.trim(), path: x.querySelector('.pc-ac-path')?.textContent || '', label: x.getAttribute('aria-label') || '' })));
+    ok(rows[0].path === 'Frame \u203a Legs' && rows[1].path === 'Frame \u203a Legs' && /^Legs \(group, 3\)/.test(rows[2].text), 'each parameter shows "Frame \u203a Legs"; the group row reads "Legs (group, 3)": ' + JSON.stringify(rows.map((r) => r.text)));
+    ok(/Frame \u203a Legs/.test(rows[0].label), 'the path is in the row\'s accessible name: ' + rows[0].label);
+    await shot('04-group-rows');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+    ok(await active() === 'Legs', 'moved to the group line');
+    await page.keyboard.press('Tab');
+    const it3 = await plain();
+    ok(it3.join() === ',leg_h,leg_w,foot_d' && await page.$eval(depth, (i) => i.value) === '=leg' && await listOpen(), `Tab on the group opens its parameters, writes nothing (${it3.join(', ')})`);
+    ok(await page.$eval(LIST + ' .pc-ac-item[data-back]', (x) => x.textContent.trim()) === '\u2039 All parameters', 'a first row goes back');
+    await shot('05-in-group');
+    await page.keyboard.type('f');
+    ok((await plain()).join() === ',foot_d' || (await plain()).join() === ',foot_d,leg_h,leg_w' || (await plain())[1] === 'foot_d', `typing narrows inside the group (${(await plain()).join(', ')})`);
+    await page.keyboard.press('Tab');
+    ok(await page.$eval(depth, (i) => i.value) === '=legfoot_d' || await page.$eval(depth, (i) => i.value) === '=foot_d', 'the box holds the plain name: ' + await page.$eval(depth, (i) => i.value));
+    await clear(depth); await page.keyboard.type('=leg'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');   // inside a group the first parameter is the one lit (the back row is above it)
+    ok(await active() === 'foot_d', 'inside the group: Down reaches foot_d');
+    await page.keyboard.press('Tab');
+    ok(await page.$eval(depth, (i) => i.value) === '=foot_d' && !(await listOpen()), 'Tab on foot_d: the box holds foot_d: ' + await page.$eval(depth, (i) => i.value));
+    await clear(depth); await page.keyboard.type('=leg'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Tab');
+    await page.click(LIST + ' .pc-ac-item[data-back]');
+    ok((await plain()).join() === 'leg_h,leg_w,Legs', 'the back row returns to every name');
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await settle();
+    ok(!(await listOpen()), 'Esc ends it');
+    await pc(([t]) => window.partcraft.openText(t, 'MW4.partcraft.json'), [JSON.stringify(pt)]);
+    await settle();
+  }
+
   console.log('\n== the sketch dimension box');
   await pc(() => window.partcraft.editSketch('f1'));
   await pc((id) => window.partcraft.editor.editDimension(id), b.dh);

@@ -24,7 +24,7 @@
  */
 import { subtract, areaOf, inter, openingRect } from './face.js';
 import { resolveZone, typeById, buildUp, tileOf } from './model.js';
-import { setOut } from './tiles.js';
+import { setOut, tilesToOrder } from './tiles.js';
 
 /** The start values of grout density (kg per litre), adhesive rate (kg per m2) and spacers in a pack. OURS: check the product sheet. */
 export const MATERIAL_DEFAULTS = Object.freeze({ density: 1.6, adhesive: 4, pack: 100 });
@@ -43,12 +43,13 @@ function tileMaterials(type, tile, zone, pieces, setout, openings) {
   return {
     jointLength: joint, grout, groutKg: grout === null ? null : grout / 1e6 * (tile.density ?? MATERIAL_DEFAULTS.density), adhesive: net / 1e6 * (tile.adhesive ?? MATERIAL_DEFAULTS.adhesive),
     spacers: laid.estimated ? Math.ceil(net / pitch - 1e-9) : laid.crossings, pack: tile.pack ?? MATERIAL_DEFAULTS.pack, estimated: laid.estimated,
+    pieces: laid.estimated ? [] : laid.pieces,   // each cut tile's bounding size along the tile's own length and width (for offcuts)
   };
 }
 
 export const FINISH_RULES = ['finishes.rule.area', 'finishes.rule.over', 'finishes.rule.volume', 'finishes.rule.tiles'];
 
-export function surfaces(doc, walls, { list = false } = {}) {
+export function surfaces(doc, walls, { list = false, offcutPool = null } = {}) {
   const byGuid = new Map((walls || []).map((w) => [w.guid, w]));
   const rows = [], orphans = [];
   for (const f of doc.faces) {
@@ -84,10 +85,21 @@ export function surfaces(doc, walls, { list = false } = {}) {
       });
     });
   }
+  // offcuts (MW.1129): a finish that asks for them takes each cut piece from the leftovers of earlier cuts, over its zones in order (pool = quantities/finishes.js offcutPool, handed in by the host)
+  if (offcutPool) {
+    const pools = new Map();
+    for (const r of rows) {
+      const tile = r.tiles && !r.tiles.estimated && !r.lost ? tileOf(typeById(doc, r.type)) : null;
+      if (!tile?.offcuts) continue;
+      if (!pools.has(r.type)) pools.set(r.type, offcutPool(tile));
+      r.tiles.saved = pools.get(r.type).take(r.materials?.pieces || []);
+      r.tiles.order = tilesToOrder(r.tiles.whole, r.tiles.cut - r.tiles.saved, tile.waste);
+    }
+  }
   return { rows, orphans };
 }
 
-const addTiles = (a, b) => (!b ? a : !a ? { whole: b.whole, cut: b.cut, order: b.order, estimated: !!b.estimated } : { whole: a.whole + b.whole, cut: a.cut + b.cut, order: a.order + b.order, estimated: a.estimated || !!b.estimated });
+const addTiles = (a, b) => (!b ? a : !a ? { whole: b.whole, cut: b.cut, order: b.order, estimated: !!b.estimated, ...(b.saved !== undefined ? { saved: b.saved } : {}) } : { whole: a.whole + b.whole, cut: a.cut + b.cut, order: a.order + b.order, estimated: a.estimated || !!b.estimated, ...(a.saved !== undefined || b.saved !== undefined ? { saved: (a.saved || 0) + (b.saved || 0) } : {}) });
 const live = (rows) => rows.filter((r) => !r.lost && r.net > 0);
 
 export function byFinish(rows) {

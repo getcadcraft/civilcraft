@@ -43,15 +43,15 @@ const rows = [{ rev: 'A', desc: 'First', date: '2026-12-01', by: 'RK' }, { rev: 
 const part = P.newPart('t');
 part.drawing = { section: null, detail: null, notes: [], revisions: rows, revTable: mine };
 const json = P.toJSON(part);
-ok(P.fileVersion(part) === P.VERSION && JSON.stringify(P.readPart(json).drawing.revTable) === JSON.stringify(R.readRevTable(mine)), 'a part keeps it, under the newest file number');
+ok(P.fileVersion(part) === 138 && JSON.stringify(P.readPart(json).drawing.revTable) === JSON.stringify(R.readRevTable(mine)), 'a part keeps it, under file number 138');
 ok(P.readPart(json).drawing.revisions[1].rid === 'r1', 'rid and issued stay');
 for (const [name, cols] of Object.entries(bad)) { let why = ''; const j = JSON.parse(json); j.drawing.revTable = { cols }; try { P.readPart(JSON.stringify(j)); } catch (e) { why = e.message; } ok(why === I18N.t('file.drawing.revtable_bad'), 'file refused with words: ' + name + ' ' + why); }
 delete part.drawing.revTable;
-ok(!('revTable' in JSON.parse(P.toJSON(part)).drawing) && P.fileVersion(part) < P.VERSION, 'no key: not written, the old file number');
+ok(!('revTable' in JSON.parse(P.toJSON(part)).drawing) && P.fileVersion(part) < 138, 'no key: not written, the old file number');
 const asm = A.newAssembly ? A.newAssembly('a') : null;
 if (asm) {
   asm.drawing = { section: null, detail: null, notes: [], revisions: rows, revTable: mine };
-  ok(A.fileVersion(asm) === A.VERSION && JSON.stringify(A.readAssembly(A.toJSON(asm)).drawing.revTable) === JSON.stringify(R.readRevTable(mine)), 'an assembly keeps it');
+  ok(A.fileVersion(asm) === 33 && JSON.stringify(A.readAssembly(A.toJSON(asm)).drawing.revTable) === JSON.stringify(R.readRevTable(mine)), 'an assembly keeps it');
 }
 
 // ---- templates

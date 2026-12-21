@@ -112,5 +112,20 @@ save('gc-open-box.stl', openBox);
   ok(ms < 5000, 'quick part finishes (' + ms.toFixed(0) + ' ms)');
 }
 
+
+// 11. (0.16 MW.1141) groupByTag: every triangle of a fault is counted by its tag, not only the first LIST_MAX
+{
+  const n = 2600, P = new Float64Array(n * 9), I = new Uint32Array(n * 3);
+  for (let i = 0; i < n; i++) { P.set([i * 10, 0, 0, i * 10 + 1e-5, 0, 0, i * 10, 1e-5, 0], i * 9); I.set([i * 3, i * 3 + 1, i * 3 + 2], i * 3); }
+  const r = G.checkBody({ positions: P, indices: I }, { quick: false, welded: true, minSize: 0.01 });
+  const sl = r.faults.find((f) => f.kind === 'sliver');
+  ok(sl && sl.count === n && sl.tris.length === G.LIST_MAX, 'sliver: count ' + (sl && sl.count) + ' listed ' + (sl && sl.tris.length) + ' (LIST_MAX unchanged)');
+  const groups = G.groupByTag(sl, (t) => (t % 4 === 3 ? -1 : t % 4));
+  ok(groups.length === 4 && groups.reduce((a, g) => a + g.count, 0) === n, 'groups count every triangle: ' + groups.map((g) => g.tag + ':' + g.count).join(' '));
+  ok(groups[groups.length - 1].tag === null && groups[groups.length - 1].count === n / 4, 'untagged triangles are one group, last');
+  ok(groups.every((g) => g.tris.length <= G.LIST_MAX) && groups.every((g) => g.tris.every((t) => (g.tag === null ? t % 4 === 3 : t % 4 === g.tag))), 'each group lists only its own triangles');
+  ok(!('allTris' in JSON.parse(JSON.stringify(sl))), 'the full set is not part of the plain fault');
+}
+
 console.log(fails ? fails + ' FAILED' : 'all passed');
 process.exit(fails ? 1 : 0);

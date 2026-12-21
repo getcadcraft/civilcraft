@@ -428,7 +428,7 @@ await srv.close();
     const m = JSON.parse(o.body); seen.push(m.method + ':' + (m.params && m.params.name || ''));
     if (m.method === 'tools/list' && busyFor-- > 0) return answer(m, { message: "Studio's hub is not listening", nullId: true });
     if (m.params && m.params.name === 'cad_edit') return answer(m, { message: 'Internal error' });
-    if (m.params && m.params.name === 'cad_late') return busyFor++ < 3 ? answer(m, { message: "Studio's hub is not listening", nullId: true }) : answer(m);
+    if (m.params && m.params.name === 'cad_late') return busyFor++ < 3 ? answer(m, { message: "Studio's hub is not listening yet (its window is still loading or busy); try again in a moment" }) : answer(m);   // FX.983: the exact words Studio's control.rs NOT_READY sends now, with the request's own id
     return answer(m);
   };
   const input = new PassThrough(), output = new PassThrough(); const got = [];
@@ -449,6 +449,35 @@ await srv.close();
   input.write(JSON.stringify({ jsonrpc: '2.0', id: 10, method: 'tools/list' }) + '\n');
   await wait(4);
   ok(got[3] && got[3].id === 10 && /still starting, or busy/.test(got[3].error.message) && got[3].error.data.retry === 'soon', 'bridge #1985: still busy after the last try: a plain error with the request id (Studio sent id null)', got[3]);
+  input.end(); await done;
+}
+// ---- FX.983: the session is lost and the re-open fails because Studio is busy: the request is NOT sent without a session; the busy text comes back
+{
+  const sent = []; let phase = 'ok', lose = false;
+  const reply = (st, b, h = {}) => ({ status: st, headers: { get: (k) => h[k.toLowerCase()] || null }, text: async () => JSON.stringify(b) });
+  const doFetch = async (u, o) => {
+    const m = JSON.parse(o.body); const sid = o.headers['Mcp-Session-Id'] || '';
+    sent.push(m.method + ':' + sid);
+    if (m.method === 'initialize') return phase === 'busy' ? reply(200, { jsonrpc: '2.0', id: null, error: { code: -32603, message: "Internal error: Studio's hub did not answer" } }) : reply(200, { jsonrpc: '2.0', id: m.id, result: { capabilities: {} } }, { 'mcp-session-id': 's1' });
+    if (m.method === 'notifications/initialized') return reply(202, {});
+    if (lose || !sid) return reply(400, { jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'Mcp-Session-Id is required (initialize first)' } });
+    return reply(200, { jsonrpc: '2.0', id: m.id, result: { ok: 1 } });
+  };
+  const input = new PassThrough(), output = new PassThrough(); const got = [];
+  output.on('data', (c) => String(c).split('\n').filter(Boolean).forEach((l) => got.push(JSON.parse(l))));
+  const done = runBridge({ input, output, read: () => ({ url: 'http://127.0.0.1:1/mcp', token: 't' }), doFetch, watchMs: 0, retryMs: [] });
+  const wait = async (n) => { const t0 = Date.now(); while (got.length < n && Date.now() - t0 < 3000) await new Promise((x) => setTimeout(x, 10)); };
+  input.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }) + '\n');
+  await wait(1);
+  ok(got[0] && got[0].id === 1 && got[0].result, 'bridge FX.983: the first initialize is answered and a session is held', got[0]);
+  phase = 'busy'; lose = true;
+  const before = sent.length;
+  input.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'x', arguments: {} } }) + '\n');
+  await wait(2);
+  const after = sent.slice(before);
+  ok(got[1] && got[1].id === 2 && got[1].error && /Studio did not answer: it is still starting, or busy/.test(got[1].error.message), 'bridge FX.983: lost session and Studio busy on the re-open: the busy text comes back, with the request id', got[1]);
+  ok(!/Session-Id is required/.test(JSON.stringify(got[1])), 'bridge FX.983: the answer is not "Mcp-Session-Id is required"', got[1]);
+  ok(after.filter((x) => x.startsWith('tools/call:')).every((x) => x !== 'tools/call:') && after.some((x) => x.startsWith('initialize')), 'bridge FX.983: the request was never sent without a session (only the held session\'s try and the re-open went out)', after);
   input.end(); await done;
 }
 // ---- FX.835: the hub-less entry (file server on one folder), preview, backup, undo

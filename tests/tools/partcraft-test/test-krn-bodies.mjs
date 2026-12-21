@@ -1127,6 +1127,7 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
       const rm = regenerate(part, M);
       ok(rm.results.get(off.id).status !== 'ok' && /exact kernel|Exact Solids/.test(rm.results.get(off.id).message || ''), `without Exact Solids it says so: ${rm.results.get(off.id).message}`);
     }
+    await (await import('./test-krn-separate.mjs')).runSeparateTests({ ok, section });   // 0.16 MW.1207: Separate bodies
   } finally { for (const r of held) freeBuild(K, r); clearCheckpoints(); }
 }
 

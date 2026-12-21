@@ -136,8 +136,6 @@ for (const [props, re, label, deg] of [
   [{}, /sketch plane/, 'a line within 1 degree of the sketch plane', 89.5],
   [{ twist: 30 }, /twist/, 'with a twist'],
   [{ taper: 3 }, /taper/, 'with a taper'],
-  [{ end: 'next' }, /Along a line is not built yet/, 'up to the next face'],
-  [{ end: 'vertex' }, /Along a line is not built yet/, 'up to a vertex'],
 ]) {
   const m = make(square, props, deg ?? 30), r = run(m);
   ok(r.results.get(m.f.id).status === 'error' && re.test(msg(r, m.f)), `${label}: ${msg(r, m.f)}`);
@@ -145,6 +143,74 @@ for (const [props, re, label, deg] of [
 {
   const m = make(square, { end: 'through' }), r = run(m);   // Through all on an add
   ok(r.results.get(m.f.id).status === 'error', 'Through all is for cuts only, as before: ' + msg(r, m.f));
+}
+
+console.log('== Up to a vertex, a face, an offset, the next face along a line (0.16 MW.1073)');
+{
+  const c = Math.cos(30 * D), t30 = Math.tan(30 * D);
+  const plane = (h, tilt = 0) => ({ kind: 'fixed', n: [Math.sin(tilt * D), Math.cos(tilt * D), 0], o: [0, h, 0] });
+  const corners = [[-10, -10], [10, -10], [10, 10], [-10, 10]];
+  // a vertex 40 over the sketch: the height is the vertex's, whatever the line's length; the top is the square moved 40 tan 30
+  let m = make(square, { end: 'vertex', vertex: { kind: 'fixed', p: [3, 40, 7] } });
+  let r = good(m, 16000, 1e-9, 'Up to a vertex 40 up: 400 · 40');
+  ok(corners.every((p) => hasAt(r, p, 0) && hasAt(r, [p[0] + 40 * t30, p[1]], 40)), `the top cap is the square moved 40 tan 30 = ${(40 * t30).toFixed(3)} along x`);
+  ok(r.results.get(m.f.id).message === undefined || !r.results.get(m.f.id).message, 'no note');
+  good(make(square, { end: 'vertex', vertex: { kind: 'fixed', p: [0, 55, 0] } }), 22000, 1e-9, 'the vertex moved to 55: 400 · 55');
+  // Reverse and a cut use the opposite side: a vertex below the sketch plane for a reversed boss
+  good(make(square, { end: 'vertex', reverse: true, vertex: { kind: 'fixed', p: [0, -12, 0] } }), 4800, 1e-9, 'Reverse, the vertex 12 below: 400 · 12');
+  // a face parallel to the sketch and an offset short of it
+  good(make(square, { end: 'upto', upto: plane(25) }), 10000, 1e-9, 'Up to a plane parallel to the sketch at 25: 400 · 25');
+  good(make(square, { end: 'offset', offset: 5, upto: plane(25) }), 8000, 1e-9, 'Offset 5 short of it: 400 · 20');
+  // a plane tilted 20°: the volume is the area times the height at which the line through the square's center meets the plane
+  {
+    const a = 20 * D, h = 25 * Math.cos(a) / (t30 * Math.sin(a) + Math.cos(a));   // (h tan30, h, 0) · (sin a, cos a, 0) = 25 cos a
+    m = make(square, { end: 'upto', upto: plane(25, 20) });
+    r = good(m, 400 * h, 1e-9, `Up to a plane tilted 20°: 400 · ${h.toFixed(6)}`);
+    const tops = verts(r).filter((v) => v[2] > 5);
+    ok(tops.length >= 4 && tops.every((v) => Math.abs(v[0] * Math.sin(a) + v[2] * Math.cos(a) - 25 * Math.cos(a)) < 1e-6), 'the top face lies in the tilted plane');
+    ok(rel(hi(r), Math.max(...corners.map((p) => (25 * Math.cos(a) - p[0] * Math.sin(a)) / (Math.cos(a) + t30 * Math.sin(a)))), 1e-6), 'the highest corner is where its own line meets the plane');
+  }
+  // up to the next face: a block above, the boss stops on its underside
+  const blockAbove = (draw, props = {}, at = 50, thick = 10) => {
+    const part = P.newPart(), { sk: ls, l } = lineSketch(30), lf = P.addFeature(part, 'sketch', { plane: front, sketch: ls });
+    const sk0 = S.newSketch(); draw(sk0);
+    const s0 = P.addFeature(part, 'sketch', { plane: { kind: 'fixed', n: [0, 1, 0], o: [0, at, 0] }, sketch: sk0 });
+    P.addFeature(part, 'extrude', { sketch: s0.id, depth: thick });
+    const sk = S.newSketch(); square(sk);
+    const s = P.addFeature(part, 'sketch', { plane: top, sketch: sk });
+    const f = P.addFeature(part, 'extrude', { sketch: s.id, depth: 40, end: 'next', dir: { kind: 'line', sketch: lf.id, entity: l.id }, ...props });
+    return { part, f, lf, l };
+  };
+  const wide = (sk) => S.addRect(sk, [-60, -60], [60, 60]);
+  m = blockAbove(wide);
+  r = run(m);
+  ok(r.results.get(m.f.id).status === 'ok' && rel(r.stats.volume, 120 * 120 * 10 + 400 * 50, 1e-9), `Up to the next face: the boss stops on the block's underside: ${r.stats?.volume?.toFixed(6)} ${msg(r, m.f)}`);
+  // a cut along the line, Up to a face, from a block
+  {
+    const part = P.newPart(), sk0 = S.newSketch(); S.addRect(sk0, [-25, -25], [25, 25]);
+    const s0 = P.addFeature(part, 'sketch', { plane: top, sketch: sk0 }), base = P.addFeature(part, 'extrude', { sketch: s0.id, depth: 30 });
+    const { sk: ls, l } = lineSketch(30), lf = P.addFeature(part, 'sketch', { plane: front, sketch: ls });
+    const sk = S.newSketch(); S.addRect(sk, [-5, -5], [5, 5]);
+    const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: base.id, face: 'end' }, sketch: sk });
+    const f = P.addFeature(part, 'extrude', { sketch: s2.id, op: 'cut', end: 'upto', upto: plane(10), depth: 1, dir: { kind: 'line', sketch: lf.id, entity: l.id } });
+    const rr = run({ part, f });
+    ok(rr.results.get(f.id).status === 'ok' && rel(rr.stats.volume, 2500 * 30 - 100 * 20, 1e-9), `a Cut Up to a face: 100 · 20 removed: ${rr.stats?.volume?.toFixed(6)} ${msg(rr, f)}`);
+    const rt = run({ part: (() => { f.upto = plane(10, 20); return part; })(), f });
+    ok(rt.results.get(f.id).status === 'ok' && rt.stats.volume < 2500 * 30 && rt.stats.volume > 2500 * 30 - 100 * 30, `a Cut Up to a tilted face: ${rt.stats?.volume?.toFixed(6)} ${msg(rt, f)}`);
+  }
+  // refusals in words
+  const refuse = (mm, re, label) => { const x = run(mm); ok(x.results.get(mm.f.id).status === 'error' && re.test(msg(x, mm.f)), `${label}: ${msg(x, mm.f)}`); };
+  refuse(make(square, { end: 'upto', upto: { kind: 'fixed', n: [Math.cos(30 * D), -Math.sin(30 * D), 0], o: [80, 0, 0] } }), /parallel/i, 'a line parallel to the target plane');
+  refuse(make(square, { end: 'upto', upto: plane(-5) }), /behind/i, 'a target behind the sketch');
+  refuse(make(square, { end: 'vertex', vertex: { kind: 'fixed', p: [0, -5, 0] } }), /behind/i, 'a vertex behind the sketch');
+  refuse(make(square, { end: 'upto', two: true, upto: plane(25) }), /./, 'two directions');
+  {
+    const ring = (sk) => S.addCircle(sk, [15, 0], 12);   // a round post through the sketch plane, in the leaning boss's way
+    const x = blockAbove(ring, {}, -5, 65), rr = run(x);
+    ok(rr.results.get(x.f.id).status === 'error' && /curved|flat/i.test(msg(rr, x.f)), `the next face is curved: ${msg(rr, x.f)}`);
+  }
+  // the old words stay in the file for the other languages
+  ok(JSON.parse(fs.readFileSync(path.join(REPO, 'public_html/assets/apps/partcraft/dev/lang/en.json'), 'utf8'))['model.extrude_dir.end'], 'the old key stays');
 }
 
 console.log('== the file');
@@ -241,9 +307,20 @@ console.log('== Exact Solids builds it (0.16)');
   const ar = await buildExact(apart.part, KK, { checkpoints: false });
   ok(ar.bodies.length === 2 && rel(ar.stats.volume, 2000 + PI * 64 * 40 * c, 1e-6), `a round leaning boss apart from the plate: ${ar.bodies.length} bodies ${errs(ar)}`);
   freeBuild(KK, ar);
-  for (const [props, re, label] of [[{ twist: 30 }, /twist/, 'twist'], [{ taper: 3 }, /taper/, 'taper'], [{ end: 'next' }, /Along a line is not built yet/, 'up to next']]) {
+  for (const [props, re, label] of [[{ twist: 30 }, /twist/, 'twist'], [{ taper: 3 }, /taper/, 'taper']]) {
     const x = make(square, props), res = await buildExact(x.part, KK, { checkpoints: false });
     ok(res.results.get(x.f.id).status === 'error' && re.test(res.results.get(x.f.id).message), `${label} stays refused: ${res.results.get(x.f.id).message}`);
+  }
+  // 0.16 MW.1073: Up to a vertex and Up to a face parallel to the sketch are a plain height on the exact kernel; a slanted face and the next face are the mesh kernel's
+  const T30 = Math.tan(30 * D);
+  r = await exact(make(square, { end: 'vertex', vertex: { kind: 'fixed', p: [0, 40, 0] } }), 400 * 40, 1e-12, 'nurbs', 'Up to a vertex 40 up: exact');
+  if (r) { ok(r.faces.length === 6 && r.faces.every((x) => x.type === 'plane'), 'its faces are flat: ' + types(r)); freeBuild(KK, r); }
+  await exact(make(square, { end: 'upto', upto: { kind: 'fixed', n: [0, 1, 0], o: [0, 25, 0] } }), 10000, 1e-12, 'nurbs', 'Up to a plane parallel to the sketch: exact');
+  await exact(make(square, { end: 'offset', offset: 5, upto: { kind: 'fixed', n: [0, 1, 0], o: [0, 25, 0] } }), 8000, 1e-12, 'nurbs', 'Offset 5 short of it: exact');
+  for (const [props, label] of [[{ end: 'upto', upto: { kind: 'fixed', n: [Math.sin(20 * D), Math.cos(20 * D), 0], o: [0, 25, 0] } }, 'Up to a tilted plane'], [{ end: 'next' }, 'Up to the next face']]) {
+    const x = make(square, props);
+    let why = null; try { await buildExact(x.part, KK, { checkpoints: false }); } catch (e) { why = e.why || e.message; }
+    ok(why === 'extrude_to', `${label}: handed to the default kernel in words (${why})`);
   }
   clearCheckpoints(KK);
 }

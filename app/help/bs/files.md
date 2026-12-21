@@ -81,7 +81,7 @@ CivilCraft u oba slučaja radi samo na tvom računaru: otvaranje čita datoteku 
 
 1. Dok si na mreži, klikni {{ui:Save for offline}} na traci aplikacije na vrhu.
 2. Dugme broji ("Spašavanje 12 od 30") i zatim prikazuje {{ui:Offline ready}}. CivilCraft je mali (oko 0,6 MB), pa to traje tren. Spašena kopija uključuje ovu pomoć i primjer lokacije.
-3. Bez veze otvori istu adresu (ili oznaku te adrese). Sve radi, uključujući {{ui:Open the sample site}}.
+3. Bez veze otvori istu adresu (ili oznaku te adrese). Sve radi, uključujući {{ui:Try a sample file}}.
 
 Ostala stanja dugmeta:
 
@@ -91,7 +91,7 @@ Ostala stanja dugmeta:
 Klikni {{ui:Offline ready}} da vidiš kad je kopija spašena, uz dva izbora: {{ui:Save again (get the newest version)}} i {{ui:Remove the offline copy}}. Spasi ponovo prije posjete lokaciji da kopija odgovara najnovijoj verziji. Više u [Rad van mreže](common:offline).
 
 :::offline
-Van mreže si sada. Ako je CivilCraft spašen za rad van mreže, sve radi, uključujući primjer lokacije. Ako nije, nastavi raditi u ovoj kartici, ali je ne ponovo učitavaj dok nisi ponovo na mreži; bez spašene kopije, {{ui:Open the sample site}} ne uspijeva s porukom "Primjer lokacije nije mogao biti učitan".
+Van mreže si sada. Ako je CivilCraft spašen za rad van mreže, sve radi, uključujući primjer lokacije. Ako nije, nastavi raditi u ovoj kartici, ali je ne ponovo učitavaj dok nisi ponovo na mreži; bez spašene kopije, {{ui:Try a sample file}} ne uspijeva s porukom "Primjer lokacije nije mogao biti učitan".
 :::
 
 :::tip

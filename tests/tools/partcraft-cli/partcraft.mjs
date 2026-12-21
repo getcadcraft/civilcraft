@@ -30,6 +30,11 @@
  *   partcraft check     <part> [--strict]              the operator-discipline lint; a failed `expect` line of the part is an error (exit 1)
  *                       [--report <dir> [--size 800] [--no-step] [--no-pictures]]  also writes report.json (expect lines, soundness of the
  *                       triangles, volume, size, parameters), front/top/right/iso.png and part.step; a solid that is not closed or cuts itself is an error
+ *   partcraft drawing   <part> --out <file.dxf|.svg|.dwg> [--view front|top|right|left|back|bottom|iso|<view id>] [--no-hidden]
+ *                       [--tangent on|thin|off] [--overwrite]   one view of the part's drawing alone, at the part's true size, with no border,
+ *                       title block or dimensions (the default view is front; a part with no drawing gets the standard views); --no-hidden leaves
+ *                       the dashed edges out and --tangent sets the tangent edges, for this file only; built with the mesh kernel; exit 1 when the
+ *                       part has no solid, the view is unknown or the file exists (without --overwrite)
  *   partcraft report    <file> [--json]                the Open report of any file PartCraft opens (see `formats`): the format and its support level, what was
  *                       read, what was left out, what is wrong with the result; or the one kept in a part file; exit 1 when there are errors
  *   partcraft convert   <in> <out>                     any readable part file to .step .stp .stl .3mf .glb .3dm or .partcraft.json (the ending of <out> names
@@ -90,7 +95,7 @@ if (process.argv.some((a) => /\.py$/i.test(a)) && process.argv.includes('run') &
 const fmt = (v) => (typeof v === 'number' ? formatNumber(v) : String(v));
 
 // ---------------------------------------------------------------- arguments
-const VALUE_OPTS = new Set(['step', 'report', 'size', 'only', 'formats', 'zip', 'out', 'o', 'out-dir', 'set', 'script', 'tol', 'up', 'upto', 'table', 'prefer', 'steps', 'kernel', 'format', 'part', 'load', 'save-ws', 'budget', 'lib', 'lang']);
+const VALUE_OPTS = new Set(['step', 'report', 'size', 'only', 'formats', 'zip', 'out', 'o', 'out-dir', 'set', 'script', 'tol', 'up', 'upto', 'table', 'prefer', 'steps', 'kernel', 'format', 'part', 'load', 'save-ws', 'budget', 'lib', 'lang', 'view', 'tangent']);
 function parseArgs(argv) {
   const pos = [], opt = { set: [], load: [], outs: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -105,7 +110,7 @@ function parseArgs(argv) {
       if (v === undefined) throw new Usage(`--${k} needs a value.`);
       if (k === 'set' || k === 'load') opt[k].push(v); else opt[k === 'o' ? 'out' : k] = v;
       if (k === 'out' || k === 'o') opt.outs.push(v);
-    } else if (['json', 'strict', 'end', 'exact', 'chain', 'no-build', 'no-item', 'help', 'h', 'quiet', 'strict-rules', 'no-step', 'no-pictures', 'no-check'].includes(k)) opt[k === 'h' ? 'help' : k] = true;
+    } else if (['json', 'strict', 'end', 'exact', 'chain', 'no-build', 'no-item', 'help', 'h', 'quiet', 'strict-rules', 'no-step', 'no-pictures', 'no-check', 'no-hidden', 'overwrite'].includes(k)) opt[k === 'h' ? 'help' : k] = true;
     else throw new Usage(`Unknown option --${k}. Try partcraft --help.`);
   }
   return { pos, opt };
@@ -602,6 +607,49 @@ const commands = {
   },
 
   async rollback(pos, opt) { return roll(pos, opt, -1); },
+  /** 0.16 MW.1131: one view of the part's drawing alone at true size, as DXF, SVG or DWG (the app's own drawing code, no second hidden-line routine). */
+  async drawing(pos, opt) {
+    const [file] = pos;
+    if (!file || pos.length > 1) throw new Usage('partcraft drawing <part> --out <file.dxf|.svg|.dwg> [--view front] [--no-hidden] [--tangent on|thin|off] [--overwrite].');
+    if (!opt.out) throw new Usage('drawing needs --out <file.dxf|.svg|.dwg>.');
+    const format = path.extname(opt.out).slice(1).toLowerCase();
+    if (!['dxf', 'svg', 'dwg'].includes(format)) throw new Usage('--out ends in .dxf, .svg or .dwg.');
+    if (opt.tangent !== undefined && !['on', 'thin', 'off'].includes(opt.tangent)) throw new Usage('--tangent is on, thin or off.');
+    const problem = (m) => Object.assign(new Error(m), { problem: true });
+    const L = readInput(file), part = L.part;
+    if (fs.existsSync(opt.out) && !opt.overwrite) throw problem(`${opt.out} already exists: add --overwrite to replace it.`);
+    const DM = await import(DEV + 'drawing-model.js'), D = await import(DEV + 'drawing.js'), VA = await import(DEV + 'drawing-view-alone.js'), B = await import(DEV + 'bodies.js'), K = await import(DEV + 'kernel.js');
+    const d = JSON.parse(JSON.stringify(part.drawing || { section: null, detail: null, notes: [], rings: true }));
+    const name = opt.view === undefined ? 'front' : String(opt.view);
+    const std = ['front', 'top', 'right', 'iso'], more = ['left', 'back', 'bottom'];
+    let id = null;
+    if (std.includes(name) || DM.addedView(d, name)) id = name;
+    else id = (d.views || []).find((v) => v.type === 'standard' && v.std === name)?.id || null;
+    if (!id && !more.includes(name)) throw problem(`there is no view "${name}": front, top, right, left, back, bottom, iso${(d.views || []).length ? ' or one of the drawing\'s own (' + d.views.map((v) => v.id).join(', ') + ')' : ''}.`);
+    const { default: Module } = await import(pathToFileURL(path.join(VENDOR, 'manifold-3d/current/manifold.js')).href);
+    const M = await Module(); M.setup();
+    let regenOut = null, mesh = null;
+    try { regenOut = K.regenerate(part, M); mesh = B.exportBodies(part, regenOut, { hidden: false }).mesh; } catch (e) { throw problem(`the part does not build: ${e.message}`); }
+    if (!mesh || !mesh.positions?.length || !mesh.indices?.length) throw problem('the part has no solid to draw.');
+    if (!id) id = DM.addView(d, { type: 'standard', std: name });
+    DM.setLayout(d, id, { hidden: null });   // a view the drawing took off the sheet is the one asked for
+    if (!part.drawing) for (const k of std) if (k !== id) DM.setLayout(d, k, { hidden: true });   // the default drawing: this view alone to lay out
+    const set = await VA.withViewOverrides(d, id, { hiddenLines: opt['no-hidden'] ? false : undefined, tangent: opt.tangent });
+    let data, sheets;
+    try {
+      data = D.meshViews(mesh, { M, section: set.section || null, drawing: set, faces: regenOut.faces });
+      sheets = D.composeSheets(data, { name: part.name || 'Part', date: new Date(), drawing: set });
+    } catch (e) { throw problem(`the drawing could not be made: ${e.message}`); }
+    const q = sheets.find((x) => x.viewLines?.[id]);
+    if (!q) throw problem(`the view "${name}" has no room on the sheet.`);
+    let f;
+    try { f = await VA.viewFile(q, id, format, { title: part.name || '' }); } catch (e) { throw problem(e.message); }
+    fs.writeFileSync(opt.out, f.bytes);
+    const w = Math.round(f.w * 1e4) / 1e4, h = Math.round(f.h * 1e4) / 1e4;
+    say(`Wrote ${opt.out}: the ${name} view alone, ${w} x ${h} mm${opt['no-hidden'] ? ', hidden lines left out' : ''}.`);
+    finish(0, { written: [opt.out], view: id, width: w, height: h, format });
+  },
+
   /** 0.14 MW.391, 0.16 MW.950: the Open report of any file PartCraft opens, or the one kept in a part file; exit 1 on errors, 0 otherwise. */
   async report(pos, opt) {
     if (!pos[0] || pos.length > 1) throw new Usage('report <file> [--json]');

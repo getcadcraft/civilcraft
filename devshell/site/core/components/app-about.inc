@@ -37,6 +37,14 @@ if (shot_mode()) $__ab_ver = shot_version();   // ?shot=1: the release number on
       <label><span><?= Lang::e('shell.about.name') ?></span><input type="text" class="field-cc" name="name" required maxlength="120" autocomplete="name" value="<?= e($__member ? Auth::displayName($__member) : '') ?>"></label>
       <label><span><?= Lang::e('shell.about.email') ?></span><input type="email" class="field-cc" name="email" required maxlength="190" autocomplete="email" value="<?= e($__member['email'] ?? '') ?>"></label>
     </div>
+    <?php if (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.16', '>=')): /* MW.1212 (lab builds, and releases from 0.16; owner 2026-12-21: lab-first ships): what kind of report this is. Words: app-about-log.js keeps the English (EN table). */ ?>
+    <fieldset class="about-kind" data-about-kind>
+      <legend data-about-kind-title>What kind of report is it?</legend>
+      <label class="about-check"><input type="radio" name="about-kind" value="problem" checked> <span data-about-kind-word="problem">A problem</span></label>
+      <label class="about-check"><input type="radio" name="about-kind" value="idea"> <span data-about-kind-word="idea">An idea</span></label>
+      <label class="about-check"><input type="radio" name="about-kind" value="question"> <span data-about-kind-word="question">A question</span></label>
+    </fieldset>
+    <?php endif; ?>
     <label><span><?= Lang::e('shell.about.what') ?></span><textarea class="field-cc" data-about-text required maxlength="4200" rows="5" placeholder="<?= Lang::e('shell.about.what.hint') ?>"></textarea></label>
     <?php if (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.12.1', '>=')): /* FX.692: releases from 0.12.1. BK.148 (lab builds, where the Ask box and its history are): the report written from the history. app-about.js shows this once window.ccAssist is there. */ ?>
     <fieldset class="about-assist" data-about-assist hidden>
@@ -47,6 +55,15 @@ if (shot_mode()) $__ab_ver = shot_version();   // ?shot=1: the release number on
       <details class="about-see"><summary><?= Lang::e('shell.about.assist.excerpt.see') ?></summary><pre data-about-excerpt-view></pre></details>
       <?php endif; ?>
       <p class="about-hint"><?= Lang::e('shell.about.assist.note') ?></p>
+    </fieldset>
+    <?php endif; ?>
+    <?php if (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.16', '>=')): /* MW.1212 (lab builds, and releases from 0.16; owner 2026-12-21: lab-first ships): the activity log and a copy of the open file go with the report only when ticked (assets/js/app-about-log.js). The limit and the days are the intake's own (RevitShare, share_days 14). */ ?>
+    <fieldset class="about-assist about-pack" data-about-copy-box data-max-mb="<?= (int)RevitShare::maxMb() ?>" data-days="14">
+      <label class="about-check"><input type="checkbox" data-about-log> <span data-about-log-label>Attach the activity log</span></label>
+      <details class="about-see" data-about-log-see><summary data-about-log-sum>See what is sent</summary><pre data-about-log-view></pre></details>
+      <label class="about-check"><input type="checkbox" data-about-copy disabled> <span data-about-copy-label>Attach a copy of the open file</span></label>
+      <p class="about-hint" data-about-copy-info></p>
+      <p class="about-hint" data-about-pack-note></p>
     </fieldset>
     <?php endif; ?>
     <?php if (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.13', '>=')): /* ABT.2 (lab builds, and releases from 0.13; suggestion #2398): the picture that goes with the report, captured here and drawn on (assets/js/app-about-capture.js). The report then goes through the one intake with its Follow link. */ ?>

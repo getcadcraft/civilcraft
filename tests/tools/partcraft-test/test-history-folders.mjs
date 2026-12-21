@@ -250,5 +250,48 @@ console.log('== 0.15 MW.802: the steps of one body from an Exact Solids build');
   ok(of(a.id) === want([s1, a, hs, hole]) && of(c.id) === want([s4, c]), 'a rebuild from kept states says the same');
   clearCheckpoints();
 }
+console.log('== 0.16 MW.1046: what each step did, several bodies, moves only / other changes only (pure part)');
+{
+  const { madeBy } = await import(DEV + 'body-made.js');
+  const step = (id, type, extra = {}) => ({ id, type, name: id, ...extra });
+  const part = { features: [step('s1', 'sketch'), step('e1', 'extrude', { sketch: 's1' }), step('s2', 'sketch'), step('e2', 'extrude', { sketch: 's2' }), step('s3', 'sketch'), step('e3', 'extrude', { sketch: 's3' }),
+    step('m1', 'movebody'), step('pt', 'pathpattern'), step('fl', 'fillet'), step('sc', 'scalebody'), step('m2', 'movebody'), step('cb', 'combine'), step('sp', 'split'), step('rm', 'removebody')] };
+  const res = new Map(part.features.map((f) => [f.id, { status: 'ok' }]));
+  res.get('e1').made = [{ id: 'e1', from: [] }];
+  res.get('e2').made = [{ id: 'e2', from: [] }];
+  res.get('e3').made = [{ id: 'e3', from: [] }];
+  res.get('m1').made = [{ id: 'e3', from: ['e3'] }];
+  res.get('pt').made = [{ id: 'e2@pt#1', from: ['e2'] }, { id: 'e2@pt#2', from: ['e2'] }];
+  res.get('fl').made = [{ id: 'e2', from: ['e2'] }];
+  res.get('sc').made = [{ id: 'e1', from: ['e1'] }];
+  res.get('m2').made = [{ id: 'e3', from: ['e3'] }];
+  res.get('cb').made = [{ id: 'e1', from: ['e1', 'e3'] }]; res.get('cb').gone = ['e3'];
+  res.get('sp').made = [{ id: 'e1', from: ['e1'] }, { id: 'e1@sp#1', from: ['e1'] }];
+  res.get('rm').made = []; res.get('rm').gone = ['e2@pt#2'];
+  const deps = (f) => (f.sketch ? [f.sketch] : []);
+  const d = (ids) => { const m = HF.stepDeeds(part, res, ids); return Object.fromEntries([...m].map(([k, v]) => [k, HF.DEEDS.filter((w) => v[w]).map((w) => w + v[w]).join('+')])); };
+  const pin = d(['e3']);
+  ok(pin.e3 === 'made1' && pin.m1 === 'moved1' && pin.m2 === 'moved1' && pin.cb === 'removed1' && !pin.s3 && !pin.e1, `the pin: made, moved, moved, used up by the Combine (${JSON.stringify(pin)})`);
+  const one = d(['e1']);
+  ok(one.e1 === 'made1' && one.sc === 'changed1' && one.cb === 'changed1+removed1' && one.m1 === 'moved1' && one.sp === 'changed1', `a body with a Scale (change), a Combine (changed + removed) and a Split (the piece split off is another body) (${JSON.stringify(one)})`);
+  const br = d(['e2@pt#2']);
+  ok(br.pt === 'made1' && br.e2 === 'made1' && br.fl === 'changed1' && br.rm === 'removed1' && !br.sp, `a pattern copy is made by the pattern step; its source's steps count too; Remove body is removed (${JSON.stringify(br)})`);
+  ok(d(['e1@sp#1']).sp === 'made1+changed1' && d(['e1@sp#1']).sc === 'changed1', 'a piece a Split made: made by the Split, its source changes count');
+  ok(Object.keys(d(['zzz'])).length === 0 && HF.stepDeeds(part, new Map([['s1', { status: 'ok' }]]), ['e1']).size === 0, 'an unknown body, or a build without the record: no words');
+  const both = HF.bodySteps(part, res, ['e1', 'e3'], deps), a1 = HF.bodySteps(part, res, 'e1', deps), a3 = HF.bodySteps(part, res, 'e3', deps);
+  ok([...both].sort().join() === [...new Set([...a1, ...a3])].sort().join() && HF.bodySteps(part, res, [], deps).size === 0, 'two bodies: the union of each body\'s steps');
+  const run = (ids, deed) => {
+    const set = HF.bodySteps(part, res, ids, deps), dd = HF.stepDeeds(part, res, ids);
+    const q = { text: '', filters: new Set(['body']), body: ids, deed }, ctx = { inBody: (id) => set.has(id), deedOf: (id) => dd.get(id), result: () => ({}), usesOf: () => [], names: () => [] };
+    return part.features.filter((f) => HF.passes(f, q, ctx)).map((f) => f.id).join();
+  };
+  ok(run(['e3'], '') === 's3,e3,m1,m2,cb' && run(['e3'], 'moves') === 'm1,m2', `Moves only keeps the Move body steps (${run(['e3'], 'moves')})`);
+  ok(run(['e3'], 'other') === 's3,e3,cb', `Other changes only keeps the rest and the sketch it needs (${run(['e3'], 'other')})`);
+  ok(run('e3', 'moves') === 'm1,m2' && run(['e1', 'e3'], 'moves') === 'm1,m2', 'a single id still works as before; a list gives the same');
+  // madeBy: the ids that were there before and are in no later state
+  const A = {}, Bx = {}, look = new Map([[A, { names: ['a'], volume: 1, box: [0, 0, 0, 1, 1, 1] }], [Bx, { names: ['b'], volume: 1, box: [5, 0, 0, 6, 1, 1] }]]);
+  const mr = madeBy({ id: 'x', type: 'removebody' }, [{ id: 'a', b: A }, { id: 'b', b: Bx }], [{ id: 'a', b: A }], (e) => look.get(e.b));
+  ok(mr.length === 0 && JSON.stringify(mr.gone) === '["b"]', 'madeBy says which bodies vanished (list.gone) and the entries stay as they were');
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

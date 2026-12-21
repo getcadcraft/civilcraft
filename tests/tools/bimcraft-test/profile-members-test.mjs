@@ -128,6 +128,32 @@ export async function profileMembersMode({ APP, WebIFC, IfcModel, quiet }) {
   ed.modelChange(SM.setTrimsShown('plan:ABCDEFGHIJKLMNOPQRSTUV', false));
   const R3 = await open(ed.save());
   ok(SM.trimsShown(R3.w(), 'plan:ABCDEFGHIJKLMNOPQRSTUV') === false, 'kept in the file');
+  console.log('== MW.1081: a precast double tee as the section of a 12 m beam');
+  const PC = await imp('precast-shapes.js'), PRF = await imp('profiles.js');
+  const dt = { ...PC.precastProfile('doubletee', { width: 2400, depth: 600, flange: 50, stemfoot: 120, stemtop: 200, spacing: 1200 }, 'Double tee 2400 x 600'), id: 'dt1' };
+  ed.modelChange(SM.saveProfilesOp([...SM.readProfiles(B.w()), dt]));
+  ok(SM.readProfiles(B.w()).some((q) => q.id === 'dt1' && q.face === 'top'), 'the precast profile is kept in the project like any other');
+  ed.modelChange(BM.placeBeams({ storey: L1.guid, segs: [{ a: [0, 6000], b: [12000, 6000] }], shape: 'profile', profileId: 'dt1', material: 'concrete' }));
+  const dtBeam = BM.readBeams(B.w()).find((x) => x.profileId === 'dt1');
+  ok(dtBeam && near(dtBeam.width, 2400) && near(dtBeam.depth, 600), 'the beam is 2400 x 600 (box centered, flange top at the top of the box)', dtBeam && [dtBeam.width, dtBeam.depth]);
+  const handArea = 2400 * 50 + 2 * ((120 + 200) / 2) * 550;   // 296000 mm2
+  const text2 = Buffer.from(ed.save()).toString('latin1');
+  const areas2 = [...text2.matchAll(/IFCQUANTITYAREA\('CrossSectionArea',\$,\$,([0-9.E+-]+)/g)].map((m) => Number(m[1]));
+  ok(areas2.some((a) => near(a, handArea / 1e6, 1e-6) || near(a, handArea, 1)), 'CrossSectionArea 296000 mm2 (0.296 m2) in the file: ' + areas2.join(', '));
+  const vols = [...text2.matchAll(/IFCQUANTITYVOLUME\('NetVolume',\$,\$,([0-9.E+-]+)/g)].map((m) => Number(m[1]));
+  ok(vols.some((v) => near(v, 0.296 * 12, 1e-4) || near(v, 296000 * 12000, 1e3)), 'NetVolume = area x 12 m = 3.552 m3: ' + vols.join(', '));
+  ok(PRF.validateProfile(dt).ok, 'validateProfile ok on it');
+  const hcp = PC.precastProfile('hollowcore', PC.precastStart('hollowcore'), 'Plank');
+  const hmesh = SW.sweepMesh(PRF.cleanProfile({ ...hcp, id: 'hc' }), [{ pts: [[0, 2000, 0], [6000, 2000, 0]], closed: false }], {});
+  const htris = hmesh.tris.flatMap((t3) => t3.flatMap((i) => hmesh.points[i]));
+  const hsec = RV.projectView([{ key: 600, cls: 'IfcBeam', tris: htris }], { dir: [1, 0], cut: { o: [3000, 0] }, far: 3000, walls: [], openings: [], scale: 50, trims: [{ key: 600, guid: 'g', kind: 'beam', material: 'Concrete' }] });
+  const hrow = hsec.cuts.find((c) => c.key === 600);
+  ok(hrow && hrow.loops.length === 7, 'a section line through the hollow-core plank cuts one outline and six open cores (7 loops)', hrow?.loops?.length);
+  const hh = hrow?.layers?.[0]?.hatch || [];
+  let inCore = 0; for (let i = 0; i + 3 < hh.length; i += 4) { for (const l of hrow.loops.slice(1)) { const q = [(hh[i] + hh[i + 2]) / 2, (hh[i + 1] + hh[i + 3]) / 2]; if (PRF.inRing(q, l)) inCore++; } }
+  ok(hh.length > 8 && inCore === 0, 'the hatch of the cut leaves the six cores open', [hh.length, inCore]);
+  ed.undo(); ed.undo();
+  ok(!SM.readProfiles(B.w()).some((q) => q.id === 'dt1'), 'two Undos take the beam and the profile away');
   console.log(bad ? 'FAILED ' + bad : 'all ok');
   return bad ? 1 : 0;
 }

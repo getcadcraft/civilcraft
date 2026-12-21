@@ -24,7 +24,7 @@ I-CivilCraft isebenza njengamanje njengesakhiwo sesiphequluli sokuqala esisadalw
 
 1. Vula i-CivilCraft esiphequluleni sakho.
 2. Linda kuze iskrini sigcwale: ibha yamathuluzi phezulu, iphaneli ngakwesobunxele, ipulani phakathi, nephaneli **Izakhiwo** ngakwesokudla.
-3. Ipulani elingenalutho libonisa ibhokisi elithi **Qala ngamaphoyinti okuhlola**. Lidwe izinyathelo zokuqala futhi linesixhumanisi, {{ui:Open the sample site}}.
+3. Ipulani elingenalutho libonisa ibhokisi elithi **Qala ngamaphoyinti okuhlola**. Lidwe izinyathelo zokuqala futhi linesixhumanisi, {{ui:Try a sample file}}.
 
 Ukuze usebenzise i-CivilCraft ngaphandle kokuxhumeka kamuva, chofoza {{ui:Save for offline}} embhalweni wohlelo beseulinda {{ui:Offline ready}}. Ifaka lo siza, indawo yesampula, namalabhulali e-3D ne-GIS. Bheka [Ngaphandle kwe-inthanethi](common:offline). Cindezela {{key:F1}} noma chofoza {{ui:Help}} noma nini ukuze uvule lo siza ngasemuva kwe-app.
 
@@ -32,7 +32,7 @@ Ukuze usebenzise i-CivilCraft ngaphandle kokuxhumeka kamuva, chofoza {{ui:Save f
 
 Indawo yesampula ngumhlola omncane ngamafidi e-US: amaphoyinti angu-276 ngamakhoordinethi e-state plane, umgogodla, umjula onomugqa wokugeleza kanye nezinhlangothi ezimbili zebhange. Ifika ne-app, ngakho ungalandela ngaphandle kwefayela lakho.
 
-1. Chofoza {{ui:Open the sample site}} kwibhokisi epulanini.
+1. Chofoza {{ui:Try a sample file}} kwibhokisi epulanini.
    Ingxoxo **Ngenisa amaphoyinti** iyavuleka. Ithi "amaphoyinti angu-276 afundwe njenge-PNEZD (kusuka emugqeni wekhanda), ahlukaniswe ngamakhefu." futhi ibonisa imigqa yokuqala.
 2. Chofoza {{ui:Import}}.
    Ipulani ligcwala ngamaphoyinti, ama-contour nomphetho womphezulu. Ibha yesimo ngaphansi ithi amaphoyinti angeniswe kanye nokuthi umphezulu unonxantathu malini (546).

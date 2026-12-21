@@ -443,6 +443,155 @@ export async function designMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(rows.length === 4 && near(rows[2].seat, 200) && rows[2].supportKind === 'column' && near(rows[3].seat, 150) && rows[3].supportKind === 'beam' && near(rows[0].seat, 200), 'column seat 200, girder seat 150, the girder on its columns', rows.map((r) => [r.seat, r.supportKind]));
   }
 
+  // ---------------------------------------------------------------------------------------------------------------- 0.16 MW.1041 Door clearance
+  console.log('== Door clearance: door-clear.js (pure) and the model reading');
+  {
+    const DCL = await mod('door-clear.js'), MM = await mod('mep-model.js'), EQ = await mod('mep/equipment.js'), CL = await mod('model-columns.js');
+    const sw = [[0, -50], [900, -50], [900, 850], [0, 850]];
+    const door = { guid: 'd', name: 'D', storey: 1, a: [0, 0], b: [900, 0], t: 100, height: 2100, swing: sw, sides: 'known' };
+    const A = DCL.doorAreas(door, { doorLanding: 900 });
+    ok(A.swing && A.swing.every((q) => q[1] >= 49.9) && A.landings.length === 2 && near(A.landings[0][2][1], 950) && near(A.landings[1][2][1], -950), 'swing trimmed to outside the wall face (y 50 up); landings 900 deep from each face', A);
+    const th = (y0, y1, z0, z1, x0 = 100, x1 = 800, extra = {}) => ({ guid: 't', kind: 'pipe', name: 'p', storey: 1, poly: rect(x0, y0, x1, y1), z0, z1, ...extra });
+    const run1 = (t, lim = { doorLanding: 900 }, d = door) => DCL.doorClearFindings({ doors: [d], things: [t] }, lim).findings;
+    let f = run1(th(200, 380, 250, 350));
+    ok(f.length === 1 && f[0].kind === 'door.swing' && f[0].level === 'act' && near(f[0].figures[0].value, 180) && f[0].draw.kind === 'area' && f[0].guids.join() === 'd,t', 'a thing 180 deep into the swing: one swing finding to act on, reaches in 180', f);
+    ok(run1(th(200, 380, 2100, 2300)).length === 0 && run1(th(200, 380, 2099, 2300)).length === 1, 'height rule at its edge: z0 = door height passes, 1 mm under it is a finding');
+    ok(run1(th(200, 380, -300, 0)).length === 0 && run1(th(200, 380, -300, 1)).length === 1, 'height rule at the floor: z1 = 0 passes, 1 mm over is a finding');
+    ok(run1(th(200, 380, 0, 100), undefined, { ...door, storey: 2 }).length === 0, 'another level: no finding');
+    ok(run1(th(50, 59, 0, 100, 100, 800)).length === 0 && run1(th(50, 61, 0, 100, 100, 800)).length === 1, 'a touch under 10 mm is none, 11 mm is a finding');
+    ok(run1(th(-40, 40, 0, 100)).length === 0, 'a pipe inside the wall thickness lies outside both landings: none');
+    f = run1(th(-300, -100, 0, 100));
+    ok(f.length === 1 && f[0].kind === 'door.landing' && f[0].level === 'look' && near(f[0].figures[0].value, 200, 1e-6), 'on the landing of the side it does not swing to: a landing finding to look at', f);
+    ok(run1(th(-300, -100, 0, 100), { doorLanding: 0 }).length === 0 && run1(th(200, 380, 250, 350), { doorLanding: 0 }).length === 1, 'landing 0: the landing finding is gone and the swing finding stays');
+    f = run1(th(200, 380, 0, 100, 100, 300));
+    ok(f.length === 1 && f[0].kind === 'door.swing', 'a thing in both the swing and its landing: one finding, the swing wins');
+    const slide = { ...door, swing: null, sides: 'both' };
+    f = run1(th(-900, -700, 0, 200, 0, 900), { doorLanding: 300 }, slide);
+    ok(f.length === 1 && f[0].kind === 'door.landing', 'no swing known: landing at least as deep as the door is wide (900 although 300 typed)', f);
+    ok(run1(th(200, 380, 0, 200), { doorLanding: 900 }, slide).every((x) => x.kind === 'door.landing'), 'a door with no swing never gives a swing finding');
+    // all four hand and face pairs against the plan symbol's own arc
+    for (const face of ['left', 'right']) for (const hand of ['a', 'b']) {
+      const op = { kind: 'door', typeKey: 'door-single', offset: 1000, width: 900, face, hand }, wl = { a: [0, 0], b: [5000, 0], t: 100, bulge: 0, len: 5000 };
+      const sym = MO.openingSymbol(op, wl), hinge = sym.arcs[0].c;
+      const A2 = DCL.doorAreas({ guid: 'x', a: [1000, 0], b: [1900, 0], t: 100, swing: sym.poly, sides: 'known' }, { doorLanding: 900 });
+      const side = face === 'left' ? 1 : -1, ys = A2.swing.map((q) => q[1] * side);
+      ok(A2.swing && Math.min(...ys) >= 49.9 && Math.max(...ys) > 700 && A2.swing.every((q) => q[0] >= 999.9 && q[0] <= 1900.1) && near(hinge[0], hand === 'a' ? 1038.1 : 1861.9, 1) && hinge[1] * side > 0, 'hand ' + hand + ' face ' + face + ': the swing is on the ' + face + ' side of the wall, beyond its face, the hinge at the ' + (hand === 'a' ? 'start' : 'end') + ' jamb', { hinge, ys });
+    }
+    // double door: both leaves' reach
+    { const sym = MO.openingSymbol({ kind: 'door', typeKey: 'door-double', offset: 1000, width: 1500, face: 'left', hand: 'a' }, { a: [0, 0], b: [5000, 0], t: 100, bulge: 0, len: 5000 });
+      const A2 = DCL.doorAreas({ guid: 'x', a: [1000, 0], b: [2500, 0], t: 100, swing: sym.poly, sides: 'known' }, { doorLanding: 900 });
+      ok(sym.arcs.length === 2 && A2.swing && Math.max(...A2.swing.map((q) => q[1])) > 600 && Math.max(...A2.swing.map((q) => q[1])) < 800, 'a double door: two arcs, the swing area as deep as one leaf', A2.swing); }
+    // the model: a room, a hinged door, runs, equipment, a column
+    const e = await fresh(1), lv = lvId(e, 0), lg = lvGuid(e, 0);
+    const before = checks(e).findings.map((x) => x.id).sort().join('|');
+    const rw = room(e, 0, 0, 0, 6000, 4000);
+    const dg = opening(e, { wall: rw[0], typeKey: 'door-single', offset: 2000, width: 900, height: 2000, hand: 'a', face: 'left' });
+    const dcOf = (ed, lim) => checks(ed, lim).findings.filter((x) => x.group === 'doorclear');
+    ok(dcOf(e).length === 0 && input(e).doors.length === 1 && input(e).doors[0].sides === 'known' && input(e).doors[0].swing.length === 4, 'a door and nothing near it: no finding; the input reads the door with its swing');
+    doOp(e, MM.placeRun({ storey: lg, ...MM.runDefaults('pipe', 'cw'), points: [[1500, 500, 300], [3500, 500, 300]] }));
+    f = dcOf(e);
+    ok(f.length === 1 && f[0].kind === 'door.swing' && f[0].vars.what === 'pipe' && f[0].figures[0].unit === 'mm' && f[0].guids.length === 2 && f[0].draw.points.length >= 3, 'a pipe run 300 above the floor through the swing: one swing finding, the pipe and the door', f);
+    const runId = readRunGuid(e);
+    doOp(e, MM.changeRun(runId, { points: [[1500, 500, 2300], [3500, 500, 2300]] }));
+    ok(dcOf(e).length === 0, 'the pipe raised to 2,300 over a 2,000 door: the finding is gone');
+    doOp(e, CL.placeColumns({ storey: lg, points: [[2450, -400]], shape: 'rect', width: 300, depth: 300, height: 2500, topLevel: '' }));
+    f = dcOf(e);
+    ok(f.length === 1 && f[0].kind === 'door.landing' && f[0].level === 'look' && f[0].vars.what === 'column', 'a column 400 in front on the side the door does not swing to: a landing finding to look at', f);
+    ok(dcOf(e, { doorLanding: 0 }).length === 0, 'landing typed 0: it is gone');
+    doOp(e, EQ.placeEquipment({ storey: lg, kind: 'pump', values: {}, x: 2450, y: 400, z: 0 }));
+    f = dcOf(e);
+    ok(f.some((x) => x.kind === 'door.swing' && x.vars.what === 'equipment'), 'a piece of equipment in the swing: a swing finding', f);
+    ok(before !== undefined && checks(e).counted.doors === 1 && checks(e).findings.length >= dcOf(e).length, 'the findings count in the result; counted.doors is 1');
+    const base = await fresh(1); const rw2 = room(base, 0, 0, 0, 6000, 4000); opening(base, { wall: rw2[0], typeKey: 'door-single', offset: 2000, width: 900, height: 2000 });
+    const g0 = checks(base).findings.filter((x) => x.group !== 'doorclear').map((x) => x.id).sort().join('|');
+    doOp(base, MM.placeRun({ storey: lvGuid(base, 0), ...MM.runDefaults('pipe', 'cw'), points: [[1500, 500, 300], [3500, 500, 300]] }));
+    ok(checks(base).findings.filter((x) => x.group !== 'doorclear').map((x) => x.id).sort().join('|') === g0, 'the other groups list the same findings with and without the pipe');
+    // a sliding door with a duct across its landing; a pipe in the wall; a double door with equipment
+    const s2 = await fresh(1), rw3 = room(s2, 0, 0, 0, 6000, 4000);
+    opening(s2, { wall: rw3[0], typeKey: 'door-sliding', offset: 2000, width: 1800, height: 2000 });
+    doOp(s2, MM.placeRun({ storey: lvGuid(s2, 0), ...MM.runDefaults('duct', 'supply'), points: [[1500, 600, 100], [4200, 600, 100]] }));
+    f = dcOf(s2);
+    ok(f.length === 1 && f[0].kind === 'door.landing' && f[0].vars.what === 'duct', 'a sliding door with a duct across its landing at floor height: a landing finding and no swing finding', f);
+    doOp(s2, MM.placeRun({ storey: lvGuid(s2, 0), ...MM.runDefaults('pipe', 'cw'), points: [[1000, 0, 300], [5000, 0, 300]] }));
+    ok(dcOf(s2).length === 1, 'a pipe inside the wall thickness gives nothing');
+    const s3 = await fresh(1), rw4 = room(s3, 0, 0, 0, 6000, 4000);
+    opening(s3, { wall: rw4[0], typeKey: 'door-double', offset: 2000, width: 1500, height: 2000 });
+    doOp(s3, EQ.placeEquipment({ storey: lvGuid(s3, 0), kind: 'pump', values: {}, x: 2300, y: 400, z: 0 }));
+    ok(dcOf(s3).some((x) => x.kind === 'door.swing' && x.vars.what === 'equipment'), 'a piece of equipment in a double door\'s swing: found');
+    // a linked model's door (lane 3): the link is read where it is and carried through its placement; with no link nothing is read
+    { const LS = await mod('link-source.js'), arch = await fresh(1), aw = room(arch, 0, 0, 0, 6000, 4000);
+      opening(arch, { wall: aw[0], typeKey: 'door-single', offset: 2000, width: 900, height: 2000 });
+      const host = await fresh(1), M = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10000, 0, 0, 1];
+      doOp(host, MM.placeRun({ storey: lvGuid(host, 0), ...MM.runDefaults('pipe', 'cw'), points: [[11900, 300, 300], [13000, 300, 300]] }));
+      LS.setLinkProvider(() => [{ id: 'link-1', name: 'arch.ifc', w: W(arch), m: M }]);
+      const ld = LS.linkDoors('links');
+      ok(ld.length === 1 && near(ld[0].a[0], 12000, 1) && near(ld[0].b[0], 12900, 1) && near(ld[0].a[1], 0, 1), 'the linked door\'s jambs come through the link\'s placement: x 12000 to 12900', ld);
+      const f2 = dcOf(host);
+      ok(f2.length === 1 && f2[0].kind === 'door.landing' && f2[0].vars.door.includes('arch.ifc') && f2[0].guids[0] === ld[0].guid, 'a host pipe across the linked door: a landing finding that names the linked model', f2);
+      LS.setLinkProvider(null);
+      ok(dcOf(host).length === 0 && input(host).doors.length === 0, 'link unloaded: no door read, no finding, nothing fails'); }
+    // a furnished room: a bed (furniture) in the swing is the Fit check's, not Door clearance's
+    { const FO = await mod('family-ops.js'), fe = await fresh(1), fw = room(fe, 0, 0, 0, 6000, 4000);
+      opening(fe, { wall: fw[0], typeKey: 'door-single', offset: 2000, width: 900, height: 2000 });
+      doOp(fe, FO.placeFamily({ storey: lvGuid(fe, 0), family: 'fam-bed', x: 2450, y: 700, rot: 0 }));
+      ok(FO.readFamilyElements(W(fe)).length === 1 && input(fe).things.length === 0 && dcOf(fe).length === 0, 'a bed standing in the door\'s swing: no Door clearance finding (the Fit check has it)', input(fe).things.length); }
+    function readRunGuid(ed) { return DR.readThings ? (() => { const w = W(ed); return MM.readRuns(w)[0].guid; })() : null; }
+  }
+
+  console.log('== 0.16: a level no stair reaches, and the compare of two lists of findings');
+  { const DD = await mod('design-diff.js'), lv = (e) => kinds(checks(e), 'nostairlevel');
+    const e1 = await fresh(1);
+    doOp(e1, MF.placeDrawnFloor({ storey: lvGuid(e1, 0), points: rect(0, 0, 4000, 4000), kind: 'wood', thickness: 200, offset: 0, use: 'floor' }));
+    ok(lv(e1).length === 0, 'one level: no level finding');
+    const e2 = await fresh(2);
+    ok(lv(e2).length === 0, 'two levels with no floor and no room: none asked for a stair');
+    doOp(e2, MF.placeDrawnFloor({ storey: lvGuid(e2, 0), points: rect(0, 0, 4000, 4000), kind: 'wood', thickness: 200, offset: 0, use: 'floor' }));
+    ok(lv(e2).length === 0, 'floor on the lower level only: none');
+    doOp(e2, MF.placeDrawnFloor({ storey: lvGuid(e2, 1), points: rect(0, 0, 4000, 4000), kind: 'wood', thickness: 200, offset: 0, use: 'floor' }));
+    const a = lv(e2);
+    ok(a.length === 1 && a[0].vars.name === 'Level 2' && a[0].level === 'look' && a[0].group === 'stairs' && a[0].guids.length === 0 && a[0].id === 'nostairlevel:lvl:' + lvId(e2, 1), 'floors on both levels, no stair: the upper level is listed', a);
+    doOp(e2, ST.placeStair({ level: lvGuid(e2, 0), kind: 'straight', start: [1000, 1000], angle: 0, width: 920, riserMax: 190, tread: 260, well: false }));
+    ok(lv(e2).length === 0, 'a stair between them: gone');
+    const e3 = await fresh(2);
+    for (const i of [0, 1]) doOp(e3, MF.placeDrawnFloor({ storey: lvGuid(e3, i), points: rect(0, 0, 4000, 4000), kind: 'wood', thickness: 200, offset: 0, use: 'floor' }));
+    doOp(e3, RA.placeRamp({ storey: lvGuid(e3, 0), start: [0, 0], angle: 0, width: 1200, slope: 14, rise: 3000 }));
+    ok(lv(e3).length === 0, 'a ramp that ends on the upper level: gone', lv(e3));
+    // two buildings: the same level names, each judged in its own building
+    const base = { stairs: [], ramps: [], slabs: [], rooms: [{ storey: 1 }, { storey: 2 }, { storey: 3 }, { storey: 4 }], levels: [{ storey: 1, name: 'L1', elev: 0, building: 'A' }, { storey: 2, name: 'L2', elev: 3000, building: 'A' }, { storey: 3, name: 'L1', elev: 0, building: 'B' }, { storey: 4, name: 'L2', elev: 3000, building: 'B' }] };
+    let g = DC.stairLevelChecks(base);
+    ok(g.length === 2 && g.map((x) => x.storey).sort().join() === '2,4', 'two buildings: one finding each', g);
+    g = DC.stairLevelChecks({ ...base, stairs: [{ ends: [{ storey: 1 }, { storey: 2 }] }] });
+    ok(g.length === 1 && g[0].storey === 4, 'a stair in the first building does not serve the second', g);
+    const F = (kind, id, extra = {}) => ({ group: 'rooms', kind, id: kind + ':' + id, ...extra });
+    const d = DD.diffFindings([F('nodoor', 'a'), F('small', 'b')], [F('nodoor', 'a'), F('nodoorin', 'c')]);
+    ok(d.added.length === 1 && d.added[0].id === 'nodoorin:c' && d.cleared.length === 1 && d.cleared[0].id === 'small:b' && d.kept.length === 1, 'diffFindings: one added, one cleared, one kept', d);
+    const z = DD.diffFindings(null, undefined);
+    ok(!z.added.length && !z.cleared.length && !z.kept.length, 'diffFindings: empty or missing lists give nothing'); }
+
+  console.log('== 0.16 MW.1153: a room smaller than the area you type');
+  { const sq = (x, a, name, extra = {}) => ({ guid: 'r' + x, storey: 1, name, labels: [name], area: a * 1e6, poly: [[x * 10000, 0], [x * 10000 + 1000, 0], [x * 10000 + 1000, 1000], [x * 10000, 1000]], walls: ['w' + x], ...extra });
+    const withDoor = (rooms) => ({ rooms, walls: [], openings: [], doorPoints: rooms.map((r) => ({ storey: 1, points: [r.poly[0]] })), stairs: [], ramps: [], slabs: [], levels: [] });
+    const rs = (rooms, limits) => DC.runDesignChecks(withDoor(rooms), limits);
+    ok(DC.DESIGN_START.roomLive === 6.5 && DC.DESIGN_UNITS.roomLive === 'm2' && DC.BASIS_FIELD.roomsmall === 'roomLive', 'the limit starts at 6.5 m2, is an area, and the finding rests on it');
+    let r2 = rs([sq(1, 5.2, 'Bedroom 2')]), f = kinds(r2, 'roomsmall')[0];
+    ok(kinds(r2, 'roomsmall').length === 1 && f.level === 'look' && f.group === 'rooms' && f.vars.name === 'Bedroom 2' && near(fig(f, 'area'), 5.2, 1e-9) && f.guids.includes('rBedroom') === false && f.guids.includes('r1') && f.guids.includes('w1') && /:small$/.test(f.id), '5.2 m2 "Bedroom 2": one look finding with its area, room and walls', f);
+    ok(kinds(r2, 'nodoor').length === 0, 'the room has a way in: only the size is said');
+    ok(kinds(rs([sq(1, 6.5, 'Bedroom')]), 'roomsmall').length === 0 && kinds(rs([sq(1, 6.4999, 'Bedroom')]), 'roomsmall').length === 1, 'exactly 6.5 m2 is not under the figure');
+    ok(kinds(rs([sq(1, 5.2, 'Bedroom 2')], { roomLive: 5 }), 'roomsmall').length === 0, 'typing 5 clears it');
+    ok(kinds(rs([sq(1, 5.2, 'Bedroom 2')], { roomLive: 0 }), 'roomsmall').length === 0 && DC.cleanLimits({ roomLive: 0 }).problems.length === 0 && DC.cleanLimits({ roomLive: 0 }).from.roomLive === 'yours', 'typing 0 switches it off and is allowed');
+    ok(DC.cleanLimits({ roomLive: 101 }).problems[0]?.field === 'roomLive' && DC.cleanLimits({ roomLive: -1 }).problems.length === 1, 'out of range [0, 100] is refused');
+    ok(kinds(rs([sq(1, 7, 'Bedroom 2')], { roomLive: 8 }), 'roomsmall').length === 1, 'typing 8 finds a 7 m2 room');
+    r2 = rs([sq(1, 1.2, 'Cell')]); ok(kinds(r2, 'roomsmall').length === 0 && r2.counted.rooms === 0, '1.2 m2 is under the room start: no room, no finding');
+    const names = ['Bath', 'WC', 'Toilet', 'Closet', 'Wardrobe', 'Store', 'Storage', 'Pantry', 'Hall', 'Corridor', 'Landing', 'Utility', 'Laundry', 'Garage', 'Plant', 'Master Bath', 'baño', 'Salle de bain', 'Couloir', 'Pasillo'];
+    ok(names.every((n) => kinds(rs([sq(1, 3, n)]), 'roomsmall').length === 0) && DC.SMALL_ROOM_WORDS.includes('closet'), 'left-out names give no finding at any size', names.filter((n) => kinds(rs([sq(1, 3, n)]), 'roomsmall').length));
+    ok(['Study', 'Bedroom 3', 'Kitchen', 'Storey 2 office', ''].every((n) => kinds(rs([sq(1, 3, n)]), 'roomsmall').length === 1), 'other names, and a room with no name, are checked');
+    const a = rs([sq(1, 5.2, 'Bedroom 2')]), b = rs([sq(1, 5.2, 'Bedroom 2')]);
+    ok(kinds(a, 'roomsmall')[0].id === kinds(b, 'roomsmall')[0].id, 'the id is stable between runs');
+    const bs = DC.basisOf('roomsmall', DC.cleanLimits({}).from), by = DC.basisOf('roomsmall', DC.cleanLimits({ roomLive: 5 }).from);
+    ok(bs.kind === 'ours' && !bs.yours && by.kind === 'ours' && by.yours, 'basis: our start figure, then yours once typed');
+    ok(DC.roomAreaText(6.5) === '6.5 m²' && DC.roomAreaText(8) === '8 m²' && DC.roomAreaText(6.5, true) === '69.965 ft²', 'the limit in words: m2, or ft2 for an imperial model', [DC.roomAreaText(6.5), DC.roomAreaText(6.5, true)]);
+    ok(['dc.f.roomsmall.title', 'dc.f.roomsmall.why', 'dc.f.roomsmall.noname', 'dc.limit.room_live'].every((k) => typeof LANG[k] === 'string') && /\{min\}/.test(LANG['dc.f.roomsmall.title']) && !/complies|meets the code|compliant|regulation/i.test(LANG['dc.f.roomsmall.why']), 'words exist and name no code'); }
+
   console.log('\ndesign checks: ' + good + ' passed, ' + bad + ' failed');
   return bad ? 1 : 0;
 }

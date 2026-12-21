@@ -4,7 +4,7 @@
  * browser-match-copy.mjs — MW.244 in the real page, /lab, headless: Match properties (a wall to another wall, Undo, an unticked
  * height, a door skipped, a window drag) and Copy to levels (walls, doors and a column of level 1 to levels 2 to 4, one Undo; a door
  * alone onto a level with no wall there).
- *   flock /var/lock/cadcraft-browser.lock nice -n 10 timeout 600 node tools/bimcraft-test/browser-match-copy.mjs [--shots <dir>]      run as root (a test admin session)
+ *   flock -w 1500 /var/lock/cmp-browser.lock tools/gpu-remote/run.sh --session mw1040 --lab --timeout 600 -- tools/bimcraft-test/browser-match-copy.mjs
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,15 +18,11 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimmatch'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const { launch, labCookie } = await import('../gpu-remote/browser.mjs');   // MW.1040: runs on the workstation through tools/gpu-remote/run.sh --lab
+const browser = await launch({ webgl: true });
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+await ctx.addCookies(labCookie());
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
@@ -223,6 +219,71 @@ try {
   F = await floors();
   ok(F[0].kind === F[1].kind, 'clicking the other room gives its floor the type', { F, status: await status() });
   await page.keyboard.press('Escape');
+
+  console.log('== 8 Pipe and duct runs go along (MW.1040)');
+  await page.selectOption('[data-model-level]', String(L1)); await settled();
+  // a fresh model of four levels: runs alone, then walls and runs together
+  await page.evaluate(async () => {
+    const M = await import('/assets/apps/bimcraft/dev/mep-model.js'), A = window.bimcraftMep.api, lv = A.S.data.levels[0].guid;
+    const cw = M.runDefaults('pipe', 'cw', '1/2');
+    const put = (spec) => window.bimcraftMep.commit(M.placeRun({ storey: lv, ...spec }), { label: 'run', verb: 'drew' });
+    put({ ...cw, points: [[0, 12000, 2400], [6000, 12000, 2400]], valves: [{ s: 3000, kind: 'ball' }] });
+    put({ ...cw, points: [[1500, 15000, 2400], [1500, 12000, 2400]] });
+    put({ ...cw, points: [[4500, 15000, 2400], [4500, 12000, 2400]] });
+    put({ kind: 'duct', system: 'supply', shape: 'rect', w: 300, h: 200, points: [[0, 18000, 2700], [3000, 18000, 2700], [3000, 21000, 2700]] });
+  });
+  await settled(); await page.waitForTimeout(800); await settled();
+  const mepRuns = () => S(() => window.bimcraftMep.state.runs.map((r) => ({ guid: r.guid, storey: r.storey, kind: r.kind, system: r.system, size: r.size, points: r.points, parts: r.parts.length, valves: r.valves.length })));
+  let RS = await mepRuns();
+  const L1id = (await data()).levels[0].id;
+  const r1 = RS.filter((x) => x.storey === L1id);
+  ok(r1.length === 4 && r1.every((x) => x.parts), 'four runs with parts on level 1', r1.length);
+  const parts1 = r1.reduce((a, x) => a + x.parts, 0), valves1 = r1.reduce((a, x) => a + x.valves, 0);
+  const sysBefore = await S(() => new Set(window.bimcraftMep.state.runs.map((r) => r.kind + ':' + r.system)).size);
+  const pickRuns = (list) => S((guids) => { const A = window.bimcraftMep.api, k = A.kb(); A.host.select(window.bimcraftMep.state.runs.filter((r) => guids.includes(r.guid)).flatMap((r) => r.parts.map((p) => k + p))); }, list);
+  await page.click('[data-mtool="select"]'); await settled();
+  await pickRuns(r1.map((x) => x.guid)); await page.waitForTimeout(500);
+  await shot('8a-picked');
+  await page.click('[data-edit-menu] > summary'); await page.click('[data-edit-menu] [data-act="copy-levels"]');
+  await page.waitForSelector('[data-ctl-dialog]');
+  ok(await page.isVisible('[data-ctl-runs-note]'), 'the dialog notes what is not copied');
+  ok(await page.isDisabled('[data-ctl-level="Level 1"]'), 'the runs\' own level is not offered');
+  await page.click('[data-ctl-above]');
+  await shot('8b-dialog');
+  await page.click('[data-ctl-ok]'); await page.waitForTimeout(600); await settled(); await page.waitForTimeout(600); await settled();
+  const st8 = await status();
+  ok(/Level 2: 4 runs; Level 3: 4 runs; Level 4: 4 runs/.test(st8), 'the status line gives the runs per level', st8);
+  RS = await mepRuns();
+  const lv8 = (await data()).levels;
+  for (const l of lv8.slice(1)) {
+    const c = RS.filter((x) => x.storey === l.id);
+    ok(c.length === 4 && c.reduce((a, x) => a + x.parts, 0) === parts1 && c.reduce((a, x) => a + x.valves, 0) === valves1, l.name + ': four runs, the same parts and valves as level 1', { n: c.length, parts: c.reduce((a, x) => a + x.parts, 0), parts1 });
+    ok(c.every((x) => r1.some((o) => o.kind === x.kind && o.size === x.size && JSON.stringify(o.points) === JSON.stringify(x.points))), l.name + ': same points, same height above the level');
+  }
+  ok(await S(() => new Set(window.bimcraftMep.state.runs.map((r) => r.kind + ':' + r.system)).size) === sysBefore, 'the same systems, not new ones');
+  await page.selectOption('[data-model-level]', String(lv8[1].id)); await settled(); await page.waitForTimeout(500);
+  await shot('8c-level2');
+  await page.selectOption('[data-model-level]', String(L1id)); await settled();
+  await undo();
+  RS = await mepRuns();
+  ok(RS.length === 4 && RS.every((x) => x.storey === L1id), 'one Undo removes every copy', RS.length);
+  await page.click('[data-act="redo"]'); await page.waitForTimeout(400); await rebuilt(); await settled(); await page.waitForTimeout(500); await settled();
+  RS = await mepRuns();
+  ok(RS.length === 16, 'Redo brings them back', RS.length);
+  await undo();
+  // walls and runs together, one step
+  D = await data();
+  const wallIds = D.walls.map((x) => x.id);
+  await S(([guids, ids]) => { const A = window.bimcraftMep.api, k = A.kb(); A.host.select([...window.bimcraftMep.state.runs.filter((r) => guids.includes(r.guid)).flatMap((r) => r.parts.map((p) => k + p)), ...ids.map((id) => k + id)]); }, [r1.map((x) => x.guid), wallIds]);
+  await page.waitForTimeout(400);
+  await page.click('[data-edit-menu] > summary'); await page.click('[data-edit-menu] [data-act="copy-levels"]');
+  await page.waitForSelector('[data-ctl-dialog]');
+  await page.check('[data-ctl-level="Level 2"]');
+  await page.click('[data-ctl-ok]'); await page.waitForTimeout(600); await settled(); await page.waitForTimeout(600); await settled();
+  const st9 = await status();
+  ok(/Level 2: \d+ walls.*4 runs/.test(st9), 'walls and runs in one step; the line counts both', st9);
+  await shot('8d-both');
+  await undo();
 } catch (e) { fail++; console.log('  FAIL ' + (e.stack || e)); await shot('error'); }
 const real = problems.filter((p) => !(throttled.size && /429/.test(p)));
 ok(!real.length, 'no console or page errors', real.slice(0, 6));

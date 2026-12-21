@@ -123,6 +123,14 @@ section('circular pattern');
   ok(near(v, 4 * BLOCK), 'count 4, skip [4]: copy 4 does not exist, all 4 blocks are built');
 }
 
+section('a skipped place in a layer (MW.1020)');
+{
+  const f = { type: 'lpattern', count: 3, spacing: 20, count2: 2, spacing2: 30, layers: 3, layerSpacing: 15, skip: [8, 17, 18] };
+  ok(SK.copyTotal(f) === 18 && SK.copiesMade(f) === 15 && [...SK.activeSkips(f)].join() === '8,17', '18 places: 8 and 17 act, 18 is beyond');
+  const c = { type: 'cpattern', count: 6, angle: 360, layers: 4, layerSpacing: 10, skip: [6, 23] };
+  ok(SK.copyTotal(c) === 24 && SK.copiesMade(c) === 21, 'circular 6 x 4: place 6 (layer 1, on the original) can be skipped');
+}
+
 section('file: save, open, version, damaged lists');
 {
   const { part, p } = base('lpattern', { count: 5, spacing: 20, dir: { kind: 'world', axis: 'x' } });

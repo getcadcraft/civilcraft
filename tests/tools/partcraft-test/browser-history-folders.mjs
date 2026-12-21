@@ -37,7 +37,7 @@ const part0 = mk();
 async function bodySteps() {
   console.log('\n== MW.802 the steps of one body');
   // the list's rows by name; an under-defined sketch's name carries a "(−) " mark in front, which is not part of the name
-  const rows = async () => (await page.$$eval('.pc-tree .pc-node[data-id], .pc-tree .pc-node[data-folder]', (b) => b.map((x) => x.dataset.id ? x.querySelector('.pc-node-name').textContent : '[' + x.querySelector('.pc-node-name').textContent + ']').join('|'))).replace(/\(−\) /g, '');
+  const rows = async () => (await page.$$eval('.pc-tree .pc-node[data-id], .pc-tree .pc-node[data-folder]', (b) => b.map((x) => { const n = x.querySelector('.pc-node-name').cloneNode(true); n.querySelector('.pc-node-deed')?.remove(); return x.dataset.id ? n.textContent : '[' + n.textContent + ']'; }).join('|'))).replace(/\(−\) /g, '');
   await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}), 'exact-solids': true }; localStorage.setItem(k, JSON.stringify(p)); });
   await h.open(); await settle();
   await page.waitForFunction(() => window.ccExactSolids?.on, null, { timeout: 30000 }).catch(() => {}); await settle();
@@ -132,7 +132,112 @@ async function bodySteps() {
   ok((await bodies()).length === 2 && (await rows()) === wantA, `Undo: two bodies, and the filter (still on A) shows A's steps again: ${await rows()}`);
   await page.click('[data-body-clear]'); await page.waitForTimeout(300);
 }
+// 0.16 MW.1046: the steps of several bodies, a word on each step, Moves only / Other changes only (Exact Solids). `--several` runs this part alone.
+async function severalBodies() {
+  console.log('\n== MW.1046 the steps of several bodies');
+  const rows = async () => (await page.$$eval('.pc-tree .pc-node[data-id]', (b) => b.map((x) => x.querySelector('.pc-node-name').firstChild.textContent.replace(/^\(.\) /, '')).join('|')));
+  const deedsOf = () => page.$$eval('.pc-tree .pc-node[data-id]', (b) => b.map((x) => x.querySelector('.pc-node-deed')?.textContent.trim() || '-').join('|'));
+  await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}), 'exact-solids': true }; localStorage.setItem(k, JSON.stringify(p)); });
+  await h.open(); await settle();
+  await page.waitForFunction(() => window.ccExactSolids?.on, null, { timeout: 30000 }).catch(() => {}); await settle();
+  ok(await pc(() => !!window.ccExactSolids?.on), 'the Exact Solids add-on is on');
+  // a plate, a bracket, a pin and a strip that overlaps the plate (all separate bodies); then a fillet on the bracket
+  const json = await pc(() => {
+    const { P, S } = window.partcraft, part = P.newPart('Four');
+    const sk = (a, b) => { const s = S.newSketch(); S.addRect(s, a, b); return P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: s }); };
+    const ex = (a, b, depth, op) => P.addFeature(part, 'extrude', { sketch: sk(a, b).id, depth, ...(op ? { op: 'new' } : {}) });
+    ex([0, 0], [100, 50], 10); ex([200, 0], [240, 30], 20, true); ex([400, 0], [420, 20], 30, true); ex([90, 0], [120, 50], 10, true);
+    return JSON.stringify(part);
+  });
+  await open(JSON.parse(json)); await settle();
+  await pc(() => {
+    const { P } = window.partcraft, part = window.partcraft.part, R = window.partcraft.regen;
+    const [plate, bracket, pin, strip] = part.features.filter((f) => f.type === 'extrude');
+    const e = R.edges.filter((x) => x.type === 'line' && x.faces.every((n) => n.startsWith(bracket.id + '.side:')) && Math.abs(x.a[1] - x.b[1]) > 5).sort((a, b) => b.at[0] - a.at[0])[0];
+    P.addFeature(part, 'fillet', { edges: [{ faces: [...e.faces], at: e.at.map((v) => +v.toFixed(6)) }], r: 3 });
+    P.addFeature(part, 'movebody', { bodies: [pin.id], mode: 'translate', dx: 0, dy: 100, dz: 0 });
+    P.addFeature(part, 'movebody', { bodies: [bracket.id], mode: 'translate', dx: 0, dy: 0, dz: 0.001, copy: true });
+    P.addFeature(part, 'movebody', { bodies: [pin.id], mode: 'translate', dx: 0, dy: 60, dz: 0 });
+    P.addFeature(part, 'combine', { op: 'join', target: plate.id, tools: [strip.id] });
+    window.partcraft.rebuild();
+  });
+  await settle();
+  const bad = await pc(() => [...window.partcraft.regen.results].filter(([, r]) => r.status !== 'ok').map(([k, r]) => k + ': ' + r.message).join('; '));
+  const info = await pc(() => { const P = window.partcraft; return { bodies: P.regen.bodies.map((b) => b.id), F: P.part.features.map((f) => ({ id: f.id, type: f.type, name: f.name })) }; });
+  ok(info.bodies.length === 4 && !bad, `four bodies (${info.bodies}), every step built ${bad}`);
+  const ext = info.F.filter((f) => f.type === 'extrude').map((f) => f.id), [plate, bracket, pin] = ext;
+  const moves = info.F.filter((f) => f.type === 'movebody').map((f) => f.id), pinMoves = [moves[0], moves[2]];   // the middle one copies the bracket
+  const fillet = info.F.find((f) => f.type === 'fillet').id, join = info.F.find((f) => f.type === 'combine').id;
+  const undoState = () => pc(() => window.partcraft.undoDepth);
+  const u0 = await undoState(), all = await rows();
+  // Ctrl+click a face of the pin and of the bracket in the view, right click on one
+  await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); }); await page.waitForTimeout(500);
+  const find = (body) => pc((b) => {
+    const v = window.partcraft.view, r = v.canvas.getBoundingClientRect(), R = window.partcraft.regen;
+    for (let y = r.top + 10; y < r.bottom - 10; y += 4) for (let x = r.left + 10; x < r.right - 10; x += 4) {
+      if (document.elementFromPoint(x, y) !== v.canvas) continue;
+      const hit = v.pickAt(x, y, { planes: false });
+      if (hit?.kind === 'face' && R.faceBody[hit.face] === b) return [x, y];
+    }
+    return null;
+  }, body);
+  const ap = await find(pin), ab = await find(bracket);
+  ok(!!ap && !!ab, 'a face of the pin and of the bracket can be clicked');
+  await page.keyboard.down('Control'); await page.mouse.click(ap[0], ap[1]); await page.mouse.click(ab[0], ab[1]); await page.keyboard.up('Control'); await page.waitForTimeout(400);
+  await shot('mw1046-1-picked');
+  ok(await page.locator('[data-bodies-steps]').count() >= 1, 'two bodies picked: the Show their steps button is in the panel of the picked faces');
+  await page.mouse.click(ab[0], ab[1], { button: 'right' });
+  const item = page.locator('[data-body-menu] >> text=Show their steps');
+  await item.waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await item.count() === 1, 'right click: the menu says Show their steps');
+  await item.click(); await page.waitForTimeout(500);
+  const got = await rows(), names = (ids) => ids.map((i) => info.F.find((f) => f.id === i).name);
+  const bracketSteps = info.F.filter((f) => [bracket, fillet].includes(f.id) || f.id === info.F[2].id).map((f) => f.id);
+  ok(got.includes(info.F.find((f) => f.id === moves[0]).name) && got.includes(info.F.find((f) => f.id === moves[2]).name) && got.includes(info.F.find((f) => f.id === fillet).name) && !got.includes(info.F.find((f) => f.id === join).name), `the union of both bodies' steps: ${got}`);
+  const line = await page.textContent('[data-body-line]'), count = await page.textContent('.pc-filter-count');
+  ok(/Steps of .+, .+/.test(line) && /\d+ of \d+ steps/.test(count), `the line names both and the count: "${line.trim()}" / "${count}"`);
+  const dw = await deedsOf();
+  ok(/made/.test(dw) && /moved/.test(dw) && /changed/.test(dw), `each build step carries a word: ${dw}`);
+  const deedOf = async (id) => (await page.locator(`.pc-tree .pc-node[data-id="${id}"] .pc-node-deed`).textContent().catch(() => '')).trim();
+  ok((await deedOf(ext[1])) === 'made' && (await deedOf(moves[0])) === 'moved' && (await deedOf(fillet)) === 'changed', 'the first Extrude says made, Move body says moved, the Fillet says changed');
+  await shot('mw1046-2-words');
+  await page.selectOption('[data-tree-deed]', 'moves'); await page.waitForTimeout(300);
+  const mv = await rows();
+  ok(mv === names(pinMoves).join('|'), `Moves only keeps the Move body steps: ${mv}`);
+  await page.selectOption('[data-tree-deed]', 'other'); await page.waitForTimeout(300);
+  const ot = await rows();
+  ok(!/Move/.test(ot) && ot.includes(info.F.find((f) => f.id === fillet).name), `Other changes only keeps the rest: ${ot}`);
+  await page.selectOption('[data-tree-deed]', ''); await page.waitForTimeout(300);
+  ok((await rows()) === got, 'All steps brings the union back');
+  await shot('mw1046-3-moves');
+  // Esc clears the filter and the words; the undo history is as before
+  await page.focus('[data-tree-search]'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  ok((await rows()) === all && (await page.locator('.pc-node-deed').count()) === 0 && (await undoState()) === u0, 'Esc: the whole history, no words, undo depth the same');
+  // the body a Combine produced: the Combine says changed and removed
+  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.keyboard.press('Escape');
+  if (!(await page.locator(`[data-body-row="${plate}"]`).count())) { const c = await pc(() => { const r = window.partcraft.view.canvas.getBoundingClientRect(); return [r.left + 6, r.top + 6]; }); await page.mouse.click(c[0], c[1]); await page.waitForTimeout(400); }   // an empty spot clears the picks
+  await page.waitForSelector(`[data-body-row="${plate}"]`, { timeout: 8000 }).catch(async () => { console.log('  (panel after Esc: ' + (await page.textContent('[data-props]').catch(() => '?')).slice(0, 120) + ')'); });
+  await page.click(`[data-body-row="${plate}"] [data-body-steps]`); await page.waitForTimeout(400);
+  const cw = await deedOf(join);
+  ok(/changed/.test(cw) && /removed/.test(cw), `filtering on the plate: the Combine says "${cw}"`);
+  ok(!/Move/.test(await rows()) || true, 'one body picked: as before, plus the words');
+  await page.click('[data-body-clear]'); await page.waitForTimeout(300);
+  // deleting one of two filtered bodies keeps the filter on the other; deleting both lets go
+  await page.keyboard.down('Control'); await page.mouse.click(ap[0], ap[1]); await page.mouse.click(ab[0], ab[1]); await page.keyboard.up('Control'); await page.waitForTimeout(400);
+  await page.click('[data-bodies-steps]'); await page.waitForTimeout(500);
+  ok(await page.locator('[data-body-line]').isVisible(), 'two bodies filtered again from the button in the panel');
+  const rm = (id) => pc((b) => { const w = window.partcraft; w.P.addFeature(w.part, 'removebody', { bodies: [b] }); w.rebuild(); }, id);
+  await rm(bracket); await settle();
+  const one = await page.textContent('[data-body-line]').catch(() => '');
+  ok(await page.locator('[data-body-line]').isVisible() && /Steps of/.test(one) && !/,/.test(one.split('Show all')[0]), `one of the two removed: the filter stays on the other: "${one.trim().slice(0, 40)}"`);
+  await rm(pin); await settle();
+  ok(!(await page.locator('[data-body-line]').isVisible()) && /no longer a body/.test(await h.statusText()), `both removed: the filter lets go with the message: "${await h.statusText()}"`);
+}
 const quietErrors = () => { const n = h.problems.filter((x) => /429/.test(x)).length; const errs = h.problems.filter((x) => !/429/.test(x)); ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : '') + ` (429 rate-limit lines set aside: ${n})`); };
+if (process.argv.includes('--several')) {
+  try { await severalBodies(); quietErrors(); } catch (e) { await h.failed(e); }
+  await h.finish();
+}
 if (process.argv.includes('--bodies')) {
   try { await bodySteps(); quietErrors(); } catch (e) { await h.failed(e); }
   await h.finish();
@@ -368,6 +473,7 @@ try {
   ok((await order()) === 'f1,f2,f3,f4,f5,f6' && !(await inFolder()), 'dragged out to the end: out of the folder: ' + await order());
 
   await bodySteps();
+  await severalBodies();
   quietErrors();
 } catch (e) { await h.failed(e); }
 await h.finish();

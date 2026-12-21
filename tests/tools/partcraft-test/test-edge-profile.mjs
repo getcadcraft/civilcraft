@@ -160,5 +160,92 @@ for (const [bit, more] of [[{ kind: 'roundover', r: 6 }, {}], [{ kind: 'roundove
   let threw = false; try { P.readPart(broken); } catch { threw = true; }
   ok(threw, 'a file with a bad bit is refused');
 }
+
+// ---- 0.16 MW.1112 Outward: a foot or brim added along the picked edges
+{
+  const BOXV = 60 * 40 * 30, bx = () => prism([[0, 0], [60, 0], [60, 40], [0, 40]], 30), b0 = build(bx());
+  const closedMesh = (mesh) => { const I = mesh.indices, use = new Map(); for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = I[i + k], b = I[i + (k + 1) % 3], key = a < b ? a + ',' + b : b + ',' + a; const u = use.get(key) || [0, 0]; u[a < b ? 0 : 1]++; use.set(key, u); } return [...use.values()].every(([x, y]) => x === 1 && y === 1); };
+  const box3 = (mesh) => { const P3 = mesh.positions, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P3.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P3[i + k]); hi[k] = Math.max(hi[k], P3[i + k]); } return [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]]; };
+  const sec = (bit) => { const o = E.outwardShape(bit, 256), a = Math.abs(E.areaOf(o.poly)); return { a, c: Math.abs(E.centroidX(o.poly)) }; };
+  const out = (part, edges, bit, more = {}) => add(part, edges, bit, { outward: true, ...more });
+  ok(near(b0.stats.volume, BOXV, 1e-3) && edgesAt(b0, 0).length === 4 && edgesAt(b0, 30).length === 4, 'box 60 x 40 x 30, four bottom and four top edges');
+  for (const [bit, label] of [[{ kind: 'cove', r: 5 }, 'Cove 5'], [{ kind: 'chamfer', a: 45, h: 5 }, 'Wedge 5 at 45']]) {
+    for (const [y, where] of [[0, 'bottom (a foot)'], [30, 'top (a brim)']]) {
+      const part = bx(), f = out(part, edgesAt(b0, y), bit), r = build(part), res = r.results.get(f.id), q = sec(bit);
+      const want = q.a * (200 + 8 * q.c), got = r.stats.volume - BOXV;
+      ok(res.status === 'ok' && near(got, want, 0.01 * want), `${label} on the four ${where} edges: added ${got.toFixed(2)} of ${want.toFixed(2)} (${res.message || ''})`);
+      const [bw, bh, bd] = box3(r.mesh);
+      ok(near(bw, 70, 0.02) && near(bd, 50, 0.02) && near(bh, 30, 0.02) && closedMesh(r.mesh), `${label} ${where}: 70 x 50 x 30 and one closed solid`);
+      ok(r.faces.some((x) => x.type === 'plane' && near(Math.abs(x.n[1]), 1, 1e-6) && near(x.area, 70 * 50, 1) && x.name === r.faces.find((z) => z.type === 'plane' && near(z.n[1], y ? 1 : -1, 1e-6) && z.area > 3000)?.name), `${label} ${where}: the base face grew to 70 x 50 and keeps one name`);
+      if (bit.kind === 'cove') ok(r.faces.some((x) => x.name?.startsWith(f.id + '.blend:') && x.type === 'cylinder' && near(x.r, 5, 1e-6)), 'the cove face is named, radius 5');
+      else ok(r.faces.some((x) => x.name?.startsWith(f.id + '.bevel:') && x.type === 'plane'), 'the slope face is named');
+    }
+  }
+  // the slope is 45 degrees: a section through the foot's middle (x = 30): the wedge face's normal
+  {
+    const part = bx(), f = out(part, edgesAt(b0, 0), { kind: 'chamfer', a: 45, h: 5 }), r = build(part);
+    const sl = r.faces.find((x) => x.name?.startsWith(f.id + '.bevel:'));
+    ok(sl && near(Math.abs(sl.n[1]), Math.SQRT1_2, 1e-6), 'wedge: the slope leans 45 degrees');
+  }
+  // one edge only: the ends are square
+  {
+    const part = bx(), long = edgesAt(b0, 0).find((e) => near(e.len, 60, 1e-4)), f = out(part, [long], { kind: 'cove', r: 5 }), r = build(part), q = sec({ kind: 'cove', r: 5 });
+    ok(r.results.get(f.id).status === 'ok' && near(r.stats.volume - BOXV, q.a * 60, 0.01 * q.a * 60) && closedMesh(r.mesh), 'one edge alone: the foot is its section x its length (ends square)');
+  }
+  // two edges meeting at an outside corner: mitered
+  {
+    const part = bx(), es = edgesAt(b0, 0), long = es.find((e) => near(e.len, 60, 1e-4)), short = es.find((e) => near(e.len, 40, 1e-4) && (V3(e.a, long.a) || V3(e.a, long.b) || V3(e.b, long.a) || V3(e.b, long.b)));
+    const f = out(part, [long, short], { kind: 'cove', r: 5 }), r = build(part), q = sec({ kind: 'cove', r: 5 });
+    const want = q.a * (100 + 2 * q.c);
+    ok(r.results.get(f.id).status === 'ok' && near(r.stats.volume - BOXV, want, 0.01 * want) && closedMesh(r.mesh), `two edges at an outside corner: ${(r.stats.volume - BOXV).toFixed(2)} of ${want.toFixed(2)}`);
+  }
+  // flip: a collar on the wall
+  {
+    const part = bx(), f = out(part, edgesAt(b0, 0), { kind: 'cove', r: 5 }, { flip: true }), r = build(part);
+    ok(r.results.get(f.id).status === 'ok' && r.stats.volume > BOXV + 100 && closedMesh(r.mesh) && !near(box3(r.mesh)[1], 30, 0.5), 'flip: the other face is the base, the part grows the other way');
+  }
+  // an L-shaped block: five outside corners and one inside
+  {
+    const part = prism([[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]], 18), l0 = build(part), LV = l0.stats.volume;
+    const f = out(part, edgesAt(l0, 0), { kind: 'cove', r: 4 }), r = build(part), q = sec({ kind: 'cove', r: 4 }), want = q.a * (400 + 8 * q.c);
+    ok(r.results.get(f.id).status === 'ok' && near(r.stats.volume - LV, want, 0.012 * want) && closedMesh(r.mesh), `L block, six bottom edges (one inside corner): ${(r.stats.volume - LV).toFixed(2)} of ${want.toFixed(2)}`);
+    // the concave vertical edge refuses Outward, in words that point to Fillet
+    const inside = l0.edges.find((e) => e.type === 'line' && near(e.len, 18, 1e-4) && near(e.a[0], 40, 1e-4) && near(Math.abs(e.a[2]), 40, 1e-4));
+    const p2 = prism([[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]], 18), g = out(p2, [inside], { kind: 'cove', r: 4 }), r2 = build(p2), m = r2.results.get(g.id);
+    ok(m.status === 'error' && /Use Fillet/.test(m.message), 'an inside edge with Outward is refused, pointing to Fillet: ' + m.message);
+  }
+  // a shape that is not Cove or Wedge, a bad flag
+  {
+    const part = bx(), f = out(part, edgesAt(b0, 0), { kind: 'cove', r: 5 });
+    f.bit = { name: '', kind: 'roundover', r: 5, s: 0 };
+    const r = build(part);
+    ok(r.results.get(f.id).status === 'error' && /Cove or a Wedge/.test(r.results.get(f.id).message), 'Outward on a round-over is refused in words: ' + r.results.get(f.id).message);
+    const json = JSON.parse(P.toJSON(part)); let threw = false; try { P.readPart(json); } catch { threw = true; }
+    ok(threw, 'a file with Outward on a round-over is refused');
+  }
+  // the file
+  {
+    const part = bx(), f = out(part, edgesAt(b0, 0), { kind: 'cove', r: 5 }), r = build(part), json = P.toJSON(part), back = P.readPart(JSON.parse(json));
+    ok(JSON.parse(json).version === 153 && back.features.at(-1).outward === true && near(build(back).stats.volume, r.stats.volume, 1e-6), 'saved and opened again: version 153 (an older PartCraft would cut), same volume');
+    const cut = bx(); add(cut, edgesAt(b0, 0), { kind: 'cove', r: 5 });
+    ok(JSON.parse(P.toJSON(cut)).version === 116 && !/outward/.test(P.toJSON(cut)), 'a step without Outward still writes version 116 and no key');
+    const c = build(cut);
+    ok(near(BOXV - c.stats.volume, sec({ kind: 'cove', r: 5 }).a * 0 + E.areaOf(E.outlineOf('cove', { r: 5 }, 16)) * 200 - 8 * E.areaOf(E.outlineOf('cove', { r: 5 }, 16)) * E.centroidX(E.outlineOf('cove', { r: 5 }, 16)), 0.1), 'the cut Cove is unchanged');
+    // the radius typed as 8: the foot grows to 76 x 56
+    f.bit.r = 8; const r8 = build(part), [w8, , d8] = box3(r8.mesh);
+    ok(r8.results.get(f.id).status === 'ok' && near(w8, 76, 0.02) && near(d8, 56, 0.02), `Cove 8 rebuilds the foot at ${w8.toFixed(2)} x ${d8.toFixed(2)}`);
+  }
+}
+{
+  // a negative Fillet radius or Chamfer distance names where the outward one is
+  const part = prism([[0, 0], [60, 0], [60, 40], [0, 40]], 30), b = build(part), e = edgesAt(b, 0)[0];
+  for (const [type, key] of [['fillet', 'r'], ['chamfer', 'd']]) {
+    const f = P.addFeature(part, type, { edges: [BR.edgeRef(e)], [key]: 2 }); f[key] = -2;
+    const m = build(part).results.get(f.id);
+    ok(m.status === 'error' && /Edge profile › Outward/.test(m.message) && /more than zero/.test(m.message), `${type} with ${key} -2: ${m.message}`);
+    part.features.pop();
+  }
+}
+function V3(p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-4; }
 console.log(bad ? `edge-profile: ${bad} failed, ${pass} passed` : `edge-profile: all ${pass} passed`);
 process.exit(bad ? 1 : 0);

@@ -68,6 +68,45 @@ export async function run({ ok, close, section, APP }) {
     ok(m.faceCorners(0).every((h) => col(m, h).join() === '0,0,1,1'), 'hard: a face whose middle is inside the brush is painted');
   }
 
+  section('paint colors: Linear edge (MW.1145)');
+  {
+    const white = [1, 1, 1, 1];
+    const run = (edge, mode = 'paint', pre) => {
+      const m = grid(16), S = new Painter(m);
+      S.fill(null, white);
+      if (pre) pre(S, m);
+      S.strokeStart();
+      dab(S, { p: [8, 8, 0], r: 4, edge, color: red, mode });
+      return (i, j) => atVert(m, j * 17 + i)[1];   // green falls as red rises over white
+    };
+    const lin = run('linear'), soft = run('soft');
+    ok(close(lin(8, 8), 0, 1e-6), 'Linear: the middle is fully red');
+    ok(close(1 - lin(10, 8), 0.5, 1e-6), 'Linear: half the radius is half red', String(1 - lin(10, 8)));
+    ok(close(1 - lin(9, 8), 0.75, 1e-6), 'Linear: a quarter of the radius is three quarters red', String(1 - lin(9, 8)));
+    ok(lin(12, 8) === 1 && lin(13, 8) === 1, 'Linear: at the rim and past it white');
+    ok(close(1 - soft(10, 8), 0.5, 1e-6) && close(1 - soft(9, 8), 1 - 3 / 16 + 2 / 64 > 0 ? 0.84375 : 0, 1e-6), 'Soft: unchanged (0.5 at half, 0.84375 at a quarter)', String(1 - soft(9, 8)));
+    // Blend with Linear over a half-red base: the same straight weight
+    const bl = run('linear', 'blend', (S) => S.fill(null, [1, 1, 1, 1]));
+    ok(close(1 - bl(10, 8), 0.5, 1e-6), 'Blend with Linear: half red at half the radius');
+    const er = (() => {
+      const m = grid(16), S = new Painter(m);
+      S.fill(null, red);
+      S.strokeStart(); dab(S, { p: [8, 8, 0], r: 4, edge: 'linear', mode: 'erase' });
+      return atVert(m, 8 * 17 + 10)[1];
+    })();
+    ok(close(er, 0.5, 1e-6), 'Erase with Linear: half back to white at half the radius', String(er));
+    const sm = (() => {
+      const m = grid(16), S = new Painter(m);
+      S.fill(null, white);
+      S.strokeStart(); dab(S, { p: [8, 8, 0], r: 1.2, edge: 'even' });
+      const e = (ed) => { const mm = m; return ed; };
+      S.strokeStart();
+      let n = S.dab({ strength: 1, mode: 'smooth', edge: 'linear', p: [8, 8, 0], r: 4, sym: '' });
+      return n;
+    })();
+    ok(sm > 0, 'Smooth with Linear runs and changes corners', String(sm));
+  }
+
   section('paint colors: smooth, pick, symmetry');
   {
     const m = grid(10), S = new Painter(m);

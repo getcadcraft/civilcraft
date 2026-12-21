@@ -330,6 +330,8 @@ export function createDispatcher(opts = {}) {
           return true;
         };
         const ctx = { group: t.group, client, session, tool: t.name, log: entry, preview, suggest: false, args: copy, signal, progress };
+        let ask = null;
+        try { ask = !preview && t.group === 'edit' && opts.ask ? opts.ask(session) : null; } catch { ask = null; }   // read in the app at call time, never from the request
         let r;
         if (preview) {
           // AI-CONNECT-SPEC § 2.3: native → rollback → validate; nothing is changed
@@ -345,15 +347,21 @@ export function createDispatcher(opts = {}) {
           } else if (t.previewTarget) r = { preview: true, applied: false, would: await t.previewTarget(copy, ctx) };
           else if (t.group === 'save' || t.group === 'export') r = { preview: true, applied: false, would: { validated: true, path: typeof copy.path === 'string' ? copy.path : null, overwrite: copy.overwrite === true, note: 'The arguments are valid and the permission is allowed. Nothing was written.' } };
           else return fail(t.name + ' has no preview.', 'refused', 'unsupported', { next: ['Call it without preview only if the person has asked for the change.'] });
-        } else if (t.group === 'edit' && !al.has('edit') && al.has('suggest')) {
+        } else if (t.group === 'edit' && ((!al.has('edit') && al.has('suggest')) || (al.has('edit') && opts.suggest && ask && ask.mode && ask.mode !== 'never' && typeof ask.holds === 'function'))) {
+          const suggestOnly = !al.has('edit');
           if (!opts.suggest) return fail('This app cannot record suggestions yet, so ' + t.name + ' is not run.', 'refused', 'unsupported', { next: ['Ask the person to allow Edit, or call ' + t.name + ' with preview: true to show what it would do.'] });
           let would;
           if (t.preview) would = await t.preview(copy, ctx);
           else if (t.rollbackPreview && rollbackOn()) { const token = await opts.rollback.begin(ctx); try { would = await t.run(copy, ctx); } finally { ctx.would = would; await opts.rollback.rollback(token, ctx); } }
-          ctx.suggest = true;
-          const cs = await opts.suggest(t, copy, { ...ctx, would });
-          r = { suggested: true, applied: false, changeSet: cs && cs.id !== undefined ? cs.id : cs, ...(would !== undefined ? { would } : {}), notes: ['Nothing changed yet: the person accepts or rejects this suggestion in the app.'] };
-          entry.outcome = 'suggested';
+          // Balanced level: with Edit allowed the change is made unless the person's setting holds it (what its preview says it adds, changes and removes; no preview = held)
+          const held = suggestOnly || ask.mode === 'always' || ask.holds(t.name, would, copy) === true;
+          if (!held) r = await t.run(copy, ctx);
+          else {
+            ctx.suggest = true;
+            const cs = await opts.suggest(t, copy, { ...ctx, would });
+            r = { suggested: true, applied: false, changeSet: cs && cs.id !== undefined ? cs.id : cs, ...(would !== undefined ? { would } : {}), notes: ['Nothing changed yet: the person accepts or rejects this suggestion in the app.', ...(suggestOnly ? [] : ['This change was held by the person\'s "' + (ask.mode === 'always' ? 'ask me for every change' : 'balanced') + '" setting: they decide in the app.'])] };
+            entry.outcome = 'suggested';
+          }
         } else if (t.group === 'read' && extra.signal) {
           // a read tool that never looks at the signal is let go at once; its result, if it ever comes, is dropped
           const gone = new Promise((_, no) => { const f = () => no(extra.signal.reason || new ToolError('failed', 'The call was canceled.')); if (extra.signal.aborted) f(); else extra.signal.addEventListener('abort', f, { once: true }); });

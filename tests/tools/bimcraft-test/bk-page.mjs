@@ -22,6 +22,7 @@ export async function openLab({ tag, units = 'mm', settings = null, viewport = {
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   let pass = 0, fail = 0;
   const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } return !!c; };
+  if (!launcher && process.env.CC_GPU_REMOTE === '1') launcher = await import('../gpu-remote/browser.mjs');   // run by tools/gpu-remote/run.sh: the workstation's Chrome, no local playwright there
   let browser, cookies, adminPhp = path.join(REPO, 'tools/cadcraft-test/admin.php'), BASE_ = BASE;
   if (launcher) {   // gpu-remote: the workstation's Chrome and the lab cookie run.sh minted
     browser = await launcher.launch({}); cookies = launcher.labCookie();
@@ -71,7 +72,7 @@ export async function openLab({ tag, units = 'mm', settings = null, viewport = {
     await settled();
   }
   const done = () => {
-    const real = problems.filter((p) => !/favicon|ERR_ABORTED|net::ERR_FAILED.*hardware|status of 429.*api\/v1\/hardware/.test(p));
+    const real = problems.filter((p) => !/favicon|ERR_ABORTED|net::ERR_FAILED.*hardware|status of 429.*api\/(v1\/hardware|account\/library-session|library\/connect-auto)/.test(p));
     ok(!real.length, 'no console errors' + (real.length ? ': ' + real.slice(0, 4).join(' | ') : ''));
     console.log(`\n${pass} passed, ${fail} failed`);
     return fail ? 1 : 0;

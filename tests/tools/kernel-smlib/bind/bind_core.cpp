@@ -532,6 +532,9 @@ std::string opRevolve(val curves, val base, val axis, double angle, std::string 
 std::string opSweep(val profile, val path, std::string tag);
 std::string opLoft(val sections, int degree, std::string tag);
 std::string opImport(val data);
+std::string opHeal(int h);
+std::string opValid(int h);
+std::string opFreeEdges(int h);
 
 std::string runJson(const std::function<std::string()>& f) { return run(f); }
 std::string tagOf(const std::string& tag, const std::string& rest) { return tagged(tag, rest); }
@@ -571,4 +574,7 @@ EMSCRIPTEN_BINDINGS(cadcraft_smlib) {
   function("sweep", &krn::opSweep);
   function("loft", &krn::opLoft);
   function("importSolid", &krn::opImport);
+  function("heal", &krn::opHeal);
+  function("valid", &krn::opValid);
+  function("freeEdges", &krn::opFreeEdges);
 }

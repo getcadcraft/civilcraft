@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// gpu-with: public_html/assets/apps/partcraft/dev
 /**
  * browser-restore-points.mjs — 0.14 MW.357: restore points of a part, in /lab/partcraft (mesh kernel). Add "A"; add a fillet and a hole, add "B";
  * the list shows B then A with pictures and times; Look at A (the part without the fillet and hole is shown, history unchanged); Restore A
@@ -275,6 +276,104 @@ try {
   ok((await count()) === 0, 'the recovered copy holds no restore points');
   const [d5] = await Promise.all([page.waitForEvent('download'), save()]);
   ok(!!d5 && !(await page.$('dialog button[data-key="without"]')), 'and Save does not ask again');
+  console.log('\n== 11. MW.1025: tick several, delete them together');
+  await h.open('/lab/partcraft');
+  await pc((t) => window.partcraft.openText(t, 'Block.partcraft.json'), JSON.stringify(old));
+  await h.built();
+  const openList = async () => { await pc(() => document.querySelector('[data-cmd="restore-points"]').click()); await page.waitForSelector('dialog[data-restore-dialog][open]'); };
+  await pc(async () => {   // twelve points, every fourth one automatic
+    const R = window.partcraft.restore;
+    for (let i = 1; i <= 12; i++) {
+      if (i % 4) await R.add('N' + i);
+      else { await openAuto(true); await R.beforeSave(); await openAuto(false); }
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    async function openAuto(on) { R.open(); const b = document.querySelector('[data-restore-auto]'); b.checked = on; b.dispatchEvent(new Event('change')); document.querySelector('[data-restore-close]').click(); await new Promise((r) => setTimeout(r, 30)); }
+  });
+  const points = () => pc(() => window.partcraft.restore.list().map((p) => ({ id: p.id, name: p.name, at: p.at, img: p.img, z: p.z, auto: !!p.auto })));
+  const all12 = await points();
+  ok(all12.length === 12 && all12.filter((p) => p.auto).length === 3, 'twelve points, three of them automatic');
+  const saveText = async () => { const [d] = await Promise.all([page.waitForEvent('download'), pc(() => document.querySelector('[data-cmd="save"]').click())]); const f = out + '/mw1025.partcraft.json'; await d.saveAs(f); return nodeFs.readFileSync(f, 'utf8'); };
+  const full = await saveText();
+  await openList();
+  const box = (i) => page.locator('[data-restore-tick]').nth(i);
+  const state = () => pc(() => { const d = document.querySelector('dialog[data-restore-dialog]'); const h = d.querySelector('[data-restore-tick-all]'), b = d.querySelector('[data-restore-remove-selected]'); return { ticked: [...d.querySelectorAll('[data-restore-tick]')].map((x) => (x.checked ? 1 : 0)).join(''), all: h.indeterminate ? 'mixed' : h.checked ? 'all' : 'none', button: b.textContent, disabled: b.disabled, say: d.querySelector('[data-restore-tick-say]').textContent }; });
+  let s0 = await state();
+  ok(s0.disabled && s0.button === 'Delete selected' && s0.all === 'none', 'nothing ticked: the button is disabled', s0);
+  await box(2).click(); await box(7).click({ modifiers: ['Shift'] });
+  await page.waitForTimeout(600);
+  let s1 = await state();
+  ok(s1.ticked === '001111110000' && s1.button === 'Delete selected (6)' && !s1.disabled && s1.all === 'mixed', 'tick 3, Shift+click 8: six ticked, the head box mixed', s1);
+  ok(s1.say === '6 restore points ticked', 'the count is read out once', s1.say);
+  await h.shot('mw1025-ticked');
+  await page.click('[data-restore-tick-all]'); ok((await state()).ticked === '1'.repeat(12), 'head box: all ticked');
+  await page.click('[data-restore-tick-all]'); ok((await state()).ticked === '0'.repeat(12), 'head box again: none');
+  await page.locator('[data-restore-row-name]').nth(4).click({ modifiers: ['Control'] });
+  ok((await state()).ticked === '000010000000', 'Ctrl+click on a name ticks that row only');
+  await page.locator('[data-restore-row-name]').nth(4).click({ modifiers: ['Control'] });
+  await box(2).click(); await box(7).click({ modifiers: ['Shift'] });
+  const rows = await page.$$eval('[data-restore-row]', (r) => r.map((x) => ({ name: x.querySelector('[data-restore-row-name]').textContent, size: x.querySelector('[data-restore-row-when]').textContent.split(' · ').pop() })));
+  const rowKB = rows.slice(2, 8).map((r) => parseFloat(r.size));
+  const noteBefore = await page.textContent('[data-restore-note]');
+  await page.click('[data-restore-remove-selected]');
+  await page.waitForSelector('dialog button[data-key="remove"]');
+  const q = await page.textContent('dialog:has(button[data-key="remove"])');
+  const named = +(/about (\d+) KB smaller/.exec(q)?.[1]);
+  console.log('   rows ' + rowKB.join(' + ') + ' = ' + rowKB.reduce((x, y) => x + y, 0) + ' KB; question: ' + q);
+  ok(/Delete 6 restore points\?/.test(q) && Math.abs(named - rowKB.reduce((x, y) => x + y, 0)) <= 3, 'the question names 6 and the sum of the six rows (rounding)');
+  await h.shot('mw1025-ask');
+  await page.click('dialog:has(button[data-key="remove"]) button[data-key="cancel"]');
+  ok((await state()).ticked === '001111110000' && (await points()).length === 12, 'No: nothing changes, the ticks stay');
+  await page.click('[data-restore-remove-selected]');
+  await page.click('dialog button[data-key="remove"]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-restore-row]').length === 6);
+  const keep = rows.filter((_, i) => i < 2 || i > 7).map((r) => r.name);
+  ok(JSON.stringify(await names()) === JSON.stringify(keep), 'six rows gone, the others in the same order');
+  console.log('   list line before: ' + noteBefore + ' | after: ' + await page.textContent('[data-restore-note]'));
+  s0 = await state(); ok(s0.disabled && s0.all === 'none', 'after it nothing is ticked');
+  await page.click('[data-restore-close]');
+  const cut = await saveText();
+  console.log(`   file ${(full.length / 1024).toFixed(1)} KB -> ${(cut.length / 1024).toFixed(1)} KB (${((full.length - cut.length) / 1024).toFixed(1)} KB smaller, named ${named})`);
+  ok(Math.abs((full.length - cut.length) / 1024 - named) <= 4, 'the saved file is smaller by about the size named');
+  await pc(() => window.partcraft.undoRedo(true));
+  await page.waitForFunction(() => window.partcraft.restore.list().length === 12);
+  ok(JSON.stringify(await points()) === JSON.stringify(all12), 'one Undo: all twelve with names, pictures and dates');
+  await pc(() => window.partcraft.undoRedo(false));
+  await page.waitForFunction(() => window.partcraft.restore.list().length === 6).catch(() => {});
+  ok((await points()).length === 6, 'Redo removes them again');
+  await pc((t) => window.partcraft.openText(t, 'Block.partcraft.json'), cut); await h.built();
+  ok((await points()).length === 6, 'reopened: the deleted points are not in the file');
+
+  console.log('\n== 12. MW.1025: a set that holds the point looked at; the single delete; keyboard');
+  await openList();
+  await page.locator('[data-restore-look]').nth(1).click();
+  await page.waitForSelector('[data-restore-look-leave]');
+  await openList();
+  await box(1).click();
+  await page.click('[data-restore-remove-selected]');
+  await page.click('dialog button[data-key="remove"]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-restore-row]').length === 5);
+  ok(await pc(() => !window.partcraft.restore.isLooking() && window.partcraft.view.partVisible === true && !document.querySelector('.pc-restore-look')), 'Look is left first, the part is shown');
+  await page.locator('[data-restore-delete]').first().click();
+  ok((await points()).length === 4, 'the single Delete works as before');
+  await box(0).focus();
+  await page.keyboard.press('Space');
+  ok((await state()).ticked === '1000', 'Space ticks');
+  const tabTo = async (sel) => { for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); if (await page.evaluate((q) => !!document.activeElement?.matches(q), sel)) return true; } return false; };
+  const third = await box(2).getAttribute('data-restore-tick');
+  ok(await tabTo(`[data-restore-tick="${third}"]`), 'Tab reaches the third box');
+  await page.keyboard.press('Shift+Space');
+  ok((await state()).ticked === '1110', 'Shift+Space ticks the range', await state());
+  ok(await tabTo('[data-restore-remove-selected]'), 'Tab reaches Delete selected');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('dialog button[data-key="remove"]');
+  ok(await tabTo('button[data-key="remove"]'), 'Tab reaches Yes');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('[data-restore-row]').length === 1);
+  ok((await points()).length === 1, 'deleted by keyboard only');
+  ok(await pc(() => !!document.activeElement?.matches('[data-restore-tick-all]')), 'the focus goes to the head box');
+  await page.click('[data-restore-close]');
+
   if (h.problems.length) console.log('   page problems:\n    ' + h.problems.join('\n    '));
   ok(h.problems.filter((p) => !/favicon|Failed to load resource/.test(p)).length === 0, 'no page errors');
 } catch (e) { await h.failed(e); }

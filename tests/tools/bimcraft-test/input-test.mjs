@@ -53,7 +53,23 @@ export async function inputMode({ APP, ROOT }) {
   eq(fixed, ['edit.delete', 'edit.select-none'], 'Delete and Esc are fixed');
 
   console.log('== built-in styles');
-  eq(STYLE_ORDER, ['cadcraft', 'home', 'ribbon', 'drafting', 'viewer'], 'five styles in order (Viewer since 0.5 IP.3)');
+  eq(STYLE_ORDER, ['cadcraft', 'home', 'ribbon', 'drafting', 'viewer', 'bldgkeys', 'pushpullkeys', 'draftkeys', 'meshkeys'], 'nine styles in order (two key sets each from 0.14 and 0.16)');
+  for (const id of ['draftkeys', 'meshkeys']) {   // 0.16 MW.1155
+    const own = Object.fromEntries(Object.entries(STYLES[id].keys).filter(([, k]) => !k.every((x) => /^(Ctrl|F\d)/.test(x))));
+    ok(Object.keys(own).every((c) => ids.includes(c)), id + ': only known command ids');
+    const ctrl = COMMANDS.filter((c) => c.defKeys.length && !c.fixed && c.defKeys.every((x) => /^(Ctrl|F\d)/.test(x))).map((c) => [c.id, c.defKeys]);
+    ok(ctrl.every(([c, k]) => k.every((x) => (STYLES[id].keys[c] || []).includes(x))), id + ': Ctrl and F keys kept');
+    const flat = Object.values(own).flat().map((k) => IP.normSeq(k));
+    ok(new Set(flat).size === flat.length, id + ': no key twice');
+    const singles = new Set(flat.filter((k) => !k.includes(' ')));
+    ok(flat.every((k) => !k.includes(' ') || !singles.has(k.split(' ')[0])), id + ': no pair starts with a single key of the set');
+    ok(STYLES[id].layout === 'toolbar' && !STYLES[id].menus, id + ': menus stay the default style\'s');
+  }
+  eq(STYLES.draftkeys.keys['model.line'], ['L'], 'drafting set: L line');
+  eq(STYLES.draftkeys.keys['modify.copy'], ['C O'], 'drafting set: C then O copy');
+  eq(STYLES.meshkeys.keys['view.fit'], ['.'], 'mesh set: the period key fits the view');
+  eq(STYLES.meshkeys.keys['view.top'], ['7'], 'mesh set: 7 top view');
+  eq(STYLES.meshkeys.keys['vis.all'], ['Alt+H'], 'mesh set: Alt+H shows all');
   for (const id of STYLE_ORDER) {
     const s = IP.resolve(STYLES[id], STYLES);
     ok(typeof en[s.name] === 'string' && typeof en['input.style.' + id + '.hint'] === 'string', id + ': name and hint in en.json');

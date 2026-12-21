@@ -38,10 +38,11 @@ export const OWNED_ELSEWHERE = new Set(['arcs/arcs.js']);
 // so m3d/ holds it FLAT under the new name and the importing line is rewritten (io.js: './render/lamp-photometry.js' -> './lamp-photometry.js').
 // FLATTENED: import path -> name in m3d/; the source stays at modelcraft/dev/<import path>. Like the arcs line, this is the tool's doing: the
 // copy differs from the original by exactly that import line (and the flat file is byte-identical to its source).
-export const FLATTENED = { 'render/lamp-photometry.js': 'lamp-photometry.js', 'render/materials.js': 'materials.js' };   // materials.js: view3d.js section hatch (no imports of its own)
+export const FLATTENED = { 'render/lamp-photometry.js': 'lamp-photometry.js', 'render/materials.js': 'materials.js', 'io/view-pens.js': 'view-pens.js' };   // materials.js: view3d.js section hatch (no imports of its own)
 export const REWRITES = {
   'tools.js': [["from './arcs/arcs.js'", "from '../arcs/arcs.js'"]],
   'io.js': [["from './render/lamp-photometry.js'", "from './lamp-photometry.js'"]],
+  'model.js': [["from './io/view-pens.js'", "from './view-pens.js'"]],   // 0.16: line-drawing pens (FX.1162: the sync refused to run once model.js imported io/)
   'view3d.js': [["from './render/materials.js'", "from './materials.js'"]],
 };
 const SOURCE = Object.fromEntries(Object.entries(FLATTENED).map(([src, flat]) => [flat, src]));   // flat name -> path below modelcraft/dev

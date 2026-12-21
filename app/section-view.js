@@ -9,6 +9,7 @@
  *   sv.toData(sx, sy) → { o, z }
  */
 
+import { strokeOf } from './element-scene.js';
 import { fixed } from './units.js';
 import { LABEL_FONT, mix } from './view.js';
 import { segValues } from './sections.js';
@@ -130,13 +131,24 @@ export class SectionView {
       for (const r of runs) r.forEach((q, i) => { const p = this.toScreen(q.o, q.z); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
       ctx.stroke(); ctx.setLineDash([]);
     };
-    line(s.ground, C.eg, 1.6);
-    if (s.design !== s.ground) line(s.design, C.fg, 2.2);   // only where something is graded (sections.js clips it)
+    const looks = d.looks || {};   // element styles (element-scene.js sectionLooks)
+    const styled = (runs, look, color, w, dash) => line(runs, ...strokeOf(look, color, w, dash));
+    // a component whose style fills it: its course lines, side by side, close its shape
+    const shapes = new Map();
+    for (const Lr of s.layers || []) if (!Lr.tt && looks.comps?.[Lr.name]?.fill) { const key = Lr.side + ':' + Lr.code; (shapes.get(key) || shapes.set(key, []).get(key)).push(Lr); }
+    for (const list of shapes.values()) {
+      const look = looks.comps[list[0].name];
+      ctx.fillStyle = look.fill; ctx.globalAlpha = look.alpha; ctx.beginPath();
+      list.sort((m, n) => m.k - n.k).forEach((Lr, i) => { const p = this.toScreen(Lr.a.o, Lr.a.z); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+      ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    styled(s.ground, looks.ground, C.eg, 1.6);
+    if (s.design !== s.ground) styled(s.design, looks.design, C.fg, 2.2);   // only where something is graded (sections.js clips it)
     // 0.12 #2116: terrain template layers (topsoil and the like), filled, where the sample line crosses the template's shape
     { let ci = 0; for (const T of s.bands || []) for (const B of T.bands) { const col = BAND_COLORS[ci++ % BAND_COLORS.length]; ctx.fillStyle = col; ctx.globalAlpha = 0.55;
       for (const poly of B.polys) { ctx.beginPath(); poly.forEach((q, i) => { const p = this.toScreen(q.o, q.z); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.closePath(); ctx.fill(); }
       ctx.globalAlpha = 1; for (const poly of B.polys) line([[...poly, poly[0]]], col, 1.2); } }
-    for (const L of s.layers || []) if (!L.tt) line([[L.a, L.b]], C.ink2, 1, [4, 2]);   // 0.7.1 71.24: pavement course bottoms
+    for (const L of s.layers || []) if (!L.tt) styled([[L.a, L.b]], looks.comps?.[L.name], C.ink2, 1, [4, 2]);   // 0.7.1 71.24: pavement course bottoms
     if (s.basis && s.basis !== s.design) line(s.basis, C.cut, 1.8, [7, 3]);   // CV.3 (#1534): the bottom surface the volumes run to
     ctx.restore();
     if (d.snap) {   // CV.3: the vertex a click would take
@@ -150,8 +162,9 @@ export class SectionView {
     for (const m of s.marks) {
       if (!Number.isFinite(m.z)) continue;
       const p = this.toScreen(m.o, m.z);
-      ctx.fillStyle = C.bg; ctx.strokeStyle = C.ochre; ctx.lineWidth = 1.5;
-      if (m.ctl) { ctx.fillStyle = C.ochre; ctx.beginPath(); ctx.moveTo(p.x, p.y - 5.5); ctx.lineTo(p.x + 5.5, p.y); ctx.lineTo(p.x, p.y + 5.5); ctx.lineTo(p.x - 5.5, p.y); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // 0.13 WB.10: a diamond = a point under a control
+      const dot = looks.mark?.(m.code)?.color || C.ochre;
+      ctx.fillStyle = C.bg; ctx.strokeStyle = dot; ctx.lineWidth = 1.5;
+      if (m.ctl) { ctx.fillStyle = dot; ctx.beginPath(); ctx.moveTo(p.x, p.y - 5.5); ctx.lineTo(p.x + 5.5, p.y); ctx.lineTo(p.x, p.y + 5.5); ctx.lineTo(p.x - 5.5, p.y); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // 0.13 WB.10: a diamond = a point under a control
       else { ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       // labels that would touch the one before go a line higher (two lines, then alternate)
       const text = m.code.replace(/_[LR]$/, ''), w = ctx.measureText(text).width;

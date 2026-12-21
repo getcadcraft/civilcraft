@@ -103,7 +103,7 @@ export async function mountAccount(cfg, ccAddons) {
       const s = typeof window.ccShellT === 'function' ? window.ccShellT(['shell', key].join('.'), vars) : null;
       return s && s !== ['shell', key].join('.') ? s : String(fallback).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : '{' + k + '}'));
     };
-    m.renderYourAddons(set, acc, { t, fromFile });
+    m.renderYourAddons(set, acc, { t, fromFile, loader: ccAddons && ccAddons.loader, ...(set.dataset.browseUrl ? { browseUrl: set.dataset.browseUrl } : {}) });
     set.hidden = false;
   }
   return acc;

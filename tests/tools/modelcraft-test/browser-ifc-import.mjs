@@ -156,6 +156,77 @@ try {
   ok(errors.length === 0, 'no page errors ' + errors.join('; '));
   await ctx.close();
 
+
+  console.log('tags: by class, by layer, none');
+  {
+    // the sample house with two layers over its wall and slab representations (as the Node test writes them)
+    const src = fs.readFileSync(SAMPLE, 'utf8');
+    const repsOf = (cls) => { const out = []; for (const mm of src.matchAll(new RegExp('^#\\d+=' + cls + '\\((?:[^,]*,){6}(#\\d+)', 'gm'))) { const pds = src.match(new RegExp('^' + mm[1] + '=IFCPRODUCTDEFINITIONSHAPE\\(\\$,\\$,\\(([^)]*)\\)', 'm')); if (pds) out.push(...pds[1].split(',')); } return out; };
+    let id = Math.max(...[...src.matchAll(/^#(\d+)=/gm)].map((x) => +x[1])) + 1;
+    const add = [['A-WALL-EXT', repsOf('IFCWALL')], ['S-SLAB', repsOf('IFCSLAB')]].map(([n, r]) => '#' + id++ + "=IFCPRESENTATIONLAYERASSIGNMENT('" + n + "',$,(" + r.join(',') + '),$);').join('\n');
+    const LAYERED = path.join(OUT, 'layered.ifc'); fs.writeFileSync(LAYERED, src.replace('ENDSEC;\nEND-ISO', add + '\nENDSEC;\nEND-ISO'));
+    const tagState = (page) => page.evaluate(() => { const M = window.modelcraft.model, per = {}; for (const d of M.defs.values()) for (const i of d.insts.values()) if (i.ifc) per[i.tag || ''] = (per[i.tag || ''] || 0) + 1; return { tags: M.tags.map((t) => t.name), per, base: M.root.insts.size }; });
+    const choose = async (page, v) => { await page.selectOption('[data-ifc-tags]', v); await page.waitForTimeout(600); };
+    const reopen = async (page, file) => {
+      await page.setInputFiles('[data-file-import]', file);
+      await page.waitForSelector('[data-ifc-report]', { timeout: 90000 });
+      await page.waitForTimeout(500);
+    };
+    let { ctx, page, errors } = await open();
+    await page.evaluate(() => { window.modelcraft.model.tags.push({ name: 'S-SLAB' }); });   // the person's own tag, named like a layer
+    await reopen(page, LAYERED);
+    ok(await page.locator('[data-ifc-tags]').inputValue() === 'class', 'the report shows Tags: By class by default');
+    ok((await page.locator('[data-ifc-tags] option').allInnerTexts()).join() === 'By class,By layer,None', 'the three choices are By class, By layer, None');
+    ok(/Layers in the file: 2/.test(await page.locator('[data-ifc-report]').innerText()), 'the report counts 2 layers');
+    let ts = await tagState(page);
+    console.log('  by class: ' + JSON.stringify(ts));
+    ok(ts.tags.includes('Walls') && ts.per.Walls === 13, 'by class: the class tags are in the tag list');
+    await shot(page, '7-tags-class');
+    await choose(page, 'layer');
+    ts = await tagState(page);
+    console.log('  by layer: ' + JSON.stringify(ts));
+    ok(ts.per['A-WALL-EXT'] === 13 && ts.per['S-SLAB'] >= 2, 'by layer: elements carry the layer names as tags');
+    ok(!ts.tags.includes('Walls') && ts.tags.length === 2 && ts.per[''] > 0 && !ts.per.Walls, 'the class tags are gone from the list; elements on no layer have no tag');
+    await shot(page, '8-tags-layer');
+    await page.evaluate(() => window.modelcraft.model.undo());
+    ts = await tagState(page);
+    ok(ts.tags.includes('Walls') && ts.per.Walls === 13, 'one Undo brings the class tags back');
+    await page.evaluate(() => window.modelcraft.model.undo());
+    ok((await tagState(page)).per.Walls === undefined && !(await tagState(page)).tags.includes('Walls'), 'a second Undo removes the import');
+    await page.evaluate(() => { window.modelcraft.model.redo(); window.modelcraft.model.redo(); });
+    await choose(page, 'none');
+    ts = await tagState(page);
+    console.log('  none: ' + JSON.stringify(ts));
+    ok(Object.keys(ts.per).join() === '' && ts.tags.join() === 'S-SLAB', 'none: no element has a tag and no import tag is left; the own S-SLAB tag stays');
+    ok(await page.evaluate(() => localStorage.getItem('modelcraft.ifcTags')) === 'none', 'the choice is remembered');
+    await closeDialogs(page);
+    // a click on an element: its data shows Layer
+    const s2 = await survey(page);
+    const wall = s2.els.find((e) => e.ifc?.layer === 'A-WALL-EXT');
+    await page.evaluate(({ topIid, liid, iid }) => { const a = window.modelcraft; a.host.path = [topIid, liid]; a.host.setSel([{ t: 'i', id: iid }]); a.afterHistory(); }, { topIid: s2.topIid, liid: wall.liid, iid: wall.iid });
+    await page.waitForSelector('[data-mc-ifc]', { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    const info = await page.locator('[data-mc-ifc]').first().innerText().catch(() => '');
+    console.log('  info: ' + info.replace(/\n/g, ' / ').slice(0, 300) + ' wall=' + JSON.stringify(wall?.ifc?.layer));
+    ok(/Layer\s*A-WALL-EXT/.test(info), 'Entity info shows Layer A-WALL-EXT');
+    await page.evaluate(() => { const a = window.modelcraft; a.host.path = []; a.host.setSel([]); a.afterHistory(); });
+    // a second file comes in under the remembered choice
+    await reopen(page, LAYERED);
+    ok(await page.locator('[data-ifc-tags]').inputValue() === 'none', 'the second file opens under the remembered None');
+    ts = await tagState(page);
+    ok(Object.values(ts.per).length === 1 && ts.per[''] === 96, 'the second import has no tags (' + JSON.stringify(ts.per) + ')');
+    await closeDialogs(page);
+    // a file with no layers
+    await page.evaluate(() => localStorage.setItem('modelcraft.ifcTags', 'layer'));
+    await reopen(page, SAMPLE);
+    ok(await page.locator('[data-ifc-tags] option[value="layer"]').isDisabled(), 'no layers: By layer is disabled');
+    ok(/This file has no layers/.test(await page.locator('[data-ifc-report]').innerText()), 'no layers: the sentence says so');
+    ok(await page.locator('[data-ifc-tags]').inputValue() === 'class', 'no layers: the import came in by class');
+    await shot(page, '9-no-layers');
+    ok(errors.length === 0, 'no page errors ' + errors.join('; '));
+    await ctx.close();
+  }
+
   }
   if (BIG) {
     console.log('big file ' + Math.round(fs.statSync(BIG).size / 1e6) + ' MB');

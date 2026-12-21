@@ -134,6 +134,7 @@ export async function run(h) {
   await shot('krn-two-bodies');
   // Combine
   await menu('combine');
+  if (await page.locator('[data-combine-apply]').count()) { await page.click('[data-combine-apply]'); await built(); }   // 0.16 MW.1152: Combine waits for Apply
   let f = await last();
   ok(f.type === 'combine' && f.target && f.tools.length === 1, `More › Combine: target ${f.target}, tools ${f.tools}`);
   ok(/Operation/.test(await panelText()) && /Tool bodies/.test(await panelText()), 'its panel has Operation, Target and Tool bodies');

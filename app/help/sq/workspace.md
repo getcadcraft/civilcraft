@@ -78,7 +78,7 @@ Cilësimet e shfaqjes ruhen me projektin, por nuk janë hapa zhbërjeje: {{key:M
 
 Planimetria tregon pikat, sipërfaqen dhe çdo gjë që projekton, në pamje planimetrie me veriun lart. Rrotulla e mausit zmadhon te treguesi, dhe tërhiq hapësirën bosh për të lëvizur. Lista e plotë është te [Tastet dhe miu](topic:keyboard).
 
-- Në një projekt bosh një kuti me titull **Fillo me pikat e rilevimit** liston hapat e parë dhe ofron {{ui:Open the sample site}}.
+- Në një projekt bosh një kuti me titull **Fillo me pikat e rilevimit** liston hapat e parë dhe ofron {{ui:Try a sample file}}.
 - Ndërsa një mjet vizatimi është aktiv, një ndihmë lart në planimetri thotë çfarë të klikosh dhe si të përfundosh.
 - Tërheqja e një skedari mbi planimetri shfaq "Lësho një skedar pikash, LandXML ose projekt".
 - Gjërat e zgjedhura theksohen. Një aks rrugor ose platformë e zgjedhur shfaq doreza katrore te PI-të ose qoshet e veta; një strukturë e zgjedhur shfaq një dorezë. Tërhiq një dorezë për ta zhvendosur.

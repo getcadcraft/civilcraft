@@ -104,6 +104,30 @@ export async function runCamMachineTests({ ok, section, near }) {
   const wide = mach(ex[2]), narrow = mach({ ...ex[2], rotary: { a: [-60, 60], b: [-120, 120], c: [-360, 360] } });
   ok(K.travelCheck([tilt], wide).every((l) => l.kind !== 'rotary') && K.travelCheck([tilt], narrow).some((l) => l.kind === 'rotary' && l.axis === 'A' && l.by > 0), 'a rotary angle past its limit is listed; inside it, not');
   ok(K.travelCheck([out, t9, rpm], C.newSetup()).length === 0, 'no machine chosen: no check, no line');
+
+  section('machines: the table in the picture (MW.1036)');
+  const V = await import(DEV + 'cam-machview.js');
+  const m300 = M.readMachineDef(M.newMachineDef({ name: 'Mid', travel: [300, 200, 100] }));
+  const stk = { min: [0, 0, -20], max: [80, 60, 0] };
+  const s300 = mach(m300), place0 = K.machinePlace([path1('p', [[0, 0, 0], [10, 0, -5]])], s300, stk);
+  ok(near(place0[0], 110) && near(place0[1], 70) && near(place0[2], 100), 'machinePlace: untyped X and Y centre the stock, Z puts the highest point at the top');
+  const sh = V.machineShapes(m300, place0, { stock: stk });
+  const P = sh.table.positions, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); }
+  ok(near(hi[0] - lo[0], 300) && near(hi[1] - lo[1], 200) && near(hi[2], -20) && near(hi[2] - lo[2], 20), 'the table is 300 x 200, 20 thick, its top at the stock underside');
+  ok(near(lo[0] + hi[0], 2 * (150 - 110)) && sh.over.length === 0 && sh.outline.length === 24, 'the stock is centred on the table: no over line; twelve edges drawn');
+  ok(near(Math.max(...sh.outline.map((q) => q[2])), 80), 'the outline stands on the table top and is the Z travel high');
+  const typed = V.machineShapes(m300, [290, 0, 0], { stock: stk });
+  ok(typed.over.length === 1 && typed.over[0].what === 'stock' && typed.over[0].side === 'X+' && near(typed.over[0].by, 70), 'a work origin at X 290: the stock is 70 mm over X+');
+  const sides = V.machineShapes(m300, [-5, -5, 0], { stock: { min: [0, 0, 0], max: [310, 210, 10] } }).over.map((o) => o.side).sort().join();
+  ok(sides === 'X+,X-,Y+,Y-', 'over names each side');
+  const fx = V.machineShapes(m300, place0, { stock: stk, fixtures: [{ name: 'Vise', min: [-30, 0, -50], max: [110, 60, -20] }] });
+  ok(near(Math.max(...Array.from(fx.table.positions).filter((_, i) => i % 3 === 2)), -50), 'a vise stands on the table: the table top drops to its foot');
+  ok(V.machineShapes(M.readMachineDef(M.newMachineDef({ kind: 'lathe' })), [0, 0, 0], { stock: stk }) === null && V.machineShapes(null, [0, 0, 0], {}) === null, 'a lathe, or no machine: null');
+  const base = K.travelCheck([out], s1), withStock = K.travelCheck([out], s1, null, []);
+  ok(JSON.stringify(base) === JSON.stringify(withStock), 'travelCheck without stock or fixtures gives the same entries as before');
+  const over = K.travelCheck([path1('p', [[0, 0, 0], [10, 0, -5]])], mach(m300, { at: [290, null, null] }), stk);
+  ok(over.length === 1 && over[0].kind === 'table' && over[0].side === 'X+' && over[0].what === 'stock', 'travelCheck adds a table entry for the overhang, and nothing else');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

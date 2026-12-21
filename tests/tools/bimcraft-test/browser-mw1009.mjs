@@ -19,16 +19,7 @@ const ok = (c, m, x = '') => { if (c) { pass++; console.log('  ok   ' + m); } el
 const browser = await launch({ webgl: true });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, serviceWorkers: 'block' });
 await ctx.addCookies(labCookie());
-await ctx.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('bimcraft.model.units', 'mm'); } catch (e) { /* private window */ } delete window.showSaveFilePicker; performance.setResourceTimingBufferSize(20000); });
-// 2026-12-18: another lane's MW.1008 work in progress stops the lab page at load (ifc-save-unit-ui.js takes `settings` before bimcraft.js
-// has made it). While that is so, THIS test's browser gets that one file reading it late instead; nothing on disk is touched, and it says so.
-await ctx.route('**/bimcraft/dev/ifc-save-unit-ui.js*', async (route) => {
-  const res = await route.fetch(), body = await res.text();
-  const sig = 'export function mountSaveUnit({ ST, ui, status, cur, schemaPick, settings, showElements }) {';
-  if (!body.includes(sig)) return route.fulfill({ response: res });
-  console.log('  note ifc-save-unit-ui.js (MW.1008, not this row) served patched to this browser only');
-  return route.fulfill({ response: res, body: body.replace(sig, 'export function mountSaveUnit(__o) { const { ST, ui, status, cur, schemaPick, showElements } = __o;').replace(/(?<![\w.'])settings\./g, '__o.settings.') });
-});
+await ctx.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.setItem('bimcraft.settings', JSON.stringify({ assistants: { enabled: true, groups: ['read'] } })); } catch (e) { /* private window */ } delete window.showSaveFilePicker; performance.setResourceTimingBufferSize(20000); });
 const problems = [];
 const only = process.argv[2] || '';
 let page;
@@ -42,6 +33,7 @@ const open = async () => {
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'load' });
   await page.waitForTimeout(1500);
 };
+const openSets = () => page.evaluate(() => { document.querySelector('[data-rs-details]').open = true; });
 const shot = (n) => page.screenshot({ path: path.join(SHOTS, n + '.png') });
 const status = () => page.evaluate(() => document.querySelector('[data-status]')?.textContent || '');
 const waitStatus = (re, timeout = 90000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
@@ -89,7 +81,7 @@ try {
     else console.log('  note clash_check could not be called from the page (assistants off): ' + JSON.stringify(tool).slice(0, 200));
     // rule set
     await openClash();
-    await page.click('[data-rs-details] > summary');
+    await openSets();
     await page.click('[data-rs-new]');
     await page.fill('[data-rs-name]', 'Ducts on beams');
     await page.click('[data-rs-addpair]');
@@ -101,7 +93,7 @@ try {
     await page.waitForSelector('[data-rs-row="Ducts on beams"]');
     const ruled = await run();
     ok(ruled.map((c) => c.kind).join() === 'hard,touch' && (await warnings()) === 'warnings: 1', 'the rule set with touching faces gives the same two results', ruled);
-    await page.click('[data-rs-details] > summary').catch(() => {});
+    await openSets();
     await page.click('[data-rs-edit-btn="Ducts on beams"]');
     ok(await page.isChecked('[data-rs-warn]'), 'the saved set, opened again, still warns');
     await page.click('[data-rs-cancel]');
@@ -113,7 +105,7 @@ try {
     await openClash();
     await page.waitForSelector('[data-cr-counts]');
     ok((await rows()).filter((r) => r.touch).length === 1 && (await warnings()) === 'warnings: 1' && (await page.inputValue('[data-clash-rules]')) === 'Ducts on beams', 'saved and reopened: the touch is still a touch and the rule set is kept', await rows());
-    await page.click('[data-rs-details] > summary');
+    await openSets();
     await page.click('[data-rs-edit-btn="Ducts on beams"]');
     ok(await page.isChecked('[data-rs-warn]'), '…and still warns');
     await shot('03-reopened');
@@ -124,7 +116,7 @@ try {
     await open();
     await openFile(path.resolve('fixtures/showcase/bimcraft-house.ifc'));
     await openClash();
-    await page.click('[data-rs-details] > summary');
+    await openSets();
     await page.click('[data-rs-new]');
     await page.fill('[data-rs-name]', 'House');
     await page.click('[data-rs-addpair]');
@@ -214,12 +206,12 @@ try {
     ok(/^6 resolved/.test(resolved), 'the six are listed as resolved', resolved);
     ok((await pipesNow()).every((n) => n > 2), 'all six pipes have their detour', await pipesNow());
     const added = (await nChanges()) - n0;
-    console.log('  note change-list entries after Fix all: ' + added + ' · ' + (await page.textContent('[data-change-list]')).replace(/\s+/g, ' ').slice(-240));
+    ok(added === 1, 'the fixes and the saved result of the re-check are one undo step', added + ' · ' + (await page.textContent('[data-change-list]')).replace(/\s+/g, ' ').slice(-240));
     await shot('06-fixed');
     await page.locator('[data-undo]').first().click(); await settled();
     const u = await pipesNow();
     ok(u.every((n) => n === 2), 'ONE Undo takes all six back', u);
-    await page.locator('[data-redo]').first().click(); await settled();
+    await page.evaluate(() => document.querySelector('[data-act="redo"]')?.click()); await waitStatus(/^Redid/); await settled();
     ok((await pipesNow()).every((n) => n > 2), 'Redo fixes them again', await pipesNow());
 
     console.log('== two of them share an elbow');

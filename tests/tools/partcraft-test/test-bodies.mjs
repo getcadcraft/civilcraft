@@ -327,6 +327,19 @@ print(json.dumps({'valid': BRepCheck_Analyzer(s).IsValid(), 'volume': g.Mass()})
       ok(eq(BD.pathStations({ L: 100, s0: 80, closed: true, count: 4, spacing: 'length', d: 90, reverse: false }), [80, 10, 40, 70]), 'closed, 90 of 100 round from 80: 80, 10, 40, 70 (wrapped)');
       ok(/Equal/.test(BD.pathStations({ L: 100, s0: 0, closed: true, count: 4, spacing: 'length', d: 100, reverse: false }).error) && !BD.pathStations({ L: 100, s0: 0, closed: true, count: 4, spacing: 'length', d: 100 - 1e-6, reverse: false }).error, 'closed: the whole way round is refused (point to Equal), just under it is built');
       ok(BD.pathStations({ L: 200, s0: 0, closed: false, count: 5, spacing: 'length', d: 0, reverse: false }).error && BD.pathStations({ L: 200, s0: 0, closed: false, count: 1, spacing: 'length', d: 50, reverse: false }).error, 'a length of 0 and Count 1 are refused');
+      // MW.1020: copies spaced by straight-line distance
+      ok(BD.usesPathChord({ features: [{ type: 'pathpattern', spacing: 'chord' }] }) && !BD.usesPathChord({ features: [{ type: 'pathpattern', spacing: 'distance' }] }) && P.fileVersion({ ...P.newPart('v'), features: [{ type: 'pathpattern', spacing: 'chord' }] }) === 141 && BD.PATH_SPACING.includes('chord'), 'a part with straight-line spacing says version 141');
+      const line = (x) => [x, 0, 0];
+      ok(eq(BD.pathStations({ L: 200, s0: 0, closed: false, count: 5, spacing: 'chord', d: 20, reverse: false, pointAt: line }).map((x) => +x.toFixed(6)), [0, 20, 40, 60, 80]), 'chord stations on a line equal Set distance');
+      ok(eq(BD.pathStations({ L: 200, s0: 200, closed: false, count: 3, spacing: 'chord', d: 20, reverse: true, pointAt: line }).map((x) => +x.toFixed(6)), [200, 180, 160]), 'chord reversed');
+      const R = 50, half = (s) => [R * Math.cos(s / R), R * Math.sin(s / R), 0], arc = 2 * R * Math.asin(20 / (2 * R));
+      const st = BD.pathStations({ L: Math.PI * R, s0: 0, closed: false, count: 5, spacing: 'chord', d: 20, reverse: false, pointAt: half });
+      ok(st.length === 5 && st.every((x, i) => Math.abs(x - i * arc) < 1e-5) && st.slice(1).every((x, i) => Math.abs(Math.hypot(half(x)[0] - half(st[i])[0], half(x)[1] - half(st[i])[1]) - 20) < 1e-6), 'half circle R50: each next copy 2R asin(d/2R) = ' + arc.toFixed(4) + ' further, 20 apart straight');
+      ok(Math.abs(2 * R * Math.sin(20 / (2 * R)) - 19.867) < 1e-3, 'Set distance 20 on it is 19.867 straight');
+      ok(/need 240 mm of path/.test(BD.pathStations({ L: Math.PI * R, s0: 0, closed: false, count: 5, spacing: 'chord', d: 60, reverse: false, pointAt: half }).error), 'off the end: the Set distance sentence');
+      ok(/Only 4 of 5/.test(BD.pathStations({ L: 80.2, s0: 0, closed: false, count: 5, spacing: 'chord', d: 20, reverse: false, pointAt: half }).error), 'arc a little long for the straight distance: says how many fit');
+      const ringAt = (s) => half(s), C = 2 * Math.PI * R;
+      ok(BD.pathStations({ L: C, s0: 0, closed: true, count: 16, spacing: 'chord', d: 20, reverse: false, pointAt: ringAt }).length === 16 && /once round/.test(BD.pathStations({ L: C, s0: 0, closed: true, count: 17, spacing: 'chord', d: 20, reverse: false, pointAt: ringAt }).error), 'closed: 16 fit once round, a 17th would pass the first');
     }
     Object.assign(pp, { spacing: 'distance', d: 10 * PI, count: 3 });
     pp.count = 4; r = xb(part);

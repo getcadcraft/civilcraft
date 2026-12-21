@@ -131,7 +131,8 @@ export function applyLayout(table, layout = {}, { fmt = {}, words = {}, vars = {
     const keys = [...groups.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : rank && rank.has(a) && rank.has(b) ? rank.get(a) - rank.get(b) : natural(a, b)));
     for (const k of keys) {
       const body = rowsOf(groups.get(k));
-      lines.push({ kind: 'group', label: label(g) + ': ' + (k === '' ? W.none : k), cells: [label(g) + ': ' + (k === '' ? W.none : k)], vals: [null], ids: uniq(body.map((l) => l.ids)), count: body.length });
+      const head = g.bare ? (k === '' ? g.none || W.none : k) : label(g) + ': ' + (k === '' ? W.none : k);   // MW.1147: a `bare` column heads its group by the value alone ('<code> <title>'), `none` is the word for the blank group
+      lines.push({ kind: 'group', label: head, cells: [head], vals: [null], ids: uniq(body.map((l) => l.ids)), count: body.length });
       lines.push(...body);
       if (totals === 'groups') { const s = sumLine('subtotal', W.subtotal, body); s.cells[0] = s.cells[0] === W.subtotal ? W.subtotal + ' (' + body.length + ')' : s.cells[0]; lines.push(s); }
     }

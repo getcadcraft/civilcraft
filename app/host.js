@@ -364,7 +364,9 @@ function makeRecent(self) {
         const mine = (await store.all()).filter((e) => e.app === self.app).sort(byWhen);
         for (const e of mine.slice(RECENT_PER_APP)) await store.del(e.id);
         self.emit('recent');
-        return publicEntry(entry, self);
+        const pub = publicEntry(entry, self);
+        if (self.session) self.session.follow(pub);
+        return pub;
       } catch { return null; }
     }),
     /** Newest first. {all: true} = every app's (the hub). Each entry says whether it can be reopened here. */
@@ -460,6 +462,142 @@ function makeRecent(self) {
   };
   return api;
 }
+// ------------------------------------------------------------------ host.session: Open now / Last session (MW.1208)
+// Storage: localStorage, one small key per window `cc-session:<app>:<window id>` = {v, t, closed, ids:[recent-entry ids]} (ids only, never
+// contents). Why not IndexedDB: the recent store's schema is shared by every released page (a version bump would lock older tabs
+// out), and a localStorage write at `pagehide` is synchronous and so survives a closing tab in every browser we support; an
+// IndexedDB write started in `pagehide` may be dropped. A window still running holds a Web Lock of its key name (the same idea as
+// the autosave code), so a record whose lock is free belongs to a window that has closed. No Web Locks: only `closed` says so.
+const SESSION_EN = {
+  'shell.session.now': 'Open now', 'shell.session.last': 'Last session', 'shell.session.front': 'In front', 'shell.session.reopen_all': 'Reopen all',
+  'shell.session.reopening': 'Opening\u2026', 'shell.session.go': 'Go to {name}',
+};
+export const sessionWord = (k, v) => {
+  const s = T(k, v);
+  if (s !== k) return s;
+  return String(SESSION_EN[k] || k).replace(/\{(\w+)\}/g, (m, n) => (v && v[n] != null ? String(v[n]) : m));
+};
+function makeSession(self, o) {
+  const prefix = 'cc-session:' + self.app + ':';
+  const ls = o.sessionStorage !== undefined ? o.sessionStorage : (() => { try { return self.win && self.win.localStorage; } catch { return null; } })();
+  const locks = o.locks !== undefined ? o.locks : (self.win && self.win.navigator && self.win.navigator.locks) || null;
+  const me = newId(), myKey = prefix + me;
+  let explicit = false, cur = { list: [], go: null, active: null }, sig = '', consumed = false, held = new Set(), lastIds = [], turn = 0;
+  let prev = null, prevKeys = [];
+  const keys = () => { const out = []; try { for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch { /* storage refused */ } return out; };
+  const read = (k) => { try { const j = JSON.parse(ls.getItem(k)); return j && Array.isArray(j.ids) ? j : null; } catch { return null; } };
+  const drop = (k) => { try { ls.removeItem(k); } catch { /* storage refused */ } };
+  if (locks && typeof locks.request === 'function') { try { Promise.resolve(locks.request(myKey, { mode: 'exclusive' }, () => new Promise(() => {}))).catch(() => {}); } catch { /* no lock */ } }
+  // the session before this page load, read once
+  const ready = (async () => {
+    if (!ls) return;
+    const live = new Set();
+    if (locks && typeof locks.query === 'function') { try { for (const h of (await locks.query()).held || []) live.add(h.name); } catch { /* unknown: closed flag only */ } }
+    const rows = [];
+    for (const k of keys()) {
+      if (k === myKey) continue;
+      const r = read(k);
+      if (!r) { drop(k); continue; }
+      if (live.has(k) && !r.closed) continue;   // another window still running
+      rows.push({ k, t: r.t || 0, ids: r.ids.filter((x) => typeof x === 'string') });
+    }
+    rows.sort((a, b) => b.t - a.t);
+    prevKeys = rows.map((r) => r.k);
+    prev = rows.find((r) => r.ids.length) || null;
+  })();
+  const consume = () => {
+    if (consumed && !prevKeys.length) return;
+    consumed = true;
+    for (const k of prevKeys) drop(k);
+    prevKeys = [];
+    self.emit('session');
+  };
+  const persist = (ids, closed) => {
+    if (!ls) return;
+    if (!ids.length) { drop(myKey); return; }
+    try { ls.setItem(myKey, JSON.stringify({ v: 1, t: self.now(), closed: !!closed, ids })); } catch { /* quota: no session kept */ }
+  };
+  const write = async () => {
+    const mine = ++turn;
+    try {
+      const all = (await self.recentStore.all()).filter((e) => e.app === self.app);
+      const ids = [];
+      for (const it of cur.list) {
+        let id = it.entryId || null;
+        if (!id && it.file) {
+          const f = it.file, probe = { app: self.app, name: f.name, size: f.size ?? null, path: f.path || null, handle: f.handle || null };
+          for (const e of all) if (await sameEntry(e, probe)) { id = e.id; break; }
+        }
+        if (id && !ids.includes(id)) ids.push(id);
+      }
+      if (mine !== turn) return;
+      lastIds = ids;
+      persist(ids, false);
+    } catch { /* nothing kept */ }
+  };
+  const api = {
+    /** The app says what is open (any time it changes): list = [{id, name, file, touched}], file = the host file or null. */
+    set(list, opts = {}) {
+      explicit = true;
+      const items = (Array.isArray(list) ? list : []).map((x) => ({ id: x.id, name: String(x.name ?? ''), file: x.file || null, touched: !!x.touched }));
+      const active = opts.active !== undefined ? opts.active : null;
+      const s = JSON.stringify([items.map((x) => [x.id, x.name, x.touched, x.file ? [x.file.name, x.file.size ?? null, x.file.path || null] : null]), active]);
+      cur = { list: items, go: typeof opts.go === 'function' ? opts.go : null, active };
+      if (s === sig) return;
+      sig = s;
+      if (items.some((x) => x.file || x.touched)) consume();
+      write();
+      self.emit('session');
+    },
+    /** What is open in this window, for the Open now list (two or more entries; else an empty list). */
+    now() { return cur.list.length >= 2 ? { list: cur.list.map((x) => ({ id: x.id, name: x.name })), active: cur.active, go: cur.go } : { list: [], active: null, go: null }; },
+    /** The files of the session before this page load that Recent files can still reopen. Never throws. */
+    async last() {
+      try {
+        await ready;
+        if (consumed || !prev || !self.caps.recentReopen) return [];
+        const list = await self.recent.list();
+        return prev.ids.map((id) => list.find((e) => e.id === id)).filter((e) => e && e.reopen && !held.has(e.name) && !held.has(e.name.replace(/\.[^.]+$/, '')));
+      } catch { return []; }
+    },
+    /** The last session has been used: it is not offered again. */
+    take() { consume(); },
+    clear() { consume(); },
+    /** Names the recovery offer lists: Last session leaves those out. */
+    hold(names) { held = new Set((names || []).map(String)); self.emit('session'); },
+    /** The window is closing (also called at pagehide). */
+    end() { const r = ls && read(myKey); if (r) { r.closed = true; try { ls.setItem(myKey, JSON.stringify(r)); } catch { /* quota */ } } },   // mark what was last written; a write still in flight is not waited for
+    /** Studio, At start → reopen the last session: opens it by itself once `after` (the recovery offer) is answered. Not in a browser. */
+    async autoOpen(after) {
+      try {
+        if (self.kind !== 'desktop') return 0;
+        let on = false;
+        try { on = !!JSON.parse(ls && ls.getItem('cc-settings-global') || 'null')?.reopen; } catch { on = false; }
+        if (!on) return 0;
+        await Promise.resolve(after).catch(() => {});
+        const entries = await api.last();
+        api.take();
+        let n = 0;
+        for (const e of entries) { const f = await self.recent.open(e); if (f && !f.error) { await self.deliver([f]); n++; } }
+        return n;
+      } catch { return 0; }
+    },
+    /** @internal the fallback: an app that never calls set(): the last file opened or saved here is the session. */
+    follow(entry) {
+      if (explicit || !entry) return;
+      cur = { list: [{ id: entry.id, name: entry.name, file: null, touched: false, entryId: entry.id }], go: null, active: entry.id };
+      consume();
+      write();
+    },
+  };
+  if (self.win && self.win.addEventListener) {
+    self.win.addEventListener('pagehide', () => api.end());
+    self.win.addEventListener('pageshow', (e) => { if (e && e.persisted) write(); });
+  }
+  self.on('recent', () => { if (cur.list.length) write(); });
+  return api;
+}
+
 const when = (e) => Math.max(e.openedAt || 0, e.savedAt || 0);
 const byWhen = (a, b) => when(b) - when(a);
 function publicEntry(e, self) {
@@ -486,6 +624,7 @@ class Host {
     this.recentStore = o.recentStore || recentStore(o.indexedDB !== undefined ? o.indexedDB : g.indexedDB);
     this.listeners = new Map();
     this.recent = makeRecent(this);
+    this.session = makeSession(this, o);   // Open now / Last session (MW.1208)
     this.launchQueue = [];
     this.openHandlers = [];
     this.wireLaunch();
@@ -1173,6 +1312,8 @@ export function createDispatcher(opts = {}) {
           return true;
         };
         const ctx = { group: t.group, client, session, tool: t.name, log: entry, preview, suggest: false, args: copy, signal, progress };
+        let ask = null;
+        try { ask = !preview && t.group === 'edit' && opts.ask ? opts.ask(session) : null; } catch { ask = null; }   // read in the app at call time, never from the request
         let r;
         if (preview) {
           // AI-CONNECT-SPEC § 2.3: native → rollback → validate; nothing is changed
@@ -1188,15 +1329,21 @@ export function createDispatcher(opts = {}) {
           } else if (t.previewTarget) r = { preview: true, applied: false, would: await t.previewTarget(copy, ctx) };
           else if (t.group === 'save' || t.group === 'export') r = { preview: true, applied: false, would: { validated: true, path: typeof copy.path === 'string' ? copy.path : null, overwrite: copy.overwrite === true, note: 'The arguments are valid and the permission is allowed. Nothing was written.' } };
           else return fail(t.name + ' has no preview.', 'refused', 'unsupported', { next: ['Call it without preview only if the person has asked for the change.'] });
-        } else if (t.group === 'edit' && !al.has('edit') && al.has('suggest')) {
+        } else if (t.group === 'edit' && ((!al.has('edit') && al.has('suggest')) || (al.has('edit') && opts.suggest && ask && ask.mode && ask.mode !== 'never' && typeof ask.holds === 'function'))) {
+          const suggestOnly = !al.has('edit');
           if (!opts.suggest) return fail('This app cannot record suggestions yet, so ' + t.name + ' is not run.', 'refused', 'unsupported', { next: ['Ask the person to allow Edit, or call ' + t.name + ' with preview: true to show what it would do.'] });
           let would;
           if (t.preview) would = await t.preview(copy, ctx);
           else if (t.rollbackPreview && rollbackOn()) { const token = await opts.rollback.begin(ctx); try { would = await t.run(copy, ctx); } finally { ctx.would = would; await opts.rollback.rollback(token, ctx); } }
-          ctx.suggest = true;
-          const cs = await opts.suggest(t, copy, { ...ctx, would });
-          r = { suggested: true, applied: false, changeSet: cs && cs.id !== undefined ? cs.id : cs, ...(would !== undefined ? { would } : {}), notes: ['Nothing changed yet: the person accepts or rejects this suggestion in the app.'] };
-          entry.outcome = 'suggested';
+          // Balanced level: with Edit allowed the change is made unless the person's setting holds it (what its preview says it adds, changes and removes; no preview = held)
+          const held = suggestOnly || ask.mode === 'always' || ask.holds(t.name, would, copy) === true;
+          if (!held) r = await t.run(copy, ctx);
+          else {
+            ctx.suggest = true;
+            const cs = await opts.suggest(t, copy, { ...ctx, would });
+            r = { suggested: true, applied: false, changeSet: cs && cs.id !== undefined ? cs.id : cs, ...(would !== undefined ? { would } : {}), notes: ['Nothing changed yet: the person accepts or rejects this suggestion in the app.', ...(suggestOnly ? [] : ['This change was held by the person\'s "' + (ask.mode === 'always' ? 'ask me for every change' : 'balanced') + '" setting: they decide in the app.'])] };
+            entry.outcome = 'suggested';
+          }
         } else if (t.group === 'read' && extra.signal) {
           // a read tool that never looks at the signal is let go at once; its result, if it ever comes, is dropped
           const gone = new Promise((_, no) => { const f = () => no(extra.signal.reason || new ToolError('failed', 'The call was canceled.')); if (extra.signal.aborted) f(); else extra.signal.addEventListener('abort', f, { once: true }); });
@@ -1645,7 +1792,7 @@ function uiTools(host, st, d) {
 }
 
 function makeControl(host) {
-  const st = { enabled: false, groups: ['read'], folders: [], title: host.app, version: 'dev', info: null, undo: null, rollback: null, suggest: null, outgoing: null, incoming: null, busy: null, channel: null, acting: [], save: null, open: null, rules: null, server: null, ui: null };
+  const st = { enabled: false, groups: ['read'], folders: [], title: host.app, version: 'dev', info: null, undo: null, rollback: null, suggest: null, outgoing: null, incoming: null, busy: null, channel: null, acting: [], save: null, open: null, rules: null, ask: null, server: null, ui: null };
   const log = [];
   const ev = new Map();
   const emit = (type, detail) => { for (const fn of ev.get(type) || []) { try { fn(detail); } catch { /* a listener */ } } };
@@ -1658,6 +1805,7 @@ function makeControl(host) {
     listChanged: false,
     allowed: (session) => (session && session.person === true ? PERMISSION_LEVELS : st.enabled ? ruleOf(st).groups : []),   // PY.1: a script the person started themselves (host.control.person) may use every group; only host code sets session.person, a transport never builds the session
     rollback: { available: () => !!st.rollback, begin: (c) => st.rollback.begin(c), rollback: (t, c) => st.rollback.rollback(t, c) },
+    ask: (session) => { try { return st.ask && !(session && (session.person === true || session.apply === true)) ? st.ask() : null; } catch { return null; } },   // Balanced level: read at call time in the app, never from the request; a person's own script and Accept are never held
     get suggest() { return st.suggest || undefined; },   // set by configure({ suggest }): without it Suggest-only assistants get 'unsupported'
     get outgoing() { return st.outgoing || undefined; },
     get incoming() { return st.incoming || undefined; },   // set by configure({ outgoing }): the model-data-only filter on every result (BK.145, ai-model-only.js)
@@ -1672,7 +1820,147 @@ function makeControl(host) {
     return [...sessions.values()].filter((s) => !s.ended && (t - s.startedAt < CONNECTED_MS || t - s.lastAt < ACTIVE_MS)).map(pub);
   };
 
+  // ---- the browser's own assistant (WebMCP; roadmap item 22403, suggestion 3095). A plain browser tab has no Studio, but a browser with
+  // document.modelContext lets its own assistant call tools the page registers. While the Assistants switch is on, each tool the person's
+  // levels allow is registered there, and a call runs through handle() like any other transport: same levels, same log, same undo, same
+  // Disconnect. The page sends nothing anywhere for this; the browser decides which assistant sees the tools. Never used inside Studio.
+  const web = { ctl: null, rev: null, names: [], round: 1, calls: 0, paused: false, soon: false };
+  const webContext = () => {
+    try {
+      const w = host.win;
+      if (!w || host.kind !== 'browser' || w.cadcraftStudio || st.channel || headlessOf(w)) return null;
+      const m = (host.doc && host.doc.modelContext) || (w.navigator && w.navigator.modelContext) || null;
+      return m && typeof m.registerTool === 'function' ? m : null;
+    } catch { return null; }
+  };
+  const webSid = () => 'web:' + web.round;
+  function webStop() {
+    const m = web.ctl ? webContext() : null;
+    try { if (web.ctl) web.ctl.abort(); } catch { /* gone */ }
+    if (m && typeof m.unregisterTool === 'function') for (const n of web.names) { try { m.unregisterTool(n); } catch { /* an older browser */ } }
+    web.ctl = null; web.rev = null; web.names = [];
+  }
+  /** What the browser's assistant gets back: the words of the result. A picture cannot travel this way (the assistant sees the page itself). */
+  function webAnswer(answer) {
+    if (!answer || answer.error) throw new Error((answer && answer.error && answer.error.message) || st.title + ' could not answer this.');
+    const res = answer.result || {};
+    const text = (Array.isArray(res.content) ? res.content : []).map((c) => (c && c.type === 'text' ? String(c.text || '') : c && c.type === 'image' ? '[A picture was made but cannot be passed this way. Look at the page itself.]' : '')).filter(Boolean).join('\n');
+    if (res.isError) throw new Error(text || st.title + ' could not do this.');
+    return text;
+  }
+  function webSync() {
+    web.soon = false;
+    const m = webContext();
+    const list = m && st.enabled && !web.paused ? d.list() : [];
+    if (!list.length) { if (web.ctl) { webStop(); emit('change', 'web'); } return; }
+    const rev = listRevision(list) + '|' + list.length;
+    if (web.ctl && web.rev === rev) return;
+    webStop();
+    const AC = host.win.AbortController;
+    const ctl = AC ? new AC() : { signal: undefined, abort() {} };
+    web.ctl = ctl; web.rev = rev;
+    for (const t of list) {
+      const group = (/\(Permission: (read|edit|save|export|interface)\.\)/.exec(t.description) || [])[1] || 'edit';
+      const def = {
+        name: t.name, description: t.description, inputSchema: t.inputSchema || { type: 'object', properties: {} },
+        annotations: { readOnlyHint: !!(t.annotations && t.annotations.readOnlyHint), consequentialHint: group === 'save' || group === 'export', untrustedContentHint: true },
+        execute: async (input) => {
+          if (web.ctl !== ctl) throw new Error(st.title + ' no longer offers this tool. Read the tool list again.');
+          return webAnswer(await handle({ jsonrpc: '2.0', id: 'web-' + (++web.calls), method: 'tools/call', params: { name: t.name, arguments: input && typeof input === 'object' ? input : {} } }, webSid(), { name: 'This browser\'s assistant' }));
+        },
+      };
+      try {
+        const done = m.registerTool(def, { signal: ctl.signal });
+        if (done && typeof done.catch === 'function') done.catch(() => { if (web.ctl === ctl) web.names = web.names.filter((n) => n !== t.name); });
+        web.names.push(t.name);
+      } catch { /* this browser refused this one tool (a name or a schema it does not take): the others stay */ }
+    }
+    emit('change', 'web');
+  }
+  const webSoon = () => { if (web.soon || typeof setTimeout !== 'function') return; web.soon = true; setTimeout(webSync, 200); };
+
+  // ---- an assistant OUTSIDE this browser (roadmap FX.1351 part 2; the hosted connector, docs/AI-CONNECT-HOSTED-SPEC.md). A signed-in tab
+  // takes the seat Studio has at the relay: one outbound socket, each request narrowed by hosted-client.js (the same file Studio runs) to
+  // what Settings › Assistants allows here, then answered through handle() like every other transport. The assistant is authorized once with
+  // the person's CadCraft account (the grant is the account's; this tab holds no token). Offered only when the page says the account may
+  // (#cc-connect-tab, lab). The person's choice is remembered per browser (localStorage cadcraft.assistants.remote).
+  const REMOTE_KEY = 'cadcraft.assistants.remote', REMOTE_HUB = 'cc-tab:hub';
+  const remote = { cfg: undefined, on: false, client: null, loading: null, state: 'off', error: '', round: 1, soon: false, read: false };
+  const remoteCfg = () => {
+    if (remote.cfg !== undefined) return remote.cfg;
+    remote.cfg = null;
+    try {
+      const n = host.kind === 'browser' && host.doc && host.win && !headlessOf(host.win) ? host.doc.getElementById('cc-connect-tab') : null;
+      const j = n ? JSON.parse(n.textContent) : null;
+      if (j && typeof j.address === 'string' && typeof host.win.WebSocket === 'function') remote.cfg = { address: j.address, account: typeof j.account === 'string' ? j.account : '' };
+    } catch { remote.cfg = null; }
+    return remote.cfg;
+  };
+  const remoteAvailable = () => !!remoteCfg() && !(host.win.cadcraftStudio || st.channel);
+  const remoteLevels = () => ['read', 'suggest', 'edit', 'save', 'export'].filter((g) => ruleOf(st).groups.includes(g));
+  const remoteAnswer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
+  async function remoteFetch(url, init = {}) {
+    if (String(url) === REMOTE_HUB) {   // what Studio's local server is to Studio: this page's own tools
+      const msg = JSON.parse(String(init.body || 'null'));
+      const info = msg && msg.params && msg.params._meta && msg.params._meta['io.modelcontextprotocol/clientInfo'];
+      const who = String((info && info.name) || 'hosted:assistant').replace(/^hosted:/, '').slice(0, 80) || 'assistant';
+      if (who === 'studio' || who === 'relay') return remoteAnswer(200, await d.handle(msg, { id: 'remote-list' }));   // the client's or the relay's own look at the tool list: nobody connected
+      return remoteAnswer(200, await handle(msg, 'remote' + remote.round + ':' + who, { name: who }));
+    }
+    const r = await host.win.fetch('/api/account/connect-tab', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ action: 'ticket', levels: remoteLevels() }) });
+    let j = null;
+    try { j = await r.json(); } catch { j = null; }
+    return remoteAnswer(r.status, j);
+  }
+  const remoteAsk = async ({ level, client, tool }) => {
+    try { return host.win.confirm(ATW('remote.ask', { client: String(client).slice(0, 60), level, tool: String(tool).slice(0, 60), app: st.title })) === true; } catch { return false; }
+  };
+  async function remoteStart() {
+    if (!remoteAvailable() || !st.enabled) return false;
+    remote.on = true;
+    try { host.win.localStorage.setItem(REMOTE_KEY, '1'); } catch { /* private mode */ }
+    if (!remote.client) {
+      if (!remote.loading) remote.loading = import('./hosted-client.js');
+      let lib;
+      try { lib = await remote.loading; } catch { remote.loading = null; remote.on = false; remote.state = 'refused'; remote.error = 'The connector could not be loaded.'; emit('change', 'remote'); return false; }
+      if (!remote.client) remote.client = lib.createHostedClient({
+        site: host.win.location.origin, deviceToken: () => '', hub: () => ({ url: REMOTE_HUB, token: 'tab' }),
+        cap: () => ({ on: st.enabled && remote.on, levels: remoteLevels(), perSessionCalls: 2000, askForSaveExport: true }),
+        confirm: remoteAsk, roots: () => [], home: '', WebSocket: host.win.WebSocket, doFetch: remoteFetch,
+        onState: (x) => {
+          remote.state = x.state;
+          remote.error = /another computer/.test(x.error || '') ? ATW('remote.moved') : String(x.error || '').replace(/CadCraft Studio/g, st.title);
+          emit('change', 'remote');
+        },
+      });
+    }
+    if (!remote.on) return false;
+    remote.client.start();
+    emit('change', 'remote');
+    return true;
+  }
+  function remoteStop(forget = true) {
+    remote.on = false;
+    if (forget) { try { host.win.localStorage.removeItem(REMOTE_KEY); } catch { /* private mode */ } }
+    if (remote.client) remote.client.stop();
+    remote.state = 'off'; remote.error = '';
+    for (const s of sessions.values()) if (!s.ended && s.id.startsWith('remote')) { s.ended = true; emit('disconnect', { id: s.id }); }
+    remote.round++;
+    emit('change', 'remote');
+  }
+  /** At page start and whenever the switch or the levels change: follow what the person chose last time in this browser. */
+  function remoteFollow() {
+    remote.soon = false;
+    if (!remoteAvailable()) { if (remote.on) remoteStop(false); return; }
+    if (!remote.read) { remote.read = true; try { remote.want = host.win.localStorage.getItem(REMOTE_KEY) === '1'; } catch { remote.want = false; } }
+    if (!st.enabled) { if (remote.on) { remote.want = true; remoteStop(false); } return; }
+    if (remote.want && !remote.on) { remote.want = false; remoteStart(); }
+  }
+  const remoteSoon = () => { if (remote.soon || typeof setTimeout !== 'function') return; remote.soon = true; setTimeout(remoteFollow, 300); };
+
   function status(to) {
+    webSoon();
+    remoteSoon();
     let docName = null;
     try { docName = String((st.document ? st.document() : host.lastFile) || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 200) || null; } catch { docName = null; }
     const shown = st.enabled ? d.list() : [];
@@ -1763,6 +2051,8 @@ function makeControl(host) {
       emit('disconnect', { id });
       try { if (st.channel) st.channel.post('control.disconnect', { sid: id.replace(/^studio:/, '') }); } catch { /* closed */ }
     }
+    if (hit.some((id) => id.startsWith('web:'))) { web.paused = true; web.round++; webStop(); }
+    if (hit.some((id) => id.startsWith('remote'))) remoteStop();   // an assistant outside the browser: this tab leaves the relay until the person turns it on again   // the browser's assistant: its tools are taken away too, until the switch is turned on again
     if (hit.length) { emit('change', 'disconnect'); status(); }
     return hit;
   }
@@ -1841,13 +2131,14 @@ function makeControl(host) {
       return d.method(name, fn);
     },
     configure(o = {}) {
-      if ('enabled' in o) { const was = st.enabled; st.enabled = !!o.enabled; if (was && !st.enabled) disconnect(); }
+      if ('enabled' in o) { const was = st.enabled; st.enabled = !!o.enabled; if (was && !st.enabled) disconnect(); if (!was && st.enabled) web.paused = false; if (!st.enabled) webStop(); }
       if (Array.isArray(o.groups)) st.groups = o.groups.filter((x) => PERMISSION_LEVELS.includes(x));
       if ('rollback' in o) st.rollback = o.rollback && typeof o.rollback.begin === 'function' && typeof o.rollback.rollback === 'function' ? o.rollback : null;   // previews (AI-CONNECT-SPEC § 2.3)
       if ('outgoing' in o) st.outgoing = typeof o.outgoing === 'function' ? o.outgoing : null;
       if ('incoming' in o) st.incoming = typeof o.incoming === 'function' ? o.incoming : null;   // its other half: (args) → args with the "~" of a path put back   // BK.145: (value, { tool, group, client }) → { value, sent }
       if ('suggest' in o) st.suggest = typeof o.suggest === 'function' ? o.suggest : null;   // Suggest level: records a change set (ai-trust_PART_2)
       if (Array.isArray(o.folders)) st.folders = cleanFolders(o.folders);
+      if ('ask' in o) st.ask = typeof o.ask === 'function' ? o.ask : null;   // () → { mode: 'always'|'balanced'|'never'|null, over } for the open file (assist-perms.js askMode), and holds(mode, over, would) → true when the change must wait (given by the Suggest module's attach)
       if ('rules' in o) st.rules = typeof o.rules === 'function' ? o.rules : null;   // () → { groups, folders } for the open file: assist-perms.js effective(record, projectKey), given by the Suggest module's attach (ai_PART_3)
       if (o.title) { st.title = String(o.title); d.server.title = st.title; }
       if (o.version) { st.version = String(o.version); d.server.version = st.version; }
@@ -1864,14 +2155,23 @@ function makeControl(host) {
       return api;
     },
     get enabled() { return st.enabled; },
-    /** FX.461: what really listens for this app, not what the switch says. 'browser' = no Studio here (nothing can connect), 'running' / 'stopped' / 'failed' =
+    /** FX.461: what really listens for this app, not what the switch says. 'browser' = no Studio here and a browser without an assistant of its own (nothing can connect), 'web' / 'web-paused' = no Studio, but this browser's own assistant can be offered the tools (paused = the person disconnected it), 'running' / 'stopped' / 'failed' =
      *  Studio's own report, 'unknown' = in Studio but no report yet (or an older Studio that sends none). */
     get link() {
       const studio = !!(st.channel || (host.win && host.win.cadcraftStudio) || (host.desktop && host.desktop.control));
-      if (!studio) return 'browser';
+      if (!studio && remote.on) return remote.state === 'on' ? 'remote' : remote.state === 'refused' ? 'remote-failed' : 'remote-wait';
+      if (!studio) return !webContext() ? 'browser' : web.paused ? 'web-paused' : 'web';   // 'web' = this browser has an assistant of its own that the page can offer tools to
       if (!st.server) return 'unknown';
       return st.server.running ? 'running' : st.server.failed ? 'failed' : 'stopped';
     },
+    /** The browser's own assistant: how many tools this tab offers it now (0 when off, paused, or the browser has none). */
+    get web() { return { offered: web.ctl ? web.names.length : 0, paused: web.paused }; },
+    /** An assistant outside this browser, through the person's CadCraft account: available (this account, this page), on, state off | connecting | on | retrying | refused, error, address (what to add in the assistant), account (where its authorized assistants are listed). */
+    get remote() { const c = remoteCfg(); return { available: remoteAvailable(), on: remote.on, state: remote.on ? remote.state : 'off', error: remote.error, address: c ? c.address : '', account: c ? c.account : '' }; },
+    remoteOn: () => remoteStart(),
+    remoteOff: () => remoteStop(),
+    /** After Disconnect: offer the tools to the browser's assistant again. */
+    resume() { if (!web.paused) return false; web.paused = false; status(); emit('change', 'web'); return true; },
     get groups() { return [...st.groups]; },
     get folders() { return [...st.folders]; },
     get title() { return st.title; },
@@ -2107,12 +2407,50 @@ function makeAssistantFiles(host, st) {
 
 export const ASSIST_KEY = 'cadcraft.assistants.';
 const AT = (k, v) => (typeof window !== 'undefined' && window.ccShellT ? window.ccShellT('shell.assistants.' + k, v) : k);
+// The browser's own assistant (roadmap item 22403): lab-only so far, so its sentences are here and not in the shell's language files (a released
+// page embeds that list). When this is released they move to assets/lang/shell/en.json under the same keys and this table goes.
+const WEB_WORDS = {
+  'web': 'On. {n} tools of {app} are offered to this browser\'s own assistant, in this tab only.',
+  'web.paused': 'Disconnected. This browser\'s assistant gets no tools from {app} until you offer them again.',
+  'web.resume': 'Offer the tools again',
+  'light.web': '{app} offers its tools to this browser\'s own assistant. It has not used them yet.',
+  'light.web.paused': 'You disconnected this browser\'s assistant from {app}. Settings, Assistants offers the tools again.',
+  'light.remote': 'This tab is reachable through your CadCraft account. No assistant has used {app} yet.',
+  'light.remote.wait': 'Connecting this tab to your CadCraft account.',
+  'light.remote.failed': 'This tab could not be connected to your CadCraft account.',
+  'remote.menu': 'Connect an assistant outside this browser',
+  'remote.title': 'Connect an assistant to this tab',
+  'remote.what': 'An AI assistant that works outside this browser (in its own app or website) can use {app} in this tab through your CadCraft account. Nothing is installed. You add the address below to the assistant once and sign in with your CadCraft account when it asks; after that it reaches whichever tab has this turned on.',
+  'remote.sees': 'Your file stays in this tab. What a tool returns (a list of layers, a measurement) goes through our server to the assistant you use, and its provider sees it. It may do what Settings, Assistants allows here; saving and exporting ask you first.',
+  'remote.address': 'Address to add in the assistant (as a connector or MCP server)',
+  'remote.copy': 'Copy',
+  'remote.copied': 'Copied',
+  'remote.on': 'Turn on for this tab',
+  'remote.off': 'Turn off',
+  'remote.needs': 'Turn assistants on in Settings, Assistants first.',
+  'remote.state.off': 'Off. No assistant outside this browser can reach this tab.',
+  'remote.state.connecting': 'Connecting.',
+  'remote.state.on': 'On. This tab answers assistants you authorized with your CadCraft account. Keep it open.',
+  'remote.state.retrying': 'The connection dropped. Trying again.',
+  'remote.state.refused': 'Not connected: {why}',
+  'remote.moved': 'another tab or CadCraft Studio took over the connection',
+  'remote.account': 'Assistants you authorized (disconnect them on your account page)',
+  'remote.ask': '{client} wants to {level} with {tool} in {app}. Allow this for the rest of the session?',
+  'remote.close': 'Close',
+};
+const ATW = (k, v) => {
+  const w = AT(k, v);
+  if (!(k in WEB_WORDS) || (w && w !== k && w !== 'shell.assistants.' + k)) return w;
+  return WEB_WORDS[k].replace(/\{(\w+)\}/g, (m, n) => (v && v[n] !== undefined ? String(v[n]) : m));
+};
 
+/** The "how often the assistant asks" choice (assist-perms.js askMode): only valid values are kept; the settings card never sets it, so a save keeps it. */
+const askKeep = (v) => { const o = {}; if (v && ['always', 'balanced', 'never'].includes(v.ask)) o.ask = v.ask; const n = v && v.askOver !== null && v.askOver !== '' ? Number(v.askOver) : NaN; if (Number.isFinite(n)) o.askOver = Math.min(1000, Math.max(1, Math.floor(n))); return o; };
 export function assistantPrefs(host) {
   try {
     const raw = host.win && host.win.localStorage ? host.win.localStorage.getItem(ASSIST_KEY + host.app) : null;
     const v = raw ? JSON.parse(raw) : null;
-    if (v && typeof v === 'object') return { enabled: !!v.enabled, groups: Array.isArray(v.groups) ? v.groups.filter((x) => PERMISSION_LEVELS.includes(x)) : ['read'], folders: cleanFolders(v.folders), projects: cleanProjects(v.projects) };
+    if (v && typeof v === 'object') return { enabled: !!v.enabled, groups: Array.isArray(v.groups) ? v.groups.filter((x) => PERMISSION_LEVELS.includes(x)) : ['read'], folders: cleanFolders(v.folders), projects: cleanProjects(v.projects), ...askKeep(v) };
   } catch { /* private mode */ }
   return { enabled: false, groups: ['read'], folders: [], projects: {} };
 }
@@ -2122,7 +2460,7 @@ function cleanProjects(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
   for (const [k, r] of Object.entries(v).slice(0, 200)) {
     if (!k || k.length > 120 || !r || typeof r !== 'object') continue;
-    out[k] = { groups: (Array.isArray(r.groups) ? r.groups : []).filter((x) => PERMISSION_LEVELS.includes(x)), folders: cleanFolders(r.folders), note: String(r.note || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 300) };
+    out[k] = { groups: (Array.isArray(r.groups) ? r.groups : []).filter((x) => PERMISSION_LEVELS.includes(x)), folders: cleanFolders(r.folders), note: String(r.note || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 300), ...askKeep(r) };
   }
   return out;
 }
@@ -2131,7 +2469,7 @@ export function saveAssistantPrefs(host, p) {
     if (!(host.win && host.win.localStorage)) return;
     const was = assistantPrefs(host);
     const projects = p.projects !== undefined ? cleanProjects(p.projects) : was.projects;   // a save from the card (no projects) keeps what the Suggest panel wrote
-    host.win.localStorage.setItem(ASSIST_KEY + host.app, JSON.stringify({ enabled: !!p.enabled, groups: (p.groups || []).filter((x) => PERMISSION_LEVELS.includes(x)), folders: cleanFolders(p.folders), projects }));
+    host.win.localStorage.setItem(ASSIST_KEY + host.app, JSON.stringify({ enabled: !!p.enabled, groups: (p.groups || []).filter((x) => PERMISSION_LEVELS.includes(x)), folders: cleanFolders(p.folders), projects, ...askKeep(p.ask !== undefined || p.askOver !== undefined ? p : was) }));
   } catch { /* private mode */ }
 }
 
@@ -2203,6 +2541,15 @@ export function mountAssistantFolders(host, root) {
   return f.render;
 }
 
+/** The one sentence that says what the Assistants switch really does right now (off, listening, offered to the browser's assistant, connected, ...).
+ *  Settings > Assistants (mountAssistants) and the apps that keep their own Assistants card (BimCraft, CivilCraft) both show it. */
+export function assistantStatusText(c, appTitle) {
+  const ss = c.sessions(), link = c.link;
+  return !c.enabled ? AT('off') : link === 'remote' && !ss.length ? ATW('remote.state.on') : link === 'remote-wait' ? ATW('remote.state.connecting') : link === 'remote-failed' ? ATW('remote.state.refused', { why: c.remote.error })
+    : link === 'browser' && c.remote.available ? ATW('remote.state.off') : link === 'browser' ? AT('browser', { app: appTitle }) : link === 'web-paused' ? ATW('web.paused', { app: appTitle }) : link === 'web' && !ss.length ? ATW('web', { app: appTitle, n: c.web.offered }) : link === 'failed' ? AT('failed') : link === 'stopped' ? AT('stopped')
+    : !ss.length ? (link === 'running' ? AT('listening') : AT('none')) : ss.length === 1 ? AT('connected', { name: clientName(ss[0]) }) : AT('connected.many', { n: ss.length });
+}
+
 /** Settings › Assistants into `root`. Returns a re-render function. */
 export function mountAssistants(host, root) {
   const d = root.ownerDocument, el = domMaker(d), c = host.control;
@@ -2241,7 +2588,7 @@ export function mountAssistants(host, root) {
     persist();
   });
   for (const g of PERMISSION_LEVELS) groups[g].addEventListener('change', () => persist());
-  disc.addEventListener('click', () => c.disconnect());
+  disc.addEventListener('click', () => { if (c.link === 'web-paused') c.resume(); else c.disconnect(); });
   clear.addEventListener('click', () => c.clearLog());
   save.addEventListener('click', () => {
     const lines = c.log.map((e) => JSON.stringify(e)).join('\n') + '\n';
@@ -2263,10 +2610,9 @@ export function mountAssistants(host, root) {
     const ss = c.sessions();
     const link = c.link;   // FX.461: the switch is a wish; this is what Studio's server really does
     status.setAttribute('data-assist-link', c.enabled ? link : 'off');
-    status.textContent = !c.enabled ? AT('off') : link === 'browser' ? AT('browser', { app: title() }) : link === 'failed' ? AT('failed') : link === 'stopped' ? AT('stopped')
-      : !ss.length ? (link === 'running' ? AT('listening') : AT('none')) : ss.length === 1 ? AT('connected', { name: clientName(ss[0]) }) : AT('connected.many', { n: ss.length });
-    disc.textContent = AT('disconnect');
-    disc.hidden = !ss.length;
+    status.textContent = assistantStatusText(c, title());
+    disc.textContent = link === 'web-paused' ? ATW('web.resume') : AT('disconnect');
+    disc.hidden = !ss.length && link !== 'web-paused';
     const log = c.log.slice().reverse().slice(0, 100);
     sum.textContent = AT('activity', { n: c.log.length });
     list.replaceChildren(...(log.length ? log.map((e) => el('li', { class: 'shell-assist-entry', 'data-outcome': e.outcome },
@@ -2293,8 +2639,15 @@ export const STANDARD_MCP_CONFIG = JSON.stringify({ mcpServers: { cadcraft: { co
  *  In a plain browser tab (nothing can connect) it stays hidden until a session exists, as before. data-assist-state carries the state. */
 export function assistantLight(c) {
   const ss = c.enabled ? c.sessions() : [], link = c.link;
-  const state = ss.length ? 'connected' : !c.enabled ? 'off' : link === 'failed' ? 'failed' : link === 'running' ? 'listening' : link === 'browser' ? 'browser' : 'waiting';
-  return { state, sessions: ss, shown: ss.length > 0 || link !== 'browser' };
+  const web = link === 'web' || link === 'web-paused';
+  const far = link === 'remote' || link === 'remote-wait' || link === 'remote-failed';
+  const R = c.remote || { available: false };
+  const state = ss.length ? 'connected' : !c.enabled ? 'off' : link === 'failed' || link === 'remote-failed' ? 'failed' : link === 'running' || link === 'web' || link === 'remote' ? 'listening' : link === 'browser' ? (R.available ? 'off' : 'browser') : 'waiting';
+  // say: the sentence for this state. In a browser tab the words name the browser's assistant, not Studio. copy: the server settings are Studio's, so no copy button in a tab.
+  const say = ss.length ? 'light.connected' : far ? (link === 'remote' ? 'light.remote' : link === 'remote-wait' ? 'light.remote.wait' : 'light.remote.failed')
+    : web ? (!c.enabled ? 'light.off' : link === 'web' ? 'light.web' : 'light.web.paused') : link === 'browser' && R.available ? 'light.off' : 'light.' + state;
+  const tab = web || far || link === 'browser';   // a plain browser tab: the server settings to copy are Studio's, so no copy button there
+  return { state, say, web: tab && (web || far || R.available), remote: !!R.available, copy: !tab, sessions: ss, shown: ss.length > 0 || link !== 'browser' || !!R.available };
 }
 /** The Model Context Protocol mark (its project's logo, MIT), in the text color. */
 function mcpMark(d) {
@@ -2381,6 +2734,45 @@ export function mountAssistantIndicator(host, bar) {
   });
   let menu = null;
   const close = () => { if (menu) { menu.remove(); menu = null; btn.setAttribute('aria-expanded', 'false'); } };
+  // FX.1351: the card for an assistant outside this browser. One address to add in the assistant, one switch for this tab, what it sees.
+  let remoteDlg = null;
+  function openRemote() {
+    if (remoteDlg) { try { remoteDlg.remove(); } catch { /* gone */ } remoteDlg = null; }
+    const R0 = c.remote;
+    const x = el('button', { type: 'button', 'aria-label': ATW('remote.close'), 'data-assist-remote-close': true }, el('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }));
+    const addr = el('input', { type: 'text', class: 'field-cc', readonly: true, value: R0.address, 'data-assist-remote-address': true, 'aria-label': ATW('remote.address') });
+    const cp = el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-assist-remote-copy': true }, ATW('remote.copy'));
+    const say = el('p', { role: 'status', 'data-assist-remote-state': true });
+    const need = el('p', { class: 'shell-hint-text', hidden: true }, ATW('remote.needs'));
+    const toggle = el('button', { type: 'button', class: 'btn-plot btn-sm-cc', 'data-assist-remote-toggle': true });
+    const shut = el('button', { type: 'button', class: 'btn-line btn-sm-cc' }, ATW('remote.close'));
+    const acct = R0.account ? el('p', {}, el('a', { href: R0.account, target: '_blank', rel: 'noopener' }, ATW('remote.account'))) : null;
+    const dlg = el('dialog', { class: 'shell-assist-remote', 'data-helper': true, 'data-assist-remote': true, 'aria-label': ATW('remote.title'), style: 'width: min(36rem, 92vw);' },
+      el('div', { class: 'dlg-head-cc' }, el('h2', {}, ATW('remote.title')), x),
+      el('div', { class: 'dlg-body-cc' }, el('p', {}, ATW('remote.what', { app: c.title })), el('p', {}, ATW('remote.address')),
+        el('p', { style: 'display: flex; gap: .5rem; align-items: center;' }, addr, cp), say, need, el('p', { class: 'shell-hint-text' }, ATW('remote.sees')), acct),
+      el('div', { class: 'dlg-foot-cc' }, toggle, shut));
+    addr.style.flex = '1 1 auto';
+    const draw = () => {
+      const R = c.remote;
+      say.textContent = ATW('remote.state.' + R.state, { why: R.error });
+      say.setAttribute('data-state', R.state);
+      toggle.textContent = R.on ? ATW('remote.off') : ATW('remote.on');
+      toggle.setAttribute('aria-pressed', R.on ? 'true' : 'false');
+      need.hidden = c.enabled || R.on;
+      toggle.disabled = !c.enabled && !R.on;
+    };
+    const off = c.on('change', () => { if (remoteDlg === dlg) draw(); });
+    const end = () => { try { off(); } catch { /* gone */ } try { dlg.close(); } catch { /* closed */ } dlg.remove(); if (remoteDlg === dlg) remoteDlg = null; };
+    x.addEventListener('click', end); shut.addEventListener('click', end);
+    dlg.addEventListener('close', () => { if (remoteDlg === dlg) end(); });
+    toggle.addEventListener('click', () => { if (c.remote.on) c.remoteOff(); else c.remoteOn(); });
+    cp.addEventListener('click', async () => { try { await d.defaultView.navigator.clipboard.writeText(addr.value); cp.textContent = ATW('remote.copied'); } catch { addr.select(); } });
+    d.body.append(dlg);
+    remoteDlg = dlg;
+    draw();
+    try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+  }
   btn.addEventListener('click', () => {
     if (menu) { close(); return; }
     const L = assistantLight(c), ss = L.sessions;
@@ -2389,7 +2781,12 @@ export function mountAssistantIndicator(host, bar) {
     menu = el('div', { class: 'offline-menu shell-assist-menu', role: 'dialog', 'aria-label': AT('banner.title', { app: c.title }) },
       ...(ss.length ? [...ss.map((s) => el('p', {}, AT('banner.who', { name: clientName(s), app: c.title }))),
         el('p', {}, AT('banner.can', { groups: groupList(c.groups) })), el('p', {}, AT('banner.undo')), disc]
-        : [el('p', { 'data-assist-light-say': true }, AT('light.' + L.state, { app: c.title }))]), settings);
+        : [el('p', { 'data-assist-light-say': true }, ATW(L.say, { app: c.title }))]), settings);
+    if (L.remote) {   // FX.1351: an assistant outside this browser, through the person's CadCraft account
+      const far = el('button', { type: 'button', 'data-assist-menu-remote': true }, ATW('remote.menu'));
+      far.addEventListener('click', () => { close(); openRemote(); });
+      menu.append(far);
+    }
     disc.addEventListener('click', () => { c.disconnect(); close(); });
     settings.addEventListener('click', () => { close(); openSettings(); });
     d.body.append(menu);
@@ -2403,14 +2800,16 @@ export function mountAssistantIndicator(host, bar) {
   let was = 0;
   const render = () => {
     const L = assistantLight(c), ss = L.sessions;
-    btn.hidden = copy.hidden = !L.shown;
+    btn.hidden = !L.shown;
+    copy.hidden = !L.shown || !L.copy;
+    if (L.web) btn.setAttribute('data-assist-via', 'browser'); else btn.removeAttribute('data-assist-via');
     copy.setAttribute('aria-label', AT('copy'));
     if (copy.firstChild.className === 'bi bi-clipboard') copy.title = AT('copy');
     btn.setAttribute('data-assist-state', L.state);
     if (!L.shown || (menu && !ss.length && btn.getAttribute('data-assist-menu-for') === 'connected')) close();
     const name = ss.length === 1 ? clientName(ss[0]) : AT('n.assistants', { n: ss.length });
     label.textContent = ss.length ? AT('banner', { name }) : '';
-    btn.title = ss.length ? AT('banner.title', { app: c.title }) + ' — ' + AT('banner.can', { groups: groupList(c.groups) }) : L.shown ? AT('light.' + L.state, { app: c.title }) : '';
+    btn.title = ss.length ? AT('banner.title', { app: c.title }) + ' — ' + AT('banner.can', { groups: groupList(c.groups) }) : L.shown ? ATW(L.say, { app: c.title }) : '';
     btn.setAttribute('data-assist-menu-for', ss.length ? 'connected' : 'other');
     if (ss.length && !was) live.textContent = AT('banner.who', { name, app: c.title });
     was = ss.length;
@@ -3031,14 +3430,90 @@ export function mountRecent(host, root) {
     } else host.download(data, name, type);
     say(T('shell.recent.csv_done', { n: all.length }));
   };
+  // MW.1208: Open now (the files open in this window, two or more) and Last session (what was open when the app closed), before the list
+  const sessMsg = new Map();   // entry id → the line under a Last session file
+  let reopening = false, pinned = false;
+  const sessionBlocks = async () => {
+    const out = [];
+    const sess = host.session;
+    if (!sess) return out;
+    const now = sess.now();
+    if (now.list.length >= 2) {
+      const hid = 'shell-session-now-' + (host.app || 'app');
+      const ul = el('ul', { class: 'shell-recent-list shell-session-list', 'aria-labelledby': hid });
+      for (const it of now.list) {
+        const front = it.id === now.active;
+        const b = el('button', { type: 'button', class: 'shell-recent-open shell-session-go', 'data-session-go': String(it.id), 'aria-current': front ? 'true' : null, title: it.name },
+          el('i', { class: 'bi ' + (front ? 'bi-file-earmark-check' : 'bi-file-earmark'), 'aria-hidden': 'true' }), ' ',
+          el('span', { class: 'shell-recent-name' }, it.name),
+          front ? el('span', { class: 'shell-recent-when' }, sessionWord('shell.session.front')) : null);
+        b.addEventListener('click', () => { if (!front && now.go) now.go(it.id); });
+        ul.append(el('li', { class: 'shell-recent-row', 'data-session-now': String(it.id) }, b));
+      }
+      out.push(el('section', { class: 'shell-session', 'data-session': 'now' }, el('h2', { class: 'shell-recent-h', id: hid }, sessionWord('shell.session.now')), ul));
+    }
+    const last = reopening || pinned ? lastShown : await sess.last();
+    lastShown = last;
+    if (last.length) {
+      const hid = 'shell-session-last-' + (host.app || 'app');
+      const ul = el('ul', { class: 'shell-recent-list shell-session-list', 'aria-labelledby': hid });
+      const status = el('p', { class: 'shell-recent-msg shell-session-said', role: 'status' });
+      const openOne = async (e, row, msg) => {   // → true when it opened
+        msg.textContent = '';
+        const f = await host.recent.open(e);   // inside the click: the browser may ask to allow it again
+        if (f && !f.error) { await Promise.race([host.deliver([f]), new Promise((r) => setTimeout(r, OPEN_WAIT_MS))]); return true; }
+        const words = f && f.error === 'gone' ? T('shell.recent.gone') : T('shell.recent.denied');
+        sessMsg.set(e.id, words);
+        msg.textContent = words;
+        if (f && f.error === 'gone') await host.recent.remove(e);
+        return false;
+      };
+      const run = async (entries) => {
+        if (reopening || busy) return;
+        reopening = busy = true;
+        sessMsg.clear();
+        for (const e of entries) {
+          const row = root.querySelector('[data-session-last="' + e.id + '"]');
+          const msg = row && row.querySelector('.shell-recent-msg') || el('p');
+          try { await openOne(e, row, msg); } catch { msg.textContent = T('shell.recent.denied'); }
+        }
+        reopening = busy = false;
+        host.session.take();
+        lastShown = entries.filter((e) => sessMsg.has(e.id));   // the ones that did not open stay, with their words
+        pinned = lastShown.length > 0;
+        render();
+      };
+      for (const e of last) {
+        const msg = el('p', { class: 'shell-recent-msg', role: 'status' }, sessMsg.get(e.id) || '');
+        const b = el('button', { type: 'button', class: 'shell-recent-open shell-session-file', 'data-session-open': e.id, title: e.path || e.name },
+          el('i', { class: 'bi bi-file-earmark', 'aria-hidden': 'true' }), ' ', el('span', { class: 'shell-recent-name' }, e.name));
+        b.addEventListener('click', async () => {
+          if (reopening || busy) return;
+          reopening = busy = true;
+          let ok = false;
+          try { ok = await openOne(e, null, msg); } catch { msg.textContent = T('shell.recent.denied'); }
+          reopening = busy = false;
+          if (ok) { sessMsg.delete(e.id); host.session.take(); if (pinned) { lastShown = lastShown.filter((x) => x.id !== e.id); pinned = lastShown.length > 0; render(); } } else { pinned = true; render(); }
+        });
+        ul.append(el('li', { class: 'shell-recent-row', 'data-session-last': e.id }, b, msg));
+      }
+      const all = el('button', { type: 'button', class: 'shell-recent-clear shell-session-all', 'data-session-all': true }, sessionWord('shell.session.reopen_all'));
+      all.addEventListener('click', () => run(last.slice()));
+      out.push(el('section', { class: 'shell-session', 'data-session': 'last' }, el('div', { class: 'shell-recent-head' }, el('h2', { class: 'shell-recent-h', id: hid }, sessionWord('shell.session.last')), all), ul, status));
+    }
+    return out;
+  };
+  let lastShown = [];
   const render = async () => {
     const mine = ++turn;
     const rows = (await host.recent.list()).filter((e) => e.reopen).slice(0, max);
     if (mine !== turn) return;   // a later change is already drawing
     dropUrls();
     if (editing && !rows.some((e) => e.id === editing.id)) editing = null;
-    root.hidden = !rows.length;
-    if (!rows.length) { root.replaceChildren(); return; }
+    const blocks = await sessionBlocks();
+    if (mine !== turn) return;
+    root.hidden = !rows.length && !blocks.length;
+    if (!rows.length) { root.replaceChildren(...blocks); return; }
     const tiles = view === 'tiles';
     const ul = el('ul', { class: 'shell-recent-list' + (tiles ? ' shell-recent-tiles' : '') });
     for (const e of rows) {
@@ -3086,19 +3561,20 @@ export function mountRecent(host, root) {
       ul.append(el('li', { class: 'shell-recent-row', 'data-recent': e.id }, open, rm, note, msg));
     }
     const clear = el('button', { type: 'button', class: 'shell-recent-clear', 'data-recent-clear': true }, T('shell.recent.clear'));
-    clear.addEventListener('click', () => host.recent.clear());
+    clear.addEventListener('click', () => { pinned = false; lastShown = []; sessMsg.clear(); host.session.clear(); host.recent.clear(); });
     // MW.1003: every entry of this app, also those past the number shown and those that cannot be reopened
     const save = el('button', { type: 'button', class: 'shell-recent-clear shell-recent-csv', 'data-recent-csv': true, title: T('shell.recent.csv_title') }, T('shell.recent.csv'));
     save.addEventListener('click', () => saveList());
     const said = el('p', { class: 'shell-recent-msg shell-recent-said', role: 'status' }, listMsg);
     drawing = true;   // taking a focused box out of the page sends it "blur"
-    root.replaceChildren(el('div', { class: 'shell-recent-head' }, el('h2', { class: 'shell-recent-h' }, T('shell.recent.title')),
+    root.replaceChildren(...blocks, el('div', { class: 'shell-recent-head' }, el('h2', { class: 'shell-recent-h' }, T('shell.recent.title')),
       el('span', { class: 'shell-recent-views' }, viewButton('tiles', 'bi-grid'), viewButton('list', 'bi-list-ul'))), ul,
       el('div', { class: 'shell-recent-foot' }, save, clear), said);
     drawing = false;
     if (editing) root.querySelector('[data-recent-note-input]')?.focus();
   };
   host.on('recent', () => { render(); });
+  host.on('session', () => { render(); });
   render();
   return render;
 }

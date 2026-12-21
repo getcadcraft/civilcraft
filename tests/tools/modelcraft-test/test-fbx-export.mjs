@@ -58,9 +58,9 @@ function build(units = 'mm') {
 
 /** What the model shows (hidden placements left out): triangle count, world box, names of drawn definitions, colours. */
 function stats(model) {
-  const lo = [1e18, 1e18, 1e18], hi = [-1e18, -1e18, -1e18], names = [], colours = new Set();
+  const lo = [1e18, 1e18, 1e18], hi = [-1e18, -1e18, -1e18], sum = [0, 0, 0], names = [], colours = new Set();
   let tris = 0;
-  const take = (p, wm) => { const q = [wm[0] * p[0] + wm[4] * p[1] + wm[8] * p[2] + wm[12], wm[1] * p[0] + wm[5] * p[1] + wm[9] * p[2] + wm[13], wm[2] * p[0] + wm[6] * p[1] + wm[10] * p[2] + wm[14]]; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], q[i]); hi[i] = Math.max(hi[i], q[i]); } };
+  const take = (p, wm) => { const q = [wm[0] * p[0] + wm[4] * p[1] + wm[8] * p[2] + wm[12], wm[1] * p[0] + wm[5] * p[1] + wm[9] * p[2] + wm[13], wm[2] * p[0] + wm[6] * p[1] + wm[10] * p[2] + wm[14]]; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], q[i]); hi[i] = Math.max(hi[i], q[i]); sum[i] += q[i]; } };
   model.walkShown((d, wm, path_, pc) => {
     let drew = false;
     if (d.mesh) {
@@ -75,7 +75,7 @@ function stats(model) {
     }
     if (drew) names.push(d.name || 'Model');
   });
-  return { tris, lo, hi, names: names.sort(), colours: [...colours].sort() };
+  return { tris, lo, hi, sum, names: names.sort(), colours: [...colours].sort() };
 }
 
 for (const units of ['mm', 'ft-in', 'm']) {
@@ -116,6 +116,22 @@ for (const units of ['mm', 'ft-in', 'm']) {
   ok(before.colours.every((c) => after.colours.some((d) => within(c, d))) && after.colours.length === before.colours.length + 1, 'same base colours (within 6/255) plus the Default grey', before.colours + ' vs ' + after.colours);
   const dn = after.names;
   ok(['Cube', 'Cyl', 'Slab'].every((n) => dn.includes(n)), 'the drawn definitions keep their names', dn.join());
+
+  // 0.16 MW.1104: the same model written Z up (nothing turned: the model is Z up)
+  const z = exportFbx(src, { name: 'Test model', date: new Date(Date.UTC(2026, 11, 2)), up: 'Z' });
+  ok(z.report.up === 'Z' && report.up === 'Y' && exportFbx(src, { up: 'Y' }).report.up === 'Y' && exportFbx(src, { up: 'x' }).report.up === 'Y', 'the report says Z up for up: Z and Y up otherwise');
+  const zs = (await readFbxScene(parseFbx(z.bytes))).settings;
+  ok(zs.up === 2 && zs.front === 1 && zs.coord === 0 && zs.unit === cmOf, 'Z up in the file: UpAxis 2, FrontAxis 1, CoordAxis 0, same unit', JSON.stringify(zs));
+  ok(/UpAxis/.test(new TextDecoder('latin1').decode(z.bytes)) && z.report.triangles === report.triangles && z.report.nodes === report.nodes, 'same triangles and nodes as the Y up file');
+  const dz = new M.Model();
+  let outZ;
+  const scZ = await readFbxScene(parseFbx(z.bytes));
+  dz.change('import', () => { outZ = importFbx(dz, scZ, 'z.fbx'); });
+  dz.change('place', (x) => { x.place(x.root, outZ.def.id, I); });
+  const afterZ = stats(dz);
+  ok(afterZ.tris === before.tris && before.lo.every((v, i) => near(v, afterZ.lo[i], 1e-7)) && before.hi.every((v, i) => near(v, afterZ.hi[i], 1e-7)), 'Z up file read back: same triangle count and bounding box', JSON.stringify([before.lo, before.hi]) + ' vs ' + JSON.stringify([afterZ.lo, afterZ.hi]));
+  ok(before.sum.every((v, i) => near(v, afterZ.sum[i], 1e-7) && near(after.sum[i], afterZ.sum[i], 1e-7)), 'every placed point lands in the same place (the turned and the mirrored placement included), Y up and Z up alike', JSON.stringify([before.sum, after.sum, afterZ.sum]));
+  ok(afterZ.names.join() === after.names.join(), 'the Z up file keeps the same names');
 }
 
 console.log('== painted colors (0.14 MW.140)');

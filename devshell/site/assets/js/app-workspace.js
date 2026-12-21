@@ -262,6 +262,21 @@ export function mountWorkspaces(A0) {
       if (n.classList.contains('ws-ribbon') && document.body.classList.contains('shell-lab')) ribbonArrows(n, v);
     }
   }
+  /** FX.1031 (lab builds): a ribbon wider than its window is tried in the icons-only form (.ws-tight, same look as Settings › Toolbar › Icons only) and keeps it
+   *  only when every tool then fits, so no tool needs the scroll. Left alone when the person chose Icons only or Labels only themselves. No tool is moved or folded.
+   *  Looked at again only when the width, the tab or the tool count changes (the class changes the height, so the size observer would otherwise loop). */
+  function fitRibbon(n) {
+    if (!document.body.classList.contains('shell-lab') || !n.offsetHeight) return;
+    const pref = document.body.dataset.shellTb, key = n.clientWidth + '|' + n.getAttribute('aria-label') + '|' + n.querySelectorAll('.ws-tool').length + '|' + pref;
+    if (n.dataset.wsFit === key) return;
+    n.classList.remove('ws-tight');
+    if (pref !== 'icons' && pref !== 'labels' && n.scrollWidth > n.clientWidth + 1) {
+      n.classList.add('ws-tight');
+      if (n.scrollWidth > n.clientWidth + 1) n.classList.remove('ws-tight');
+    }
+    n.dataset.wsFit = key;
+    edges();
+  }
   /** Owner 2026-11-28 ("how … to get to the right side of the menus??"), lab builds: a ribbon wider than the window gets a ‹ and a › button over the edge with
    *  more behind it. They are the ribbon's siblings (inside it they would scroll away), placed by its offsets. */
   function ribbonArrows(n, more) {
@@ -459,6 +474,8 @@ export function mountWorkspaces(A0) {
     r.classList.toggle('ws-collapsed', collapsed);
     P.ribbon = { tabs: tabsEl, ribbon, region: r, o };
     renderRibbonTabs(); ribbonExtras(o); startChrome();
+    const fitSoon = () => requestAnimationFrame(() => fitRibbon(ribbon));
+    new ResizeObserver(fitSoon).observe(ribbon); new MutationObserver(fitSoon).observe(ribbon, { childList: true });   // FX.1031: a new tab or a new width
     new ResizeObserver(() => edges()).observe(ribbon);   // a narrower window, a collapse or a peek: the edge marks and the scroll buttons follow
   }
   const ribbonRaw = () => (A.ribbon ? A.ribbon() : []);
@@ -882,6 +899,9 @@ export function mountWorkspaces(A0) {
   function mountToolrows(o) {
     const rows = el('div', { className: 'tr-rows' });
     const box = el('nav', { className: 'tr-toolrows ws-block', 'data-ws-blk': 'toolrows', 'aria-label': T('shell.ws.toolrows') }, rows);
+    // 0.16 (owner 2026-12-20: every command on every PRO-cad layout): a layout with no ribbon has no File tab, so `file: true` adds a File button at the left of the
+    // rows; it opens fileMenu(), the one File menu (the layout's own file list, if any, then every built file.* command of the app's registry)
+    if (o.file) { box.classList.add('tr-has-file'); box.prepend(el('div', { className: 'tr-file' }, btn(T('shell.ws.file'), { className: 'tr-file-btn', 'data-ws-file': '', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }))); }
     if (o.tearOff) box.append(menuButton({ t: T, label: T('shell.ws.toolrows.menu'), backLabel: T('shell.ws.toolrows.back'), isOpen: () => !!trPop?.isOpen(),
       open: () => { if (!trOpen()) say(T('shell.ws.tear.blocked'), true); }, back: () => trPop?.back() }));
     region(o.place).append(box);

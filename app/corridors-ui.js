@@ -22,7 +22,9 @@ import { floatPanel } from './float-panel.js';
 import { Project } from './project.js';
 import { decodePartsAsync, parseJsonParts } from './textin.js';
 import * as CO from './corridor-objects.js';
-import * as RB from './ref-bundle.js';   // 0.13 FX.803: an alignment referenced with the source's ground and corridors
+import * as RB from './ref-bundle.js';
+import * as XR from './xref.js';   // 0.16 FX.981: surfaces and alignments referenced from other project files
+   // 0.13 FX.803: an alignment referenced with the source's ground and corridors
 import { stationBox } from './station-box.js';   // 0.13.2 #2564: 10+00 or 1000, and a Pick button on the alignment
 import * as AD from './apply-draft.js';   // 0.15 FX.1088: a corridor's stations wait for Apply
 import { applyBar } from './apply-draft-ui.js';
@@ -38,6 +40,8 @@ export function createCorridors(ctx) {
   const bring = { ground: true, corridor: false };   // 0.13 FX.803: what a new reference brings along besides the alignment (the two switches at the top of the panel)
   const srcNotes = new Map();   // alignment id → what the source's corridors use that stays in the source file (counts), read when the reference was made   // focusId: the alignment whose corridor settings the panel shows (FX.803)
   const openIds = new Set();
+  let xpend = null, xmsg = null, xmode = null, xstate = null;   // 0.16 FX.981: the file being chosen from, the last message, what the file box was opened for, the last check
+  const xinput = el('input', { type: 'file', accept: '.civilcraft,.json,application/json', multiple: true, hidden: true, 'data-xr-file': '' });
   const input = el('input', { type: 'file', accept: '.civilcraft,.json,application/json', hidden: true, 'data-co-file': '' });
   const alOf = (id) => (P().state.alignments || []).find((a) => a.id === id) || null;
   const lenOf = (a) => { const al = P().alignment(a); return al.ok ? { start: al.start, end: al.end } : { start: a.start || 0, end: null }; };
@@ -204,6 +208,63 @@ export function createCorridors(ctx) {
     return el('div', { 'data-co-refwhat': a.id }, el('p', { className: 'cv-note' }, el('strong', {}, t('co.what.title'))), el('ul', { className: 'cv-note' }, ...rows),
       el('p', { className: 'cv-note', 'data-co-whatchanges': '' }, t('co.what.changes')), el('p', { className: 'cv-note', 'data-co-whatmissing': '' }, t('co.what.missing')));
   }
+
+  // ------------------------------------------------------------------ 0.16 FX.981: files referenced (xref.js)
+  const xnote = (text, ok = true) => { xmsg = { text, ok }; render(); };
+  async function xpicked(files) {
+    const mode = xmode; xmode = null;
+    if (!files.length) return;
+    try {
+      if (mode === 'add') {
+        const f = files[0], other = await readFile(f);
+        if (other.state.units !== P().state.units && !RB.emptyFile(P())) return xnote(t('xref.err.units', { file: f.name, units: other.state.units }), false);
+        xpend = { other, name: f.name, info: XR.listSource(other), ps: new Set(), pa: new Set(), corridor: false };
+        for (const x of xpend.info.surfaces) xpend.ps.add(x.name);
+        render();
+      } else if (mode === 'check') {
+        const m = new Map();
+        for (const f of files) m.set(f.name, await readFile(f));
+        xstate = XR.checkSources(P(), m);
+        xnote(xstate.map((g) => g.found ? g.items.map((i) => t('xref.state.' + i.state, { name: i.name })).join(' · ') : t('xref.sources.none', { file: g.file })).join(' | '));
+      } else if (mode?.startsWith('refresh:')) {
+        const file = mode.slice(8), f = files[0], other = await readFile(f), r = XR.refreshFile(P(), other, file);
+        xstate = null;
+        xnote(!r.ok ? t('xref.err.read', { file, why: r.why }) : r.changed ? t('xref.refreshed', { file, alignments: r.alignments, surfaces: r.surfaces }) : t('xref.refreshed.same', { file }), !!r.ok);
+      }
+    } catch (e) { xnote(t('xref.err.read', { file: files[0]?.name || '', why: e.message }), false); }
+  }
+  xinput.addEventListener('change', () => { const f = [...(xinput.files || [])]; xinput.value = ''; xpicked(f); });
+  const xchoose = (mode) => { xmode = mode; xinput.multiple = mode === 'check'; xinput.value = ''; xinput.click(); };
+  function xgo() {
+    const q = xpend; if (!q) return;
+    const r = XR.referenceFile(P(), q.other, q.name, { surfaces: [...q.ps], alignments: [...q.pa], corridor: q.corridor, adoptUnits: true });
+    xpend = null;
+    if (!r.ok) return xnote(t(r.why === 'already' ? 'xref.err.already' : 'xref.err.nothing', { file: q.name }), false);
+    ctx.say(t('xref.done', { surfaces: r.surfaces, alignments: r.alignments.length, file: q.name }));
+    xnote(t('xref.done', { surfaces: r.surfaces, alignments: r.alignments.length, file: q.name }));
+  }
+  function xrefBlock() {
+    const refs = XR.refsOf(P()), ci = XR.containerInfo(P());
+    const chk = (label, on, set, data) => { const cb = el('input', { type: 'checkbox', checked: on, ...data }); cb.addEventListener('change', set); return el('label', { className: 'cv-check' }, cb, ' ', label); };
+    const pick = xpend ? el('div', { className: 'cv-report', 'data-xr-pick': '' },
+      el('p', {}, t('xref.pick', { file: xpend.name, units: xpend.info.units })),
+      el('p', { className: 'cv-note' }, el('strong', {}, t('xref.surfaces'))),
+      ...xpend.info.surfaces.map((x) => chk(x.name + ' (' + t('xref.kind.' + x.kind) + ', ' + x.nPts.toLocaleString('en-US') + ')', xpend.ps.has(x.name), (e) => { if (e.target.checked) xpend.ps.add(x.name); else xpend.ps.delete(x.name); }, { 'data-xr-surface': x.name })),
+      el('p', { className: 'cv-note' }, el('strong', {}, t('xref.alignments'))),
+      ...xpend.info.alignments.map((a) => chk(a.name, xpend.pa.has(a.id), (e) => { if (e.target.checked) xpend.pa.add(a.id); else xpend.pa.delete(a.id); }, { 'data-xr-align': a.id })),
+      chk(t('xref.with.corridor'), xpend.corridor, (e) => { xpend.corridor = e.target.checked; }, { 'data-xr-corridor': '' }),
+      el('div', { className: 'cv-actions' }, btn(t('xref.go'), xgo, { 'xr-go': '' }), btn(t('xref.cancel'), () => { xpend = null; render(); }, { 'xr-cancel': '' }))) : null;
+    return el('div', { className: 'cv-co-xref', 'data-xr-block': '' },
+      el('div', { className: 'cv-actions' }, btn(t('xref.btn'), () => xchoose('add'), { 'xr-add': '' }, 'bi-files'), refs.length ? btn(t('xref.check'), () => xchoose('check'), { 'xr-check': '' }, 'bi-arrow-repeat') : null, xinput),
+      pick,
+      xmsg ? el('p', { className: 'cv-report ' + (xmsg.ok ? 'is-ok' : 'is-error'), role: 'status', 'data-xr-msg': '' }, xmsg.text) : null,
+      ci.container ? el('p', { className: 'cv-note', 'data-xr-container': '' }, t('xref.container')) : null,
+      refs.length ? el('ul', { className: 'cv-tn-ul', 'data-xr-list': '' }, ...refs.map((g) => el('li', { className: 'cv-tn-li', 'data-xr-file-row': g.file }, el('div', { style: 'width:100%' },
+        el('strong', {}, g.file || '?'), el('p', { className: 'cv-note' }, t('xref.file.items', { surfaces: g.surfaces.length, alignments: g.alignments.length, at: g.at ? g.at.slice(0, 10) : '?' })),
+        el('div', { className: 'cv-actions' }, btn(t('xref.refresh'), () => xchoose('refresh:' + g.file), { 'xr-refresh': g.file }, 'bi-arrow-repeat'),
+          btn(t('xref.remove'), () => { const n = XR.unreference(P(), g.file); xnote(t('xref.removed', { n, file: g.file })); }, { 'xr-remove': g.file }, 'bi-trash3')))))) : el('p', { className: 'cv-note', 'data-xr-none': '' }, t('xref.none')),
+      el('p', { className: 'cv-note' }, t('xref.lede')));
+  }
   function alignmentNode(a, all) {
     const mine = CO.corridorObjects(P().state).filter((c) => c.alignment === a.id);
     const head = el('summary', { className: 'cv-tn-sum' }, el('span', { className: 'cv-tn-name', 'data-co-aname': a.id }, a.name), el('span', { className: 'cv-tn-stats' }, t('co.n', { n: mine.length })),
@@ -231,6 +292,7 @@ export function createCorridors(ctx) {
     const body = dlg.querySelector('[data-co-body]'), A = P().state.alignments || [], keep = dlg.scrollTop;
     body.replaceChildren(...[
       el('div', { className: 'cv-actions' }, btn(t('co.ref.btn'), () => chooseFile(null), { 'co-ref': '' }, 'bi-box-arrow-in-down'), input),
+      xrefBlock(),
       el('div', { className: 'cv-co-bring', 'data-co-bring': '' },
         ...[['ground', 'co.bring.ground'], ['corridor', 'co.bring.corridor']].map(([k, key]) => {
           const cb = el('input', { type: 'checkbox', checked: bring[k], ['data-co-bring-' + k]: '' });

@@ -23,6 +23,9 @@
  * Every change to the project is one undo step (project.change).
  */
 
+import { stylesOf } from './element-styles.js';
+import { styleSelect, putStyle } from './element-styles-ui.js';
+import { readCodeList, openCodeList } from './element-codelist.js';
 import { t, has } from './i18n.js';
 import { takeNumber } from './history/ids.js';   // 0.11 DC.27: the project's counter (session tags)
 import { fixed } from './units.js';
@@ -224,6 +227,17 @@ export function createTemplates(ctx) {
     // a number field: a number, or a param key (with a leading - for its negative)
     const numKey = (v, on, attrs) => txt(v === undefined ? '' : String(v), (s) => { const x = s.trim(); on(x === '' ? undefined : Number.isFinite(Number(x)) ? Number(x) : x); }, { style: 'width:4.6rem', ...attrs });
     const sel = (v, opts, on, attrs = {}) => { const s = el('select', { className: 'cv-select', ...attrs }, ...opts.map(([val, lab]) => el('option', { value: val, selected: val === v }, lab))); s.addEventListener('change', () => { on(s.value); draw(); }); return s; };
+    // s-3037: element style and Existing (No unless said) of a point or a component; the code list fills them for a code it knows
+    const styles = stylesOf(P().state);
+    const listId = did + '-codes';
+    const styled = (o, types, what, attr, i) => {
+      const es = styleSelect(el, styles, types, o.es, (v) => putStyle(o, 'es', v), { 'aria-label': t('es.field.of', { name: what }), ['data-tpl-' + attr + 'es']: i });
+      const ex = el('select', { className: 'cv-select', 'aria-label': t('es.existing.of', { name: what }), ['data-tpl-' + attr + 'ex']: i }, el('option', { value: 'no' }, t('es.no')), el('option', { value: 'yes' }, t('es.yes')));
+      ex.value = o.existing ? 'yes' : 'no';
+      ex.addEventListener('change', () => putStyle(o, 'existing', ex.value === 'yes'));
+      return [el('td', {}, es), el('td', {}, ex)];
+    };
+    const fromList = (p) => { const hit = readCodeList().find((r) => r.code === p.code); if (hit) { putStyle(p, 'es', hit.es); putStyle(p, 'existing', hit.existing); } };
     function draw() {
       const codes = ['0', ...d.points.map((p) => p.code)];
       const head = el('div', { className: 'cv-props' },
@@ -243,12 +257,13 @@ export function createTemplates(ctx) {
         const cells = ['dx', 'dz', 'slope', 'cut', 'fill'].map((f) => el('td', {}, fs.includes(f) ? numKey(p[f], (v) => { p[f] = v; }, { 'aria-label': t('tpl.ed.pt.field', { code: p.code, what: t('tpl.f.' + f) }), ['data-tpl-' + f]: i }) : ''));
         const canTarget = p.kind === 'slope' || p.kind === 'delta' || p.kind === 'vertical';
         return el('tr', { 'data-tpl-point': i },
-          el('td', {}, txt(p.code, (v) => { const nv = v.trim().toUpperCase(); for (const q of d.points) if (q.from === p.code) q.from = nv; for (const c of d.components) c.pts = c.pts.map((x) => (x === p.code ? nv : x)); p.code = nv; draw(); }, { style: 'width:4.5rem', 'aria-label': t('tpl.ed.pt.code', { n: i + 1 }), 'data-tpl-code': i })),
+          el('td', {}, txt(p.code, (v) => { const nv = v.trim().toUpperCase(); for (const q of d.points) if (q.from === p.code) q.from = nv; for (const c of d.components) c.pts = c.pts.map((x) => (x === p.code ? nv : x)); p.code = nv; fromList(p); draw(); }, { style: 'width:4.5rem', 'aria-label': t('tpl.ed.pt.code', { n: i + 1 }), 'data-tpl-code': i, list: listId })),
           el('td', {}, sel(p.from, codes.slice(0, i + 1).map((c) => [c, c === '0' ? t('tpl.ed.origin') : c]), (v) => { p.from = v; }, { 'aria-label': t('tpl.ed.pt.from', { code: p.code }), 'data-tpl-from': i })),
           el('td', {}, sel(p.kind, POINT_KINDS.map((k) => [k, t('tpl.pt.' + k)]), (v) => { p.kind = v; }, { 'aria-label': t('tpl.ed.pt.kind', { code: p.code }), 'data-tpl-ptkind': i })),
           ...cells,
           el('td', {}, el('input', { type: 'checkbox', checked: p.top || p.kind === 'wall', disabled: p.kind === 'wall', 'aria-label': t('tpl.ed.pt.top', { code: p.code }), 'data-tpl-top': i, onchange: (e) => { p.top = e.target.checked; redraw(); } })),
           el('td', {}, canTarget ? sel(p.target || '', [['', t('tpl.tg.none')], ['width', t('tpl.tg.width')], ['elev', t('tpl.tg.elev')]].filter(([k]) => p.kind !== 'vertical' || k !== 'width'), (v) => { if (v) p.target = v; else delete p.target; }, { 'aria-label': t('tpl.ed.pt.target', { code: p.code }), 'data-tpl-target': i }) : ''),
+          ...styled(p, ['Linear feature'], p.code, 'pt', i),
           el('td', { style: 'white-space:nowrap' },
             icon('bi-arrow-up', t('tpl.ed.up', { code: p.code }), () => { [d.points[i - 1], d.points[i]] = [d.points[i], d.points[i - 1]]; draw(); }, {}, i === 0),
             icon('bi-x', t('tpl.ed.pt.remove', { code: p.code }), () => { d.points.splice(i, 1); draw(); }, { 'tpl-ptremove': i })));
@@ -259,8 +274,10 @@ export function createTemplates(ctx) {
         el('td', {}, txt(c.material, (v) => { c.material = v; }, { 'aria-label': t('tpl.ed.c.material', { n: i + 1 }), style: 'width:7rem' })),
         el('td', {}, sel(c.kind, COMP_KINDS.map((k) => [k, t('tpl.ck.' + k)]), (v) => { c.kind = v; }, { 'aria-label': t('tpl.ed.c.kind', { n: i + 1 }) })),
         el('td', {}, txt(c.pts.join(' '), (v) => { c.pts = v.trim().toUpperCase().split(/[\s,]+/).filter(Boolean); }, { 'aria-label': t('tpl.ed.c.pts', { n: i + 1 }), style: 'width:11rem', 'data-tpl-cpts': i })),
+        ...styled(c, ['Template Component'], c.name || String(i + 1), 'c', i),
         el('td', {}, icon('bi-x', t('tpl.ed.c.remove', { n: i + 1 }), () => { d.components.splice(i, 1); draw(); }))));
       const th = (keys) => el('thead', {}, el('tr', {}, ...keys.map((k) => el('th', { scope: 'col' }, k ? t(k) : ''))));
+      const codeList = el('datalist', { id: listId }, ...readCodeList().map((r) => el('option', { value: r.code }, r.es || '')));
       body.replaceChildren(
         el('p', { className: 'cv-note' }, t('tpl.ed.lede')),
         head, ...(d.kind === 'site' ? [el('p', { className: 'cv-note', 'data-tpl-site-note': '' }, t('tpl.kind.site.hint'))] : []), el('div', { className: 'cv-tpl-draw' }, canvas, el('p', { className: 'cv-note' }, t('tpl.ed.drawnote'))), probs,
@@ -268,11 +285,12 @@ export function createTemplates(ctx) {
         el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-tpl-params': '' }, th(['tpl.ed.p.k', 'tpl.ed.p.v', 'tpl.ed.p.kd', '']), el('tbody', {}, ...prow))),
         el('div', { className: 'cv-actions' }, btn(t('tpl.ed.p.add'), () => { let n = d.params.length + 1; while (d.params.some((p) => p.key === 'p' + n)) n++; d.params.push({ key: 'p' + n, value: 1, kind: 'len' }); draw(); }, { 'tpl-padd': '' }, { disabled: d.params.length >= MAX_PARAMS })),
         el('h3', { className: 'cv-h3' }, t('tpl.ed.points')), el('p', { className: 'cv-note' }, t('tpl.ed.points.note')),
-        el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-tpl-points': '' }, th(['tpl.ed.pt.c', 'tpl.ed.pt.f', 'tpl.ed.pt.k', 'tpl.f.dx', 'tpl.f.dz', 'tpl.f.slope', 'tpl.f.cut', 'tpl.f.fill', 'tpl.ed.pt.t', 'tpl.ed.pt.tg', '']), el('tbody', {}, ...ptrow))),
-        el('div', { className: 'cv-actions' }, btn(t('tpl.ed.pt.add'), () => { let n = d.points.length + 1; while (d.points.some((p) => p.code === 'P' + n)) n++; const last = d.points[d.points.length - 1]; d.points.push({ code: 'P' + n, from: last ? last.code : '0', kind: 'slope', dx: U() === 'm' ? 1 : 3, slope: 0, top: true }); draw(); }, { 'tpl-ptadd': '' }, { disabled: d.points.length >= MAX_POINTS })),
+        el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-tpl-points': '' }, th(['tpl.ed.pt.c', 'tpl.ed.pt.f', 'tpl.ed.pt.k', 'tpl.f.dx', 'tpl.f.dz', 'tpl.f.slope', 'tpl.f.cut', 'tpl.f.fill', 'tpl.ed.pt.t', 'tpl.ed.pt.tg', 'es.field', 'es.existing', '']), el('tbody', {}, ...ptrow))), codeList,
+        el('div', { className: 'cv-actions' }, btn(t('tpl.ed.pt.add'), () => { let n = d.points.length + 1; while (d.points.some((p) => p.code === 'P' + n)) n++; const last = d.points[d.points.length - 1]; d.points.push({ code: 'P' + n, from: last ? last.code : '0', kind: 'slope', dx: U() === 'm' ? 1 : 3, slope: 0, top: true }); draw(); }, { 'tpl-ptadd': '' }, { disabled: d.points.length >= MAX_POINTS }),
+          btn(t('es.codelist'), () => openCodeList({ el, root: root(), styles, say: ctx.say, onSaved: draw }), { 'tpl-codelist': '' })),
         ...pcUi.editorSection(d, draw, redraw),   // 0.13 WB.10
         el('h3', { className: 'cv-h3' }, t('tpl.ed.comps')), el('p', { className: 'cv-note' }, t('tpl.ed.comps.note')),
-        el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-tpl-comps': '' }, th(['tpl.ed.c.n', 'tpl.ed.c.m', 'tpl.ed.c.k', 'tpl.ed.c.p', '']), el('tbody', {}, ...crow))),
+        el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-tpl-comps': '' }, th(['tpl.ed.c.n', 'tpl.ed.c.m', 'tpl.ed.c.k', 'tpl.ed.c.p', 'es.field', 'es.existing', '']), el('tbody', {}, ...crow))),
         el('div', { className: 'cv-actions' }, btn(t('tpl.ed.c.add'), () => { d.components.push({ name: '', material: '', kind: 'other', pts: [] }); draw(); }, { 'tpl-cadd': '' }, { disabled: d.components.length >= MAX_COMPS })));
       redraw();
     }

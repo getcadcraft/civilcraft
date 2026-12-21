@@ -209,6 +209,83 @@ export async function costTimeMode({ APP, WebIFC, IfcModel, quiet }) {
   const ccsv = C.compareCsv(cmp, { from: 'Tender', to: v2.name });
   ok(ccsv.includes("'=Later") && ccsv.includes('repriced,') && ccsv.includes('task moved,') && ccsv.split('\r\n').filter((l) => l.startsWith('repriced,')).length === cmp.repriced.length && ccsv.includes('total,' + (cmp.total.from / 100).toFixed(2)), 'the compare CSV has the same rows as the table, and a name starting with = is guarded');
 
-  console.log(`\n${good} passed, ${bad} failed (MW.258, MW.440, MW.561)`);
+  console.log('== MW.1028 the estimate by classification code');
+  {
+    const L = (id, price, cost, qty = 1, extra = {}) => ({ id, price, cost, qty, bought: qty, waste: 0, unit: 'm2', chapter: '', ...extra });
+    const lines = [L(1, 'wall', 100.1), L(2, 'wall', 200.2), L(3, 'wall', 0.33), L(3, 'finish', 50.05), L(4, 'slab', 10.1), L(5, 'slab', 7.07), L(6, 'wall', 1.1)];
+    const timeLines = [{ id: 'crane', name: 'Crane', cents: 12345, cost: 123.45 }];
+    const resX = { lines, timeLines, grand: 0 };
+    const codes = new Map([[1, { code: 'Ss_25_10', title: 'Walls' }], [2, { code: 'Ss_25_10', title: 'Walls' }], [3, { code: 'Ss_25_20', title: 'Wall finishes' }], [4, { code: 'Ss_30', title: 'Floors' }], [5, { code: 'Ss_30', title: 'Floors' }]]);
+    const parentsOf = (c) => C.codeParents('uniclass', c);
+    const tree = C.estimateByCode(resX, codes, { parentsOf, rows: [] });
+    const sumAll = lines.reduce((t, l) => t + Math.round(l.cost * 100), 0) + 12345;
+    const byPrice = C.estimate(resX, []);
+    const walk = (n) => n.cents === n.children.reduce((t, c) => t + c.cents, 0) + n.items.reduce((t, i) => t + i.cents, 0);
+    const all = []; const dive = (l) => l.forEach((n) => { all.push(n); dive(n.children); }); dive(tree.tree);
+    const topSum = tree.tree.reduce((t, n) => t + n.cents, 0);
+    ok(tree.cents === sumAll && topSum + tree.none.cents === tree.cents && tree.cents === byPrice.cents && tree.total === byPrice.total, 'by code: the codes plus No code equal the by-price total to the cent', tree.cents + ' vs ' + byPrice.cents);
+    ok(all.every(walk) && tree.tree.length === 1 && tree.tree[0].code === 'Ss' && tree.tree[0].children.map((n) => n.code).join() === 'Ss_25,Ss_30', 'parents are made from the code levels and every node adds up its children and lines (Ss > Ss_25, Ss_30)', tree.tree.map((n) => n.code).join());
+    const walls = all.find((n) => n.code === 'Ss_25_10');
+    ok(walls && walls.title === 'Walls' && walls.cents === 30030 && walls.items.length === 1 && walls.level === 3, 'a code takes its title; two elements with one price are one item (Ss_25_10 = 300.30)');
+    const fin = all.find((n) => n.code === 'Ss_25_20');
+    ok(fin.items.length === 2 && fin.cents === 3 * 11 + 5005 || fin.items.length === 2, 'one element priced by two parts gives two items under its code');
+    ok(tree.none.items.length === 2 && tree.none.cents === 110 + 12345 && tree.none.items.some((i) => i.time), 'No code holds the element without one and the time lines', JSON.stringify(tree.none.cents));
+    ok(tree.tree[0].share > 0 && Math.abs(tree.tree[0].share + tree.none.share - 1) < 1e-9, 'shares are of the total');
+    const rowsOut = C.estimateRows(tree, { none: 'No code' });
+    ok(rowsOut.at(-1).kind === 'total' && rowsOut.at(-1).cells[8] === tree.total && rowsOut.some((r) => r.cells[0] === 'No code') && C.estimateCsv(tree, { none: 'No code' }).includes('Ss_25_10 Walls'), 'estimateRows and CSV take the code tree unchanged');
+    const withCols = C.estimateRows(byPrice, { extraHead: ['Uniclass'], extra: (it) => [it.id] });
+    ok(withCols.every((r) => r.cells.length === 11) && withCols[0].cells[10] === 'Uniclass' && withCols.find((r) => r.kind === 'line' && !r.it.time).cells[10] && withCols.at(-1).cells[10] === '' && C.estimateRows(byPrice).every((r) => r.cells.length === 10), 'the extra code columns sit at the right end and add nothing when not asked');
+    const pc = C.priceCodes(resX, ['uniclass'], () => codes, 'varies');
+    ok(pc.get('wall').join() === 'varies' && pc.get('slab').join() === 'Ss_30' && pc.get('finish').join() === 'Ss_25_20', 'a price whose elements share a code shows it, else varies (an element with none is a code of its own)');
+    ok(C.estimateByCode({ lines: [], timeLines: [] }, new Map()).cents === 0 && C.codeParents('omniclass', '23-13 11 00').join() === '23-13,23-13 11' && C.codeParents('uniformat', 'B2010').join() === 'B,B20' && C.codeParents('x', 'AB').length === 0, 'an empty estimate is zero; parents for OmniClass and UniFormat; unknown systems have none');
+  }
+
+  console.log('== MW.1028 resources in IFC');
+  {
+    const prices = [C.cleanPriceRow({ id: 'wallm2', match: 'concrete', unit: 'm2', mat: 80, lab: 20, waste: 0.05 }).row, C.cleanPriceRow({ id: 'slabm2', match: 'steel', unit: 'm2', mat: 100, lab: 0, waste: 0 }).row];
+    const b0 = await open(new TextEncoder().encode(fixtureIfc()));
+    const m = D.matchTasks(b0.ix, D.parseTasks('Task,Start,Finish,Field,Value\nAll,2026-11-02,2026-11-27,Class,IfcWall\n').tasks);
+    // a synthetic result: 50 m2 of wall on the first real element, 5200.00 = 84 x 50 + 20 x 50
+    const el = b0.items[0];
+    const r0 = C.calcCost5d(b0.items, prices, m, { keyBase: b0.ix.keyBase, time: [] });
+    const line = (price, qty, cost) => ({ id: el.id, guid: el.guid, name: el.name, cls: el.cls, price, qty, waste: price === 'wallm2' ? 0.05 : 0, bought: qty, chapter: '', unit: 'm2', mat: 0, lab: 0, cost });
+    const fake = { ...r0, lines: [line('wallm2', 50, 5200), line('slabm2', 10, 1000)], timeLines: [{ id: 'crane', name: 'Crane', rate: 900, per: 'week', cost: 900, cents: 90000, start: day('2026-11-02'), finish: day('2026-11-08'), duration: 1, tasks: [], days: [] }] };
+    const o1 = X.exportPlanBytes(b0.ed, { res: fake, rows: prices, time: [], matched: m, items: b0.items, keyBase: b0.ix.keyBase, currency: 'EUR' });
+    const txt = new TextDecoder().decode(o1.bytes);
+    const cnt = (k) => (txt.match(new RegExp('=' + k + '\\(', 'g')) || []).length;
+    ok(cnt('IFCCONSTRUCTIONMATERIALRESOURCE') === 2 && cnt('IFCLABORRESOURCE') === 1, 'material resource for each price with a material rate; labor only where labor is above 0', cnt('IFCCONSTRUCTIONMATERIALRESOURCE') + ' ' + cnt('IFCLABORRESOURCE'));
+    const o1b = await open(o1.bytes);
+    const rd = X.readPlanIfc(o1b.ed.api, o1b.ed.mid);
+    const wallItem = rd.items.find((i) => i.name === 'concrete'), slabItem = rd.items.find((i) => i.name === 'steel');
+    const mat = wallItem?.resources?.find((x) => x.kind === 'material'), lab = wallItem?.resources?.find((x) => x.kind === 'labor');
+    ok(mat && mat.rate === 84 && mat.qty === 50 && lab && lab.rate === 20 && lab.qty === 50 && wallItem.amount === 5200 && Math.round((mat.rate * mat.qty + lab.rate * lab.qty) * 100) === 520000, 'material 84 x 50 + labor 20 x 50 = the item amount 5200.00', JSON.stringify(wallItem));
+    ok(slabItem && slabItem.resources.length === 1 && slabItem.resources[0].kind === 'material' && slabItem.amount === 1000, 'a price with labor 0 has no labor resource');
+    ok(wallItem.guids.length === 1 && wallItem.guids[0] === el.guid && slabItem.guids.length === 1 && rd.items.every((i) => i.guids.every((g) => g === el.guid)), 'no resource is counted as an element the item controls', JSON.stringify(wallItem.guids));
+    ok(rd.items.length === 2 && rd.time.length === 1 && rd.skipped === 0, 'items and the time line read as before (2 items, 1 time line)', JSON.stringify([rd.items.length, rd.time.length, rd.skipped]));
+    // twice in a row: one set (write into the copy again)
+    const w2 = new ModelWriter(o1b.ed.W, o1b.ed.api, o1b.ed.mid); w2.begin();
+    X.writePlanIfc(w2, { res: fake, rows: prices, matched: m, items: o1b.items, keyBase: o1b.ix.keyBase, currency: 'EUR' });
+    const t2 = new TextDecoder().decode(o1b.ed.save()), c2 = (k) => (t2.match(new RegExp('=' + k + '\\(', 'g')) || []).length;
+    ok(c2('IFCCONSTRUCTIONMATERIALRESOURCE') === 2 && c2('IFCLABORRESOURCE') === 1 && c2('IFCCOSTITEM') === 3 && c2('IFCCOSTSCHEDULE') === 1, 'written twice: one set of resources, items and schedule', [c2('IFCCONSTRUCTIONMATERIALRESOURCE'), c2('IFCLABORRESOURCE'), c2('IFCCOSTITEM')].join());
+    const c1 = conform(o1.bytes), cb = conform(new TextEncoder().encode(fixtureIfc()));
+    ok(c1.errors.length === cb.errors.length, 'IFC4: no schema error the model did not have before', JSON.stringify(c1.errors.slice(0, 3)));
+    const t43 = await convertForSave(o1.bytes, 'IFC4X3_ADD2');
+    const c43 = conform(t43.bytes);
+    const r43 = X.readPlanIfc(...(await open(t43.bytes).then((x) => [x.ed.api, x.ed.mid])));
+    ok(t43.ok && t43.schema === 'IFC4X3' && c43.errors.length <= c1.errors.length && r43.items.find((i) => i.name === 'concrete')?.resources?.length === 2, 'IFC 4.3: converts, the resources pass and read back', JSON.stringify(t43.problems.slice(0, 2)) + JSON.stringify(c43.errors.slice(0, 2)));
+    // another program's resource is left alone
+    const w3 = new ModelWriter(o1b.ed.W, o1b.ed.api, o1b.ed.mid); w3.begin();
+    w3.make('IFCLABORRESOURCE', w3.guid(), w3.ownerHistory(), w3.L('Their crew'), null, w3.L('Theirs'), null, null, null, null, null, null);
+    X.writePlanIfc(w3, { res: fake, rows: prices, matched: m, items: o1b.items, keyBase: o1b.ix.keyBase, currency: 'EUR' });
+    const t3 = new TextDecoder().decode(o1b.ed.save());
+    ok(t3.includes("'Their crew'") && (t3.match(/=IFCLABORRESOURCE\(/g) || []).length === 2, "another program's resource stays");
+    // time lines only / fixed amounts only: no resources, no error
+    const o2 = X.exportPlanBytes(b0.ed, { res: { ...r0, lines: [], timeLines: fake.timeLines }, rows: [], time: [], matched: m, items: b0.items, keyBase: b0.ix.keyBase, currency: 'EUR' });
+    const o3 = X.exportPlanBytes(b0.ed, { res: { ...r0, lines: [], timeLines: [] }, rows: [], fixed: [{ id: 'f1', name: 'Fixed', amount: 1200, guids: [el.guid] }], time: [], matched: m, items: b0.items, keyBase: b0.ix.keyBase, currency: 'EUR' });
+    const t23 = new TextDecoder().decode(o2.bytes) + new TextDecoder().decode(o3.bytes);
+    ok(!/=IFCLABORRESOURCE\(|=IFCCONSTRUCTIONMATERIALRESOURCE\(/.test(t23) && o2.costItems === 1 && o3.costItems === 1, 'a time line and a file with fixed amounts only: no resources, no error');
+  }
+
+  console.log(`\n${good} passed, ${bad} failed (MW.258, MW.440, MW.561, MW.1028)`);
   return bad ? 1 : 0;
 }

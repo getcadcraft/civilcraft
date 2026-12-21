@@ -78,7 +78,7 @@ Mipangilio ya onyesho inahifadhiwa pamoja na mradi lakini si hatua za kutendua: 
 
 Mpango unaonyesha nukta, uso na kila kitu unachokibuni, katika mwonekano wa juu na kaskazini juu. Gurudumu la kipanya kuza mahali kielekezi kilipo, buruta nafasi tupu kusogeza. Orodha kamili iko kwenye [Vitufe na kipanya](topic:keyboard).
 
-- Kwenye mradi usio na kitu, kisanduku chenye kichwa **Anza na nukta za upimaji** kinaorodhesha hatua za kwanza na kutoa {{ui:Open the sample site}}.
+- Kwenye mradi usio na kitu, kisanduku chenye kichwa **Anza na nukta za upimaji** kinaorodhesha hatua za kwanza na kutoa {{ui:Try a sample file}}.
 - Kiboresho cha kuchora kikiwa hai, kidokezo juu ya mpango kinaeleza nini cha kubofya na jinsi ya kumaliza.
 - Kuangusha faili juu ya mpango kunaonyesha "Angusha faili ya nukta, LandXML au mradi".
 - Vitu vilivyochaguliwa vinaangaziwa. Mpangilio wa njia au pedi uliochaguliwa unaonyesha vishikio vya mraba kwenye PI zake au pembe zake; muundo uliochaguliwa unaonyesha kishikio kimoja. Buruta kishikio ili kusogeza.

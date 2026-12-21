@@ -208,7 +208,9 @@ export function normPoints(points, r0, r1, law = 'smooth') {
     const t = q && Number(q.t), r = q && Number(q.radius);
     if (!(Number.isFinite(t) && t >= 0 && t <= 1) || !Number.isFinite(r) || r < 0) fail('nurbs.err.fillet_points', { why: 'value' });
     if (r === 0 && t !== 0 && t !== 1) fail('nurbs.err.fillet_points', { why: 'zero', t });
-    list.push({ t, r });
+    const sl = q && q.slope !== undefined && q.slope !== null ? Number(q.slope) : null;   // MW.1137: a piece of a chain's law carries the run's own slope
+    if (sl !== null && !Number.isFinite(sl)) fail('nurbs.err.fillet_points', { why: 'value' });
+    list.push({ t, r, sl });
   }
   for (let i = 1; i < list.length; i++) {
     if (list[i].t === list[i - 1].t) fail('nurbs.err.fillet_points', { why: 'twice', t: list[i].t });
@@ -216,7 +218,7 @@ export function normPoints(points, r0, r1, law = 'smooth') {
   }
   if (list[0].t > 0) list.unshift({ t: 0, r: r0 });
   if (list[list.length - 1].t < 1) list.push({ t: 1, r: r1 });
-  const t = list.map((q) => q.t), r = list.map((q) => q.r);
+  const t = list.map((q) => q.t), r = list.map((q) => q.r), given = list.map((q) => q.sl ?? null);
   if (r.every((x) => x === 0)) fail('nurbs.err.fillet_points', { why: 'zero', t: 0 });
   // monotone cubic slopes (Fritsch–Carlson): no overshoot below the lower or above the higher of two neighbours
   const m = t.length, d = [], mk = new Array(m).fill(0);
@@ -232,7 +234,58 @@ export function normPoints(points, r0, r1, law = 'smooth') {
     if (mk[i] * d[i] < 0) mk[i] = 0;
     if (mk[i + 1] * d[i] < 0) mk[i + 1] = 0;
   }
+  for (let i = 0; i < m; i++) if (given[i] !== null) mk[i] = given[i];
   return { t, r, law, slope: mk, zeroStart: r[0] === 0, zeroEnd: r[m - 1] === 0 };
+}
+
+/**
+ * MW.1137: the law round an edge that goes all the way round (no ends): t runs once round from the edge's own start; `r0` (the radius) is the
+ * radius at the start where no point sits there. Same shape as normPoints' answer (the last place, 1, repeats the first), but the smooth law has
+ * ONE slope at the start and the end (the same value on both sides of the start), so the round has no kink where the edge begins.
+ */
+export function normPointsClosed(points, r0, law = 'smooth') {
+  if (!LAWS.includes(law)) fail('nurbs.err.fillet_law', { law: String(law) });
+  if (!Array.isArray(points) || !points.length || points.length > 32) fail('nurbs.err.fillet_points', { why: 'count' });
+  const list = [];
+  for (const q of points) {
+    const t = q && Number(q.t), r = q && Number(q.radius);
+    if (!(Number.isFinite(t) && t >= 0 && t < 1) || !Number.isFinite(r) || r < 0) fail('nurbs.err.fillet_points', { why: 'value' });
+    if (r === 0) fail('nurbs.err.fillet_closed_zero', { t });
+    list.push({ t, r });
+  }
+  for (let i = 1; i < list.length; i++) {
+    if (list[i].t === list[i - 1].t) fail('nurbs.err.fillet_points', { why: 'twice', t: list[i].t });
+    if (list[i].t < list[i - 1].t) fail('nurbs.err.fillet_points', { why: 'order', t: list[i].t });
+  }
+  if (list[0].t > 0) list.unshift({ t: 0, r: r0 });
+  list.push({ t: 1, r: list[0].r });
+  const t = list.map((q) => q.t), r = list.map((q) => q.r), m = t.length;
+  const d = [], mk = new Array(m).fill(0);
+  for (let i = 0; i < m - 1; i++) d.push((r[i + 1] - r[i]) / (t[i + 1] - t[i]));
+  const nodeSlope = (a, b) => (a * b <= 0 ? 0 : 2 * a * b / (a + b));
+  for (let i = 1; i < m - 1; i++) mk[i] = nodeSlope(d[i - 1], d[i]);
+  mk[0] = mk[m - 1] = m === 2 ? 0 : nodeSlope(d[m - 2], d[0]);
+  for (let i = 0; i < m - 1; i++) {
+    if (d[i] === 0) { mk[i] = 0; mk[i + 1] = 0; continue; }
+    const a = mk[i] / d[i], b = mk[i + 1] / d[i], h = Math.hypot(a, b);
+    if (h > 3) { mk[i] = 3 * a / h * d[i]; mk[i + 1] = 3 * b / h * d[i]; }
+    if (mk[i] * d[i] < 0) mk[i] = 0;
+    if (mk[i + 1] * d[i] < 0) mk[i + 1] = 0;
+  }
+  mk[m - 1] = mk[0] = Math.abs(mk[0]) <= Math.abs(mk[m - 1]) ? mk[0] : mk[m - 1];
+  return { t, r, law, slope: mk, zeroStart: false, zeroEnd: false, closed: true };
+}
+
+/** The slope of the law at x (radius per unit of the fraction), for the pieces of a chain. */
+export function lawSlopeAt(lp, x) {
+  const { t, r, slope, law } = lp, m = t.length;
+  if (x <= t[0]) return law === 'linear' ? (r[1] - r[0]) / (t[1] - t[0]) : slope[0];
+  if (x >= t[m - 1]) return law === 'linear' ? (r[m - 1] - r[m - 2]) / (t[m - 1] - t[m - 2]) : slope[m - 1];
+  let i = 0; while (i < m - 2 && t[i + 1] < x) i++;
+  const h = t[i + 1] - t[i], u = (x - t[i]) / h;
+  if (law === 'linear') return (r[i + 1] - r[i]) / h;
+  const u2 = u * u;
+  return ((6 * u2 - 6 * u) * r[i] + (3 * u2 - 4 * u + 1) * h * slope[i] + (-6 * u2 + 6 * u) * r[i + 1] + (3 * u2 - 2 * u) * h * slope[i + 1]) / h;
 }
 
 /** The radius law at the fraction x (0..1) of the edge. */
@@ -247,7 +300,7 @@ export function lawAt(lp, x) {
   return (2 * u3 - 3 * u2 + 1) * r[i] + (u3 - 2 * u2 + u) * h * slope[i] + (-2 * u3 + 3 * u2) * r[i + 1] + (u3 - u2) * h * slope[i + 1];
 }
 
-function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol = B.TOL, name = '', section: kind = 'circular', rho = 0.5, distance2 = null, points = null, law = 'smooth', width = null } = {}) {
+function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol = B.TOL, name = '', section: kind = 'circular', rho = 0.5, distance2 = null, points = null, law = 'smooth', width = null, joint = null, chain = null } = {}) {
   const r0 = radius, r1 = radius2 == null ? radius : radius2;
   if (!(Number.isFinite(r0) && r0 > 0 && Number.isFinite(r1) && r1 > 0)) fail('nurbs.err.fillet_size');
   // MW.410: the section's shape (default: the rolling ball's circular arc, the code path as it was) and two distances (no ball)
@@ -257,24 +310,40 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
   if (two && kind === 'circular') fail('nurbs.err.fillet_two_circular');
   if (kind === 'conic' && !(Number.isFinite(rho) && rho >= RHO_MIN && rho <= RHO_MAX)) fail('nurbs.err.fillet_rho', { rho: String(rho), min: RHO_MIN, max: RHO_MAX });
   // MW.413: a radius law (radii at points along the edge) or a constant chord width; each excludes the other and the second distance
-  const lawPts = points == null ? null : normPoints(points, r0, r1, law);
+  // MW.1137: with `chain` ({ pieces: [{ a, b }] face pairs in order along the run, closed, joints }) the round runs along several edges that
+  // flow into each other as ONE tool; the law is over the whole run (its places are fractions of the run's length)
+  const lawGiven = points != null || !!(chain && Array.isArray(chain.joints) && chain.joints.length);
+  let lawPts = null, zeroErr = null;
+  if (!chain && points != null) {
+    try { lawPts = normPoints(points, r0, r1, law); } catch (e) { if (e && e.code === 'nurbs.err.fillet_points' && e.vars && e.vars.why === 'zero') zeroErr = e; else throw e; }
+  }
   const wantW = width != null;
   if (wantW && !(Number.isFinite(width) && width > 0)) fail('nurbs.err.fillet_size');
-  if ((lawPts || wantW) && (lawPts && wantW || two)) fail('nurbs.err.fillet_law_excl');
-  if ((lawPts || wantW) && kind !== 'circular') fail('nurbs.err.fillet_law_section');
+  if ((lawGiven || wantW) && (lawGiven && wantW || two)) fail('nurbs.err.fillet_law_excl');
+  if ((lawGiven || wantW) && kind !== 'circular') fail('nurbs.err.fillet_law_section');
+  if (chain && (wantW || two || kind !== 'circular')) fail('nurbs.err.fillet_law_excl');
   const sol = B.solid(doc, solidId) || fail('nurbs.err.no_solid', { id: solidId });
   const faces = B.facesOf(doc, solidId);
-  const ia = faces.findIndex((f) => f.id === faceA), ib = faces.findIndex((f) => f.id === faceB);
-  if (ia < 0) fail('nurbs.err.fillet_face', { id: faceA, solid: sol.name || sol.id });
-  if (ib < 0 || ib === ia) fail('nurbs.err.fillet_face', { id: faceB, solid: sol.name || sol.id });
-  const FA = faces[ia], FB = faces[ib], A = FA.surface, Bs = FB.surface;
-  const nameA = FA.name || FA.id, nameB = FB.name || FB.id;
+  const pairs = chain ? chain.pieces : [{ a: faceA, b: faceB }];
+  const parts = pairs.map(({ a, b }) => {
+    const ia = faces.findIndex((f) => f.id === a), ib = faces.findIndex((f) => f.id === b);
+    if (ia < 0) fail('nurbs.err.fillet_face', { id: a, solid: sol.name || sol.id });
+    if (ib < 0 || ib === ia) fail('nurbs.err.fillet_face', { id: b, solid: sol.name || sol.id });
+    const FA = faces[ia], FB = faces[ib];
+    return { ia, ib, FA, FB, A: FA.surface, Bs: FB.surface, nameA: FA.name || FA.id, nameB: FB.name || FB.id };
+  });
   const sw = B.sew(faces, { tol });
   if (!sw.closed) fail('nurbs.err.solid_open', { name: sol.name || sol.id, edges: sw.openEdges + sw.nonManifold, gap: Math.round(sw.gap * 1e4) / 1e4, tol });
-  const chains = edgeChains(sw, ia, ib);
-  if (!chains.length) fail('nurbs.err.fillet_edge', { a: nameA, b: nameB });
-  if (chains.length > 1) fail('nurbs.err.fillet_edges', { a: nameA, b: nameB, n: chains.length });
-  const { segs, closed } = chains[0];
+  for (const pt of parts) {
+    const chains = edgeChains(sw, pt.ia, pt.ib);
+    if (!chains.length) fail('nurbs.err.fillet_edge', { a: pt.nameA, b: pt.nameB });
+    if (chains.length > 1) fail('nurbs.err.fillet_edges', { a: pt.nameA, b: pt.nameB, n: chains.length });
+    pt.segs = chains[0].segs; pt.cl = chains[0].closed;
+    if (chain && pt.cl) fail('nurbs.err.fillet_chain_gap', { a: pt.nameA, b: pt.nameB });
+  }
+  const { ia, ib, FA, FB, A, Bs, nameA, nameB: nameB0 } = parts[0], { segs } = parts[0];
+  const closed = chain ? !!chain.closed : parts[0].cl;
+  const nameB = chain ? parts.map((x) => x.nameB).join(', ') : nameB0;
   const P = sw.positions, pos = (v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
   let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); }
@@ -293,48 +362,97 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
     }
     return s >= 0 ? 1 : -1;
   };
-  const sA = signOf(ia), sB = signOf(ib);
+  for (const pt of parts) { pt.sA = signOf(pt.ia); pt.sB = signOf(pt.ib); }
+  const sA = parts[0].sA, sB = parts[0].sB;
 
-  // the edge on both exact surfaces
+  // the edge on both exact surfaces (each part of a run: its own pair of faces)
   const uvOf = (t, j) => [sw.cornerUV[t * 6 + j * 2], sw.cornerUV[t * 6 + j * 2 + 1]];
-  const raw = segs.map((s) => ({ v: s.a, uvA: uvOf(s.t, s.k), uvB: uvOf(s.tw.t, (s.tw.k + 1) % 3) }));
-  if (!closed) { const s = segs[segs.length - 1]; raw.push({ v: s.b, uvA: uvOf(s.t, (s.k + 1) % 3), uvB: uvOf(s.tw.t, s.tw.k) }); }
-  const pts = raw.map((q) => ({ ...meet(A, Bs, pos(q.v), q.uvA, q.uvB, size) }));
-  const endFaces = (v) => { const out = new Set(); for (let t = 0; t < sw.triangles; t++) for (let j = 0; j < 3; j++) if (sw.tris[t * 3 + j] === v && sw.triFace[t] !== ia && sw.triFace[t] !== ib) out.add(sw.triFace[t]); return [...out]; };
-  if (!closed) for (const [k, v] of [[0, segs[0].a], [pts.length - 1, segs[segs.length - 1].b]]) {
-    // an end of the edge is a corner: on A, on B and on the face(s) there (alternating closest points), not a mesh vertex near it
-    const list = [A, Bs, ...endFaces(v).map((fi) => faces[fi].surface)], uvs = list.map(() => null);
-    let q = pts[k].p;
-    uvs[0] = pts[k].uvA; uvs[1] = pts[k].uvB;
-    for (let it = 0; it < 60; it++) {
-      const ps = list.map((sf, i) => { const r = S.closestPoint(sf, q, uvs[i] ? { uv0: uvs[i] } : {}); uvs[i] = [r.u, r.v]; return r.point; });
-      const nq = [0, 1, 2].map((c) => ps.reduce((x, y) => x + y[c], 0) / ps.length), moved = V.dist(nq, q);
-      q = nq;
-      if (moved < 1e-13 * size) break;
+  const endFacesOf = (pt, v) => { const out = new Set(); for (let t = 0; t < sw.triangles; t++) for (let j = 0; j < 3; j++) if (sw.tris[t * 3 + j] === v && sw.triFace[t] !== pt.ia && sw.triFace[t] !== pt.ib) out.add(sw.triFace[t]); return [...out]; };
+  parts.forEach((pt, pk) => {
+    const raw = pt.segs.map((s) => ({ v: s.a, uvA: uvOf(s.t, s.k), uvB: uvOf(s.tw.t, (s.tw.k + 1) % 3) }));
+    if (!pt.cl) { const s = pt.segs[pt.segs.length - 1]; raw.push({ v: s.b, uvA: uvOf(s.t, (s.k + 1) % 3), uvB: uvOf(s.tw.t, s.tw.k) }); }
+    pt.pts = raw.map((q) => ({ ...meet(pt.A, pt.Bs, pos(q.v), q.uvA, q.uvB, size) }));
+    const runEnds = [];   // only the two ends of the run are corners (a joint of a tangent run is not)
+    if (!closed && pk === 0) runEnds.push([0, pt.segs[0].a]);
+    if (!closed && pk === parts.length - 1) runEnds.push([pt.pts.length - 1, pt.segs[pt.segs.length - 1].b]);
+    for (const [k, v] of runEnds) {
+      // an end of the edge is a corner: on A, on B and on the face(s) there (alternating closest points), not a mesh vertex near it
+      const list = [pt.A, pt.Bs, ...endFacesOf(pt, v).map((fi) => faces[fi].surface)], uvs = list.map(() => null);
+      let q = pt.pts[k].p;
+      uvs[0] = pt.pts[k].uvA; uvs[1] = pt.pts[k].uvB;
+      for (let it = 0; it < 60; it++) {
+        const ps = list.map((sf, i) => { const r = S.closestPoint(sf, q, uvs[i] ? { uv0: uvs[i] } : {}); uvs[i] = [r.u, r.v]; return r.point; });
+        const nq = [0, 1, 2].map((c) => ps.reduce((x, y) => x + y[c], 0) / ps.length), moved = V.dist(nq, q);
+        q = nq;
+        if (moved < 1e-13 * size) break;
+      }
+      pt.pts[k] = { p: q, uvA: uvs[0], uvB: uvs[1], gap: 0, ends: endFacesOf(pt, v) };
     }
-    pts[k] = { p: q, uvA: uvs[0], uvB: uvs[1], gap: 0, ends: endFaces(v) };
-  }
-  if (closed) pts.push(pts[0]);
-  const cum = [0];
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + V.dist(pts[i].p, pts[i - 1].p));
-  const L = cum[cum.length - 1];
-  if (!(L > 1e-9 * size)) fail('nurbs.err.fillet_edge', { a: nameA, b: nameB });
-  const at = (s) => {   // a point of the edge at arc length s, on both surfaces, with its tangent
+    if (pt.cl) pt.pts.push(pt.pts[0]);
+    pt.cum = [0];
+    for (let i = 1; i < pt.pts.length; i++) pt.cum.push(pt.cum[i - 1] + V.dist(pt.pts[i].p, pt.pts[i - 1].p));
+    pt.L = pt.cum[pt.cum.length - 1];
+  });
+  const pts = parts[0].pts;
+  const offs = [0];
+  for (const pt of parts) offs.push(offs[offs.length - 1] + pt.L);
+  const L = offs[offs.length - 1];
+  if (!(L > 1e-9 * size) || parts.some((pt) => !(pt.L > 1e-9 * size))) fail('nurbs.err.fillet_edge', { a: nameA, b: nameB });
+  const partOf = (s) => { let k = 0; while (k < parts.length - 1 && s > offs[k + 1] + 1e-9 * size) k++; return k; };
+  const at = (s0, force = null) => {   // a point of the edge at arc length s, on both surfaces, with its tangent
+    const k = force == null ? partOf(s0) : force, pt = parts[k], cum = pt.cum, pts = pt.pts;
+    const s = Math.min(pt.L, Math.max(0, s0 - offs[k]));
     let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
     const f = Math.min(1, Math.max(0, (s - cum[i - 1]) / Math.max(1e-300, cum[i] - cum[i - 1])));
     const p0 = pts[i - 1], p1 = pts[i];
-    const m = meet(A, Bs, V.lerp(p0.p, p1.p, f), p0.uvA, p0.uvB, size);
-    const nA = nOut(A, sA, ...m.uvA), nB = nOut(Bs, sB, ...m.uvB);
+    const m = meet(pt.A, pt.Bs, V.lerp(p0.p, p1.p, f), p0.uvA, p0.uvB, size);
+    const nA = nOut(pt.A, pt.sA, ...m.uvA), nB = nOut(pt.Bs, pt.sB, ...m.uvB);
     let Tg = V.norm(V.cross(nA, nB));
     if (V.len(Tg) < 0.5) Tg = V.norm(V.sub(p1.p, p0.p));   // tangent faces: the chain's own direction
     if (V.dot(Tg, V.sub(p1.p, p0.p)) < 0) Tg = V.mul(Tg, -1);
-    return { E: m.p, T: Tg, uvA: m.uvA, uvB: m.uvB, nA, nB };
+    return { E: m.p, T: Tg, uvA: m.uvA, uvB: m.uvB, nA, nB, part: k };
   };
   // convex or concave: does face A leave the edge below face B's tangent plane?
-  const mid = segs[Math.floor(segs.length / 2)];
-  const em = V.lerp(pos(mid.a), pos(mid.b), 0.5), st = at(cum[Math.floor(segs.length / 2)] + 0.5 * V.dist(pos(mid.a), pos(mid.b)));
-  const convex = V.dot(V.sub(pos(mid.third), em), st.nB) < 0;
+  const convexes = parts.map((pt, k) => {
+    const mid = pt.segs[Math.floor(pt.segs.length / 2)];
+    const em = V.lerp(pos(mid.a), pos(mid.b), 0.5), st = at(offs[k] + pt.cum[Math.floor(pt.segs.length / 2)] + 0.5 * V.dist(pos(mid.a), pos(mid.b)), k);
+    return V.dot(V.sub(pos(mid.third), em), st.nB) < 0;
+  });
+  const convex = convexes[0];
+  if (chain && !convexes.every((x) => x === true)) fail('nurbs.err.fillet_chain_convex', { a: nameA, b: nameB });
   const sigma = convex ? -1 : 1;
+  // MW.1137: a run: the places of its joints (fractions of its length), the turn at each (the edges must flow into each other), the law
+  const jointT = parts.map((_, k) => offs[k] / L).concat(closed ? [] : [1]);
+  const jointInfo = [];
+  if (chain) {
+    const m = parts.length;
+    for (let k = 0; k < (closed ? m : m - 1); k++) {
+      const q = (k + 1) % m, x = parts[k], y = parts[q];
+      const t0 = at(offs[k + 1], k).T, t1 = at(offs[q], q).T;
+      const ang = Math.acos(Math.max(-1, Math.min(1, V.dot(t0, t1)))) * DEG;
+      const other = (pt, sh) => (sh.includes(pt.ia) ? pt.nameB : pt.nameA);
+      const sh = [x.ia, x.ib].filter((f) => f === y.ia || f === y.ib), a = other(x, sh), b = other(y, sh);
+      if (!(ang <= CHAIN_DEGREES)) fail('nurbs.err.fillet_chain_angle', { a, b, angle: Math.round(ang * 100) / 100, max: CHAIN_DEGREES });
+      jointInfo.push({ at: q, t: k + 1 === m && closed ? 0 : offs[k + 1] / L, faces: [a, b], angle: ang });
+    }
+    if (lawGiven || Math.abs(r1 - r0) > 1e-12) {
+      const list = Array.isArray(points) ? points.map((q) => ({ t: q && Number(q.t), radius: q && Number(q.radius) })) : [];
+      if (Array.isArray(chain.joints) && chain.joints.length) {
+        const maxJ = closed ? m - 1 : m, named = new Set();
+        for (const j of chain.joints) {
+          const at0 = j && Number(j.at);
+          if (!Number.isInteger(at0) || at0 < 0 || at0 > maxJ || named.has(at0)) fail('nurbs.err.fillet_chain_joint', { at: j && j.at, max: maxJ });
+          named.add(at0);
+          list.push({ t: at0 === m ? 1 : jointT[at0], radius: Number(j.radius), joint: true });
+        }
+        list.sort((x, y) => x.t - y.t);
+      }
+      if (!list.length) list.push({ t: 0, radius: r0 }, { t: 1, radius: r1 });
+      if (closed && Math.abs(r1 - r0) > 1e-12) fail('nurbs.err.fillet_closed_var');
+      lawPts = closed ? normPointsClosed(list, r0, law) : normPoints(list, r0, r1, law);
+      lawPts.typed = list;
+    }
+  }
   if (!convex && !closed) {
     // the added piece stops at the section square to the edge at each end: right only where the end face is flat and square to it
     for (const [k, s0] of [[0, 0], [pts.length - 1, L]]) {
@@ -347,10 +465,14 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
     const flat = (sf) => { const n = S.normal(sf, 0.5, 0.5), p0 = sf.cvs[0][0]; return sf.cvs.every((row) => row.every((q) => Math.abs(V.dot(V.sub(q, p0), n)) <= 1e-7 * size)); };
     for (const [sf, nm] of [[A, nameA], [Bs, nameB]]) if (!flat(sf)) fail('nurbs.err.fillet_two_curved', { name: nm });
   }
+  // MW.1137: an edge that goes all the way round takes a law with no ends (the radius is where no point is set); a constant width and two
+  // different end radii still do not (nurbs.err.fillet_closed_var)
+  if (zeroErr) { if (closed) fail('nurbs.err.fillet_closed_zero', { t: zeroErr.vars.t }); throw zeroErr; }
+  if (closed && lawPts && !chain) { if (Math.abs(r1 - r0) > 1e-12) fail('nurbs.err.fillet_closed_var'); lawPts = normPointsClosed(points, r0, law); }
   const rAt = lawPts ? (s) => lawAt(lawPts, s / L) : (s) => r0 + (r1 - r0) * (closed ? 0 : s / L);
-  if (closed && (Math.abs(r1 - r0) > 1e-12 || lawPts || wantW)) fail('nurbs.err.fillet_closed_var');
+  if (closed && (Math.abs(r1 - r0) > 1e-12 || wantW)) fail('nurbs.err.fillet_closed_var');
   // a radius of 0 at an end: the stations stop a small distance short of it (the round tapers out; no zero-size section is built)
-  const TAPER = 0.08;
+  const TAPER = 0.08, JOINT_OVERLAP = 0;
   const s0 = lawPts && lawPts.zeroStart ? TAPER * L : 0, s1 = lawPts && lawPts.zeroEnd ? L * (1 - TAPER) : L, Lr = s1 - s0;
   const uniform = s0 === 0 && s1 === L && !(lawPts && lawPts.t.some((t) => t > 0 && t < 1));
   const rMax = lawPts ? Math.max(...lawPts.r) : r0 > r1 ? r0 : r1;
@@ -384,6 +506,8 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
   };
   const ballAt = (s, prev) => {
     const e = at(s);
+    const { A, Bs, FA, FB, sA, sB, nameA, nameB } = parts[e.part];   // this station's own pair of faces (the first pair when there is one edge)
+    if (prev && prev.part !== e.part) prev = null;
     let r = wantW ? widthRadius(s, prev, e) : rAt(s);
     if (two) return stationTwo(s, prev, e, r);
     const b = rollingBall(A, Bs, e.E, e.T, r, sigma, { uvA: prev ? prev.uvA : e.uvA, uvB: prev ? prev.uvB : e.uvB, sA, sB, size });
@@ -401,7 +525,7 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
       const k = S.normalCurvature(s0, uv[0], uv[1], across) * sg * sigma;   // > 0: bends towards the ball
       if (k * r >= 1 - 1e-9) fail('nurbs.err.fillet_radius', { name: nm, radius: Math.round(r * 1e4) / 1e4 });
     }
-    return { s, r, ...b, E: e.E, T: e.T };
+    return { s, r, ...b, E: e.E, T: e.T, part: e.part };
   };
   // two distances: no ball. The touch point on each face is the point at the typed distance from the edge point, measured in the station
   // plane along the face's tangent (away from the other face) and put on the face; the tool's walls follow the face normals there.
@@ -452,13 +576,13 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
     for (const t of lawPts.t) {
       const sx = t * L;
       if (sx <= s0 + 1e-9 * L || sx >= s1 - 1e-9 * L) continue;
-      out = out.filter((x) => Math.abs(x - sx) > 0.25 * sp);
+      out = out.filter((x, i) => i === 0 || i === out.length - 1 || Math.abs(x - sx) > 0.25 * sp);
       out.push(sx); out.sort((a, b) => a - b);
     }
     return out;
   };
   const stationT = (sx) => (sx - s0) / Lr;
-  let balls = null, Fs = null, dev = Infinity, tParams = null, ext = 0;
+  let balls = null, Fs = null, dev = Infinity, tParams = null, ext = 0, ext0 = 0, ext1 = 0;
   const cache = new Map();
   const ballCached = (s, prev) => { const k = s.toFixed(12); if (!cache.has(k)) cache.set(k, ballAt(s, prev)); return cache.get(k); };
   for (;;) {
@@ -472,13 +596,17 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
     let secs = balls.map(section);
     // a concave edge's tool is ADDED: nothing of it may stick out past the ends (the end faces are checked square to the edge, below)
     ext = closed || !convex ? 0 : 2 * Math.max(...balls.map((b) => b.r + V.dist(b.E, b.c))) + 10 * tol;
+    // MW.1137: at a joint of a tangent chain the tool runs on only a hair (the next edge's tool takes over, with the same section there):
+    // a long straight carry-on would cut past the neighbour's curving face
+    ext0 = joint && joint[0] ? Math.min(ext, JOINT_OVERLAP * Math.max(tol, 1e-3 * size)) : ext;
+    ext1 = joint && joint[1] ? Math.min(ext, JOINT_OVERLAP * Math.max(tol, 1e-3 * size)) : ext;
     let t = balls.map((b, i) => (closed && i === n ? 1 : (b.s - s0) / Lr));
     let d0 = null, d1 = null;
-    if (!closed && ext > 0) {
+    if (!closed && (ext0 > 0 || ext1 > 0)) {
       // past each end the end section carried straight on along the edge's end tangent (outside the solid: the end faces cut it)
       const mv = (c, d) => ({ ...c, cvs: c.cvs.map((p) => V.add(p, d)) });
-      secs = [mv(secs[0], V.mul(balls[0].T, -ext)), ...secs, mv(secs[secs.length - 1], V.mul(balls[n].T, ext))];
-      t = [-ext / Lr, ...t, 1 + ext / Lr].map((x) => (x * Lr + ext) / (Lr + 2 * ext));
+      secs = [...(ext0 > 0 ? [mv(secs[0], V.mul(balls[0].T, -ext0))] : []), ...secs, ...(ext1 > 0 ? [mv(secs[secs.length - 1], V.mul(balls[n].T, ext1))] : [])];
+      t = [...(ext0 > 0 ? [-ext0 / Lr] : []), ...t, ...(ext1 > 0 ? [1 + ext1 / Lr] : [])].map((x) => (x * Lr + ext0) / (Lr + ext0 + ext1));
     } else if (closed) {
       // round the loop: the same slope at both ends of the seam (central difference of each control point)
       const cs = K.compatible(secs), H = cs.map((c) => C.hcvs(c));
@@ -495,7 +623,7 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
     for (let i = 0; i < n; i++) {
       const s = uniform ? L * (i + 0.5) / n : (ss[i] + ss[i + 1]) / 2;
       const b = ballAt(s, balls[i]), arc = section(b);
-      const v0 = closed ? s / L : (s - s0 + ext) / (Lr + 2 * ext);
+      const v0 = closed ? s / L : (s - s0 + ext0) / (Lr + ext0 + ext1);
       for (let j = 0; j <= 8; j++) {
         const q = C.point(arc, j / 8);
         const r = S.closestPoint(Fs, q, { uv0: [ua + (ub - ua) * j / 8, v0] });
@@ -509,13 +637,14 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
   let tangent = 0, curv = 0;
   const [fu0, fu1] = S.domainU(Fs);
   for (let i = 0; i <= 2 * n; i++) {
-    const s = uniform ? L * i / (2 * n) : i % 2 === 0 ? ss[i / 2] : (ss[(i - 1) / 2] + ss[(i + 1) / 2]) / 2, v = closed ? s / L : (s - s0 + ext) / (Lr + 2 * ext);
+    const s = uniform ? L * i / (2 * n) : i % 2 === 0 ? ss[i / 2] : (ss[(i - 1) / 2] + ss[(i + 1) / 2]) / 2, v = closed ? s / L : (s - s0 + ext0) / (Lr + ext0 + ext1);
     const b = i % 2 === 0 ? balls[i / 2] : ballAt(s, balls[(i - 1) / 2]);
     const nf0 = S.normal(Fs, fu0, v), nf1 = S.normal(Fs, fu1, v);
     tangent = Math.max(tangent, Math.min(V.angle(nf0, b.nA), V.angle(nf0, V.mul(b.nA, -1))) * DEG, Math.min(V.angle(nf1, b.nB), V.angle(nf1, V.mul(b.nB, -1))) * DEG);
     // MW.410: the curvature difference across each touch line: the fillet's normal curvature across it against the face's, both taken
     // about the face's outward normal (measured on the exact surfaces, 1/mm)
-    for (const [fu, nf, nb, sf, sg, uv] of [[fu0, nf0, b.nA, A, sA, b.uvA], [fu1, nf1, b.nB, Bs, sB, b.uvB]]) {
+    const pb = parts[b.part || 0];
+    for (const [fu, nf, nb, sf, sg, uv] of [[fu0, nf0, b.nA, pb.A, pb.sA, b.uvA], [fu1, nf1, b.nB, pb.Bs, pb.sB, b.uvB]]) {
       const dir = V.cross(b.T, nb);
       if (V.len(dir) < 1e-12) continue;
       const kf = S.normalCurvature(Fs, fu, v, dir) * Math.sign(V.dot(nf, nb) || 1), kn = S.normalCurvature(sf, uv[0], uv[1], dir) * sg;
@@ -532,10 +661,11 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
       const a = V.dist(q[1], q[2]), b = V.dist(q[0], q[2]), c = V.dist(q[0], q[1]), ar = V.len(V.cross(V.sub(q[1], q[0]), V.sub(q[2], q[0]))) / 2;
       return ar > 1e-12 ? a * b * c / (4 * ar) : Infinity;
     };
-    const vOf = (sx) => (sx - s0 + ext) / (Lr + 2 * ext);
+    const vOf = (sx) => (sx - s0 + ext0) / (Lr + ext0 + ext1);
     lawInfo = { law: lawPts ? lawPts.law : 'width' };
     if (lawPts) {
       lawInfo.taper = (lawPts.zeroStart || lawPts.zeroEnd) ? TAPER * L : 0;
+      if (lawPts.typed) lawInfo.typed = lawPts.typed.map((q) => ({ t: q.t, radius: q.radius, joint: !!q.joint }));
       lawInfo.points = lawPts.t.map((t, i) => {
         const sx = Math.min(s1, Math.max(s0, t * L));
         return { t, radius: lawPts.r[i], measured: circR(vOf(sx)) };
@@ -551,16 +681,34 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
       lawInfo.width = width; lawInfo.minChord = lo; lawInfo.maxChord = hi;
     }
   }
+  let chainInfo = null;
+  if (chain) {
+    const circRv = (v) => {
+      const [a0, a1] = S.domainU(Fs), q = [0, 0.5, 1].map((f) => S.point(Fs, a0 + (a1 - a0) * f, v));
+      const a = V.dist(q[1], q[2]), b = V.dist(q[0], q[2]), c = V.dist(q[0], q[1]), ar = V.len(V.cross(V.sub(q[1], q[0]), V.sub(q[2], q[0]))) / 2;
+      return ar > 1e-12 ? a * b * c / (4 * ar) : Infinity;
+    };
+    const wrap = (x) => (closed ? ((x % L) + L) % L : Math.min(L - 1e-9 * L, Math.max(1e-9 * L, x)));
+    const vS = (sx) => (closed ? sx / L : (sx - s0 + ext0) / (Lr + ext0 + ext1)), ds = 0.004 * L;
+    chainInfo = {
+      length: L, closed, parts: parts.length,
+      joints: jointInfo.map((j) => {
+        const s = j.at === 0 && closed ? 0 : offs[j.at], sm = wrap(s - ds), sp = wrap(s + ds);
+        const Rm = circRv(vS(sm)), Rp = circRv(vS(sp)), lm = rAt(sm), lp2 = rAt(sp);
+        return { at: j.at, t: j.t, faces: j.faces, angle: j.angle, radius: rAt(s === 0 && closed ? 0 : s), measuredBefore: Rm, measuredAfter: Rp, jump: Math.abs((Rp - Rm) - (lp2 - lm)) };
+      }),
+    };
+  }
   // the tool: fillet surface + walls along the touch lines (away from the ball) + an outer face + end caps
   // walls long enough that the tool's section holds the edge point E (the far side's projection on c→E at least 1.25 |E − c|)
   const m = two ? 2.5 * Math.max(...balls.map((b) => V.dist(b.E, b.pA) + V.dist(b.E, b.pB))) : Math.max(...balls.map((b) => {
     const e = V.norm(V.sub(b.E, b.c)), cb = Math.max(0.05, Math.min(V.dot(V.norm(V.sub(b.pA, b.c)), e), V.dot(V.norm(V.sub(b.pB, b.c)), e)));
     return Math.max(b.r * 0.5, 1.25 * V.dist(b.E, b.c) / cb - b.r);
   }));
-  const vs = (k) => (closed || !(ext > 0) ? balls : [balls[0], ...balls, balls[n]]).map((b, i, all) => {
+  const vs = (k) => (closed || !(ext0 > 0 || ext1 > 0) ? balls : [...(ext0 > 0 ? [balls[0]] : []), ...balls, ...(ext1 > 0 ? [balls[n]] : [])]).map((b, i, all) => {
     const p = k === 'A' ? b.pA : b.pB;
     let q = V.add(p, V.mul(b.wA ? (k === 'A' ? b.wA : b.wB) : V.norm(V.sub(p, b.c)), m));
-    if (!closed && ext > 0 && (i === 0 || i === all.length - 1)) q = V.add(q, V.mul(b.T, i === 0 ? -ext : ext));
+    if (!closed && ((i === 0 && ext0 > 0) || (i === all.length - 1 && ext1 > 0))) q = V.add(q, V.mul(b.T, i === 0 ? -ext0 : ext1));
     return q;
   });
   const curveThrough = (Q) => {
@@ -583,14 +731,16 @@ function prepare(doc, solidId, faceA, faceB, { radius = 5, radius2 = null, tol =
   let made;
   try { made = B.addFaces(doc, tool, '', tol); } catch (e) { if (e && e.code === 'nurbs.err.solid_open') fail('nurbs.err.fillet_radius', { name: nameA + ', ' + nameB, radius: Math.round(Math.max(r0, r1) * 1e4) / 1e4 }); throw e; }
   const toolFace = B.solid(made.doc, made.id).faces[0], Fsurf = made.doc.items.find((i) => i.id === toolFace).surface;
-  const tangentTo = [{ s: Fsurf, with: A, dir: 'u', end: 0 }, { s: Fsurf, with: Bs, dir: 'u', end: 1 }];
+  const tangentTo = [], tanSeen = new Set();
+  for (const pt of parts) for (const [w, end] of [[pt.A, 0], [pt.Bs, 1]]) if (!tanSeen.has(w)) { tanSeen.add(w); tangentTo.push({ s: Fsurf, with: w, dir: 'u', end }); }
   // the tool may only change the corner along the edge: the volume taken or added is at most the triangles pA–E–pB swept along it
   let bound = 0;
   const triA = (b) => V.len(V.cross(V.sub(b.pA, b.E), V.sub(b.pB, b.E))) / 2;
   for (let i = 0; i < n; i++) bound += (triA(balls[i]) + triA(balls[i + 1])) / 2 * V.dist(balls[i].E, balls[i + 1].E);
   return {
     doc: made.doc, toolId: made.id, convex, tangentTo, sw, sol, Fsurf, tol, bound, L, n, dev, tangent, curv, kind, rho: kind === 'conic' ? rho : null, distance2: two ? distance2 : null, closed, r0, r1, rMax, lawInfo, lawed: !!(lawPts || wantW), nameA, nameB, A, Bs,
-    E0: uniform ? balls[0].E : pts[0].p, E1: uniform ? balls[n].E : pts[pts.length - 1].p, edge: { a: faceA, b: faceB },
+    chainInfo, T0: balls[0].T, T1: balls[n].T, ends: [balls[0], balls[n]].map((b) => ({ r: b.r, pA: b.pA, pB: b.pB })), faceIds: [faceA, faceB],
+    E0: uniform ? balls[0].E : pts[0].p, E1: uniform ? balls[n].E : parts[parts.length - 1].pts[parts[parts.length - 1].pts.length - 1].p, edge: { a: faceA, b: faceB },
   };
 }
 
@@ -624,6 +774,83 @@ export function edgeMarks(doc, solidId, faceA, faceB, ts, { tol = B.TOL } = {}) 
   } catch { return null; }
 }
 
+/** MW.1137: the largest turn (degrees) allowed at a joint of a run of edges: the edges must flow into each other. */
+export const CHAIN_DEGREES = 1;
+
+/**
+ * MW.1137: put the picked edges in order along one run. Each edge is a pair of faces; the run is found from the sewn solid's own edge ends
+ * (vertex ids), so the order in which the person picked does not matter. The start is the end of the run with the smaller position (x, then
+ * y, then z), a closed run starts at its smallest vertex and goes along the edge whose middle is smaller. An edge that runs against the
+ * run has its two faces swapped (the same edge, walked the other way).
+ *   → { order: [{ a, b, from, to, length }], closed, length, cum: [fraction at each joint], size }
+ */
+function chainPlan(doc, solidId, edges, tol) {
+  const faces = B.facesOf(doc, solidId), sol = B.solid(doc, solidId) || fail('nurbs.err.no_solid', { id: solidId });
+  const sw = B.sew(faces, { tol });
+  if (!sw.closed) fail('nurbs.err.solid_open', { name: sol.name || sol.id, edges: sw.openEdges + sw.nonManifold, gap: Math.round(sw.gap * 1e4) / 1e4, tol });
+  const P = sw.positions, pos = (v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
+  let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); }
+  const size = Math.max(1e-9, V.dist(lo, hi)), eps = 1e-7 * size;
+  const less = (p, q) => { for (let k = 0; k < 3; k++) { if (p[k] < q[k] - eps) return true; if (p[k] > q[k] + eps) return false; } return false; };
+  const info = edges.map((e) => {
+    const ia = faces.findIndex((f) => f.id === e.a), ib = faces.findIndex((f) => f.id === e.b);
+    if (ia < 0) fail('nurbs.err.fillet_face', { id: e.a, solid: sol.name || sol.id });
+    if (ib < 0 || ib === ia) fail('nurbs.err.fillet_face', { id: e.b, solid: sol.name || sol.id });
+    const nameA = faces[ia].name || faces[ia].id, nameB = faces[ib].name || faces[ib].id;
+    const ch = edgeChains(sw, ia, ib);
+    if (!ch.length) fail('nurbs.err.fillet_edge', { a: nameA, b: nameB });
+    if (ch.length > 1) fail('nurbs.err.fillet_edges', { a: nameA, b: nameB, n: ch.length });
+    const { segs, closed } = ch[0];
+    const pts = segs.map((x) => pos(x.a)); pts.push(pos(segs[segs.length - 1].b));
+    let len = 0; const cum = [0];
+    for (let i = 1; i < pts.length; i++) { len += V.dist(pts[i], pts[i - 1]); cum.push(len); }
+    let j = 1; while (j < cum.length - 1 && cum[j] < len / 2) j++;
+    const f = (len / 2 - cum[j - 1]) / Math.max(1e-300, cum[j] - cum[j - 1]);
+    return { a: e.a, b: e.b, nameA, nameB, closed, pts, ia, ib, v0: segs[0].a, v1: segs[segs.length - 1].b, len, mid: V.lerp(pts[j - 1], pts[j], Math.min(1, Math.max(0, f))), p0: pts[0], p1: pts[pts.length - 1] };
+  });
+  const nm = (x) => ({ a: x.nameA, b: x.nameB });
+  if (info.length === 1 && info[0].closed) return { order: [{ a: info[0].a, b: info[0].b, from: 0, to: 1, length: info[0].len, pts: info[0].pts, ia: info[0].ia, ib: info[0].ib }], closed: true, length: info[0].len, cum: [0], size, single: true, info };
+  if (info.some((x) => x.closed)) fail('nurbs.err.fillet_chain_gap', nm(info.find((x) => x.closed)));
+  const at = new Map();   // vertex id → [{ i, end }]
+  info.forEach((x, i) => { for (const [end, v] of [[0, x.v0], [1, x.v1]]) { if (!at.has(v)) at.set(v, []); at.get(v).push({ i, end }); } });
+  for (const [, l] of at) if (l.length > 2) fail('nurbs.err.fillet_chain_branch', nm(info[l[0].i]));
+  const ends = [...at.entries()].filter(([, l]) => l.length === 1);
+  let startV, startEdge, closed = false;
+  if (ends.length === 2) {
+    const [e0, e1] = ends, p0 = pos(e0[0]), p1 = pos(e1[0]);
+    const first = less(p1, p0) ? e1 : e0;
+    startV = first[0]; startEdge = first[1][0];
+  } else if (ends.length === 0) {
+    closed = true;
+    let best = null;
+    for (const [v] of at) if (best === null || less(pos(v), pos(best))) best = v;
+    const two = at.get(best);
+    if (two.length !== 2) fail('nurbs.err.fillet_chain_gap', nm(info[two[0].i]));
+    startV = best; startEdge = (less(info[two[1].i].mid, info[two[0].i].mid) ? two[1] : two[0]);
+  } else fail('nurbs.err.fillet_chain_gap', nm(info[0]));
+  const order = [], used = new Set();
+  let v = startV, cur = closed ? startEdge : startEdge;
+  while (cur !== undefined && cur !== null) {
+    const i = typeof cur === 'number' ? cur : cur.i;
+    if (used.has(i)) break;
+    used.add(i);
+    const x = info[i], forward = x.v0 === v;
+    if (!forward && x.v1 !== v) fail('nurbs.err.fillet_chain_gap', nm(x));
+    order.push(forward ? { a: x.a, b: x.b, from: x.v0, to: x.v1, length: x.len, nameA: x.nameA, nameB: x.nameB, pts: x.pts, ia: x.ia, ib: x.ib } : { a: x.b, b: x.a, from: x.v1, to: x.v0, length: x.len, nameA: x.nameB, nameB: x.nameA, pts: x.pts.slice().reverse(), ia: x.ib, ib: x.ia });
+    v = order[order.length - 1].to;
+    const next = at.get(v).find((q) => q.i !== i);
+    cur = next ? next.i : null;
+    if (closed && v === startV) break;
+  }
+  if (order.length !== info.length) fail('nurbs.err.fillet_chain_gap', nm(info.find((_, i) => !used.has(i)) || info[0]));
+  const total = order.reduce((x, o) => x + o.length, 0);
+  const cumF = [0]; let acc = 0;
+  for (const o of order) { acc += o.length; cumF.push(acc / total); }
+  cumF[cumF.length - 1] = 1;
+  return { order, closed, length: total, cum: closed ? cumF.slice(0, -1) : cumF, size, info };
+}
+
 /**
  * Several edges at once (0.9 SU.747c, owner's order 2026-11-06): `edges` = [{ a, b, radius, radius2 }] (faces by id; each pair meets along one
  * edge of the solid; radius / radius2 default to the options). Every tool is prepared on the ORIGINAL solid (its faces, its sewn edges and
@@ -635,9 +862,73 @@ export function edgeMarks(doc, solidId, faceA, faceB, ts, { tol = B.TOL } = {}) 
  *     report = the last Boolean's + fillets [{ faces, radius, radius2, convex, length, deviation, tangent, changed, bound, stations }], edges, corners
  *     NurbsError as fillet's, plus nurbs.err.fillet_dup (the same edge twice) and nurbs.err.fillet_none
  */
-export function filletEdges(M, doc, solidId, edges, { radius = 5, radius2 = null, tol = B.TOL, name = '', corners = true, section = 'circular', rho = 0.5, distance2 = null, points = null, law = 'smooth', width = null } = {}) {
+/**
+ * MW.1137: do these edges form one run, and do its joints flow into each other? For the panel (the tick's default and the joint rows); never throws.
+ *   chainCheck(doc, solidId, edges [{ a, b }], { tol }) → { run: false } | { run: true, closed, length, edges, tangent, joints: [{ at, t, angle }] }
+ * `angle` at a joint is measured between the two faces that change there, at the joint's own point (degrees; tangent = all within CHAIN_DEGREES).
+ */
+export function chainCheck(doc, solidId, edges, { tol = B.TOL } = {}) {
+  try {
+    const plan = chainPlan(doc, solidId, edges, tol), faces = B.facesOf(doc, solidId), m = plan.order.length;
+    if (plan.single) return { run: true, closed: true, length: plan.length, edges: 1, tangent: true, joints: [{ at: 0, t: 0, angle: 0 }] };
+    const joints = [];
+    const surf = (id) => faces.find((f) => f.id === id);
+    const turn = (x, y, p) => {
+      const sh = [x.ia, x.ib].filter((f) => f === y.ia || f === y.ib);
+      const fx = faces[[x.ia, x.ib].find((f) => !sh.includes(f))], fy = faces[[y.ia, y.ib].find((f) => !sh.includes(f))];
+      if (!fx || !fy) return 0;
+      const nx = (() => { const r = S.closestPoint(fx.surface, p); return S.normal(fx.surface, r.u, r.v); })(), ny = (() => { const r = S.closestPoint(fy.surface, p); return S.normal(fy.surface, r.u, r.v); })();
+      const d = Math.acos(Math.max(-1, Math.min(1, Math.abs(V.dot(nx, ny))))) * DEG;
+      return d;
+    };
+    void surf;
+    for (let k = 0; k < (plan.closed ? m : m - 1); k++) {
+      const q = (k + 1) % m, x = plan.order[k], y = plan.order[q], p = x.pts[x.pts.length - 1];
+      joints.push({ at: q, t: plan.cum[q], angle: turn(x, y, p) });
+    }
+    return { run: true, closed: plan.closed, length: plan.length, edges: m, tangent: joints.every((j) => j.angle <= CHAIN_DEGREES), joints };
+  } catch { return { run: false }; }
+}
+
+/** MW.1137: points of the run at fractions `ts` of its length (for the panel to draw), or null when the edges are not one run. */
+export function chainMarks(doc, solidId, edges, ts, { tol = B.TOL } = {}) {
+  try {
+    const plan = chainPlan(doc, solidId, edges, tol);
+    const pts = [];
+    for (const o of plan.order) for (let i = pts.length ? 1 : 0; i < o.pts.length; i++) pts.push(o.pts[i]);
+    if (plan.closed && pts.length > 1 && V.dist(pts[0], pts[pts.length - 1]) > 1e-9) pts.push(pts[0]);
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + V.dist(pts[i], pts[i - 1]));
+    const L = cum[cum.length - 1];
+    if (!(L > 0)) return null;
+    return ts.map((t) => {
+      const sx = Math.min(1, Math.max(0, t)) * L;
+      let i = 1; while (i < cum.length - 1 && cum[i] < sx) i++;
+      const f = Math.min(1, Math.max(0, (sx - cum[i - 1]) / Math.max(1e-300, cum[i] - cum[i - 1])));
+      return V.lerp(pts[i - 1], pts[i], f);
+    });
+  } catch { return null; }
+}
+
+export function filletEdges(M, doc, solidId, edges, { radius = 5, radius2 = null, tol = B.TOL, name = '', corners = true, section = 'circular', rho = 0.5, distance2 = null, points = null, law = 'smooth', width = null, chain = false, joints = null } = {}) {
   if (!Array.isArray(edges) || !edges.length) fail('nurbs.err.fillet_none');
   if (edges.length > 64) fail('nurbs.err.fillet_none');
+  // MW.1137: one setting along a run of edges (see chainPlan): the edges are put in order and the round is ONE tool along the whole run
+  let plan = null;
+  if (chain) {
+    plan = chainPlan(doc, solidId, edges, tol);
+    if (width != null || distance2) fail('nurbs.err.fillet_law_excl');
+    if (plan.single) {
+      // one edge that goes all the way round: its joint 0 is its start
+      const js = Array.isArray(joints) ? joints : [];
+      const bad = js.find((j, i) => !(j && Number(j.at) === 0) || i > 0);
+      if (bad) fail('nurbs.err.fillet_chain_joint', { at: bad && bad.at, max: 0 });
+      if (js.length) points = [...(Array.isArray(points) ? points : []).filter((q) => q && Number(q.t) !== 0), { t: 0, radius: Number(js[0].radius) }].sort((x, y) => x.t - y.t);
+      edges = [{ a: plan.order[0].a, b: plan.order[0].b }];
+    } else {
+      edges = [{ a: plan.order[0].a, b: plan.order[0].b, chain: { pieces: plan.order.map((o) => ({ a: o.a, b: o.b })), closed: plan.closed, joints: Array.isArray(joints) ? joints : null } }];
+    }
+  }
   const seen = new Set();
   for (const e of edges) {
     const k = [e.a, e.b].sort().join('|');
@@ -647,12 +938,13 @@ export function filletEdges(M, doc, solidId, edges, { radius = 5, radius2 = null
   let d = doc;
   const prs = [];
   for (const e of edges) {
-    const pr = prepare(d, solidId, e.a, e.b, { radius: e.radius ?? radius, radius2: e.radius2 ?? radius2, tol, name, section: e.section ?? section, rho: e.rho ?? rho, distance2: e.distance2 ?? distance2, points: e.points ?? points, law: e.law ?? law, width: e.width ?? width });
+    const pr = prepare(d, solidId, e.a, e.b, { radius: e.radius ?? radius, radius2: e.radius2 ?? radius2, tol, name, section: e.section ?? section, rho: e.rho ?? rho, distance2: e.distance2 ?? distance2, points: e.points ?? points, law: e.law ?? law, width: e.width ?? width, joint: e.joint ?? null, chain: e.chain ?? null });
     d = pr.doc; prs.push(pr);
   }
   // corners: where two or three filleted edges meet
   // the spherical corner is a circular-section patch: any other section meets its neighbour as a mitre (the Boolean cuts each tool in turn)
-  const cs = corners && prs.every((pr) => pr.kind === 'circular' && !pr.distance2 && !pr.lawed) ? cornersOf(prs, tol) : cornersOf(prs, tol).map((c) => ({ ...c, kind: 'mitre' }));
+  // (a joint of a tangent run is no corner: no sphere, no mitre, no refusal for a radius law there)
+  const cs = (corners && prs.every((pr) => pr.kind === 'circular' && !pr.distance2 && !pr.lawed) ? cornersOf(prs, tol) : cornersOf(prs, tol).map((c) => ({ ...c, kind: 'mitre' })));
   if (prs.some((pr) => pr.distance2) && cs.length) fail('nurbs.err.fillet_two_corner', { name: prs[0].sol.name || prs[0].sol.id });   // not built: two distances where rounded edges meet
   // MW.413: a radius law or a constant width on an edge whose end is a rounded corner: not built
   for (const c of cs) for (const i of c.edges) if (prs[i].lawed) fail('nurbs.err.fillet_law_corner', { name: prs[i].nameA + ', ' + prs[i].nameB });
@@ -678,7 +970,19 @@ export function filletEdges(M, doc, solidId, edges, { radius = 5, radius2 = null
   // 0.12 KRN.1 phase 2: the steps in between stay as they were (no topology: every cut takes the mesh path it was tuned on); the
   // finished solid's topology is found once, from its faces
   const topo = B.deriveTopology(d, cur, { tol });
-  return { doc: topo.doc, id: cur, report: { ...last.report, topology: topo.report, fillet: { ...fills[0], edges: fills.length }, fillets: fills, edges: fills.length, corners: cornerReports } };
+  const out = { doc: topo.doc, id: cur, report: { ...last.report, topology: topo.report, fillet: { ...fills[0], edges: fills.length }, fillets: fills, edges: fills.length, corners: cornerReports } };
+  if (plan) {
+    // MW.1137: the run's report: its length, closed or not, each typed place with its typed and measured radius, each joint's jump
+    const ci = fills[0].chain || null, lp = fills[0].law ? fills[0].law.points : [];
+    const typed = (fills[0].law && fills[0].law.typed) || (plan.single && Array.isArray(points) ? points.map((q) => ({ t: Number(q.t), radius: Number(q.radius), joint: Number(q.t) === 0 })) : []);
+    out.report.chain = {
+      edges: plan.order.length, closed: plan.closed, length: plan.length,
+      points: typed.map((q) => { const hit = lp.find((x) => Math.abs(x.t - q.t) < 1e-9); return { t: q.t, radius: q.radius, measured: hit ? hit.measured : null, joint: !!q.joint }; }),
+      joints: ci ? ci.joints : [],
+      worstDeviation: fills[0].deviation, worstTangent: fills[0].tangent, worstJump: ci && ci.joints.length ? Math.max(...ci.joints.map((j) => j.jump)) : 0,
+    };
+  }
+  return out;
 }
 
 /**
@@ -745,7 +1049,7 @@ function finish(pr, res, before, solidId) {
   const filletFaces = B.solid(res.doc, res.id).faces.filter((f) => res.doc.items.find((i) => i.id === f).surface === pr.Fsurf);
   return {
     doc: res.doc, id: res.id,
-    report: { ...res.report, fillet: { radius: r0, radius2: r1, convex: pr.convex, length: L, closedEdge: pr.closed, stations: pr.n + 1, deviation: pr.dev, changed, bound, tangent: pr.tangent, section: pr.kind, rho: pr.rho, distance2: pr.distance2, curvature: pr.curv, ...(pr.lawInfo ? { law: pr.lawInfo } : {}), faces: [pr.nameA, pr.nameB], face: filletFaces } },
+    report: { ...res.report, fillet: { radius: r0, radius2: r1, convex: pr.convex, length: L, closedEdge: pr.closed, stations: pr.n + 1, deviation: pr.dev, changed, bound, tangent: pr.tangent, section: pr.kind, rho: pr.rho, distance2: pr.distance2, curvature: pr.curv, ...(pr.lawInfo ? { law: pr.lawInfo } : {}), ...(pr.chainInfo ? { chain: pr.chainInfo } : {}), faces: [pr.nameA, pr.nameB], face: filletFaces } },
   };
 }
 

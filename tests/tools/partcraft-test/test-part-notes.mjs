@@ -198,6 +198,59 @@ console.log('== 0.14 MW.65 lane 2: sketch notes, assembly notes');
   ok(A.readAssembly(raw).notes.length === 1, 'an assembly note with no instance is dropped');
 }
 
+console.log('== 0.16 MW.1148: notes on a feature, a body, a parameter and the whole part');
+{
+  const q = mk(); q.params = { vars: [{ name: 'width', expr: '20' }, { name: 'h', expr: '5' }], links: [] };
+  const before = q.notes ? q.notes.length : 0;
+  const nf = N.addNote(q, { text: 'check the extrude', on: { kind: 'feature', ref: { feature: 'f2' } } });
+  const np = N.addNote(q, { text: 'why 20?', on: { kind: 'param', ref: { name: 'width' } } });
+  const nb = N.addNote(q, { text: 'left piece', on: { kind: 'body', ref: { body: 'f2' } } });
+  const nw = N.addNote(q, { text: 'whole', on: { kind: 'part' } });
+  ok(!nf.error && !np.error && !nb.error && !nw.error && nf.n === 1 && np.n === 2 && nb.n === 3 && nw.n === 4, 'the four kinds are added with no place; numbers run on');
+  ok(!('at' in nf) && nw.on.kind === 'part', 'no `at` is kept for them');
+  ok(N.addNote(q, { text: 'x', on: { kind: 'feature', ref: { feature: 'bad' } } }).error === 'notes.err.where' && N.addNote(q, { text: 'x', on: { kind: 'param', ref: { name: '1x' } } }).error === 'notes.err.where', 'a bad feature id or parameter name is refused');
+  ok(N.addNote(q, { text: 'x', on: { kind: 'face', ref: REF.top } }).error === 'notes.err.where', 'a face note still needs a place');
+  N.editNote(q, nf.id, { done: true }); N.editNote(q, np.id, { ai: true }); N.addReply(q, nb.id, { text: 'ok', by: 'A' });
+  ok(nf.done && np.ai && nb.replies.length === 1, 'done, For the assistant and answers work on them');
+  const rt = N.cleanNotes(JSON.parse(JSON.stringify(q.notes)));
+  ok(JSON.stringify(rt) === JSON.stringify(q.notes), 'they survive clean (the file round trip)');
+  ok(N.onLabel(q, nf) === 'Feature: Extrude 2' && N.onLabel(q, np) === 'Parameter: width' && N.onLabel(q, nw) === 'Whole part' && N.onLabel(q, nb) === 'Body: Extrude 2', 'the four wordings');
+  q.bodyInfo = { f2: { name: 'Left piece' } }; ok(N.onLabel(q, nb) === 'Body: Left piece', 'a body note reads the body\'s own name');
+  const rg = { ...regen(10), exact: true, bodies: [{ id: 'f2' }] };
+  N.resolveNotes(q, rg);
+  ok(q.notes.every((n) => !n.lost), 'all found');
+  // lost and found again
+  const feat = q.features.pop(); q.params.vars.shift();
+  N.resolveNotes(q, { ...rg, bodies: [] });
+  ok(q.notes[0].lost && q.notes[1].lost && q.notes[2].lost && !q.notes[3].lost, 'feature, parameter and body gone: lost; the whole-part note never');
+  q.features.push(feat); q.params.vars.unshift({ name: 'width', expr: '20' });
+  N.resolveNotes(q, rg);
+  ok(q.notes.every((n) => !n.lost), 'back again: found again');
+  N.resolveNotes(q, { ...regen(10), bodies: [] });
+  ok(!q.notes[2].lost, 'a build with no bodies (default kernel) does not judge a body note');
+  ok(N.renameParam(q, 'width', 'w2') === 1 && q.notes[1].on.ref.name === 'w2', 'rename follows');
+  ok(N.counts(q).lost === 0 && N.notesCsv(q).includes('Whole part'), 'counts and CSV read them');
+  const plain = N.cleanNotes([{ text: 'x', on: { kind: 'face', ref: REF.top }, at: [0, 0, 1] }, { text: 'no place', on: { kind: 'face', ref: REF.top } }]);
+  ok(plain.length === 1 && Array.isArray(plain[0].at), 'a face note with no place is still dropped');
+  // the assistant tools
+  const T = await import(DEV + 'note-tools.js');
+  const tool = (n) => T.NOTE_TOOL_DEFS.find((d) => d.name === n);
+  const part2 = mk(); part2.params = { vars: [{ name: 'width', expr: '20' }], links: [] };
+  const ctx = { prefix: '', part: () => part2, regen: () => ({ ...regen(10), exact: true, bodies: [{ id: 'f2' }] }), built: async () => {}, change: (l, fn) => fn() };
+  const add = async (a) => tool('note_add').exec(ctx, { text: 't', ...a }, 'Bot');
+  const r1 = await add({ feature: 'Extrude 2' }), r2 = await add({ parameter: 'width' }), r3 = await add({ body: 'f2' }), r4 = await add({ part: true }), r5 = await add({ feature: 'f1' });
+  ok(r1.note.on.kind === 'feature' && r1.note.on.feature === 'Extrude 2' && r1.note.on.feature_id === 'f2', 'note_add feature by name');
+  ok(r2.note.on.kind === 'param' && r2.note.on.parameter === 'width' && r3.note.on.kind === 'body' && r3.note.on.body_id === 'f2' && r4.note.on.kind === 'part' && r5.note.on.feature_id === 'f1', 'note_add parameter, body, part, feature by id');
+  const fails = async (a) => { try { await add(a); return ''; } catch (e) { return e.message; } };
+  ok((await fails({ feature: 'f99' })).includes('f99') && (await fails({ parameter: 'nope' })).includes('nope') && (await fails({ body: 'f77' })).includes('f77'), 'a wrong feature, parameter or body is refused in words that name it');
+  ok((await fails({ feature: 'f1', part: true })).includes('exactly one'), 'exactly one of the targets');
+  const lst = await tool('notes_list').exec(ctx, {});
+  ok(lst.notes.length === 5 && lst.notes.every((n) => !('at' in n) || n.at === undefined) && lst.counts.open === 5, 'notes_list returns them');
+  await tool('note_reply').exec(ctx, { id: 2, text: 'done it' }, 'Bot'); await tool('note_done').exec(ctx, { id: 2 }); await tool('note_update').exec(ctx, { id: 1, text: 'new words' });
+  await tool('note_remove').exec(ctx, { id: 4 });
+  ok(part2.notes.length === 4 && part2.notes[1].done && part2.notes[1].replies.length === 1 && part2.notes[0].text === 'new words', 'reply, done, update and remove work on them');
+}
+
 console.log('== file');
 const real = P.newPart('R'); const sk0 = S.newSketch(); S.addRect(sk0, [0, 0], [10, 10]);
 const s1 = P.addFeature(real, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk0 }); P.addFeature(real, 'extrude', { sketch: s1.id, depth: 5 });

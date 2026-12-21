@@ -157,5 +157,117 @@ console.log('a third block across the joint');
   const b = beadsOf(r, f);
   ok(b.length === 2 && b.every((x) => near(x.volume, 320, 1e-4)), `two beads, one each side (${b.map((x) => x.volume.toFixed(3))})`);
 }
+console.log('intermittent welds: spans');
+{
+  const J = (a) => JSON.stringify(a);
+  ok(J(W.stitchSpans(0, 200, 50, 100)) === '[[0,50],[100,150]]', 'a 200 mm joint, 50 mm welds at 100 mm pitch: 0-50 and 100-150');
+  ok(J(W.stitchSpans(0, 200, 50, 100, 50)) === '[[50,100],[150,200]]', 'shifted by half the pitch: 50-100 and 150-200');
+  ok(J(W.stitchSpans(0, 230, 50, 100)) === '[[0,50],[100,150],[200,230]]', 'a 230 mm joint: the last weld is clipped to 30 mm');
+  ok(J(W.stitchSpans(0, 200.02, 50, 100)) === '[[0,50],[100,150]]', 'what is left under 0.05 mm is dropped');
+  ok(J(W.stitchSpans(0, 30, 50, 100, 25)) === '[[0,30]]', 'a joint shorter than the weld gets one weld over its whole length');
+  ok(J(W.stitchSpans(60, 200, 50, 100, 0, 0, 200)) === '[[40,90]]', 'a stretch that starts at 60 of a joint from 0 keeps the rhythm (weld at 100-150)');
+  ok(J(W.stitchSpans(0, 40, 50, 100, 0, 0, 200)) === '[[0,40]]', 'and the stretch before it is clipped to 40');
+}
+const web = (n, o = {}) => {
+  const part = P.newPart('Web');
+  const base = rect(part, front, [0, -50], [200, 50], 8);
+  const at = P.addFeature(part, 'plane', { mode: 'offset', planes: [front], d: 8 });
+  const ys = o.ys || [[-4, 4]];
+  const webs = ys.map(([a, b]) => rect(part, { kind: 'ref', feature: at.id }, [0, a], [o.L || 200, b], 60, 'new'));
+  void n; return { part, base, webs };
+};
+const xs = (list) => list.map((b) => [Math.round(b.bbox.min[0] * 1000) / 1000, Math.round(b.bbox.max[0] * 1000) / 1000]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+const side = (b) => (b.bbox.min[1] + b.bbox.max[1]) / 2 < 0 ? 'L' : 'R';
+const stitchOf = (part, sides, extra = {}) => weld(part, { stitch: true, stitchLength: 50, stitchPitch: 100, stitchSides: sides, ...extra });
+console.log('intermittent welds on the two sides of a web');
+{
+  const { part } = web();
+  const f = stitchOf(part, 'chain');
+  let r = await run(part);
+  ok(!bad(r), 'builds ' + bad(r));
+  f.off = info(r, f).weld.joints.filter((j) => j.length < 100).map((j) => j.key);   // the 8 mm ends of the web stay unticked
+  r = await run(part);
+  ok(info(r, f).weld.joints.filter((j) => j.on).length === 2 && info(r, f).weld.joints.filter((j) => j.on).every((j) => near(j.length, 200, 1e-6)), 'two fillet joints of 200 mm');
+  let b = beadsOf(r, f);
+  ok(b.length === 4 && info(r, f).weld.beads === 4 && near(info(r, f).weld.total, 200, 1e-6), `in line: four welds, 200 mm (${info(r, f).weld.beads}, ${info(r, f).weld.total})`);
+  ok(JSON.stringify(xs(b)) === '[[0,50],[0,50],[100,150],[100,150]]', 'both sides at 0-50 and 100-150, opposite each other: ' + JSON.stringify(xs(b)));
+  ok(b.every((x) => near(x.volume, 8 * 50, 1e-5)), 'each weld is a 4 x 4 triangle over 50 mm: 400 mm3');
+  f.stitchSides = 'staggered';
+  r = await run(part);
+  b = beadsOf(r, f);
+  const L = b.filter((x) => side(x) === 'L'), R = b.filter((x) => side(x) === 'R');
+  ok(b.length === 4 && near(info(r, f).weld.total, 200, 1e-6), 'staggered: still four welds, 200 mm');
+  const sets = [JSON.stringify(xs(L)), JSON.stringify(xs(R))].sort();
+  ok(sets[0] === '[[0,50],[100,150]]' && sets[1] === '[[150,200],[50,100]]'.split('').join('') || sets.join() === '[[0,50],[100,150]],[[50,100],[150,200]]', 'one side at 0-50, 100-150 and the other at 50-100, 150-200: ' + sets.join(' | '));
+  const pairs = JSON.stringify(xs(L)) !== JSON.stringify(xs(R));
+  ok(pairs, 'no weld faces another through the web');
+  // the file
+  const j = JSON.parse(P.toJSON(part));
+  ok(j.version === 152 && j.features.at(-1).stitchSides === 'staggered', 'saved with file version 152');
+  const again = P.readPart(j).features.at(-1);
+  ok(again.stitch === true && again.stitchLength === 50 && again.stitchPitch === 100 && again.stitchSides === 'staggered', 'read back');
+  let refused = false;
+  try { const k = JSON.parse(P.toJSON(part)); k.features.at(-1).stitchPitch = 20; P.readPart(k); } catch { refused = true; }
+  ok(refused, 'a pitch below the length in a file is refused');
+  f.stitchPitch = 20;
+  r = await run(part);
+  ok(info(r, f).status !== 'ok', 'a build with a pitch below the length fails in words: ' + info(r, f).message);
+  freeBuild(r, K);
+}
+console.log('intermittent welds: a body in the way, one side, two webs, no stitch');
+{
+  // a block across the web keeps the rhythm of the joint
+  const part = P.newPart('Block');
+  rect(part, front, [0, -50], [200, 50], 8);
+  const at = P.addFeature(part, 'plane', { mode: 'offset', planes: [front], d: 8 });
+  rect(part, { kind: 'ref', feature: at.id }, [0, -4], [200, 4], 60, 'new');
+  rect(part, { kind: 'ref', feature: at.id }, [60, -20], [80, 20], 20, 'new');
+  const f = stitchOf(part, 'chain');
+  let r = await run(part);
+  f.off = info(r, f).weld.joints.filter((j) => j.length < 100 || j.bodies.length > 2).map((j) => j.key);
+  r = await run(part);
+  const b = beadsOf(r, f).filter((x) => x.bbox.min[1] < 0 && x.bbox.max[1] <= 0.01);
+  ok(JSON.stringify(xs(b)) === '[[0,50],[100,150]]' || JSON.stringify(xs(b)) === '[[0,50],[100,150]]', 'a block in the way at 60-80 changes nothing on the rhythm: ' + JSON.stringify(xs(b)));
+}
+{
+  // an L joint: a bar along one side of the web fills that side, so the web has a fillet on one side only; it is not paired
+  const { part, webs } = web(0, { ys: [[-4, 4]] });
+  const at2 = part.features.find((x) => x.type === 'plane');
+  rect(part, { kind: 'ref', feature: at2.id }, [0, -14], [200, -4], 30, 'new');
+  const f = stitchOf(part, 'staggered');
+  let r = await run(part);
+  const mine = (J) => J.filter((x) => x.bodies.includes(webs[0].id) && x.bodies.some((id) => id === part.features[1].id) && x.length > 100);
+  f.off = info(r, f).weld.joints.filter((x) => !mine([x]).length).map((x) => x.key);
+  r = await run(part);
+  ok(mine(info(r, f).weld.joints).length === 1, 'one long joint of the web on the base: ' + mine(info(r, f).weld.joints).length);
+  ok(JSON.stringify(xs(beadsOf(r, f))) === '[[0,50],[100,150]]', 'plain intermittent from its own start: ' + JSON.stringify(xs(beadsOf(r, f))));
+}
+{
+  // two webs on one plate: each pairs with its own other side
+  const { part } = web(0, { ys: [[-40, -32], [32, 40]] });
+  const f = stitchOf(part, 'staggered');
+  let r = await run(part);
+  f.off = info(r, f).weld.joints.filter((j) => j.length < 100).map((j) => j.key);
+  r = await run(part);
+  const b = beadsOf(r, f), at = (lo, hi) => b.filter((x) => x.bbox.min[1] > lo && x.bbox.max[1] < hi);
+  const w1 = [at(-45, -36).length ? at(-45, -36) : []];
+  ok(b.length === 8 && near(info(r, f).weld.total, 400, 1e-6), 'two webs: eight welds, 400 mm in all');
+  const A = b.filter((x) => x.bbox.max[1] < 0), B = b.filter((x) => x.bbox.min[1] > 0);
+  const inner = (list, y) => list.filter((x) => Math.abs((y < 0 ? x.bbox.max[1] : x.bbox.min[1]) - y) < 5);
+  ok(A.length === 4 && B.length === 4, 'four welds on each web');
+  const a1 = JSON.stringify(xs(A.filter((x) => x.bbox.max[1] < -35))), a2 = JSON.stringify(xs(A.filter((x) => x.bbox.max[1] >= -35)));
+  ok(a1 !== a2 && [a1, a2].sort().join() === '[[0,50],[100,150]],[[50,100],[150,200]]', 'the two sides of the first web stagger against each other, never against the other web: ' + a1 + ' ' + a2);
+  void w1; void inner;
+}
+{
+  // a part without stitch builds the beads it built before
+  const { part } = web();
+  const f = weld(part);
+  let r = await run(part);
+  f.off = info(r, f).weld.joints.filter((j) => j.length < 100).map((j) => j.key);
+  r = await run(part);
+  ok(info(r, f).weld.beads === 2 && near(info(r, f).weld.total, 400, 1e-6), 'continuous: two beads of 200 mm');
+  ok(!('stitch' in f) && JSON.parse(P.toJSON(part)).version === 115 && !P.toJSON(part).includes('stitch'), 'no stitch fields in the file, file version 115');
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

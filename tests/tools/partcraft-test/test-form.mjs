@@ -178,6 +178,29 @@ export async function runFormTests({ ok, section, skip = (m) => console.log('  s
     const ring = FM.edgeRing(b, FM.ek(b.faces[top][0], b.faces[top][1]));
     let il = FM.insertEdgeLoop(b, FM.ek(b.faces[top][0], b.faces[top][1]), 0.25);
     ok(ring.length === 4 && il.faces.length === 10 && il.verts.length === 12 && euler(il) === 2 && il.faces.every((f) => f.length === 4), 'insert an edge loop at ¼: a ring of 4 quads split, still all quads, closed');
+    {   // 0.16 MW.1106: placing an edge loop by distance or share; the preview is what the cut makes
+      const bx = FM.box(1, 1, 1, 40, 30, 20);
+      const long = FM.cageEdges(bx).find((x) => Math.abs(dist(bx.verts[x.a], bx.verts[x.b]) - 40) < 1e-9);
+      const en = FM.loopEnds(bx, long.key);
+      ok(en.length === 40 && dist(en.first, bx.verts[long.a]) === 0 && dist(en.last, bx.verts[long.b]) === 0 && long.a < long.b, 'loopEnds: length 40, the first end is the lower corner number');
+      ok(Math.abs(FM.loopShare(bx, long.key, { distance: 12 }) - 0.3) < 1e-12 && Math.abs(FM.loopShare(bx, long.key, { percent: 25 }) - 0.25) < 1e-12 && FM.loopShare(bx, long.key) === 0.5, 'loopShare: 12 on a 40 edge = 0.3, 25 % = 0.25, none = the middle');
+      ok(throws(() => FM.loopShare(bx, long.key, { distance: 50 }), /./) && throws(() => FM.loopShare(bx, long.key, { distance: 40 }), /./) && throws(() => FM.loopShare(bx, long.key, { percent: 100 }), /./) && throws(() => FM.loopShare(bx, long.key, { distance: 0 }), /./), 'loopShare: a distance past the edge (or at an end) and 100 % are refused');
+      const pv = FM.loopPreview(bx, long.key, 0.25), cut = FM.insertEdgeLoop(bx, long.key, 0.25);
+      const near = (p, q) => dist(p, q) < 1e-9;
+      ok(pv.lines.length === 1 && pv.lines[0].length === 4 && pv.closed && pv.lines[0].every((p) => cut.verts.slice(bx.verts.length).some((q) => near(p, q))) && cut.verts.length === bx.verts.length + 4, 'loopPreview on a box cage: a closed line of 4 points that are the 4 corners insertEdgeLoop adds');
+      ok(pv.lines[0].every((p) => Math.abs(p[0] - en.first[0] + 10 * Math.sign(en.first[0] - en.last[0])) < 1e-9), 't = 0.25 on the 40 edge: every new corner is 10 from the marked end');
+      const open = FM.deleteFaces(bx, [bx.faces.findIndex((f) => f.every((v) => bx.verts[v][1] > 14))]);
+      const side = FM.cageEdges(open).find((x) => Math.abs(dist(open.verts[x.a], open.verts[x.b]) - 40) < 1e-9 && open.verts[x.a][1] < 0);
+      const pOpen = FM.loopPreview(open, side.key, 0.5);
+      ok(!pOpen.closed && pOpen.lines[0].length === 4, 'loopPreview on an open box: the line stops where the ring stops (4 points over the bottom and 2 sides, not closed)');
+      const sb = FM.setSymmetry(FM.box(2, 1, 1, 40, 30, 20), 'x', 0, 1);
+      const xe = FM.cageEdges(sb).filter((x) => Math.abs(dist(sb.verts[x.a], sb.verts[x.b]) - 20) < 1e-9 && Math.abs(sb.verts[x.a][1] - sb.verts[x.b][1]) < 1e-9 && Math.abs(sb.verts[x.a][2] - sb.verts[x.b][2]) < 1e-9);
+      for (const e of xe.filter((x) => sb.verts[x.a][1] > 0 && sb.verts[x.a][2] > 0)) {
+        const sc = FM.insertEdgeLoop(sb, e.key, 0.25), sp = FM.loopPreview(sb, e.key, 0.25);
+        const allIn = sp.lines.flat().every((p) => sc.verts.some((q) => near(p, q)));
+        ok(sp.lines.length === 2 && allIn && sc.verts.length === sb.verts.length + 2 * sp.lines[0].length, `symmetry on: the loop (picked edge ${e.key}) is made on both sides; the preview shows both lines and equals the made corners`);
+      }
+    }
     const b2 = FM.box(2, 2, 2, 100, 100, 100);
     const mids = b2.verts.map((p, i) => [p, i]).filter(([p]) => Math.abs(p[1]) < 1e-9);
     const k0 = FM.ek(mids[0][1], mids.find(([p], j) => j > 0 && dist(p, mids[0][0]) < 50.0001 && dist(p, mids[0][0]) > 49.9999)[1]);

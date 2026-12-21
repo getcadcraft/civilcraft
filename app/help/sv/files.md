@@ -81,7 +81,7 @@ CivilCraft fungerar bara på din dator oavsett: öppning läser filen i webbläs
 
 1. Klicka när du är online på {{ui:Save for offline}} i appfältet överst.
 2. Knappen räknar upp ("Sparar 12 av 30") och visar sedan {{ui:Offline ready}}. CivilCraft är litet (cirka 0.6 MB), så det tar en stund. Den sparade kopian innehåller denna hjälp och exempelplatsen.
-3. Utan anslutning öppnar du samma adress (eller ett bokmärke till den). Allt fungerar, inklusive {{ui:Open the sample site}}.
+3. Utan anslutning öppnar du samma adress (eller ett bokmärke till den). Allt fungerar, inklusive {{ui:Try a sample file}}.
 
 Knappens andra lägen:
 
@@ -91,7 +91,7 @@ Knappens andra lägen:
 Klicka på {{ui:Offline ready}} för att se när kopian sparades, med två val: {{ui:Save again (get the newest version)}} och {{ui:Remove the offline copy}}. Spara igen före ett platsbesök så att kopian matchar den senaste versionen. Mer i [Offline](common:offline).
 
 :::offline
-Du är offline nu. Om CivilCraft sparades för offlineanvändning fungerar allt, inklusive exempelplatsen. Om inte, fortsätt arbeta i den här fliken, men ladda inte om den förrän du är online igen; utan sparad kopia misslyckas {{ui:Open the sample site}} med ”Exemplet kunde inte läsas in”.
+Du är offline nu. Om CivilCraft sparades för offlineanvändning fungerar allt, inklusive exempelplatsen. Om inte, fortsätt arbeta i den här fliken, men ladda inte om den förrän du är online igen; utan sparad kopia misslyckas {{ui:Try a sample file}} med ”Exemplet kunde inte läsas in”.
 :::
 
 :::tip

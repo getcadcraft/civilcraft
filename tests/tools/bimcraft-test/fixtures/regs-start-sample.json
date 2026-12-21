@@ -1,0 +1,18 @@
+{
+  "format": "cadcraft-regulation-pack",
+  "version": 1,
+  "id": "us-sample-start-values",
+  "name": "Sample: tool start values (test pack)",
+  "jurisdiction": { "country": "US", "level": "country", "name": "United States" },
+  "edition": "Test 1",
+  "in_force": null,
+  "review": { "state": "draft", "note": "A made-up test pack: its numbers are not a regulation. It carries a guard height, a largest opening and the ramp figures so the Railing and Ramp tools can be shown starting from a pack." },
+  "source": { "name": "Made up for testing", "url": "https://example.com/" },
+  "rules": [
+    { "id": "guard.height.min", "applies": "railing", "op": ">=", "value": 1100, "unit": "mm", "clause": "Test 1", "label": "Guard height" },
+    { "id": "guard.opening.max", "applies": "railing", "op": "<=", "value": 100, "unit": "mm", "clause": "Test 2", "label": "Largest opening in a guard" },
+    { "id": "access.ramp.gradient.max", "applies": "ramp", "op": "<=", "value": 5, "unit": "pct", "clause": "Test 3", "label": "Ramp gradient" },
+    { "id": "access.ramp.landing.min", "applies": "ramp", "op": ">=", "value": 1500, "unit": "mm", "clause": "Test 4", "label": "Ramp landing length" },
+    { "id": "access.ramp.width.min", "applies": "ramp", "op": ">=", "value": 1200, "unit": "mm", "clause": "Test 5", "label": "Ramp width" }
+  ]
+}

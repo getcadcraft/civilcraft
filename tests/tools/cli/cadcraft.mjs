@@ -11,8 +11,9 @@
  *   cadcraft run <script> <drawing…> (<folder> [--to dwg|dxf] | --in-place)  (many drawings, one exit code: 0 all passed, 1 some failed, 2 usage)
  *   cadcraft convert <in.dwg|.dxf> <out.dwg|.dxf> [--version 2018] [--format dwg|dxf2000|dxf2004..dxf2018|dxf2018b|dxf]
  *   cadcraft convert <in…> <folder> --to dwg|dxf  (several at once; 0.7 MCP-HEADLESS)
- *   cadcraft plot <drawing> <out.pdf|.svg> [--layout <name> | --all] [--paper iso-a3] [--portrait] [--scale 1:50|fit] [--color] [--pen 0.25]
- *   cadcraft plot <drawing…> <folder> [--to pdf|svg]
+ *   cadcraft plot <drawing> <out.pdf|.svg|.png> [--layout <name> | --all] [--paper iso-a3] [--portrait] [--scale 1:50|fit] [--color] [--pen 0.25] [--dpi 150]
+ *   cadcraft plot <drawing…> <folder> [--to pdf|svg|png]
+ *   cadcraft prerender <drawing…> <folder> [--size 1600] [--color] [--json]   (a folder per drawing: view.json, <n>.png, <n>.svg, <n>.snap.json; a finished one is kept)
  *   cadcraft plot <model.ifc> <out.pdf|.svg> [--level <name>] [--paper a3|a4|letter|tabloid] [--scale 1:50]   (one level's plan, no window)
  *   cadcraft plot <model.ifc> <out.pdf> --all-levels [--levels "L1,L2"] [--skip-empty] [--prefix A- --start 101]   (a numbered sheet per level, one PDF)
  *   cadcraft plot <model.ifc> <out.png>                                                                (the same plan as a picture, no lettering)
@@ -23,6 +24,7 @@
  *   cadcraft props <model.ifc> <#id|id|GlobalId>                                                       (one element's attributes and property sets)
  *   cadcraft bim --step <tool> [name=value …] [--args '<json>'] --from <model.ifc> -o <out.ifc>          (one change, no script file)
  *   cadcraft check <drawing…> --rules <rules.json>
+ *   cadcraft convert <city.cityjson|city.json> <out.ifc> [--buildings masses|surfaces]   MW.1063: a CityJSON city model as IFC
  *   cadcraft convert <manual.partcraft-manual.json> <out.pdf|.svg|.html> [--instructions] [--view <name>] [--paper a4] [--layout sheet]
  *   cadcraft count <drawing> (--block <name> | --text <text> | --layer <layer> [--type CIRCLE]) [--sheet <name>] [--drawing]
  *                                                (0.7 AS.6: a PartCraft manual exported; TakeoffCraft's exact counts on a DWG / DXF)
@@ -55,6 +57,7 @@ const USAGE = `cadcraft ${PACKAGE_VERSION} — the CadCraft apps from the comman
   cadcraft convert <model.json|.ifcjson> <out.ifc>     IFC written as JSON, back to IFC
   cadcraft convert <model.ifc|.ifczip|.ifcxml> <out.sqlite|.h5>   IFC in SQLite or HDF5
   cadcraft convert <model.sqlite|.h5> <out.ifc>        and back to IFC
+  cadcraft convert <city.json|.cityjson> <out.ifc> [--buildings masses|surfaces]   a CityJSON city model as IFC: classes, attributes, colors
   cadcraft convert <part.partcraft.json> <out.stl|.3mf|.step|.usdz|.usda|.usdc> [--ap 203|214|242]
                                              a PartCraft part, built (STEP: AP242 unless --ap says AP203 edition 2 or AP214)
   cadcraft convert <manual.partcraft-manual.json> <out.pdf|.svg|.html> [--instructions] [--view <name>] [--paper a4|a3|letter|tabloid] [--layout sheet]
@@ -63,7 +66,10 @@ const USAGE = `cadcraft ${PACKAGE_VERSION} — the CadCraft apps from the comman
                                              TakeoffCraft's exact count on a DWG / DXF (a sheet: what it shows; --drawing: every object once)
   cadcraft plot <model.ifc> <out.pdf> --all-levels [--levels "L1,L2"] [--skip-empty] [--prefix A- --start 101]   a numbered plan sheet per level, one PDF
   cadcraft plot <model.ifc> <out.dwg|.dxf> [--level <name>] [--setup <name>]   true size; with an export setup saved in the model
-  cadcraft plot <drawing> <out.pdf|.svg> [--layout <sheet> | --all] [--paper iso-a3] [--portrait] [--scale 1:50|fit] [--color] [--pen 0.25]
+  cadcraft prerender <drawing…> <folder> [--size 1600] [--color]
+                                             the views of a drawing as pictures for a light viewer: <folder>/<id>/view.json, <n>.png, <n>.svg (a group per layer),
+                                             <n>.snap.json; the same drawing again answers at once ("kept") and writes nothing
+  cadcraft plot <drawing> <out.pdf|.svg|.png> [--layout <sheet> | --all] [--paper iso-a3] [--portrait] [--scale 1:50|fit] [--color] [--pen 0.25] [--dpi 150]
   cadcraft bim <script.json> [--from model.ifc] -o <out.ifc> [--usd out.usda|.usdc|.usdz] [--png out.png [--view iso|top|front|back|left|right]] [--plan out.pdf|.svg|.png [--level <name>]] [--overwrite]
                                              build or change an IFC model from a JSON script of BimCraft's edit tools, no window; save it, a picture, OpenUSD, a plan
                                              --dry-run: list what the steps would make, change and remove, with refusals by step; writes no file (exit 1 if a step is refused)
@@ -88,13 +94,13 @@ const USAGE = `cadcraft ${PACKAGE_VERSION} — the CadCraft apps from the comman
   cadcraft tools                             the tools the MCP server (cadcraft-mcp) offers
   cadcraft serve (--print-token | --token <t>) [--root <folder>]… [--allow read,edit,save,export] [--port 8787] [--host 127.0.0.1]
                  [--cors <origin>]… [--timeout <seconds>] [--max-body <MB>] [--max-store <MB>]
-                                             the same tools over HTTP, until you stop it (GET /openapi.json describes it)
+                                             the same tools over HTTP, until you stop it: POST /tools/<name>, GET /events (progress and log lines, Last-Event-ID to catch up), GET /openapi.json
 
   --json    one JSON object on stdout          Exit codes: 0 ok, 1 problems, 2 bad usage.
 `;
 
 class Usage extends Error {}
-const FLAGS_WITH_VALUE = new Set(['--width', '--height', '--samples', '--seconds', '--threads', '--scene', '-o', '--out', '--version', '--format', '--layout', '--paper', '--scale', '--pen', '--rules', '--to', '--as', '--view', '--block', '--text', '--layer', '--type', '--sheet', '--level', '--levels', '--prefix', '--start', '--from', '--usd', '--png', '--plan', '--inputs', '--setup', '--class', '--name', '--where', '--show', '--limit', '--offset', '--csv', '--step', '--args', '--ap', '--port', '--root', '--allow', '--token', '--host', '--cors', '--timeout', '--max-body', '--max-store']);
+const FLAGS_WITH_VALUE = new Set(['--width', '--height', '--samples', '--seconds', '--threads', '--scene', '-o', '--out', '--version', '--format', '--layout', '--paper', '--scale', '--pen', '--rules', '--to', '--as', '--dpi', '--size', '--view', '--block', '--text', '--layer', '--type', '--sheet', '--level', '--levels', '--prefix', '--start', '--from', '--usd', '--png', '--plan', '--inputs', '--setup', '--class', '--name', '--where', '--show', '--limit', '--offset', '--csv', '--step', '--args', '--ap', '--buildings', '--port', '--root', '--allow', '--token', '--host', '--cors', '--timeout', '--max-body', '--max-store']);
 const REPEATED = new Set(['--where', '--root', '--cors']);
 
 function parse(argv) {
@@ -111,7 +117,7 @@ function parse(argv) {
   return { pos, f };
 }
 
-const KNOWN = { render: ['-o', '--width', '--height', '--samples', '--seconds', '--threads', '--scene', '--no-denoise'], info: [], run: ['-o', '--in-place', '--version', '--format', '--to'], convert: ['--version', '--format', '--to', '--as', '--instructions', '--view', '--paper', '--layout', '--ap'], count: ['--block', '--text', '--layer', '--type', '--sheet', '--drawing', '--include-hidden'], plot: ['--layout', '--all', '--paper', '--portrait', '--scale', '--color', '--pen', '--to', '--level', '--all-levels', '--levels', '--skip-empty', '--prefix', '--start', '--setup'], check: ['--rules'], tools: [], merge: ['-o'], bim: ['-o', '--from', '--usd', '--png', '--plan', '--view', '--level', '--all-levels', '--levels', '--skip-empty', '--prefix', '--start', '--overwrite', '--dry-run', '--setup', '--step', '--args'], query: ['--class', '--level', '--name', '--where', '--show', '--limit', '--offset', '--all', '--csv'], props: [], serve: ['--port', '--root', '--allow', '--token', '--print-token', '--host', '--cors', '--timeout', '--max-body', '--max-store'], fixup: ['--inputs', '--overwrite'] };
+const KNOWN = { render: ['-o', '--width', '--height', '--samples', '--seconds', '--threads', '--scene', '--no-denoise'], info: [], run: ['-o', '--in-place', '--version', '--format', '--to'], convert: ['--version', '--format', '--to', '--as', '--instructions', '--view', '--paper', '--layout', '--ap', '--buildings'], count: ['--block', '--text', '--layer', '--type', '--sheet', '--drawing', '--include-hidden'], plot: ['--layout', '--all', '--paper', '--portrait', '--scale', '--color', '--pen', '--dpi', '--to', '--level', '--all-levels', '--levels', '--skip-empty', '--prefix', '--start', '--setup'], check: ['--rules'], tools: [], merge: ['-o'], bim: ['-o', '--from', '--usd', '--png', '--plan', '--view', '--level', '--all-levels', '--levels', '--skip-empty', '--prefix', '--start', '--overwrite', '--dry-run', '--setup', '--step', '--args'], query: ['--class', '--level', '--name', '--where', '--show', '--limit', '--offset', '--all', '--csv'], props: [], serve: ['--port', '--root', '--allow', '--token', '--print-token', '--host', '--cors', '--timeout', '--max-body', '--max-store'], fixup: ['--inputs', '--overwrite'], prerender: ['--size', '--color'] };
 
 function readIn(p) {
   if (!fs.existsSync(p)) throw new Problem('There is no file ' + p + '.');
@@ -144,6 +150,31 @@ const DB_WHY = { 'ifcdb.err.notsqlite': 'it is not a SQLite database', 'ifcdb.er
 const dbWhy = (e) => DB_WHY[e.code] || e.code + (e.vars ? ' (' + Object.values(e.vars).join(', ') + ')' : '');
 
 /** IFC → IFC in SQLite or HDF5, and back to .ifc (ifc-sqlite.js, ifc-hdf5.js). */
+/** MW.1063: a CityJSON city model (.cityjson, or a .json that says "CityJSON" at its top) */
+function isCityJson(p) {
+  if (extOf(p) === 'cityjson') return true;
+  if (extOf(p) !== 'json' || !fs.existsSync(p) || !fs.statSync(p).isFile()) return false;
+  const fd = fs.openSync(p, 'r'), head = Buffer.alloc(65536);
+  try { return /"type"\s*:\s*"CityJSON"/.test(head.toString('utf8', 0, fs.readSync(fd, head, 0, head.length, 0))); } finally { fs.closeSync(fd); }
+}
+async function convertCityJson(file, target, f, out) {
+  const mode = f['--buildings'] === undefined ? 'masses' : f['--buildings'];
+  if (mode !== 'masses' && mode !== 'surfaces') throw new Usage('--buildings is masses or surfaces.');
+  const { load } = await import('./headless/apps.mjs');
+  let r;
+  try { r = (await load('bimcraft', 'cityjson-mass.js')).cityjsonToModel(Buffer.from(readIn(file)).toString('utf8'), { title: path.basename(file).replace(/(\.city)?\.(city)?json$/i, ''), buildings: mode }); } catch (e) {
+    if (e instanceof Usage || e instanceof Problem) throw e;
+    const words = { 'cityjson.err.json': 'the file is not valid JSON', 'cityjson.err.notcityjson': 'it is not a CityJSON file (no "type": "CityJSON", CityObjects and vertices)', 'cityjson.err.empty': 'the model holds no city object with surface geometry' };
+    throw new Problem(file + ': ' + (words[e.code] || e.message));
+  }
+  const bytes = new TextEncoder().encode(r.text);
+  writeFileAtomic(path.resolve(target), bytes);
+  const notes = r.issues.map((i) => i.n + ' × ' + i.key + (i.names ? ' (' + i.names + ')' : ''));
+  out.json = { ok: true, from: file, out: path.resolve(target), format: 'IFC4', buildings: mode, masses: r.masses, objects: r.facts.objects, classes: r.facts.counts, bytes: bytes.length, notes };
+  out.text.push('Wrote ' + target + ' (IFC4, ' + kb(bytes.length) + '): ' + r.facts.objects + ' city objects (' + r.facts.counts + '), buildings as ' + mode + '.', ...notes.map((n) => '  ' + n));
+  return 0;
+}
+
 async function convertIfcDb(file, target, out) {
   const { load } = await import('./headless/apps.mjs');
   const kind = ifcDbOf(target);
@@ -529,6 +560,8 @@ const commands = {
   async convert([file, target], f, out) {
     if (!file || !target) throw new Usage('cadcraft convert <in> <out.dwg|.dxf>');
     if (f['--as'] !== undefined && String(f['--as']).toLowerCase() !== 'ifcjson') throw new Usage('--as is ifcjson.');
+    if (extOf(target) === 'ifc' && (isCityJson(file) || (f['--buildings'] !== undefined && ['json', 'cityjson'].includes(extOf(file))))) return convertCityJson(file, target, f, out);   // MW.1063
+    if (f['--buildings'] !== undefined) throw new Usage('--buildings goes with a CityJSON city model written to a .ifc file.');
     if (f['--as'] !== undefined || extOf(target) === 'ifcjson' || isIfcJson(file)) return convertIfcJson(file, target, f, out);
     if (ifcDbOf(target) || ifcDbOf(file)) return convertIfcDb(file, target, out);
     if (/\.partcraft\.json$/i.test(file)) {   // 0.7 AS.4: a part → STL, 3MF or (faceted) STEP; AS.6: OpenUSD
@@ -651,7 +684,7 @@ const commands = {
   },
 
   async plot([file, target], f, out) {
-    if (!file || !target) throw new Usage('cadcraft plot <drawing> <out.pdf|.svg> (a model: also .png, .dwg, .dxf)');
+    if (!file || !target) throw new Usage('cadcraft plot <drawing> <out.pdf|.svg|.png> (a model: also .dwg, .dxf)');
     const svg = extOf(target) === 'svg';
     if (extOf(file) === 'ifc') {   // FIX-0101-PLAN-HEADLESS (bimcraft#21): one level of an IFC model, BimCraft's own plan drawing
       const png = extOf(target) === 'png';   // FX.377: a PNG is the SVG drawn by headless/ifc-raster.mjs (no lettering)
@@ -693,10 +726,14 @@ const commands = {
       if (!r.walls) out.err.push('note: this level has no walls drawn with BimCraft\'s tools, so the plan is empty.');
       return 0;
     }
-    if (extOf(target) !== 'pdf' && !svg) throw new Usage('The plot is written to a .pdf or .svg file' + (extOf(target) === 'png' ? ' (PNG is not made: convert the SVG or PDF).' : '.'));
+    const png = extOf(target) === 'png';   // MW.1198: a picture of a sheet (headless/cad-raster.mjs)
+    if (extOf(target) !== 'pdf' && !svg && !png) throw new Usage('The plot is written to a .pdf, .svg or .png file.');
+    if (f['--dpi'] !== undefined && !png) throw new Usage('--dpi sets the size of a .png picture.');
+    if (png && f['--all']) throw new Usage('--all writes one PDF with every sheet; for PNG plot one sheet at a time with --layout.');
     if (svg && f['--all']) throw new Usage('--all writes one PDF with every sheet; for SVG plot one sheet at a time with --layout.');
     const s = await openDrawing(file);
     const o = { paper: f['--paper'] || 'iso-a3', portrait: !!f['--portrait'], scale: f['--scale'] || 'fit', mono: !f['--color'], pen: f['--pen'] ? +f['--pen'] : 0.25 };
+    if (png) { o.dpi = f['--dpi'] === undefined ? 150 : Number(f['--dpi']); if (!(o.dpi >= 50 && o.dpi <= 600)) throw new Usage('--dpi is a number from 50 to 600 (default 150).'); }
     if (!Number.isFinite(o.pen) || o.pen <= 0) throw new Usage('--pen is a width in mm, e.g. 0.25.');
     let bytes, sheets;
     try {
@@ -708,9 +745,11 @@ const commands = {
         ({ bytes } = await m.P.toPdfPages(lists, { pen: o.pen, title: s.doc.meta.name, names: s.doc.layouts.map((l) => l.name) }));
         sheets = s.doc.layouts.map((l, i) => ({ sheet: l.name, w: lists[i].w, h: lists[i].h }));
       } else {
-        const r = await s.plot({ layout: f['--layout'] || null, ...o, svg });
+        const r = await s.plot({ layout: f['--layout'] || null, ...o, svg, png });
         bytes = r.bytes;
-        sheets = [{ sheet: f['--layout'] || 'Model', w: r.sheet.w, h: r.sheet.h, scale: r.sheet.scale, fits: r.sheet.fits }];
+        sheets = [{ sheet: f['--layout'] || 'Model', w: r.sheet.w, h: r.sheet.h, scale: r.sheet.scale, fits: r.sheet.fits, ...(png ? { pixels: [r.width, r.height], dpi: r.dpi, picturesLeftOut: r.pictures, missingGlyphs: r.missingGlyphs } : {}) }];
+        if (png && r.pictures) out.err.push('note: ' + r.pictures + ' placed picture' + (r.pictures === 1 ? ' is' : 's are') + ' left out of the PNG.');
+        if (png && r.missingGlyphs) out.err.push('note: ' + r.missingGlyphs + ' letter' + (r.missingGlyphs === 1 ? '' : 's') + ' the font has no shape for ' + (r.missingGlyphs === 1 ? 'is' : 'are') + ' left blank.');
         if (r.sheet.fits === false) out.err.push('note: at ' + r.sheet.scale + ' the drawing is bigger than the paper; its edges are cut off.');
       }
     } catch (e) { if (e instanceof Problem || e instanceof Usage) throw e; throw new Problem(e.message); }
@@ -718,6 +757,35 @@ const commands = {
     out.json = { ok: true, out: path.resolve(target), bytes: bytes.length, sheets };
     out.text.push('Wrote ' + target + ' (' + kb(bytes.length) + '): ' + sheets.map((x) => x.sheet + ' ' + Math.round(x.w) + ' × ' + Math.round(x.h) + ' mm' + (x.scale ? ' at ' + x.scale : '')).join('; ') + '.');
     return 0;
+  },
+
+  /** MW.1198: the views of drawings written as pictures in a folder per drawing (headless/prerender.mjs); a finished folder answers at once. */
+  async prerender(pos, f, out) {
+    if (pos.length < 2) throw new Usage('cadcraft prerender <drawing…> <folder> [--size 1600] [--color]');
+    const folder = pos[pos.length - 1], files = pos.slice(0, -1);
+    const size = f['--size'] === undefined ? 1600 : Number(f['--size']);
+    if (!(size >= 200 && size <= 4000)) throw new Usage('--size is the long side of the pictures in pixels, 200 to 4000 (default 1600).');
+    for (const p of files) if (!['dwg', 'dxf'].includes(extOf(p))) throw new Usage('Drawings are .dwg or .dxf: ' + p);
+    const { prerender, viewFiles } = await import('./headless/prerender.mjs');
+    const views = [];
+    let code = 0;
+    for (const file of files) {
+      try {
+        const bytes = readIn(file);
+        const r = await prerender(() => openDrawing(file), bytes, { out: path.resolve(folder), size, color: !!f['--color'], name: path.basename(file) });
+        views.push({ file, ok: true, id: r.id, folder: r.dir, cached: r.cached, files: viewFiles(r.view), views: r.view.views.map((v) => ({ n: v.n, name: v.name, kind: v.kind, pixels: v.pixels, layers: v.layers.length, pictures: v.pictures, missingGlyphs: v.missingGlyphs })) });
+        out.text.push(r.dir + (r.cached ? '  (kept from ' + r.view.made + ', nothing written)' : '  (' + r.view.views.length + ' view' + (r.view.views.length === 1 ? '' : 's') + ': ' + r.view.views.map((v) => v.name).join(', ') + ')'));
+        const left = r.view.views.reduce((n, v) => n + (v.pictures || 0), 0);
+        if (left && !r.cached) out.err.push(file + ': ' + left + ' placed picture' + (left === 1 ? ' is' : 's are') + ' left out.');
+      } catch (e) {
+        if (e instanceof Usage) throw e;
+        code = 1;
+        views.push({ file, ok: false, error: e.message });
+        out.err.push(file + ': ' + e.message);
+      }
+    }
+    out.json = { ok: code === 0, folder: path.resolve(folder), drawings: views };
+    return code;
   },
 
   async check([file], f, out) {
@@ -806,10 +874,10 @@ function batchJobs(cmd, pos, f) {
   const last = pos[pos.length - 1];
   const isDir = !!last && (/[\\/]$/.test(last) || (fs.existsSync(last) && fs.statSync(last).isDirectory()));
   if (!(pos.length > 2 || (pos.length === 2 && isDir))) return null;
-  if (!isDir && /\.(dwg|dxf|pdf|svg)$/i.test(last)) throw new Usage('With several drawings, the last argument is the folder for the results, not ' + last + '.');
+  if (!isDir && /\.(dwg|dxf|pdf|svg|png)$/i.test(last)) throw new Usage('With several drawings, the last argument is the folder for the results, not ' + last + '.');
   const to = String(f['--to'] || (cmd === 'plot' ? 'pdf' : '')).replace(/^\./, '').toLowerCase();
   if (cmd === 'convert' && !['dwg', 'dxf'].includes(to)) throw new Usage('cadcraft convert <in…> <folder> --to dwg|dxf');
-  if (cmd === 'plot' && !['pdf', 'svg'].includes(to)) throw new Usage('--to is pdf or svg.');
+  if (cmd === 'plot' && !['pdf', 'svg', 'png'].includes(to)) throw new Usage('--to is pdf, svg or png.');
   fs.mkdirSync(last, { recursive: true });
   const jobs = pos.slice(0, -1).map((p) => [p, path.join(last, path.basename(p).replace(/\.[^.]+$/, '') + '.' + to)]);
   const seen = new Map();

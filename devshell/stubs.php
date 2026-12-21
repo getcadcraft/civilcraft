@@ -58,7 +58,7 @@ if (!function_exists('shot_version')) {
 if (!function_exists('csrf_field')) { function csrf_field(): string { return ''; } }
 if (!function_exists('honeypot_field')) { function honeypot_field(): string { return ''; } }
 if (!class_exists('Attachments')) { final class Attachments { public const MAX_FILES = 3; public const MAX_BYTES = 52428800; public static function enabled(): bool { return false; } } }
-if (!class_exists('RevitShare')) { final class RevitShare { public static function configured(): bool { return false; } } }
+if (!class_exists('RevitShare')) { final class RevitShare { public static function configured(): bool { return false; } public static function maxMb(): int { return 500; } } }
 if (!class_exists('Auth')) { final class Auth { public static function displayName(array $m): string { return (string)($m['name'] ?? ''); } } }
 
 if (!class_exists('Catalog')) {

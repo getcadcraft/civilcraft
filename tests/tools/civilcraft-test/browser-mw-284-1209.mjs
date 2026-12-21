@@ -5,7 +5,7 @@
  * hand case (a tilted copy of the ground: cut = fill = 640 cu ft), both methods and a typed cell, shrink and swell, Keep as volume surface (ONE undo step, listed with the
  * surfaces, colored by depth with a legend and the zero line, spot depths), the CSV read back, Save and reopen, undo, a change in a surface updating it, an old file.
  * Headless Chromium, minted test admin tag mw284. Run as root:
- *   flock /var/lock/cmp-browser.lock timeout 280 node tools/civilcraft-test/browser-mw-284-1209.mjs
+ *   tools/gpu-remote/run.sh --session <name> --lab --timeout 600 -- tools/civilcraft-test/browser-mw-284-1209.mjs
  * Shots in tmp/shots/mw-civil-1209/.
  */
 import { execFileSync } from 'node:child_process';
@@ -13,28 +13,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const BASE = 'https://getcadcraft.com';
+import { launch, labCookie, remote, BASE } from '../gpu-remote/browser.mjs';
 const SHOTS = path.join(REPO, 'tmp/shots/mw-civil-1209'); fs.mkdirSync(SHOTS, { recursive: true });
 const T0 = Date.now();
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (x !== undefined ? ' — ' + JSON.stringify(x).slice(0, 500) : '')); } };
 const near = (a, b, e = 0.06) => Number.isFinite(a) && Math.abs(a - b) <= e;
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
 const admin = (cmd) => JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), cmd, 'mw284'], { encoding: 'utf8' }) || '{}');
 const plane = (x, y) => 100 + 0.02 * x + 0.01 * y;
 const pts = []; { let n = 1; for (let x = 0; x <= 80; x += 10) for (let y = 0; y <= 80; y += 10) pts.push([String(n++), x, y, plane(x, y), 'G']); }
 const proj = (name) => JSON.stringify({ format: 'civilcraft-project', version: 1, name, units: 'ft', points: pts, seq: 900, alignments: [], pads: [], features: [], parcels: [{ id: 'pcx', name: 'Lot X', pts: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }, { x: 0, y: 40 }] }] });
 const CUYD = 27;
-admin('up'); const sess = admin('session');
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ webgl: true });   // here: SwiftShader through 127.0.0.1; on ws11a (run.sh): the Windows browser, the lab cookie from CC_LAB_COOKIE
 const problems = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
   await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); localStorage.setItem('cc-newhere', 'skipped'); } catch { /* */ } });
-  await ctx.addCookies([{ name: sess.name, value: sess.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
+  await ctx.addCookies(labCookie());
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/status of 429/.test(m.text())) problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
@@ -183,7 +178,6 @@ try {
   ok(problems.length === 0, 'no console error or page error');
 } finally {
   await browser.close();
-  try { admin('down'); } catch { /* */ }
   console.log(`\n${pass} passed, ${fail} failed (${Math.round((Date.now() - T0) / 1000)} s)`);
   process.exitCode = fail ? 1 : 0;
 }

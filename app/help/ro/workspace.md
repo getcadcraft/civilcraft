@@ -78,7 +78,7 @@ Setările de afișare se salvează cu proiectul, dar nu sunt pași de anulare: {
 
 Planul arată punctele, modelul de teren și tot ce proiectați, în vedere de sus, cu nordul în sus. Rotița mărește la indicator, trageți pe spațiul gol pentru a deplasa. Lista completă se află în [Taste și mouse](topic:keyboard).
 
-- Pe un proiect gol, o casetă intitulată **Începeți cu punctele de releveu** listează primii pași și oferă {{ui:Open the sample site}}.
+- Pe un proiect gol, o casetă intitulată **Începeți cu punctele de releveu** listează primii pași și oferă {{ui:Try a sample file}}.
 - Cât timp un instrument de desenare este activ, o sugestie din partea de sus a planului spune ce să faceți clic și cum să încheiați.
 - Trăgând un fișier peste plan apare mesajul „Lăsați un fișier cu puncte, LandXML sau proiect”.
 - Lucrurile selectate sunt evidențiate. Un ax de traseu sau o platformă selectată arată mânere pătrate la PI-urile sau colțurile sale; o structură selectată arată un singur mâner. Trageți un mâner pentru a muta.

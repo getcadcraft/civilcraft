@@ -453,7 +453,7 @@ function wnEnv() {
   const about = document.querySelector('[data-about]');
   const app = root.dataset.app || ed.app || (about && about.dataset.app) || (help && help.app) || '';
   const v = wnVersion(root.dataset.version || ed.version || document.querySelector('[data-about-version]')?.textContent || '');
-  return { app, version: v, os: wnOs(navigator, window.cadcraftDesktop), edition: app === 'supercadcraft' ? 'supercad' : wnEdition(window.ccEdition, ed.edition), locale: LOCALE, site: SITE };
+  return { app, version: v, os: wnOs(navigator, window.cadcraftDesktop), edition: app === 'supercadcraft' ? 'supercad' : wnEdition(window.ccEdition, ed.edition, window.cadcraftDesktop || window.cadcraftStudio || null), locale: LOCALE, site: SITE };
 }
 function wnOn() { const v = wnEnv().version; if (v === 'dev') return true; const m = /^(\d+)\.(\d+)/.exec(v || ''); return !!m && (+m[1] > 0 || +m[2] >= 13); }
 const wnToken = () => { const a = window.ccAddonsAccount; const t = a && typeof a.signedIn === 'function' && a.signedIn() ? a.token : ''; return WN_TOKEN_RE.test(String(t || '')) ? t : ''; };

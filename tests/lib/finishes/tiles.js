@@ -168,6 +168,40 @@ function lengthInBox(a, b, u0, v0, u1, v1) {
   }
   return (t1 - t0) * Math.hypot(d[0], d[1]);
 }
+/** The kinds of start a floor can take (a straight grid): the corner of the box a tile sits in, the middle of a tile, the middle of a joint. */
+export const FLOOR_STARTS = ['bl', 'br', 'tl', 'tr', 'centre', 'joint'];
+/** The lower-left corner of the tile the grid is hung from, for one of FLOOR_STARTS on a surface's box; null = the lowest corner (the default). */
+export function floorOrigin(kind, box, tile) {
+  if (!FLOOR_STARTS.includes(kind) || kind === 'bl') return null;
+  const W = tile.length, H = tile.width, j = tile.joint > 0 ? tile.joint : 0, cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+  const right = box.x1 - W, top = box.y1 - H;
+  switch (kind) {
+    case 'br': return { s: right, v: box.y0 };
+    case 'tl': return { s: box.x0, v: top };
+    case 'tr': return { s: right, v: top };
+    case 'centre': return { s: cx - W / 2, v: cy - H / 2 };
+    default: return { s: cx - W - j / 2, v: cy - H - j / 2 };   // joint: a joint's middle on the middle of the surface
+  }
+}
+/**
+ * bestStart({ shape, tile, offcutPool? }) → { ok: true, kept, order, cut, corner: { order, cut }, tried: [{ kind, order, cut, saved }] } or { ok: false, why }
+ * Counts each start of FLOOR_STARTS with the same setOut call the schedule uses (a straight grid only) and keeps the one with the fewest
+ * tiles to order, then the fewest cut tiles, then the corner start (so a tie changes nothing).
+ */
+export function bestStart({ shape, tile, offcutPool = null }) {
+  if (!shape?.outer || shape.outer.length < 3 || !tile || !(tile.length > 0) || !(tile.width > 0)) return { ok: false, why: 'shape' };
+  const tried = [];
+  for (const kind of FLOOR_STARTS) {
+    const r = setOutShape({ shape, tile, setout: { pattern: 'grid', floorStart: kind }, list: false });
+    if (r.estimated) return { ok: false, why: 'limit' };
+    // a finish that uses offcuts: the cut pieces that come out of leftovers are tiles not ordered (the pool is quantities/finishes.js offcutPool, handed in)
+    const saved = tile.offcuts && offcutPool ? offcutPool(tile).take(r.pieces || []) : 0;
+    tried.push({ kind, order: saved ? tilesToOrder(r.whole, r.cut - saved, tile.waste || 0) : r.order, cut: r.cut, saved });
+  }
+  let kept = tried[0];
+  for (const c of tried.slice(1)) if (c.order < kept.order || (c.order === kept.order && c.cut < kept.cut)) kept = c;
+  return { ok: true, kept: kept.kind, order: kept.order, cut: kept.cut, corner: { order: tried[0].order, cut: tried[0].cut }, tried };
+}
 function setOutShape({ shape, tile, setout, origin: at = null, list = false }) {
   const W = tile.length, H = tile.width, joint = tile.joint > 0 ? tile.joint : 0, waste = tile.waste || 0;
   const pU = W + joint, pV = H + joint, full = W * H, tiny = full * 1e-6;
@@ -176,7 +210,9 @@ function setOutShape({ shape, tile, setout, origin: at = null, list = false }) {
   const outer = shape.outer, holes = shape.holes || [];
   let bx = Infinity, by = Infinity;
   for (const q of outer) { bx = Math.min(bx, q[0]); by = Math.min(by, q[1]); }
-  const origin = at || { s: bx, v: by };
+  let tx = -Infinity, ty = -Infinity;
+  for (const q of outer) { tx = Math.max(tx, q[0]); ty = Math.max(ty, q[1]); }
+  const origin = at || floorOrigin(setout?.floorStart, { x0: bx, y0: by, x1: tx, y1: ty }, tile) || { s: bx, v: by };
   const c = pattern === 'diagonal' ? Math.SQRT1_2 : 1, sn = pattern === 'diagonal' ? Math.SQRT1_2 : 0;
   // into the tile's own axes (u along its length), where every pattern is an upright grid
   const into = (q) => { const x = q[0] - origin.s, y = q[1] - origin.v; return [x * c + y * sn, y * c - x * sn]; };

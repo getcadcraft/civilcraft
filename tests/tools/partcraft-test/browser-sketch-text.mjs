@@ -385,11 +385,69 @@ async function spacingSuite() {
   await shot('spacing-5-undone');
 }
 
+// ---------------------------------------------------------------- MW.1118: a font tried on the text while the list is moved through
+async function tryFontSuite() {
+  const L = (m) => `[try] ${m}`;
+  console.log('\n== try: arrows over the font list draw the text in that font, nothing is written');
+  await pc(() => {
+    const w = window.partcraft;
+    const f = w.commit('MW1118 sketch', () => w.P.addFeature(w.part, 'sketch', { plane: { kind: 'base', name: 'front' } }));
+    w.editSketch(f.id, true);
+  });
+  await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+  await pc(() => document.querySelector('[data-cmd="tool-text"]').click());
+  const cv = await page.locator('canvas[data-sketch-canvas]').boundingBox();
+  await page.mouse.click(cv.x + cv.width * 0.3, cv.y + cv.height * 0.55);
+  await page.waitForFunction(() => window.partcraft.editor.sel.size === 1 && window.partcraft.editor.tool === 'select', null, { timeout: 15000 });
+  const fill = async (sel, v) => { const e = page.locator(sel); await e.fill(String(v)); await e.dispatchEvent('change'); await page.waitForTimeout(350); };
+  await fill('[data-text-words]', 'Hello');
+  const state = () => pc(() => { const w = window.partcraft; return { json: w.P.toJSON(w.part), undo: w.hist.undoStack.length, font: w.editor.sk.texts[0].font, tryLoops: w.editor.textTry ? JSON.stringify(w.editor.textTry.loops) : null, ownLoops: JSON.stringify(w.editor.sk.texts[0].loops) }; });
+  const button = page.locator('[data-fp-button]');
+  const base = await state();
+  ok(base.font === 'sans' && base.tryLoops === null, L('the text is "Hello" in sans, no try showing'));
+  // fonts loaded by a try (counted through the network)
+  const fontReqs = [], sampleReqs = []; page.on('request', (rq) => { if (/\.(ttf|otf|woff2?)(\?|$)/.test(rq.url())) (rq.resourceType() === 'font' ? sampleReqs : fontReqs).push(rq.url()); });   // a fetch is the try loading a font; type 'font' is the list drawing its own sample words (MW.702), not the try
+  await button.click(); await page.waitForTimeout(300);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(700);
+  const mid = await state();
+  const onValue = await pc(() => document.querySelector('[data-fp-list] .is-active')?.dataset.fpValue);
+  ok(mid.tryLoops !== null && mid.tryLoops !== base.ownLoops, L(`resting on "${onValue}" draws the text in it (the points the view holds differ)`));
+  ok(mid.json === base.json && mid.undo === base.undo && mid.font === 'sans', L('nothing written: the part JSON, the undo depth and the text\'s own font are unchanged'));
+  await shot('try-1-resting');
+  // ten quick moves: only the last is made
+  const before = fontReqs.length;
+  for (let i = 0; i < 10; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(40); }
+  await page.waitForTimeout(800);
+  const quick = await state();
+  ok(fontReqs.length - before <= 2, L(`ten quick moves: the try fetched ${fontReqs.length - before} font files (at most 2; the list drew ${sampleReqs.length} sample fonts)`));
+  ok(quick.json === base.json && quick.undo === base.undo, L('still nothing written after ten moves'));
+  // pointer resting on a row
+  const row = page.locator('[data-fp-list] [data-fp-value="mono"]'); await row.scrollIntoViewIfNeeded();
+  const bb = await row.boundingBox(); await page.mouse.move(bb.x + 20, bb.y + 5); await page.mouse.move(bb.x + 24, bb.y + 6); await page.waitForTimeout(700);
+  const ptr = await state();
+  ok(ptr.tryLoops !== null && ptr.tryLoops !== quick.tryLoops && ptr.json === base.json, L('the pointer resting on a row draws that font, nothing written'));
+  // Esc restores
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  const esc = await state();
+  ok(esc.tryLoops === null && esc.font === 'sans' && esc.json === base.json && esc.undo === base.undo, L('Escape: the try is gone, the text is sans, JSON and undo depth unchanged'));
+  // Enter chooses with one step
+  await button.click(); await page.waitForTimeout(300);
+  await page.locator('[data-fp-list] [data-fp-value="serif"]').scrollIntoViewIfNeeded();
+  await pc(() => document.querySelector('[data-fp-search]').focus());
+  const rowS = page.locator('[data-fp-list] [data-fp-value="serif"]'); const sb = await rowS.boundingBox();
+  await page.mouse.move(sb.x + 20, sb.y + 5); await page.mouse.move(sb.x + 24, sb.y + 6); await page.waitForTimeout(600);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(1000);
+  const done = await state();
+  ok(done.font === 'serif' && done.undo === base.undo + 1 && done.tryLoops === null, L(`a choice: serif, one undo step (${base.undo} to ${done.undo}), no try left`));
+  await shot('try-2-chosen');
+}
+
 // ---------------------------------------------------------------- MW.655: the font list, this computer's fonts, a missing one, four more fonts
 async function fontSuite() {
   const L = (m) => `[fonts] ${m}`;
   console.log('\n== fonts: the list');
-  await ctx.grantPermissions(['local-fonts'], { origin: h.BASE });
+  try { await ctx.grantPermissions(['local-fonts'], { origin: h.BASE }); } catch { /* an older bundled Chromium does not know the permission; the page's font list is then the built-in set */ }
   const ids = await pc(() => {
     const w = window.partcraft, { P, S } = w;
     const base = w.commit('MW655 plate sketch', () => { const sk = S.newSketch(); S.addRect(sk, [-10, -20], [150, 30]); return P.addFeature(w.part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk }); });
@@ -694,13 +752,15 @@ async function fileSuite() {
   await shot('file-7-joined-cut');
 }
 
+const PC_ONLY = process.env.PC_ONLY || ((process.argv.find((a) => a.startsWith('--only=')) || '').slice(7));   // run.sh does not pass env to the workstation: --only=try works too
 try {
   await ctx.addInitScript(() => localStorage.setItem('cc-autofocus', 'off'));
   await h.open();
   ok(await pc(() => !(window.ccExactSolids && window.ccExactSolids.on)), 'mesh kernel run: Exact Solids is off');
-  if (process.env.PC_ONLY === 'files') { await fileSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
-  if (process.env.PC_ONLY === 'fonts') { await fontSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
-  if (process.env.PC_ONLY === 'spacing') { await spacingSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
+  if (PC_ONLY === 'try') { await tryFontSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
+  if (PC_ONLY === 'files') { await fileSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
+  if (PC_ONLY === 'fonts') { await fontSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
+  if (PC_ONLY === 'spacing') { await spacingSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
   await suite('mesh');
   h.problems = h.problems.filter((p) => !/429/.test(p));   // the page's own Library auto-connect call is rate limited when the check runs again and again
   ok(h.problems.length === 0, 'no console errors on the mesh kernel' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
@@ -710,6 +770,9 @@ try {
   h.problems = h.problems.filter((p) => !/429/.test(p));
   await h.open();
   await fontSuite();
+  h.problems = h.problems.filter((p) => !/429/.test(p));
+  await h.open();
+  await tryFontSuite();
   h.problems = h.problems.filter((p) => !/429/.test(p));
   await h.open();
   await spacingSuite();

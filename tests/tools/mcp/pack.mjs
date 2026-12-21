@@ -37,11 +37,14 @@ process.env.CADCRAFT_BUILD = BUILD;   // contract-load.mjs reads the same folder
 fs.rmSync(OUT, { recursive: true, force: true });
 const mk = (p) => fs.mkdirSync(p, { recursive: true });
 const cp = (src, dst) => { mk(path.dirname(dst)); fs.copyFileSync(src, dst); };
-/** Copy a folder's .js/.mjs files (and lang/en.json), skipping pages, styles, help and tests. */
+/** An add-on's folder (addons/<id>/): never in the package or the public repo (owner 2026-12-21); the host's own addons/*.js stay. */
+const ADDON = /(^|[\\/])addons[\\/][^\\/]+[\\/]/;
+/** Copy a folder's .js/.mjs files (and lang/en.json), skipping pages, styles, help, tests and add-on folders. */
 function copyCode(src, dst) {
   for (const d of fs.readdirSync(src, { withFileTypes: true })) {
     const s = path.join(src, d.name), t = path.join(dst, d.name);
-    if (d.isDirectory()) { if (['help', 'node_modules', 'tests', '.cc-test'].includes(d.name)) continue; if (d.name === 'lang') { if (fs.existsSync(path.join(s, 'en.json'))) cp(path.join(s, 'en.json'), path.join(t, 'en.json')); continue; } copyCode(s, t); continue; }
+    if (d.isDirectory()) { if (['help', 'node_modules', 'tests', '.cc-test'].includes(d.name) || path.basename(src) === 'addons') continue; if (d.name === 'lang') { if (fs.existsSync(path.join(s, 'en.json'))) cp(path.join(s, 'en.json'), path.join(t, 'en.json')); continue; } copyCode(s, t); continue; }
+    if (path.basename(src) === 'addons' && d.name === 'index.json') { mk(dst); fs.writeFileSync(t, JSON.stringify({ addons: [] }) + '\n'); continue; }   // nothing is bundled
     if (/\.(m?js|json)$/.test(d.name) && d.name !== 'manifest.json' && d.name !== 'release.json') cp(s, t);
   }
 }
@@ -54,7 +57,7 @@ function copyClosure(src, dst, entries, { staticOnly = [] } = {}) {
   const seen = new Set(), todo = [...entries];
   while (todo.length) {
     const f = path.normalize(todo.pop());
-    if (seen.has(f) || !fs.existsSync(path.join(src, f))) continue;
+    if (seen.has(f) || ADDON.test(f) || !fs.existsSync(path.join(src, f))) continue;
     seen.add(f);
     const text = fs.readFileSync(path.join(src, f), 'utf8');
     const re = staticOnly.includes(f) ? /(?:from\s*|^\s*import\s+)['"](\.{1,2}\/[^'"]+\.m?js)['"]/gm : /(?:from\s*|import\(\s*|^\s*import\s+)['"](\.{1,2}\/[^'"]+\.m?js)['"]/gm;

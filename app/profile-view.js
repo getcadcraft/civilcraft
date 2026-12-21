@@ -23,6 +23,7 @@
  * ticks, and its high or low point.
  */
 
+import { strokeOf } from './element-scene.js';
 import { t } from "./i18n.js";
 import { formatStation, fixed, pct } from './units.js';
 import { LABEL_FONT, mix } from './view.js';
@@ -182,10 +183,12 @@ export class ProfileView {
     ctx.save();
     ctx.beginPath(); ctx.rect(P.x0, P.y1, P.x1 - P.x0, P.y0 - P.y1); ctx.clip();
     // existing ground
-    ctx.strokeStyle = C.eg; ctx.lineWidth = 1.5; ctx.beginPath();
+    const looks = d.looks || {};   // element styles (element-scene.js profileLooks): a style's color, weight and dashes
+    const pen2 = (look, color, width, dash = []) => { const [c, w, ds] = strokeOf(look, color, width, dash); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.setLineDash(ds); };
+    pen2(looks.eg, C.eg, 1.5); ctx.beginPath();
     let pen = false;
     for (const p of d.eg || []) { if (p.z === null) { pen = false; continue; } const s = this.toScreen(p.sta, p.z); if (pen) ctx.lineTo(s.x, s.y); else ctx.moveTo(s.x, s.y); pen = true; }
-    ctx.stroke();
+    ctx.stroke(); ctx.setLineDash([]);
     // design: tangents dashed through the PVIs, the profile itself solid
     const pv = d.pvis || [];
     if (pv.length >= 2) {
@@ -198,18 +201,19 @@ export class ProfileView {
     if (act) C.fg = C.pcol(act.color);   // 0.13 FX.846: the active profile's color (red until the person picks another)
     for (const q of d.profiles || []) {   // 0.13 FX.846: the other profiles, each in its color
       if (q.active || !q.profile || q.profile.pvis.length < 2) continue;
-      ctx.strokeStyle = C.pcol(q.color); ctx.lineWidth = 1.8; ctx.beginPath(); let started = false;
+      pen2(looks.profiles?.[q.id], C.pcol(q.color), 1.8); ctx.beginPath(); let started = false;
       q.profile.sample(len / 400).forEach((s0) => { if (s0.z === null) return; const s = this.toScreen(s0.sta, s0.z); if (started) ctx.lineTo(s.x, s.y); else { ctx.moveTo(s.x, s.y); started = true; } });
-      ctx.stroke();
+      ctx.stroke(); ctx.setLineDash([]);
     }
     if (prof && prof.pvis.length >= 2) {
-      ctx.strokeStyle = C.fg; ctx.lineWidth = 2.2; ctx.beginPath();
+      pen2(looks.active, C.fg, 2.2); ctx.beginPath();
       prof.sample(len / 400).forEach((q, i) => { if (q.z === null) return; const s = this.toScreen(q.sta, q.z); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
-      ctx.stroke();
+      ctx.stroke(); ctx.setLineDash([]);
     }
     // feature lines alongside (0.5 WL.20): dashed, in the feature colour
     for (const f of d.features || []) {
-      ctx.strokeStyle = f.id === d.featSel ? C.action : C.fl; ctx.lineWidth = 1.6; ctx.setLineDash([7, 4]);
+      pen2(looks.features?.[f.id], C.fl, 1.6, [7, 4]);
+      if (f.id === d.featSel) ctx.strokeStyle = C.action;
       for (const r of f.runs) { ctx.beginPath(); r.forEach((q, i) => { const s = this.toScreen(q.sta, q.z); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); }); ctx.stroke(); }
       ctx.setLineDash([]);
     }

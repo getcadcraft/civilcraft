@@ -54,6 +54,7 @@
  *       out); `skip` = an id left out (the selected line has its own labels)
  */
 
+import { styleKeys } from './element-styles.js';
 import { t } from './i18n.js';
 import { cleanLink } from './landscape/links.js';   // 0.8 LA.2 outputs (landscape-finish_PART_4): a feature line made from a line keeps its link
 
@@ -87,6 +88,7 @@ export function cleanFeature(o, units = 'ft') {
     ...(SHAPES.includes(o.shape) ? { shape: o.shape } : {}),   // 0.14 FX.958: drawn on the Drawing tab (older builds ignore it)
     ...(o.construction === true ? { construction: true, ...(o.was === 'eg' || o.was === 'design' ? { was: o.was } : {}) } : {}),
     daylight: o.daylight === true,
+    ...styleKeys(o),
     ...(fin(o.stroke) && o.stroke >= 0 && o.stroke < 1e6 ? { stroke: o.stroke } : {}),   // 0.12 CV.5: stroking interval; absent = the default, 0 = off (older builds ignore it)
     ...(typeof o.tag === 'string' && o.tag.trim() ? { tag: o.tag.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) } : {}),   // 0.12 CV.6: free-text tag ("Pond 1")
     cut: fin(o.cut) && o.cut > 0 && o.cut < 1000 ? o.cut : d.cut,

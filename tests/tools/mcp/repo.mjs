@@ -309,6 +309,9 @@ Questions: open an issue, or the CadCraft Discord (https://getcadcraft.com).
 `);
 put('.gitignore', 'node_modules/\n*.tgz\n');
 
+// ---- no add-on folder and no Library seed (owner 2026-12-21): the guard fails the repo that holds one
+execFileSync(process.execPath, [path.join(ROOT, 'tools/public-repo-guard.mjs'), 'tree', OUT], { stdio: 'inherit' });
+
 // ---- commit, tarball
 if (args.includes('--commit')) {
   const git = (...a) => execFileSync('git', [...AUTHOR, ...a], { cwd: OUT, encoding: 'utf8' });

@@ -42,7 +42,18 @@ When the assistant has been used in this window, the form also offers two tick b
 - {{ui:Add the steps I took before it happened (from this window's history)}} adds a list of what you did. {{ui:See the steps}} shows it first.
 - {{ui:Also attach a model excerpt}} adds counts of what the model holds (elements, layers, units) and how much is selected. It has no names, emails or folders and never the file itself. {{ui:See the excerpt}} shows it first.
 
-The report carries one file. With a picture, the excerpt box is off and says so; remove the picture to send the excerpt instead.
+The report carries one file. In released builds, with a picture the excerpt box is off and says so; remove the picture to send the excerpt instead. The lab build packs them together in one zip.
+
+## Say what kind of report it is, and attach the log or the file (in the lab build)
+
+In the lab build, a row above {{ui:What happened?}} asks whether this is {{ui:A problem}} (chosen to start with), {{ui:An idea}} or {{ui:A question}}. The choice is written as the first line of the report ("Kind: An idea"), so we can sort it.
+
+Two more boxes sit below the others. Both start off:
+
+- {{ui:Attach the activity log}} adds what the page noted since it opened: errors with the file name and line (no folders), the Problems list and, when that box is ticked, your steps. Email addresses, keys, folder paths, what you typed into a drawing and the contents of your file are taken out or never collected. {{ui:See what is sent}} shows the exact text, built when you open it.
+- {{ui:Attach a copy of the open file}} adds the whole file as Save would write it now, under its own name. Its name and size show beside the box. The box is grayed, with the reason, when no file is open or the app cannot make a copy yet. A file larger than the limit is not sent; the dialog says its size and the limit, and the rest of the report still goes.
+
+Nothing is read or sent until you choose {{ui:Send report}}. When more than one thing goes (picture, log, copy, excerpt), they travel in one zip file named for the app and the date. Only our staff see it, and it is deleted after 14 days. With only a picture, the report is the picture as before.
 
 ## Send it
 

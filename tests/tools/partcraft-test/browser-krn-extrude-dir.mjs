@@ -108,6 +108,23 @@ try {
   r = await regen();
   ok(r.dir?.kind === 'line' && r.fallback === null && nearRel(r.vol, v0, 1e-9), `reopened: same direction, same volume ${r.vol}`);
 
+  console.log('\n== 5. (0.16 MW.1073) Up to a vertex and a face parallel to the sketch are exact; a slanted face and Up to the next face say the default kernel built them');
+  await open(await partJson(false, 30), 'Boss');
+  await alongLine();
+  const edit = (src) => pc((code) => { const p = window.partcraft, f = p.part.features.at(-1); new Function('f', code)(f); p.rebuild(); }, src);
+  await edit("f.end = 'vertex'; f.vertex = { kind: 'fixed', p: [3, 50, 7] };"); await settle();
+  r = await regen();
+  ok(r.status === 'ok' && r.fallback === null && r.engine === 'nurbs' && nearRel(r.vol, plate + 144 * 40, 1e-9) && /Exact Solids/.test(r.chip), `Up to a vertex 40 over the sketch is exact: ${r.vol} ${r.engine} ${JSON.stringify(r.fallback)} "${r.chip}"`);
+  ok(r.faces.length >= 6 && r.faces.filter((f) => f.name?.startsWith(r.feature + '.')).every((f) => f.type === 'plane'), 'its faces are flat');
+  await shot('mw1073-4-exact-vertex');
+  await edit("f.end = 'upto'; delete f.vertex; f.upto = { kind: 'fixed', n: [0, 1, 0], o: [0, 35, 0] };"); await settle();
+  r = await regen();
+  ok(r.status === 'ok' && r.fallback === null && nearRel(r.vol, plate + 144 * 25, 1e-9), `Up to a plane parallel to the sketch is exact: ${r.vol} ${JSON.stringify(r.fallback)}`);
+  await edit("f.upto = { kind: 'fixed', n: [Math.sin(20 * Math.PI / 180), Math.cos(20 * Math.PI / 180), 0], o: [0, 35, 0] };"); await settle();
+  r = await regen();
+  ok(r.status === 'ok' && r.fallback !== null && /default kernel|mesh/i.test(r.chip + ' ' + JSON.stringify(r.fallback) + ' ' + r.warning), `a slanted face goes to the default kernel and says so: ${JSON.stringify(r.fallback)} "${r.chip}" ${r.warning}`);
+  await shot('mw1073-5-fallback');
+  if (h.problems.length) console.log('  console problems:\n    ' + h.problems.join('\n    '));
   if (h.problems.length) console.log('  console problems:\n    ' + h.problems.join('\n    '));
   ok(h.problems.filter((p) => !/favicon|Failed to load resource/.test(p)).length === 0, 'no console errors');
 } catch (e) {

@@ -8,6 +8,9 @@
 #   --lab      mint a signed-in /lab session here (shell test admin) and pass it in CC_LAB_COOKIE (env only, never a file)
 #   --with     another repo path the test reads (fixtures, a scenes file); the test's own folder and tools/gpu-remote always go.
 #              A test can name its own in a header line `// gpu-with: <path> <path>` (read here, so nobody has to remember them: 2026-12-10, ui-styles-test).
+#   --local    do NOT use the workstation: run the check here on the VPS, ONE AT A TIME (lock /var/lock/cc-local-browser), at nice 19, with Playwright's
+#              own headless Chromium (SwiftShader, no real GPU). For checks of DOM, menus, panels, dialogs and logic. Keep the workstation (its two slots, and its
+#              disk, which the release build needs) for what needs the real GPU: WebGL or path-traced pictures, performance numbers, big files. Owner 2026-12-20.
 #   --wsl      run with the workstation's Linux Node instead (CPU-heavy work: field grids, NURBS sweeps, benchmarks); no browser GPU there
 #   --timeout  seconds (default 1800)
 #   --no-detach  the old way: one ssh connection carries the whole run (a dropped link then loses the run). DEFAULT (owner 2026-12-15, after dropped connections
@@ -16,9 +19,11 @@
 #
 # Browser tests run with the Windows Node + Windows Chrome (the real GPU); WSL has only SwiftShader. Use
 # tools/gpu-remote/browser.mjs for the launch so the same test still runs here.
-# One job at a time on the workstation (flock), and not while its display GPU is busy (the owner's desktop: > 50 % → wait).
-# Two runs with the same --session share one remote folder, and the second one's cleanup deletes the first one's tmp/: when a run
-# starts while another is waiting, give it a different --session name.
+# Two jobs at a time on the workstation (two flock slots, owner 2026-12-20), and not while its display GPU is busy (the owner's desktop: > 50 % → wait).
+# A/B stack (owner 2026-12-20, after ~/cc-runs grew to 196 GB of per-session copies): there are TWO fixed run folders on the workstation, cc-runs/ab-A and
+# cc-runs/ab-B (slot A = gpu.lock, slot B = gpu.2.lock). A run takes whichever slot is free (a lock on THIS machine, /var/lock/cc-gpu-slot-<A|B>, held
+# until the run ends), and rsync only brings what changed, so nothing is copied or rebuilt per session. --session now only names the results folder
+# here. tools/gpu-remote/janitor.sh (cron on this machine, every 4 days) removes every other folder in cc-runs older than 4 days.
 # Timings (owner 2026-11-22, for scheduling): every run appends one JSON line to tmp/gpu-runs/timings.jsonl with the time spent copying,
 # waiting for the workstation lock, waiting for the display GPU, and running the test (`node tools/gpu-remote/timings.mjs` sums them up).
 # Results: tmp/gpu-runs/<session>/<stamp>/ = run.log + whatever the test wrote under tmp/ there. Put the numbers in your
@@ -26,13 +31,14 @@
 set -euo pipefail
 HOST=${CC_GPU_HOST:-ws11a}
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-SESSION='' LAB=0 WSL=0 TIMEOUT=1800 WITH=() DETACH=1
+SESSION='' LAB=0 WSL=0 LOCAL=0 TIMEOUT=1800 WITH=() DETACH=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --session) SESSION=$2; shift 2 ;;
     --lab) LAB=1; shift ;;
     --with) WITH+=("$2"); shift 2 ;;
     --wsl) WSL=1; shift ;;
+    --local) LOCAL=1; shift ;;
     --no-detach) DETACH=0; shift ;;
     --timeout) TIMEOUT=$2; shift 2 ;;
     --) shift; break ;;
@@ -44,6 +50,17 @@ done
 TEST=$1; shift
 [ -f "$REPO/$TEST" ] || { echo "no such test: $TEST" >&2; exit 2; }
 
+if [ $LOCAL = 1 ]; then
+  STAMP=$(date -u +%Y%m%d-%H%M%S); OUT="$REPO/tmp/gpu-runs/$SESSION/$STAMP"; mkdir -p "$OUT"
+  exec 6>/var/lock/cc-local-browser; echo "waiting for the local browser lane (one at a time on this machine)…"; flock 6
+  COOKIE=''
+  [ $LAB = 1 ] && { if [ -n "${CC_LAB_COOKIE_FIXED:-}" ]; then COOKIE=$CC_LAB_COOKIE_FIXED; else COOKIE=$(sudo -u www-data php "$REPO/tools/shell-test/admin.php" session | sed -E 's/.*"cookie": ?"([^"]+)".*/\1/'); fi; }
+  echo "== $TEST on $(hostname) (local, headless Chromium), $(date -u +%FT%TZ)"
+  set +e; (cd "$REPO" && CC_LAB_COOKIE="$COOKIE" timeout "$TIMEOUT" nice -n 19 node "$TEST" "$@") 2>&1 | tee "$OUT/run.log"; RC=${PIPESTATUS[0]}; set -e
+  echo "== exit $RC (local); the test's own files are under tmp/ of the repo, the log in ${OUT#$REPO/}"
+  exit $RC
+fi
+
 # a command that may hit a dropped link is tried again (10 times, 15 s apart)
 retry() { local n=0; until "$@"; do n=$((n+1)); [ $n -ge 10 ] && return 255; echo "(link trouble, retry $n of 10)" >&2; sleep 15; done; }
 SSHO=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
@@ -51,7 +68,16 @@ SSHO=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerA
 T_QUEUED=$(date +%s)
 STAMP=$(date -u +%Y%m%d-%H%M%S)
 OUT="$REPO/tmp/gpu-runs/$SESSION/$STAMP"; mkdir -p "$OUT"
-if [ $WSL = 1 ]; then RUNDIR="cc-runs/$SESSION"; RHOME='~'; else RUNDIR="cc-runs/$SESSION"; RHOME=/mnt/c/Users/Public; fi
+SLOT=''
+while [ -z "$SLOT" ]; do
+  for s in A B; do
+    exec 7>"/var/lock/cc-gpu-slot-$s"
+    if flock -n 7; then SLOT=$s; break; fi
+  done
+  [ -z "$SLOT" ] && { [ -n "${WAITED:-}" ] || echo "both run slots are busy, waiting (A/B stack)"; WAITED=1; sleep 5; }
+done
+echo "== slot $SLOT (folder cc-runs/ab-$SLOT)"
+if [ $WSL = 1 ]; then RUNDIR="cc-runs/ab-$SLOT"; RHOME='~'; else RUNDIR="cc-runs/ab-$SLOT"; RHOME=/mnt/c/Users/Public; fi
 R="$RHOME/$RUNDIR"
 
 COOKIE=''
@@ -68,8 +94,15 @@ T_COPY1=$(date +%s)
 
 REMOTE=$(cat <<EOF
 set -e
-exec 9>~/cc-runs/gpu.lock; mkdir -p ~/cc-runs
+mkdir -p ~/cc-runs
+# the slot was chosen on the VPS (A/B stack): A = gpu.lock, B = gpu.2.lock; the lock keeps a second machine out too
+SLOT=$SLOT
+f=~/cc-runs/gpu.lock; [ \$SLOT = B ] && f=~/cc-runs/gpu.2.lock
+exec 9>\$f
 echo "waiting for the workstation lock…"; flock 9
+# the Chrome clean-up below kills every Playwright window, so it only runs when the other slot is free
+OTHERF=~/cc-runs/gpu.2.lock; [ \$SLOT = B ] && OTHERF=~/cc-runs/gpu.lock
+exec 8>\$OTHERF; if flock -n 8; then KILL=1; else KILL=0; fi
 echo "@@timing lock \$(date +%s)"
 for i in \$(seq 1 60); do
   u=\$(/usr/lib/wsl/lib/nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits -i 0 2>/dev/null || echo 0)
@@ -90,7 +123,7 @@ else
   export WSLENV=CC_GPU_REMOTE:CC_GPU_HOST:CC_PW_ROOT:CC_LAB_COOKIE
   set +e; timeout $TIMEOUT "/mnt/c/Program Files/nodejs/node.exe" "$TEST" $(printf '%q ' "$@"); rc=\$?; set -e
   # only Playwright's own Chrome windows (their temp profile), never the owner's
-  /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \\"Name='chrome.exe'\\" | ? { \\\$_.CommandLine -like '*playwright_chrom*' } | % { Stop-Process -Id \\\$_.ProcessId -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1 || true
+  [ "\$KILL" = 1 ] && /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \\"Name='chrome.exe'\\" | ? { \\\$_.CommandLine -like '*playwright_chrom*' } | % { Stop-Process -Id \\\$_.ProcessId -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1 || true
   exit \$rc
 fi
 EOF

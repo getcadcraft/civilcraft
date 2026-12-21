@@ -454,6 +454,75 @@ export async function toolsAMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   { const help = path.join(APP, 'help');
     ok(['rooms-and-separators.md', 'areas-and-area-boundaries.md', 'room-and-area-tags.md', 'shafts-and-vertical-openings.md', 'model-groups.md'].every((f) => fs.existsSync(path.join(help, f))), 'five help topics are written'); }
 
+  // ================================================================================================ MW.1024: own schemes, categories, sums, room use, color fill
+  console.log('== Area schemes of the project\'s own');
+  {
+    const AS = await import(path.join(APP, 'area-schemes.js'));
+    const AF = await import(path.join(APP, 'area-fill-ui.js'));
+    let e2 = await fresh('Schemes', 2, 3000);
+    const lvs = () => snap(e2).levels;
+    e2.modelChange(SP.addReadySchemeOp());
+    let schemes = AS.schemesOf(W(e2));
+    const use = schemes.find((x) => x.id === 'own-1');
+    ok(schemes.length === 3 && use.name === 'Use areas' && use.categories.length === 9 && use.total === 'NRF' && new Set(use.categories.map((c) => c.color)).size === 9, 'the ready list: nine categories, each with a color of its own; the total is NRF', use?.categories?.map((c) => c.code));
+    // two boxes side by side 4000 x 3000 = 12 m2 and 2000 x 3000 = 6 m2, gross 6500 x 3500 = 22.75 m2, both levels
+    const walls = (x0, y0, x1, y1) => box(x0, y0, x1, y1);
+    for (const l of lvs()) {
+      e2.modelChange(SP.drawBounds({ storey: l.guid, kind: 'area', scheme: 'own-1', lines: [...walls(0, 0, 4000, 3000), { a: [4000, 0], b: [6000, 0] }, { a: [6000, 0], b: [6000, 3000] }, { a: [6000, 3000], b: [4000, 3000] }] }));
+      e2.modelChange(SP.placeArea({ storey: l.guid, scheme: 'own-1', seed: [1000, 1000], category: 'NUF 2' }));
+      e2.modelChange(SP.placeArea({ storey: l.guid, scheme: 'own-1', seed: [5000, 1000], category: 'VF' }));
+    }
+    e2.modelChange(SP.drawBounds({ storey: lvs()[0].guid, kind: 'area', scheme: 'gross', lines: walls(-250, -250, 6250, 3250) }));
+    e2.modelChange(SP.placeArea({ storey: lvs()[0].guid, scheme: 'gross', seed: [100, 100] }));
+    let areas = RB.readAreas(W(e2));
+    const a1 = areas.find((a) => a.scheme === 'own-1' && a.category === 'NUF 2');
+    { const l = e2.api.GetLine(e2.mid, a1.id, false);
+      ok(a1.type === 'Office work' && l.ObjectType.value === 'Use areas' && String(l.PredefinedType?.value) === 'USERDEFINED' && near(a1.area, 12e6, 1), 'an area of an own scheme: ObjectType is the scheme\'s name, its type the category\'s name, 12 m2', [a1.type, l.ObjectType?.value, a1.area]); }
+    const sums = () => AS.areaSums(RB.readAreas(W(e2)), AS.schemesOf(W(e2)), lvs());
+    const pick = (kind, code, level) => sums().find((x) => x.kind === kind && x.code === code && x.level === level)?.area;
+    const g = lvs()[0].id;
+    ok(near(pick('category', 'NUF 2', g), 12e6, 1) && near(pick('category', 'VF', g), 6e6, 1) && near(pick('category', 'NUF 2', null), 24e6, 1) && near(pick('group', 'NUF', g), 12e6, 1) && near(pick('group', 'NRF', g), 18e6, 1) && near(pick('group', 'NRF', null), 36e6, 1), 'sums by category and level: NUF 2 12 m2 a level (24 in all), NUF 12, NRF 18 a level (36 in all)', sums().map((x) => [x.kind, x.code, x.level, x.area / 1e6]));
+    ok(near(pick('construction', '', g), 6500 * 3500 - 18e6, 1) && !sums().some((x) => x.kind === 'construction' && x.level === lvs()[1].id), 'the construction area of the level with gross areas: 22.75 - 18 = 4.75 m2; the level without has no such line', pick('construction', '', g));
+    // rename a category and recolor it: the areas follow in one step
+    const cats = use.categories.map((c) => (c.code === 'NUF 2' ? { ...c, was: 'NUF 2', code: 'B 2', name: 'Desks "quiet"', color: '#112233' } : c));
+    e2.modelChange(SP.saveSchemeOp({ id: 'own-1', name: '<b>x</b>', total: 'NRF', categories: cats }));
+    areas = RB.readAreas(W(e2));
+    ok(areas.filter((a) => a.category === 'B 2' && a.type === 'Desks "quiet"').length === 2 && AS.schemeOf(W(e2), 'own-1').name === '<b>x</b>' && e2.api.GetLine(e2.mid, a1.id, false).ObjectType.value === '<b>x</b>', 'renaming the scheme and a category carries to the areas; names with tags and quotes stay as typed');
+    e2.undo();
+    ok(RB.readAreas(W(e2)).filter((a) => a.category === 'NUF 2').length === 2 && AS.schemeOf(W(e2), 'own-1').name === 'Use areas', 'one undo takes the whole change back');
+    let refused = '';
+    try { e2.modelChange(SP.deleteSchemeOp('own-1')); } catch (x) { refused = x.key; }
+    ok(refused === 'spaces.scheme.err.used', 'a scheme that areas use is not deleted', refused);
+    // an id the list does not have is kept, never turned into gross
+    e2.modelChange(SP.placeArea({ storey: lvs()[1].guid, scheme: 'other-7', seed: [100, 100] }));
+    ok(RB.readAreas(W(e2)).some((a) => a.scheme === 'other-7') && !RB.readAreas(W(e2)).some((a) => a.scheme === 'gross' && a.storey === lvs()[1].id), 'a scheme id the list does not have is kept as it is');
+    e2.undo();
+    // limits
+    const many = Array.from({ length: 61 }, (_, i) => ({ code: 'C' + i, name: 'n' }));
+    let lim = '';
+    try { e2.modelChange(SP.saveSchemeOp({ name: 'Big', categories: many })); } catch (x) { lim = x.key; }
+    ok(lim === 'spaces.scheme.err.maxcat' && AS.cleanCategories([{ code: 'a', name: 'n'.repeat(90), color: 'red' }, { code: 'A' }])[0].name.length === 60, '61 categories are refused; a long name is cut to 60; a repeated code is one', lim);
+    // color fill choice, and the fill and legend it gives
+    e2.modelChange(SP.colorFillOp(lvs()[0].guid, 'scheme:own-1'));
+    ok(AS.readFillChoices(W(e2), lvs().map((l) => l.id)).get(lvs()[0].id) === 'scheme:own-1', 'the fill choice is kept on the level');
+    const f = AF.fillsOf({ choice: 'scheme:own-1', t: (k) => k, fmtArea: (v) => String(v / 1e6), schemes: AS.schemesOf(W(e2)), useColors: new Map(), allUses: [], rooms: [], areas: RB.readAreas(W(e2)).filter((a) => a.storey === g && a.scheme === 'own-1').map((a) => ({ ...a, loop: { poly: [[0, 0], [1, 0], [1, 1]], holes: [], area: a.area } })) });
+    ok(f.fills.length === 2 && f.legend.rows.map((r) => r.code + '=' + r.area).join() === 'NUF 2=12,VF=6', 'color fill: two areas painted, the legend names NUF 2 12 and VF 6', f.legend?.rows);
+    // room use: column, sum per use, the fill by use
+    const sc = { head: ['Number', 'Name', 'Level', 'Area', 'Perimeter'], rows: [['1', 'a', 'L', '10', ''], ['2', 'b', 'L', '20', ''], ['3', 'c', 'L', '5', '']], nums: [[10, 0], [20, 0], [5, 0]], ids: [[1], [2], [3]], total: ['Total', '', '', '35', ''] };
+    const us = AS.roomUseSchedule(sc, (id) => (id === 3 ? '' : 'Office'), (v) => String(v), { use: 'Use', none: 'No use set', sum: (u) => 'Sum: ' + u });
+    ok(us.head.at(-1) === 'Use' && us.rows.map((r) => r.at(-1)).join() === 'Office,Office,No use set,Office,No use set' && us.rows[3][3] === '30' && us.rows[4][3] === '5' && AS.roomUseSchedule(sc, () => '', String, {}) === sc, 'Rooms schedule: the Use column, Office 30, No use set 5; with no use anywhere it is as before', us.rows);
+    // the fill and its legend on paper: the plan PDF and a sheet
+    { const PDFM = await import(path.join(APP, 'model-pdf.js')), RSH = await import(path.join(APP, 'res-sheets.js'));
+      const sq = (x, y, w) => [[x, y], [x + w, y], [x + w, y + w], [x, y + w]];
+      const scn = { walls: [{ poly: sq(0, 0, 6000), key: 1 }], symbols: [], cut: [], below: [], rooms: [], scale: 100, fills: [{ poly: sq(100, 100, 2000), holes: [], color: '#3f74c9' }], fillLegend: { title: 'Use areas', rows: [{ color: '#3f74c9', code: 'NUF 2', name: 'Office work', area: '4.00 m²' }] } };
+      const pdf = PDFM.planPdf(scn, { title: 'L1', units: 'mm' }), set = RSH.buildSet({ plans: [{ title: 'L1', level: { name: 'L1' }, scene: scn }] }, { units: 'mm' });
+      ok(/\(NUF 2 Office work\)/.test(pdf.content) && /\(Use areas\)/.test(pdf.content) && / rg\n/.test(pdf.content), 'the plan PDF carries the fill color and the legend with its code, name and area');
+      ok(set[0].items.some((i) => i.s === 'NUF 2 Office work') && set[0].items.some((i) => i.t === 'fill' && i.color), 'a sheet carries the fill and the legend'); }
+    saved['schemes.ifc'] = e2.save();
+    const e3 = await boot(saved['schemes.ifc']);
+    ok(AS.schemeOf(W(e3), 'own-1').categories.length === 9 && RB.readAreas(W(e3)).filter((a) => a.scheme === 'own-1').length === 4 && [...AS.readFillChoices(W(e3), OPS.snapshotModel(e3).levels.map((l) => l.id)).values()].join() === 'scheme:own-1', 'saved and opened again: the scheme, its categories, the areas and the fill choice are back');
+  }
+
   // ================================================================================================ a second reader
   {
     const py = [path.join(ROOT, 'tools/detailcraft-test/venv/bin/python'), path.join(ROOT, 'tools/bimcraft-test/venv/bin/python')].find((q) => fs.existsSync(q));

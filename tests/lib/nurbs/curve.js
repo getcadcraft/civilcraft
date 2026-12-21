@@ -546,6 +546,36 @@ export function circle(center, normal, r) {
 }
 
 /**
+ * MW.1089: the circular arc through three points a, m, b (anywhere in space), in the order given: it starts at a, passes m, ends at b.
+ * `whole` makes the full circle through the three, started at a. Refused (nurbs.err.arc3_line) when two points coincide or the three
+ * lie on one line (the triangle's area against its longest side squared, never a fixed size).
+ * → { curve, center, normal, radius, angle (radians, 0 to 2π), length, whole }
+ */
+export function arc3(a, m, b, whole = false) {
+  const A = [a[0], a[1], a[2] || 0], M = [m[0], m[1], m[2] || 0], B = [b[0], b[1], b[2] || 0];
+  const ab = V.sub(B, A), am = V.sub(M, A), n0 = V.cross(am, ab);
+  const longest = Math.max(V.dist(A, M), V.dist(M, B), V.dist(A, B));
+  const area2 = V.len(n0);   // twice the triangle's area
+  if (!(longest > 0) || !(area2 > 1e-9 * longest * longest) || V.dist(A, M) <= 1e-12 * longest || V.dist(M, B) <= 1e-12 * longest || V.dist(A, B) <= 1e-12 * longest) fail('nurbs.err.arc3_line');
+  // the center, from the two edges out of a (the circumcenter of a triangle)
+  const d1 = am, d2 = ab, n2 = V.dot(n0, n0);
+  const c = V.add(A, V.mul(V.add(V.mul(V.cross(n0, d1), -V.dot(d2, d2)), V.mul(V.cross(n0, d2), V.dot(d1, d1))), -1 / (2 * n2)));
+  const center = c;
+  const r = V.dist(center, A);
+  const X = V.norm(V.sub(A, center));
+  let normal = V.norm(n0);   // a → m → b turns counter-clockwise about this
+  const Y = V.cross(normal, X);
+  // the angles of m and b round the normal, from a: m comes first by construction (positive turn)
+  const ang = (p) => { const q = V.sub(p, center); let t = Math.atan2(V.dot(q, Y), V.dot(q, X)); if (t < 0) t += 2 * Math.PI; return t; };
+  const tm = ang(M);
+  let tb = ang(B);
+  if (tb < tm) { normal = V.mul(normal, -1); }   // not reached for a counter-clockwise a, m, b; kept as a guard
+  const angle = whole ? 2 * Math.PI : tb;
+  const curve = arc(center, X, Y, r, 0, angle);
+  return { curve, center, normal, radius: r, angle, length: r * angle, whole: !!whole };
+}
+
+/**
  * 0.15 MW.739: a path through points with straight runs and exact tangent arcs of `radius` at the corners (0 = sharp corners). A path
  * whose last point is the first one again is closed, and that corner is rounded too. Refused, naming the corner (the number of its
  * point, from 1), when the arcs of a corner do not fit on a neighbouring straight. → { curve, lines, arcs: [radius as measured], length, closed }

@@ -18,6 +18,7 @@
  * `[data-oa-vt-L]` `[data-oa-vt-del]`, `[data-oa-vt-add]`), facts `[data-oa-facts]`, problems `[data-oa-problem]`, `[data-oa-profile]`, `[data-oa-zoom]`, `[data-oa-del]`.
  */
 
+import { styleControls } from './element-styles-ui.js';
 import { t } from './i18n.js';
 import { fixed, formatStation } from './units.js';
 import { floatPanel } from './float-panel.js';
@@ -182,6 +183,8 @@ export function createOffsetAlignments(ctx) {
         xbtn('bi-zoom-in', t('oa.zoom'), () => zoom(rec.id), { 'oa-zoom': rec.id }),
         xbtn('bi-trash3', t('oa.delete', { name: rec.name }), () => remove(rec.id), { 'oa-del': rec.id })),
       el('div', { className: 'cv-row cv-co-range' }, range('from', t('oa.from'), rec.from, Number.isFinite(L.start) ? t('oa.span', { a: fixed(L.start, 2), b: Number.isFinite(L.end) ? fixed(L.end, 2) : '' }) : ''), range('to', t('oa.to'), rec.to), range('start', t('oa.start'), rec.start)),
+      // s-3037: element style of this offset alignment
+      styleControls(el, P().state, rec, [{ key: 'es', label: t('es.field'), types: ['Offset alignment'] }], (label, fn) => edit(label, (s) => { const r = OA.findOffset(s, rec.id); if (r) fn(r); }), 'oa-es'),
       facts(rec, o), hzTable(rec), vtTable(rec));
     const d = el('details', { className: 'cv-tn', 'data-oa-item': rec.id, open: openIds.has(rec.id) }, head, body);
     d.addEventListener('toggle', () => { if (d.open) { openIds.add(rec.id); focusId = rec.id; } else openIds.delete(rec.id); });
@@ -269,7 +272,7 @@ export function createOffsetAlignments(ctx) {
   // ------------------------------------------------------------------ what the rest of the app reads
   /** For the plan: every offset alignment that is on and built, as { name, alignment (an Alignment), pis: [], id }. */
   function sceneAlignments() {
-    return P().offsetAlignments().filter((x) => x.rec.on !== false && x.oa.ok).map((x) => ({ name: x.rec.name, alignment: x.oa.toAlignment(), pis: [], id: x.rec.id, offset: true }));
+    return P().offsetAlignments().filter((x) => x.rec.on !== false && x.oa.ok).map((x) => ({ name: x.rec.name, alignment: x.oa.toAlignment(), pis: [], id: x.rec.id, offset: true, st: { name: x.rec.es || '', existing: !!x.rec.existing } }));
   }
   /** For the profile view: { al, profile, pvis, eg, start, end } of one offset alignment, or null. */
   function profileData(id) {

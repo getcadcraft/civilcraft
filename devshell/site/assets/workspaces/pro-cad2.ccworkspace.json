@@ -11,7 +11,7 @@
   "look": { "density": "compact", "outline": "none", "tabs": "underline", "skin": "pro" },
   "blocks": [
     {"block": "titlebar", "place": "top", "order": 0, "quick": ["open", "save", "undo", "redo"]},
-    {"block": "toolrows", "place": "top", "order": 1, "split": 12, "visible": 5, "tearOff": true, "icons": "set"},
+    {"block": "toolrows", "place": "top", "order": 1, "split": 12, "visible": 5, "tearOff": true, "file": true, "icons": "set"},
     {"block": "toolbar", "place": "none"},
     {"block": "palettes", "place": "left-panel", "upper": "browser", "lower": ["properties", "panel"]},
     {"block": "viewtabs", "place": "view-top", "order": 0, "mode": "open"},

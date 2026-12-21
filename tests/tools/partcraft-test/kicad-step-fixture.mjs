@@ -69,3 +69,11 @@ export const MODEL_BOARD = `(kicad_pcb (version 20221018) (general (thickness 1.
     (model "\${KICAD6_3DMODEL_DIR}/soic8.wrl"))
   (footprint "Plain:NoModel" (layer "F.Cu") (at 10 20)
     (property "Reference" "X1" (at 0 0)) (fp_rect (start -1 -1) (end 1 1) (layer "F.CrtYd"))))`;
+
+/** MW.1088: a VRML 97 file of our own: one box [lo..hi] in the file's own units (no unit is written), one diffuse color, as an IndexedFaceSet. `extra` is put after the shape (an Inline for the tests). */
+export function boxVrml(lo, hi, rgb = [0.8, 0.1, 0.1], extra = '') {
+  const c = [];
+  for (let i = 0; i < 8; i++) c.push([i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]].join(' '));
+  const faces = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+  return `#VRML V2.0 utf8\nShape { appearance Appearance { material Material { diffuseColor ${rgb.join(' ')} } } geometry IndexedFaceSet { ccw TRUE solid TRUE coord Coordinate { point [ ${c.join(', ')} ] } coordIndex [ ${faces.map((f) => f.join(',') + ',-1').join(' ')} ] } }\n${extra}\n`;
+}

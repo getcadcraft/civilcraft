@@ -17,6 +17,7 @@
  * clicking the first vertex again closes the line; Enter finishes.
  */
 
+import { styleControls } from './element-styles-ui.js';
 import { t } from './i18n.js';
 import { FEATURE_DEFAULTS, strokeDefault, USES, stations, segments, setElevation, setGrade, evenGrade, raise, fromSurface, offsetFeature, gradeLabel, gradeOverlay, flatten, setArc, arcText, parseArc, pointOnSeg, cadPolyline, moveVertex, insertVertex, removeVertex, nearestOnFeature } from './featureline.js';
 import { isConstruction, withConstruction } from './featureline.js';   // 0.13 FX.800
@@ -332,6 +333,8 @@ export function createFeatures(ctx) {
     out.push(el('label', { className: 'cv-check', for: 'cv-fl-closed' }, closed, ' ', t('fl.props.closed')));
     out.push(el('label', { className: 'cv-check', for: 'cv-fl-cons', 'data-bs-toggle': 'tooltip', 'data-bs-title': t('fl.cons.tip') }, cons, ' ', t('fl.cons.label')));   // 0.13 FX.800
     if (isConstruction(f)) out.push(el('p', { className: 'cv-note', 'data-fl-cons-note': '' }, t('fl.cons.note')));
+    out.push(styleControls(el, P().state, f, [{ key: 'es', label: t('es.field'), types: ['Linear feature'] }],   // s-3037: element style
+      (label, fn) => edit(id, label, (x) => { const c = { ...x }; fn(c); return c; }), 'fl-es'));
     // 0.12 CV.5: the stroking interval (hidden vertices along straight segments, for triangulation only); blank = the default, 0 = off
     const strokeIn = ctx.numInput(f.stroke === undefined ? '' : fixed(f.stroke, 6).replace(/\.?0+$/, ''), (v) => {
       if (String(v).trim() === '') { edit(id, t('fl.undo.stroke'), (x) => { const { stroke, ...r } = x; return r; }); return true; }
@@ -457,10 +460,11 @@ export function createFeatures(ctx) {
     // 0.6 WL.24: arcs in pieces; the extended data lets CivilCraft read the arcs back from a DXF or DWG
     const gi = (P().state.merge?.clips || []).length ? P().graded().items || [] : [];   // FX.776: a clipped design line is drawn cut at the clip edge
     return (P().state.features || []).flatMap((f) => {
+      const st = { type: 'Linear feature', name: f.es || '', existing: !!f.existing };
       if (isConstruction(f)) { const c = cadPolyline(f); return [{ layer: 'C-GRAD-CONS', kind: 'poly', pts: c.pts, closed: c.closed, z: true, dashed: true, xdata: c.xdata }]; }   // 0.13 FX.800: dashed, its own layer (left out of printed sheets and exports unless asked)
       const cut = gi.find((x) => x.id === f.id && x.kind === 'feature')?.shown?.outline;
-      if (cut) return cut.map((run) => ({ layer: 'C-GRAD-FEAT', kind: 'poly', pts: run, z: true }));
-      const c = cadPolyline(f); return [{ layer: 'C-GRAD-FEAT', kind: 'poly', pts: c.pts, closed: c.closed, z: true, xdata: c.xdata }];
+      if (cut) return cut.map((run) => ({ layer: 'C-GRAD-FEAT', kind: 'poly', pts: run, z: true, st }));
+      const c = cadPolyline(f); return [{ layer: 'C-GRAD-FEAT', kind: 'poly', pts: c.pts, closed: c.closed, z: true, xdata: c.xdata, st }];
     });
   }
   function pick(w, tol) {

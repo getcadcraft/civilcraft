@@ -131,6 +131,18 @@ async function check(sheet, what) {
   I.addItem(filled, { kind: 'note', sheet: 's1', at: [30, 270], s: 'Break all edges 0.5 Ø %%d', h: 3.5 });
   const sheet = D.composeSheet(data, { name: part.name, date, drawing: filled, annotate: G.annotationGeometry, model });
   ok((sheet.dims || []).length >= 2 && sheet.maps.section && sheet.texts.some((q) => q.rot), 'the fixture has a section, dimensions and a turned figure');
+  // MW.1057: a dimension to a line drawn in the view is drawn to segments and text like any other: SVG and DXF carry its figure
+  {
+    const dr = JSON.parse(JSON.stringify(filled));
+    const line = I.addItem(dr, { kind: 'sketch', view: 'front', shape: 'line', pts: [[10, 10], [47.5, 10]], pen: 'visible', ends: 'none' });
+    const lid = typeof line === 'string' ? line : line?.id || dr.items.at(-1).id;
+    DD.addDim(dr, { view: 'front', type: 'aligned', refs: [{ k: 'sk', item: lid, i: 0, uv: [10, 10] }, { k: 'sk', item: lid, i: 1, uv: [47.5, 10] }], off: [0, -8] });
+    const sh = D.composeSheet(data, { name: part.name, date, drawing: dr, annotate: G.annotationGeometry, model });
+    const dm = sh.dims.at(-1);
+    ok(dm && !dm.lost && dm.text === '37.5', 'MW.1057: a dimension to a drawn line reads its length (' + dm?.text + ')');
+    const sv = sheetSvg(sh, { title: 'x' }), dx = sheetDxf(sh);
+    ok(sv.includes('>37.5<') && dx.includes('37.5'), 'MW.1057: the figure is in the SVG and in the DXF');
+  }
   // MW.385: standard and line group
   {
     const MDL = await pc('drawing-model.js');

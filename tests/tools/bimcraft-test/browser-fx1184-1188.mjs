@@ -52,7 +52,7 @@ try {
   await page.evaluate(() => { document.querySelector('[data-ftb-panel]')?.setAttribute('hidden', ''); document.documentElement.setAttribute('data-space', 'paper'); });
   const ftl = await page.evaluate(() => { const p = document.querySelector('[data-ftb-panel]'); p.hidden = false; const r = getComputedStyle(p).backgroundColor; p.hidden = true; return r; });
   ok(ftl === 'rgb(255, 255, 255)', 'light theme: still white', ftl);
-  // FX.1188: the L-shaped roof of the sample house refuses a barrel shape; the Shape list goes back
+  // FX.1188: the L-shaped roof of the sample house refuses a mansard shape (a concave outline; a barrel is allowed on any outline since FX.1113); the Shape list goes back
   console.log('== FX.1188');
   await page.evaluate(() => { document.querySelector('[data-model-layout="3d"]')?.click(); });
   await page.waitForTimeout(1500);
@@ -63,11 +63,11 @@ try {
   });
   await page.click('[data-rtab="props"]').catch(() => {}); await page.waitForSelector('[data-mp-rfshape]', { state: 'attached', timeout: 20000 });
   const before = await page.inputValue('[data-mp-rfshape]');
-  await page.selectOption('[data-mp-rfshape]', 'barrel'); await page.waitForTimeout(1500);
+  await page.selectOption('[data-mp-rfshape]', 'mansard'); await page.waitForTimeout(1500);
   const status = await page.evaluate(() => document.querySelector('[data-status]')?.textContent || '');
   const after = await page.locator('[data-mp-rfshape]').count() ? await page.inputValue('[data-mp-rfshape]') : '(panel redrawn)';
   console.log('   status:', status.slice(0, 160));
-  ok(before === '' && after !== 'barrel', 'a refused change puts the Shape list back (not Barrel)', { before, after, status });
+  ok(before === '' && after !== 'mansard', 'a refused change puts the Shape list back (not Mansard)', { before, after, status });
   await shot('03-roof-shape');
 } catch (e) { ok(false, 'script error: ' + e.message); }
 await T.finish();

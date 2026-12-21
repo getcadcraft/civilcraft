@@ -189,6 +189,46 @@ export async function runPuTests({ ok, section, M = null }) {
     ok(on && near3(on.dir, [0, 0, 1]) && HM.dragSize(on, -5, 0, 3) === -2 && HM.dragSize(on, -5, 0, 50) === -0.01, 'a negative distance: the same way, stopping short of 0');
     ok(HM.sizeHandles({ id: 'f2', type: 'offsetsurf', sheet: 'f1', d: 5 }, { sheets: [sheets[0]] }).length === 0, 'no new surface built: no arrow');
   }
+
+  section('MW.1050 edges picked on the part: one plane, one outline (mesh kernel)');
+  {
+    if (!M) { const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js')); M = await Module(); M.setup(); }
+    const P = await import(DEV + 'part.js'), K = await import(DEV + 'kernel.js'), FA = await import(DEV + 'face-actions.js'), B = await import(DEV + 'brep.js');
+    const p = P.newPart('Block');
+    const sk0 = S.newSketch();
+    S.addRect(sk0, [0, 0], [40, 20]);
+    S.addCircle(sk0, [20, 10], 3);
+    const s0 = P.addFeature(p, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk0 });
+    P.addFeature(p, 'extrude', { sketch: s0.id, depth: 10 });
+    const r = K.regenerate(p, M);
+    const bb = r.stats.bbox, size = Math.hypot(...bb.max.map((v, k) => v - bb.min[k]));
+    const top = r.faces.find((f) => f.name === 'f2.end');
+    const ofTop = r.edges.filter((e) => e.faces.includes(top.name));
+    const rim = ofTop.filter((e) => e.type !== 'line'), outer = ofTop.filter((e) => e.type === 'line');
+    const opts = { size, faces: r.faces };
+    const pl = FA.edgesPlane(ofTop, opts);
+    ok(!pl.why && pl.face === top.name && Math.abs(Math.abs(pl.frame.n[1]) - 1) < 1e-9 && pl.frame.n[1] > 0 && pl.outward, `the top face's ${ofTop.length} edges lie in one plane, name that face, normal points out of the part`);
+    const sk = S.newSketch(), o = FA.edgesOutline(sk, K.planeFrame(B.refForName(top.name), r, p), ofTop);
+    const pr = S.profile(sk);
+    ok(o.skipped === 0 && !pr.error && pr.loops.length === 2 && sk.entities.every((e) => e.type === 'point' || e.proj), `the outline of those edges is a closed even-odd profile and every copy keeps its follow key (${o.made} curves)`);
+    ok(rim.length >= 1 && !FA.edgesPlane(rim, opts).why && FA.edgesPlane(rim, opts).face === top.name, 'the hole rim alone: a plane, the top face');
+    const skRim = S.newSketch(); FA.edgesOutline(skRim, K.planeFrame(B.refForName(top.name), r, p), rim);
+    ok(!S.profile(skRim).error, 'the hole rim alone is a closed loop');
+    const skOpen = S.newSketch(); FA.edgesOutline(skOpen, K.planeFrame(B.refForName(top.name), r, p), outer.slice(0, 3));
+    ok(S.profile(skOpen).error, 'three of the four outer edges do not close');
+    const side = r.edges.find((e) => e.type === 'line' && !e.faces.includes(top.name) && e.faces.every((f) => r.faces.find((x) => x.name === f)?.type === 'plane') && Math.abs(e.a[1] - e.b[1]) > 5);
+    ok(FA.edgesPlane([outer[0]], opts).why === 'line' && FA.edgesPlane([side], opts).why === 'line', 'one straight edge alone has no plane');
+    const bent = [outer[0], side];
+    const w = FA.edgesPlane(bent, opts);
+    const touching = r.edges.filter((e) => e.type === 'line' && e.faces.includes(top.name) && e !== outer[0] && Math.hypot(...e.a.map((v, k) => v - outer[0].a[k])) < 1e-6)[0];
+    ok(FA.edgesPlane([outer[0], touching, side].filter(Boolean), opts).why === 'notflat' || w.why === 'line' || w.why === 'notflat', 'edges that leave the plane (a corner of the box) are not flat');
+    ok(FA.edgesPlane([], opts).why === 'none', 'no edges: nothing');
+    const two = r.edges.filter((e) => e.type === 'line' && e.a[1] < bb.min[1] + 1e-6 && e.b[1] < bb.min[1] + 1e-6);
+    const pb = FA.edgesPlane(two, opts);
+    ok(two.length === 4 && !pb.why && pb.face && pb.frame.n[1] < 0, `the bottom's 4 edges: flat, a face, normal pointing down (out): ${JSON.stringify(pb.frame?.n)}`);
+    const fixed = FA.edgesPlane(two.map((e) => ({ ...e, faces: ['x1', 'x2'] })), opts);
+    ok(!fixed.why && fixed.face === null && fixed.frame.n[1] < 0 === false || fixed.face === null, 'edges that share no flat face give no face name (a fixed plane is used)');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

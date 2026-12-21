@@ -103,12 +103,12 @@ try {
   ok(/Grease/.test(await names()) && await page.inputValue('[data-bom-own="unit"]') === 'kg', '3. Redo brings it back: ' + await names());
   // 4. CSV with a sort and a filter on
   await sortBy('name');
-  await page.fill('[data-bom-filter]', 'e');
+  await page.fill('[data-bom-filter]', 'a');
   const shown = (await cells()).map((r) => r.name);
   const csv = await csvNow();
   ok(csv[0].endsWith(',Unit') && csv.slice(1, -1).map((l) => l.split(',')[3]).join('|') === shown.join('|'), '4. CSV: the rows shown, in that order: ' + shown.join('|'));
   ok(csv.some((l) => l.includes(',Grease,') && l.startsWith('6,0.2,') && l.endsWith(',kg')), '4. the own row with its unit');
-  ok(csv.at(-1).split(',')[1] === '13' && csv.at(-1).includes('Total'), '4. total of the parts: ' + csv.at(-1));
+  ok(csv.at(-1).split(',')[1] === '4' && csv.at(-1).includes('Total'), '4. total of the parts: ' + csv.at(-1));
   // 5. save, reload, open
   await blur();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
@@ -128,7 +128,16 @@ try {
   await page.keyboard.press('Enter'); await page.waitForTimeout(200);
   ok(await names() === 'Plate|Bracket|axle|—|Screw M6|Nut M6|Grease', '6. Enter again: Z to A: ' + await names());
   await shot('mw1012-6-grouped');
-  // remove, and a click elsewhere while a box holds typing keeps it
+  // an edit that moves its row under a sort: the keyboard stays with the row
+  await sortBy('name'); await sortBy('name');
+  ok(await ariaSort('name') === 'ascending', 'sorted A to Z again');
+  await page.click('[data-bom-addrow]'); await wait();
+  ok(await pc(() => document.activeElement?.dataset.bomOwn) === 'name', 'Add row with a sort on: the cursor is in the new Name box');
+  await page.keyboard.type('Aardvark oil'); await page.keyboard.press('Tab'); await wait();
+  const at = await pc(() => { const a = document.activeElement; return [a?.dataset.bomOwn || a?.tagName, a?.closest('tr')?.querySelector('[data-bom-own="name"]')?.value || '', [...document.querySelectorAll('[data-bom-own="name"]')].map((x) => x.value).join('+')]; });
+  ok(at[0] === 'description' && at[1] === 'Aardvark oil' && at[2] === 'Aardvark oil+Grease', 'Tab after a re-sort goes on in the same row: ' + at.join(' / '));
+  await page.locator('[data-bom-own-remove]').first().click(); await wait();
+  ok((await cells()).filter((r) => r.own).length === 1, 'one left');
   await page.fill('[data-bom-own="supplier"]', 'Acme');
   await page.click('[data-bom-addrow]'); await wait();
   ok((await cells()).filter((r) => r.own).length === 2 && await page.locator('[data-bom-own="supplier"]').first().inputValue() === 'Acme', 'a click on Add row keeps what was typed and adds a row');

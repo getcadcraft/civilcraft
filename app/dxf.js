@@ -21,7 +21,7 @@ import { t } from "./i18n.js";
 
 const ACI = { red: 1, yellow: 2, green: 3, cyan: 4, blue: 5, magenta: 6, white: 7, gray: 8, orange: 30, brown: 34 };
 
-export function writeDxf({ units = 'ft', layers = [], entities = [] }) {
+export function writeDxf({ units = 'ft', layers = [], entities = [], linetypes = [] }) {
   const report = { notes: [], counts: {} };
   const lines = [];
   const w = (code, v) => { lines.push(String(code).padStart(3, ' ')); lines.push(String(v)); };
@@ -61,8 +61,10 @@ export function writeDxf({ units = 'ft', layers = [], entities = [] }) {
   w(0, 'ENDSEC');
 
   w(0, 'SECTION'); w(2, 'TABLES');
-  w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 1);
+  const named = new Set(entities.map((e) => e.ltype).filter(Boolean)), types = linetypes.filter((l) => named.has(l.name));   // element styles' dashes
+  w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 1 + types.length);
   w(0, 'LTYPE'); w(2, 'CONTINUOUS'); w(70, 0); w(3, 'Solid line'); w(72, 65); w(73, 0); w(40, '0.0');   // i18n-ignore: DXF line type description (file content)
+  for (const l of types) { w(0, 'LTYPE'); w(2, l.name); w(70, 0); w(3, l.description); w(72, 65); w(73, l.pattern.length); w(40, f(l.pattern.reduce((a, v) => a + Math.abs(v), 0))); for (const v of l.pattern) w(49, f(v)); }
   w(0, 'ENDTAB');
   w(0, 'TABLE'); w(2, 'LAYER'); w(70, layerList.size);
   for (const [n, c] of layerList) { w(0, 'LAYER'); w(2, n); w(70, 0); w(62, c); w(6, 'CONTINUOUS'); }
@@ -83,12 +85,13 @@ export function writeDxf({ units = 'ft', layers = [], entities = [] }) {
   const count = (k) => { report.counts[k] = (report.counts[k] || 0) + 1; };
   for (const e of entities) {
     const L = lname(e.layer || '0');
+    const look = () => { if (e.ltype) w(6, e.ltype); if (e.color) w(62, e.color); };
     switch (e.type) {
       case 'poly': case 'poly3d': {
         const pts = e.pts;
         if (pts.length < 2) break;
         const three = e.type === 'poly3d';
-        w(0, 'POLYLINE'); w(8, L); w(66, 1); w(10, '0.0'); w(20, '0.0'); w(30, three ? '0.0' : f(e.elev || 0)); w(70, (e.closed ? 1 : 0) | (three ? 8 : 0));
+        w(0, 'POLYLINE'); w(8, L); look(); w(66, 1); w(10, '0.0'); w(20, '0.0'); w(30, three ? '0.0' : f(e.elev || 0)); w(70, (e.closed ? 1 : 0) | (three ? 8 : 0));
         for (const [app, items] of Object.entries(e.xdata || {})) {   // 0.6 WL.24
           if (!apps.includes(app) || !Array.isArray(items)) continue;
           w(1001, app);
@@ -105,13 +108,13 @@ export function writeDxf({ units = 'ft', layers = [], entities = [] }) {
         [q[0], q[1], q[2], c4].forEach((p, i) => { w(10 + i, f(p.x)); w(20 + i, f(p.y)); w(30 + i, f(p.z || 0)); });
         count('face3d'); break;
       }
-      case 'line': w(0, 'LINE'); w(8, L); if (e.color) w(62, e.color); w(10, f(e.a.x)); w(20, f(e.a.y)); w(30, '0.0'); w(11, f(e.b.x)); w(21, f(e.b.y)); w(31, '0.0'); count('line'); break;
-      case 'arc': w(0, 'ARC'); w(8, L); w(10, f(e.c.x)); w(20, f(e.c.y)); w(30, '0.0'); w(40, f(e.r)); w(50, f(deg(e.a0))); w(51, f(deg(e.a1))); count('arc'); break;
-      case 'circle': w(0, 'CIRCLE'); w(8, L); if (e.color) w(62, e.color); w(10, f(e.c.x)); w(20, f(e.c.y)); w(30, '0.0'); w(40, f(e.r)); count('circle'); break;
+      case 'line': w(0, 'LINE'); w(8, L); look(); w(10, f(e.a.x)); w(20, f(e.a.y)); w(30, '0.0'); w(11, f(e.b.x)); w(21, f(e.b.y)); w(31, '0.0'); count('line'); break;
+      case 'arc': w(0, 'ARC'); w(8, L); look(); w(10, f(e.c.x)); w(20, f(e.c.y)); w(30, '0.0'); w(40, f(e.r)); w(50, f(deg(e.a0))); w(51, f(deg(e.a1))); count('arc'); break;
+      case 'circle': w(0, 'CIRCLE'); w(8, L); look(); w(10, f(e.c.x)); w(20, f(e.c.y)); w(30, '0.0'); w(40, f(e.r)); count('circle'); break;
       case 'point': w(0, 'POINT'); w(8, L); w(10, f(e.x)); w(20, f(e.y)); w(30, f(e.z || 0)); count('point'); break;
       case 'text': {
         const ha = e.align === 'center' ? 1 : e.align === 'right' ? 2 : 0;
-        w(0, 'TEXT'); w(8, L); w(10, f(e.x)); w(20, f(e.y)); w(30, '0.0'); w(40, f(e.h)); w(1, encodeText(e.text)); if (e.rot) w(50, f(deg(e.rot)));
+        w(0, 'TEXT'); w(8, L); look(); w(10, f(e.x)); w(20, f(e.y)); w(30, '0.0'); w(40, f(e.h)); w(1, encodeText(e.text)); if (e.rot) w(50, f(deg(e.rot)));
         if (ha) { w(72, ha); w(11, f(e.x)); w(21, f(e.y)); w(31, '0.0'); }
         count('text'); break;
       }

@@ -131,6 +131,24 @@ try {
     await page.waitForTimeout(300);
     const msg = await statusText(page, '[data-msg]');
     ok(/Saved .*\.fbx/.test(msg) && /Y up/.test(msg) && /millimeters/.test(msg), 'the status line says what was written', msg);
+    // 0.16 MW.1104: the menu's second entry writes the same model Z up; opened again it stands the same way up
+    await page.evaluate(() => { document.querySelector('[data-export-menu]').open = true; });
+    const hasZ = await page.$('[data-export="fbx-z"]');
+    ok(!!hasZ && /Z up/.test(await hasZ.textContent()), 'File > Export also lists "' + (hasZ ? (await hasZ.textContent()).trim() : '') + '"');
+    const outZ = await download(page, () => page.click('[data-export="fbx-z"]'), 'modelcraft-z.fbx');
+    ok(/\.fbx$/.test(outZ.name) && header(outZ.bytes).magic === 'Kaydara FBX Binary' && Buffer.from(outZ.bytes).toString('latin1').includes('UpAxis'), 'the Z up file is binary FBX 7400: ' + outZ.name);
+    await page.waitForTimeout(300);
+    const msgZ = await statusText(page, '[data-msg]');
+    ok(/Saved .*\.fbx/.test(msgZ) && /Z up\.$/.test(msgZ.trim()) && !/Y up/.test(msgZ), 'the status line ends "Z up."', msgZ);
+    ok(outZ.bytes.length !== out.bytes.length || Buffer.compare(Buffer.from(outZ.bytes), Buffer.from(out.bytes)) !== 0, 'the Z up file differs from the Y up file');
+    // into an empty model (a second open here would join the first one's group of the same name)
+    const pageZ = await openModelCraft();
+    await pageZ.setInputFiles('[data-file-import]', outZ.file);
+    await pageZ.waitForFunction(() => window.modelcraft.model.root.insts.size >= 1, null, { timeout: 60000 });
+    await pageZ.waitForTimeout(500);
+    const afterZ = await stats(pageZ, true);
+    await pageZ.close();
+    ok(afterZ.tris === before.tris && before.lo.every((v, i) => near(v, afterZ.lo[i], 1e-6)) && before.hi.every((v, i) => near(v, afterZ.hi[i], 1e-6)), 'the Z up file opened again: same triangle count, same box, same way up', before.tris + ' vs ' + afterZ.tris + ' ' + JSON.stringify([before.lo, before.hi]) + ' vs ' + JSON.stringify([afterZ.lo, afterZ.hi]));
     // read it back through the app's own open
     await page.setInputFiles('[data-file-import]', out.file);
     await page.waitForFunction(() => window.modelcraft.model.root.insts.size >= 7, null, { timeout: 60000 });
@@ -199,7 +217,7 @@ try {
     // open both in ModelCraft
     const mc = await openModelCraft();
     await mc.setInputFiles('[data-file-import]', out.file);
-    await mc.waitForFunction(() => window.modelcraft.model.root.insts.size >= 1, null, { timeout: 60000 });
+    await mc.waitForFunction(() => window.modelcraft.model.root.insts.size >= 8, null, { timeout: 60000 });
     await mc.waitForTimeout(500);
     const ps = await stats(mc, true);
     // PartCraft (x, y, z) mm, Y up → ModelCraft (x, -z, y) metres, Z up: the box must be the part's own mesh box, 20 x 10 x 5 mm
@@ -240,7 +258,7 @@ try {
     await settle(page, 1200);
     const mc = await openModelCraft();
     await mc.setInputFiles('[data-file-import]', out.file);
-    await mc.waitForFunction(() => window.modelcraft.model.root.insts.size >= 1, null, { timeout: 120000 });
+    await mc.waitForFunction(() => window.modelcraft.model.root.insts.size >= 8, null, { timeout: 120000 });
     await mc.waitForTimeout(800);
     const bs = await stats(mc, true);
     ok(bs.tris === last.report.triangles, 'opened in ModelCraft: ' + bs.tris + ' triangles = the exporter\'s ' + last.report.triangles);

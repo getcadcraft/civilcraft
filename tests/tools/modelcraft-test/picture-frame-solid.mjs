@@ -84,6 +84,26 @@ export async function run({ ok, close, section, APP }) {
   const near = (p) => Math.abs(p[0]) < 0.01 && p[2] <= 0.001;
   ok(hang.tris.some((t) => t.some((p) => Math.abs(p[0]) < 0.01 && p[1] > 75 && p[2] > 2.9 && p[2] < 3.1)), 'the keyhole is 3 mm deep from the back');
   void near;
+  // MW.1018: hangers
+  const hb = { ...base, profile: 'flat', edge: 'square', cut };
+  const mid = F.frameSolid({ ...hb, hangers: 'middle' }), two = F.frameSolid({ ...hb, hangers: 'two' }), none = F.frameSolid({ ...hb, hangers: 'none' });
+  ok(JSON.stringify(mid.tris) === JSON.stringify(hang.tris) && mid.spots.hang.y === hang.spots.hang.y, 'Keyhole in the middle: the same triangles as the old tick');
+  ok(JSON.stringify(none.tris) === JSON.stringify(F.frameSolid(hb).tris) && !none.spots.hang && !none.spots.hangs, 'None: no cut');
+  ok(JSON.stringify(F.frameSolid({ ...hb, hang: true, hangers: 'none' }).tris) === JSON.stringify(none.tris), 'the new choice wins over an old hang setting');
+  const [l, r] = two.spots.hangs;
+  ok(closed(two.tris) === 0 && two.spots.hangs.length === 2 && !two.spots.hang && close(l.x, -32.5) && close(r.x, 32.5) && l.y === r.y, 'Two keyholes: mirror images at x = -32.5 and 32.5, a quarter of the outer width 130');
+  ok(close(flat.stats.volume - two.stats.volume, 2 * (flat.stats.volume - mid.stats.volume), 1e-3), 'two keyholes take twice the material of one (' + (flat.stats.volume - two.stats.volume).toFixed(3) + ' cm3)');
+  const mirrored = (x) => two.tris.flat().filter((p) => p[2] > 2.9 && p[2] < 3.1 && Math.sign(p[0]) === x).map((p) => Math.abs(p[0]));
+  ok(close(Math.max(...mirrored(1)), Math.max(...mirrored(-1)), 1e-3) && close(Math.min(...mirrored(1)), Math.min(...mirrored(-1)), 1e-3), 'the cuts measure the same on both sides');
+  ok(F.frameSolid({ ...hb, picW: 60, hangers: 'two' }).spots.hangs[1].x <= 30 - 6 - 4 + 1e-9, 'a narrower picture: moved inward, 6 mm clear of the inside corners');
+  ok(closed(F.frameSolid({ ...hb, outline: 'rounded', hangers: 'two' }).tris) === 0, 'rounded rectangle: two keyholes');
+  const pcs2 = F.splitFrame(two, { cut, join });
+  ok(pcs2.length === 4 && pcs2.every((p) => closed(p.tris, 1e3) === 0), 'split frame with two keyholes: four closed pieces');
+  const why = (o) => { try { F.frameSolid({ ...hb, ...o }); return 'built'; } catch (e) { return e.code + '/' + (e.why || ''); } };
+  ok(why({ outline: 'arch', hangers: 'two' }) === 'hang/hang_top' && why({ outline: 'oval', hangers: 'two' }) === 'hang/hang_top', 'an arched or oval top refuses two keyholes');
+  ok(why({ outline: 'arch', hangers: 'middle' }) === 'built', 'an arched top takes one');
+  ok(why({ picW: 28, picH: 150, hangers: 'two' }) === 'hang/hang_short', 'a short top bar refuses two keyholes: ' + why({ picW: 28, hangers: 'two' }));
+  ok(why({ mouldW: 14, hangers: 'two' }) === 'hang/' && why({ mouldW: 14, hangers: 'middle' }) === 'hang/' && why({ mouldW: 14, hangers: 'none' }) === 'built', 'a back too narrow refuses any keyhole');
   // split: four pieces with keys
   const kinds = [['rect', {}], ['rounded', {}], ['arch', {}], ['oval', {}]];
   for (const [outline] of kinds) {

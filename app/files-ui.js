@@ -4,6 +4,7 @@
  * mountFiles(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { dxfLinetypes } from './element-scene.js';
 import { importProfiles } from './profiles.js';   // 0.13 FX.846
 import { t } from './i18n.js';
 import { decodePartsAsync, partsOf, parseJsonParts } from './textin.js';
@@ -274,6 +275,8 @@ export function mountFiles(ctx) {
 
   /** Save the project: in place when it was opened from a project file on the desktop, else a new file (browser: a
    *  download, as before). → true when saved. */
+  // MW.1212 (lab): the open project for About > Report a problem's "Attach a copy of the open file": what Save writes now, built only at Send
+  if (typeof window !== 'undefined') window.ccAboutFile = { name: () => fileStem() + '.civilcraft', size: () => null, bytes: () => new Blob([JSON.stringify(ctx.project.toJSON(), null, 1)], { type: 'application/json' }) };   // i18n-ignore: a file name
   async function saveProject() {
     // 0.7.1 71.27 (owner): the pair — <name>.civilcraft.json + <name>.ifc (IFC 4.3) side by side (ifc-native-ui.js)
     const n = await nativeUi();
@@ -356,7 +359,7 @@ export function mountFiles(ctx) {
     if (!ext) { say(t('cv.export.none')); return; }
     const scale = fitScale(ctx.units(), ext, paperBy(ctx.units() === 'm' ? 'a3' : 'tabloid'));
     const sc = buildScene(scale.mmPerUnit, { output: true });
-    const { text, report } = writeDxf({ units: ctx.units(), layers: sc.layers.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit) });
+    const { text, report } = writeDxf({ units: ctx.units(), linetypes: dxfLinetypes(scale.mmPerUnit), layers: sc.layers.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit) });
     download(text, fileStem() + '.dxf', 'application/dxf');
     say(t('cv.dxf.done', { n: sc.items.length, count: num(sc.items.length), scale: scale.label }) + (report.notes.length ? ' ' + report.notes.join(' ') : '') + ' ' + t('cv.bands.no') + (sc.hatchNote ? ' ' + sc.hatchNote : ''));
   }
@@ -387,7 +390,7 @@ export function mountFiles(ctx) {
     let pic = null;
     if (visibleMaps() && ui.dwg.querySelector('[data-dwg-map]').checked) { busy(t('map.out.busy')); pic = await mapPicture(ext, 4096, 'image/png').finally(() => busy(null)); }
     const picName = fileStem() + '-map.png';
-    const { bytes, report } = writeDwg({ units: ctx.units(), layers: sc.layers.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit), version,
+    const { bytes, report } = writeDwg({ units: ctx.units(), linetypes: dxfLinetypes(scale.mmPerUnit), layers: sc.layers.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit), version,
       images: pic ? [{ fileName: picName, pxW: pic.pxW, pxH: pic.pxH, box: pic.box, layer: 'G-MAP-IMAG' }] : [] });
     if (pic) {
       const { zip } = await import('./zipfile.js');

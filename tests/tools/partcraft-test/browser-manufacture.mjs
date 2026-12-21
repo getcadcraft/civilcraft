@@ -514,6 +514,139 @@ export async function runTabs(h) {
   ok(h.problems.length === 0, 'tabs: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
 }
 
+/**
+ * 0.16 MW.1157: the finished part with an opening cut inside it. A 120 x 80 x 12 plate with a 40 x 20 window through it in an 18 mm board:
+ * Contour outside (4 tabs), Contour inside on the window edges (2 tabs); simulate to the end, Show finished part: the window is open (a ray
+ * through its middle hits nothing, a ray through the frame does), two bridges sit in the window, four on the plate; the note says so; Play
+ * brings the stock back; save, reopen.   node tools/partcraft-test/browser-manufacture.mjs --window [--remote]
+ */
+export async function runWindow(h) {
+  const { page, ok, pc, built, tool, shot } = h;
+  const wait = (ms = 200) => page.waitForTimeout(ms);
+  const choose = async (id) => { await page.selectOption('[data-workspace]', id); await page.waitForFunction((id) => window.partcraft.workspace === id, id); };
+  const waitResult = async () => { await wait(500); await page.waitForFunction(() => !!document.querySelector('[data-mgouges]') && !/Generating/.test(document.querySelector('[data-mprogram]')?.textContent || ''), null, { timeout: 180000 }); };
+  console.log('\n== MW.1157: a 120 x 80 x 12 plate with a 40 x 20 window');
+  const json = await pc(() => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Plate window');
+    const a = S.newSketch(); S.addRect(a, [0, 0], [120, 80]); S.addRect(a, [40, 30], [80, 50]);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: a });
+    P.addFeature(part, 'extrude', { sketch: s1.id, depth: 12 });
+    return JSON.stringify(part);
+  });
+  await pc((t) => window.partcraft.openText(t, 'PlateWindow.partcraft.json'), json);
+  await built();
+  const box = await pc(() => { const E = window.partcraft.regen.edges.flatMap((e) => [e.a, e.b]); return [0, 1, 2].map((i) => [Math.min(...E.map((p) => p[i])), Math.max(...E.map((p) => p[i]))]); });
+  await choose('manufacture');
+  await page.click('[data-mnew]');
+  await page.waitForFunction(() => !!window.partcraft.part.studies?.manufacture);
+  await pc(() => { const st = window.partcraft.part.studies.manufacture; st.setup.stock = { ...st.setup.stock, side: 20, top: 1, bottom: 5 }; window.partcraft.host.setStudy('manufacture', JSON.parse(JSON.stringify(st)), 'stock'); });
+  await page.click('[data-mtab="ops"]');
+  await tool('manufacture-contour');
+  await page.waitForSelector('[data-mpick][aria-pressed="true"]');
+  await page.click('[data-mpick]');
+  // both operations are set up in the study the way a click on the top face (outside) and on the window's four top edges (inside) leaves them
+  const made = await pc((box) => {
+    const w = window.partcraft, st = JSON.parse(JSON.stringify(w.part.studies.manufacture)), rg = w.regen, up = 1;
+    const ymax = Math.max(...rg.edges.flatMap((e) => [e.a[up], e.b[up]]));
+    const win = rg.edges.filter((e) => [e.a, e.at, e.b].every((p) => Math.abs(p[up] - ymax) < 1e-6 && p[0] > box[0][0] + 1e-6 && p[0] < box[0][1] - 1e-6 && p[2] > box[2][0] + 1e-6 && p[2] < box[2][1] - 1e-6));
+    const face = rg.faces.find((f) => Math.abs(f.at[up] - ymax) < 1e-6 && Math.abs(f.n ? f.n[up] : 1) > 0.9);
+    const o1 = st.ops[0];
+    o1.params.tabs = 4; o1.params.tabHeight = 2; o1.params.tabWidth = 6;
+    if (face) o1.geo.faces = [{ name: face.name, at: face.at.map((v) => +v.toFixed(6)) }];
+    const o2 = JSON.parse(JSON.stringify(o1)); o2.id = o1.id + 'w'; o2.name = 'Window';
+    o2.geo = { faces: [], edges: win.map((e) => ({ faces: [...e.faces], at: e.at.map((v) => +v.toFixed(6)) })) };
+    o2.params = { ...o1.params, side: 'inside', tabs: 2, bottom: -(1 + (box[1][1] - box[1][0]) + 5) };   // work frame: the stock's top is 0, so the stock's bottom is -(top 1 + part 12 + bottom 5): down through the whole board, so the dropped piece is held by tabs
+    st.ops.push(o2);
+    w.host.setStudy('manufacture', st, 'window');
+    return { win: win.length, face: !!face, ops: st.ops.length };
+  }, box);
+  ok(made.win === 4 && made.face && made.ops === 2, `1: two Contours set up: the plate's top face outside, the window's ${made.win} top edges inside`);
+  await wait(400);
+  await tool('manufacture-simulate');
+  await waitResult();
+  for (const id of await pc(() => window.partcraft.part.studies.manufacture.ops.map((o) => o.id))) {   // diag: which operation has tab handles to show
+    await page.click(`[data-mop="${id}"]`).catch(() => {}); await wait(300);
+    console.log('  diag op ' + id + ': tab handles overlay ' + await pc(() => { const g = window.partcraft.view.overlays.get('manufacture-tabs'); return g ? g.children.length + ' parts' : 'none'; }) + '; warnings ' + JSON.stringify(await pc(() => [...document.querySelectorAll('[data-props] .is-warn, [data-props] [role=status]')].map((e) => e.textContent.trim().slice(0, 140)))));
+  }
+  await page.focus('[data-mplay]');
+  await page.keyboard.press('End');
+  await page.waitForSelector('[data-mfinished]', { state: 'visible' });
+  await page.click('[data-mfinished]');
+  await wait(500);
+  const info = await pc((box) => {
+    const w = window.partcraft, v = w.view, T = w.host.THREE, g = v.overlays.get('manufacture-finished');
+    if (!g) return { has: false };
+    g.updateMatrixWorld(true);
+    const kids = g.children.map((c) => { const b = new T.Box3().setFromObject(c); return { min: b.min.toArray(), max: b.max.toArray() }; });
+    const cx = (box[0][0] + box[0][1]) / 2, cz = (box[2][0] + box[2][1]) / 2, top = box[1][1] + 40;
+    const ray = (x, z) => { const r = new T.Raycaster(new T.Vector3(x, top, z), new T.Vector3(0, -1, 0)); return r.intersectObject(g, true).length; };
+    const wmin = [box[0][0] + 40, box[2][0] + 30], wmax = [box[0][0] + 80, box[2][0] + 50];
+    const inWin = kids.filter((k, i) => i > 0 && (k.min[0] + k.max[0]) / 2 > wmin[0] - 4 && (k.min[0] + k.max[0]) / 2 < wmax[0] + 4 && (k.min[2] + k.max[2]) / 2 > wmin[1] - 4 && (k.min[2] + k.max[2]) / 2 < wmax[1] + 4).length;
+    return { has: true, parts: g.children.length, frameHit: ray(box[0][0] - 8, cz), centerHit: ray(cx, cz), inWin, pinHoles: g.userData.pinHoles || 0, stock: v.overlays.has('manufacture-stock') };
+  }, box);
+  console.log('  diag warnings: ' + JSON.stringify(await pc(() => [...document.querySelectorAll('.is-warn, [data-mwarn], .pc-msg')].map((e) => e.textContent.trim().slice(0, 160)))));
+  console.log('  diag window: ' + JSON.stringify(info) + ' box ' + JSON.stringify(box) + ' paths ' + JSON.stringify(await pc(() => window.partcraft.view.overlays.get('manufacture-finished')?.children.map((c) => { const b = new (window.partcraft.host.THREE.Box3)().setFromObject(c); return [b.min.toArray().map((v) => +v.toFixed(1)), b.max.toArray().map((v) => +v.toFixed(1))]; }))) + ' cutViews ' + JSON.stringify(await pc(() => window.partcraft.part.studies.manufacture.ops.map((o) => o.name + ':' + (o.params && o.params.side)))));
+  ok(info.has && info.parts === 7 && !info.stock, `2: Show finished part: the frame and ${info.parts - 1} tab bridges as clean solids, the stock hidden`);
+  ok(info.frameHit > 0 && info.centerHit === 0, `2: the window is open: a ray through its middle hits ${info.centerHit} solids, a ray through the frame hits ${info.frameHit}`);
+  ok(info.inWin === 2, `2: ${info.inWin} bridges sit on the window (two), the other four on the plate`);
+  ok(/openings/.test(await page.textContent('[data-mfinishednote]')), '4: the note names the openings and the pin holes');
+  await shot('mw1157-window-finished');
+  await page.focus('[data-mplay]');
+  await page.keyboard.press('Home');
+  await wait(300);
+  ok(await pc(() => !window.partcraft.view.overlays.has('manufacture-finished') && window.partcraft.view.overlays.has('manufacture-stock')), '4: Play / the slider puts the simulated stock back');
+  // ---- the same plate as a two-sided job: the accepted pins are round holes in the finished view, in side A and in the turned view of side B
+  console.log('\n== MW.1157: the plate as a two-sided job, pin holes in the finished view');
+  await page.click('[data-mtab="setup"]');
+  await page.check('[data-msides="on"]');
+  await page.waitForFunction(() => (window.partcraft.part.studies.manufacture.setup.sides?.pins || []).length >= 2);
+  const sd = await pc(() => window.partcraft.part.studies.manufacture.setup.sides);
+  const refused = await page.locator('[data-mpinwhy]').count();
+  await page.click('[data-mtab="ops"]');
+  await waitResult();
+  await page.focus('[data-mplay]');
+  await page.keyboard.press('End');
+  await page.waitForSelector('[data-mfinished]', { state: 'visible' });
+  const finShown = await pc(() => window.partcraft.view.overlays.has('manufacture-finished'));
+  if (!finShown) await page.click('[data-mfinished]');
+  await wait(500);
+  // a ray down through each pin handle (the pins overlay's points, in the world) must meet no solid of the finished view; 1.5 radii aside it must
+  const pinCheck = () => pc((box) => {
+    const w = window.partcraft, v = w.view, T = w.host.THREE, g = v.overlays.get('manufacture-finished'), pg = v.overlays.get('manufacture-pins');
+    if (!g || !pg) return { has: !!g, pins: !!pg };
+    g.updateMatrixWorld(true);
+    const pts = [];
+    pg.traverse((o) => { if (o.isPoints) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) pts.push([a.getX(i), a.getY(i), a.getZ(i)]); } });
+    const top = box[1][1] + 60, hit = (x, z) => new T.Raycaster(new T.Vector3(x, top, z), new T.Vector3(0, -1, 0)).intersectObject(g, true).length;
+    const pd = (w.part.studies.manufacture.setup.sides.pinDia) || 6;
+    return { has: true, ptsAt: pts.map((q) => q.map((v) => +v.toFixed(2))), walls: g.children.filter((c) => c.userData.pinWall).map((c) => { const b = new T.Box3().setFromObject(c); return [b.min.toArray().map((v) => +v.toFixed(1)), b.max.toArray().map((v) => +v.toFixed(1))]; }), holes: g.userData.pinHoles, pts: pts.length, open: pts.filter((p) => hit(p[0], p[2]) === 0).length, ring: pts.filter((p) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some((d) => hit(p[0] + d[0] * pd * 0.75, p[2] + d[1] * pd * 0.75) > 0)).length, kids: g.children.length };
+  }, box);
+  let pc1 = await pinCheck();
+  console.log('  diag pins: ' + JSON.stringify(pc1) + ' pins ' + JSON.stringify(sd.pins) + ' pinDia ' + sd.pinDia + ' box ' + JSON.stringify(box));
+  ok(pc1.has && pc1.holes === sd.pins.length - refused && pc1.pts === sd.pins.length && pc1.open === pc1.pts, `6: side A: ${pc1.holes} pin holes drawn for ${sd.pins.length} pins (${refused} refused); a ray down through each pin meets nothing (${pc1.open}/${pc1.pts})`);
+  ok(pc1.ring === pc1.pts, `6: the frame stands round each hole (${pc1.ring}/${pc1.pts})`);
+  await shot('mw1157-pins-finished-a');
+  const sideB = await page.locator('[data-mopside]').count();
+  if (sideB) {
+    await page.selectOption('[data-mopside]', 'b');
+    await wait(800);
+    if (!(await pc(() => window.partcraft.view.overlays.has('manufacture-finished')))) { await page.focus('[data-mplay]'); await page.keyboard.press('End'); await wait(300); if (await page.isVisible('[data-mfinished]')) await page.click('[data-mfinished]'); await wait(500); }
+    pc1 = await pinCheck();
+    ok(pc1.has && pc1.pts === sd.pins.length && pc1.open === pc1.pts, `6: turned view of side B: the holes sit where the pins sit (${pc1.open}/${pc1.pts})`);
+    await shot('mw1157-pins-finished-b');
+  }
+  await page.focus('[data-mplay]');
+  await page.keyboard.press('Home');
+  await wait(300);
+  const saved = await pc(() => JSON.stringify(window.partcraft.part));
+  await pc((t) => window.partcraft.openText(t, 'PlateWindow.partcraft.json'), saved);
+  await built();
+  ok(await pc(() => window.partcraft.part.studies.manufacture.ops.length === 2 && window.partcraft.part.studies.manufacture.ops[1].params.side === 'inside'), '5: saved and reopened: both contours are as they were');
+  const bad = h.problems.filter((p) => !/status of 429/.test(p));   // the site's rate limit answering this machine's many requests is not the app's error
+  ok(bad.length === 0, 'window: no console errors' + (bad.length ? ':\n    ' + bad.join('\n    ') : ''));
+}
+
 /** 0.15 MW.721: the operations ordered by tool. Run with --order (against the lab URL). */
 export async function runOrder(h) {
   const { page, ok, pc, built, tool, shot, F } = h;
@@ -1574,7 +1707,7 @@ export async function runSheet(h) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes('--sheet') || process.argv.includes('--hold') || process.argv.includes('--copy') || process.argv.includes('--pattern') || process.argv.includes('--manual') || process.argv.includes('--order') || ((process.argv.includes('--tabs') || process.argv.includes('--open')) && process.argv.includes('--remote'))) {   // the workstation: tools/gpu-remote/run.sh --session mw472 --lab -- tools/partcraft-test/browser-manufacture.mjs --tabs --remote --exact
+  if (process.argv.includes('--sheet') || process.argv.includes('--hold') || process.argv.includes('--copy') || process.argv.includes('--pattern') || process.argv.includes('--manual') || process.argv.includes('--order') || process.argv.includes('--window') || ((process.argv.includes('--tabs') || process.argv.includes('--open')) && process.argv.includes('--remote'))) {   // the workstation: tools/gpu-remote/run.sh --session mw472 --lab -- tools/partcraft-test/browser-manufacture.mjs --tabs --remote --exact
     const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
     const { launch, labCookie, BASE, machine } = await import('../gpu-remote/browser.mjs');
     const { exactInit, quietInit } = await import('./browser-harness.mjs');
@@ -1595,13 +1728,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const h = { page, ok, problems, OUT, BASE, F: process.argv.includes('--hold') ? null : await import('./fixtures.mjs'), pc: (fn, a) => page.evaluate(fn, a), built: () => page.evaluate(() => window.partcraft.built()),
       ctx, shot: async (n, p = page) => { await p.waitForTimeout(150); await p.screenshot({ path: path.join(OUT, n + '.png') }); },
       tool: (c) => page.click(`.pc-tools [data-cmd="${c}"]`), statusText: () => page.textContent('[data-status]') };
-    try { console.log('machine: ' + await machine(await browser.newPage())); await (process.argv.includes('--sheet') ? runSheet(h) : process.argv.includes('--hold') ? runHold(h) : process.argv.includes('--copy') ? runCopy(h) : process.argv.includes('--pattern') ? runPattern(h) : process.argv.includes('--manual') ? runManual(h) : process.argv.includes('--order') ? runOrder(h) : process.argv.includes('--open') ? runOpen(h) : runTabs(h)); } catch (e) { fail++; console.log('  FAIL ' + (e.stack || e.message)); await page.screenshot({ path: path.join(OUT, 'zz-failure.png') }).catch(() => {}); }
+    try { console.log('machine: ' + await machine(await browser.newPage())); await (process.argv.includes('--sheet') ? runSheet(h) : process.argv.includes('--hold') ? runHold(h) : process.argv.includes('--copy') ? runCopy(h) : process.argv.includes('--pattern') ? runPattern(h) : process.argv.includes('--manual') ? runManual(h) : process.argv.includes('--order') ? runOrder(h) : process.argv.includes('--open') ? runOpen(h) : process.argv.includes('--window') ? runWindow(h) : runTabs(h)); } catch (e) { fail++; console.log('  FAIL ' + (e.stack || e.message)); await page.screenshot({ path: path.join(OUT, 'zz-failure.png') }).catch(() => {}); }
     await browser.close();
     console.log(`\n${pass} passed, ${fail} failed`);
     process.exit(fail ? 1 : 0);
   }
   const { startHarness, cliArgs } = await import('./browser-harness.mjs');
   const h = await startHarness(cliArgs());
-  try { if (process.argv.includes('--open')) await runOpen(h); else if (process.argv.includes('--tabs')) await runTabs(h); else await run(h); } catch (err) { await h.failed(err); }
+  try { if (process.argv.includes('--window')) await runWindow(h); else if (process.argv.includes('--open')) await runOpen(h); else if (process.argv.includes('--tabs')) await runTabs(h); else await run(h); } catch (err) { await h.failed(err); }
   await h.finish();
 }

@@ -24,7 +24,7 @@ CivilCraft sot funksionon si një version i hershëm shfletuesi që ende po ndë
 
 1. Hap CivilCraft në shfletuesin tënd.
 2. Prit derisa ekrani të mbushet: një shirit veglash lart, një panel në të majtë, planimetria në mes dhe një panel **Vetitë** në të djathtë.
-3. Në një planimetri bosh sheh një kuti me titull **Fillo me pikat e rilevimit**. Ajo liston hapat e parë dhe ka një lidhje, {{ui:Open the sample site}}.
+3. Në një planimetri bosh sheh një kuti me titull **Fillo me pikat e rilevimit**. Ajo liston hapat e parë dhe ka një lidhje, {{ui:Try a sample file}}.
 
 Për të përdorur CivilCraft pa asnjë lidhje më vonë, kliko {{ui:Save for offline}} në shiritin e aplikacionit dhe prit {{ui:Offline ready}}. Përfshin këtë ndihmë, terrenin shembull, dhe bibliotekat 3D dhe GIS. Shih [Jashtë linje](common:offline). Shtyp {{key:F1}} ose kliko {{ui:Help}} në çdo kohë për ta hapur këtë ndihmë pranë aplikacionit.
 
@@ -32,7 +32,7 @@ Për të përdorur CivilCraft pa asnjë lidhje më vonë, kliko {{ui:Save for of
 
 Terreni shembull është një rilevim i vogël në këmbë amerikane: 276 pika në koordinata state plane, një kreshtë, një kanal me një rrjedhë dhe dy buza brezash. Vjen me aplikacionin, kështu që mund ta ndjekësh pa një skedar tënd.
 
-1. Kliko {{ui:Open the sample site}} në kutinë mbi planimetri.
+1. Kliko {{ui:Try a sample file}} në kutinë mbi planimetri.
    Hapet dialogu **Importo pikat**. Thotë "276 pika u lexuan si PNEZD (nga rreshti i kokës), të ndara me presje." dhe shfaq rreshtat e parë.
 2. Kliko {{ui:Import}}.
    Planimetria mbushet me pika, izoipsa dhe skaj sipërfaqeje. Shiriti i gjendjes poshtë thotë se pikat u importuan dhe sa trekëndësha ka sipërfaqja (546).

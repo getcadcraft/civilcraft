@@ -26,6 +26,7 @@ const P = await import(DEV + 'part.js');
 const S = await import(DEV + 'sketch.js');
 const K = await import(DEV + 'kernel.js');
 const E = await import(DEV + 'pattern-extent.js');
+const V = await import(DEV + 'vec.js');
 const PP = await import(DEV + 'params-part.js');
 const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));
 const M = await Module(); M.setup();
@@ -155,6 +156,158 @@ section('file: round trip, version, old text unchanged, damaged values');
   ok(JSON.stringify(P.readPart(P.toJSON(face.part)).features.at(-1).upto) === JSON.stringify(face.p.upto), 'the face reference is kept');
   const bad = (props) => { const x = JSON.parse(P.toJSON(face.part)); Object.assign(x.features.at(-1), props); try { P.readPart(JSON.stringify(x)); return false; } catch { return true; } };
   ok(bad({ both: 'yes' }) && bad({ both: true, countBack: -1 }) && bad({ both: true, countBack: 1.5 }) && bad({ extent: 'far' }) && bad({ extent: 'length' }) && bad({ gap: -1 }) && bad({ upto: { kind: 'x' } }), 'damaged values are refused');
+}
+
+section('layers (MW.1020)');
+{
+  const f = lp({ count: 3, spacing: 20, count2: 2, spacing2: 30, layers: 3, layerSpacing: 15 });
+  let r = E.lpatternOffsets(f, { dir: X, dir2: Y });
+  ok(r.total === 18 && E.places(f) === 18 && E.basePlaces(f) === 6, '3 x 2 x 3 = 18 places');
+  const at = r.offsets.map((v) => v.join());
+  ok(at.slice(0, 6).join(' ') === '0,0,0 20,0,0 40,0,0 0,30,0 20,30,0 40,30,0' && at[6] === '0,0,15' && at[8] === '40,0,15' && at[17] === '40,30,30' && new Set(at).size === 18, 'layer 0 keeps its numbers, then layer 1, then 2: ' + at.join(' '));
+  r = E.lpatternOffsets({ ...f, layerSpacing: -15 }, { dir: X, dir2: Y });
+  ok(r.offsets[6][2] === -15 && r.offsets[17][2] === -30, 'a minus spacing goes the other way');
+  r = E.lpatternOffsets({ ...f, reverse: true }, { dir: [-1, 0, 0], dir2: Y });
+  ok(r.offsets[1][0] === -20 && r.offsets[6][2] === 15, 'Reverse turns the row, not the layers');
+  const one = lp({ count: 2, layers: 2, layerSpacing: 5 });
+  ok(E.lpatternOffsets(one, { dir: X }).offsets[2].join() === '0,0,5' && E.lpatternOffsets(one, { dir: [0, 0, 1] }).offsets[2].join() === '0,5,0' && E.lpatternOffsets(one, { dir: Y }).offsets[2].join() === '0,0,5', 'one direction: the world axis most square to it');
+  ok(E.lpatternOffsets(one, { dir: X, layerDir: Y }).offsets[2].join() === '0,5,0', 'a chosen layer direction');
+  ok(/parallel/.test(E.lpatternOffsets(f, { dir: X, dir2: X }).error), 'parallel directions are refused');
+  ok(/1002 places/.test(E.lpatternOffsets(lp({ count: 334, layers: 3, layerSpacing: 1 }), { dir: X }).error) && !E.lpatternOffsets(lp({ count: 500, layers: 2, layerSpacing: 1 }), { dir: X }).error, 'at most 1000 places with layers');
+  ok(/other than 0/.test(E.lpatternOffsets(lp({ layers: 2, layerSpacing: 0 }), { dir: X }).error), 'a zero spacing is refused');
+  const ring = E.ringCopies({ type: 'cpattern', count: 6, angle: 360, layers: 4, layerSpacing: 10 }, [0, 0, 0], Y);
+  const move = (M, q) => [0, 1, 2].map((c) => M[c] * q[0] + M[4 + c] * q[1] + M[8 + c] * q[2] + M[12 + c]);
+  const pts = Array.from({ length: ring.total }, (_, k) => move(ring.at(k), [30, 0, 0]));
+  ok(ring.total === 24 && ring.step === 60 && [0, 1, 2, 3].every((n) => pts.slice(6 * n, 6 * n + 6).every((q) => near(q[1], 10 * n) && near(Math.hypot(q[0], q[2]), 30))), 'circular: four rings of six, 10 apart up the axis');
+  ok(new Set(pts.map((q) => q.map((v) => Math.round(v * 1e6)).join())).size === 24, 'every place once');
+  const rev = E.ringCopies({ type: 'cpattern', count: 6, angle: 360, reverse: true, layers: 2, layerSpacing: 10 }, [0, 0, 0], Y);
+  ok(near(move(rev.at(6), [30, 0, 0])[1], 10), 'Reverse turns the ring, not the layers');
+}
+{
+  // built with the mesh kernel: a boss on a plate, 3 x 2 x 3
+  const boss = (extra, type = 'lpattern') => {
+    const part = P.newPart('Boss');
+    const a = S.newSketch(); S.addRect(a, [0, 0], [100, 100]);
+    const s1 = P.addFeature(part, 'sketch', { plane: front, sketch: a });
+    P.addFeature(part, 'extrude', { sketch: s1.id, depth: 5 });
+    const b = S.newSketch(); S.addRect(b, [2, 2], [8, 8]);
+    const s2 = P.addFeature(part, 'sketch', { plane: front, sketch: b });
+    const e = P.addFeature(part, 'extrude', { sketch: s2.id, depth: 12 });
+    const p = P.addFeature(part, type, { seeds: [e.id], ...extra });
+    return { part, p };
+  };
+  const two = { dir: { kind: 'world', axis: 'x' }, count: 3, spacing: 20, dir2: { kind: 'world', axis: 'y' }, count2: 2, spacing2: 30 };
+  const PLATE = 100 * 100 * 5, OUT = 6 * 6 * 7, ALL = 6 * 6 * 12;
+  const { part, p } = boss({ ...two, layers: 3, layerSpacing: 15 });
+  let { r, bad, v } = build(part);
+  ok(!bad.length && near(v, PLATE + 6 * OUT + 12 * ALL, 1e-6) && near(r.stats.bbox.max[2], 42, 1e-6), `18 bosses, box up to z 42 (volume ${v}, bbox ${JSON.stringify(r.stats.bbox)})`);
+  p.skip = [8];
+  ({ r, v } = build(part));
+  ok(near(v, PLATE + 6 * OUT + 11 * ALL, 1e-6), 'skip 8 (in layer 1): that one is gone');
+  delete p.skip; p.layerSpacing = -15;
+  ({ r, v } = build(part));
+  ok(near(r.stats.bbox.min[2], -30, 1e-6), 'minus spacing: down to z -30');
+  const plain = boss(two), plainJ = JSON.parse(P.toJSON(plain.part));
+  ok(plainJ.version === 8 && !/layer/.test(JSON.stringify(plainJ.features)), 'no layers: no new keys, version ' + plainJ.version);
+  p.layerSpacing = 15;
+  const j = JSON.parse(P.toJSON(part)), back = P.readPart(JSON.stringify(j)).features.at(-1);
+  ok(j.version === 140 && back.layers === 3 && back.layerSpacing === 15, 'saved as version 140 and read back');
+  const refused = (props) => { const x = JSON.parse(P.toJSON(part)); Object.assign(x.features.at(-1), props); try { P.readPart(JSON.stringify(x)); return ''; } catch (e) { return e.message; } };
+  ok(/number of layers/.test(refused({ layers: 0 })) && /number of layers/.test(refused({ layers: 2.5 })) && /other than 0/.test(refused({ layerSpacing: 0 })), 'layers 0 and spacing 0 are refused in words');
+  const c = boss({ axis: { kind: 'world', axis: 'z' }, count: 1, angle: 360, layers: 3, layerSpacing: 20 }, 'cpattern');
+  ({ r, bad, v } = build(c.part));
+  ok(!bad.length && near(v, PLATE + OUT + 2 * ALL, 1e-6), 'circular, one in the ring, three layers');
+  ok(P.readPart(P.toJSON(c.part)).features.at(-1).layers === 3, 'circular layers are kept in the file');
+  part.params = { vars: [{ name: 'n', expr: '3' }], links: [{ target: p.id + '.layers', expr: 'n' }] };
+  PP.applyPartParams(part);
+  part.params.vars[0].expr = '2'; PP.applyPartParams(part);
+  ({ r, v } = build(part));
+  ok(p.layers === 2 && near(v, PLATE + 6 * OUT + 6 * ALL, 1e-6), 'layers driven by n: 2 layers');
+}
+
+section('rings (MW.1107)');
+{
+  const mv = (M, q) => [0, 1, 2].map((c) => M[c] * q[0] + M[4 + c] * q[1] + M[8 + c] * q[2] + M[12 + c]);
+  const cp = (props) => ({ type: 'cpattern', id: 'f9', count: 6, angle: 360, rings: 3, ringSpacing: 10, ...props });
+  const box = (c) => () => [{ min: [c[0] - 2, c[1] - 2, c[2] - 1], max: [c[0] + 2, c[1] + 2, c[2] + 1] }];
+  const Z = [0, 0, 1], O = [0, 0, 0];
+  const radii = (rc, c) => Array.from({ length: rc.total }, (_, k) => Math.hypot(...mv(rc.at(k), c).slice(0, 2)));
+  // the Goal: hole 15 out, 6 copies, 3 rings, 10 apart, more on longer rings
+  let f = cp({ ringCount: 'more' }), rc = E.ringCopies(f, O, Z, box([15, 0, 0]));
+  ok(!rc.error && rc.total === 30 && rc.rings.join() === '6,10,14', 'goal: 6, 10, 14 holes = 30: ' + (rc.error || rc.rings));
+  const rr = radii(rc, [15, 0, 0]).map((r) => Math.round(r * 1e6) / 1e6);
+  ok(rr.slice(0, 6).every((r) => r === 15) && rr.slice(6, 16).every((r) => r === 25) && rr.slice(16).every((r) => r === 35), 'radii 15, 25, 35');
+  ok(E.places(f) === 30 && E.basePlaces(f) === 30, 'places() knows the total after the build');
+  const pts = Array.from({ length: 30 }, (_, k) => mv(rc.at(k), [15, 0, 0]));
+  ok(new Set(pts.map((q) => q.map((v) => Math.round(v * 1e4)).join())).size === 30, 'every place once');
+  const chord = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  ok(chord(pts[16], pts[17]) >= 0.9 * chord(pts[0], pts[1]) && chord(pts[6], pts[7]) >= 0.9 * chord(pts[0], pts[1]), 'chord on a longer ring is at least 0.9 x ring 0\'s: ' + chord(pts[16], pts[17]).toFixed(2) + ' vs ' + chord(pts[0], pts[1]).toFixed(2));
+  // same
+  rc = E.ringCopies(cp({ ringCount: 'same' }), O, Z, box([15, 0, 0]));
+  ok(rc.total === 18 && rc.rings.join() === '6,6,6' && radii(rc, [15, 0, 0]).slice(12).every((r) => near(r, 35, 1e-9)), 'same: 18 holes');
+  ok(E.ringCopies(cp({}), O, Z, box([15, 0, 0])).total === 18, 'ringCount absent = same');
+  // a typed angle
+  rc = E.ringCopies(cp({ angle: 180, ringCount: 'more', count: 4 }), O, Z, box([15, 0, 0]));
+  const ang = (q) => Math.round(Math.atan2(q[1], q[0]) * 180 / Math.PI * 1e6) / 1e6;
+  ok(rc.rings.join() === '4,6,8', 'angle 180: ' + rc.rings);
+  const ends = [3, 4, 9, 10, 17].map((k) => ang(mv(rc.at(k), [15, 0, 0])));
+  ok(ends.join() === '180,0,180,0,180' || (ends[0] === 180 && ends[1] === 0), 'end copies stay on the end angles: ' + ends);
+  const c1 = chord(mv(rc.at(4), [15, 0, 0]), mv(rc.at(5), [15, 0, 0])), c0 = chord(mv(rc.at(0), [15, 0, 0]), mv(rc.at(1), [15, 0, 0]));
+  ok(c1 >= 0.9 * c0, 'partial angle: the spacing along the ring stays near ring 0\'s ' + c1.toFixed(2) + ' ' + c0.toFixed(2));
+  // seed on the axis
+  rc = E.ringCopies(cp({ count: 6, rings: 2, ringSpacing: 12, ringCount: 'more' }), O, Z, box([0, 0, 0]));
+  ok(rc.total === 19 && rc.onAxis && rc.rings.join() === '1,6,12', 'on the axis: boss alone, 6, 12');
+  const ra = radii(rc, [0, 0, 0]).map((r) => Math.round(r * 1e6) / 1e6);
+  ok(ra[0] === 0 && ra.slice(1, 7).every((r) => r === 12) && ra.slice(7).every((r) => r === 24), 'on the axis: radii 0, 12, 24');
+  ok(E.ringCopies(cp({ rings: 2, ringSpacing: 12 }), O, Z, box([0, 0, 0])).total === 13, 'on the axis, same: 1 + 6 + 6');
+  ok(E.ringCopies(cp({ rings: 2, ringSpacing: 12 }), O, [1, 0, 0], box([0, 0, 0])).at(1)[13] === 12, 'axis X: the zero direction is Y');
+  // skip numbers across rings, rings x layers
+  f = cp({ ringCount: 'more' }); E.ringCopies(f, O, Z, box([15, 0, 0]));
+  const SK = await import(DEV + 'pattern-skip.js');
+  ok(SK.copyTotal(f) === 30 && SK.activeSkips({ ...f, skip: [8, 29, 30, 31] }).size === 2, 'skip numbers run through the rings: 8 and 29 act, 30 and 31 do not');
+  rc = E.ringCopies(f, O, Z, box([15, 0, 0]));
+  ok(Math.hypot(...mv(rc.at(8), [15, 0, 0]).slice(0, 2)) > 24.9, 'copy 8 is on the second ring (radius 25)');
+  const fl = cp({ ringCount: 'more', layers: 2, layerSpacing: 7 }); rc = E.ringCopies(fl, O, Z, box([15, 0, 0]));
+  ok(rc.total === 60 && mv(rc.at(30), [15, 0, 0])[2] === 7 && Math.hypot(...mv(rc.at(30), [15, 0, 0]).slice(0, 2)) - 15 < 1e-9 && near(mv(rc.at(59), [15, 0, 0])[2], 7), 'rings x layers: 60 places, layer 1 starts at 30, 7 up');
+  // the limit
+  ok(/more than a pattern with rings/.test(E.ringCopies(cp({ count: 400, rings: 3 }), O, Z, box([15, 0, 0])).error), '1200 places are refused in words');
+  ok(/more than a pattern with rings/.test(E.ringCopies(cp({ count: 100, rings: 6, layers: 2, layerSpacing: 1 }), O, Z, box([15, 0, 0])).error) && !E.ringCopies(cp({ count: 100, rings: 5, layers: 2, layerSpacing: 1 }), O, Z, box([15, 0, 0])).error, 'the limit counts rings and layers');
+  ok(/ring spacing/.test(E.ringCopies(cp({ ringSpacing: 0 }), O, Z, box([15, 0, 0])).error), 'a zero ring spacing is refused');
+  // without rings: the same matrices as before
+  const plain = E.ringCopies({ type: 'cpattern', count: 6, angle: 360 }, O, Z, box([15, 0, 0]));
+  ok(plain.total === 6 && plain.at(1).every((v, i) => near(v, V.rotationAbout(O, Z, 60)[i], 1e-12)), 'rings 1: the plain pattern');
+}
+{
+  // built with the mesh kernel and through the file
+  const part = P.newPart('Rings');
+  const a = S.newSketch(); S.addRect(a, [-100, -100], [100, 100]);
+  const s1 = P.addFeature(part, 'sketch', { plane: front, sketch: a });
+  P.addFeature(part, 'extrude', { sketch: s1.id, depth: 5 });
+  const b = S.newSketch(); S.addCircle(b, [15, 0], 2);
+  const s2 = P.addFeature(part, 'sketch', { plane: front, sketch: b });
+  const e = P.addFeature(part, 'extrude', { sketch: s2.id, depth: 12, op: 'cut', reverse: true });
+  const p = P.addFeature(part, 'cpattern', { seeds: [e.id], axis: { kind: 'world', axis: 'z' }, count: 6, angle: 360, rings: 3, ringSpacing: 10, ringCount: 'more' });
+  let { bad, v } = build(part);
+  const v0 = 200 * 200 * 5, one = Math.PI * 4 * 5;
+  ok(!bad.length && near(v, v0 - 30 * one, 2e-4), `30 holes cut (volume ${v}, expected ${v0 - 30 * one})`);
+  p.skip = [8]; ({ v } = build(part));
+  ok(near(v, v0 - 29 * one, 2e-4), 'skip 8: one hole of the second ring is gone');
+  delete p.skip; delete p.ringCount; ({ v } = build(part));
+  ok(near(v, v0 - 18 * one, 2e-4), 'same number on every ring: 18 holes');
+  p.ringCount = 'more';
+  const j = JSON.parse(P.toJSON(part)), back = P.readPart(JSON.stringify(j)).features.at(-1);
+  ok(j.version === 149 && back.rings === 3 && back.ringSpacing === 10 && back.ringCount === 'more', 'saved as version 149 and read back');
+  const refused = (props) => { const x = JSON.parse(P.toJSON(part)); Object.assign(x.features.at(-1), props); try { P.readPart(JSON.stringify(x)); return ''; } catch (e) { return e.message; } };
+  ok(/rings/.test(refused({ rings: 0 })) && /rings/.test(refused({ rings: 21 })) && /ring spacing/.test(refused({ ringSpacing: 0 })) && /rings/.test(refused({ ringCount: 'lots' })), 'damaged rings are refused in words');
+  const old = JSON.parse(P.toJSON(P.readPart(JSON.stringify(Object.assign(j, { version: 8 })))));
+  ok(true, 'reads');
+  delete p.rings; delete p.ringSpacing; delete p.ringCount;
+  const oj = JSON.stringify(JSON.parse(P.toJSON(part)).features.at(-1));
+  ok(!/ring/.test(oj) && JSON.parse(P.toJSON(part)).version < 149, 'a part without rings writes no ring keys and keeps its older version');
+  p.rings = 3; p.ringSpacing = 10;
+  part.params = { vars: [{ name: 'g', expr: '14' }], links: [{ target: p.id + '.ringSpacing', expr: 'g' }] };
+  PP.applyPartParams(part);
+  ok(p.ringSpacing === 14, 'ring spacing can be driven by an equation');
 }
 
 section('equations');

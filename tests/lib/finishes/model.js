@@ -78,6 +78,8 @@ function cleanType(raw, errors, at) {
     const T = raw.tile || {}, length = num(T.length), width = num(T.width), joint = num(T.joint ?? DEFAULTS.joint), waste = num(T.waste ?? DEFAULTS.waste);
     if (length === null || width === null || !(length > 0) || !(width > 0) || length > LIMITS.tile || width > LIMITS.tile || joint === null || joint < 0 || joint > LIMITS.joint || waste === null || waste < 0 || waste > 100) return bad('tile');
     out.tile = { length, width, joint, waste, ...(str(T.texture) ? { texture: str(T.texture) } : {}) };
+    if (T.offcuts === true) out.tile.offcuts = true;   // written only when ticked: cut pieces come from the leftovers of earlier cuts (MW.1129)
+    if (T.directed === true) out.tile.directed = true;
     for (const [k, ok] of [['density', (v) => v > 0 && v <= 20], ['adhesive', (v) => v >= 0 && v <= 100], ['pack', (v) => Number.isInteger(v) && v >= 1 && v <= 100000]]) {   // written only when set
       if (T[k] === undefined || T[k] === null || T[k] === '') continue;
       const v = num(T[k]);

@@ -81,7 +81,7 @@ CivilCraft działa tylko na Twoim komputerze w obu przypadkach: otwieranie odczy
 
 1. Będąc online, kliknij {{ui:Save for offline}} na pasku aplikacji u góry.
 2. Przycisk pokazuje postęp („Zapisywanie 12 z 30”), a potem {{ui:Offline ready}}. CivilCraft jest mały (około 0,6 MB), więc zajmuje to chwilę. Zapisana kopia zawiera tę pomoc i przykładowy teren.
-3. Bez połączenia otwórz ten sam adres (lub zakładkę z nim). Wszystko działa, łącznie z {{ui:Open the sample site}}.
+3. Bez połączenia otwórz ten sam adres (lub zakładkę z nim). Wszystko działa, łącznie z {{ui:Try a sample file}}.
 
 Pozostałe stany przycisku:
 
@@ -91,7 +91,7 @@ Pozostałe stany przycisku:
 Kliknij {{ui:Offline ready}}, aby zobaczyć, kiedy zapisano kopię, z dwoma wyborami: {{ui:Save again (get the newest version)}} i {{ui:Remove the offline copy}}. Zapisz ponownie przed wizytą na placu, aby kopia odpowiadała najnowszej wersji. Więcej w [Tryb offline](common:offline).
 
 :::offline
-Jesteś teraz offline. Jeśli CivilCraft został zapisany do pracy offline, wszystko działa, łącznie z przykładowym terenem. Jeśli nie, pracuj dalej w tej karcie, ale nie przeładowuj jej, dopóki nie wrócisz online; bez zapisanej kopii {{ui:Open the sample site}} kończy się błędem „Nie udało się wczytać przykładu”.
+Jesteś teraz offline. Jeśli CivilCraft został zapisany do pracy offline, wszystko działa, łącznie z przykładowym terenem. Jeśli nie, pracuj dalej w tej karcie, ale nie przeładowuj jej, dopóki nie wrócisz online; bez zapisanej kopii {{ui:Try a sample file}} kończy się błędem „Nie udało się wczytać przykładu”.
 :::
 
 :::tip

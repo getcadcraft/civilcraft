@@ -27,6 +27,7 @@ an ambiguous `drive`, a script error) · **2** bad usage.
 | `rollback <part> [<feature> \| --steps n]` | bar up one feature (default), n, or above a feature |
 | `forward <part> [--steps n \| --end]` | bar down |
 | `report <file> [--json]` | the Open report of any file PartCraft opens, with the format's support level (`open-any.mjs`) |
+| `drawing <part> --out f.dxf\|.svg\|.dwg` | one view alone at true size (`--view front\|top\|right\|left\|back\|bottom\|iso`, `--no-hidden`, `--tangent on\|thin\|off`, `--overwrite`); exit 1: no solid, unknown view, file exists |
 | `convert <in> <out>` | to `.step .stp .stl .3mf .glb .3dm .partcraft.json`; exit 1 unreadable or no body |
 | `formats [--json]` | every format and its support level (`dev/open-formats.js`) |
 | `check <part> [--strict] [--no-build]` | the operator-discipline lint (below) |

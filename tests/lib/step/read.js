@@ -29,6 +29,7 @@
 import { scanStep, parseParams, parseComplex } from '../ifc/step.js';
 import * as G from './geom.js';
 import { edgePoints, faceTriangles, earcut } from './tess.js';
+import { readTrees } from './csg.js';
 
 export const MAX_BYTES = 300 * 1024 * 1024;
 export const MAX_ENTITIES = 8000000;
@@ -217,7 +218,7 @@ export function schemaOf(name) {
   return 'other';
 }
 
-export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
+export function readStep(input, { tol = null, wires: wantWires = false, treesOnly = false } = {}) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (bytes.length > MAX_BYTES) fail('step.err.too_big', { mb: Math.round(MAX_BYTES / 1048576) });
   let ix;
@@ -284,6 +285,10 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
     }
     if (!seen) note('step.note.no_units');
   }
+
+  // ---- 0.16: solids given as a tree of primitives and Booleans (csg.js); `treesOnly` stops here (no faces are read)
+  const trees = readTrees(R, ix, { unitMm, angle });
+  if (treesOnly) return { schema, schemaName, unitMm, angle, trees, notes, counts: { entities: ix.count } };
 
   // ---- geometry
   const memo = new Map();
@@ -787,7 +792,7 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
     }
     counts.wires = wires.length;
   }
-  if (!solids.length && !wires.length) fail(counts.faces ? 'step.err.no_faces_built' : 'step.err.no_solids');
+  if (!solids.length && !wires.length) { try { fail(counts.faces ? 'step.err.no_faces_built' : 'step.err.no_solids'); } catch (e) { e.trees = trees; throw e; } }
   let material = null;
   try {
     const got = pickMaterial(R, ix, designations, propertyReps, solids[0]?.solid);
@@ -795,7 +800,7 @@ export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
     if (got.noUnit) note('step.note.material_no_unit');
     if (got.count > 1) note('step.note.materials', { n: got.count });
   } catch { material = null; }   // the material never stops a file from opening
-  return { schema, schemaName, unitMm, angle, ...(uncertainty ? { uncertainty } : {}), tol, size, solids, notes, counts, ...(material ? { material } : {}), ...(wantWires ? { wires } : {}) };
+  return { schema, schemaName, unitMm, angle, ...(uncertainty ? { uncertainty } : {}), tol, size, solids, notes, counts, ...(material ? { material } : {}), ...(wantWires ? { wires } : {}), trees };
 }
 
 export { StepReadError, scanStep };

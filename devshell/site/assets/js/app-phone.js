@@ -95,7 +95,7 @@
   }
 
   var state = decide();
-  var bar = null, btnTools = null, btnPos = null, btnStatus = null;
+  var bar = null, btnTools = null, btnPos = null, btnStatus = null, btnMenu = null;
   var sheetBtns = new Map();     // sheet element → its bar button
   var openSheet = null;
 
@@ -170,6 +170,11 @@
         if (b === btnTools) { tools(prefs.tb !== 'open'); return; }
         if (b === btnPos) { toolbarAt(prefs.at === 'top' ? 'bottom' : 'top'); return; }
         if (b === btnStatus) { statusRow(prefs.st !== 'open'); return; }
+        if (b === btnMenu) {
+          var more = document.querySelector('details[data-bar-more]');
+          if (more) { more.open = !more.open; if (more.open) { var sm = more.querySelector('summary'); if (sm && sm.scrollIntoView) sm.scrollIntoView({ block: 'nearest' }); } }
+          return;
+        }
         sheetBtns.forEach(function (btn, sheet) { if (btn === b) toggle(sheet); });
       });
     }
@@ -189,6 +194,15 @@
       if (btnPos) btnPos.after(btnStatus); else bar.prepend(btnStatus);
     }
     if (btnStatus) btnStatus.hidden = !hasSt;
+    // The app menu (Settings, Help, Report a problem, Find…) is the hamburger in the top app bar. Keep it one tap away at the bottom
+    // too, so a clipped or scrolled-away top bar never leaves a phone without them (owner 2026-12-18).
+    if (!btnMenu) {
+      btnMenu = el('button', 'shell-phone-btn shell-phone-btn-menu', { type: 'button', 'data-phone-menu': '' });
+      iconLabel(btnMenu, 'bi-list', T('shell.phone.menu'));
+      btnMenu.title = T('shell.phone.menu');
+      btnMenu.setAttribute('aria-label', btnMenu.title);
+    }
+    if (bar.lastChild !== btnMenu) bar.append(btnMenu);
     paintToolButtons();
     paintStatusButton();
     // one button per sheet, in the app's order
@@ -409,6 +423,8 @@
     var vv = window.visualViewport;
     if (!root.classList.contains('cc-phone') || !vv) { root.style.removeProperty('--cc-vvh'); root.classList.remove('cc-kbd'); return; }
     root.style.setProperty('--cc-vvh', Math.round(vv.height) + 'px');
+    // the page itself never scrolls on a phone (a focused field or scrollIntoView could push the app bar under the status bar)
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
     var typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
     root.classList.toggle('cc-kbd', !!typing && vv.height < window.innerHeight - 120);
   }
@@ -534,6 +550,7 @@
   try { if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', afterTurn); } catch (e) { /* no Screen Orientation API */ }
   try { var portraitMq = matchMedia('(orientation: portrait)'); if (portraitMq.addEventListener) portraitMq.addEventListener('change', afterTurn); } catch (e) { /* old browsers */ }   // i18n-ignore (CSS)
   if (window.visualViewport) window.visualViewport.addEventListener('resize', viewport);
+  window.addEventListener('scroll', function () { if (root.classList.contains('cc-phone') && (window.scrollY || window.scrollX)) window.scrollTo(0, 0); }, { passive: true });
   document.addEventListener('focusin', viewport);
   document.addEventListener('focusout', function () { setTimeout(viewport, 50); });
   layout();

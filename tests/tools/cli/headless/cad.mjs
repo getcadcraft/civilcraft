@@ -185,7 +185,17 @@ export class CadSession {
   }
 
   /** A PDF (or with svg: true an SVG) of a sheet (layout) or of the model. */
-  plot(o = {}) { return o.svg ? M.A.plotSvg(this.doc, o) : M.A.plotPdf(this.doc, o); }
+  plot(o = {}) { return o.png ? this.plotPng(o) : o.svg ? M.A.plotSvg(this.doc, o) : M.A.plotPdf(this.doc, o); }
+
+  /** MW.1198: a PNG of a sheet or of the model (cad-raster.mjs). `dpi` 50 to 600, default 150. → {bytes, sheet, width, height, dpi, pictures, missingGlyphs} */
+  async plotPng(o = {}) {
+    const dpi = o.dpi == null ? 150 : +o.dpi;
+    if (!(dpi >= 50 && dpi <= 600)) throw new Error('--dpi is between 50 and 600 (default 150).');
+    const { list, sheet } = M.A.plotList(this.doc, o);
+    const { rasterPlot } = await import('./cad-raster.mjs');
+    const r = await rasterPlot(list, { dpi, pen: +o.pen || 0.25 });
+    return { ...r, sheet, list };
+  }
 
   /** The 3D model as OpenUSD bytes (agents.js drawingUsd, as the live window). */
   usd(o = {}) { return M.A.drawingUsd(this.doc, o); }

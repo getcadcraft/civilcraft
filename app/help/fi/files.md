@@ -81,7 +81,7 @@ CivilCraft toimii aina vain tietokoneellasi: avaaminen lukee tiedoston selaimess
 
 1. Kun olet yhteydessä, napsauta sovelluspalkin yläosassa {{ui:Save for offline}}.
 2. Painike laskee ylöspäin (”Tallennetaan 12 / 30”) ja näyttää sitten {{ui:Offline ready}}. CivilCraft on pieni (noin 0.6 MB), joten tähän menee hetki. Tallennettuun kopioon kuuluu tämä ohje ja esimerkkityömaa.
-3. Ilman yhteyttä avaa sama osoite (tai sen kirjanmerkki). Kaikki toimii, myös {{ui:Open the sample site}}.
+3. Ilman yhteyttä avaa sama osoite (tai sen kirjanmerkki). Kaikki toimii, myös {{ui:Try a sample file}}.
 
 Painikkeen muut tilat:
 
@@ -91,7 +91,7 @@ Painikkeen muut tilat:
 Napsauta {{ui:Offline ready}}, jos haluat nähdä, milloin kopio tallennettiin; siinä on kaksi vaihtoehtoa: {{ui:Save again (get the newest version)}} ja {{ui:Remove the offline copy}}. Tallenna uudelleen ennen työmaakäyntiä, jotta kopio vastaa uusinta versiota. Lisätietoja: [Offline](common:offline).
 
 :::offline
-Olet nyt offline-tilassa. Jos CivilCraft tallennettiin offline-käyttöön, kaikki toimii, myös esimerkkityömaa. Jos ei, voit jatkaa työskentelyä tässä välilehdessä, mutta älä lataa sitä uudelleen ennen kuin olet yhteydessä; ilman tallennettua kopiota {{ui:Open the sample site}} epäonnistuu viestillä ”Esimerkkiä ei voitu ladata”.
+Olet nyt offline-tilassa. Jos CivilCraft tallennettiin offline-käyttöön, kaikki toimii, myös esimerkkityömaa. Jos ei, voit jatkaa työskentelyä tässä välilehdessä, mutta älä lataa sitä uudelleen ennen kuin olet yhteydessä; ilman tallennettua kopiota {{ui:Try a sample file}} epäonnistuu viestillä ”Esimerkkiä ei voitu ladata”.
 :::
 
 :::tip

@@ -44,7 +44,7 @@ try {
   ok(await pc(() => window.partcraft.part.features.length === 0), 'a new part: no sketch, no feature');
   await page.click('.pc-tools [data-features-menu] summary');
   const items = await page.$$eval('.pc-tools [data-features-menu] [data-cmd^="shape-"]', (b) => b.map((x) => x.textContent.trim()));
-  ok(items.join() === 'Box,Cylinder,Cone,Sphere,Torus,Tube,Pyramid,Wedge,Ellipsoid', 'the Features > More menu lists the nine ready shapes (MW.166): ' + items.join(', '));
+  ok(items.join() === 'Box,Cylinder,Cone,Sphere,Torus,Tube,Pyramid,Wedge,Ellipsoid,Dome', 'the Features > More menu lists the ten ready shapes (MW.166, MW.1138): ' + items.join(', '));
   await page.click('.pc-tools [data-features-menu] summary');
 
   // 1. Box on the top plane, no sketch
@@ -181,6 +181,79 @@ try {
   await page.mouse.move(cx0 + 5, cy0 + 4); await page.waitForTimeout(300); await page.mouse.click(cx0 + 5, cy0 + 4); await settle();
   f = await feat(await idAt(1));
   ok(f && f.kind === 'cylinder' && f.plane.feature === B3 && f.plane.face === 'end' && f.at[0] === 0 && f.at[1] === 0, 'MW.268: a click near the center dot stands the cylinder on the center: at ' + JSON.stringify(f?.at));
+
+  // 8. MW.1049: foot and top flares on a Box, a Cylinder and a solid bar
+  console.log('\n== MW.1049 foot and top flares');
+  {
+    const pi = Math.PI, roundRing = (R, sz) => 2 * pi * (R * sz * sz * (1 - pi / 4) + sz ** 3 * (5 / 6 - pi / 4)), chamRing = (R, sz, hh) => pi * hh / 3 * ((R + sz) ** 2 + (R + sz) * R + R * R) - pi * R * R * hh;
+    const feats = (list) => JSON.stringify({ format: 'partcraft', version: 8, name: 'Flares', units: 'mm', resolution: 64, seq: list.length + 1, rollback: null, features: list });
+    const sh = (id, name, kind, extra) => ({ id, type: 'shape', name, kind, plane: { kind: 'base', name: 'top' }, at: [0, 0], angle: 0, op: 'add', reverse: false, ...extra });
+    const openParts = async (list) => { await pc((t) => window.partcraft.openText(t, 'Flares.partcraft.json'), feats(list)); await settle(); };
+    const plate = sh('f1', 'Box1', 'box', { centred: true, length: 60, width: 40, height: 5 });
+    const post = sh('f2', 'Cylinder1', 'cylinder', { plane: { kind: 'face', feature: 'f1', face: 'end' }, diameter: 20, height: 30 });
+    await openParts([plate, post]);
+    await page.click('.pc-tree [data-id="f2"]'); await page.waitForTimeout(250);
+    await setField('f2.footFlare', 4);
+    let s = await state1(), f = await feat('f2'), wantA = 12000 + CYL(20, 30) + roundRing(10, 4);
+    ok(f.footFlare === 4 && !s.bad.length && s.closed && near(s.vol, wantA, wantA * 0.003), `post on the plate, foot flare 4 Rounded: one closed solid, volume ${s.vol.toFixed(1)} vs ${wantA.toFixed(1)}`);
+    ok((await page.textContent('[data-props]')).includes('Flares') && s.n === 2, 'Properties shows a Flares group; the history still has 2 features (no fillet step)');
+    ok(s.names.includes('f2.foot') && s.names.filter((x) => x === 'f2.foot').length === 1, 'the flare is a named face: f2.foot');
+    // click the flare: it is picked as one face
+    await pc(() => window.partcraft.view.view('iso')); await page.waitForTimeout(300);
+    const deck = await pc(() => window.partcraft.regen.faces.find((x) => x.name === 'f1.end').at);
+    let pkf = null;
+    for (const [dx, dz] of [[12.6, 0], [0, 12.6], [-12.6, 0], [0, -12.6]]) {   // a point on the sweep, 2.6 out from the wall (0.25 above the plate), seen from some side
+      const [fx, fy] = await toPage([deck[0] + dx, deck[1] + 0.25, deck[2] + dz]); await page.mouse.move(fx, fy); await page.waitForTimeout(150); await page.mouse.click(fx, fy); await page.waitForTimeout(300);
+      pkf = await pc(() => { const k = window.partcraft.pick; return k ? { kind: k.kind, name: k.ref?.name || k.info?.name, type: k.info?.type } : null; });
+      if (pkf && pkf.name === 'f2.foot') break;
+    }
+    ok(pkf && pkf.name === 'f2.foot', 'a click on the flare picks it as one face: ' + JSON.stringify(pkf));
+    await shot('mw1049-1-foot');
+    await page.click('.pc-tree [data-id="f2"]'); await page.waitForTimeout(250);
+    await setField('f2.diameter', 26);
+    await pc(async () => { window.partcraft.host.commit('Move', () => { const g = window.partcraft.part.features.find((x) => x.id === 'f2'); g.at = [8, 3]; }); }); await settle();
+    s = await state1(); const wantB = 12000 + CYL(26, 30) + roundRing(13, 4);
+    ok(!s.bad.length && s.closed && s.n === 2 && near(s.vol, wantB, wantB * 0.003), `diameter 26, moved: the flare follows (${s.vol.toFixed(1)} vs ${wantB.toFixed(1)}), no new step`);
+    await setField('f2.diameter', 20);
+    await page.click('.pc-tree [data-id="f2"]'); await page.waitForTimeout(250);
+    await setField('f2.topFlare', 2);
+    await page.locator('[data-props] select', { has: page.locator('option[value="chamfer"]') }).nth(1).selectOption('chamfer'); await settle();
+    await setField('f2.topFlareHeight', 3);
+    s = await state1(); f = await feat('f2'); const wantC = 12000 + CYL(20, 30) + roundRing(10, 4) + chamRing(10, 2, 3);
+    ok(f.topFlare === 2 && f.topFlareKind === 'chamfer' && f.topFlareHeight === 3 && !s.bad.length && near(s.vol, wantC, wantC * 0.003) && s.names.includes('f2.top'), `top flare 2 Chamfer, height 3: volume ${s.vol.toFixed(1)} vs ${wantC.toFixed(1)}; f2.top named`);
+    await shot('mw1049-2-top');
+    // refusals in words
+    await setField('f2.topFlareHeight', 27); f = await feat('f2');
+    ok(f.topFlareHeight === 3, 'a top flare height that with the foot flare reaches the height is refused (kept at ' + f.topFlareHeight + ')');
+    const bodyTxt = await page.textContent('body');
+    ok(/lower than the shape/.test(bodyTxt), 'the refusal is said in words');
+    // a cone has no Flares group
+    await openParts([sh('f1', 'Cone1', 'cone', { diameter: 20, diameter2: 10, height: 15 })]);
+    await page.click('.pc-tree [data-id="f1"]'); await page.waitForTimeout(250);
+    ok(!(await page.textContent('[data-props]')).includes('Flares'), 'a cone shows no Flares group');
+    // box with rounded corners, hexagon bar, a flared pocket
+    await openParts([sh('f1', 'Box1', 'box', { centred: true, length: 30, width: 20, height: 20, radius: 3, footFlare: 3 })]);
+    s = await state1(); const wantD = (30 * 20 - (4 - pi) * 9) * 20;
+    ok(!s.bad.length && s.closed && s.vol > wantD + 20, `rounded box, foot flare 3: closed, volume ${s.vol.toFixed(1)} above the plain ${wantD.toFixed(1)}`);
+    await shot('mw1049-3-box');
+    await openParts([sh('f1', 'Tube1', 'tube', { diameter: 20, wall: 2, height: 20, outer: 'hex', across: 20, inner: 'none', footFlare: 2, footFlareKind: 'chamfer' })]);
+    s = await state1(); const tn = Math.tan(pi / 6), wantE = 6 * 100 * tn * 20 + 2 * (12 * 10 * tn * 2 / 2 + 6 * tn * 4 / 3);
+    ok(!s.bad.length && s.closed && near(s.vol, wantE, wantE * 0.001), `hexagon bar, foot chamfer 2: volume ${s.vol.toFixed(2)} vs ${wantE.toFixed(2)}`);
+    ok(s.names.filter((x) => x === 'f1.foot').length === 1, 'the hexagon flare is one named face');
+    await shot('mw1049-4-hex');
+    await openParts([sh('f1', 'Box1', 'box', { centred: true, length: 60, width: 60, height: 40 }), sh('f2', 'Cylinder1', 'cylinder', { plane: { kind: 'face', feature: 'f1', face: 'end' }, op: 'cut', diameter: 20, height: 30, footFlare: 4 })]);
+    s = await state1(); const wantF = 144000 - CYL(20, 30) - roundRing(10, 4);
+    ok(!s.bad.length && s.closed && near(s.vol, wantF, wantF * 0.002), `flared pocket (a Cut): ${s.vol.toFixed(1)} vs ${wantF.toFixed(1)}`);
+    await shot('mw1049-5-pocket');
+    // save and open again; a part without a flare has no new field
+    const txt = await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); return P.toJSON(window.partcraft.part); });
+    ok(JSON.parse(txt).version === 145, 'saved with a flare: file version 145');
+    await pc((t) => window.partcraft.openText(t, 'Again.partcraft.json'), txt); await settle();
+    const s2 = await state1(); ok(!s2.bad.length && near(s2.vol, wantF, wantF * 0.002), 'open again: the same solid ' + s2.vol.toFixed(1));
+    await openParts([plate, post]);
+    const t2 = await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); return P.toJSON(window.partcraft.part); });
+    ok(!/footFlare|topFlare/.test(t2), 'a part with no flare has no flare field in its file');
+  }
 
   // 9. Exact Solids on: falls back, said so
   console.log('\n== Exact Solids on: the mesh kernel builds the shapes, never called exact');

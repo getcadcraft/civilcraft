@@ -93,7 +93,7 @@ Alati za GIS se učitavaju prvi put kada upotrebite jedno od ovih dugmadi, otvor
 
 | Dugme | Gde | Šta radi |
 |---|---|---|
-| {{ui:Open the sample site}} | Kutija na praznom planu | Učitava primer geodetskog snimka (potrebna je veza, osim ako je CivilCraft sačuvan za rad van mreže) |
+| {{ui:Try a sample file}} | Kutija na praznom planu | Učitava primer geodetskog snimka (potrebna je veza, osim ako je CivilCraft sačuvan za rad van mreže) |
 | {{ui:Remove the boundary}} | Leva ploča, Teren | Uklanja spoljnu granicu |
 | {{ui:Remove drawn breaklines}} | Leva ploča, Teren | Uklanja svaku liniju loma nacrtanu alatom (ne grupe linija loma) |
 | {{ui:Rebuild the surface from the points}} | Leva ploča, Teren (samo površina iz LandXML-a) | Odbacuje LandXML TIN i gradi iz tačaka; ne može se opozvati |

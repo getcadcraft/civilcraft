@@ -19,6 +19,8 @@
  * kernel's own error. Exit code 1 when any case fails.
  */
 import { create, modulePath } from './engine-node.mjs';
+import { createSmlibEngine } from '../../lib/kernel-smlib/index.js';
+import { pathToFileURL } from 'node:url';
 import * as CV from '../../lib/kernel-smlib/curves.js';
 import { immaterialEdges, ccBrep, ccCurve, ccSurface, Refused } from '../../lib/kernel-smlib/convert.js';
 import * as N from '../../lib/nurbs/index.js';
@@ -638,7 +640,7 @@ async function contractChecks() {
   const out = [], ok = (name, cond, detail) => out.push({ name, pass: !!cond, detail: cond ? '' : (detail || '') });
   const code = (f) => { try { f(); return 'no error'; } catch (e) { return e.code + (e.vars && e.vars.cap ? ':' + e.vars.cap : '') + (e.vars && e.vars.why ? ':' + e.vars.why : ''); } };
   const fresh = create();
-  ok('shape: id, contract 1, caps, every method', fresh.id === 'smlib' && fresh.contract === 1 && typeof fresh.caps === 'object' && ['ready', 'primitive', 'boolean', 'tessellate', 'measure', 'faces', 'edges', 'toStep', 'fromStep', 'exportSolid', 'importSolid', 'feature', 'dispose'].every((k) => typeof fresh[k] === 'function'));
+  ok('shape: id, contract 1, caps, every method', fresh.id === 'smlib' && fresh.contract === 1 && typeof fresh.caps === 'object' && ['ready', 'primitive', 'boolean', 'tessellate', 'measure', 'faces', 'edges', 'toStep', 'fromStep', 'exportSolid', 'importSolid', 'feature', 'heal', 'dispose'].every((k) => typeof fresh[k] === 'function'));
   ok('not loaded until ready(): loaded false, caps.loaded false', fresh.loaded === false && fresh.caps.loaded === false);
   ok('a call before ready() → krn.err.not_ready', code(() => fresh.primitive('box', { corner: [0, 0, 0], size: [1, 1, 1] })) === 'krn.err.not_ready', code(() => fresh.primitive('box', { corner: [0, 0, 0], size: [1, 1, 1] })));
   ok('ready() resolves to the engine, twice', (await fresh.ready()) === fresh && (await fresh.ready()) === fresh && fresh.loaded && fresh.caps.loaded);
@@ -676,6 +678,67 @@ async function contractChecks() {
   ok('importSolid with nothing it understands → krn.err.no_format', code(() => E.importSolid({ format: 'krn-solid', v: 1, mesh: x.mesh })) === 'krn.err.no_format');
   const live1 = E.live(); E.dispose(); fresh.dispose(); const live2 = E.live();
   ok('dispose() with no argument frees everything (counted in the module)', live1.native > 0 && live2.native === 0 && live2.handles === 0, JSON.stringify([live1, live2]));
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------ heal (MW.1192)
+
+/** The kernel's own repair through the contract's heal: a filleted block, bodies damaged the way importSolid takes them, a repair
+ *  the kernel refuses, and a build without the call. Run as `node test.mjs heal`. */
+async function healChecks() {
+  const out = [], ok = (name, cond, detail) => out.push({ name, pass: !!cond, detail: cond ? '' : (detail || '') });
+  const code = (f) => { try { f(); return 'no error'; } catch (e) { return e.code + (e.vars && e.vars.cause ? ':' + e.vars.cause : ''); } };
+  const rel = (a, b) => Math.abs(a - b) / Math.abs(b);
+  const mod = () => import(pathToFileURL(modulePath).href).then((m) => m.default());
+  // a build without the call: no_heal, caps 'none', never a raw error (also run on the module with the call hidden)
+  const bare = createSmlibEngine({ load: () => mod().then((m) => ({ ...m, heal: undefined })) }); await bare.ready();
+  const b0 = bare.primitive('box', { corner: [0, 0, 0], size: [10, 10, 10], name: 'b' });
+  ok('a build without the call: caps.heal none, heal → krn.err.no_heal', bare.caps.heal === 'none' && code(() => bare.heal(b0.solid, {})) === 'krn.err.no_heal', bare.caps.heal + ' ' + code(() => bare.heal(b0.solid, {})));
+  bare.dispose();
+  if (E.caps.heal === 'none') { ok('this build carries the repair call', false, 'caps.heal is none on ' + modulePath); return out; }
+  const live = () => E.live().native;
+  // 1. a filleted block (K.1 part, fillet-1)
+  const base = E.primitive('box', { corner: [0, 0, 0], size: [50, 50, 50], name: 'b' });
+  const f = E.feature('fillet', base.solid, { edges: [{ faces: ['b.ymin', 'b.zmin'] }], radius: 5, name: 'r' });
+  const n0 = live(), h = E.heal(f.solid, {});
+  const R = h.report || {};
+  ok('filleted block: Result with the solid, valid before and after, volume within the gate, every count 0',
+    h.ok && h.solid && R.validBefore === true && R.validAfter === true && rel(h.volume, f.volume) <= GATE && R.sewn === 0 && R.facesDropped === 0 && R.verticesMerged === 0 && R.freeBefore === 0 && R.freeAfter === 0,
+    JSON.stringify(R));
+  ok('filleted block: the rounds stay as built (faces, edges, names, exact)', h.faces === f.faces && h.edges === f.edges && h.method === f.method && E.faces(h.solid).faces.map((x) => x.name).join() === E.faces(f.solid).faces.map((x) => x.name).join(), h.faces + '/' + f.faces);
+  ok('filleted block: nothing leaked (liveCount before and after)', live() === n0, n0 + ' → ' + live());
+  ok('the report has no joinDist (the repair takes no distance) and opts.join is refused', !('joinDist' in R) && code(() => E.heal(f.solid, { join: 0.05 })) === 'krn.err.args');
+  const sh = E.feature('shell', base.solid, { open: ['b.zmax'], thickness: 4, name: 's' });
+  const hs = E.heal(sh.solid, {});
+  ok('a shelled block heals the same way, same volume', hs.ok && hs.report.validAfter && rel(hs.volume, sh.volume) <= GATE && hs.faces === sh.faces, JSON.stringify(hs.report));
+  // 2. bodies damaged the way importSolid takes them: the kernel's own import and repair put a body right; the report matches a read-back
+  const topo = () => JSON.parse(JSON.stringify(E.topology(base.solid)));
+  const plain = (t) => ({ format: 'krn-solid', v: 1, 'krn.topo': { vertices: t.vertices, edges: t.edges.map(({ c, t: tt, v }) => ({ c, t: tt, v })), faces: t.faces.map(({ name, s: sr, out: o, loops }) => ({ name, s: sr, out: o, loops })) } });
+  const damage = { 'a gap at a corner (1e-6 mm)': (t) => { t.vertices[0][0] += 1e-6; }, 'a gap at a corner (1e-4 mm)': (t) => { t.vertices[0][0] += 1e-4; },
+    'a face turned (loop reversed)': (t) => { t.faces[0].loops = t.faces[0].loops.map((l) => l.slice().reverse().map((x) => -x)); }, 'a face turned (outward flag)': (t) => { t.faces[0].out = -t.faces[0].out; } };
+  for (const [label, mut] of Object.entries(damage)) {
+    const t = topo(); mut(t);
+    let im; try { im = E.importSolid(plain(t), {}); } catch (e) { ok(label + ': the damaged topology came in', false, e.code + ' ' + JSON.stringify(e.vars).slice(0, 200)); continue; }
+    const before = { topo: E.topology(im.solid), st: E.stats ? null : null }, nn = live();
+    const r = E.heal(im.solid, {}), tp = E.topology(r.solid), freeNow = tp.edges.filter((e2, i) => tp.faces.reduce((c, fc) => c + fc.loops.reduce((c2, l) => c2 + l.filter((x) => Math.abs(x) - 1 === i).length, 0), 0) < 2).length;
+    ok(label + ': after heal valid, closed, volume as expected', r.report.validAfter === true && r.report.freeAfter === 0 && freeNow === 0 && tp.solid === true && rel(r.volume, 125000) <= GATE, JSON.stringify(r.report) + ' solid ' + tp.solid + ' vol ' + r.volume);
+    ok(label + ': the counts match a read-back before and after', r.report.facesBefore === before.topo.faces.length && r.report.facesAfter === tp.faces.length && r.report.edgesBefore === before.topo.edges.length && r.report.edgesAfter === tp.edges.length && r.report.verticesBefore === before.topo.vertices.length && r.report.verticesAfter === tp.vertices.length, JSON.stringify(r.report));
+    ok(label + ': no handle left over', (r.solid === im.solid ? live() === nn : live() === nn + 1), nn + ' → ' + live());
+    if (r.solid !== im.solid) E.dispose(r.solid);
+    E.dispose(im.solid);
+  }
+  // an open set of faces (a face missing) never becomes a handle: the kernel's own stitch refuses it with a code
+  const t3 = topo(); t3.faces.splice(0, 1); const nOpen = live();
+  ok('a body with a face missing is refused at import (krn.err.failed import_open), no handle', code(() => E.importSolid(plain(t3), {})) === 'krn.err.failed:import_open' && live() === nOpen);
+  // 3. a repair the kernel refuses: its status comes back as krn.err.failed, the solid is untouched, no handle leaks (the module's heal is made to answer a status)
+  const failing = createSmlibEngine({ load: () => mod().then((m) => ({ ...m, heal: () => JSON.stringify({ ok: false, code: 'krn.err.failed', status: 2060, where: 'heal', trace: [] }) })) }); await failing.ready();
+  const fb = failing.primitive('box', { corner: [0, 0, 0], size: [20, 20, 20], name: 'b' }), l0 = failing.live().native;
+  let err = null; try { failing.heal(fb.solid, {}); } catch (e) { err = e; }
+  ok('a refused repair: krn.err.failed with the kernel status, the solid untouched, liveCount the same',
+    err && err.code === 'krn.err.failed' && err.vars && err.vars.vars && err.vars.vars.status === 2060 && failing.live().native === l0 && rel(failing.measure(fb.solid).volume, 8000) <= GATE, err ? JSON.stringify(err.vars) : 'no error');
+  failing.dispose();
+  ok('a handle of another engine → krn.err.handle', code(() => E.heal(Object.freeze({ engine: 'nurbs', n: 1 }), {})) === 'krn.err.handle');
+  E.dispose(); ok('everything freed', E.live().native === 0 && E.live().handles === 0, JSON.stringify(E.live()));
   return out;
 }
 
@@ -737,6 +800,12 @@ if (!want.length || want.includes('contract')) {
   if (!E.loaded) await E.ready();
   contract = await contractChecks();
   for (const c of contract) { if (asJson) console.log(JSON.stringify({ case: 'contract:' + c.name, pass: c.pass, detail: c.detail })); else console.log((c.pass ? 'pass  ' : 'FAIL  ') + 'contract: ' + c.name + (c.detail ? '\n        ' + c.detail : '')); }
+}
+if (!want.length || want.includes('heal')) {
+  if (!E.loaded) await E.ready();
+  const hr = await healChecks();
+  for (const c of hr) { if (asJson) console.log(JSON.stringify({ case: 'heal:' + c.name, pass: c.pass, detail: c.detail })); else console.log((c.pass ? 'pass  ' : 'FAIL  ') + 'heal: ' + c.name + (c.pass ? '' : '  ' + c.detail)); }
+  contract = contract.concat(hr.map((c) => ({ ...c, name: 'heal: ' + c.name })));
 }
 const required = rows.filter((r) => !r.extra), failed = required.filter((r) => !r.pass), extraFailed = rows.filter((r) => r.extra && !r.pass), contractFailed = contract.filter((c) => !c.pass);
 if (!asJson) {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// gpu-with: public_html/assets/apps/partcraft/dev
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-part-notes.mjs — 0.13 MW.65: numbered notes pinned to the part, in headless Chromium by clicks (mesh kernel, PC_EXACT=0):
@@ -285,6 +286,97 @@ export async function run(h) {
   await pc((t) => window.partcraft.openText(t, 'NotesAsm.partcraft-asm.json'), savedAsm);
   await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(400);
   ok((await pc(() => (window.partcraft.asm.notes || []).length)) === 1 && (await page.$$('[data-note-row]')).length === 3, 'reopened: the note is there');
+  {
+  // ------------------------------------------------------------------------------------------------ 0.16 MW.1148: notes on a feature, a parameter and the whole part
+  console.log('\n== 0.16 MW.1148: notes on a feature, a parameter, the whole part');
+  const json2 = await pc(() => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Notes2');
+    const a = S.newSketch(); S.addRect(a, [0, 0], [60, 40]);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: a });
+    const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 20 });
+    const b = S.newSketch(); S.addPoint(b, 30, 20);
+    const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: b });
+    P.addFeature(part, 'hole', { sketch: s2.id, kind: 'simple', d: 8, depth: 20, through: true });
+    part.params = { vars: [{ name: 'width', expr: '60' }, { name: 'depth', expr: '20' }], links: [] };
+    return JSON.stringify(part);
+  });
+  await pc((t) => window.partcraft.openText(t, 'Notes2.partcraft.json'), json2);
+  await built(); await page.waitForTimeout(300);
+  const holeId = await pc(() => window.partcraft.part.features.find((f) => f.type === 'hole').id);
+  const holeName = await pc(() => window.partcraft.part.features.find((f) => f.type === 'hole').name);
+  const rowText = (n) => page.evaluate((n) => document.querySelector(`[data-note-row="${n}"]`)?.textContent || '', n);
+  const notes2 = () => pc(() => (window.partcraft.part.notes || []).map((n) => ({ n: n.n, kind: n.on.kind, ref: n.on.ref, lost: n.lost, at: n.at, done: n.done })));
+  const keepNote = async (text) => { await page.waitForSelector('[data-note-input]'); await page.fill('[data-note-input]', text); await page.press('[data-note-input]', 'Enter'); await page.waitForTimeout(200); };
+  const undo2 = async () => { await pc(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await page.waitForTimeout(150); };
+  const okDialogs = async () => { for (const b of await page.$$('[data-confirm-ok], [data-dialog-ok]')) await b.click().catch(() => {}); await rebuilt(); };
+  // goal 1: the feature menu
+  await page.click(`[role="treeitem"][data-id="${holeId}"]`, { button: 'right' });
+  await page.waitForSelector('[data-step-look]');
+  await page.locator('[data-step-look] >> text=Add note').first().waitFor({ timeout: 5000 }).catch(() => {});
+  ok((await page.locator('[data-step-look] >> text=Add note').count()) > 0, 'the hole\'s menu has Add note');
+  await page.locator('[data-step-look] >> text=Add note').first().click();
+  await keepNote('check the hole size');
+  let nn = await notes2();
+  ok(nn.length === 1 && nn[0].kind === 'feature' && nn[0].ref.feature === holeId && nn[0].at === undefined, 'a feature note, no place');
+  ok((await rowText(1)).includes('Feature: ' + holeName), 'the Notes panel reads Feature: ' + holeName);
+  ok((await page.$$('[data-note-id]')).length === 0, 'no marker in the view');
+  await page.click('[role="treeitem"][data-id="' + (await pc(() => window.partcraft.part.features[0].id)) + '"]');
+  await page.click('[data-note-row="1"]'); await page.waitForTimeout(200);
+  ok((await page.getAttribute(`[role="treeitem"][data-id="${holeId}"]`, 'aria-selected')) === 'true', 'a click on the note selects the hole in the tree');
+  // goal 2: a parameter
+  await page.click('[data-tab="params"]'); await page.waitForTimeout(200);
+  await page.click('[data-add-note="width"]');
+  await keepNote('why 60?');
+  await page.click('[data-add-note="depth"]');
+  await keepNote('depth is for the lid');
+  ok((await rowText(2)).includes('Parameter: width') && (await rowText(3)).includes('Parameter: depth'), 'the notes read Parameter: width and Parameter: depth');
+  await page.click('[data-tab="props"]'); await page.waitForTimeout(100);
+  await page.click('[data-note-row="2"]'); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => !!document.querySelector('tr.is-shown[data-var="width"]')), 'a click on the note opens the Parameters tab with the row marked');
+  // rename follows, in one undo step
+  await page.fill('tr[data-var="width"] input[type="text"]', 'w2'); await page.press('tr[data-var="width"] input[type="text"]', 'Enter'); await rebuilt();
+  nn = await notes2();
+  ok(nn[1].ref.name === 'w2' && !nn[1].lost && (await rowText(2)).includes('Parameter: w2'), 'rename the parameter: the note follows (Parameter: w2)');
+  await undo2(); await rebuilt();
+  nn = await notes2();
+  ok(nn[1].ref.name === 'width' && !nn[1].lost, 'one undo step brings the name and the note back');
+  // goal 3: the whole part
+  await page.click('[data-notes-whole]');
+  await keepNote('overall: print upright');
+  nn = await notes2();
+  ok(nn.length === 4 && nn[3].kind === 'part' && nn[3].n === 4 && (await rowText(4)).includes('Whole part'), 'Note on the whole part reads Whole part, number 4');
+  // goal 5: tick, For the assistant, undo
+  const idOf = (i) => pc((i) => window.partcraft.part.notes[i].id, i);
+  await page.check('[data-note-done="' + (await idOf(2)) + '"]'); await page.waitForTimeout(100);
+  await page.check('[data-note-ai="' + (await idOf(0)) + '"]'); await page.waitForTimeout(100);
+  nn = await notes2();
+  ok(nn[2].done && (await pc(() => window.partcraft.part.notes[0].ai)) === true, 'ticked done and For the assistant');
+  await undo2(); await undo2(); await page.waitForTimeout(150);
+  nn = await notes2();
+  ok(!nn[2].done && !(await pc(() => window.partcraft.part.notes[0].ai)), 'each tick is one undo step');
+  // goal 6: lost and found again
+  await page.click(`[role="treeitem"][data-id="${holeId}"]`); await page.keyboard.press('Delete'); await okDialogs();
+  nn = await notes2();
+  ok(nn[0].lost === true && !nn[3].lost, 'the hole deleted: its note is Lost, the whole-part note is not');
+  ok((await rowText(1)).includes('Lost'), 'the panel says Lost');
+  await undo2(); await rebuilt();
+  nn = await notes2();
+  ok(nn[0].lost === false, 'undo: found again');
+  await page.click('[data-tab="params"]'); await page.waitForTimeout(150);
+  await page.click('tr[data-var="depth"] button.is-danger'); await okDialogs();
+  nn = await notes2();
+  ok(nn[2].lost === true, 'the parameter deleted: its note is Lost');
+  await undo2(); await rebuilt();
+  nn = await notes2();
+  ok(nn[2].lost === false, 'undo: found again');
+  // goal 7: save and reopen
+  const saved2 = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  await pc((t) => window.partcraft.openText(t, 'Notes2b.partcraft.json'), saved2); await built(); await page.waitForTimeout(300);
+  const nn2 = await notes2();
+  ok(nn2.length === 4 && JSON.stringify(nn2.map((n) => n.kind)) === JSON.stringify(['feature', 'param', 'param', 'part']), 'save and reopen: the four notes are there');
+  await shot('notes-8-kinds');
+  }
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join(' | ') : ''));
 }
 

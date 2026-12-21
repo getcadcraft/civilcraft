@@ -255,5 +255,66 @@ ok(M.partScene({ name: 'x\nv 1 1 1' }, mesh).objects[0].color === F.resolveAppea
   else ok(false, 'chord: the box builds (' + [...cube.results.values()].map((r) => r.message || r.status).join() + ')');
 }
 
+// ---- 0.16 MW.1087: VRML and AMF (writers of lib/meshfmt, copied into io/meshfmt/), read back with the readers
+{
+  const LIB = path.resolve(DEV, '../../../../../lib/meshfmt');
+  const { readVrml } = await import(LIB + '/read-vrml.js'), { readAmf } = await import(LIB + '/read-amf.js'), { measure } = await import(LIB + '/core.js');
+  ok(M.MESH_KINDS.includes('wrl') && M.MESH_KINDS.includes('amf') && M.MESH_KINDS.indexOf('amf') === M.MESH_KINDS.indexOf('wrl') + 1, 'MESH_KINDS lists wrl and amf after ply');
+  const a = boxMesh(40, 20, 10), b = boxMesh(10, 10, 10), two = { positions: Float32Array.from([...a.positions, ...b.positions.map((v, i) => v + (i % 3 === 0 ? 50 : 0))]), indices: Uint32Array.from([...a.indices, ...b.indices.map((v) => v + 8)]) };
+  two.triFace = Int32Array.from([...Array(12).fill(0), ...Array(12).fill(1)]);
+  const regen = { faceBody: ['f1', 'f2'], bodies: [{ id: 'f1' }, { id: 'f2', colour: '#00aa00' }] };
+  const sc = M.bodyScene({ name: 'Pair', features: [], studies: { render: { finish: 'paint-gloss', color: '#ff8000' } } }, regen, two, 'Pair');
+  ok(sc.objects.length === 2 && sc.objects[0].color === '#ff8000' && sc.objects[1].color === '#00aa00' && sc.objects[0].mesh.indices.length === 36, 'two bodies: two objects, each in its color');
+  ok(M.bodyScene(part, { faceBody: ['f1'] }, { ...mesh, triFace: Int32Array.from(Array(12).fill(0)) }, 'x').objects.length === 1, 'one body: one object');
+  // VRML, millimeters
+  const w = M.writeMesh('wrl', sc, 'Pair'), wt = text(w.data);
+  ok(w.ext === 'wrl' && w.objects === 2 && w.triangles === 24 && wt.startsWith('#VRML V2.0 utf8') && (wt.match(/DEF /g) || []).length === 2 && !/rotation/.test(wt), 'WRL: header, two DEF shapes, Y up with no turn');
+  const r = await readVrml(w.data), mm = measure(r);
+  ok(r.meshes.length === 2 && mm.tris === 24 && Math.abs(mm.max[0] - 60) < 1e-9 && Math.abs(mm.max[1] - 20) < 1e-9 && Math.abs(mm.max[2] - 10) < 1e-9 && Math.abs(r.unit - 0.001) < 1e-12, 'WRL read back: the part\'s box in millimeters (60 x 20 x 10)', JSON.stringify(mm));
+  ok(Math.round(r.meshes[0].faceColors[0] * 255) === 255 && Math.round(r.meshes[1].faceColors[1] * 255) === 170, 'WRL colors');
+  // VRML in meters and inches
+  const wm = M.writeMesh('wrl', sc, 'Pair', { unit: 'm' }), rm = measure(await readVrml(wm.data));
+  ok(Math.abs(rm.max[0] - 0.06) < 1e-12 && wm.unit === 'm', 'WRL meters: 0.06');
+  const wi = M.writeMesh('wrl', sc, 'Pair', { unit: 'in' }), ri = await readVrml(wi.data);
+  ok(Math.abs(measure(ri).max[0] * ri.unit * 1000 - 60) < 1e-6, 'WRL inches: the same size after the unit');
+  // AMF, millimeters then inches
+  const am = M.writeMesh('amf', sc, 'Pair'), at = text(am.data), ra = await readAmf(am.data);
+  ok(am.ext === 'amf' && /unit="millimeter"/.test(at) && (at.match(/<object /g) || []).length === 2 && measure(ra).tris === 24 && Math.abs(measure(ra).max[0] - 60) < 1e-9, 'AMF millimeters: two objects, 60 mm');
+  const ai = M.writeMesh('amf', sc, 'Pair', { unit: 'in' }), rai = await readAmf(ai.data);
+  ok(/unit="inch"/.test(text(ai.data)) && Math.abs(measure(rai).max[0] - 60 / 25.4) < 1e-6 && Math.abs(measure(ra).max[0] / measure(rai).max[0] - 25.4) < 1e-6, 'AMF inches: numbers 25.4 times smaller');
+  M.meshUnitPref.get = () => 'in'; ok(/unit="inch"/.test(text(M.writeMesh('amf', sc, 'Pair').data)), 'the unit choice of the app is used when none is given'); M.meshUnitPref.get = () => 'mm';
+  // an assembly of three placed parts: one shape each, at its place
+  const sq = boxMesh(10, 10, 10), builds = new Map([['a', { mesh: sq }]]), mat = (x) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
+  const asm = { name: 'Asm', parts: { a: { name: 'Cube', part: { name: 'Cube' } } }, instances: [{ id: 'i1', part: 'a', name: 'One' }, { id: 'i2', part: 'a', name: 'Two' }, { id: 'i3', part: 'a', name: 'Three' }] };
+  const as = M.assemblyScene(asm, builds, new Map([['i1', mat(0)], ['i2', mat(30)], ['i3', mat(60)]]), 'Asm');
+  const aw = M.writeMesh('wrl', as, 'Asm'), awt = text(aw.data), ar = measure(await readVrml(aw.data));
+  ok((awt.match(/DEF /g) || []).length === 3 && ar.meshes === 3 && Math.abs(ar.max[0] - 70) < 1e-9 && Math.abs(ar.min[0]) < 1e-9, 'assembly: three shapes, each at its place (0 to 70 mm)', JSON.stringify(ar));
+  // refusals: no objects, an object with no triangles
+  let msg = ''; try { M.writeMesh('wrl', { name: 'x', objects: [{ name: 'e', color: '#ffffff', mesh: { positions: new Float64Array(0), indices: new Uint32Array(0) }, matrix: null }] }); } catch (e) { msg = e.message; } ok(/no triangles/.test(msg), 'a shape with no triangles is refused with words', msg);
+  msg = ''; try { M.writeMesh('amf', { name: 'x', objects: [] }); } catch (e) { msg = e.message; } ok(/nothing to write/.test(msg), 'no objects: refused');
+}
+
+// ---- 0.16 MW.1195: a .scad script (lib/meshfmt/write-scad.js): one module per body, one call per placed copy, Z up and millimeters always
+{
+  const LIB = path.resolve(DEV, '../../../../../lib/meshfmt'), mdir = process.env.MANIFOLD_DIR || path.resolve(DEV, '../../../vendor/manifold-3d/current');
+  const { readScad } = await import(LIB + '/read-scad.js'), { measure } = await import(LIB + '/core.js');
+  const modm = await import(path.join(mdir, 'manifold.js')), MF = await (modm.default || modm)(); MF.setup();
+  ok(M.MESH_KINDS.includes('scad'), 'MESH_KINDS lists scad');
+  const a = boxMesh(40, 20, 10), b = boxMesh(10, 10, 10), two = { positions: Float32Array.from([...a.positions, ...b.positions.map((v, i) => v + (i % 3 === 0 ? 50 : 0))]), indices: Uint32Array.from([...a.indices, ...b.indices.map((v) => v + 8)]) };
+  two.triFace = Int32Array.from([...Array(12).fill(0), ...Array(12).fill(1)]);
+  const sc = M.bodyScene({ name: 'Pair', features: [], studies: { render: { finish: 'paint-gloss', color: '#ff8000' } } }, { faceBody: ['f1', 'f2'], bodies: [{ id: 'f1' }, { id: 'f2', colour: '#00aa00' }] }, two, 'Pair');
+  const w = M.writeMesh('scad', sc, 'Pair'), wt = text(w.data);
+  ok(w.ext === 'scad' && w.up === 'z' && w.unit === 'mm' && w.objects === 2 && (wt.match(/^module /gm) || []).length === 2 && /color\(\[1, 0\.502, 0\]\)/.test(wt) && /color\(\[0, 0\.6667, 0\]\)/.test(wt) && /^\/\/ millimeters, Z up$/m.test(wt), 'scad: two bodies, two modules in their colors, millimeters, Z up');
+  const r = await readScad(w.data, { manifold: MF }), mm = measure(r);
+  ok(Math.abs(mm.max[0] - mm.min[0] - 60) < 1e-4 && Math.abs(mm.max[1] - mm.min[1] - 10) < 1e-4 && Math.abs(mm.max[2] - mm.min[2] - 20) < 1e-4 && mm.min[2] > -1e-6, 'scad read back: the box stands Z up (60 x 10 x 20)', JSON.stringify(mm));
+  M.meshUnitPref.get = () => 'in'; ok(/millimeters, Z up/.test(text(M.writeMesh('scad', sc, 'Pair').data)), 'scad ignores the unit choice (always millimeters)'); M.meshUnitPref.get = () => 'mm';
+  const sq = boxMesh(10, 10, 10), builds = new Map([['a', { mesh: sq }]]), mat = (x) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
+  const asm = { name: 'Asm', parts: { a: { name: 'Cube', part: { name: 'Cube' } } }, instances: [{ id: 'i1', part: 'a', name: 'One' }, { id: 'i2', part: 'a', name: 'Two' }, { id: 'i3', part: 'a', name: 'Three' }] };
+  const as = M.assemblyScene(asm, builds, new Map([['i1', mat(0)], ['i2', mat(30)], ['i3', mat(60)]]), 'Asm');
+  const aw = M.writeMesh('scad', as, 'Asm'), awt = text(aw.data), ar = measure(await readScad(aw.data, { manifold: MF }));
+  ok((awt.match(/^module /gm) || []).length === 1 && (awt.match(/multmatrix/g) || []).length === 3 && aw.calls === 3 && Math.abs(ar.max[0] - 70) < 1e-4 && Math.abs(ar.min[0]) < 1e-4, 'scad assembly: one module for the part, one call per placed copy (0 to 70 mm)', JSON.stringify(ar));
+  let msg = ''; try { M.writeMesh('scad', { name: 'x', objects: [] }); } catch (e) { msg = e.message; } ok(/nothing to write/.test(msg), 'scad: no objects: refused');
+}
+
 console.log(`test-export-mesh: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

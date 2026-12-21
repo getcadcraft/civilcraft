@@ -208,7 +208,7 @@ async function newParts() {
   if (wants('--text')) {
     console.log('== 16: a plate\'s own text');
     await reset(); await clearAll();
-    await open({ ...B0, u: 2, label: 'slotFront', labelText: 'M3; M4; M5', labelStyle: 'raised', textH: 6 }); await make(); await tidy();
+    await open({ ...B0, u: 1, label: 'slotFront', labelText: 'M3; M4; M5', labelStyle: 'raised', textH: 6 }); await make(); await tidy();
     const plates = () => page.evaluate(() => { const m = window.modelcraft.model; return [...m.root.insts].map(([iid, i]) => { const d = m.def(i.def), b = m.bbox(d); return { iid, name: d.name, text: d.gridLabel?.text ?? null, m: i.m.join(), box: [...b.min, ...b.max].map((v) => +(v * 1000).toFixed(3)), sig: d.mesh ? d.mesh.nf : d.faces.size + ':' + d.verts.size }; }); });
     const select = async (ids) => { await page.evaluate((ids) => { const h = window.modelcraft.host; h.setSel(ids.map((id) => ({ t: 'i', id }))); window.modelcraft.afterHistory(); }, ids); await page.waitForTimeout(700); };
     const undoN = () => page.evaluate(() => window.modelcraft.model.undoStack.length);

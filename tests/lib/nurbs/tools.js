@@ -49,6 +49,8 @@ const { fail } = C;
 export const COMMANDS = Object.freeze({
   'curve.points': { label: 'nurbs.cmd.curve_points', needs: [{ kind: 'points', n: 2 }], options: { degree: 3 } },
   'curve.path': { label: 'nurbs.cmd.curve_path', needs: [{ kind: 'points', n: 2 }], options: { radius: 5 } },   // 0.15 MW.739: straights and exact corner arcs
+  'curve.arc3': { label: 'nurbs.cmd.curve_arc3', needs: [{ kind: 'points', n: 3 }], options: { whole: false } },   // 1.0 MW.1089: an arc through three points in space
+  'curve.line': { label: 'nurbs.cmd.curve_line', needs: [{ kind: 'points', n: 2 }], options: {} },   // MW.1089: a straight curve between two points
   'curve.formula': { label: 'nurbs.cmd.curve_formula', needs: [], options: { x: '20*cos(t)', y: '20*sin(t)', z: '2*t + 0.05*t^2', t0: '0', t1: '6*pi', names: '', tol: 0.01 } },   // MW.424
   'curve.cvs': { label: 'nurbs.cmd.curve_cvs', needs: [{ kind: 'points', n: 2 }], options: { degree: 3 } },
   'curve.insertKnot': { label: 'nurbs.cmd.insert_knot', needs: [{ kind: 'curve', n: 1 }], options: { at: 0.5, times: 1 } },
@@ -84,7 +86,7 @@ export const COMMANDS = Object.freeze({
   'surface.blend': { label: 'nurbs.cmd.blend_surface', needs: [{ kind: 'edge', n: 2 }], options: { continuity: 'G1', bulge: [1, 1] } },
   'surface.offset': { label: 'nurbs.cmd.offset', needs: [{ kind: 'surface', n: 1 }], options: { distance: 1, tol: 0.01 } },
   'surface.extend': { label: 'nurbs.cmd.extend', needs: [{ kind: 'edge', n: 1 }], options: { length: 5 } },
-  'surface.rebuild': { label: 'nurbs.cmd.rebuild_surface', needs: [{ kind: 'surface', n: 1 }], options: { nu: 8, nv: 8, du: 3, dv: 3 } },
+  'surface.rebuild': { label: 'nurbs.cmd.rebuild_surface', needs: [{ kind: 'surface', n: 1 }], options: { method: 'count', by: 'points', nu: 8, nv: 8, du: 3, dv: 3, tol: 0 } },   // MW.1035
   'surface.insertKnot': { label: 'nurbs.cmd.insert_knot', needs: [{ kind: 'surface', n: 1 }], options: { dir: 'u', at: 0.5, times: 1 } },
   'surface.elevate': { label: 'nurbs.cmd.elevate', needs: [{ kind: 'surface', n: 1 }], options: { dir: 'u', by: 1 } },
   // trimmed surfaces (0.8 DC.54 S2): the patch keeps its shape; the part shown is cut by loops in its (u, v) plane
@@ -117,7 +119,7 @@ export const COMMANDS = Object.freeze({
   'solid.intersect': { label: 'nurbs.cmd.solid_intersect', needs: [{ kind: 'solid', n: 2 }], engine: 'manifold', options: { tol: B.TOL, keep: false } },
   // fillets and thickening (0.9 SU.747c, blend.js)
   'solid.fillet': { label: 'nurbs.cmd.solid_fillet', needs: [{ kind: 'surface', n: 2 }], engine: 'manifold', options: { radius: 5, radius2: 0, section: 'circular', rho: 0.5, distance2: 0, points: null, law: 'smooth', width: 0, tol: B.TOL } },
-  'solid.fillet_edges': { label: 'nurbs.cmd.solid_fillet_edges', needs: [], more: 'surface', engine: 'manifold', options: { radius: 5, radius2: 0, section: 'circular', rho: 0.5, distance2: 0, points: null, law: 'smooth', width: 0, perEdge: null, corners: true, tol: B.TOL } },
+  'solid.fillet_edges': { label: 'nurbs.cmd.solid_fillet_edges', needs: [], more: 'surface', engine: 'manifold', options: { radius: 5, radius2: 0, section: 'circular', rho: 0.5, distance2: 0, points: null, law: 'smooth', width: 0, perEdge: null, corners: true, chain: false, joints: null, tol: B.TOL } },
   'solid.thicken': { label: 'nurbs.cmd.solid_thicken', needs: [{ kind: 'surface', n: 1 }], options: { thickness: 2, second: 0, symmetric: false, flip: false, tol: B.TOL } },
   // reverse engineering (0.9 SU.1082, reverse.js): env.scan = the scan mesh { positions (mm), indices }; scan.solid sews every shown face not in a solid
   'scan.fit': { label: 'nurbs.cmd.scan_fit', needs: [], scan: true, options: { tol: 0.2, minShare: 0.01, maxPatches: 48 } },
@@ -281,6 +283,19 @@ export function run(doc, id, args = {}, env = {}) {
       report = { tween: { count: r.curves.length, match: r.match, reversed: r.reversed, deviation: r.deviation } }; break;
     }
     case 'curve.path': { const r = C.path(o.points, o.radius); [out, ids[0]] = addNew(doc, 'curve', r.curve, o.name); report = { path: { lines: r.lines, arcs: r.arcs.length, radius: r.arcs.length ? r.arcs[0] : 0, length: r.length, closed: r.closed } }; break; }
+    case 'curve.arc3': {   // MW.1089
+      if ((o.points || []).length > 3) fail('nurbs.err.arc3_many', { n: o.points.length });
+      const P = o.points || []; if (P.length < 3) fail('nurbs.err.cv_count', { min: 3 });
+      const r = C.arc3(P[0], P[1], P[2], !!o.whole); [out, ids[0]] = addNew(doc, 'curve', r.curve, o.name);
+      report = { arc3: { radius: r.radius, center: r.center, angle: r.angle, length: r.length, whole: r.whole } }; break;
+    }
+    case 'curve.line': {   // MW.1089
+      const P = o.points || [];
+      if (P.length > 2) fail('nurbs.err.line_many', { n: P.length });
+      if (P.length < 2 || V.dist(P[0], P[1]) <= 1e-12) fail('nurbs.err.cv_count', { min: 2 });
+      const c = C.line(P[0], P[1]); [out, ids[0]] = addNew(doc, 'curve', c, o.name);
+      report = { line: { length: C.arcLength(c) } }; break;
+    }
     case 'curve.join': {
       const j = joinCurves(doc, o, env.join || null); [out, ids[0]] = addNew(doc, 'curve', j.curve, o.name); report = { join: j.report }; break;
     }
@@ -327,7 +342,14 @@ export function run(doc, id, args = {}, env = {}) {
     }
     case 'surface.offset': { const r = K.offset(geo(doc, o.surface, 'surface'), o.distance, { tol: o.tol }); [out, ids[0]] = addNew(doc, 'surface', r.surface, o.name); report = r.report; break; }
     case 'surface.extend': { const r = K.extend(geo(doc, o.surface, 'surface'), o.edge, o.length); out = replaced(doc, o.surface, r.surface); report = r.report; break; }
-    case 'surface.rebuild': { const r = K.rebuild(geo(doc, o.surface, 'surface'), o.nu, o.nv, o.du, o.dv); out = replaced(doc, o.surface, r.surface); report = r.report; break; }
+    case 'surface.rebuild': {   // MW.1035: only the four old options given → today's fit; otherwise by points or spans, a tolerance, the fewest within it
+      const g = geo(doc, o.surface, 'surface'), it0 = D.item(doc, o.surface);
+      const legacy = args.method === undefined && args.by === undefined && !(Number(args.tol) > 0);
+      // the trim loops live in the surface's own parameters: a rebuilt surface is 0..1, so a trim is only kept when the surface already was
+      if (it0 && it0.trim && !(g.knotsU[0] === 0 && g.knotsU[g.knotsU.length - 1] === 1 && g.knotsV[0] === 0 && g.knotsV[g.knotsV.length - 1] === 1)) fail('nurbs.err.rebuild_surface_trim');
+      const r = legacy ? K.rebuild(g, o.nu, o.nv, o.du, o.dv) : K.rebuildSurface(g, o);
+      out = replaced(doc, o.surface, r.surface); report = r.report; break;
+    }
     case 'surface.insertKnot': { const s = geo(doc, o.surface, 'surface'); const [a, b] = o.dir === 'u' ? S.domainU(s) : S.domainV(s); out = replaced(doc, o.surface, S.insertKnot(s, o.dir, a + (b - a) * o.at, o.times)); break; }
     case 'surface.elevate': { out = replaced(doc, o.surface, S.elevate(geo(doc, o.surface, 'surface'), o.dir, o.by)); break; }
     case 'surface.trimCurve': case 'surface.trimRect': case 'surface.trimCircle': {
@@ -450,7 +472,7 @@ export function run(doc, id, args = {}, env = {}) {
         const pe = Array.isArray(o.perEdge) && o.perEdge[i / 2] ? o.perEdge[i / 2] : null;   // MW.413: radius points / width for this edge only
         edges.push(pe ? { a: f[i], b: f[i + 1], points: pe.points || null, law: pe.law, width: pe.width > 0 ? pe.width : null } : { a: f[i], b: f[i + 1] });
       }
-      const r = BL.filletEdges(env.manifold, doc, sa.id, edges, { radius: o.radius, radius2: o.radius2 > 0 ? o.radius2 : null, section: o.section, rho: o.rho, distance2: o.distance2 > 0 ? o.distance2 : null, points: usePts(o) ? o.points : null, law: o.law, width: useWidth(o) ? o.width : null, tol: o.tol, name: o.name, corners: o.corners !== false });
+      const r = BL.filletEdges(env.manifold, doc, sa.id, edges, { radius: o.radius, radius2: o.radius2 > 0 ? o.radius2 : null, section: o.section, rho: o.rho, distance2: o.distance2 > 0 ? o.distance2 : null, points: usePts(o) ? o.points : null, law: o.law, width: useWidth(o) ? o.width : null, tol: o.tol, name: o.name, corners: o.corners !== false, chain: o.chain === true, joints: Array.isArray(o.joints) ? o.joints : null });
       out = r.doc; report = r.report; ids = B.solid(out, r.id).faces; break;
     }
     case 'solid.thicken': {

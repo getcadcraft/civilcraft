@@ -7,6 +7,7 @@
  *    3. 10 teeth module 1 with an 8 mm D bore: refused with the reason; 4. save and open again: kept; a round bore saves none of the fields.
  *   node tools/partcraft-test/browser-gear-bore.mjs [--state <file>] [--out <dir>]
  */
+// gpu-with: public_html/assets/apps/partcraft/dev public_html/assets/scripts public_html/assets/vendor/manifold-3d
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -91,6 +92,46 @@ try {
   await pickOption('bore shape', 'Round');
   const rs = await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); return JSON.parse(P.toJSON(window.partcraft.part)); });
   ok(rs.version < 40 && rs.features[0].boreShape === undefined && rs.features[0].flat === undefined, `a round bore: file version ${rs.version}, none of the new fields`);
+  // MW.1116: the splined bore, the Goal by real clicks
+  console.log('\n== MW.1116 splined bore');
+  const radii = () => pc(() => { const P = window.partcraft.regen.mesh.positions; let lo = 1e9, hi = 0, n = 0; for (let i = 0; i < P.length; i += 3) { const r = Math.hypot(P[i], P[i + 2]); if (r < 3.5) { lo = Math.min(lo, r); hi = Math.max(hi, r); n++; } } return { lo, hi, n }; });
+  const cornersAt = (rmin, rmax) => pc(([a, b]) => { const P = window.partcraft.regen.mesh.positions, set = new Set(); for (let i = 0; i < P.length; i += 3) { const r = Math.hypot(P[i], P[i + 2]); if (r > a && r < b && P[i + 1] < 0.01 && P[i + 1] > -0.01) set.add(Math.round(Math.atan2(P[i + 2], P[i]) * 1e4)); } return set.size; }, [rmin, rmax]);
+  await newPart(); await settle(); await more('gear-spur');
+  const S = await idAt(0);
+  await setField(S + '.bore', 6);
+  await pickOption('bore shape', 'Splined');
+  let sf = await feat(S);
+  ok(sf.boreShape === 'spline' && sf.splines === 25 && near(sf.splineRoot, 5.4, 1e-9), `Splined picked: ${sf.splines} splines, root ${sf.splineRoot} (0.9 of the bore)`);
+  ok((await page.locator(`input[data-param-key="${S}.splines"]`).count()) === 1 && (await page.locator(`input[data-param-key="${S}.splineRoot"]`).count()) === 1 && (await page.locator(`input[data-param-key="${S}.flat"]`).count()) === 0 && (await page.locator('[data-gear-spline-note]').count()) === 1, 'Splines and Spline root diameter show, Flat is hidden, the note is under them');
+  await setField(S + '.splines', 25); await setField(S + '.splineRoot', 5.4); await setField(S + '.boreClear', 0.1);
+  ok((await status()) === '', 'builds without a refusal ' + await status());
+  const r25 = await radii();
+  ok(near(r25.hi, 3.1, 1e-3) && near(r25.lo, 2.8, 1e-3), `the built hole reaches ${r25.hi.toFixed(4)} at the grooves and ${r25.lo.toFixed(4)} at the ridges (3.1 and 2.8)`);
+  const nOut = await cornersAt(3.09, 3.11);
+  ok(nOut === 25, `${nOut} grooves counted on the bottom face`);
+  await pc(() => window.partcraft.view.view('iso')); await page.waitForTimeout(400); await shot('mw1116-1-spline25');
+  await setField(S + '.splines', 24);
+  const nOut24 = await cornersAt(3.09, 3.11); ok((await status()) === '' && nOut24 === 24, `Splines 24 rebuilds: ${nOut24} grooves`);
+  await shot('mw1116-2-spline24');
+  await page.locator('canvas').first().click({ position: { x: 5, y: 5 } }).catch(() => {}); await page.keyboard.press('Control+z'); await settle();
+  sf = await feat(S); ok(sf.splines === 25, 'undo: back to ' + sf.splines);
+  await page.click(`.pc-tree [data-id="${S}"]`); await page.waitForTimeout(300);   // the canvas click above leaves the selection: pick the gear again (test fix 2026-12-20)
+  await setField(S + '.splines', 4); await setField(S + '.splineRoot', 3.2); await setField(S + '.boreClear', 0);
+  ok((await status()) === '', 'N = 4 with a deep groove builds ' + await status());
+  const r4 = await radii(); ok(near(r4.hi, 3, 1e-3) && near(r4.lo, 1.6, 1e-3), `4 splines, root 3.2: radii ${r4.lo.toFixed(3)} and ${r4.hi.toFixed(3)}`);
+  await shot('mw1116-3-spline4');
+  await setField(S + '.splines', 3);
+  ok(/spline/i.test(await status()), 'Splines 3 is refused: ' + await status());
+  await setField(S + '.splines', 25); await setField(S + '.splineRoot', 5.4); await setField(S + '.boreClear', 0.1);
+  const sv = await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); return P.toJSON(window.partcraft.part); });
+  const sj = JSON.parse(sv).features[0]; ok(sj.boreShape === 'spline' && sj.splines === 25 && sj.splineRoot === 5.4, 'saved: spline, 25, 5.4');
+  const vS = await pc(() => window.partcraft.regen.stats.volume);
+  await pc((t) => window.partcraft.openText(t, 's.partcraft.json'), sv); await settle();
+  const sr = await feat(await idAt(0)), vS2 = await pc(() => window.partcraft.regen.stats.volume);
+  ok(sr.boreShape === 'spline' && sr.splines === 25 && near(vS, vS2, 1e-6), `opened again: kept, volume ${vS2.toFixed(3)}`);
+  await newPart(); await settle(); await more('gear-spur');
+  const rj2 = await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'); return JSON.parse(P.toJSON(window.partcraft.part)); });
+  ok(rj2.features[0].splines === undefined && rj2.features[0].splineRoot === undefined && rj2.features[0].boreShape === undefined, 'a round gear writes no spline key');
   ok(!h.problems.filter((p) => !/429/.test(p)).length, 'no console or page errors' + (h.problems.length ? ': ' + h.problems.slice(0, 3).join(' | ') : ''));
 } catch (e) { await h.failed(e); }
 await h.finish();

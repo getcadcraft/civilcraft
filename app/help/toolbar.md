@@ -94,7 +94,7 @@ The GIS tools load the first time you use one of these buttons, open a GIS file,
 
 | Button | Where | What it does |
 |---|---|---|
-| {{ui:Open the sample site}} | The box on an empty plan | Loads the sample survey (needs a connection, unless CivilCraft is saved for offline use) |
+| {{ui:Try a sample file}} | The box on an empty plan | Loads the sample survey (needs a connection, unless CivilCraft is saved for offline use) |
 | {{ui:Remove the boundary}} | Left panel, Surface | Takes the outer boundary away |
 | {{ui:Remove drawn breaklines}} | Left panel, Surface | Removes every breakline drawn with the tool (not the breakline groups) |
 | {{ui:Rebuild the surface from the points}} | Left panel, Surface (LandXML surface only) | Drops the LandXML TIN and builds from the points; cannot be undone |

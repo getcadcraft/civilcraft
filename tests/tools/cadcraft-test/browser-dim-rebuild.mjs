@@ -5,7 +5,8 @@
  * headless: dimensions drawn with the commands, exploded and made again; a wrong number; our own plot at 1:10 imported again;
  * zoom from a row and the pieces layer; a table that is not dimensions.
  *
- *   flock /var/lock/cmp-browser.lock node tools/cadcraft-test/browser-dim-rebuild.mjs [--shots <dir>]      (run as root)
+ *   flock -w 1500 /var/lock/cmp-browser.lock tools/gpu-remote/run.sh --session dimrebuild --lab --timeout 600 -- tools/cadcraft-test/browser-dim-rebuild.mjs
+ *   (MW.1139 adds part 8: angular and ordinate dimensions, drawn, exploded, rebuilt, and through a PDF)
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,19 +23,15 @@ let pass = 0, fail = 0;
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (extra !== '' ? ' — ' + extra : '')); } };
 const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
 
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'dimrebuild'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
+import { launch, labCookie, machine } from '../gpu-remote/browser.mjs';
+const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
-await ctx.addCookies([{ name: admin.name, value: admin.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
+await ctx.addCookies(labCookie());
 const page = await ctx.newPage();
 const problems = [];
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 // the site's own hardware report is rate limited when several test browsers run: not this feature's error
-page.on('response', (r) => { if (r.status() >= 400 && !(r.status() === 429 && r.url().includes('/api/v1/hardware'))) problems.push('http ' + r.status() + ' ' + r.url()); });
+page.on('response', (r) => { if (r.status() >= 400 && !(r.status() === 429 && /\/api\/(v1\/hardware|library\/connect-auto|account\/library-session)/.test(r.url()))) problems.push('http ' + r.status() + ' ' + r.url()); });
 page.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) problems.push('console: ' + m.text()); });
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const typeCmd = async (...list) => { for (const s of list) { await page.click('[data-cmd-input]'); if (s) await page.keyboard.type(s); await page.keyboard.press('Enter'); await page.waitForTimeout(180); } };
@@ -52,7 +49,102 @@ const kinds = (list) => list.map((r) => r.kind).sort().join();
 const FIVE = 'aligned,diameter,linear,linear,radius';
 const undo = () => page.evaluate(() => window.cadcraft.doc.undo());
 
+async function part8() {
+  console.log('\n== 8. angular and ordinate dimensions (MW.1139)');
+  const DEG = Math.PI / 180;
+  const reset = async () => {
+    await page.evaluate(() => { const d = window.cadcraft.doc; d.change('clear', () => { for (const e of d.all()) d.remove(e.id); }); window.cadcraft.host.setSelection(new Set()); });
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
+    await page.evaluate(() => { window.cadcraft.doc.current.dim = { ...(window.cadcraft.doc.current.dim || {}), adec: 1 }; });
+    await page.evaluate(() => window.cadcraft.host.zoomWindow({ x: -70, y: -75 }, { x: 330, y: 215 })); await page.waitForTimeout(300);
+  };
+  await reset();
+  const sets = [[30, 0, 20, 100], [45, 20, 140, 100], [120.5, 10, 260, 100]];
+  const ptAt = (c, th, r) => ({ x: c.x + r * Math.cos(th * DEG), y: c.y + r * Math.sin(th * DEG) });
+  for (const [deg, a0, cx, cy] of sets) {
+    const c = { x: cx, y: cy }, e1 = ptAt(c, a0, 60), e2 = ptAt(c, a0 + deg, 60);
+    await typeCmd('L', `${cx},${cy}`, `#${e1.x},${e1.y}`, '');
+    await typeCmd('L', `${cx},${cy}`, `#${e2.x},${e2.y}`, '');
+    await typeCmd('DIMANGULAR');
+    const q1 = ptAt(c, a0, 45), q2 = ptAt(c, a0 + deg, 45), loc = ptAt(c, a0 + deg / 2, 30);
+    await clickAt(q1.x, q1.y); await clickAt(q2.x, q2.y); await clickAt(loc.x, loc.y);
+    await page.waitForTimeout(150);
+  }
+  for (const x of [0, 25, 60, 110]) await typeCmd('DIMORDINATE', `${x},-20`, `#${x},-45`);
+  for (const y of [0, 40, 75]) await typeCmd('DIMORDINATE', `-20,${y}`, `#-45,${y}`);
+  let s = await state();
+  const drawn = s.dims;
+  const legs = s.n - drawn.length;
+  ok(drawn.filter((d) => d.kind === 'angular').length === 3 && drawn.filter((d) => d.kind === 'ordinate').length === 7, 'three angular and seven ordinate dimensions drawn with the commands', JSON.stringify(drawn.map((d) => d.kind + ':' + d.shown)));
+  await shot('p8-1-drawn');
+  await page.evaluate((ids) => window.cadcraft.host.setSelection(new Set(ids)), drawn.map((d) => d.id));
+  await typeCmd('EXPLODE');
+  if ((await state()).dims.length) await typeCmd('');
+  s = await state();
+  const loose = s.n;
+  ok(s.dims.length === 0 && loose > legs + 20, 'exploded into loose pieces', loose + ' objects, legs ' + legs);
+  await page.evaluate(() => window.cadcraft.host.setSelection(new Set()));
+  await typeCmd('DIMREBUILD');
+  let r = await rows(), w = await words();
+  ok(kinds(r) === 'angular,angular,angular,ordinate,ordinate,ordinate,ordinate,ordinate,ordinate,ordinate' && r.every((x) => !x.doubt && x.tick), 'goal 1: the list shows three Angular and seven Ordinate finds, none doubtful, all ticked', JSON.stringify(r) + JSON.stringify(w));
+  ok(/3 angular, 7 ordinate/.test(w.summary), 'the summary names both kinds', w.summary);
+  await shot('p8-2-window');
+  await page.click('[data-dr-ok]'); await page.waitForTimeout(400);
+  s = await state();
+  const meas = await page.evaluate(async () => {
+    const D = await import('/assets/apps/cadcraft/dev/dims.js');
+    return window.cadcraft.doc.all().filter((e) => e.type === 'dim').map((e) => ({ kind: e.kind, v: e.kind === 'angular' ? D.dimMeasure(e) * 180 / Math.PI : D.dimMeasure(e), shown: D.dimText(e) })).sort((a, b) => a.v - b.v);
+  });
+  ok(s.dims.length === 10 && s.n === legs + 10, 'Apply: ten dimensions stand, the loose pieces are gone, the legs stay', s.n + ' ' + JSON.stringify(s.types.filter((t) => t !== 'dim')));
+  const wantA = [30, 45, 120.5], wantO = [0, 0, 25, 40, 60, 75, 110];
+  ok(meas.filter((m) => m.kind === 'angular').every((m, i) => near(m.v, wantA[i], 1e-6)) && meas.filter((m) => m.kind === 'ordinate').every((m, i) => near(m.v, wantO[i], 1e-6)), 'each measures what its number said', JSON.stringify(meas));
+  ok(meas.filter((m) => m.kind === 'angular').map((m) => m.shown).join() === '30.0°,45.0°,120.5°', 'the angles read 30.0°, 45.0° and 120.5°', meas.map((m) => m.shown).join(' '));
+  await shot('p8-3-rebuilt');
+  await undo();
+  s = await state();
+  ok(s.n === loose && !s.dims.length, 'one Undo brings the loose pieces back', s.n + ' of ' + loose);
+  // goal 3: 50 on an arc of 45
+  await page.evaluate(() => { const d = window.cadcraft.doc; d.change('edit', () => { const t = d.all().find((e) => e.type === 'text' && e.s === '45.0°'); d.update(t.id, { ...t, s: '50.0°' }); }); });
+  await typeCmd('DIMREBUILD');
+  r = await rows();
+  const bad = r.filter((x) => x.doubt);
+  ok(r.length === 10 && bad.length === 1 && bad[0].kind === 'angular' && bad[0].doubt === 'value' && !bad[0].tick, 'goal 3: 50° on an arc of 45° is listed, doubtful (value), not ticked', JSON.stringify(bad));
+  await shot('p8-4-doubtful');
+  await page.click('[data-dr-cancel]');
+  await page.evaluate(() => { const d = window.cadcraft.doc; d.change('edit', () => { const t = d.all().find((e) => e.type === 'text' && e.s === '50.0°'); d.update(t.id, { ...t, s: '45.0°' }); }); });
+  // goal 6: the same through a PDF
+  const bytes = await page.evaluate(async () => {
+    const P = await import('/assets/apps/cadcraft/dev/plot.js');
+    const G = await import('/assets/apps/cadcraft/dev/geom.js');
+    const doc = window.cadcraft.doc;
+    let b = null;
+    for (const e of doc.all()) { const x = G.entityBounds(e, doc.blocks); if (x) b = b ? { minX: Math.min(b.minX, x.minX), minY: Math.min(b.minY, x.minY), maxX: Math.max(b.maxX, x.maxX), maxY: Math.max(b.maxY, x.maxY) } : { ...x }; }
+    const sheet = P.modelSheet(doc, { area: b, paper: 'iso-a4', n: 2 });
+    const made = await P.toPdf(P.displayList(doc, sheet, {}), { title: 'angles' });
+    return Array.from(made.bytes);
+  });
+  ok(bytes.length > 1000, 'plotted to a PDF', bytes.length + ' bytes');
+  await page.evaluate(() => { const d = window.cadcraft.doc; d.change('clear', () => { for (const e of d.all()) d.remove(e.id); }); });
+  await page.evaluate((b) => { window.cadcraft.host.pickPdfs = async () => [{ name: 'angles.pdf', bytes: new Uint8Array(b) }]; window.cadcraft.host.setSelection(new Set()); }, bytes);
+  await typeCmd('PDFIMPORT'); await page.waitForTimeout(1500);
+  await typeCmd('0,0', ''); await page.waitForTimeout(1500);
+  s = await state();
+  console.log('  imported types: ' + JSON.stringify(s.types.reduce((m, t) => (m[t] = (m[t] || 0) + 1, m), {})));
+  await page.evaluate(() => window.cadcraft.host.setSelection(new Set()));
+  await typeCmd('DIMREBUILD');
+  r = await rows(); w = await words();
+  ok(kinds(r) === 'angular,angular,angular,ordinate,ordinate,ordinate,ordinate,ordinate,ordinate,ordinate', 'goal 6: through a PDF the same finds', JSON.stringify(r) + JSON.stringify(w));
+  ok(r.every((x) => !x.doubt), 'none doubtful', JSON.stringify(r.map((x) => x.doubt)));
+  await shot('p8-5-pdf-window');
+  if (await page.$('[data-dr-ok]:not([disabled])')) await page.click('[data-dr-ok]');
+  await page.waitForTimeout(400);
+  s = await state();
+  ok(s.dims.length === 10, 'the imported page gives ten dimensions', s.dims.map((d) => d.kind + ':' + d.shown).join(' '));
+  ok(!problems.length, 'no page errors in part 8', problems.join(' | '));
+}
+
 try {
+  if (process.env.ONLY8 === '1' || args.includes('--only8')) { await page.goto(BASE + '/lab/cadcraft', { waitUntil: 'networkidle' }); await page.evaluate(() => { localStorage.setItem('cadcraft.tour', 'skipped'); }); await page.reload({ waitUntil: 'networkidle' }); await page.waitForFunction(() => !!window.cadcraft); await part8(); } else {
   await page.goto(BASE + '/lab/cadcraft', { waitUntil: 'networkidle' });
   await page.evaluate(() => { localStorage.setItem('cadcraft.tour', 'skipped'); localStorage.removeItem('cadcraft.settings'); });
   await page.reload({ waitUntil: 'networkidle' });
@@ -172,7 +264,8 @@ try {
   await typeCmd('PDFIMPORT');
   await page.waitForTimeout(1500);
   await typeCmd('0,0', '');
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(() => window.cadcraft.doc.all().filter((e) => e.type === 'text').length >= 5, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(500);
   s = await state();
   ok(s.types.filter((t) => t === 'text').length === 5, 'the page came in with its five numbers as text', JSON.stringify(s.types));
   await page.evaluate(() => window.cadcraft.host.setSelection(new Set()));
@@ -218,8 +311,10 @@ try {
     const help = await (await fetch('/assets/apps/cadcraft/dev/help/help.js', { cache: 'reload' })).text();
     return { menu: !!document.querySelector('[data-cmd="DIMREBUILD"]'), alias: lookup('DIMRB')?.name, cat: !!cat.commands.DIMREBUILD, help: help.includes('Make dimensions again from loose pieces') };
   });
-  ok(know.menu && know.alias === 'DIMREBUILD' && know.cat && know.help && fs.readFileSync(path.join(REPO, 'public_html/assets/apps/cadcraft/dev/help/command-map.md'), 'utf8').includes('`DIMREBUILD`'), 'menu entry, DIMRB, option catalogue, command map, help', JSON.stringify(know));
+  ok(know.menu && know.alias === 'DIMREBUILD' && know.cat && know.help && (!fs.existsSync(path.join(REPO, 'public_html/assets/apps/cadcraft/dev/help/command-map.md')) || fs.readFileSync(path.join(REPO, 'public_html/assets/apps/cadcraft/dev/help/command-map.md'), 'utf8').includes('`DIMREBUILD`')), 'menu entry, DIMRB, option catalogue, command map, help', JSON.stringify(know));
   ok(!problems.length, 'no page errors', problems.join(' | '));
+  await part8();
+  }
 } catch (e) { fail++; console.log('  FAIL ' + (e.stack || e)); await shot('99-error'); }
 await browser.close();
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -9,6 +9,11 @@
  * Archive (MW.733) puts a file away: `archived` is set, the state and every file on disk stay as they are. An archived file takes
  * no change but `unarchive`. A build older than this one reports the two events as `bad_event` and shows the file as not archived.
  *
+ * Proposals (MW.1186): a person who cannot check a file out sends changes to it. The drawing as sent is kept at
+ * `.ccvault/proposals/<file id>/<n>.<ext>` and the log gets `proposal` and, when the holder has answered, `proposal_closed`
+ * (the counts of changed objects accepted and declined, a note). A build older than this one reports the two events as `bad_event`
+ * and goes on; it shows no proposals.
+ *
  * On disk, inside the project folder:
  *   .ccvault/vault.json         { format 'cc-vault-1', name, created, seq, logSize, settings, files: { <id>: FileRec } }
  *                               a snapshot: rebuilt from the log whenever the log is ahead of it (or it is missing/broken)
@@ -16,10 +21,12 @@
  *   .ccvault/locks/<id>.json    a check-out: { user, machine, at, note } made with an exclusive create; gone on check-in
  *   .ccvault/locks/_mutex.json  held for the few milliseconds a change takes (exclusive create; broken after 30 s, logged)
  *   .ccvault/revs/<id>/<sha256> the bytes of every revision, named by their SHA-256 (the same bytes are kept once)
+ *   .ccvault/proposals/<id>/<n>.<ext> a proposal's drawing, as sent (n counts up per file)
  *
  * FileRec = { id, path, kind, number?, state: 'wip'|'review'|'released'|'obsolete', rev ('A.1' … 'A', see vault-rev.js),
  *             next? (the letter a new revision is heading to, while it has no check-in yet), sha, size, created, updated,
- *             approver?, archived?: { by, at, reason }, uses: [Link] (vault-links.js), revs: [{ rev, sha, size, at, by, note, approver?, released? }],
+ *             approver?, archived?: { by, at, reason },
+ *             proposals?: [{ n, by, at, base: { rev, sha }, note, sha, size, ext, state: 'open'|'closed', accepted?, declined?, answer?: { by, at, note } }], uses: [Link] (vault-links.js), revs: [{ rev, sha, size, at, by, note, approver?, released? }],
  *             lock: { user, machine, at, note } | null   (a mirror of the lock file; the lock file decides) }
  *
  * States and rules:
@@ -43,10 +50,11 @@
  *   A file that changes place (rename, moveFiles) keeps its id, so its history, lock and revision copies stay with it. The copy is
  *   written and read back before the original is removed; any error leaves the original. The `rename` event's `relink` makes
  *   the links recorded on other files follow.
+ *          propose(id, bytes, { note, ext, base }) · proposals(id) · proposalBytes(id, n) · closeProposal(id, n, { accepted, declined, note }) (MW.1186)
  *          revBytes(id, rev) · history(id) · events() · verify() → [problems]
  *   Every change returns { ok: true, … } or { ok: false, code, … } (codes: no_user, not_found, exists, missing_file, outside,
  *   locked, not_locked, not_holder, released, in_review, obsolete, state, checked_out, nothing_to_submit, no_approver,
- *   not_approver, approver_is_author, no_reason, not_admin, no_rev, busy, archived, not_archived, copy_failed, bad_folder, same_folder).
+ *   not_approver, approver_is_author, no_reason, not_admin, no_rev, busy, archived, not_archived, copy_failed, bad_folder, same_folder, bad_proposal, too_big, too_many, no_proposal, proposal_closed).
  *
  *   replay(text) → { state, problems }   the log alone → the vault's files (what vault.json must equal)
  */
@@ -58,13 +66,16 @@ export const FORMAT = 'cc-vault-1';
 export const STATES = ['wip', 'review', 'released', 'obsolete'];
 export const PATHS = {
   json: VAULT_DIR + '/vault.json', log: VAULT_DIR + '/log.jsonl', locks: VAULT_DIR + '/locks',
-  mutex: VAULT_DIR + '/locks/_mutex.json', revs: VAULT_DIR + '/revs',
+  mutex: VAULT_DIR + '/locks/_mutex.json', revs: VAULT_DIR + '/revs', proposals: VAULT_DIR + '/proposals',
 };
+export const MAX_OPEN_PROPOSALS = 20;           // MW.1186: open proposals on one file
+export const MAX_REVISION_BYTES = 256 * 1024 * 1024;   // one revision's bytes, and so one proposal's (the vault had no limit before; this is the one limit now)
 export const DEFAULT_SETTINGS = { revSkip: '', approvers: [], admins: [], approverNotAuthor: false, staleLockDays: 14 };
 const enc = (o) => new TextEncoder().encode(JSON.stringify(o));
 const dec = (b) => new TextDecoder().decode(b);
 const lockPath = (id) => PATHS.locks + '/' + id + '.json';
 const blobPath = (id, sha) => PATHS.revs + '/' + id + '/' + sha;
+const proposalPath = (id, n, ext) => PATHS.proposals + '/' + id + '/' + n + '.' + ext;
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const fail = (code, extra = {}) => ({ ok: false, code, ...extra });
 const ID_RE = /^f[a-z2-7]{12}$/;
@@ -117,7 +128,7 @@ export function cleanSettings(raw = {}) {
 
 // ---------------------------------------------------------------------------- the reducer (live changes and replay share it)
 
-const READS = 3;   // the events this reducer knows: 2 = archive / unarchive, 3 = rename with relink (an older snapshot is rebuilt from the log)
+const READS = 4;   // the events this reducer knows: 2 = archive / unarchive, 3 = rename with relink, 4 = proposal / proposal_closed (an older snapshot is rebuilt from the log)
 
 function emptyState() { return { format: FORMAT, reads: READS, name: '', created: null, seq: 0, settings: { ...DEFAULT_SETTINGS }, files: {} }; }
 
@@ -168,6 +179,17 @@ export function applyEvent(st, ev) {
         const hit = (l) => l && l.kind !== 'part' && l.path && same(l.path, ev.from);
         for (const x of Object.values(st.files)) if (x.uses?.some(hit)) x.uses = x.uses.map((l) => (hit(l) ? { ...l, path: ev.to } : l));
       }
+      break;
+    }
+    case 'proposal': {
+      need();
+      (f.proposals ||= []).push({ n: ev.n, by: ev.by, at: ev.at, base: ev.base || {}, note: ev.note || '', sha: ev.sha, size: ev.size, ext: ev.ext, state: 'open' });
+      break;
+    }
+    case 'proposal_closed': {
+      const p = need() && (f.proposals || []).find((x) => x.n === ev.n);
+      if (!p) throw new Error('event ' + ev.seq + ': no proposal ' + ev.n + ' on ' + ev.id);
+      p.state = 'closed'; p.accepted = ev.accepted | 0; p.declined = ev.declined | 0; p.answer = { by: ev.by, at: ev.at, note: ev.note || '' };
       break;
     }
     case 'restore': need(); break;
@@ -894,6 +916,62 @@ export class Vault {
       await this.fs.remove(lockPath(id));
       emit({ type: 'lock-broken', id, reason: why, lock });
       return { ok: true, lock };
+    });
+  }
+
+  // ---- proposals (MW.1186): changes sent by someone who has not got the file checked out
+
+  /** The proposals of one file, oldest first (open and closed). */
+  async proposals(id) { const f = (await this.state()).files[id]; return f ? (f.proposals || []).map((p) => ({ ...p })) : []; }
+  /** A proposal's drawing as it was sent. */
+  async proposalBytes(id, n) {
+    const p = (await this.state()).files[id]?.proposals?.find((x) => x.n === n);
+    return p ? this.fs.read(proposalPath(id, p.n, p.ext)) : null;
+  }
+  /**
+   * Keep a proposal for a file: `bytes` is the drawing as sent, `base` the revision it was made from (the file's newest one when
+   * omitted). Refusals: not_found, archived, obsolete, missing_file (the file is gone from the folder), bad_proposal (not a drawing of the
+   * file's kind), too_big, too_many (20 open), no_rev.
+   */
+  propose(id, bytes, { note = '', ext = '', base = '' } = {}) {
+    return this.mutate(async (st, emit) => {
+      const f = st.files[id];
+      if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
+      if (f.state === 'obsolete') return fail('obsolete');
+      if (!(await this.fs.read(f.path))) return fail('missing_file');
+      const want = f.path.slice(f.path.lastIndexOf('.') + 1).toLowerCase();
+      const e = String(ext || want).toLowerCase().replace(/^\./, '');
+      let b;
+      try { b = toU8(bytes); } catch { return fail('bad_proposal'); }
+      if (e !== want || !/^[a-z0-9]{1,5}$/.test(e) || !b.length) return fail('bad_proposal');
+      if (b.length > MAX_REVISION_BYTES) return fail('too_big', { limit: MAX_REVISION_BYTES });
+      const r = (base ? [...f.revs].reverse().find((x) => x.rev === base) : f.revs[f.revs.length - 1]);
+      if (!r) return fail('no_rev');
+      const list = f.proposals || [];
+      if (list.filter((p) => p.state === 'open').length >= MAX_OPEN_PROPOSALS) return fail('too_many', { limit: MAX_OPEN_PROPOSALS });
+      const n = list.reduce((m, p) => Math.max(m, p.n), 0) + 1;
+      const sha = await sha256Hex(b);
+      await this.fs.write(proposalPath(id, n, e), b);
+      emit({ type: 'proposal', id, n, base: { rev: r.rev, sha: r.sha }, note: String(note).slice(0, 500), sha, size: b.length, ext: e });
+      return { ok: true, n, base: r.rev };
+    });
+  }
+  /** The holder answers: how many changed objects were accepted and declined, and a note. The proposal and its bytes stay. */
+  closeProposal(id, n, { accepted = 0, declined = 0, note = '' } = {}) {
+    return this.mutate(async (st, emit) => {
+      const f = st.files[id];
+      if (!f) return fail('not_found');
+      if (f.archived) return fail('archived');
+      const p = (f.proposals || []).find((x) => x.n === n);
+      if (!p) return fail('no_proposal');
+      if (p.state !== 'open') return fail('proposal_closed');
+      const lock = await this.readLock(id);
+      if (!lock) return fail('not_locked');
+      if (!this.holder(lock)) return fail('not_holder', { lock: this.lockInfo(lock, st) });
+      const a = Math.max(0, Math.min(1e6, Math.trunc(Number(accepted)) || 0)), d = Math.max(0, Math.min(1e6, Math.trunc(Number(declined)) || 0));
+      emit({ type: 'proposal_closed', id, n, accepted: a, declined: d, note: String(note).slice(0, 500) });
+      return { ok: true, accepted: a, declined: d };
     });
   }
 

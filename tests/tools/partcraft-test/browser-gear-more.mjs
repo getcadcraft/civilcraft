@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// gpu-with: public_html/assets/apps/partcraft/dev public_html/assets/scripts public_html/assets/vendor/manifold-3d
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-gear-more.mjs — 0.14 MW.356 on the page as it ships: https://getcadcraft.com/lab/partcraft (headless Chromium, the mesh kernel).
@@ -222,15 +223,77 @@ try {
   await pc(() => window.partcraft.view.view('iso')); await page.waitForTimeout(400); await shot('mw903-4-cut');
   await openJ(await plate('new')); s = await state1();
   ok(near(s.vol, v0, 1e-6) && s.bad.length === 1, 'New body on a part that has a body: the plate is left alone, and as for a spur gear it says why: ' + s.bad.join(' ').slice(0, 160));
-  // Exact Solids on: the mesh kernel builds it and says so
-  await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}), 'exact-solids': true }; localStorage.setItem(k, JSON.stringify(p)); });
-  await h.open();
-  ok(await page.waitForFunction(() => !!window.ccExactSolids?.on, null, { timeout: 30000 }).then(() => true, () => false), 'Exact Solids is on');
+  // MW.1072: Exact Solids on: the wheel is an exact body (planes and cylinders), a fillet and a sketch on the end face build, off and on again
+  const exOn = async (on) => {
+    await pc((on) => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}) }; if (on) p.on['exact-solids'] = true; else delete p.on['exact-solids']; localStorage.setItem(k, JSON.stringify(p)); }, on);
+    await h.open();
+    if (on) ok(await page.waitForFunction(() => !!window.ccExactSolids?.on, null, { timeout: 30000 }).then(() => true, () => false), 'Exact Solids is on');
+  };
+  const krnState = () => pc(() => { const r = window.partcraft.regen; return { fb: r.krn?.fallback?.why || '', engine: r.krn?.engine, method: r.krn?.method, vol: r.stats?.volume, status: document.querySelector('[data-status]').textContent, bad: [...r.results].filter(([, x]) => x.status === 'error').length, notOk: [...r.results].filter(([, x]) => x.status !== 'ok').map(([k, x]) => k + ':' + x.status + ':' + (x.message || x.warning || '').slice(0, 80)).join(' | ') }; });
+  await exOn(true);
   await openJ(rsaved); await page.waitForTimeout(1500); await settle();
-  const ex = await pc(() => { const r = window.partcraft.regen; return { fb: r.krn?.fallback?.why || '', engine: r.krn?.engine, chip: document.querySelector('[data-krn]')?.dataset.krn || '', title: document.querySelector('[data-krn]')?.title || document.querySelector('[data-krn]')?.textContent || '', vol: r.stats?.volume, status: document.querySelector('[data-status]').textContent }; });
-  ok(ex.engine === 'mesh' && ex.fb && near(ex.vol, vSaved, 1e-6), `Exact Solids on: the mesh kernel builds the wheel and says so (engine ${ex.engine}, "${ex.fb}", chip ${ex.chip}: "${ex.title.slice(0, 160)}"; status "${ex.status.slice(0, 160)}")`);
-  await shot('mw903-5-exact-on');
-  await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); delete p.on?.['exact-solids']; localStorage.setItem(k, JSON.stringify(p)); });
+  let ex = await krnState();
+  ok(ex.engine !== 'mesh' && !ex.fb && !ex.bad && near(ex.vol, vSaved, 2), `Exact Solids on: the wheel is built exactly, no fallback (engine ${ex.engine}, ${ex.method}, volume ${ex.vol}, the faceted ${vSaved.toFixed(3)}; status "${ex.status.slice(0, 160)}")`);
+  ok(/Exact Solids/i.test(ex.status) || /exact/i.test(await page.evaluate(() => document.querySelector('[data-krn]')?.textContent || document.body.textContent.slice(0, 0))), 'the status bar says Exact Solids');
+  await shot('mw1072-1-exact-on');
+  { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => document.querySelector('[data-cmd="export-step"]').click())]);
+    const file = path.join(h.OUT, 'ratchet-exact.step'); await dl.saveAs(file); const text = fs.readFileSync(file, 'utf8'), c = (re) => (text.match(re) || []).length;
+    ok(c(/\bPLANE\(/g) >= 34 && c(/CYLINDRICAL_SURFACE\(/g) >= 33 && !/TRIANGULATED|TESSELLATED|FACETED/.test(text), `Export STEP: ${c(/ADVANCED_FACE\(/g)} faces, ${c(/\bPLANE\(/g)} planes, ${c(/CYLINDRICAL_SURFACE\(/g)} cylinders, no triangles`);
+    ok(c(/ADVANCED_FACE\(/g) === 100 || c(/ADVANCED_FACE\(/g) >= 66, `the face count is the wheel's (${c(/ADVANCED_FACE\(/g)}): 16 teeth of tip, steep face, fillet and back, two ends, the bore`); }
+  // both hands, rake and sharp teeth through the page
+  for (const [label, patch] of [['locks counter-clockwise', { hand: 'left' }], ['rake 10', { rake: 10 }], ['tip flat 0 and root round 0', { tipLand: 0, rootR: 0 }], ['D bore with clearance', { boreShape: 'd', flat: 5, boreClear: 0.1 }]]) {
+    await openJ(JSON.stringify({ ...rfile, features: rfile.features.map((f, k) => (k === 0 ? { ...f, ...patch } : f)) })); await page.waitForTimeout(800); await settle();
+    const q = await krnState();
+    ok(q.engine !== 'mesh' && !q.fb && !q.bad && q.vol > 7000, `${label}: built exactly (volume ${q.vol?.toFixed(3)})`);
+  }
+  // a fillet on a tooth edge and a sketch on the end face: sharp teeth build exactly; with rounded teeth the fillet chain is tangent and the default kernel builds it, in words
+  const filletPart = async (patch, bore) => {   // the wheel, then a fillet on the edge between the end face and a steep face, a sketch on the end face and a boss
+    await openJ(JSON.stringify({ ...rfile, features: rfile.features.map((f, k) => (k === 0 ? { ...f, ...patch } : f)) })); await page.waitForTimeout(800); await settle();
+    return pc(async (bore) => {
+      const P = await import('/assets/apps/partcraft/dev/part.js'), S = await import('/assets/apps/partcraft/dev/sketch.js'), B = await import('/assets/apps/partcraft/dev/brep.js');
+      const part = window.partcraft.part, g = part.features[0];
+      const e = window.partcraft.regen.edges.find((x) => x.faces.some((n) => /\.end$/.test(n)) && (bore ? x.faces.some((n) => /\.bore$/.test(n)) : x.type === 'line' && x.faces.some((n) => /\.flank:/.test(n))));
+      if (!e) return { error: 'no edge between the end face and a steep face' };
+      const text = P.toJSON(part), j = JSON.parse(text);
+      return { text, edge: B.edgeRef(e), gid: g.id };
+    }, bore);
+  };
+  for (const [label, patch, exact, bore] of [['sharp teeth, a tooth edge', { tipLand: 0, rootR: 0 }, true, false], ['rounded teeth, the bore edge (named alike on both kernels)', {}, true, true], ['rounded teeth, a tooth edge', {}, false, false]]) {
+    const q = await filletPart(patch, bore);
+    if (q.error) { ok(false, `${label}: ${q.error}`); continue; }
+    const text = await pc(async ([text, edge, gid]) => {
+      const P = await import('/assets/apps/partcraft/dev/part.js'), S = await import('/assets/apps/partcraft/dev/sketch.js');
+      const part = P.readPart(text); P.addFeature(part, 'fillet', { edges: [edge], r: 0.5 });
+      const sk = S.newSketch(); S.addCircle(sk, [0, 0], 2); const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: gid, face: 'end' }, sketch: sk }); P.addFeature(part, 'extrude', { sketch: s1.id, depth: 3 });
+      return P.toJSON(part);
+    }, [q.text, q.edge, q.gid]);
+    await openJ(text); await page.waitForTimeout(1500); await settle();
+    const f = await krnState();
+    if (exact) ok(f.engine !== 'mesh' && !f.fb && !f.bad && f.vol > 7000, `${label}: a fillet on a tooth edge and a sketch with a boss on the end face build exactly (engine ${f.engine}, volume ${f.vol?.toFixed(3)})`);
+    else ok(f.vol > 7000 && /mesh kernel/.test(f.status), `${label}: the fillet falls back in words and builds on the default kernel (${f.notOk}; engine ${f.engine}, ${/mesh kernel/.test(f.status) ? 'falls back in words: ' + f.status.slice(0, 200) : 'exact'}, volume ${f.vol?.toFixed(3)})`);
+    await shot('mw1072-3-fillet-' + label.split(' ')[0]);
+    if (exact && bore) {   // add-on off: the same part rebuilds on the default kernel with both steps; on again: exact
+      await exOn(false); await openJ(text); await page.waitForTimeout(1200); await settle(); const off = await krnState();
+      ok((!off.engine || off.engine === 'mesh') && !off.bad && f.vol && Math.abs(off.vol - f.vol) / f.vol < 0.01, `${label}: add-on off, the same part rebuilds on the default kernel with the fillet and the sketch (volume ${off.vol?.toFixed(3)}; engine ${off.engine}; ${off.notOk})`);
+      await exOn(true); await openJ(text); await page.waitForTimeout(1500); await settle(); const on2 = await krnState();
+      ok(on2.engine !== 'mesh' && !on2.fb && !on2.bad, 'add-on on again: exact again');
+    }
+  }
+  await exOn(false);
+  await openJ(rsaved); await page.waitForTimeout(1500); await settle();
+  ex = await krnState();
+  ok((!ex.engine || ex.engine === 'mesh') && near(ex.vol, vSaved, 1e-3), `Exact Solids off: the same wheel rebuilds on the default kernel (volume ${ex.vol})`);
+  await exOn(true);
+  await openJ(rsaved); await page.waitForTimeout(1500); await settle();
+  ex = await krnState();
+  ok(ex.engine !== 'mesh' && !ex.fb && !ex.bad, 'Exact Solids on again: exact again');
+  // a spur gear is still the default kernel's, with the sentence
+  await openJ(JSON.stringify({ format: 'partcraft', version: 2, name: 'Spur', units: 'mm', resolution: 64, seq: 1, rollback: null, features: [] })); await settle();
+  await more('gear-spur'); await page.waitForTimeout(1200); await settle();
+  ex = await krnState();
+  ok((!ex.engine || ex.engine === 'mesh') && !!ex.fb, `a spur gear with Exact Solids on: the default kernel builds it and says so ("${ex.fb}")`);
+  await shot('mw1072-2-spur-falls-back');
+  await exOn(false);
   // old gear kinds save at the old version (checked above: a spur part is version 8)
   const real = h.problems.filter((x) => !/status of 429/.test(x));   // the server's rate limit on a page asset, not the app
   console.log('\nproblems on the page: ' + (real.length ? '\n  ' + real.join('\n  ') : 'none') + (h.problems.length > real.length ? ` (and ${h.problems.length - real.length} HTTP 429 from the server's rate limit)` : ''));

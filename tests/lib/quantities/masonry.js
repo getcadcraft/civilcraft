@@ -80,3 +80,21 @@ export function masonryOf({ data, layers, netArea = 0, waste = null, allowance =
     assumedLeaves: leaves.some((l) => l.assumed),
   };
 }
+
+/** The bearing a lintel rests on each side of an opening when none is set on it: a method value, ours (mm). */
+export const LINTEL_BEARING = 150;
+/**
+ * lintelsOf(openings, { bearing }) → { count, length, rows: [{ id, width, length, own }] }   (mm)
+ * Each opening gives one lintel of width + 2 x bearing. An opening that carries its own lintel ({ lintel: { bearing } }) uses
+ * that lintel's length and is counted once; a round opening ({ round: true }) gets none. Host-free: it counts, it creates nothing.
+ */
+export function lintelsOf(openings, { bearing = LINTEL_BEARING } = {}) {
+  const b = typeof bearing === 'number' && Number.isFinite(bearing) && bearing >= 0 ? bearing : LINTEL_BEARING;
+  const rows = [];
+  for (const o of Array.isArray(openings) ? openings : []) {
+    if (!o || o.round === true || !pos(o.width)) continue;
+    const own = !!o.lintel && typeof o.lintel.bearing === 'number' && Number.isFinite(o.lintel.bearing) && o.lintel.bearing >= 0;
+    rows.push({ id: o.id, width: o.width, length: o.width + 2 * (own ? o.lintel.bearing : b), own });
+  }
+  return { count: rows.length, length: rows.reduce((s, r) => s + r.length, 0), rows };
+}

@@ -24,8 +24,8 @@
  *   }
  * Apps that load before this module wait for it: `window.ccSuggest ? go() : addEventListener('cc-suggest-ready', go, { once: true })`.
  */
-import { createSuggestions, cleanSnapshot, registerTools as suggestTools } from './ai-suggest.js';
-import { effective, setProject, projectKey, editMode } from './assist-perms.js';
+import { createSuggestions, cleanSnapshot, registerTools as suggestTools, summarize } from './ai-suggest.js';
+import { effective, setProject, projectKey, editMode, askMode, holds, judge, askOverValue, ASK_OVER_DEFAULT } from './assist-perms.js';
 import { T, h, readCfg, makePanel, palette } from './app-tools-ui.js';
 import { aiStyles } from './app-ai-ui.js';
 
@@ -236,17 +236,42 @@ function boot() {
     try { rec = p.get(); const d = adapter.document ? adapter.document() : null; key = d ? projectKey(d, rec && rec.folders) : null; } catch (e) { return null; }
     if (!key) return h('p', { class: 'cct-note', text: T('shell.suggest.project.none') });
     const eff = effective(rec, key), app = effective(rec, null);
-    const mode = !rec.projects || !rec.projects[key] ? 'same' : editMode(eff) === 'edit' ? 'same' : editMode(eff) === 'suggest' ? 'suggest' : 'read';
-    const pick = (m) => {
+    const ent = rec.projects && rec.projects[key] ? rec.projects[key] : null;
+    const mode = !ent ? 'same' : eff.groups.length === app.groups.length ? 'same' : editMode(eff) === 'suggest' ? 'suggest' : 'read';
+    const askNow = ent && ['always', 'balanced', 'never'].includes(ent.ask) ? ent.ask : 'same';
+    const save = (gm, am) => {
       let r2;
-      if (m === 'same') r2 = setProject(rec, key, null);
-      else r2 = setProject(rec, key, { groups: m === 'suggest' ? ['read', 'suggest'] : ['read'] });
+      if (gm === 'same' && am === 'same') r2 = setProject(rec, key, null);
+      else r2 = setProject(rec, key, { groups: gm === 'same' ? app.groups : gm === 'suggest' ? ['read', 'suggest'] : ['read'], folders: ent ? ent.folders : [], note: ent ? ent.note : '', ...(am !== 'same' ? { ask: am, askOver: ent && ent.askOver } : {}) });
       p.set(r2); render();
     };
     const opts = [['same', T('shell.suggest.project.same', { groups: app.groups.join(', ') })], ['suggest', T('shell.suggest.project.suggest')], ['read', T('shell.suggest.project.read')]];
+    const rank = { never: 0, balanced: 1, always: 2 };
+    const appAsk = askMode(rec, null).mode || 'never';
+    const askOpts = [['same', T('shell.suggest.ask.same')], ['always', T('shell.suggest.ask.always')], ['balanced', T('shell.suggest.ask.balanced')], ['never', T('shell.suggest.ask.never')]];
     return h('fieldset', { class: 'cct-f cct-sg-project' }, h('legend', { text: T('shell.suggest.project') }),
-      ...opts.map(([v, l]) => h('label', { class: 'cct-check' }, h('input', { type: 'radio', name: 'cct-sg-project', value: v, checked: mode === v, 'data-k': 'project-' + v, onchange: () => pick(v) }), ' ' + l)),
+      ...opts.map(([v, l]) => h('label', { class: 'cct-check' }, h('input', { type: 'radio', name: 'cct-sg-project', value: v, checked: mode === v, 'data-k': 'project-' + v, onchange: () => save(v, askNow) }), ' ' + l)),
+      app.groups.includes('edit') ? h('div', { class: 'cct-sg-project-ask' }, h('p', { class: 'cct-note', text: T('shell.suggest.ask.project') }),
+        ...askOpts.map(([v, l]) => { const off = v !== 'same' && rank[v] < rank[appAsk]; return h('label', { class: 'cct-check' }, h('input', { type: 'radio', name: 'cct-sg-project-ask', value: v, checked: askNow === v, disabled: off, 'data-k': 'project-ask-' + v, onchange: () => save(mode, v) }), ' ' + l); })) : null,
       h('small', { class: 'cct-note', text: T('shell.suggest.project.hint') }));
+  }
+
+  /** How often the assistant asks (Balanced level): three radios and, for Balanced, how many elements a change may touch before it waits. */
+  function askBox() {
+    const p = adapter.perms; if (!p) return null;
+    let rec = null;
+    try { rec = p.get(); } catch (e) { return null; }
+    if (!rec || !rec.enabled) return null;
+    const app = effective(rec, null);
+    if (!app.groups.includes('edit')) return app.groups.includes('suggest') ? h('p', { class: 'cct-note cct-sg-ask-note', text: T('shell.suggest.ask.suggestonly') }) : null;
+    const cur = askMode(rec, null);
+    const mode = cur.mode || 'never';
+    const set = (m, over) => { p.set({ ...rec, ask: m, askOver: over }); render(); };
+    const opts = [['always', T('shell.suggest.ask.always')], ['balanced', T('shell.suggest.ask.balanced')], ['never', T('shell.suggest.ask.never')]];
+    return h('fieldset', { class: 'cct-f cct-sg-ask' }, h('legend', { text: T('shell.suggest.ask') }),
+      ...opts.map(([v, l]) => h('label', { class: 'cct-check' }, h('input', { type: 'radio', name: 'cct-sg-ask', value: v, checked: mode === v, 'data-k': 'ask-' + v, onchange: () => set(v, cur.over) }), ' ' + l)),
+      mode === 'balanced' ? h('label', { class: 'cct-check' }, T('shell.suggest.ask.over.before') + ' ', h('input', { type: 'number', min: '1', max: '1000', step: '1', value: String(cur.over), 'data-k': 'ask-over', style: 'width:5em', 'aria-label': T('shell.suggest.ask.over.label'), onchange: (e) => set('balanced', askOverValue(e.target.value) ?? ASK_OVER_DEFAULT) }), ' ' + T('shell.suggest.ask.over.after')) : null,
+      h('small', { class: 'cct-note', text: T('shell.suggest.ask.hint') }));
   }
 
   function render() {
@@ -272,6 +297,7 @@ function boot() {
     }
     if (msg) kids.push(h('p', { class: 'cct-err', role: 'alert', text: msg }));
     if (sets.some((s) => s.state !== 'pending' && s.state !== 'partial')) kids.push(h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'clear', onclick: () => sug.clearDone() }, T('shell.suggest.clear'))));
+    const ab = askBox(); if (ab) kids.push(ab);
     const pb = projectBox(); if (pb) kids.push(pb);
     // the note being typed keeps its caret when another suggestion redraws the panel
     const was = P.body.contains(document.activeElement) && document.activeElement.dataset.note ? document.activeElement : null;
@@ -288,6 +314,12 @@ function boot() {
       make();
       if (adapter.control && typeof adapter.control.configure === 'function') {
         adapter.control.configure({ suggest: sug.suggest });
+        // Balanced level: the dispatcher asks at call time how often the person wants to be asked for this file (askMode) and judges a change by its preview's counts (holds)
+        if (adapter.perms) adapter.control.configure({ ask: () => {
+          const rec = adapter.perms.get(), d = adapter.document ? adapter.document() : null;
+          const a = askMode(rec, d ? projectKey(d, rec && rec.folders) : null);
+          return a.mode ? { mode: a.mode, over: a.over, holds: (tool, would) => holds(a.mode, a.over, would === undefined || would === null ? null : judge(summarize(tool, would), tool, would)) } : null;
+        } });
         // the per-file rule is enforced by the dispatcher itself (host.js ruleOf), not only shown here (ai_PART_3)
         if (adapter.perms) adapter.control.configure({ rules: () => {
           const rec = adapter.perms.get(), d = adapter.document ? adapter.document() : null;

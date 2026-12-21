@@ -4,6 +4,8 @@
  * mountProfile(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { stylesOf } from './element-styles.js';
+import { profileLooks } from './element-scene.js';
 import { el } from './ui-util.js';
 import { featureProfile } from './featureline.js';
 import { crossingAlignments } from './alignment-cross.js';   // 0.13 FX.846
@@ -84,7 +86,7 @@ export function mountProfile(ctx) {
     if (document.activeElement !== ui.profWithin) ui.profWithin.value = ds.profWithin ? String(ds.profWithin) : '';
     ui.profWithin.disabled = !ds.profFeatures;
     pview.set({ key: a.id + '|' + ST.project.version, align: a.id, snap: ST.profSnap && ST.profSnap.kind !== 'free' ? ST.profSnap : null, eg: ST.project.egProfile(a), profile: prof, pvis, start: al.start, end: al.end, units: units(), sel: ST.selPvi, hover: ST.pvHover, cursor: ST.profCursor,
-      features, alignments, profiles: ST.project.profileSet(a), utilities, points: projected.rows, featSel: ST.sel?.kind === 'feature' ? ST.sel.id : null, cant: ST.project.railPlan(a) });   // cant: 0.7.1 71.26
+      features, alignments, profiles: ST.project.profileSet(a), looks: profileLooks(ST.project.state, stylesOf(ST.project.state), a), utilities, points: projected.rows, featSel: ST.sel?.kind === 'feature' ? ST.sel.id : null, cant: ST.project.railPlan(a) });   // cant: 0.7.1 71.26
   }
   ui.profFl.addEventListener('click', () => { ST.project.setDisplay('profFeatures', !ST.project.state.display.profFeatures); renderProfile(); });
   ui.profWithin.addEventListener('change', () => {

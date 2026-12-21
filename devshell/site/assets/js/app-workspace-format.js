@@ -195,8 +195,8 @@ export const BLOCKS = Object.freeze({
   quickbar: { places: ['stage-bottom', 'stage-top', 'bottom'], needs: [], opts: {   // a strip of the app's slots
     slots: (v) => list(v, isSlot, LIMITS.slots) } },
   toolrows: { places: ['top', 'stage-top', 'window'], needs: ['toolbox'], opts: {   // the toolbox's groups laid out as two rows over the drawing (Duncan, 0.9 DU.1); each group shows its first tools and keeps the whole set under ▾
-    split: (v) => (Number.isInteger(v) && v >= 1 && v <= 12 ? v : undefined), visible: (v) => (Number.isInteger(v) && v >= 2 && v <= 12 ? v : undefined), tearOff: bool,
-    icons: (v) => (v === 'set' || v === 'app' ? v : undefined), tools: readGroupTools, when: readWhen } },   // icons: "set" = one icon family for the tools it knows, "app" (default) = the app's own   // split: groups in row one (default: half)
+    split: (v) => (Number.isInteger(v) && v >= 1 && v <= 12 ? v : undefined), visible: (v) => (Number.isInteger(v) && v >= 2 && v <= 12 ? v : undefined), tearOff: bool, file: bool,
+    icons: (v) => (v === 'set' || v === 'app' ? v : undefined), tools: readGroupTools, when: readWhen } },   // file: a File button at the left of the rows (the engine's own File menu, every file command of the app; 0.16 owner 2026-12-20); icons: "set" = one icon family for the tools it knows, "app" (default) = the app's own   // split: groups in row one (default: half)
   menubar: { places: ['top'], needs: [], opts: {   // the classic menu bar (Vector, 0.9 VEC.1): every command of the app's input registry under one menu, by its group; shell: Help + Settings at the right (default on)
     shell: (v) => (typeof v === 'boolean' ? v : undefined),
     set: (v) => (v === 'vector' || v === 'sketch' || v === 'rhino' || v === 'drafting' ? v : undefined), menus: readMenus, when: readWhen } },   // set: which menus (vector = File Edit View Modify Model AEC Tools Text Window Cloud Help; sketch = File Edit View Camera Draw Tools Window Extensions Help)
@@ -346,7 +346,8 @@ export function resolveLayout(layout, caps = {}) {
     if (miss) { notes.push(b.block + ': this app has no ' + miss); continue; }
     const r = { ...b };
     if (r.place === 'window') { r.place = spec.places[0]; r.window = true; r.tearOff = true; }   // v2: mounted at home, then offered to its own window
-    for (const k of ['quick', 'file', 'commands']) if (r[k]) { const okId = (x) => actions.has(x) || (k === 'quick' && !!cmdSet && cmdSet.has(x)); const keep = r[k].filter(okId); if (keep.length < r[k].length) notes.push(b.block + '.' + k + ': ' + r[k].filter((x) => !okId(x)).join(', ')); r[k] = keep; }
+    for (const k of ['quick', 'file', 'commands']) if (Array.isArray(r[k])) {   // FX.1167: toolrows.file is a boolean (0.16): only a list is checked against the app's actions
+      const okId = (x) => actions.has(x) || (k === 'quick' && !!cmdSet && cmdSet.has(x)); const keep = r[k].filter(okId); if (keep.length < r[k].length) notes.push(b.block + '.' + k + ': ' + r[k].filter((x) => !okId(x)).join(', ')); r[k] = keep; }
     if (Array.isArray(r.slots)) { const keep = r.slots.filter((x) => x === 'tool' || slots.has(x)); if (keep.length < r.slots.length) notes.push(b.block + '.slots: ' + r.slots.filter((x) => !keep.includes(x)).join(', ')); r.slots = keep; }
     if (r.tools && r.tools.byApp) {   // one list per app: this app's own, or the block as the app fills it
       const mine = typeof caps.app === 'string' && own(r.tools.byApp, caps.app) ? r.tools.byApp[caps.app] : null;

@@ -162,6 +162,46 @@ if (fs.existsSync(FIXTURE)) {
   ok(ms < 3000, 'built within 3 seconds', ms);
 } else console.log('  note no showcase fixture here: this section is skipped');
 
+section('FX.1093: a kept volume surface drawn by depth in 3D');
+{
+  const SVU = await imp('surface-volume-ui.js');
+  const mk = (p) => SVU.createSurfaceVolume({ root: null, el: () => ({}), project: () => p, units: () => 'm', say() {}, redraw() {} });
+  // a pair that is not the existing / proposed ground: two extra-style surfaces, an outline over the left half
+  const base = square(() => 0), comp = square((x) => 0.1 * x - 0.5);
+  const fakeP = { volSurfaces: () => [], volCompare: () => null, volOutlines: () => [] };
+  ok(mk(fakeP).exact3d() === null, 'no kept volume surface: nothing to draw (null)');
+  fakeP.volSurfaces = () => [{ id: 'vs1', name: 'Test', base: 'eg', comp: 'fg', method: 'prism', show: false }];
+  ok(mk(fakeP).exact3d() === null, 'a kept surface that is switched off draws nothing');
+  const rec = { id: 'vs1', name: 'Pad cut', base: 'eg', comp: 'sf1', method: 'prism', outline: 'ftA', show: true };
+  const poly = [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 10 }, { x: 0, y: 10 }];
+  const P2 = { volSurfaces: () => [rec], volCompare: () => SV.compareSurfaces(base, comp, { region: [poly] }), volOutlines: () => [{ key: 'ftA', kind: 'line', name: 'A', poly }] };
+  const spec = mk(P2).exact3d();
+  ok(spec && spec.base === 'eg' && spec.comp === 'sf1' && spec.regions?.length === 1, 'the spec carries the record\'s own two surfaces and its outline');
+  const bd = SV.bands(SV.compareSurfaces(base, comp, { region: [poly] }).maxCut, SV.compareSurfaces(base, comp, { region: [poly] }).maxFill);
+  ok(spec.shader.step === bd.step && spec.shader.nCut === bd.nc && spec.shader.nFill === bd.nf && spec.shader.cut.length === bd.nc && spec.shader.fill.length === bd.nf, 'the bands are the record\'s own (surface-volume.js bands), not the plan map\'s', spec.shader);
+  ok(spec.shader.legend.length === bd.nc + bd.nf && spec.shader.legend.every((r) => /^#[0-9a-f]{6}$/.test(r.color) && r.text), 'the legend has one row per band, with the plan\'s words');
+  const input = { eg: base, fg: null, extraSurfaces: [{ id: 'sf1', surface: comp }] };
+  const r = S3.cutFillForPair(input, 1, spec);
+  ok(r && r.meshes.eg && r.meshes['xs:sf1'] && !r.meshes.fg, 'meshes come back under the scene keys eg and xs:sf1');
+  // depth: inside the outline (x < 6) the depth is comp - base = 0.1x - 0.5; outside (x > 6) it is the plain ground
+  let inBad = 0, outBad = 0, nIn = 0, nOut = 0;
+  for (const key of ['eg', 'xs:sf1']) {
+    const m = r.meshes[key];
+    for (let i = 0; i < m.depth.length; i++) {
+      const x = m.positions[3 * i];
+      if (x < 6 - 1e-9) { nIn++; if (Math.abs(m.depth[i] - (0.1 * x - 0.5)) > 1e-6) inBad++; }
+      else if (x > 6 + 1e-9) { nOut++; if (m.depth[i] < 1e8) outBad++; }
+    }
+  }
+  ok(nIn > 0 && nOut > 0 && inBad === 0, 'inside the outline every vertex carries comp minus base (' + nIn + ' vertices)', inBad);
+  ok(outBad === 0, 'outside the outline the ground is plain (depth OUTSIDE) (' + nOut + ' vertices)', outBad);
+  const noOut = S3.cutFillForPair(input, 1, { ...spec, regions: null });
+  ok(noOut.meshes.eg.depth.every((d) => d < 1e8), 'no outline: the whole overlap is colored');
+  ok(S3.cutFillForPair({ eg: base, extraSurfaces: [] }, 1, spec) === null, 'a missing surface answers null (the view keeps plain colors and says so)');
+  // the same zero-line rule as the panel: totals equal the record's figures
+  ok(near(S3.cutFillForPair(input, 1, { ...spec, regions: null }).cut, SV.compareSurfaces(base, comp).cut), 'the figures are the panel\'s');
+}
+
 section('A large pair stays quick');
 {
   let s = 12345; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;

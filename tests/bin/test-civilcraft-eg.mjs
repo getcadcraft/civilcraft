@@ -28,7 +28,7 @@ p.setPoints(pts, 'slope.csv');
 p.change('Pad', (s) => s.pads.push({ id: 'p1', name: 'House', pts: [{ x: 40, y: 60 }, { x: 70, y: 60 }, { x: 70, y: 80 }, { x: 40, y: 80 }], z: 105.5, cut: 2, fill: 2 }));
 let changes = 0;
 const tools = Object.fromEntries(AG.egTools({ project: () => p, changed: () => { changes++; } }).map((d) => [d.name, d]));
-ok(Object.keys(tools).length === 10, 'ten tools: ' + Object.keys(tools).join(', '));
+ok(Object.keys(tools).length === 13, 'thirteen tools (FX.984 added pad_create, corridor_create, alignment_radius_set): ' + Object.keys(tools).join(', '));
 for (const d of Object.values(tools)) ok(d.description.length > 40 && ['read', 'edit'].includes(d.group) && (d.group === 'read' || d.rollbackPreview), d.name + ' has a description, a group and (when it edits) a preview');
 
 // rain: a 100 x 200 ft plane falling 0.1 east-west, ft project: inches per hour

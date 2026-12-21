@@ -76,7 +76,7 @@ try {
   await page.keyboard.type('second line');
   await page.keyboard.press('Control+a');
   await page.click('[data-te-font]');
-  await page.click('[data-fp-list] [role=option]:text-is("Courier New")');
+  await page.click('[data-fp-list] [role=option]:has-text("Courier New")');
   await shot('mtext-01-editor');
   await page.focus('[data-text-edit]'); await page.keyboard.press('Control+End');
   await page.click('[data-te-sym="°"]');

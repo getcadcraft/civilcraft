@@ -7,6 +7,7 @@
  * Save (download), reload the page, open the file again; STL export holds every piece.
  * MW.794 (Board pegs): the acceptance steps on an 80 x 60 x 4 plate, pegs and wire. `--pegs` runs only those.
  * MW.805 (Board joiner): the acceptance steps, plate and clip, in an empty part. `--joiner` runs only those.
+ * MW.1066 (Board joiner, Made for: Slots): the acceptance steps in an empty part. `--joinslots` runs only those.
  * Perforated board: the acceptance steps in an empty part on the top plane. `--board` runs only those.
  *   tools/gpu-remote/run.sh --session mw645 --lab --with public_html/assets/apps/partcraft/dev -- tools/partcraft-test/browser-hardware645.mjs
  *   (on the VPS: node tools/partcraft-test/browser-hardware645.mjs)
@@ -80,10 +81,10 @@ const stlShells = () => pc(async () => {
 });
 const save = async () => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.keyboard.press('Control+s')]); return fs.readFileSync(await dl.path(), 'utf8'); };
 
-const PEGS_ONLY = process.argv.includes('--pegs'), JOINER_ONLY = process.argv.includes('--joiner'), BOARD_ONLY = process.argv.includes('--board');
+const PEGS_ONLY = process.argv.includes('--pegs'), JOINER_ONLY = process.argv.includes('--joiner'), SLOTS_ONLY = process.argv.includes('--joinslots'), BOARD_ONLY = process.argv.includes('--board');
 try {
   await goto();
-  if (!PEGS_ONLY && !JOINER_ONLY && !BOARD_ONLY) {
+  if (!PEGS_ONLY && !JOINER_ONLY && !BOARD_ONLY && !SLOTS_ONLY) {
   console.log('\n== MW.645 1: keyhole on a 4 mm plate');
   await block(60, 40, 4);
   const plateId = (await feats())[1].id, V0 = await volume();
@@ -203,7 +204,7 @@ try {
   }
 
   // ------------------------------------------------------------ MW.794: Board pegs
-  if (!JOINER_ONLY && !BOARD_ONLY) {
+  if (!JOINER_ONLY && !BOARD_ONLY && !SLOTS_ONLY) {
   console.log('\n== MW.794 1: the kind, pegs and wire fields');
   await block(80, 60, 4);
   await page.click('.pc-tools [data-features-menu] summary');
@@ -335,7 +336,7 @@ try {
   }
 
   // ------------------------------------------------------------ MW.805: Board joiner
-  if (!PEGS_ONLY && !BOARD_ONLY) {
+  if (!PEGS_ONLY && !BOARD_ONLY && !SLOTS_ONLY) {
   console.log('\n== MW.805 1: the kind, plate and clip fields');
   await empty();
   await page.click('.pc-tools [data-features-menu] summary');
@@ -473,8 +474,94 @@ try {
   if (limited.length) console.log('  turned away by the rate limit (429): ' + limited.length + ' ' + limited.join(' '));
   ok(!problems.filter((m) => !/status of 429/.test(m)).length, 'no console errors but the rate limit\'s');
   }
+  // ------------------------------------------------------------ MW.1066: Board joiner, Made for: Slots
+  if (SLOTS_ONLY || (!PEGS_ONLY && !BOARD_ONLY && !JOINER_ONLY)) {
+  console.log('\n== MW.1066 1: Plate, Made for: Slots, starting sizes, 2 rows');
+  await empty();
+  await cmd('hardware-boardjoiner');
+  let j = await last();
+  const jk = () => pc((id) => [...document.querySelectorAll('[data-props] input[data-param-key]')].map((i) => i.dataset.paramKey).filter((k) => k.startsWith(id + '.')).map((k) => k.slice(id.length + 1)).filter((k) => k !== 'angle'), j.id);
+  const roundFields = (await jk()).join();
+  const madeFor = await pc(() => { const s = [...document.querySelectorAll('[data-props] select')].find((x) => [...x.options].some((o) => o.value === 'slots')); return s ? [...s.options].map((o) => o.textContent.trim()) : null; });
+  ok(madeFor && madeFor.join() === 'Round holes,Slots', 'Made for lists Round holes and Slots: ' + (madeFor && madeFor.join()));
+  await selectBy('slots', 'slots');
+  j = await last();
+  ok(j.joinFor === 'slots' && j.slotW === 5 && j.slotH === 15 && j.spacing === 40 && j.spacingUp === 40 && j.holeEdge === 20 && j.rows === 2 && (await bad()).length === 0, 'starting sizes build: ' + (await bad()).join(' '));
+  const sf = (await jk()).join();
+  ok(sf === 'slotW,slotH,spacing,spacingUp,boardT,clearance,holeEdge,seam,rows,thick,wall' || ['slotW', 'slotH', 'spacingUp'].every((k) => sf.includes(k)) && !sf.includes('holeD'), 'slot fields shown, the round-hole one hidden: ' + sf);
+  const local = () => pc(async () => {
+    const K = await import('/assets/apps/partcraft/dev/kernel.js'), w = window.partcraft, f = w.part.features.at(-1), m = w.regen.mesh;
+    const fr = K.planeFrame(f.plane, w.regen, w.part), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const out = [];
+    for (let i = 0; i < m.positions.length; i += 3) { const d = [0, 1, 2].map((k) => m.positions[i + k] - fr.o[k]); out.push([dot(d, fr.x) - f.at[0], dot(d, fr.y) - f.at[1], dot(d, fr.n)]); }
+    return out;
+  });
+  const tips = async (z) => {
+    const groups = [];
+    for (const p of (await local()).filter((q) => Math.abs(q[2] - z) < 2e-3)) { let g = groups.find((h) => Math.abs(p[0] - h[0][0]) < 6 && Math.abs(p[1] - h[0][1]) < 14); if (!g) groups.push(g = []); g.push(p); }
+    return groups.map((g) => { const x = g.map((p) => p[0]), y = g.map((p) => p[1]); return { x: (Math.min(...x) + Math.max(...x)) / 2, y: (Math.min(...y) + Math.max(...y)) / 2, w: Math.max(...x) - Math.min(...x), h: Math.max(...y) - Math.min(...y) }; }).sort((a, b) => Math.round(b.y - a.y) || a.x - b.x);
+  };
+  const extent = async () => { const v = await local(); return [0, 1, 2].map((k) => Math.max(...v.map((p) => p[k])) - Math.min(...v.map((p) => p[k]))); };
+  const body = async () => { const v = (await local()).filter((p) => Math.abs(p[2] - 6.4) < 2e-3 && p[0] > 0 && p[1] > 0); return [Math.max(...v.map((p) => p[0])) - Math.min(...v.map((p) => p[0])), Math.max(...v.map((p) => p[1])) - Math.min(...v.map((p) => p[1]))]; };
+  let tp = await tips(7), tn = await note('join-tongue-w'), pl = await note('join-apart'), ex = await extent();
+  console.log('  tongues: ' + tp.map((q) => `(${q.x.toFixed(2)}, ${q.y.toFixed(2)})`).join(' '));
+  ok(tp.length === 4 && tp[0].x < 0 && tp[1].x > 0 && tp[2].x < 0 && tp[3].x > 0, 'four tongues, two on each board: ' + tp.length);
+  const bd = tp.length ? await body() : [0, 0];
+  ok(near(bd[0], 4.65, 2e-3), `each tongue is 5 less the fit across (4.65): ${bd[0].toFixed(3)} and ${bd[1].toFixed(3)} high`);
+  ok(tp.length === 4 && near(tp[1].x - tp[0].x, 40, 0.002) && near(tp[0].y - tp[2].y, 40, 0.002), 'the two columns 2 x holeEdge + seam = 40 apart, rows 40 apart');
+  ok(tn && pl && near(+pl.joinApart, 40, 1e-9) && near(ex[0], +pl.joinWidth, 0.01) && near(ex[1], +pl.joinHeight, 0.01) && near(ex[2], 7, 1e-3), `read-out: ${pl && pl.text} (measured ${ex.map((v) => v.toFixed(3)).join(' x ')})`);
+  const w2 = 4.65, h2 = 14.65, c = 0.6, a1 = w2 * h2, fr = c * (a1 + (w2 - 2 * c) * (h2 - 2 * c)) / 3 + c * (w2 * (h2 - 2 * c) + (w2 - 2 * c) * h2) / 6;
+  const want = (rows) => (40 + w2 + 4.8) * ((rows - 1) * 40 + h2 + 4.8) * 3 + 2 * rows * (a1 * (4 - c) + fr);
+  ok(near(await volume(), want(2), 0.01), `volume ${(await volume()).toFixed(4)} = hand sum ${want(2).toFixed(4)}`);
+  ok((await stlShells()).shells === 1, 'one closed body');
+  const grid = await panel();
+  ok(/slot grid carries on across the seam/i.test(grid), 'the panel says the grid carries on');
+  await view('i'); await pc(() => window.partcraft.view.fit?.()); await page.waitForTimeout(600); await shot('js1-iso');
+  await view('b'); await pc(() => window.partcraft.view.fit?.()); await page.waitForTimeout(600); await shot('js1-behind');
+
+  console.log('\n== MW.1066 2: refusals, rows 3');
+  await setField(j.id, 'slotW', 3); await setField(j.id, 'clearance', 1.1);
+  let jm = (await bad()).join(' ');
+  ok(/tongue is 1\.9 mm at its thinnest.*at least 2 mm/i.test(jm), 'slot 3, fit 1.1: ' + jm);
+  await shot('js2-thin');
+  await setField(j.id, 'clearance', 0.35); await setField(j.id, 'slotW', 5);
+  ok((await bad()).length === 0, 'the starting sizes build again');
+  await setField(j.id, 'holeEdge', 2);
+  jm = (await bad()).join(' ');
+  ok(/from the board's edge.*at least 3\.3 mm/i.test(jm), 'holeEdge 2: ' + jm);
+  await setField(j.id, 'holeEdge', 20);
+  await setField(j.id, 'rows', 3);
+  tp = await tips(7);
+  ok((await bad()).length === 0 && tp.length === 6 && near(tp[0].y - tp[2].y, 40, 0.002) && near(tp[2].y - tp[4].y, 40, 0.002) && near(await volume(), want(3), 0.01), `rows 3: ${tp.length} tongues, spacingUp apart, volume ${(await volume()).toFixed(4)} = ${want(3).toFixed(4)}`);
+  ok((await stlShells()).shells === 1, 'rows 3: one body');
+  await setField(j.id, 'rows', 2);
+
+  console.log('\n== MW.1066 3: Round holes is the MW.805 plate; the clip');
+  const slotsText = await save();
+  await selectBy('slots', 'round');
+  j = await last();
+  const MW805 = 36.2 * 36.2 * 3 + 4 * (32 * 9 * Math.sin(2 * Math.PI / 64)) * 4;
+  ok(!('joinFor' in j) && !('slotW' in j) && !('spacingUp' in j) && j.spacing === 25.4 && j.holeEdge === 12.7 && (await bad()).length === 0 && near(await volume(), MW805, 0.02), `Round holes: volume ${(await volume()).toFixed(4)} = ${MW805.toFixed(4)}, fields as before`);
+  ok((await jk()).join() === roundFields, 'the round-hole fields are back: ' + (await jk()).join(' '));
+  await selectBy('plate', 'clip'); await setField(j.id, 'clearance', 0.2);
+  ok((await bad()).length === 0 && near(await volume(), 40 * (10 * 14.4 - 5.2 * 12), 0.05), 'the clip is unchanged: ' + (await volume()).toFixed(3));
+  ok(!(await pc(() => !!document.querySelector('[data-props] select option[value="slots"]'))), 'the clip has no Made for');
+
+  console.log('\n== MW.1066 4: save, reopen, STL, console');
+  await open(slotsText, 'slots.partcraft.json');
+  const hw = (await feats()).find((x) => x.type === 'hardware');
+  ok(hw.joinFor === 'slots' && hw.slotW === 5 && hw.slotH === 15 && hw.spacingUp === 40 && hw.rows === 2 && (await bad()).length === 0 && near(await volume(), want(2), 0.01), 'the slot joiner is back with its sizes: version ' + JSON.parse(slotsText).version);
+  const st = await stlShells();
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), pc(() => document.querySelector('[data-cmd="export-stl"]').click())]);
+  const stl = fs.readFileSync(await dl.path());
+  ok(stl.length === 84 + 50 * st.triangles && st.shells === 1, `STL export: ${st.triangles} triangles, ${st.shells} body`);
+  const rep = await pc(async () => { const P = await import('/assets/apps/partcraft/dev/print3d.js'), c = P.printCheck(window.partcraft.regen.mesh); return { shells: c.shells, open: c.open, selfIntersections: c.selfIntersections }; });
+  ok(rep.shells === 1 && rep.open === 0 && rep.selfIntersections === 0, 'print check: ' + JSON.stringify(rep));
+  console.log('  console errors: ' + problems.length + (problems.length ? ' (' + problems.join(' | ').slice(0, 400) + ')' : ''));
+  ok(!problems.filter((m) => !/status of 429/.test(m)).length, 'no console errors but the rate limit\'s');
+  }
   // ------------------------------------------------------------ Perforated board
-  if (!PEGS_ONLY && !JOINER_ONLY) {
+  if (!PEGS_ONLY && !JOINER_ONLY && !SLOTS_ONLY) {
   console.log('\n== board 1: the kind from the More menu, starting sizes, top plane');
   await empty();
   await page.click('.pc-tools [data-features-menu] summary');

@@ -68,6 +68,7 @@ export async function run(h) {
   await clickWorld([30, 25, 20], { shift: true });
   await clickWorld([120, 25, 30], { shift: true });
   await menu('combine');
+  if (await page.locator('[data-combine-apply]').count()) { await page.click('[data-combine-apply]'); await built(); }   // 0.16 MW.1152: Combine waits for Apply
   let f = await last();
   ok(f.type === 'combine' && f.target === 'f2' && JSON.stringify(f.tools) === '["f4"]' && f.op === 'join', `two faces clicked, More › Combine: target Extrude1, tool Extrude2 (${f.target} ← ${f.tools})`);
   ok(nearRel(await vol(), 148000, 1e-9) && (await bodies()).length === 1, 'join: 148000, one body');

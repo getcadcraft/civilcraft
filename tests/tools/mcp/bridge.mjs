@@ -133,7 +133,12 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
     if (m.method === 'initialize' && sid) { sessionId = sid; initParams = m.params; }
     if (res.status === 400 && !meta && !retried && initParams && m.method !== 'initialize') {   // a Studio that lost the session says it is required
       const t = await res.text();
-      if (/Mcp-Session-Id is required/.test(t)) { sessionId = null; await openSession(c, signal); return post(c, m, true, signal); }
+      if (/Mcp-Session-Id is required/.test(t)) {
+        sessionId = null;
+        const re = await openSession(c, signal);
+        if (!sessionId) return m.id === undefined ? null : (re && re.error ? { ...re, id: m.id } : err(m.id, -32603, 'Studio could not open a session: Internal error'));   // FX.983: no session: say so (the plain busy text), never send it out again to get the same refusal
+        return post(c, m, true, signal);
+      }
       try { return JSON.parse(t); } catch { return m.id === undefined ? null : err(m.id, -32603, 'Studio answered with something that is not JSON (HTTP 400).'); }
     }
     if (res.status === 202) return null;
@@ -141,6 +146,7 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
       sessionId = null;
       const re = await post(c, { jsonrpc: '2.0', id: 'bridge-reinit', method: 'initialize', params: initParams }, false, signal);
       if (re && re.result) { await post(c, { jsonrpc: '2.0', method: 'notifications/initialized' }, true, signal); return post(c, m, true, signal); }
+      if (m.id !== undefined) return re && re.error ? { ...re, id: m.id } : err(m.id, -32603, 'Studio could not open a session: Internal error');   // FX.983: Studio is busy: the busy text, not the same refusal
     }
     const type = String(res.headers.get('content-type') || '');
     if (/text\/event-stream/.test(type)) {   // AC.24: Studio 0.13 streams a call that reports progress: each note goes to the AI app as it comes; the last JSON message with an id is the answer

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { cleanName as cleanStyleName } from './element-styles.js';
 import { pointInPolygon } from './geom2d.js';
 import { regionBounds, regionHas } from './terrain-regions.js';   // 0.13 FX.779
 import { cleanCtl } from './point-controls.js';   // 0.13 WB.10: template point controls
@@ -107,6 +108,9 @@ export function cleanTemplate(o, units = 'ft') {
     if (q.sup === true && (q.kind === 'slope' || q.kind === 'delta' || q.kind === 'vertical')) pt.sup = true;   // 0.13 WB.10: marked as a super elevation control point (a mark only)
     const tg = TARGET_KINDS.includes(q.target) ? q.target : '';
     if (tg && (q.kind === 'slope' || q.kind === 'delta' || (tg === 'elev' && q.kind === 'vertical'))) pt.target = tg;
+    const es = cleanStyleName(q.es);   // element styles
+    if (es) pt.es = es;
+    if (q.existing === true) pt.existing = true;
     codes.add(q.code);
     points.push(pt);
     if (points.length >= MAX_POINTS) break;
@@ -116,7 +120,8 @@ export function cleanTemplate(o, units = 'ft') {
     if (!c || typeof c !== 'object' || !Array.isArray(c.pts)) continue;
     const pts = c.pts.slice(0, 64).map(String).filter((k) => codes.has(k) || (k.endsWith('_I') && points.some((p) => p.kind === 'wall' && p.code + '_I' === k)));
     if (pts.length < 3) continue;
-    comps.push({ name: str(c.name, 60), material: str(c.material, 60), kind: COMP_KINDS.includes(c.kind) ? c.kind : 'other', pts });
+    const es = cleanStyleName(c.es);
+    comps.push({ name: str(c.name, 60), material: str(c.material, 60), kind: COMP_KINDS.includes(c.kind) ? c.kind : 'other', pts, ...(es ? { es } : {}), ...(c.existing === true ? { existing: true } : {}) });
     if (comps.length >= MAX_COMPS) break;
   }
   const name = str(o.name, 80);

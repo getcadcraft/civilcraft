@@ -17,6 +17,7 @@ import { pointInPolygon } from './geom2d.js';
  *   opts: cell (grid size, project units; default from the distance), maxGrade (rise/run, default 0.08), minRadius (0 = no limit), width (roadway, 0 = none),
  *         sideSlope (H per 1 V of cut/fill sides, default 3), unitCost (per unit length, default 1), earthCost (per cubic unit, default 0), gradeWeight
  *         (extra cost fraction at the limit, default 1), forbid [polygon], avoid [{ poly, factor }], prefer [{ poly, factor }] (factor < 1), bounds, maxStates
+ *         existing [polygon] (0.16 FX.984: roads that are built already: no cut or fill is counted along them; give them in `prefer` too to make the search follow them)
  *   routeProfile(path) → [{ d, z }]     routeCurves(path) → [{ at, radius, turn }]
  */
 
@@ -69,6 +70,8 @@ export function findRoute(ground, from, to, opts = {}) {
   mark(opts.avoid, (k, it) => { fac[k] *= it.factor || 2; });
   mark(opts.prefer, (k, it) => { fac[k] *= it.factor || 0.5; });
   mark(opts.forbid, (k) => { fac[k] = Infinity; });
+  const ex = new Uint8Array(N);   // 0.16 FX.984: cells on an existing road: no earthwork is counted there (it is built already)
+  mark(opts.existing, (k) => { ex[k] = 1; });
   const cellOf = (p) => { const i = Math.floor((p.x - b.minX) / c), j = Math.floor((p.y - b.minY) / c); return i >= 0 && j >= 0 && i < nx && j < ny ? j * nx + i : -1; };
   const s0 = cellOf(from), t0 = cellOf(to);
   if (s0 < 0 || t0 < 0 || Number.isNaN(z[s0]) || Number.isNaN(z[t0])) return { found: false, reason: 'off-ground' };
@@ -106,7 +109,7 @@ export function findRoute(ground, from, to, opts = {}) {
       if (grade > o.maxGrade) continue;
       const f = (fac[cell] + fac[nc]) / 2;
       let cost = len * o.unitCost * f * (1 + o.gradeWeight * (grade / o.maxGrade) ** 2);
-      if (o.width > 0 && o.earthCost > 0) {   // cut and fill the roadway's width needs across the slope at the middle of the step
+      if (o.width > 0 && o.earthCost > 0 && !(ex[cell] && ex[nc])) {   // cut and fill the roadway's width needs across the slope at the middle of the step
         const mx = (cx + b.minX + (ni + 0.5) * c) / 2, my = (cy + b.minY + (nj + 0.5) * c) / 2, ux = -d.dy / d.n, uy = d.dx / d.n, w = o.width / 2;
         const zl = zAt(mx + ux * w, my + uy * w), zr = zAt(mx - ux * w, my - uy * w);
         if (Number.isFinite(zl) && Number.isFinite(zr)) {
@@ -134,7 +137,7 @@ export function findRoute(ground, from, to, opts = {}) {
     if (path.length >= 2) { const a = path[path.length - 2], m = path[path.length - 1]; if (Math.abs((m.x - a.x) * (q.y - a.y) - (m.y - a.y) * (q.x - a.x)) < 1e-9 * c * c) { path[path.length - 1] = q; continue; } }
     path.push(q);
   }
-  const st = routeStats(path, ground, o);
+  const st = routeStats(path, ground, { ...o, existing: opts.existing });
   return { found: true, path, cost: g[goal], snapped, cell: c, K, expanded, ...st };
 }
 
@@ -147,7 +150,9 @@ export function routeStats(path, ground, o = {}) {
     if (o.width > 0 && l > 0) {   // earthwork along the line: sample every ~ width
       const n = Math.max(1, Math.ceil(l / Math.max(o.width, l / 50))), ux = -(b.y - a.y) / l, uy = (b.x - a.x) / l, w = o.width / 2;
       for (let s = 0; s < n; s++) {
-        const t = (s + 0.5) / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, zl = ground.elevationAt(x + ux * w, y + uy * w), zr = ground.elevationAt(x - ux * w, y - uy * w), zc = ground.elevationAt(x, y);
+        const t = (s + 0.5) / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+        if (o.existing?.some((poly) => poly.length >= 3 && inPoly(poly, x, y))) continue;   // 0.16 FX.984: an existing road needs no new cut or fill
+        const zl = ground.elevationAt(x + ux * w, y + uy * w), zr = ground.elevationAt(x - ux * w, y - uy * w), zc = ground.elevationAt(x, y);
         if (![zl, zr, zc].every((v) => v !== null && v !== undefined && Number.isFinite(v))) continue;
         const s2 = Math.abs(zl - zr) / o.width, den = Math.max(0.05, 1 - (o.sideSlope ?? 3) * s2), area = (o.width * o.width * s2) / 4 / den;
         // the roadway sits at the line's own profile (straight between the ends); the half of the cross-slope above it is cut, below it fill

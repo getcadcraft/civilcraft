@@ -25,7 +25,7 @@ from: a9f7dedc
 ファイル内のすべてが、CivilCraft がスキップするもの（たとえばグリッドサーフェスだけ、またはスパイラル線形だけ）です。メッセージの残りの部分に、何が含まれていたかが書かれています。[LandXML: 読み込みと書き出しの内容](topic:landxml-reference)を参照してください。
 
 **"サンプルを読み込めませんでした: …"**
-{{ui:Open the sample site}}は、CadCraftのサイトからファイルを読み込みます。接続がない場合は、CivilCraft がオフライン用に保存されている場合にのみ動作します（アプリバーのボタンに {{ui:Offline ready}} と表示されます）。オンラインにして {{ui:Save for offline}} をクリックすると、以後はオフラインでも動作します。[オフライン](common:offline)を参照してください。
+{{ui:Try a sample file}}は、CadCraftのサイトからファイルを読み込みます。接続がない場合は、CivilCraft がオフライン用に保存されている場合にのみ動作します（アプリバーのボタンに {{ui:Offline ready}} と表示されます）。オンラインにして {{ui:Save for offline}} をクリックすると、以後はオフラインでも動作します。[オフライン](common:offline)を参照してください。
 
 **{{ui:Save for offline}}で{{ui:Could not save}}と表示されます。**
 一部のファイルをダウンロードできませんでした。接続を確認して、もう一度ボタンをクリックしてください。

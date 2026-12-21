@@ -25,7 +25,7 @@ Faili ni aina nyingine ya XML. Hamisha LandXML kutoka programu nyingine.
 Kila kitu kwenye faili ni kitu ambacho CivilCraft inakiruka (k.m. nyuso za gridi tu, au mipangilio ya ond tu). Sehemu nyingine ya ujumbe inasema kilichokuwepo. Tazama [LandXML: kinachosomwa na kuandikwa](topic:landxml-reference).
 
 **"Sampuli haikuweza kupakiwa: …"**
-{{ui:Open the sample site}} inasoma faili kutoka tovuti ya CadCraft. Bila muunganisho inafanya kazi tu ikiwa CivilCraft ilihifadhiwa kwa matumizi ya nje ya mtandao (kitufe cha upau wa programu kinaonyesha {{ui:Offline ready}}). Nenda mtandaoni, bofya {{ui:Save for offline}}, nayo itafanya kazi nje ya mtandao kuanzia hapo. Tazama [Nje ya mtandao](common:offline).
+{{ui:Try a sample file}} inasoma faili kutoka tovuti ya CadCraft. Bila muunganisho inafanya kazi tu ikiwa CivilCraft ilihifadhiwa kwa matumizi ya nje ya mtandao (kitufe cha upau wa programu kinaonyesha {{ui:Offline ready}}). Nenda mtandaoni, bofya {{ui:Save for offline}}, nayo itafanya kazi nje ya mtandao kuanzia hapo. Tazama [Nje ya mtandao](common:offline).
 
 **{{ui:Save for offline}} inaonyesha {{ui:Could not save}}.**
 Baadhi ya faili hazikupakuliwa. Angalia muunganisho kisha ubofye kitufe tena.

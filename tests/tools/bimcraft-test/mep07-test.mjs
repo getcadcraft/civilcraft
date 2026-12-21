@@ -488,6 +488,42 @@ export async function mep07Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] 
     ok(SP.readSpools(b2.w(), M.readRuns(b2.w())).length === sps.length, 'reopened: the spools read back from CadCraft_Spool');
   }
 
+  // ============================================================================================ 2b. MW.1121: four more air terminal kinds
+  if (want('airterm')) {
+    console.log('== MW.1121: air valve, filter grille, sidewall register, outside wall cap');
+    const E = await import(path.join(APP, 'mep/equipment.js'));
+    await import(path.join(APP, 'mep/equip-more.js'));
+    const NEW = { air_valve: ['DIFFUSER', 'DIFFUSER', 'Air valve'], grille_filter: ['GRILLE', 'GRILLE', 'Filter grille'], register_wall: ['REGISTER', 'REGISTER', 'Sidewall register'], wall_cap: ['LOUVRE', 'USERDEFINED', 'Wall cap'] };
+    for (const [k, [p4, p2, ot]] of Object.entries(NEW)) {
+      const d = E.EQUIPMENT[k], bl = E.buildEquipment(k, {}).built;
+      ok(d && d.cls[0] === 'IFCAIRTERMINAL' && d.cls[2] === p4 && d.cls[3] === 'IFCFLOWTERMINAL' && d.cls[5] === p2 && d.objectType === ot && E.EQUIPMENT_KINDS.includes(k), k + ': IfcAirTerminal ' + p4 + ' / IFC2X3 ' + p2 + ', ObjectType ' + ot, JSON.stringify(d?.cls));
+      ok(bl.ports.length === 1 && bl.w > 0 && bl.d > 0 && bl.h > 0, k + ': builds with its defaults, one duct port', JSON.stringify(bl.ports));
+    }
+    const up = (k) => E.buildEquipment(k, {}).built.ports[0].axis;
+    ok(up('register_wall')[2] === 0 && up('register_wall')[1] === 1 && up('wall_cap')[2] === 0 && up('wall_cap')[1] === 1, 'register and wall cap: the port points horizontally along +Y');
+    ok(up('air_valve')[2] === 1 && up('grille_filter')[2] === 1, 'air valve and filter grille: neck up');
+    ok(E.EQUIPMENT.air_valve.z === 2700 && E.EQUIPMENT.grille_filter.z === 2700 && E.EQUIPMENT.register_wall.z === 2100 && E.EQUIPMENT.wall_cap.z === 2400, 'default heights 2700, 2700, 2100, 2400');
+    const refuses = (k, v) => { try { E.buildEquipment(k, v); return false; } catch (e) { return e.key === 'mep.eq.err.fit'; } };
+    ok(refuses('air_valve', { neck: 120 }) && refuses('grille_filter', { neckW: 580 }) && refuses('register_wall', { neckH: 140 }) && refuses('wall_cap', { diameter: 140 }), 'a neck that does not fit is refused');
+    ok(E.buildEquipment('grille_filter', { filter: '100' }).built.h > E.buildEquipment('grille_filter', { filter: '25' }).built.h, 'a deeper filter makes a taller grille');
+    ok(E.buildEquipment('air_valve', { system: 'supply' }).built.ports[0].direction === 'in' && E.buildEquipment('air_valve', {}).built.ports[0].direction === 'out', 'air valve port direction follows the system');
+    for (const schema of ['IFC4', 'IFC2X3']) {
+      const b = await building(schema), lvl = b.levels[0];
+      let x = 0;
+      for (const k of Object.keys(NEW)) { b.ed.modelChange(E.placeEquipment({ storey: lvl.guid, kind: k, values: {}, x, y: 1000, z: E.EQUIPMENT[k].z, rot: 0, name: k }), { label: k }); x += 2000; }
+      const r = await editorFor(b.ed.save());
+      const eqs = E.readEquipment(r.w());
+      ok(eqs.length === 4 && Object.keys(NEW).every((k) => eqs.some((e) => e.kind === k && e.x === (Object.keys(NEW).indexOf(k)) * 2000 && e.z === E.EQUIPMENT[k].z)), schema + ': saved and opened again: four pieces of the four kinds at the same places', JSON.stringify(eqs.map((e) => e.kind)));
+      const txt = dec(r.ed.save());
+      const occ = schema === 'IFC4' ? 'IFCAIRTERMINAL(' : 'IFCFLOWTERMINAL(';
+      ok(txt.split(occ).length - 1 === 4 && Object.values(NEW).every(([p4, p2, ot]) => txt.includes("'" + ot + "'")), schema + ': four ' + occ.slice(0, -1) + ' with their ObjectTypes');
+      const tys = [...txt.matchAll(/IFCAIRTERMINALTYPE\([^;]*\);/g)].map((m) => m[0]);
+      const pre = schema === 'IFC4' ? ['DIFFUSER', 'GRILLE', 'REGISTER', 'LOUVRE'] : ['DIFFUSER', 'GRILLE', 'REGISTER', 'USERDEFINED'];
+      ok(pre.every((q) => tys.some((t) => t.includes('.' + q + '.'))), schema + ': the four IfcAirTerminalType PredefinedTypes ' + pre.join(', '), tys.map((t) => t.slice(-40)).join(' | '));
+      ok(!danglingRefs(txt).length, schema + ': no reference to a missing line');
+    }
+  }
+
   // ============================================================================================ IfcOpenShell reads them
   if (PY && Object.keys(saved).length) {
     console.log('== IfcOpenShell reads the equipment');

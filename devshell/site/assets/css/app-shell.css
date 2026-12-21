@@ -126,6 +126,8 @@ body.app-shell > main { flex: 1 1 auto; min-height: 0; }
 html.shell-ui-sized { font-size: min(calc(clamp(100%, min(0.75rem + 0.2083 * var(--cc-vw, 1vw), 1.25vw), 125%) * var(--shell-ui, 1)), max(100%, 1.25vw)); }
 /* Bigger bars must overflow, not wrap, so app-phone.js's measure switches the app bar to its narrow "More" layout. */
 html.shell-ui-sized .app-bar-links a { white-space: nowrap; }
+/* MW.1211: a native check box and radio button are 13 px whatever the root size is; they take the interface size too (measured by tools/shell-test/browser-ui-auto.mjs). */
+html.shell-ui-sized :is(input[type="checkbox"], input[type="radio"]) { width: calc(13px * var(--shell-ui, 1)); height: calc(13px * var(--shell-ui, 1)); }
 
 /* ---- Screen modes (assets/js/app-shell.js): normal → full screen → full screen with the bars hidden ---- */
 .app-bar-fs {
@@ -568,6 +570,7 @@ body.shell-panel-dragging, body.shell-panel-dragging * { cursor: grabbing !impor
 .shell-panel-menu button { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .35rem .75rem; font: inherit; text-align: left; color: var(--ink); background: transparent; border: 0; border-left: var(--pen-3) solid transparent; }
 .shell-panel-menu button:hover, .shell-panel-menu button:focus { background: var(--sheet); border-left-color: var(--layer); outline: none; }
 .shell-panel-menu .bi { color: var(--layer); }
+.shell-panel-menu .shell-panel-menu-trail { margin-inline-start: auto; padding-inline-start: .75rem; }   /* the chosen row's check sits at the right edge; the left icon says what the row is */
 .shell-panel-menu .shell-panel-menu-sep { height: 0; margin: .25rem .5rem; padding: 0; border-top: var(--pen-1, 1px) solid var(--rule, var(--ink)); opacity: .45; list-style: none; }
 
 /* 0.7 PANEL-COMPACT item 3: panels grouped as tabs in one frame. The tab strip replaces the name in the showing panel's bar. */
@@ -806,6 +809,12 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 .shell-recent-clear:hover { color: var(--ink); }
 .shell-recent-foot { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }   /* MW.1003: Save list beside Clear */
 .shell-recent-said:empty { display: none; }
+/* MW.1208: Open now and Last session before the recent list: the rows of the list, one block each */
+.shell-session { display: grid; gap: .5rem; }
+.shell-session + .shell-session, .shell-session + .shell-recent-head { margin-top: .5rem; }
+.shell-session .shell-recent-head .shell-recent-clear { margin-inline-start: auto; }
+.shell-session-go[aria-current="true"] .shell-recent-name { color: var(--action); }
+.shell-session .shell-recent-row { grid-template-columns: minmax(0, 1fr); }
 
 /* Add-ons' shared UI (assets/js/app-addons.js, 0.4 item A.6): a run of buttons in a toolbar without groups, and a
    section at the end of a side panel. */
@@ -909,7 +918,8 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 html.cc-phone { --shell-bar-h: 3rem; }
 html.cc-compact { --shell-bar-h: 2.75rem; }
 html.cc-phone, html.cc-phone body.app-shell { overflow: clip; }   /* clip: an app's scrollIntoView can't shift the page */
-html.cc-phone body.app-shell { height: var(--cc-vvh, 100dvh) !important; min-height: 0 !important; }
+html.cc-phone body.app-shell { height: var(--cc-vvh, 100dvh) !important; min-height: 0 !important; position: fixed; top: 0; left: 0; width: 100%; max-width: 100%; }   /* fixed: overflow:clip on the root still scrolls programmatically, which pushed the bar under the status bar */
+html.cc-phone .shell-phone-btn-menu { flex: 0 0 auto; min-width: 3.25rem; }
 html.cc-phone body.app-shell > main {
   display: flex !important; flex-direction: column !important; flex-wrap: nowrap !important;
   height: auto !important; min-height: 0 !important; overflow: clip !important;
@@ -1397,6 +1407,9 @@ body.shell-lab :is(.shell-x, main .mc-x, main .bc-forget) .bi, body.shell-lab :i
 .about-thumbs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .about-thumbs li { display: flex; align-items: flex-start; gap: .15rem; } .about-thumbs img { display: block; height: 4rem; max-width: 7rem; object-fit: cover; border: 1px solid var(--rule, #888); }
 .about-status { margin: 0; font-size: .875rem; } .about-status[data-state="error"] { color: var(--danger, #b00020); }
+/* MW.1212 (lab builds): the kind of report (three choices in a row) and the activity log / open-file copy boxes (the assist box's look) */
+.about-kind { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; min-width: 0; }
+.about-kind legend { float: left; padding: 0; margin: 0 .5rem 0 0; font-size: .8125rem; font-weight: 600; }
 /* BK.148: the report written from the window's history (app-about.inc data-about-assist) */
 .about-assist { margin: 0; padding: .5rem .625rem; border: var(--pen-1, 1px) solid var(--grid, #ccc); border-radius: .25rem; display: grid; gap: .375rem; min-width: 0; }
 .about-check { display: flex; gap: .5rem; align-items: flex-start; font-size: .8125rem; }
@@ -1715,13 +1728,48 @@ body.shell-dlg-compact dialog[open] [class*="-head"] button:has(> .bi-x-lg:only-
 .shell-theme-pv-btn { padding: .125rem .5rem; background: var(--action); color: var(--on-action); }
 .shell-theme-pv-select { padding: .125rem .5rem; border: 2px solid var(--select, var(--action)); }
 .shell-theme-pv-warn { color: var(--warn, var(--ink)); }
+.shell-theme-ready { display: flex; flex-wrap: wrap; gap: .5rem; margin: .25rem 0 .5rem; }
+.shell-theme-ready-item { display: inline-flex; gap: .25rem; align-items: center; }
+.shell-theme-ready-btn { display: inline-flex; align-items: center; gap: .5rem; }
+.shell-theme-ready-btn[aria-pressed="true"] { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+.shell-theme-swatch { display: inline-flex; border: 1px solid var(--line); }
+.shell-theme-swatch > span { display: block; width: .8rem; height: 1rem; }
 .shell-theme-check ul { margin: 0 0 .5rem; padding-inline-start: 1.25rem; }
 .shell-theme-check p { margin-bottom: .25rem; }
 /* a pair is hard to read: the section's own words and fields take the built-in colors (the script sets the tokens here) */
 .shell-theme-safe { background: var(--sheet-2); color: var(--ink); }
-.shell-theme-safe :is(legend, h3, label, p, li, input, select, .shell-theme-color span) { color: var(--ink); }
+.shell-theme-safe :is(legend, h3, .shell-theme-ready-btn, label, p, li, input, select, .shell-theme-color span) { color: var(--ink); }
 .shell-theme-safe .shell-theme-preview .shell-theme-pv-panel > span:first-child { color: var(--ink); }
 .shell-theme-safe .shell-theme-pv-second { color: var(--ink-2); }
 .shell-theme-safe .shell-theme-pv-btn:not(.shell-theme-pv-select) { color: var(--on-action); }
 .shell-theme-safe .shell-theme-pv-title { color: var(--pro-title-ink, var(--ink)); }
 .shell-theme-safe .shell-theme-pv-warn { color: var(--warn, var(--ink)); }
+
+/* Canvas panels (Alt+Shift+O; app-shell.js): a panel that floats over the drawing or model carries data-canvas-chrome and goes with the others. */
+body.shell-overlays-off [data-canvas-chrome] { display: none !important; }
+/* The grip that moves a canvas panel (app-shell.js): shown after a pause on a panel, drawn over its top edge. */
+.cc-chrome-grip { position: fixed; z-index: 2000; width: 34px; height: 14px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none;
+  background: var(--sheet-2); border: var(--pen-1) solid var(--ink); border-radius: var(--radius); color: var(--ink); }
+.cc-chrome-grip[hidden] { display: none; }
+.cc-chrome-grip:active { cursor: grabbing; }
+.cc-chrome-grip .bi { font-size: 12px; line-height: 1; }
+html.cc-touch .cc-chrome-grip { width: 48px; height: 24px; }
+.cc-chrome-pick { outline: var(--pen-3) solid var(--action); outline-offset: 2px; }
+
+/* Settings › Account › Add-ons: one row per add-on (owner 2026-12-20): the switch, name and version on the left, the account's controls on the right, and the license, source,
+   permissions and description folded behind "About this add-on" (a fold: the site's Right / Down caret is set for .shell-fold). */
+.shell-addon-head { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; }
+.shell-addon-head .shell-check { flex: 1 1 14rem; min-width: 0; }
+.shell-addon-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin-left: auto; }
+.shell-addon-about { margin: .1rem 0 0; border: 0; background: none; padding: 0; }
+.dlg-body-cc .shell-addon-about, [data-app-settings] .shell-addon-about { border: 0; background: none; padding: 0; min-height: 0; }
+.shell-addon-about > summary { font-size: var(--fs-sm, .85em); color: var(--ink-2); cursor: pointer; padding: .1rem 0; min-height: 0; }
+.shell-addon-about > .shell-addon-meta, .shell-addon-about > .shell-hint-text { margin-top: .3rem; }
+
+/* The add-on rows get their own padding, the "other apps" group sits at the foot, and the options inside the fold are small links. */
+[data-addons-account-set] li.shell-addon { padding: .5rem .75rem; }
+[data-addons-account-set] li.shell-addons-other { padding: 0; }
+.shell-addon-more { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: .4rem 0 0; }
+.shell-addons-other { list-style: none; padding: 0; border: 0; }
+.shell-addons-other > details > summary { font-size: var(--fs-sm, .85em); color: var(--ink-2); cursor: pointer; padding: .3rem 0; }
+.shell-addons-nested { margin: .3rem 0 0; padding: 0; list-style: none; }

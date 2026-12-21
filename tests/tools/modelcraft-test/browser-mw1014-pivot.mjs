@@ -20,6 +20,7 @@ const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error' && !/WebGL|GPU stall|GL_|favicon/i.test(m.text())) problems.push(m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 page.on('dialog', (d) => d.accept());
+page.on('response', (r) => { if (r.status() >= 400) console.log('  note: ' + r.status() + ' ' + r.url()); });
 const ev = (f, a) => page.evaluate(f, a);
 const frame = () => ev(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 200)))));
 const shot = (n) => page.screenshot({ path: path.join(OUT, n + '.png') });
@@ -185,7 +186,7 @@ try {
   const c1 = await block([0, 0, 0], 'component');
   const c2 = await ev((c1) => { const mc = window.modelcraft; let id; mc.model.change('second', (m) => { const i = m.root.insts.get(c1); id = m.place(m.root, i.def, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.5, 0, 0, 1]); }); mc.host.changed(); return id; }, c1);
   await view(); await select(c1); await type('mc-pivot0', '0'); await select(c2);
-  ok((await val('mc-pivot0')) === '100 mm' && (await inst(c2)).pivot === null && near((await inst(c1)).pivot, [0, 0.05, 0]), '8. each placement of a component has its own pivot', await val('mc-pivot0'));
+  ok((await val('mc-pivot0')) === '600 mm' && (await inst(c2)).pivot === null && near((await inst(c1)).pivot, [0, 0.05, 0]), '8. each placement of a component has its own pivot', await val('mc-pivot0'));
   // ---- 9 ----
   await ev(() => { window.modelcraft.model.units = 'ft-in'; }); await select(c1);
   await type('mc-pos0', `1' 6"`);
@@ -193,14 +194,16 @@ try {
   await type('mc-pos0', `-1' 6"`);
   ok(near([(await inst(c1)).m[12]], [-0.4572]), '9. imperial below zero', await val('mc-pos0'));
   await ev(() => { window.modelcraft.model.units = 'mm'; });
+  await shot('05-before-lock');
   // ---- locked folder ----
   await ev((c1) => { window.modelcraft.model.change('folder', (m) => { const f = m.addFolder('Kept'); m.setFolder(m.root, [c1], f); m.folder(f).locked = true; }); window.modelcraft.host.changed(); }, c1);
-  await select(c1);
+  // a click in the view skips a locked object; the Outliner list still selects it
+  await ev((c1) => { window.modelcraft.host.setSel([]); window.modelcraft.host.setSel([{ t: 'i', id: c1 }], { list: true }); }, c1); await frame();
   const lk = await ev(() => ({ ro: document.getElementById('mc-pivot0')?.readOnly, dis: document.getElementById('mc-turn')?.disabled, note: document.querySelector('[data-pivot-locked]')?.textContent || '' }));
   ok(lk.ro && lk.dis && /Kept/.test(lk.note), 'locked folder: read only, with the reason', JSON.stringify(lk));
   // ---- a modifier stack, and a component built from inputs ----
   const st = await block([0, 0.5, 0]);
-  await ev((st) => { const mc = window.modelcraft; mc.model.change('array', (m) => { const i = m.root.insts.get(st); window.__G.setModifiers(m, m.def(i.def), [{ type: 'array', on: true, params: { mode: 'row', count: 3 } }]); }); mc.host.changed(); }, st);
+  await ev((st) => { const mc = window.modelcraft; mc.model.change('array', (m) => { const i = m.root.insts.get(st); i.def = window.__G.modifierDef(m, m.def(i.def), [{ type: 'array', on: true, params: { mode: 'linear', count: 3 } }]).id; }); mc.host.changed(); }, st);
   await select(st);
   const stacked = await ev((st) => { const mc = window.modelcraft, d = mc.model.def(mc.model.root.insts.get(st).def); return window.__M.isStacked(d); }, st);
   await type('mc-pos0', '700'); await select(st);

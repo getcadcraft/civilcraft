@@ -78,7 +78,7 @@ Izilungiselelo zokubonisa zilondolozwa nephrojekthi, kodwa azilona izinyathelo z
 
 Ipulani libonisa amaphoyinti, umphezulu nakho konke okuklama, ngombono wepulani nenorth phezulu. Phendula ivili ukuze usondeze endaweni yesikhombisi, hudula isikhala esingenalutho ukuze uhambe. Uhlu olugcwele lusenkombeni [Amakhiyi nembewu](topic:keyboard).
 
-- Kuphrojekthi engenalutho ibhokisi elithi **Qala ngamaphoyinti okuhlola** lidwetsha izinyathelo zokuqala futhi linikeza {{ui:Open the sample site}}.
+- Kuphrojekthi engenalutho ibhokisi elithi **Qala ngamaphoyinti okuhlola** lidwetsha izinyathelo zokuqala futhi linikeza {{ui:Try a sample file}}.
 - Uma ithuluzi lokudweba lisebenza, isiqondiso phezulu kwepulani sitshela okufanele uchofoze kanye nokuthi uqede kanjani.
 - Ukuhudula ifayela phezu kwepulani kubonisa ukuthi "Lahla ifayela lamaphoyinti, i-LandXML noma iphrojekthi".
 - Izinto ezikhethiwe ziyakhanyiswa. I-alignment noma ipedi ekhethiwe ibonisa izibambisi ezinesikwele ezindaweni zayo ze-PI noma amakhona, kanti isakhiwo esikhethiwe sibonisa isibambisi esisodwa. Hudula isibambisi ukuze uhambise.

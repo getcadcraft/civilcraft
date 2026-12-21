@@ -20,7 +20,11 @@
  *
  * An engine: { id, contract, loaded, caps, ready(), primitive(kind, args, opts), boolean(a, b, op, opts), tessellate(solid, opts),
  *   measure(solid), faces(solid), edges(solid), toStep(solids, opts), fromStep(text, opts), exportSolid(solid, opts),
- *   importSolid(data, opts), dispose(solid?), feature?(name, solid, args), transform?(solid, matrix, opts) }.
+ *   importSolid(data, opts), dispose(solid?), feature?(name, solid, args), transform?(solid, matrix, opts), heal?(solid, opts) }.
+ *   heal (MW.1187, optional like transform; caps.heal 'exact' | 'approximate' | 'none'): the solid's faces sewn within opts.join, edge loops
+ *   closed and turned, faces turned, tiny edges (opts.sliver) removed → Result { solid, report } (report: what was fixed, counted by comparing
+ *   before and after); a repair that ends invalid or with less than half the volume is krn.err.failed (cause 'half' | 'invalid' | 'join'),
+ *   the input untouched. need.heal in pick(): the engine has it.
  *   transform (0.12 phase 3c, optional like feature; caps.transform 'exact' | 'approximate' | 'none'): the solid moved by a rigid
  *   motion or mirrored; matrix = a 4 × 4 as 16 numbers ROW BY ROW whose 3 × 3 part is orthonormal (determinant −1: a reflection).
  *   need.transform in pick(): the engine has it (need.exact: exactly).
@@ -52,7 +56,7 @@ export function meets(caps, need = {}) {
   const want = need.exact ? 2 : 1, missing = [];
   const ask = (key, have) => { if (level(have) < want) missing.push(key); };
   if (need.loaded && !caps.loaded) missing.push('loaded');
-  for (const k of ['boolean', 'measure', 'tessellate', 'faces', 'edges', 'stepWrite', 'stepRead', 'transform']) if (need[k]) ask(k, caps[k]);
+  for (const k of ['boolean', 'measure', 'tessellate', 'faces', 'edges', 'stepWrite', 'stepRead', 'transform', 'heal']) if (need[k]) ask(k, caps[k]);
   // a tessellation is triangles: 'approximate' is all it can be, and all a need for one asks
   if (need.tessellate && level(caps.tessellate) >= 1) { const i = missing.indexOf('tessellate'); if (i >= 0) missing.splice(i, 1); }
   for (const s of need.surfaces || []) ask('surfaces.' + s, (caps.surfaces || {})[s]);

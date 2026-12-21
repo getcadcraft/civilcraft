@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 // lane: browser
+// gpu-with: public_html/assets/apps/partcraft/dev public_html/assets/scripts public_html/assets/vendor/manifold-3d
 /**
  * browser-midpoint-face-sketch.mjs — 0.16 MW.1017 in /lab/partcraft, by real clicks and keys: Midpoint for two lines, a point
  * and an arc, a line and an arc and two arcs (solve, symbol, drag, delete, Undo, redundant, save and open, script), and from a
@@ -28,6 +29,7 @@ const info = () => pc(() => { const i = window.partcraft.editor.host.info(); ret
 const geo = (fn, arg) => pc(fn, arg);
 const middles = (ids) => pc((list) => { const w = window.partcraft, sk = w.part.features.find((x) => x.id === w.editing).sketch; return list.map((id) => w.S.middleOf(sk, w.S.byId(sk, id))); }, ids);
 const edit = async (body, arg) => { const out = await pc(([src, a]) => { const w = window.partcraft; let r; w.editor.host.commit('test', (sk) => { r = new Function('S', 'sk', 'a', src)(w.S, sk, a); }); w.editor.draw(); return r; }, [body, arg]); await wait(200); return out; };
+const deselect = async () => { await pc(() => { const e = window.partcraft.editor; e.setTool('select'); e.sel.clear(); e.host.changed(); e.draw(); }); await wait(150); };
 const midButton = () => page.locator('.pc-actions button', { hasText: 'Midpoint' });
 const freshSketch = async () => {
   await pc(() => window.partcraft.openText(JSON.stringify(window.partcraft.P.newPart('Mid')), 'Mid.partcraft.json'));
@@ -35,7 +37,7 @@ const freshSketch = async () => {
   await page.click('[data-plane="top"]');
   await h.tool('sketch');
   await page.waitForFunction(() => window.partcraft.mode === 'sketch');
-  await pc(() => { window.partcraft.editor.setView({ cx: 20, cy: 10, s: 8 }); window.partcraft.editor.autoRelations = false; });
+  await pc(() => { window.partcraft.editor.setView({ cx: 20, cy: 10, s: 8 }); window.partcraft.editor.autoRelations = false; window.partcraft.editor.setTool('select'); });
 };
 
 try {
@@ -55,7 +57,7 @@ try {
   await shot('1-two-lines');
   let sk = await sketchNow();
   const end = await geo((id) => { const w = window.partcraft, s = w.part.features.find((x) => x.id === w.editing).sketch; return w.S.pointXY(s, w.S.byId(s, id).p2); }, L[0]);
-  await page.keyboard.press('Escape');
+  await deselect();
   await dragSk(end, [end[0] + 6, end[1] - 8]);
   [m1, m2] = await middles(L);
   const moved = await geo((id) => { const w = window.partcraft, s = w.part.features.find((x) => x.id === w.editing).sketch; return w.S.pointXY(s, w.S.byId(s, id).p2); }, L[0]);
@@ -69,7 +71,7 @@ try {
   ok((await sketchNow()).constraints.filter((c) => c.type === 'midpoint').length === 1, 'Undo brings it back');
 
   console.log('\n== the same pair twice');
-  await page.keyboard.press('Escape');
+  await deselect();
   const ends = await geo((ids) => { const w = window.partcraft, s = w.part.features.find((x) => x.id === w.editing).sketch; return ids.map((id) => { const l = w.S.byId(s, id), p = w.S.pointXY(s, l.p1), q = w.S.pointXY(s, l.p2); return [p[0] * 0.8 + q[0] * 0.2, p[1] * 0.8 + q[1] * 0.2]; }); }, L);
   await clickSk(ends[0]); await clickSk(ends[1], true);
   const t0 = Date.now();
@@ -78,37 +80,43 @@ try {
   ok(red.red > 0 && Date.now() - t0 < 5000, `the second is reported redundant (${red.red}), the page answers`);
   await shot('2-redundant');
 
+} catch (err) { await h.failed(err); }
+try {
   console.log('\n== a point and an arc');
   await freshSketch();
-  const A = await edit(`const arc = S.addArc(sk, [0, 0], [20, 0], [0, 20]); const p = S.addPoint(sk, 3, 27).id !== undefined ? sk.entities.at(-1).id : null; S.addConstraint(sk, 'fix', [arc.c]); S.addConstraint(sk, 'fix', [arc.s]); return { arc: arc.id, p, s: arc.s, e: arc.e };`);
+  const A = await edit(`const arc = S.addArc(sk, [0, 0], [20, 0], [0, 20]); const p = S.addPoint(sk, 3, 27); S.addConstraint(sk, 'fix', [arc.c]); S.addConstraint(sk, 'fix', [arc.s]); S.addConstraint(sk, 'fix', [arc.e]); return { arc: arc.id, p, s: arc.s, e: arc.e };`);
   const P0 = await geo((id) => window.partcraft.editor.sk.entities.find((e) => e.id === id), A.p);
-  await page.keyboard.press('Escape');
+  await deselect();
   await clickSk([P0.x, P0.y]); await clickSk([20 * Math.cos(1.2), 20 * Math.sin(1.2)], true);
   ok((await midButton().count()) === 1, 'a point and an arc: Midpoint is offered');
   await midButton().first().click(); await wait(300);
   const at = () => geo((id) => { const w = window.partcraft; return w.S.pointXY(w.editor.sk, id); }, A.p);
   let q = await at();
   ok(near(q[0], 14.142135623730951) && near(q[1], 14.142135623730951), 'the point is at 45 degrees on the arc: ' + q.map((v) => v.toFixed(3)));
-  await edit(`const e = S.byId(sk, a.e); e.x = 0; e.y = -20;`, A);
+  await edit(`const e = S.byId(sk, a.e); sk.constraints = sk.constraints.filter((c) => !(c.type === 'fix' && c.refs.includes(a.e))); e.x = 0; e.y = -20; S.addConstraint(sk, 'fix', [a.e]);`, A);
   q = await at();
   ok(near(q[0], -14.142135623730951, 1e-3) && near(q[1], 14.142135623730951, 1e-3), 'the arc ends at 270: the point is at 135, on the drawn arc: ' + q.map((v) => v.toFixed(3)));
   await shot('3-arc-270');
 
+} catch (err) { await h.failed(err); }
+try {
   console.log('\n== a line and an arc, two arcs, a full circle');
   await freshSketch();
-  const B = await edit(`const l = S.addLine(sk, [30, 0], [50, 8]).id; const a = S.addArc(sk, [0, 0], [15, 0], [0, 15]).id; const b = S.addArc(sk, [45, 30], [33, 30], [45, 18]).id; const c = S.addCircle(sk, [10, 30], 5).id; const p = S.addPoint(sk, 0, 30).id; return { l, a, b, c, p };`);
+  const B = await edit(`const l1 = S.addLine(sk, [30, 0], [50, 8]).id; const a1 = S.addArc(sk, [0, 0], [15, 0], [0, 15]).id; const b1 = S.addArc(sk, [45, 30], [33, 30], [45, 18]).id; const c1 = S.addCircle(sk, [10, 30], 5).id; const p1 = S.addPoint(sk, 0, 30); return { l: l1, a: a1, b: b1, c: c1, p: p1 };`);
   await clickSk([35, 2]); await clickSk([15 * Math.cos(0.5), 15 * Math.sin(0.5)], true);
   await midButton().first().click(); await wait(300);
   let ms = await middles([B.l, B.a]);
   ok(near(ms[0][0], ms[1][0]) && near(ms[0][1], ms[1][1]), 'a line and an arc: the middles meet');
-  await page.keyboard.press('Escape');
+  await deselect();
   const onArc = (id, t) => geo(([i, f]) => { const w = window.partcraft, s = w.editor.sk, r = w.S.arcAngles(s, w.S.byId(s, i)); return [r.c[0] + r.r * Math.cos(r.a0 + r.sweep * f), r.c[1] + r.r * Math.sin(r.a0 + r.sweep * f)]; }, [id, t]);
-  await clickSk(await onArc(B.a, 0.25)); await clickSk(await onArc(B.b, 0.25), true);
+  // a spot on arc a that is far from the line (the line now crosses the arc at its middle)
+  const farF = await geo(([l, a]) => { const w = window.partcraft, s = w.editor.sk, ln = w.S.byId(s, l), p = w.S.pointXY(s, ln.p1), q = w.S.pointXY(s, ln.p2), r = w.S.arcAngles(s, w.S.byId(s, a)); let best = 0.25, bd = -1; for (const f of [0.12, 0.2, 0.3, 0.7, 0.8, 0.88]) { const x = r.c[0] + r.r * Math.cos(r.a0 + r.sweep * f), y = r.c[1] + r.r * Math.sin(r.a0 + r.sweep * f); const dx = q[0] - p[0], dy = q[1] - p[1], tt = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy))); const d = Math.hypot(x - p[0] - tt * dx, y - p[1] - tt * dy); if (d > bd) { bd = d; best = f; } } return best; }, [B.l, B.a]);
+  await clickSk(await onArc(B.a, farF)); await clickSk(await onArc(B.b, 0.25), true);
   await midButton().first().click(); await wait(300);
   ms = await middles([B.l, B.a, B.b]);
   ok(near(ms[1][0], ms[2][0]) && near(ms[1][1], ms[2][1]) && near(ms[0][0], ms[1][0]), 'two arcs: the middles meet, the line with them');
   await shot('4-curves');
-  await page.keyboard.press('Escape');
+  await deselect();
   const cp = await geo((id) => { const w = window.partcraft, s = w.editor.sk, c = w.S.byId(s, id), o = w.S.pointXY(s, c.c); return [o[0], o[1] + c.r]; }, B.c);
   await clickSk([0, 30]); await clickSk(cp, true);
   ok((await midButton().count()) === 0 && (await page.locator('.pc-actions button').count()) > 0, 'a point and a full circle: Midpoint is not offered');
@@ -128,6 +136,8 @@ try {
   ok(re.opened.length === 2 && re.opened.every((d) => d < 1e-5), 'opened again, both relations hold');
   ok(re.script.length === 2 && re.script.every((d) => d < 1e-4), 'the part script writes and reads them');
 
+} catch (err) { await h.failed(err); }
+try {
   console.log('\n== from a face to its sketch');
   await pc(() => {
     const { P, S } = window.partcraft, part = P.newPart('Faces');
@@ -162,11 +172,11 @@ try {
   const whole = await json();
   const side = await faceAt(ids.e2 + '.side'), top = await faceAt(ids.e1 + '.end');
   ok(side && top, 'a boss side face and the plate top are on screen');
-  const menuItems = async (p) => { await page.mouse.move(p[0], p[1]); await page.mouse.click(p[0], p[1], { button: 'right' }); await wait(600); return (await page.locator('.dropdown-menu.show').allTextContents()).join(' | '); };
+  const menuItems = async (p) => { await page.mouse.move(p[0], p[1]); await page.mouse.click(p[0], p[1], { button: 'right' }); await wait(600); return (await page.locator('.shell-panel-menu').allTextContents()).join(' | '); };
   let items = await menuItems(side);
   ok(/Edit the sketch of this face/.test(items), 'right-click the boss side: ' + items.replace(/\s+/g, ' ').slice(0, 200));
   await shot('5-face-menu');
-  await page.locator('.dropdown-menu.show').getByText('Edit the sketch of this face').click(); await built(); await wait(300);
+  await page.locator('.shell-panel-menu').getByText('Edit the sketch of this face').click(); await built(); await wait(300);
   ok((await editing()) === ids.s2, `it opens ${ids.n2}`);
   await leave();
   ok((await json()) === whole, 'left the sketch: the part is unchanged');
@@ -188,11 +198,11 @@ try {
   console.log('\n== the command');
   await page.keyboard.press('Escape'); await wait(200);
   await page.mouse.click(side[0], side[1]); await wait(400);
-  const inMenu = await pc(() => { const b = document.querySelector('.pc-tools [data-cmd="face-sketch"]'); return b ? { hidden: b.hidden, text: b.textContent.trim() } : null; });
+  const inMenu = await pc(() => { const b = document.querySelector('[data-cmd="face-sketch"]'); return b ? { hidden: b.hidden, text: b.textContent.trim() } : null; });
   ok(inMenu && !inMenu.hidden, 'the Edit menu has it: ' + inMenu?.text);
-  await pc(() => document.querySelector('.pc-tools [data-cmd="face-sketch"]').click()); await built(); await wait(300);
+  await pc(() => document.querySelector('[data-cmd="face-sketch"]').click()); await built(); await wait(300);
   ok((await editing()) === ids.s2, 'the command opens the selected face\'s sketch');
-  ok(await pc(() => document.querySelector('.pc-tools [data-cmd="face-sketch"]').hidden), 'not listed while a sketch is open');
+  ok(await pc(() => document.querySelector('[data-cmd="face-sketch"]').hidden), 'not listed while a sketch is open');
   await leave();
 
   console.log('\n== a fillet face');

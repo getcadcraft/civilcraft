@@ -163,6 +163,64 @@ await site.goto(BASE + '/pricing', { waitUntil: 'load' });
 ok(await site.evaluate(() => !document.documentElement.hasAttribute('data-cc-theme') && !document.getElementById('cc-theme-style') && !window.ccTheme), '/pricing has no theme code on it');
 ok(await tok(site, 'sheet-2') === '#ffffff' && await tok(site, 'action') !== '#7a4a12', '/pricing keeps its own colors', await tok(site, 'sheet-2') + ' ' + await tok(site, 'action'));
 
+// ready themes (MW.1099)
+await openEd(page);
+const gset = (p, f) => p.evaluate(f);
+const rdy = (id) => page.locator(`[data-theme-ready="${id}"]`);
+ok(await page.locator('[data-theme-ready]').count() === 7 && await page.locator('.shell-theme-ready-btn .shell-theme-swatch > span').count() === 28, 'seven ready themes, four swatch colors each');
+ok((await rdy('navy').getAttribute('aria-label')) === 'Deep navy', 'a ready button has its name as its accessible name');
+const keep = await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('cc-settings-global') || '{}'); return [o.themes || {}, o.theme || '']; });
+await rdy('navy').click();
+await page.waitForTimeout(600);
+let rs = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('cc-settings-global')); return { theme: g.theme, has: !!g.themes['Deep navy'], attr: document.documentElement.getAttribute('data-cc-theme'), space: document.documentElement.getAttribute('data-space'), cc: localStorage.getItem('cc-space'), use: document.querySelector('[data-theme-use]').value }; });
+ok(rs.theme === 'Deep navy' && rs.has && rs.attr === 'Deep navy' && rs.space === 'model' && rs.cc === 'model' && rs.use === 'Deep navy', 'Deep navy: app turns navy at once, "Theme in use" shows it, site theme is Dark', JSON.stringify(rs));
+ok(await tok(page, 'sheet') === '#0e1a30' && await bodyTok(page, 'pro-panel') === '#101d35' && (await painted(page, '#101d35')) > 0, 'navy panels are painted', await bodyTok(page, 'pro-panel'));
+ok((await page.locator('[data-theme-contrast]').getAttribute('data-ok')) === '1', 'the contrast list is clean for Deep navy');
+await page.screenshot({ path: path.join(SHOTS, '5-navy.png') });
+await page.reload({ waitUntil: 'load' });
+await ready(page);
+ok((await page.evaluate(() => window.__first)) === '#14233f', 'reload: navy already when <body> appears', await page.evaluate(() => window.__first));
+await bim.reload({ waitUntil: 'load' });
+await ready(bim);
+ok((await state(bim)).attr === 'Deep navy' && await bodyTok(bim, 'pro-panel') === '#101d35', 'BimCraft in another tab has Deep navy too');
+await openEd(page);
+ok(await page.locator('[data-theme-restore="navy"]').isHidden(), 'no Restore while the copy is unchanged');
+await setColor(page, 'action', '#ff8800');
+ok(await tok(page, 'action') === '#ff8800' && await page.locator('[data-theme-restore="navy"]').isVisible(), 'a change to a ready theme in use is kept and Restore shows');
+await rdy('pastel').click();
+await page.waitForTimeout(500);
+ok(await page.evaluate(() => document.documentElement.getAttribute('data-cc-theme') === 'Pastel' && document.documentElement.getAttribute('data-space') === 'paper' && localStorage.getItem('cc-space') === 'paper') && await tok(page, 'sheet') === '#f6f0fb', 'Pastel switches to a light theme');
+await rdy('navy').click();
+await page.waitForTimeout(500);
+ok(await tok(page, 'action') === '#ff8800', 'choosing Deep navy again keeps the person\'s change');
+await page.locator('[data-theme-restore="navy"]').click();
+ok(await tok(page, 'action') === '#ff8800' && /Click again/.test(await page.locator('[data-theme-restore="navy"]').innerText()), 'one click on Restore only asks');
+await page.locator('[data-theme-restore="navy"]').click();
+ok(await tok(page, 'action') === '#6aa0ff' && await page.locator('[data-theme-restore="navy"]').isHidden(), 'second click brings the ready colors back');
+for (const id of ['pastel', 'contrast-light', 'contrast-dark', 'navy', 'slate', 'charcoal', 'evergreen']) {
+  await rdy(id).click();
+  ok((await page.locator('[data-theme-contrast]').getAttribute('data-ok')) === '1', 'contrast list clean: ' + id);
+}
+await page.screenshot({ path: path.join(SHOTS, '6-evergreen.png') });
+await page.evaluate(() => window.ccShellSettingsAt('input[name="theme"]'));
+await page.locator('[data-app-settings] input[name="theme"][value="model"]').check({ force: true });
+rs = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('cc-settings-global')); return { attr: document.documentElement.getAttribute('data-cc-theme'), listed: !!g.themes.Evergreen, theme: g.theme }; });
+ok(rs.attr === null && rs.listed && rs.theme === '', 'choosing Dark turns it off and keeps the copy listed', JSON.stringify(rs));
+await openEd(page);
+await rdy('slate').click();
+await page.locator('[data-theme-delete]').click();
+await page.locator('[data-theme-delete]').click();
+ok(await page.evaluate(() => !JSON.parse(localStorage.getItem('cc-settings-global')).themes['Cool slate']), 'Delete removes the copy');
+await rdy('slate').click();
+ok(await page.evaluate(() => document.documentElement.getAttribute('data-cc-theme') === 'Cool slate'), 'the ready button brings it back');
+// the limit
+await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('cc-settings-global')); const t = {}; for (let i = 0; i < 24; i++) t['Fill ' + i] = { base: 'model', tokens: {} }; window.ccShellThemes.set(t, ''); });
+await page.waitForTimeout(300);
+await rdy('evergreen').click();
+ok(/room for 24/.test(await page.locator('[data-theme-msg]').innerText()) && await page.evaluate(() => !JSON.parse(localStorage.getItem('cc-settings-global')).themes.Evergreen), 'with 24 themes a ready theme not among them is refused', await page.locator('[data-theme-msg]').innerText());
+await page.evaluate((k) => { window.ccShellThemes.set(k[0], k[1]); }, keep);
+await page.waitForTimeout(300);
+
 // leave this browser profile as found
 await page.locator('[data-theme-use]').selectOption('');
 ok(problems.length === 0, 'no page errors', problems.join(' | '));

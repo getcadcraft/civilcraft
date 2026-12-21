@@ -22,6 +22,9 @@
  *   (a member's: m-select, m-remove, m-boundary, m-hole, m-feature)
  */
 
+import { stylesOf } from './element-styles.js';
+import { styleSelect, existingBox, putStyle, terrainPrefs, TERRAIN_KEYS, PART_TYPES } from './element-styles-ui.js';
+import { openPrefs, defaultPref } from './element-prefs.js';
 import { t } from './i18n.js';
 import { useOf, TERRAIN_USES } from './terrains.js';   // 0.13 FX.845
 import { fixed, unitOf, areaText, volumeText } from './units.js';
@@ -55,7 +58,7 @@ export function createTerrains(ctx) {
     const lines = withLine ? [].concat(withLine) : [];
     const p = P(), id = p.nextId('tn'), name = t('tn.name', { n: list().length + 1 });
     p.change(t('tn.undo.new'), (s) => {
-      (s.terrains ||= []).push({ id, name, on: true, features: lines.map((l) => l.id), points: [], boundary: null, holes: [] });
+      (s.terrains ||= []).push({ id, name, on: true, features: lines.map((l) => l.id), points: [], boundary: null, holes: [], ...terrainPrefs(defaultPref('terrain')) });
       for (const l of lines) { const f = s.features.find((x) => x.id === l.id); if (f && f.use === 'eg') f.use = 'off'; }
     });
     openIds.add(id); curId = id;
@@ -97,7 +100,7 @@ export function createTerrains(ctx) {
     const name = list().some((x) => x.name.toLowerCase() === o.name.toLowerCase()) ? t('tn.ob.name2', { name: o.name }) : o.name;
     const fname = (p.state.terrainFilters || []).some((x) => x.name === t('tf.obj.name', { name: o.name })) ? t('tf.obj.name', { name: o.name }) + ' ' + fid : t('tf.obj.name', { name: o.name });
     p.change(t('tn.undo.fromobj'), (s) => {
-      (s.terrains ||= []).push({ id: tid, name, on: true, features: [], points: [], boundary: null, holes: [], objects: [{ kind, id }], filters: [fid] });
+      (s.terrains ||= []).push({ id: tid, name, on: true, features: [], points: [], boundary: null, holes: [], objects: [{ kind, id }], filters: [fid], ...terrainPrefs(defaultPref('terrain')) });
       (s.terrainFilters ||= []).push({ id: fid, name: fname, match: cleanMatch({ object: { kind, name: o.name, exact: true, id } }) });
     });
     curId = tid; openIds.add(tid);
@@ -309,15 +312,42 @@ export function createTerrains(ctx) {
     return el('div', { className: 'cv-tn-group' }, el('div', { className: 'cv-tn-glabel' }, label), rows.length ? el('ul', { className: 'cv-tn-ul' }, ...rows) : el('p', { className: 'cv-note' }, none));
   }
   /** 0.12 CV.10: what a terrain shows on its own, without any existing ground. */
+  // s-3037: what a terrain shows on its own, each with its element style: [key kept on the terrain, style part, word]
+  const OWN_PARTS = [['contours', 'contours', 'tn.own.contours'], ['labels', 'labels', 'ui.show.labels'], ['triangles', 'triangles', 'ui.show.triangles'],
+    ['edge', 'edge', 'ui.show.outline'], ['points', 'points', 'ui.show.points'], ['breaklines', 'breaklines', 'ui.show.breaklines'], ['slopes', 'slopes', 'ui.show.slopes']];
   function ownGroup(tn, B) {
-    const box = (key, flag, label, undo) => {
-      const c = el('input', { type: 'checkbox', checked: !!tn[flag], disabled: !B.surface, [key]: tn.id, id: key + '-' + tn.id });
-      c.addEventListener('change', () => { edit(tn.id, t(undo), (x) => { if (c.checked) x[flag] = true; else delete x[flag]; }); ctx.say(t(c.checked ? 'tn.own.on' : 'tn.own.off', { what: label, name: tn.name })); });
+    const box = (key, flag, label, undo, on = !!tn[flag], set = (x, v) => { if (v) x[flag] = true; else delete x[flag]; }) => {
+      const c = el('input', { type: 'checkbox', checked: on, disabled: !B.surface, [key]: tn.id, id: key + '-' + tn.id });
+      c.addEventListener('change', () => { edit(tn.id, t(undo), (x) => set(x, c.checked)); ctx.say(t(c.checked ? 'tn.own.on' : 'tn.own.off', { what: label, name: tn.name })); });
       return el('label', { className: 'cv-check', for: key + '-' + tn.id }, c, ' ', label);
     };
+    const styles = stylesOf(P().state);
+    const parts = OWN_PARTS.map(([flag, part, word]) => {
+      // contour labels follow the drawing's own setting until the terrain says otherwise
+      const check = flag === 'contours' ? box('data-tn-contours', flag, t(word), 'tn.undo.contours')
+        : flag === 'labels' ? box('data-tn-labels', flag, t(word), 'es.undo.terrain', tn.labels ?? !!P().state.display.labels, (x, v) => { x.labels = v; })
+          : box('data-tn-' + flag, flag, t(word), 'es.undo.terrain');
+      const sel = styleSelect(el, styles, PART_TYPES[part], tn.es?.[part], (v) => edit(tn.id, t('es.undo.assign'), (x) => { const next = { ...(x.es || {}) }; putStyle(next, part, v); putStyle(x, 'es', Object.keys(next).length ? next : null); }), { 'data-tn-es': part, 'aria-label': t('es.field.of', { name: t(word) }) });
+      return el('div', { className: 'cv-es-check' }, check, sel);
+    });
+    const number = (key, label, attr) => {
+      const i = el('input', { type: 'text', className: 'cv-input', id: attr + '-' + tn.id, inputMode: 'decimal', value: tn[key] ?? '', placeholder: String(P().state.display[key]), [attr]: tn.id, style: 'width:6rem' });
+      i.addEventListener('keydown', (e) => e.stopPropagation());
+      i.addEventListener('change', () => {
+        const text = i.value.trim().replace(',', '.'), n = Number(text);
+        if (text && !(n > 0 && (key !== 'major' || (Number.isInteger(n) && n <= 100)))) { i.value = tn[key] ?? ''; ctx.say(t('es.bad.positive')); return; }
+        edit(tn.id, t('es.undo.terrain'), (x) => putStyle(x, key, text ? n : null));
+      });
+      return el('label', { className: 'cv-tf-f', for: i.id }, el('span', {}, label), i);
+    };
     return el('div', { className: 'cv-tn-group', 'data-tn-own': tn.id }, el('div', { className: 'cv-tn-glabel' }, t('tn.g.own')),
-      box('data-tn-contours', 'contours', t('tn.own.contours'), 'tn.undo.contours'), box('data-tn-3d', 'view3d', t('tn.own.3d'), 'tn.undo.view3d'),
-      el('p', { className: 'cv-note' }, t('tn.own.note')));
+      existingBox(el, tn.existing, (on) => edit(tn.id, t('es.undo.existing'), (x) => putStyle(x, 'existing', on)), { 'data-tn-existing': tn.id }),
+      ...parts, box('data-tn-3d', 'view3d', t('tn.own.3d'), 'tn.undo.view3d'),
+      number('interval', t('ui.display.interval'), 'data-tn-interval'), number('major', t('ui.display.major'), 'data-tn-major'),
+      el('p', { className: 'cv-note' }, t('tn.own.note')),
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tn-prefs': tn.id, onclick: () => openPrefs({ el, root: ctx.root, kind: 'terrain', say: ctx.say,
+        get: () => terrainPrefs((P().state.terrains || []).find((q) => q.id === tn.id)),
+        apply: (v) => edit(tn.id, t('es.undo.terrain'), (x) => { for (const k of TERRAIN_KEYS) delete x[k]; Object.assign(x, terrainPrefs(v)); }) }) }, el('i', { className: 'bi bi-sliders', 'aria-hidden': 'true' }), ' ', t('es.prefs'))));
   }
   /** 0.13 FX.845: what the terrain is used for: graded into the design (default), added to the existing ground, or independent. */
   function useGroup(tn) {
@@ -511,7 +541,7 @@ export function createTerrains(ctx) {
   /** The plan items of every terrain whose contours are on (its own, from its own surface). */
   function sceneItems(mm) {
     const out = [];
-    for (const tn of list()) if (tn.contours) { try { out.push(...terrainContourItems(P(), tn, mm)); } catch { /* a terrain that cannot be built has no contours */ } }
+    for (const tn of list()) if (tn.contours || ['triangles', 'edge', 'points', 'breaklines', 'slopes'].some((k) => tn[k])) { try { out.push(...terrainContourItems(P(), tn, mm)); } catch { /* a terrain that cannot be built has no contours */ } }
     return out;
   }
   /** 0.13 FX.777: the Project browser's right-click actions for one terrain (the same actions as its menu in the explorer). */

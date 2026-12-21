@@ -298,7 +298,91 @@ export async function runSegmentTests({ ok, section }) {
   }
 }
 
+/** 0.16: an edge flange whose bend unfolds by its own K-factor or bend allowance (mesh kernel). */
+export async function runOwnBendTests({ ok, section }) {
+  const S = await import(DEV + 'sketch.js');
+  const P = await import(DEV + 'part.js');
+  const K = await import(DEV + 'kernel.js');
+  const U = await import(DEV + 'sheet-unfold.js');
+  const SM = await import(DEV + 'sheetmetal.js');
+  const PP = await import(DEV + 'params-part.js');
+  const I18N = await import(DEV + 'i18n.js');
+  I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
+  const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));
+  const M = await Module(); M.setup();
+  const near = (a, b, t = 1e-3) => Math.abs(a - b) <= t;
+
+  section('sheet metal: a flange with its own K-factor or bend allowance');
+  const th = PI / 2, table = { kind: 'allowance', rows: [[2, 2, 90, 6]] };
+  const sh = { t: 2, r: 2, k: 0.44 };
+  ok(SM.bendOf(sh, th, 2).from === 'k' && near(SM.bendOf(sh, th, 2).ba, 4.524), 'bendOf: the sheet\'s K, 4.524');
+  const ok33 = SM.bendOf({ ...sh, table }, th, 2, { k: 0.33 });
+  ok(ok33.from === 'own-k' && near(ok33.ba, 4.178) && !ok33.missing && near(ok33.deduction, 8 - ok33.ba), 'bendOf: an own K beside a table with a row for the bend: the table is not read');
+  const o5 = SM.bendOf({ ...sh, table }, th, 2, { ba: 5 });
+  ok(o5.from === 'own-ba' && o5.ba === 5 && near(o5.deduction, 3), 'bendOf: an own allowance 5, deduction 3');
+  ok(SM.bendOf({ ...sh, table }, th, 2).from === 'table', 'bendOf: with none of its own the table is read');
+
+  const front = { kind: 'base', name: 'front' };
+  const make = (extra = {}, baseExtra = {}, second = false) => {
+    const part = P.newPart('Tab');
+    const sk = S.newSketch(); S.addRect(sk, [0, 0], [100, 60]);
+    const lines = sk.entities.filter((e) => e.type === 'line').map((e) => e.id);
+    const s = P.addFeature(part, 'sketch', { plane: front, sketch: sk });
+    const base = P.addFeature(part, 'sheetbase', { sketch: s.id, t: 2, r: 2, k: 0.44, ...baseExtra });
+    const o = S.newSketch();
+    S.addLine(o, [30, 0], [70, 0]); S.addLine(o, [70, 0], [70, 10]); S.addArc(o, [50, 10], [70, 10], [30, 10]); S.addLine(o, [30, 10], [30, 0]);
+    for (const x of [40, 60]) S.addCircle(o, [x, 12], 2.5);
+    const os = P.addFeature(part, 'sketch', { plane: front, sketch: o });
+    const fl = P.addFeature(part, 'sheetflange', { edge: { faces: [`${base.id}.end`, `${base.id}.side:${lines[2]}`], at: [50, 60, 2] }, angle: 90, length: 20, profile: os.id, ...extra });
+    const fl2 = second ? P.addFeature(part, 'sheetflange', { edge: { faces: [`${base.id}.end`, `${base.id}.side:${lines[0]}`], at: [50, 0, 2] }, angle: 90, length: 20 }) : null;
+    return { part, base, fl, fl2 };
+  };
+  const why = (r) => [...r.results].filter(([, x]) => x.status !== 'ok').map(([k, x]) => `${k}: ${x.message}`).join('; ');
+  const run = (part) => { const r = K.regenerate(part, M, { checkpoints: false }); if (why(r)) throw new Error(why(r)); return { r, fl: U.flatFromRegen(part, r) }; };
+  const h = (fl) => fl.box.y1 - fl.box.y0, w = (fl) => fl.box.x1 - fl.box.x0;
+  const beyond = (fl) => { const b = fl.bends.at(-1), c = fl.segs.find((x) => x.type === 'circle'); return Math.abs(c.c[1] - b.a[1]); };
+  try {
+    const plain = run(make().part);
+    ok(near(w(plain.fl), 100) && near(h(plain.fl), 94.524) && near(beyond(plain.fl), 14.262), `the sheet's setting: 100 × 94.524 (${h(plain.fl)})`);
+    for (const [extra, len, hole, from] of [[{ unfold: 'k', ownK: 0.33 }, 94.178, 14.089, 'own-k'], [{ unfold: 'allowance', ownBa: 5 }, 95, 14.5, 'own-ba']]) {
+      const got = run(make(extra).part);
+      ok(near(h(got.fl), len) && near(beyond(got.fl), hole) && got.fl.bends[0].from === from, `${from}: blank 100 × ${len} (${h(got.fl)}), hole ${hole} beyond the bend line (${beyond(got.fl)})`);
+      ok(near(got.r.stats.volume, plain.r.stats.volume, 1e-9), `${from}: the folded solid is as it was (${got.r.stats.volume})`);
+    }
+    const two = run(make({ unfold: 'k', ownK: 0.33 }, {}, true).part);
+    ok(near(two.fl.bends[0].ba, 4.178) && near(two.fl.bends[1].ba, 4.524) && two.fl.bends[1].from === 'k', 'a second flange on the sheet\'s setting keeps 0.44');
+    const tb = run(make({ unfold: 'k', ownK: 0.33 }, { table }, true).part);
+    ok(near(tb.fl.bends[0].ba, 4.178) && near(tb.fl.bends[1].ba, 6) && tb.fl.bends[1].from === 'table', 'beside a bend table: only the flange on the sheet\'s setting reads it');
+
+    const seg = (angle2, extra) => { const x = make(extra); delete x.fl.profile; x.fl.segments = [{ start: 0, width: 30, length: 20, angle: 90 }, { start: 60, width: 30, length: 20, angle: angle2 }]; return K.regenerate(x.part, M, { checkpoints: false }); };
+    ok(/different angles/.test(why(seg(45, { unfold: 'allowance', ownBa: 5 }))), 'segments of 90° and 45° with a typed allowance: refused in words');
+    ok(!why(seg(90, { unfold: 'allowance', ownBa: 5 })), 'segments of one angle with a typed allowance: built');
+    const sk = seg(45, { unfold: 'k', ownK: 0.33 });
+    const skFl = sk.results && !why(sk);
+    ok(skFl, 'segments of 90° and 45° with an own K: built ' + why(sk));
+
+    const file = make({ unfold: 'k', ownK: 0.33 }).part;
+    const j = JSON.parse(P.toJSON(file));
+    ok(j.version === 142 && SM.usesSheetOwnBend(file) && P.readPart(P.toJSON(file)).features.at(-1).ownK === 0.33, `a part with an own figure says version 142 (${j.version}) and reads back`);
+    const none = make();
+    const jn = JSON.parse(P.toJSON(none.part));
+    ok(jn.version < 142 && !/unfold|ownK|ownBa/.test(P.toJSON(none.part)), `none: no keys, version ${jn.version}`);
+    const refused = (change) => { const x = JSON.parse(P.toJSON(file)); Object.assign(x.features.at(-1), change); try { P.readPart(JSON.stringify(x)); return ''; } catch (e) { return e.message; } };
+    ok(/own K-factor/.test(refused({ ownK: 0.6 })) && /own K-factor/.test(refused({ ownK: -0.1 })), 'the reader refuses an own K outside 0 to 0.5');
+    ok(/own bend allowance/.test(refused({ unfold: 'allowance', ownBa: 0 })), 'the reader refuses an allowance that is not above 0');
+    ok(!!refused({ unfold: 'deduction' }), 'the reader refuses an unknown choice');
+
+    const par = make({ unfold: 'k', ownK: 0.33 }).part;
+    const id = par.features.at(-1).id;
+    par.params = { vars: [{ name: 'kk', expr: '0.2' }], links: [{ target: id + '.ownK', expr: 'kk' }] };
+    PP.applyPartParams(par);
+    ok(near(par.features.at(-1).ownK, 0.2, 1e-9) && near(h(run(par).fl), 90 + (PI / 2) * 2.4), 'own K tied to a parameter drives the blank');
+  } catch (e) { ok(false, 'own unfold figure: ' + e.stack); }
+  K.clearCheckpoints();
+}
+
 export async function runSheetMetalTests({ ok, section, oc, skip = (m) => console.log('  skip ' + m) }) {
+  await runOwnBendTests({ ok, section });
   await runSlitTests({ ok, section, oc });
   await runSegmentTests({ ok, section });
   await runProfileTests({ ok, section, oc });
@@ -840,7 +924,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const { default: occtInit } = await import(path.join(REPO, 'public_html/assets/vendor/replicad-opencascadejs/current/replicad_single.js'));
   const oc = await occtInit({ print: () => {}, printErr: () => {} });
-  await (process.argv.includes('--profile') ? runProfileTests : process.argv.includes('--slit') ? runSlitTests : process.argv.includes('--segments') ? runSegmentTests : runSheetMetalTests)({ ok, section, oc });
+  await (process.argv.includes('--profile') ? runProfileTests : process.argv.includes('--slit') ? runSlitTests : process.argv.includes('--segments') ? runSegmentTests : process.argv.includes('--own-bend') ? runOwnBendTests : runSheetMetalTests)({ ok, section, oc });
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }

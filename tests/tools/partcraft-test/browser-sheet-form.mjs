@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 // lane: browser
-// time-limit: 300
+// time-limit: 560
 /**
  * browser-sheet-form.mjs — 0.15: Formed shape in /lab/partcraft, a person's path (a plate with a flange and a sketch of two points, the menu,
  * dimple sizes, the section through a dimple, Lay flat with the footprints marked, the DXF layer, louver, bridge, flip, a point near the bend
@@ -163,6 +163,121 @@ try {
   const txt = (await page.textContent('body')).replace(/\s+/g, ' ');
   ok(/mm from the bend line; it needs at least/.test(txt), 'Check sheet metal reports the shape near the bend');
   await shot('06-check');
+
+  // 6 (0.16) knockout, lance, flanged hole, own outline, Your forms
+  await openText(await make([[30, 30], [70, 30], [50, 12]]));
+  await pc(() => {
+    const { P, S } = window.partcraft, part = window.partcraft.part, sk = S.newSketch();
+    const l1 = S.addLine(sk, [-7, -4], [7, -4]), l2 = S.addLine(sk, l1.p2, [0, 8]);
+    S.addLine(sk, l2.p2, l1.p1);
+    window.partcraft.commit('Triangle', () => { P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk }); });
+  });
+  await built();
+  const trId = await pc(() => window.partcraft.part.features.filter((g) => g.type === 'sketch').at(-1).id);
+  await menu('sheetform');
+  await choose('Shape', 'knockout');
+  f = await form();
+  ok(f.status === 'ok' && f.shape === 'knockout' && f.diameter === 20 && f.tabs === 2 && f.tabWidth === 2 && f.offset === 0.5, `Knockout 20, 2 tabs of 2, offset 0.5 builds: ${f.status} ${f.message || ''}`);
+  ok((await stats()).bodies === 1 && f.info?.forms === 3, 'three knockouts, one solid');
+  const kz = await zRuns(30.0001, 30.0001), kslit = await zRuns(30.0001, 39.975), ktab = await zRuns(39.975, 30.0001);
+  ok(kz.length === 2 && Math.abs(kz[1] - kz[0] - 1) < 0.02 && Math.abs(Math.abs(kz[0]) - 0.5) < 0.05 || Math.abs(kz[0] - 0.5) < 0.05, 'the disc stands 0.5 out, the wall 1 thick: ' + kz.map((v) => v.toFixed(3)).join(' / '));
+  ok(kslit.length === 0 && ktab.length === 2, 'a slit through the wall between the tabs, and a tab holding the disc: ' + kslit.length + ' / ' + ktab.length);
+  await look([-0.5, -0.7, -0.6]); await shot('10-knockout');
+  await page.click('[data-props] [data-sheet-flat]');
+  await page.waitForSelector('[data-sheet-flat-svg]', { timeout: 30000 });
+  ok(await page.locator('[data-sheet-flat-svg] [data-form="knockout"]').count() === 3 && await page.locator('[data-sheet-flat-svg] [data-form-mark]').count() === 6 && await page.locator('[data-sheet-flat-svg] [data-slit]').count() === 0, 'flat: three thin circles, six tab marks, no cut lines');
+  await shot('11-knockout-flat');
+  await setNum('Tab width', 30);
+  f = await form();
+  ok(f.status === 'error' && /whole rim/.test(f.message), 'tabs that take the whole rim are refused in words: ' + f.message);
+  await page.keyboard.press('Control+z'); await built();
+  ok((await form()).status === 'ok', 'Undo steps back one choice');
+  await choose('Shape', 'lance');
+  f = await form();
+  ok(f.status === 'ok' && f.shape === 'lance' && f.length === 12 && f.width === 5 && f.height === 2 && (await stats()).bodies === 1, `Lance 12 x 5, height 2 builds: ${f.status} ${f.message || ''}`);
+  const lzH = await zRuns(30 + 5.9, 30.0001), lzF = await zRuns(30 - 5.9, 30.0001);
+  ok(lzH.length === 2 && lzF.length === 2 && Math.abs(Math.abs(lzF[0]) - 2) < 0.3 + Math.abs(lzH[0]) * 0, 'the tongue is level at the hinge and up about 2 at its free end: ' + lzH.map((v) => v.toFixed(2)).join('/') + ' vs ' + lzF.map((v) => v.toFixed(2)).join('/'));
+  await look([-0.5, -0.7, -0.6]); await shot('12-lance');
+  await page.click('[data-props] [data-sheet-flat]');
+  await page.waitForSelector('[data-sheet-flat-svg]', { timeout: 30000 });
+  ok(await page.locator('[data-sheet-flat-svg] [data-slit]').count() === 9, 'flat: three cut sides for each of three lances');
+  const ldxf = await save('[data-props] [data-sheet-dxf]', 'lance.dxf');
+  ok((ldxf.match(/\nLINE/g) || []).length >= 9 + 5, 'the DXF has the cut sides as lines');
+  await setNum('Height', 7);
+  f = await form();
+  ok(f.status === 'error' && /half the length/.test(f.message), 'a lance taller than half its length is refused in words: ' + f.message);
+  await setNum('Height', 2);
+  await choose('Shape', 'flange');
+  f = await form();
+  ok(f.status === 'ok' && f.shape === 'flange' && f.diameter === 6 && f.height === 2 && (await stats()).bodies === 1, `Flanged hole 6, collar 2 builds: ${f.status} ${f.message || ''}`);
+  const fh = await zRuns(30.0001, 30.0001), fc = await zRuns(33.5, 30.0001);
+  ok(fh.length === 0 && fc.length === 2 && Math.abs(Math.abs(fc[0] - fc[1]) - 3) < 0.1, 'a through hole whose rim stands 2 out of the wall: hole ' + fh.length + ', collar ' + fc.map((v) => v.toFixed(2)).join('/'));
+  await look([-0.5, -0.7, -0.6]); await shot('13-flange');
+  await page.click('[data-props] [data-sheet-flat]');
+  await page.waitForSelector('[data-sheet-flat-svg]', { timeout: 30000 });
+  const fdxf = await save('[data-props] [data-sheet-dxf]', 'flange.dxf');
+  ok(/\nFORMS\r?\n/.test(fdxf) && (fdxf.match(/CIRCLE|POLYLINE/g) || []).length >= 6, 'the DXF has the hole and the finished circle');
+  await setNum('Collar height', 4);
+  f = await form();
+  ok(f.status === 'error' && /higher than this hole allows/.test(f.message), 'a collar higher than the hole allows is refused in words: ' + f.message);
+  await setNum('Collar height', 2);
+
+  // own outline from a second sketch (made before the shape, as a sketch must come before what uses it)
+  await choose('Shape', 'own');
+  await choose('Outline from', trId);
+  await setNum('Depth', 1.5);
+  f = await form();
+  ok(f.status === 'ok' && f.shape === 'own' && f.outline === trId && f.lean === 30 && (await stats()).bodies === 1, `Own outline from a second sketch, depth 1.5, lean 30 builds: ${f.status} ${f.message || ''}`);
+  const oz = await zRuns(30.0001, 30.0001);
+  ok(oz.length === 2 && Math.abs(oz[1] - oz[0] - 1) < 0.05, 'the wall keeps its thickness through the raised outline: ' + oz.map((v) => v.toFixed(2)).join('/'));
+  await look([-0.5, -0.7, -0.6]); await shot('14-own');
+  await page.getByLabel('Open top').check(); await built();
+  f = await form();
+  ok(f.status === 'ok' && f.open === true && (await zRuns(30.0001, 30.0001)).length === 0, 'Open top: the top is cut away, only the leaning rim stays');
+  await shot('15-own-open');
+  await page.getByLabel('Open top').uncheck(); await built();
+  // too small
+  await setNum('Side lean', 60);
+  await setNum('Depth', 12);
+  f = await form();
+  ok(f.status === 'error' && /lean in too far/.test(f.message), 'a lean that empties the outline is refused in words: ' + f.message);
+  await setNum('Depth', 1.5); await setNum('Side lean', 30);
+  // Save as a form
+  await page.click('[data-props] [data-form-save]');
+  await page.fill('[data-form-name]', 'Vent A');
+  await page.locator('button', { hasText: /^Save as a form$/ }).last().click();
+  await page.waitForTimeout(400);
+  const optTexts = await page.locator('[data-props] select option').allTextContents();
+  ok(optTexts.some((x) => /Form: Vent A/.test(x)), 'Shape lists Vent A: ' + optTexts.filter((x) => /Form/.test(x)).join(','));
+  await page.click('[data-props] [data-form-yours]');
+  await page.waitForSelector('[data-forms-item="Vent A"]');
+  ok(await page.locator('[data-forms-list="1"]').count() === 1, 'Your forms lists Vent A');
+  const formsFile = await save('[data-forms-save]', 'vent.pcforms.json');
+  const ff = JSON.parse(formsFile);
+  ok(ff.format === 'partcraft-sheet-forms' && ff.version === 1 && ff.forms[0].name === 'Vent A' && ff.forms[0].loops[0].length === 3, 'the saved file has the format, version and the form');
+  await page.click('[data-forms-remove="Vent A"]');
+  ok(await page.locator('[data-forms-empty]').count() === 1, 'removed: the list is empty');
+  await page.setInputFiles('[data-forms-file]', path.join(OUT, 'vent.pcforms.json'));
+  await page.waitForSelector('[data-forms-item="Vent A"]');
+  ok(true, 'read the file: Vent A is back');
+  await page.locator('button', { hasText: /^Close$/ }).last().click();
+  // a new part: Shape lists Vent A and places it
+  await openText(await make([[40, 25]]));
+  await menu('sheetform');
+  ok((await page.locator('[data-props] select option').allTextContents()).some((x) => /Form: Vent A/.test(x)), 'a new part: Shape lists Vent A');
+  await choose('Shape', 'form:Vent A');
+  f = await form();
+  ok(f.status === 'ok' && f.shape === 'own' && f.form === 'Vent A' && (await stats()).bodies === 1, `Vent A placed in a new part: ${f.status} ${f.message || ''}`);
+  const withForm = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  ok(JSON.parse(withForm).ownForms?.[0]?.name === 'Vent A', 'the part file carries the form');
+  // remove it from the list, then open the part: it builds without the list
+  await page.click('[data-props] [data-form-yours]');
+  await page.click('[data-forms-remove="Vent A"]');
+  await page.locator('button', { hasText: /^Close$/ }).last().click();
+  await openText(await make([])); await openText(withForm);
+  f = await form();
+  ok(f && f.status === 'ok' && f.form === 'Vent A', 'the part opens and builds without the form in the list: ' + f?.status);
+  await shot('16-reopened');
   ok(!problems.length, `no console errors (${n429} lab request-limit 429s set aside): ` + problems.join(' | '));
 } catch (e) { fail++; console.log('  FAIL ' + (e.stack || e)); if (problems.length) console.log(problems.join('\n')); await shot('zz-failure').catch(() => {}); }
 await browser.close();

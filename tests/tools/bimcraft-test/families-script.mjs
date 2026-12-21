@@ -38,6 +38,37 @@ export async function scriptSection({ APP, ROOT, ok, building, editorFor }) {
   ok(read.ok && read.family.params.map((p) => p.key).join() === 'width,depth,shelves' && read.family.hotspots[0].drives === 'width', 'the declarations give three parameters and a width handle, without running', JSON.stringify(read.errors));
   const bad = FM.readFamily(recipe('-- input width = nine\nbox(0,0,0,1,1,1)'));
   ok(!bad.ok && bad.errors[0].key === 'fam.err.script.declare' && bad.errors[0].fill.line === 1, 'a declaration that cannot be read names its line');
+  // connectors declared in the script (MW.1030)
+  {
+    const head = (m) => '-- input width = 900 in 600..1500\n-- input depth = 300 in 200..600\n' + m + '\nbox(0,0,0,width,depth,100)\n';
+    const L1 = '-- connector supply pipe chw_supply at (0, depth / 2, 150) toward -x size 20 in "Supply"', L2 = '-- connector ret pipe chw_return at (0, depth / 2 + 50, 150) toward -x size 20 out';
+    const rc = FM.readFamily(recipe(head(L1 + '\n' + L2)));
+    ok(rc.ok && rc.family.connectors.length === 2 && rc.family.connectors[0].name === 'Supply' && rc.family.connectors[0].flow === 'in' && rc.family.connectors[1].flow === 'out' && rc.family.connectors[0].dir === '-x', 'a script family declares two connectors (in by default, a name, out)', JSON.stringify(rc.errors));
+    const rp = FM.readFamily({ ...recipe(''), script: { lang: 'python', text: head(L1.replace('--', '#') + '\n' + L2.replace('--', '#')).replace(/^box\(.*$/m, 'box(0,0,0,width,depth,100)') } });
+    ok(rp.ok && rp.family.connectors.length === 2 && rp.family.connectors[1].system === 'chw_return', 'the same two lines after # (Python)', JSON.stringify(rp.errors));
+    const built = { solids: [{ id: 's1', op: 'box', x0: '0', y0: '0', z0: '0', x1: '900', y1: '300', z1: '100' }], booleans: [] };
+    const rb = FM.readFamily({ format: 'cadcraft-family', version: 1, key: 'fam-shelftest', name: 'Shelf', kind: 'furniture', host: 'none', params: [], solids: built.solids });
+    ok(rb.ok, 'built stand-in reads', JSON.stringify(rb.errors));
+    if (rb.ok) {
+      S.rememberBuild(S.stampOf(rc.family.script.text, FM.sizeValues(rc.family, {})), { solids: rb.family.solids, booleans: [] });
+      S.rememberBuild(S.stampOf(rc.family.script.text, FM.sizeValues(rc.family, { depth: 500 })), { solids: rb.family.solids, booleans: [] });
+      const e1 = FM.evaluateFamily(rc.family, {}), e2 = FM.evaluateFamily(rc.family, { depth: 500 });
+      ok(e1.ok && e1.connectors[0].p.join() === '0,150,150' && e1.connectors[0].size === 20 && e1.connectors[0].dir.join() === '-1,0,0' && e1.connectors[1].p.join() === '0,200,150', 'evaluated at the defaults: place, size, direction', JSON.stringify(e1.connectors));
+      ok(e2.ok && e2.connectors[0].p[1] === 250 && e2.connectors[1].p[1] === 300, 'evaluated at depth 500 the connectors moved');
+    }
+    const refused = (m, why, line = 3) => { const r = FM.readFamily(recipe(head(m))); ok(!r.ok && r.errors[0].key === 'fam.err.script.declare' && r.errors[0].fill.line === line, 'refused with its line: ' + why, JSON.stringify(r.errors)); };
+    refused('-- connector a wire s at (0,0,0) toward -x size 20', 'unknown kind wire');
+    refused('-- connector a pipe s at (0,0,0) toward up size 20', 'toward up');
+    refused('-- connector a pipe s at (0,nope,0) toward -x size 20', 'a place naming a missing input');
+    refused('-- connector a pipe s at (0,0,0) toward -x size height', 'a size naming a missing input');
+    refused('-- connector A pipe s at (0,0,0) toward -x size 20', 'an id out of the rule');
+    refused('-- connector a pipe s at (0,0,0) toward -x size 20\n-- connector a duct s at (0,0,0) toward +x size 20', 'a repeated id', 4);
+    const many = Array.from({ length: 25 }, (_, i) => '-- connector c' + i + ' pipe s at (0,0,0) toward +z size 20').join('\n');
+    const rm = FM.readFamily(recipe(head(many)));
+    ok(!rm.ok && rm.errors[0].fill.line === 3 + 24, 'a 25th connector is refused with its line', JSON.stringify(rm.errors));
+    const rh = FM.readFamily({ ...recipe(head(L1)), host: 'wall' });
+    ok(!rh.ok, 'a wall-hosted script family is still refused');
+  }
 
   R.setRunner(null);
   const none = await R.ensureBuilt(read.family, { width: 901 });
@@ -107,6 +138,23 @@ export async function scriptSection({ APP, ROOT, ok, building, editorFor }) {
     ok(!bad.ok && bad.error.key === 'fam.err.script.line' && bad.error.fill.line === want, 'a Python error names the script\'s own line', JSON.stringify(bad) + ' want ' + want);
     const spin = await R.ensureBuilt(py(S.STARTER_SCRIPT_PY + 'while True:\n    pass\n'), {});
     ok(!spin.ok && spin.error.key === 'fam.err.script.stopped', 'an endless Python loop is stopped', JSON.stringify(spin));
+  }
+  // sealed builds (MW.1030): the same solids every time, in both languages
+  R.setRunner(lua);
+  {
+    const lf = FM.readFamily(recipe('-- input depth = 300 in 200..600\nbox(0, 0, 0, 600 + math.random(1, 300), depth, 100)\n')).family;
+    const a = await R.ensureBuilt(lf, {}), b = await R.ensureBuilt(lf, { depth: 301 }), c = await R.ensureBuilt(lf, {});
+    ok(a.ok && b.ok && JSON.stringify(a.built) === JSON.stringify(c.built) && a.built.solids[0].x1 === b.built.solids[0].x1, 'sealed Lua: math.random in a family gives the same width at every build', JSON.stringify(a.built?.solids?.[0]) + JSON.stringify(b.built?.solids?.[0]));
+    ok(a.ok && String(a.built.solids[0].x1) === '853', 'the width the test fixes: ' + a.built?.solids?.[0]?.x1);
+    const t = await R.ensureBuilt(FM.readFamily(recipe('local n = os.time()\nbox(0, 0, 0, 100, 100, 100)\n')).family, {});
+    ok(!t.ok && t.error.key === 'fam.err.script.line' && t.error.fill.line === 1 && /os\.time is not available here/.test(t.error.fill.why), 'sealed Lua: os.time stops the build with its line', JSON.stringify(t));
+  }
+  if (jspiAvailable() && fs.existsSync(W + 'python.wasm')) {
+    const p1 = FM.readFamily({ ...recipe(''), script: { lang: 'python', text: 'import random, time\nw = 600 + random.randint(1, 300)\nbox(0, 0, 0, w + (time.time() - 946684800), 100, 100)\n' } }).family;
+    const a = await R.ensureBuilt(p1, {});
+        const q = FM.readFamily({ ...recipe(''), script: { lang: 'python', text: 'import random, time\nw = 600 + random.randint(1, 300)\nbox(0, 0, 0, w + (time.time() - 946684800), 100, 100)\n# again\n' } }).family;
+    const b = await R.ensureBuilt(q, {});
+    ok(a.ok && b.ok && a.built.solids[0].x1 === b.built.solids[0].x1 && !String(a.built.solids[0].x1).includes('.'), 'sealed Python: random and time repeat; time.time() is the fixed instant', JSON.stringify(a.built?.solids?.[0]) + JSON.stringify(b.built?.solids?.[0]));
   }
   R.setRunner(null);
 }

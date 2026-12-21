@@ -65,6 +65,42 @@ export async function findTableMode({ APP, WebIFC, IfcModel, quiet }) {
   r = F.applyEdits(ed, F.buildTable(ed, doors), [{ guid: g[0], colId: 'Kind', value: 'IfcWall' }, { guid: g[0], colId: 'Storey', value: 'x' }], {});
   ok(r.changed === 0 && r.skipped.length === 2 && r.skipped[0].reason === 'readonly', 'a Class cell is refused with the reason', r.skipped);
 
+  console.log('== Replace (MW.1022)');
+  {
+    const n1 = ed.changes.length;
+    const cols = ['Name', 'Type', 'Storey', 'Mark', FR, 'Material'];
+    t = F.buildTable(ed, doors);
+    ok(F.textColumns(t, [...cols, 'Kind', ...t.cols.filter((c) => c.size || c.id.startsWith('Qto_')).map((c) => c.id)]).join() === ['Name', 'Mark', FR, 'Material'].join(), 'text columns only: no type, level, class, size or quantity', F.textColumns(t, cols));
+    ok(F.replaceText('a.a.a', '.', '-') === 'a-a-a' && F.replaceText('x (1) .* $', '.*', '$&') === 'x (1) $& $' && F.replaceText('f(1)(1)', '(1)', '2') === 'f22', 'plain text, every match, no pattern');
+    ok(F.replaceText('D-01', 'd-', 'x') === 'x01' && F.replaceText('D-01', 'd-', 'x', { matchCase: true }) === null && F.replaceText('İD-1', 'd-', 'x') === 'İx1', 'match case, and places kept in any script');
+    ok(F.replaceText('Door 2', 'Door', 'x', { whole: true }) === null && F.replaceText('Door', 'door', 'x', { whole: true }) === 'x' && F.replaceText('abc', '', 'x') === null, 'whole cell; an empty find finds nothing');
+    const marks = t.rows.map((x) => x.v.Mark), pre = marks[0].replace(/[0-9]+$/, '');
+    let q = F.replaceEdits(t, t.rows, cols, { find: pre, replace: 'ZZ-', colIds: ['Mark'] });
+    ok(q.cells === 4 && q.elements === 4 && !q.skipped.length, 'four marks in four elements', q);
+    ok(!F.replaceEdits(t, t.rows, cols, { find: '', replace: 'x' }).cells && !F.replaceEdits(t, t.rows, cols, { find: pre, replace: pre, matchCase: true }).cells, 'an empty find, or no change: no edit');
+    ok(F.replaceEdits(t, t.rows.slice(0, 2), cols, { find: pre, replace: 'ZZ-', colIds: ['Mark'] }).cells === 2, 'only the rows given (a filter narrows it)');
+    const chk = F.checkEdits(ed, t, q.edits);
+    ok(chk.cells === 4 && chk.elements === 4 && ed.changes.length === n1, 'the check counts and writes nothing', chk);
+    const long = F.replaceEdits(t, t.rows, cols, { find: pre, replace: 'y'.repeat(300), colIds: ['Mark'] }), lc = F.checkEdits(ed, t, long.edits);
+    ok(lc.cells === 0 && lc.skipped.length === 4 && lc.skipped[0].reason === 'toolong', 'longer than a cell takes: left out, not changed', lc.skipped[0]);
+    const locked = t.rows.map((x, i) => (i === 0 ? { ...x, pinned: true } : i === 1 ? { ...x, lock: 'linked' } : x));
+    q = F.replaceEdits(t, locked, cols, { find: pre, replace: 'ZZ-', colIds: ['Mark'] });
+    ok(q.cells === 2 && q.skipped.map((x) => x.why + x.n).sort().join() === 'linked1,pinned1', 'pinned and linked rows counted by reason', q.skipped);
+    q = F.replaceEdits(t, t.rows, cols, { find: pre, replace: 'ZZ-', colIds: ['Mark'] });
+    r = F.applyEdits(ed, t, q.edits, { label: 'replace' });
+    ok(r.changed === 4 && r.same === 0 && ed.changes.length === n1 + 1, 'replace all is one operation', r);
+    ok(F.buildTable(ed, doors).rows.every((x) => x.v.Mark.startsWith('ZZ-')), 'the model has the new marks');
+    ed.undo();
+    ok(F.buildTable(ed, doors).rows.map((x) => x.v.Mark).join() === marks.join(), 'one Undo puts them all back');
+    F.applyEdits(ed, t, [{ guid: g[0], colId: FR, value: pre + 'x' }]);
+    t = F.buildTable(ed, doors);
+    q = F.replaceEdits(t, t.rows, cols, { find: pre, replace: 'ZZ-', matchCase: true });   // every text column shown
+    ok(q.cells === 5 && q.elements === 4, 'two columns: cells and elements counted apart', q);
+    r = F.applyEdits(ed, t, q.edits);
+    ok(r.changed === 5 && r.same === 0 && !r.skipped.length, 'both columns written, nothing else counted', r);
+    ed.undo(); ed.undo();
+  }
+
   console.log('== Sort, filter');
   t = F.buildTable(ed, doors);
   const marks = F.sortRows(t.rows, 'Mark', -1).map((x) => x.v.Mark);

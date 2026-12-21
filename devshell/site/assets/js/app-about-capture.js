@@ -81,6 +81,7 @@
   }
   function excerptGate(has) {   // one file per report: the picture wins; the excerpt box says why
     const ex = dlg.querySelector('[data-about-excerpt]'), hint = $('[data-about-cap-excerpt-off]');
+    const L = window.ccAboutLog; if (L && L.wantsZip && L.wantsZip()) has = false;   // MW.1212: a zip holds the picture and the excerpt both
     if (ex) { if (has) { ex.checked = false; ex.disabled = true; } else ex.disabled = false; }
     if (hint) hint.hidden = !(has && ex);
   }
@@ -281,26 +282,36 @@
     const blob = await new Promise((r) => full.toBlob(r, 'image/png'));
     return blob ? new File([blob], 'screenshot.png', { type: 'image/png' }) : null;
   }
+  window.addEventListener('cc-about-pack-change', () => { try { excerptGate(!!base); } catch (_) { /* before the editor is ready */ } });   // MW.1212
   const wants = () => true;   // every report from a dev build goes through the one intake
   async function send(c) {
-    const file = await picture();
+    let file = await picture();
+    const L = window.ccAboutLog, zipping = !!(L && L.wantsZip && L.wantsZip()), hadPicture = !!file;   // MW.1212: the activity log and a copy of the open file
     const extra = '\n' + T('shell.about.cap.where') + ': ' + where() + '\n' + T('shell.about.cap.system') + ': ' + system()
       + '\n' + T('shell.about.cap.picture') + ': ' + (file ? T('shell.about.cap.picture.yes', { w: base.width, h: base.height, n: shapes.length }) : T('shell.about.cap.picture.no'));
     let title, body;
     if (c.assist) {
-      const parts = c.assist.reportParts({ what: c.text, steps: !!c.steps, excerpt: !!c.excerpt && !file });
+      const parts = c.assist.reportParts({ what: c.text, steps: !!c.steps, excerpt: !!c.excerpt && (!file || zipping) });
       title = parts.title; body = parts.body + extra;
-      if (!file && parts.file) return c.post({ title, body, file: parts.file });
+      if (!file && !zipping && parts.file) return c.post({ title, body, file: parts.file });
     } else {
       const first = c.text.split(/(?<=[.!?])\s|\n/)[0] || c.text;
       title = first.length > 120 ? first.slice(0, 119).replace(/[\s,;:.-]+$/, '') + '…' : first;
       const f = c.facts || {};
       body = c.text + '\n\n— ' + T('shell.about.diag') + '\nVersion: ' + [f.app, f.edition, f.version].filter(Boolean).join(', ') + '\nBrowser: ' + navigator.userAgent + extra;
     }
+    let skipped = '';
+    if (zipping) {   // one file per report: more than the picture goes, so it goes as a zip (read when Send is pressed, never before)
+      const pk = await L.pack({ picture: file, excerpt: c.assist && c.excerpt ? (c.assist.reportParts({ what: c.text, steps: false, excerpt: true }).file || null) : null, app: (c.facts && c.facts.slug) || '' });
+      file = pk.file; skipped = pk.skipped || '';
+      if (pk.lines.length) body += '\n' + pk.lines.join('\n');
+      if (skipped) body += '\n' + skipped;
+    }
     const r = await c.post({ title, body, file });
-    if (r && r.ok) reset();
+    if (r && r.ok && skipped) r.note = skipped;
+    if (r && r.ok && hadPicture) reset();
     return r;
   }
-  window.ccAboutCapture = { wants, send, picture, setPicture: (src, w, h) => setBase(src, w || src.width || src.naturalWidth, h || src.height || src.naturalHeight), reset, state: () => ({ has: !!base, w: base ? base.width : 0, h: base ? base.height : 0, shapes: shapes.length, undo: undo.length, tool, colour }) };
+  window.ccAboutCapture = { wants, send, picture, setPicture: (src, w, h) => setBase(src, w || src.width || src.naturalWidth, h || src.height || src.naturalHeight), reset, where, state: () => ({ has: !!base, w: base ? base.width : 0, h: base ? base.height : 0, shapes: shapes.length, undo: undo.length, tool, colour }) };
   show();
 })();

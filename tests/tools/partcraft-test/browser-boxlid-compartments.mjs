@@ -86,10 +86,10 @@ try {
   ok(near(size(p[1], 0), 30.45, 1e-3) && near(size(p[2], 0), 29.1, 1e-3) && near(size(p[1], 2), 40, 1e-3), `outer lid ${size(p[1], 0).toFixed(3)}, inner ${size(p[2], 0).toFixed(3)} x ${size(p[1], 2).toFixed(3)}`);
   ok(near(p[1].lo[0] - p[0].hi[0], 10, 1e-3) && p.slice(2).every((q, i) => near(q.lo[0] - p[i + 1].hi[0], 5, 1e-3)), 'row: 10 from the box, 5 between');
   ok(p.every((q) => Math.abs(q.lo[1]) < 1e-4), 'all on the build plane');
-  for (const v of ['cap', 'both', 'snap', 'slide', 'screwcap', 'bayonet']) ok(await off(v), v + ' is greyed with separate lids');
-  ok(await tickOff('latch') && await tickOff('stack') && await tickOff('seal'), 'Latches, Stack and Seal are greyed');
+  for (const v of ['both', 'snap', 'slide', 'screwcap', 'bayonet']) ok(await off(v), v + ' is greyed with separate lids');
+  ok(!(await tickOff('latch')) && await tickOff('stack') && await tickOff('seal'), 'Stack and Seal are greyed; Latches are offered (MW.1102)');
   ok(await off('4') && await off('8'), 'screw posts are greyed');
-  ok(/plug or flat/.test(await page.getAttribute('[data-props] select:has(option[value="cap"])', 'title') || ''), 'the reason is on the style list');
+  ok(/plug, cap or flat/.test(await page.locator('[data-props] option[value="both"]').first().getAttribute('title') || ''), 'the reason is on the greyed style choice');
   await look('mw908-2-each');
 
   console.log('\n== 3. one for every 2');

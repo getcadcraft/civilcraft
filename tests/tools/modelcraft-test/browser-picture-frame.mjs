@@ -77,7 +77,7 @@ const setAll = async (o) => {
 const open = async (set = {}) => {
   await page.evaluate(() => window.ccInput.run('draw.picture-frame'));
   await page.waitForSelector(DLG + '[open]');
-  await setAll({ paper: 'custom', picW: 100, picH: 150, outline: 'rect', profile: 'ogee', mouldW: 20, mouldH: 12, edge: 'round', glassT: 2, matT: 0, backT: 3, lip: 5, clear: 0.5, maxOverhang: 45, tabs: 0, hang: false, split: false, ...set });
+  await setAll({ paper: 'custom', picW: 100, picH: 150, outline: 'rect', profile: 'ogee', mouldW: 20, mouldH: 12, edge: 'round', glassT: 2, matT: 0, backT: 3, lip: 5, clear: 0.5, maxOverhang: 45, tabs: 0, hangers: 'none', split: false, ...set });
 };
 // the dialog closes at once; the solids are made and placed after that (slots, keys and cuts load the solid library): wait for the undo step
 const make = async () => {
@@ -180,14 +180,14 @@ try {
   ok(!/flattened/i.test(await page.textContent('[data-f-warn]')), 'the ogee has nothing to flatten');
   await cancel();
 
-  console.log('== 4: split, then the hanging slot');
+  console.log('== 4: split, then a hanger');
   await open({ split: true });
   await page.screenshot({ path: path.join(OUT, '04-split.png') });
   await make(); m = await measure();
   ok(m.n === 4 && m.solids.every((s) => s.bad === 0 && s.vol > 0), `split: four pieces, each closed (${m.solids.map((s) => s.tris).join(', ')} triangles)`);
   ok(m.solids.every((s) => Math.hypot(s.cx, s.cy) > 20), 'the pieces are laid apart');
   await clearAll();
-  await open({ hang: true });
+  await open({ hangers: 'middle' });
   await make(); m = await measure(); v = m.solids[0];
   ok(m.n === 1 && v.bad === 0 && v.topMid > 0, `hanging slot: closed, a keyhole 3 mm deep in the back at the top middle (${v.topMid} points on its floor line)`);
   await clearAll();

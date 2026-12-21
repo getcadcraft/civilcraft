@@ -393,5 +393,41 @@ section('0.15 heights: curves in space (dxf-space.js)');
   ok(flat.report.made.line === 1 && flat.report.skipped.POLYLINE_3D === 1, 'without Keep heights the sketch import is unchanged (the line, the 3D polyline left out)');
 }
 
+// ---------------------------------------------------------------- MW.1075: a DWG as a sketch, and Place
+{
+  section('MW.1075 DWG model against the DXF model of the same drawing, and Place');
+  const { readDwg } = await import(DEV + 'dwg/read.js');
+  const FX = path.join(REPO, 'fixtures/dwg/');
+  const bnd = (sk) => X.exactBounds(sk);
+  for (const name of ['base-plan', 'df1-ocs-blocks']) {
+    const dxm = X.dxfModelOf(fs.readFileSync(FX + name + '.dxf')).model, dwm = readDwg(new Uint8Array(fs.readFileSync(FX + name + '.dwg')));
+    const a = X.importSketch(dxm, {}), b = X.importSketch(dwm, {});
+    ok(JSON.stringify(X.describeDxf(dxm).layers) === JSON.stringify(X.describeDxf(dwm).layers) && X.describeDxf(dxm).unit.key === X.describeDxf(dwm).unit.key, name + ': same layers and unit');
+    ok(JSON.stringify(a.report.made) === JSON.stringify(b.report.made) && a.report.loops === b.report.loops && JSON.stringify(a.report.skipped) === JSON.stringify(b.report.skipped), name + ': same made counts, loops, skipped: ' + JSON.stringify(b.report.made) + ' ' + b.report.loops);
+    const pa = a.sketch.entities.filter((e) => e.type === 'point'), pb = b.sketch.entities.filter((e) => e.type === 'point');
+    ok(pa.length === pb.length && pa.every((p, i) => near(p.x, pb[i].x, 1e-6) && near(p.y, pb[i].y, 1e-6)), name + ': the points agree to 1e-6 mm (' + pa.length + ')');
+    // Place
+    const f0 = X.importSketch(dxm, { origin: 'file' });
+    ok(JSON.stringify(f0.sketch) === JSON.stringify(a.sketch) && f0.report.shift.x === 0 && f0.report.shift.y === 0, name + ': origin file = the default, bit for bit, shift 0');
+    for (const m of [dxm, dwm]) {
+      const c = X.importSketch(m, { origin: 'center' }), k = X.importSketch(m, { origin: 'corner' });
+      const bc = bnd(c.sketch), bk = bnd(k.sketch), b0 = bnd(a.sketch);
+      ok(near((bc.x0 + bc.x1) / 2, 0, 1e-6) && near((bc.y0 + bc.y1) / 2, 0, 1e-6), name + ': center: the middle of the bounds is 0, 0');
+      ok(near(bk.x0, 0, 1e-6) && near(bk.y0, 0, 1e-6), name + ': corner: smallest x and y are 0');
+      ok(near(k.report.shift.x, -b0.x0, 1e-6) && near(k.report.shift.y, -b0.y0, 1e-6) && near(bk.x1 - bk.x0, b0.x1 - b0.x0, 1e-6), name + ': report.shift is the move; the size is the same');
+      ok(k.report.loops === a.report.loops && k.report.made.arc === a.report.made.arc, name + ': loops and counts do not change with Place');
+    }
+    // inches override: sizes 25.4 times
+    const mm = X.importSketch(dxm, { unit: 'mm', origin: 'corner' }), inch = X.importSketch(dxm, { unit: 'in', origin: 'corner' });
+    const bm = bnd(mm.sketch), bi = bnd(inch.sketch);
+    ok(near(bi.x1, bm.x1 * 25.4, 1e-6 * Math.max(1, bi.x1)) && near(bi.x0, 0, 1e-6) && near(bi.y0, 0, 1e-6), name + ': inches + corner: 25.4 times, corner at 0, 0');
+  }
+  // a sketch with an arc whose extreme is not at a sample: the corner is the arc's, not its samples'
+  const arcDoc = X.dxfModelOf(enc(dxf({ ...hdr(4), ENTITIES: [[0, 'ARC'], [8, 'A'], [10, 5], [20, 5], [40, 10], [50, 10], [51, 80]] }))).model;
+  const ka = X.importSketch(arcDoc, { origin: 'corner' }), ba = X.exactBounds(ka.sketch);
+  ok(near(ba.x0, 0, 1e-9) && near(ba.y0, 0, 1e-9), 'corner on a lone arc: its real lowest point sits on 0');
+  ok(X.importSketch(arcDoc, { origin: 'nonsense' }).report.origin === 'file', 'an unknown origin means as drawn');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
