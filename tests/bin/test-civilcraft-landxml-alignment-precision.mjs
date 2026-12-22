@@ -58,6 +58,32 @@ function harness() {
   };
 }
 
+test('station equations warn once per affected alignment and leave geometry and start unchanged', async () => {
+  const { readLandXml } = await load('landxml.js');
+  const axis = (name, equations = '') => `<Alignment name="${name}" staStart="100" length="100">
+    <CoordGeom><Line length="100"><Start>5700000 420000</Start><End>5700000 420100</End></Line></CoordGeom>
+    ${equations}</Alignment>`;
+  const file = (axes) => `<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">
+    <Units><Metric linearUnit="meter"/></Units><Alignments name="Road">${axes}</Alignments></LandXML>`;
+  // At internal station 160 the first equation would display 140. Moving staStart would also shift earlier labels.
+  const back = '<StaEquation staInternal="150" staBack="150" staAhead="130" staIncrement="increasing"/>';
+  const reverse = (before) => `<StaEquation staInternal="180" staBack="${before}" staAhead="170" staIncrement="decreasing"/>`;
+  const xml = file(axis('AX', back + reverse(160)) + axis('Plain') + axis('BX', reverse(180)));
+  for (const fast of [true, false]) {
+    const control = readLandXml(file(axis('AX') + axis('Plain') + axis('BX')), { fast });
+    assert.deepEqual(control.notes, []);
+    const result = readLandXml(xml, { fast });
+    assert.deepEqual(result.alignments, control.alignments);
+    assert.equal(result.alignments[0].start, 100);
+    assert.equal(result.notes.length, 2);
+    assert.match(result.notes[0], /AX.*station equations/i);
+    assert.match(result.notes[1], /BX.*station equations/i);
+  }
+  const h = harness();
+  await h.open(file(axis('AX', back)));
+  assert.match(h.ctx.lastReport.join(' '), /AX.*station equations/i);
+});
+
 const startStation = 1000;
 const lengths = [100, 48, 72, 32, 120];
 const curves = [[0, 0], [0, -1 / 120], [-1 / 120, -1 / 120], [-1 / 120, 0], [0, 0]];
@@ -1617,7 +1643,7 @@ test('the no-PHP dev shell shows current English LandXML notices', { skip: !proc
     assert.equal(catalog.locale, 'en');
     assert.equal(catalog.strings['shell.about.app'], 'Application');
     assert(!Object.hasOwn(catalog.strings, '@locale'), 'source metadata is outside the runtime strings');
-    for (const key of ['lx.al.adjusted', 'lx.al.gap', 'lx.al.rounded', 'lx.al.precision', 'lx.al.joinFit']) {
+    for (const key of ['lx.al.adjusted', 'lx.al.gap', 'lx.al.rounded', 'lx.al.precision', 'lx.al.joinFit', 'lx.al.equations']) {
       assert.equal(catalog.strings[key], english[key], key);
     }
     i18n.init(catalog);

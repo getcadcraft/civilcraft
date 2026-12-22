@@ -488,6 +488,8 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     if (rounded) note(t(sharedLineRepair ? 'lx.al.adjusted' : 'lx.al.rounded', { name }));
     else if (needsSourceFit || !(residual <= bound)) { note(t('lx.al.precision', { name })); continue; }
     else if (residual > ALIGNMENT_FIT_FLOOR) note(t('lx.al.adjusted', { name }));
+    // Station equations change displayed stations, not the geometry or the starting station.
+    if (kid(a, 'StaEquation')) note(t('lx.al.equations', { name }));
     const rec = { name, start, pis, profiles: [], surfProfiles: [] };
     // CV.1 2026-11-12: a railway's <Cant>: the gauge (→ mm), the pivot, the speed, and each curve's applied cant (the largest CantStation on it) on its PI
     const cantEl = kid(a, 'Cant');

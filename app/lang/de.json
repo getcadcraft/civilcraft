@@ -1470,6 +1470,7 @@
   "lx.al.joinFit": "Trasse „{name}“ wurde übersprungen, weil sich eine geradlinige Verbindung nicht innerhalb der Koordinaten- und Messgenauigkeit der Datei abgleichen ließ. Prüfen Sie die Quellanschlüsse, Längen und Stationen und exportieren Sie danach erneut.",
   "lx.al.rounded": "Trasse „{name}“ wurde für unabhängig gerundete Quellwerte angepasst und behielt ihre angegebenen Endpunkte und ihre Anfangsstation. Prüfen Sie vor der Verwendung die importierte Geometrie und die gemessenen Stationen.",
   "lx.al.precision": "Trasse „{name}“ wurde übersprungen, weil ihre Geometrie oder die gemessenen Stationen über die Koordinatengenauigkeit der Datei hinaus widersprüchlich sind. Prüfen Sie Koordinaten, Längen, Stationen, Kurvenradien, Schwenkwinkel und Winkeleinheiten in der Quelle und exportieren Sie danach erneut.",
+  "lx.al.equations": "Trasse „{name}“ enthält Stationierungssprünge (StaEquation). CivilCraft hat sie ignoriert. Prüfen Sie die Stationsangaben anhand der Quelldatei.",
   "lx.al.unread": "Trasse \"{name}\" konnte nicht gelesen werden.",
   "lx.al.gap": "Trasse \"{name}\" wurde nicht importiert: Ihr Element {n} beginnt {gap} {unit} von dem Punkt entfernt, an dem das vorige Element endet (Ost, Nord {at}). Die Geometrie der Datei schließt nicht an; korrigieren Sie sie in der Quelldatei.",
   "lx.vc.other": "Unsymmetrische Vertikalbögen werden noch nicht gelesen; ihre PVIs wurden ohne Bogen übernommen.",
