@@ -202,8 +202,22 @@ export class PlanView {
     ctx.fillStyle = C.bg;
     ctx.fillRect(0, 0, this.base.width, this.base.height);
     // map layers (GIS, docs/GIS-SPEC.md §4) under everything: the page's underlay(ctx, view) draws them in CSS px
+    this.mapPainted = false;   // Per paint: a split pane or the next frame may have no imagery.
     if (this.src.underlay) { ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.src.underlay(ctx, this); ctx.restore(); }
-    // elevation bands under everything else
+    this.scene();
+    // Grey sample lines can match imagery in either theme. Draw their backing
+    // before bands and vectors so it cannot erase crossing breaklines or axes.
+    const samples = this.mapPainted && this.paths?.byLayer.get('C-ROAD-SCTN');
+    if (samples) {
+      ctx.save();
+      this.worldTransform(ctx);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = C.bg;
+      ctx.lineWidth = 3 / this.zoom;
+      ctx.stroke(samples);
+      ctx.restore();
+    }
+    // elevation bands under the linework
     const bands = this.src.bands?.();
     if (bands?.length) {
       this.worldTransform(ctx);
@@ -214,7 +228,6 @@ export class PlanView {
       for (const [color, p] of byColor) { ctx.fillStyle = color; ctx.fill(p); }
       ctx.globalAlpha = 1;
     }
-    this.scene();
     const P = this.paths;
     if (!P) return;
     this.worldTransform(ctx);

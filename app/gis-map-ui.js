@@ -185,7 +185,11 @@ export function install(host) {
         if (W > 2 && H > 2) { ctx.translate(sw / 2, sh / 2); ctx.scale((W + 1) / W, (H + 1) / H); ctx.translate(-sw / 2, -sh / 2); }
       }
       const u0 = Math.max(0, Math.floor(c.src[0][0]) - 1), v0 = Math.max(0, Math.floor(c.src[0][1]) - 1), u1 = Math.min(sw, Math.ceil(c.src[2][0]) + 1), v1 = Math.min(sh, Math.ceil(c.src[2][1]) + 1);
-      if (u1 > u0 && v1 > v0) ctx.drawImage(img, u0, v0, u1 - u0, v1 - v0, u0, v0, u1 - u0, v1 - v0);
+      if (u1 > u0 && v1 > v0) {
+        ctx.drawImage(img, u0, v0, u1 - u0, v1 - v0, u0, v0, u1 - u0, v1 - v0);
+        // Count only painted imagery, not pending tiles, transparent maps or the 3D drape.
+        if (mode === 'plan' && ctx.globalAlpha > 0) view.mapPainted = true;
+      }
       ctx.restore();
     }
   }
