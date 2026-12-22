@@ -661,23 +661,28 @@ export class Project {
     const s = this.state.surface, keys = s.descKeys || [], lineCodes = s.lineCodes || cleanLineCodes();
     return this.memo('fig:' + (only ? [...only].join('|') : '*') + (coded ? ':coded' : ''), this.pointsVersion + '|' + JSON.stringify([s.descKeys, s.lineCodes]), () => {
       const t = this._pts, groupOf = grouper(keys), info = new Array(t.dict.length);
-      const of = (d) => { const q = parseDesc(d, lineCodes); return { code: q.code, ctrl: q.ctrl || q.curve, g: q.code ? groupOf({ d }) : null }; };
+      const of = (d) => { const q = parseDesc(d, lineCodes); return { code: q.code, ctrl: q.ctrl, curve: q.curve, g: q.code ? groupOf({ d }) : null }; };
       const at = (c) => info[c] || (info[c] = of(t.dict[c]));
+      // Preserve line controls even on rows without Z, including when the only control is such a row.
+      const row = (b, k) => {
+        const o = b.irr && b.irr.get(k);
+        if (!o && b.bk && b.bk.get(k)?.src === 'design') return null;
+        const q = o ? of(o.d) : at(b.d[k]);
+        return q.ctrl || (o ? o.z !== null : b.z[k] === b.z[k]) ? q : null;
+      };
       let codedSet = null;
       if (coded) {
         codedSet = new Set();
         for (const b of t.blocks) for (let k = 0; k < b.n; k++) {
-          const o = b.irr && b.irr.get(k);
-          const q = o ? (o.z !== null ? of(o.d) : null) : b.z[k] === b.z[k] && !(b.bk && b.bk.get(k)?.src === 'design') ? at(b.d[k]) : null;
-          if (q && q.code && q.ctrl) codedSet.add(q.code);
+          const q = row(b, k);
+          if (q && q.code && (q.ctrl || q.curve)) codedSet.add(q.code);
         }
         if (!codedSet.size) return [];
       }
-      const keep = (q) => q.code && (!only || only.has(q.g)) && (!codedSet || codedSet.has(q.code));
       const pts = [];
       for (const b of t.blocks) for (let k = 0; k < b.n; k++) {
-        const o = b.irr && b.irr.get(k);
-        if (o) { if (o.z !== null && keep(of(o.d))) pts.push({ ...o }); } else if (b.z[k] === b.z[k] && !(b.bk && b.bk.get(k)?.src === 'design') && keep(at(b.d[k]))) pts.push(t.rowGet(b, k));
+        const q = row(b, k);
+        if (q && q.code && (!only || only.has(q.g)) && (!codedSet || codedSet.has(q.code))) pts.push(t.rowGet(b, k));
       }
       const out = figures(pts, { keys, lineCodes, only });
       return coded ? out.filter((f) => f.coded) : out;

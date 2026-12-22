@@ -93,6 +93,35 @@ section('line codes → lines');
   ok(DK.figures([P(1, 0, 0, 1, 'X B'), P(2, 1, 0, 1, 'X C')], { lineCodes: LC })[0].closed === false, 'closing needs three points');
 }
 
+section('a line code still separates runs when its point has no elevation');
+{
+  const survey = (z, token = 'E', explicit = false) => {
+    const p = new PJ.Project();
+    const csv = ['1,200,100,1,EP1' + (explicit ? ' B' : ''), '2,201,101,2,EP1', '3,205,102,' + z + ',EP1 ' + token,
+      '4,212,103,4,EP1', '5,215,104,5,EP1' + (explicit ? ' E' : '')].join('\n');
+    p.setPoints(PTS.parsePoints(csv, { format: 'PNEZD' }).points, 'gap.csv');
+    p.change('use EP1', (s) => { s.surface.groups.EP1 = 'breakline'; });
+    return p;
+  };
+  const runs = (p) => p.egBreaklines().map((b) => b.pts.map((q) => q.x).join(',')).join('|');
+  ok(runs(survey('', 'E', true)) === '100,101|103,104', 'the two EP1 runs in issue #18 stay separate');
+  const p = survey('');
+  ok(runs(p) === '100,101|103,104', 'a blank elevation at E leaves a gap without adding a vertex');
+  ok(p.figures(null, { coded: true }).length === 2, 'E alone makes both runs coded even without a height');
+  ok(runs(PJ.Project.fromJSON(JSON.parse(JSON.stringify(p.toJSON()))).project) === '100,101|103,104', 'the gap survives reopening');
+  for (const z of [0, -1.25]) {
+    const q = survey(z);
+    ok(runs(q) === '100,101,102|103,104' && q.egBreaklines()[0].pts[2].z === z, 'keep measured elevation ' + z);
+  }
+  for (const token of ['B', 'C']) ok(runs(survey('', token)) === '100,101|103,104', token + ' also separates runs');
+  ok(runs(survey('', '')) === '100,101,103,104', 'a blank elevation without a control is still skipped');
+  const custom = survey('', 'STOP');
+  custom.change('custom end', (s) => { s.surface.lineCodes = DK.cleanLineCodes({ end: 'STOP' }); });
+  ok(runs(custom) === '100,101|103,104', 'custom end codes also work without Z');
+  p.change('codes off', (s) => { s.surface.lineCodes = { ...LC, on: false }; });
+  ok(runs(p) === '100,101,103,104', 'a disabled E has no effect');
+}
+
 section('the surface from a field-coded curb');
 {
   const p = new PJ.Project();

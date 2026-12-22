@@ -116,18 +116,24 @@ function packBlocks(blocks) {
   return { out, tr };
 }
 ${PACK}
-/** The survey lines a line code shapes (desckeys.js figures over the points with an elevation, only the codes with a line code: what
+/** The survey lines a line code shapes (desckeys.js figures over elevated points and line controls, only the codes with a line code: what
  *  Project.figures(null, { coded: true }) gives), as indexes into the kept rows. Only the points of those codes are made into objects. */
 function figuresOf(obj, parts) {
   const sf = obj && typeof obj.surface === 'object' && obj.surface ? obj.surface : {};
   const keys = cleanDescKeys(sf.descKeys), lineCodes = cleanLineCodes(sf.lineCodes), info = parts.dict.map((d) => parseDesc(d, lineCodes));
   const coded = new Set();
-  for (const b of parts.blocks) for (let k = 0; k < b.n; k++) if (b.z[k] === b.z[k]) { const q = info[b.d[k]]; if (q.code && (q.ctrl || q.curve)) coded.add(q.code); }
+  for (const b of parts.blocks) for (let k = 0; k < b.n; k++) {
+    const q = info[b.d[k]];
+    if (q.code && (q.ctrl || (q.curve && b.z[k] === b.z[k]))) coded.add(q.code);
+  }
   const out = [];
   if (coded.size) {
     const pts = [];
     let i = 0;
-    for (const b of parts.blocks) for (let k = 0; k < b.n; k++, i++) if (b.z[k] === b.z[k] && coded.has(info[b.d[k]].code)) pts.push({ n: b.nj.slice(b.no[k], b.no[k + 1]), d: parts.dict[b.d[k]], i });
+    for (const b of parts.blocks) for (let k = 0; k < b.n; k++, i++) {
+      const q = info[b.d[k]], z = b.z[k];
+      if ((q.ctrl || z === z) && coded.has(q.code)) pts.push({ n: b.nj.slice(b.no[k], b.no[k + 1]), d: parts.dict[b.d[k]], z: z === z ? z : null, i });
+    }
     for (const f of figures(pts, { keys, lineCodes })) if (f.coded) out.push({ code: f.code, group: f.group, closed: f.closed, coded: f.coded, idx: Int32Array.from(f.pts, (p) => p.i), ...(f.curves ? { curves: f.curves } : {}) });
   }
   return { keys: JSON.stringify([keys, lineCodes]), list: out };
