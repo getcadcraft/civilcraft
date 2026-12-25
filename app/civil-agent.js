@@ -40,6 +40,7 @@ import { sampleSurface } from './profile.js';
 import { writeLandXml } from './landxml.js';
 import { UNITS, formatStation } from './units.js';
 import { t } from './i18n.js';
+import { topoTools } from './topo-agent.js';
 
 const LIMIT = 1000;
 const XY = { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'], additionalProperties: false };
@@ -179,6 +180,7 @@ export function civilTools(app) {
       },
     },
     ...moreTools(app, P, findAl),
+    ...topoTools(app, P),
   ].filter((d) => d && (d.name !== 'points_select' || app.select));
 }
 
