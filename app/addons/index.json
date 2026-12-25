@@ -1,3 +1,5 @@
 {
-    "addons": []
+    "addons": [
+        "model-edit-demo"
+    ]
 }

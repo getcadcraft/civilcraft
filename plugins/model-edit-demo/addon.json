@@ -1,0 +1,12 @@
+{
+  "id": "model-edit-demo",
+  "name": "Demo site",
+  "version": "0.1.0",
+  "apps": ["civilcraft"],
+  "api": "1.5",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["model.edit"],
+  "default": "off",
+  "description": "Create and clear a demo survey grid and GIS site boundary in one undo step."
+}
