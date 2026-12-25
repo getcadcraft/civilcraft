@@ -53,7 +53,7 @@ export function createCodes(ctx) {
       const n = keyStats(p.points, keys);
       const ck = new Map(keys.map((k, i) => [k, n[i]]));
       [...tbody.rows].forEach((tr, i) => { const k = cleanDescKeys([rows[i]])[0]; tr.querySelector('[data-codes-n]').textContent = k ? String(ck.get(keys.find((x) => x.code === k.code)) ?? 0) : '—'; });
-      const f = figures(p.points.filter((q) => q.z !== null), { keys, lineCodes: l });
+      const f = figures(p.points, { keys, lineCodes: l });
       summary.textContent = t('codes.summary', { n: keys.length, keys: keys.length, lines: f.filter((x) => x.coded).length });
     }
     function render() {

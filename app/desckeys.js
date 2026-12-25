@@ -123,7 +123,7 @@ export function figures(points, { keys = [], lineCodes = DEFAULT_LINE_CODES, onl
   const byCode = new Map();
   for (const p of points) {
     const d = parseDesc(p.d, lineCodes);
-    if (!d.code) continue;
+    if (!d.code || (p.z === null && !d.ctrl)) continue;
     const g = groupOf(p);
     if (only && !only.has(g)) continue;
     let e = byCode.get(d.code);
@@ -138,6 +138,8 @@ export function figures(points, { keys = [], lineCodes = DEFAULT_LINE_CODES, onl
     const flush = (closed = false) => { if (cur && cur.length >= 2) out.push({ code, group, pts: cur, closed: closed && cur.length >= 3, coded, ...(curves.length ? { curves } : {}) }); cur = null; curves = []; pc = -1; };
     const curveAt = (c) => { if (c === 'pc') pc = cur.length - 1; else if (c === 'pt' && pc >= 0) { if (cur.length - 1 - pc >= 2) curves.push([pc, cur.length - 1]); pc = -1; } };
     for (const { p, ctrl, curve } of list) {
+      // A heightless B/E/C separates runs in point-number order. It cannot supply a vertex or a closing edge.
+      if (p.z === null) { flush(); continue; }
       if (ctrl === 'begin') { flush(); cur = [p]; curveAt(curve); continue; }
       if (!cur) cur = [];
       cur.push(p);
