@@ -156,6 +156,8 @@ export const COMMANDS = [
   C('surface.tin-rm', 'surface', 'bi-dash-circle-dotted', T('Surface', 'sf-rm'), { label: 'se.tb.rm' }),
   C('surface.tin-flip', 'surface', 'bi-arrow-left-right', T('Surface', 'sf-flip'), { label: 'se.tb.flip' }),
   C('surface.tin-line', 'surface', 'bi-scissors', T('Surface', 'sf-line'), { label: 'se.tb.line' }),
+  C('surface.tin-move', 'surface', 'bi-arrows-move', T('Surface', 'sf-move'), { label: 'tse.tb.move' }),   // ТЗ-001: Move point / Elevation point
+  C('surface.tin-elev', 'surface', 'bi-arrows-vertical', T('Surface', 'sf-elev'), { label: 'tse.tb.elev' }),
   C('surface.tin-unedit', 'surface', 'bi-eraser', T('Surface', 'sf-unedit'), { label: 'se.tb.unedit' }),
   C('surface.tin-reset', 'surface', 'bi-arrow-repeat', T('Surface', 'sf-reset'), { label: 'se.tb.reset' }),
   C('surface.surface-volume', 'surface', 'bi-layers-half', T('Surface', 'surface-volume'), { label: 'sv.tb' }),   // MW.284: Volumes, Between two surfaces (surface-volume-ui.js)
@@ -261,7 +263,7 @@ const DISCIPLINES = {
   surfaces: [
     ['editsurface', ['surface.breakline', 'surface.boundary', 'surface.points']],
     ['boundaryedit', ['surface.boundary-extract', 'surface.boundary-remove']],   // 0.15 FX.1072
-    ['tinedit', ['surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm'], ['surface.tin-flip', 'surface.tin-line', 'surface.tin-unedit', 'surface.tin-reset']],   // 0.13.1 s-2582
+    ['tinedit', ['surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm'], ['surface.tin-flip', 'surface.tin-line', 'surface.tin-move', 'surface.tin-elev', 'surface.tin-unedit', 'surface.tin-reset']],   // 0.13.1 s-2582; ТЗ-001: Move point, Modify point
     ['terrains', ['surface.terrains', 'surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours']],
     ['analyze', ['surface.grades', 'surface.measure', 'surface.eg-earthwork', 'surface.eg-progress'], ['surface.surface-volume', 'surface.geo-soil', 'surface.asbuilt']],
     ['surfaceview', ['surface.triangles', 'surface.element-styles']],   // FX.845: the plan's triangle edges
@@ -326,7 +328,7 @@ export const STYLES = {
       'edit.paste-in-place': ['PASTEORIG'], 'edit.duplicate': ['DUPLICATE', 'DUP'], 'edit.delete': ['ERASE', 'E', 'DELETE'], 'edit.select-all': ['SELECTALL', 'AI_SELALL'],
       'edit.select-none': ['DESELECT'], 'file.new': ['NEW'], 'file.open': ['OPEN'], 'file.save': ['SAVE', 'QSAVE'], 'export.pdf': ['PLOT', 'PRINT', 'PDF'],
       'surface.edit-boundary': ['EDITBOUNDARY', 'BOUNDARYEDIT'], 'surface.boundary-remove': ['REMOVEBOUNDARY', 'BOUNDARYREMOVE'], 'surface.boundary-extract': ['EXTRACTBOUNDARY', 'BOUNDARYEXTRACT'], 'surface.tin-tri': ['DELETETRIANGLE', 'DELTRI'], 'surface.tin-add': ['ADDSURFACEPOINT', 'TINADDPOINT'], 'surface.tin-rm': ['REMOVESURFACEPOINT', 'TINREMOVEPOINT'], 'surface.tin-flip': ['FLIPEDGE', 'FLIPFACE'],
-      'surface.tin-line': ['DELETEBYLINE', 'DELTRILINE'], 'surface.tin-unedit': ['REMOVEEDITS', 'UNEDIT'], 'surface.tin-reset': ['RETRIANGULATE', 'RESETEDITS'], 'surface.station-offset': ['CIVILINPUT', 'STAOFFSETINPUT', 'SOINPUT'], 'surface.create-points': ['CREATEPOINTS', 'COGOPOINTS'], 'surface.parcel-row': ['RIGHTOFWAY', 'ROWPARCEL'], 'surface.table-parcels': ['PARCELTABLE'], 'surface.table-courses': ['COURSETABLE'], 'surface.table-points': ['POINTTABLE'], 'surface.surface-volume': ['VOLUMEBETWEEN', 'SURFACEVOLUME', 'CUTFILL'],   // 0.13.1 s-2582 / s-2578
+      'surface.tin-line': ['DELETEBYLINE', 'DELTRILINE'], 'surface.tin-move': ['MOVESURFACEPOINT', 'TINMOVEPOINT'], 'surface.tin-elev': ['MODIFYSURFACEPOINT', 'SURFACEPOINTELEV', 'TINELEV'], 'surface.tin-unedit': ['REMOVEEDITS', 'UNEDIT'], 'surface.tin-reset': ['RETRIANGULATE', 'RESETEDITS'], 'surface.station-offset': ['CIVILINPUT', 'STAOFFSETINPUT', 'SOINPUT'], 'surface.create-points': ['CREATEPOINTS', 'COGOPOINTS'], 'surface.parcel-row': ['RIGHTOFWAY', 'ROWPARCEL'], 'surface.table-parcels': ['PARCELTABLE'], 'surface.table-courses': ['COURSETABLE'], 'surface.table-points': ['POINTTABLE'], 'surface.surface-volume': ['VOLUMEBETWEEN', 'SURFACEVOLUME', 'CUTFILL'],   // 0.13.1 s-2582 / s-2578
       'export.landxml': ['LANDXML', 'LANDXMLOUT'], 'export.dxf': ['DXFOUT', 'DXF'], 'export.dwg': ['DWGOUT', 'DWG'], 'file.save-as': ['SAVEAS'], 'export.ifc': ['IFCOUT', 'IFC', 'IFCEXPORT'], 'surface.cad-open': ['XATTACH', 'LINEWORK'],
       'gis.import': ['MAPIMPORT', 'IMPORT', 'KML', 'IMPORTKML'], 'gis.export': ['MAPEXPORT', 'EXPORT'], 'gis.crs': ['MAPCSASSIGN', 'CRS', 'COORDINATES'], 'gis.basemap': ['MAP', 'BASEMAP', 'GEOMAP'], 'gis.analysis': ['GISANALYSIS', 'ANALYZE', 'BUFFER'], 'gis.table': ['ATTRIBUTES', 'ATTTABLE', 'TABLE'],
       'app.settings': ['OPTIONS', 'SETTINGS'], 'app.help': ['HELP'],

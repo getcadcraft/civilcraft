@@ -80,7 +80,7 @@ export function mountPick(ctx) {
     let snapZ = null;   // 0.10.1 #1970: a snap on a feature line or a pad edge knows its elevation there (the Feature line tool takes it)
     if (!d.alt && snapsTool(ST.tool)) { const h = snapHere(s); if (h) { w = { x: h.x, y: h.y }; if (h.kind !== 'point' && Number.isFinite(h.z)) snapZ = h.z; } }   // 0.9 WB.10
     if (tz !== null) snapZ = tz;   // a typed elevation is used exactly, like the typed place
-    if (ctx.sfUi.ownsTool(ST.tool) && ctx.sfUi.click(ST.tool, w, s, d)) { view.invalidateScene(); view.invalidate(); return; }   // 0.13.1 s-2582: the Edit surface tools
+    if (ctx.sfUi.ownsTool(ST.tool) && ctx.sfUi.click(ST.tool, w, s, d, snapZ)) { view.invalidateScene(); view.invalidate(); return; }   // 0.13.1 s-2582: the Edit surface tools (ТЗ-001: typed z)
     if (ctx.lsUi.ownsTool(ST.tool) && ctx.lsUi.click(ST.tool, w, s)) { view.invalidateScene(); view.invalidate(); return; }   // 0.7 LD: Plant places at once
     if (ctx.wmUi.ownsTool(ST.tool) && ctx.wmUi.click(ST.tool, w)) { view.invalidateScene(); view.invalidate(); return; }   // 0.8 LC.16: a node places at once; a link takes two clicks
     if (ctx.plUi.ownsTool(ST.tool) && ctx.plUi.click(ST.tool, w, s)) { view.invalidateScene(); view.invalidate(); return; }   // 0.7 PL: equipment and an added support place at once
@@ -286,6 +286,8 @@ export function mountPick(ctx) {
       if ((d < bd || (d === 0 && !best)) && best?.kind !== 'feature') { bd = d; best = { kind: 'pad', id: p.id }; }
     }
     if (best) return best;
+    // ТЗ-001: with Points display on, a TIN vertex under the pointer selects the surface point (for Properties and grip drag)
+    if (ST.project.state.display?.points !== false) { const sp = ctx.sfUi.pick(w, 12 / view.zoom); if (sp?.kind === 'spoint') return sp; }
     const pt = nearestPoint(s, 6, false);
     if (pt) return { kind: 'point', p: pt };
     { const sb = ctx.sfUi.pick(w, tol); if (sb) return sb; }   // 0.13.1 s-2582: the surface's outer boundary

@@ -44,10 +44,11 @@ export function mountPointer(ctx) {
     if (e.button === 2 && ctx.settings.rightEnter && !ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: false, rightEnter: true }; return; }   // 0.15 FX.1298: Settings › CivilCraft › Mouse: a right click is Enter; a right drag still pans (it starts panning once it moves)
     if ((e.button !== 0 && panButton(e.button)) || ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: true }; ui.over.classList.add('is-panning'); return; }   // IP.3: the style's pan buttons (middle and right unless changed)
     if (e.button !== 0) return;   // a middle or right button the style took off panning does nothing
-    if (ST.tool === 'select' && !ST.pickJob && !ST.mounts.job) {   // 0.9 WB.15 (0.12 SW.4: nor a job that drives the plan): a waiting Pick button takes the click, even on a grip
+    // ТЗ-001: a surface point grip can be dragged both in Select and after the first click of Move point
+    if ((ST.tool === 'select' || ST.tool === 'sf-move') && !ST.pickJob && !ST.mounts.job) {
       // 0.15 MW.835: the selected table drags from anywhere inside it
-      if (ST.sel?.kind === 'ptable' && !e.shiftKey && e.button === 0 && ctx.ptUi.hit(w)?.id === ST.sel.id) { ST.drag = { kind: 'ptable', id: ST.sel.id, s, last: s, moved: false }; ctx.ptUi.drag.start(ST.sel.id, w); return; }
-      const g = gripAt(s);
+      if (ST.tool === 'select' && ST.sel?.kind === 'ptable' && !e.shiftKey && e.button === 0 && ctx.ptUi.hit(w)?.id === ST.sel.id) { ST.drag = { kind: 'ptable', id: ST.sel.id, s, last: s, moved: false }; ctx.ptUi.drag.start(ST.sel.id, w); return; }
+      const g = ST.tool === 'sf-move' ? ctx.sfUi.pendingGrip?.(w) : gripAt(s);
       if (g) { ST.drag = { kind: 'grip', g, s, last: s, moved: false, orig: JSON.stringify(g.list[g.i]) }; return; }
       // 0.4 V2: the one selected survey point is a grip too — drag it to move it (one undo step on release)
       if (ST.picked.size === 1 && !e.shiftKey && !ST.ptMode && e.button === 0) {
@@ -104,7 +105,7 @@ export function mountPointer(ctx) {
       if (d.moved) {
         const g = d.g, now = { ...g.list[g.i] };
         Object.assign(g.list[g.i], JSON.parse(d.orig));   // put back, then make the move one undo step
-        if (g.apply) { g.apply(g.i, now.x, now.y); view.invalidateScene(); view.invalidate(); }   // 0.12 SU.2168: the grip is a PI: its object works the move out (the curve follows, tangent)
+        if (g.apply) { g.apply(g.i, now.x, now.y, e); view.invalidateScene(); view.invalidate(); }   // 0.12 SU.2168: the grip is a PI; the 4th arg carries modifiers (Alt = edit Z on a surface vertex)
         else ST.project.change(g.label, () => { const l = g.get(); if (l && l[g.i]) Object.assign(l[g.i], { x: now.x, y: now.y }); }, { keys: g.keys });   // 0.11 PERF.21: the grip names its object (none: the full look)
       }
       return;
