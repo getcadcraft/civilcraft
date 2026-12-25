@@ -11,24 +11,26 @@
  *           redraw(), ask({ title, text, buttons }), nearestPoint(screenPt, px), toScreen(x, y), planEl, relayout, drag: () => ST.drag, refocus }
  *
  * Commands (typed, buttons): `edit-boundary` selects the surface's outer boundary (it is drawn heavy, its corners are grips; Properties lists the corners
- * with their coordinates, "Add a corner" waits for a click on a side). `sf-tri`, `sf-add`, `sf-rm`, `sf-flip`, `sf-line` are the TIN tools of the Edit surface
- * panel `[data-sf-panel]` (Delete triangle, Add point, Remove point, Flip edge, Delete triangles by a line); `sf-unedit` shows every edit in red and removes the one
- * picked; `sf-reset` retriangulates and drops all edits (asks first). The panel lists the edits (`[data-sf-edit]`, each with `[data-sf-remove]`), says which no
- * longer fit (dormant) and holds the elevation box for Add point (`[data-sf-z]`, empty = the surface's own there).
+ * with their coordinates, "Add a corner" waits for a click on a side). `sf-tri`, `sf-add`, `sf-rm`, `sf-flip`, `sf-line`, `sf-move`, `sf-elev` are the TIN tools
+ * of the Edit surface panel `[data-sf-panel]` (Delete triangle, Add point, Remove point, Flip edge, Delete triangles by a line, Move point, Modify point);
+ * `sf-unedit` shows every edit in red and removes the one picked; `sf-reset` retriangulates and drops all edits (asks first). A surface vertex (`sel.kind = 'spoint'`)
+ * can be selected with the Select tool, edited in Properties (X, Y, Z) or dragged as a grip (X/Y; Alt = Z), creating one `move` or `elev` edit. The panel lists the
+ * edits (`[data-sf-edit]`, each with `[data-sf-remove]`), says which no longer fit (dormant) and holds the elevation box (`[data-sf-z]`, empty = the surface's own there).
  */
 import { t } from './i18n.js';
 import { fixed, areaText } from './units.js';
 import { floatPanel } from './float-panel.js';
 import * as SE from './surface-edit.js';
 
-const TOOLS = ['sf-tri', 'sf-add', 'sf-rm', 'sf-flip', 'sf-line', 'sf-unedit'];
-const WORD = { 'sf-tri': 'tri', 'sf-add': 'add', 'sf-rm': 'rm', 'sf-flip': 'flip', 'sf-line': 'line', 'sf-unedit': 'unedit' };
+const TOOLS = ['sf-tri', 'sf-add', 'sf-rm', 'sf-flip', 'sf-line', 'sf-move', 'sf-elev', 'sf-unedit'];
+const WORD = { 'sf-tri': 'tri', 'sf-add': 'add', 'sf-rm': 'rm', 'sf-flip': 'flip', 'sf-line': 'line', 'sf-move': 'move', 'sf-elev': 'elev', 'sf-unedit': 'unedit' };
 
 export function createSurfaceEdit(ctx) {
   const { el } = ctx;
   const P = () => ctx.project();
   const hints = Object.fromEntries(TOOLS.map((k) => [k, 'se.hint.' + WORD[k]]));
   let dlg = null, fp = null, off = null, heard = null, hot = -1, zIn = null, ghost = null, hover = null;
+  let moveFrom = null, elevFrom = null, showOverlay = true;
   const surf = () => P().eg().surface;
   const edits = () => P().state.surface.edits || [];
   const stateOf = (i) => P().eg().report?.edits?.[i]?.state || 'dormant';
@@ -113,13 +115,33 @@ export function createSurfaceEdit(ctx) {
   }
   function pick(w, tol) {
     const b = boundary();
-    if (!b || SE.nearestSide(b, w.x, w.y).d > tol) return null;
-    return { kind: 'sboundary' };
+    if (b && SE.nearestSide(b, w.x, w.y).d <= tol) return { kind: 'sboundary' };
+    const S = surf();
+    if (S && P().state.display?.points !== false) {
+      const v = vertexAt(w, S);
+      if (v) return { kind: 'spoint', x: v.x, y: v.y, z: v.z };
+    }
+    return null;
   }
   function grip(sel) {
-    if (sel?.kind !== 'sboundary' || !boundary()) return null;
-    ghost = boundary().map((c) => ({ x: c.x, y: c.y }));
-    return { list: ghost, only: -1, label: t('sb.undo.move'), get: () => boundary(), apply: (i, x, y) => { moveCorner(i, x, y, 'drag'); ghost = null; } };
+    if (sel?.kind === 'sboundary' && boundary()) {
+      ghost = boundary().map((c) => ({ x: c.x, y: c.y }));
+      return { list: ghost, only: -1, label: t('sb.undo.move'), get: () => boundary(), apply: (i, x, y) => { moveCorner(i, x, y, 'drag'); ghost = null; } };
+    }
+    if (sel?.kind === 'spoint') {
+      const S = surf(), v = vertexAt(sel, S);
+      if (!v || onLine(v)) return null;
+      ghost = [{ x: v.x, y: v.y, z: v.z }];
+      return {
+        list: ghost, only: -1, label: t('tse.undo.move'), get: () => [v],
+        apply: (i, x, y, e) => {
+          const from = ghost[0]; ghost = null;
+          if (e?.altKey) commitElev(from, from.z + (y - from.y));
+          else commitMove(from, { x, y });
+        },
+      };
+    }
+    return null;
   }
   const numInput = (value, label, data, onset) => {
     const shown = Number.isFinite(value) ? String(Math.round(value * 1e6) / 1e6) : '';
@@ -129,6 +151,27 @@ export function createSurfaceEdit(ctx) {
     return b;
   };
   function props(sel, box, head) {
+    if (sel?.kind === 'spoint') {
+      const S = surf(), v = vertexAt(sel, S);
+      if (!v) return false;
+      head.textContent = t('tse.head');
+      const locked = onLine(v);
+      if (locked) {
+        box.replaceChildren(el('p', { className: 'cv-note', 'data-tsp-locked': '' }, t('tse.pt.line')));
+        return true;
+      }
+      const cells = [
+        el('td', {}, numInput(v.x, t('tse.col.x'), { 'data-tsp-x': '' }, (x) => commitMove(v, { x, y: v.y }))),
+        el('td', {}, numInput(v.y, t('tse.col.y'), { 'data-tsp-y': '' }, (y) => commitMove(v, { x: v.x, y }))),
+        el('td', {}, numInput(v.z, t('tse.col.z'), { 'data-tsp-z': '' }, (z) => commitElev(v, z))),
+      ];
+      box.replaceChildren(
+        el('p', { className: 'cv-note', 'data-tsp-source': '' }, t('tse.source', { source: sourceOf(v) })),
+        el('table', { className: 'cv-table', 'data-tsp-table': '' },
+          el('thead', {}, el('tr', {}, el('th', {}, t('tse.col.x')), el('th', {}, t('tse.col.y')), el('th', {}, t('tse.col.z')))),
+          el('tbody', {}, el('tr', { 'data-tsp-row': '' }, ...cells))));
+      return true;
+    }
     if (sel?.kind !== 'sboundary') return false;
     const b = boundary();
     if (!b) return false;
@@ -156,16 +199,20 @@ export function createSurfaceEdit(ctx) {
   // ------------------------------------------------------------------ the edits
   const eq = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) <= 5e-4;
   function addEdit(label, edit, said) {
+    moveFrom = elevFrom = null; ghost = null;
     P().change(label, (s) => { (s.surface.edits ||= []).push(edit); });
     if (said) ctx.say(said);
     render();
+    ctx.redraw();
   }
   function removeEdit(i) {
     if (!edits()[i]) return;
+    moveFrom = elevFrom = null; ghost = null;
     P().change(t('se.undo.remove'), (s) => { s.surface.edits.splice(i, 1); if (!s.surface.edits.length) delete s.surface.edits; });
     hot = -1;
     ctx.say(t('se.removed', { left: edits().length }));
     render();
+    ctx.redraw();
   }
   async function resetAll() {
     if (!edits().length) { ctx.say(t('se.reset.none')); return; }
@@ -178,9 +225,44 @@ export function createSurfaceEdit(ctx) {
   }
   function noSurface() { if (!surf()) { ctx.say(t('se.nosurface')); return true; } return false; }
   const tolR = () => ctx.tol();
+  const onLine = (v) => SE.vertexOnLine(v, P().egBreaklines(), boundary());
+  const vertexAt = (w, S) => SE.nearestVertex(S, w.x, w.y, ctx.tol());
+  function sourceOf(v) {
+    for (const e of edits()) {
+      if (e.k === 'elev' && eq(e, v)) return t('tse.source.edited');
+      if (e.k === 'move' && eq(e.to, v)) return t('tse.source.edited');
+      if (e.k === 'add' && eq(e, v)) return t('tse.source.added');
+    }
+    return t('tse.source.survey');
+  }
+  function commitMove(v, to, z) {
+    if (onLine(v)) { ctx.say(t('tse.pt.line')); return false; }
+    const oldZ = v.z;
+    addEdit(t('tse.undo.move'), { k: 'move', from: { x: v.x, y: v.y }, to: { x: to.x, y: to.y }, ...(Number.isFinite(z) ? { z } : {}), oldZ }, t('tse.move.done', { x: fixed(to.x, 2), y: fixed(to.y, 2) }));
+    return true;
+  }
+  function commitElev(v, z) {
+    if (onLine(v)) { ctx.say(t('tse.pt.line')); return false; }
+    if (!Number.isFinite(z)) { ctx.say(t('tse.elev.badz')); return false; }
+    if (Math.abs(z - v.z) <= 1e-9) { ctx.say(t('tse.elev.same', { z: fixed(v.z, 2) })); return false; }
+    addEdit(t('tse.undo.elev'), { k: 'elev', x: v.x, y: v.y, z, oldZ: v.z }, t('tse.elev.done', { z: fixed(z, 2) }));
+    return true;
+  }
+  function commitElevFromBox(zOverride) {
+    const v = elevFrom;
+    if (!v) return false;
+    const raw = zOverride !== undefined && zOverride !== null ? zOverride : (zIn ? zIn.value.trim() : '');
+    if (raw === '' || raw === undefined || raw === null) { ctx.say(t('tse.elev.ph')); return false; }
+    const z = Number(raw);
+    if (!Number.isFinite(z)) { ctx.say(t('tse.elev.badz')); return false; }
+    elevFrom = null;
+    commitElev(v, z);
+    ctx.redraw();
+    return true;
+  }
 
-  /** A click of one of the tools: true = handled. `s` is the screen point, `d` the pointer facts (alt, shift). */
-  function click(tool, w, s) {
+  /** A click of one of the tools: true = handled. `s` is the screen point, `d` the pointer facts (alt, shift), `snapZ` a typed elevation. */
+  function click(tool, w, s, d, snapZ) {
     if (!TOOLS.includes(tool)) return false;
     if (noSurface()) return true;
     const S = surf();
@@ -214,12 +296,62 @@ export function createSurfaceEdit(ctx) {
       const st = ctx.draft();
       st.push({ x: w.x, y: w.y });
       ctx.say(t('se.line.click', { n: st.length }));
+    } else if (tool === 'sf-move') {
+      if (!moveFrom) {
+        const v = vertexAt(w, S);
+        if (!v) { ctx.say(t('tse.pt.none')); return true; }
+        if (onLine(v)) { ctx.say(t('tse.pt.line')); return true; }
+        moveFrom = v;
+        ctx.say(t('tse.move.pick'));
+        ctx.redraw();
+      } else {
+        const from = moveFrom; moveFrom = null;
+        commitMove(from, w, Number.isFinite(snapZ) ? snapZ : undefined);
+        ctx.redraw();
+      }
+    } else if (tool === 'sf-elev') {
+      const v = vertexAt(w, S);
+      if (!v) { ctx.say(t('tse.pt.none')); return true; }
+      if (Number.isFinite(snapZ)) { commitElev(v, snapZ); return true; }
+      elevFrom = v;
+      // always fill the box with the selected vertex's current elevation, even after a previous edit
+      if (zIn) { zIn.value = String(Math.round(v.z * 1e6) / 1e6); zIn.focus(); zIn.select(); }
+      ctx.say(t('tse.elev.prompt', { z: fixed(v.z, 2) }));
+      ctx.redraw();
     } else if (tool === 'sf-unedit') {
+      moveFrom = elevFrom = null;
       const i = nearestEdit(w);
       if (i < 0) { ctx.say(t('se.unedit.none')); return true; }
       removeEdit(i);
     }
     return true;
+  }
+  /** Grip drag in Move point: from the picked vertex or straight from a vertex under the pointer. */
+  function pendingGrip(w) {
+    const S = surf();
+    if (!S || !w) return null;
+    const from = moveFrom || vertexAt(w, S);
+    if (!from || Math.hypot(w.x - from.x, w.y - from.y) > ctx.tol() || onLine(from)) return null;
+    moveFrom = from;
+    ghost = [{ x: from.x, y: from.y, z: from.z }];
+    return {
+      list: ghost, only: -1, label: t('tse.undo.move'), get: () => [from],
+      apply: (i, x, y, e) => {
+        ghost = null; moveFrom = null;
+        if (e?.altKey) commitElev(from, from.z + (y - from.y));
+        else commitMove(from, { x, y });
+      },
+    };
+  }
+  /** Backspace drops the pending first click of Move point / Modify point. */
+  function backspace() {
+    if (moveFrom || elevFrom) { moveFrom = elevFrom = null; ctx.say(t('tse.pt.cancel')); ctx.redraw(); return true; }
+    return false;
+  }
+  /** Esc cancels a pending point chain; the tool itself is ended by keys-ui. */
+  function cancel() {
+    if (moveFrom || elevFrom) { moveFrom = elevFrom = null; ctx.redraw(); return true; }
+    return false;
   }
   /** The Enter / double-click of the line tool. */
   function finish(pts) {
@@ -236,6 +368,7 @@ export function createSurfaceEdit(ctx) {
     if (e.k === 'tri') { const [a, b, c] = e.pts; const inside = [[a, b], [b, c], [c, a]].map(([p, q]) => (q.x - p.x) * (w.y - p.y) - (q.y - p.y) * (w.x - p.x)); return inside.every((v) => v >= 0) || inside.every((v) => v <= 0) ? 0 : Math.min(distSeg(w, a, b), distSeg(w, b, c), distSeg(w, c, a)); }
     if (e.k === 'line') { let d = Infinity; for (let i = 1; i < e.pts.length; i++) d = Math.min(d, distSeg(w, e.pts[i - 1], e.pts[i])); return d; }
     if (e.k === 'flip') return distSeg(w, e.c, e.d);
+    if (e.k === 'move') return Math.min(distSeg(w, e.from, e.to), Math.hypot(w.x - e.from.x, w.y - e.from.y), Math.hypot(w.x - e.to.x, w.y - e.to.y));
     return Math.hypot(w.x - e.x, w.y - e.y);
   }
   function nearestEdit(w) {
@@ -257,7 +390,7 @@ export function createSurfaceEdit(ctx) {
       b.forEach((p, i) => { const q = S(p.x, p.y); c2d.fillRect(q.x - 4.5, q.y - 4.5, 9, 9); c2d.strokeRect(q.x - 4.5, q.y - 4.5, 9, 9); c2d.fillStyle = C.action; c2d.fillText(String(i + 1), q.x + 7, q.y - 5); c2d.fillStyle = C.bg; });
       c2d.restore();
     }
-    const show = dlg || ctx.tool() === 'sf-unedit' || TOOLS.includes(ctx.tool());
+    const show = showOverlay && (dlg || ctx.tool() === 'sf-unedit' || TOOLS.includes(ctx.tool()));
     if (!show || !edits().length) { drawDraft(c2d, S, C); return; }
     c2d.save();
     c2d.lineCap = 'round'; c2d.lineJoin = 'round';
@@ -270,8 +403,38 @@ export function createSurfaceEdit(ctx) {
       else if (e.k === 'flip') { const a = S(e.c.x, e.c.y), b = S(e.d.x, e.d.y); c2d.beginPath(); c2d.moveTo(a.x, a.y); c2d.lineTo(b.x, b.y); c2d.stroke(); }
       else if (e.k === 'add') { const q = S(e.x, e.y); c2d.beginPath(); c2d.moveTo(q.x - 6, q.y); c2d.lineTo(q.x + 6, q.y); c2d.moveTo(q.x, q.y - 6); c2d.lineTo(q.x, q.y + 6); c2d.stroke(); }
       else if (e.k === 'rm') { const q = S(e.x, e.y); c2d.beginPath(); c2d.arc(q.x, q.y, 7, 0, Math.PI * 2); c2d.moveTo(q.x - 5, q.y - 5); c2d.lineTo(q.x + 5, q.y + 5); c2d.stroke(); }
+      else if (e.k === 'elev') { const q = S(e.x, e.y); c2d.beginPath(); c2d.arc(q.x, q.y, 7, 0, Math.PI * 2); c2d.moveTo(q.x - 4, q.y); c2d.lineTo(q.x + 4, q.y); c2d.moveTo(q.x, q.y + 3); c2d.lineTo(q.x, q.y + 8); c2d.stroke(); }
+      else if (e.k === 'move') { const a = S(e.from.x, e.from.y), b = S(e.to.x, e.to.y); c2d.beginPath(); c2d.arc(a.x, a.y, 6, 0, Math.PI * 2); c2d.moveTo(a.x, a.y); c2d.lineTo(b.x, b.y); c2d.moveTo(b.x - 5, b.y); c2d.lineTo(b.x + 5, b.y); c2d.moveTo(b.x, b.y - 5); c2d.lineTo(b.x, b.y + 5); c2d.stroke(); }
     });
     c2d.restore();
+    // '+' markers at TIN vertices when Points display is on (capped for large surfaces)
+    if (P().state.display?.points !== false && (dlg || TOOLS.includes(ctx.tool()) || sel?.kind === 'spoint')) {
+      const sf = surf(), lim = 10000;
+      if (sf && sf.X.length <= lim) {
+        const used = sf.usedVertices();
+        c2d.save(); c2d.strokeStyle = C.action; c2d.lineWidth = 1.2;
+        for (let i = 0; i < sf.X.length; i++) if (used[i]) {
+          const q = S(sf.X[i] + sf.ox, sf.Y[i] + sf.oy);
+          c2d.beginPath(); c2d.moveTo(q.x - 4, q.y); c2d.lineTo(q.x + 4, q.y); c2d.moveTo(q.x, q.y - 4); c2d.lineTo(q.x, q.y + 4); c2d.stroke();
+        }
+        c2d.restore();
+      }
+    }
+    if (sel?.kind === 'spoint') {
+      const v = vertexAt(sel, surf());
+      if (v) {
+        const live = ctx.drag?.()?.kind === 'grip' && ghost && ctx.drag().g.list === ghost;
+        const q = S((live ? ghost[0] : v).x, (live ? ghost[0] : v).y);
+        c2d.save(); c2d.strokeStyle = C.action; c2d.lineWidth = 2; c2d.strokeRect(q.x - 6, q.y - 6, 12, 12); c2d.restore();
+      }
+    }
+    if ((ctx.tool() === 'sf-move' || ctx.tool() === 'sf-elev') && (moveFrom || elevFrom)) {
+      const v = moveFrom || elevFrom, a = S(v.x, v.y), cur = ctx.cursor?.() && S(ctx.cursor().x, ctx.cursor().y);
+      c2d.save(); c2d.strokeStyle = C.red; c2d.lineWidth = 2; c2d.setLineDash([5, 4]);
+      c2d.beginPath(); c2d.arc(a.x, a.y, 7, 0, Math.PI * 2);
+      if (moveFrom && cur) { c2d.moveTo(a.x, a.y); c2d.lineTo(cur.x, cur.y); }
+      c2d.stroke(); c2d.restore();
+    }
     drawDraft(c2d, S, C);
   }
   function drawDraft(c2d, S, C) {
@@ -285,13 +448,15 @@ export function createSurfaceEdit(ctx) {
 
   // ------------------------------------------------------------------ the panel
   const btn = (text, onclick, d = {}, icon = null, cls = 'btn-line btn-sm-cc') => el('button', { type: 'button', className: cls, onclick, ...d }, icon ? el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, text);
-  const ICON = { 'sf-tri': 'bi-triangle', 'sf-add': 'bi-plus-circle-dotted', 'sf-rm': 'bi-dash-circle-dotted', 'sf-flip': 'bi-arrow-left-right', 'sf-line': 'bi-scissors', 'sf-unedit': 'bi-eraser' };
+  const ICON = { 'sf-tri': 'bi-triangle', 'sf-add': 'bi-plus-circle-dotted', 'sf-rm': 'bi-dash-circle-dotted', 'sf-flip': 'bi-arrow-left-right', 'sf-line': 'bi-scissors', 'sf-move': 'bi-arrows-move', 'sf-elev': 'bi-arrows-vertical', 'sf-unedit': 'bi-eraser' };
   function describe(e) {
     const u = (v) => fixed(v, 2);
     if (e.k === 'tri') { const c = { x: (e.pts[0].x + e.pts[1].x + e.pts[2].x) / 3, y: (e.pts[0].y + e.pts[1].y + e.pts[2].y) / 3 }; return t('se.row.tri', { x: u(c.x), y: u(c.y) }); }
     if (e.k === 'line') return t('se.row.line', { n: e.pts.length, x: u(e.pts[0].x), y: u(e.pts[0].y) });
     if (e.k === 'add') return t('se.row.add', { x: u(e.x), y: u(e.y), z: u(e.z) });
     if (e.k === 'rm') return t('se.row.rm', { x: u(e.x), y: u(e.y) });
+    if (e.k === 'elev') return t('tse.row.elev', { x: u(e.x), y: u(e.y), old: u(e.oldZ), z: u(e.z) });
+    if (e.k === 'move') return t('tse.row.move', { x: u(e.from.x), y: u(e.from.y), nx: u(e.to.x), ny: u(e.to.y) });
     return t('se.row.flip', { x: u((e.c.x + e.d.x) / 2), y: u((e.c.y + e.d.y) / 2) });
   }
   function render() {
@@ -309,15 +474,21 @@ export function createSurfaceEdit(ctx) {
       return li;
     });
     const hadZ = zIn ? zIn.value : '';
-    zIn = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', className: 'cv-input', id: 'cv-sf-z', 'data-sf-z': '', placeholder: t('se.z.ph'), 'aria-label': t('se.z'), style: 'width:8rem', value: hadZ });
-    zIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); zIn.blur(); ctx.refocus?.(); } });
+    zIn = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', className: 'cv-input', id: 'cv-sf-z', 'data-sf-z': '', placeholder: t('se.z.ph'), 'aria-label': t('tse.z'), style: 'width:8rem', value: hadZ });
+    zIn.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); if (elevFrom) commitElevFromBox(); zIn.blur(); ctx.refocus?.(); }
+      else if (e.key === 'Escape') { e.preventDefault(); elevFrom = null; zIn.blur(); ctx.refocus?.(); }
+    });
     body.replaceChildren(
       el('p', { className: 'cv-note' }, t('se.lede')),
       tools,
-      el('label', { className: 'cv-curvebar-r', for: 'cv-sf-z' }, el('span', {}, t('se.z')), zIn),
+      el('label', { className: 'cv-curvebar-r', for: 'cv-sf-z' }, el('span', {}, t('tse.z')), zIn),
       el('h3', { className: 'cv-h3' }, t('se.list', { n: list.length })),
       list.length ? el('ul', { className: 'cv-plainlist', 'data-sf-list': '' }, ...rows) : el('p', { className: 'cv-note', 'data-sf-empty': '' }, t('se.nolist')),
-      el('div', { className: 'cv-actions' }, btn(t('se.reset'), () => resetAll(), { 'data-sf-reset': '', 'data-bs-toggle': 'tooltip', 'data-bs-title': t('se.reset.title2') }, 'bi-arrow-repeat', 'btn-line btn-sm-cc btn-danger')));
+      el('div', { className: 'cv-actions' },
+        btn(showOverlay ? t('tse.overlay.hide') : t('tse.overlay.show'), () => { showOverlay = !showOverlay; render(); ctx.redraw(); }, { 'data-sf-overlay': '', 'aria-pressed': String(showOverlay), 'data-bs-toggle': 'tooltip', 'data-bs-title': t('tse.overlay.title') }, showOverlay ? 'bi-eye-slash' : 'bi-eye'),
+        btn(t('se.reset'), () => resetAll(), { 'data-sf-reset': '', 'data-bs-toggle': 'tooltip', 'data-bs-title': t('se.reset.title2') }, 'bi-arrow-repeat', 'btn-line btn-sm-cc btn-danger')));
     window.bootstrap?.Tooltip && dlg.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((x) => { try { window.bootstrap.Tooltip.getOrCreateInstance(x, { container: dlg }); } catch { /* none */ } });
   }
   function open() {
@@ -338,9 +509,10 @@ export function createSurfaceEdit(ctx) {
     heard = P();
     off = heard.on?.(() => { if (heard !== P()) listen(); const ae = dlg?.ownerDocument.activeElement; if (dlg && (!dlg.contains(ae) || !ae.matches('input'))) render(); }) || null;
   }
-  function shut() { if (!dlg) return; fp?.destroy(); fp = null; off?.(); off = null; heard = null; dlg.remove(); dlg = null; zIn = null; if (TOOLS.includes(ctx.tool())) ctx.setTool('select'); ctx.refocus?.(); ctx.redraw(); }
+  function shut() { if (!dlg) return; fp?.destroy(); fp = null; off?.(); off = null; heard = null; dlg.remove(); dlg = null; zIn = null; moveFrom = elevFrom = null; if (TOOLS.includes(ctx.tool())) ctx.setTool('select'); ctx.refocus?.(); ctx.redraw(); }
 
   function command(c) {
+    if (c !== ctx.tool()) { moveFrom = elevFrom = null; ghost = null; }
     if (c === 'edit-boundary') { selectBoundary(); return true; }
     if (c === 'remove-boundary') { removeBoundary(); return true; }   // 0.15 FX.1072
     if (c === 'extract-boundary') { extractBoundaryCmd(); return true; }
@@ -351,12 +523,15 @@ export function createSurfaceEdit(ctx) {
     render();
     return true;
   }
+  let lastTool = null;
   function updateTools() {
+    if (lastTool !== null && lastTool !== ctx.tool()) { moveFrom = elevFrom = null; ghost = null; }
+    lastTool = ctx.tool();
     for (const b of ctx.root.querySelectorAll('[data-cmd^="sf-"]')) {
       if (!TOOLS.includes(b.dataset.cmd)) continue;
       b.setAttribute(b.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-pressed', String(ctx.tool() === b.dataset.cmd));
     }
     dlg?.querySelectorAll('[data-sf-tool]').forEach((b) => b.setAttribute('aria-pressed', String(ctx.tool() === b.dataset.sfTool)));
   }
-  return { removeBoundary, extractBoundary: extractBoundaryCmd, command, ownsTool: (tl) => TOOLS.includes(tl), click, finish, pick, grip, props, overlay, updateTools, hints, open, close: shut, edits, describe };
+  return { removeBoundary, extractBoundary: extractBoundaryCmd, command, ownsTool: (tl) => TOOLS.includes(tl), click, backspace, cancel, pendingGrip, finish, pick, grip, props, overlay, updateTools, hints, open, close: shut, edits, describe };
 }
