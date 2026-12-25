@@ -48,12 +48,14 @@ export function mountKeys(ctx) {
       if (root.querySelector('details.cv-menu[open]')) { closeMenus(); return; }
       if (ST.tool === 'paste') { setTool('select'); say(t('cv.paste.cancelled')); return; }
       if (ST.flRPick) { ctx.flRadiusPick(); return; }   // 0.12 SU.2168: only the "radius from a point" click is called off; the line being drawn stays
+      if (ST.sf?.cancel?.()) return;   // ТЗ-001: Esc drops the pending point of Move point / Modify point
       if (ST.draft.length) { ST.draft = []; ST.flMid = null; view.invalidate(); say(t('cv.cancelled')); } else { setTool('select'); if (ST.sel || ST.picked.size || ST.selPvi >= 0) { ST.sel = null; ST.selPvi = -1; ST.picked.clear(); refresh(); } }
       return;
     }
     if (k === 'Enter' && ST.pickJob?.enter) { e.preventDefault(); ST.pickJob.enter(); return; }   // FX.802: Enter ends the picking of several feature lines
     if (k === 'Enter' && ST.tool === 'paste' && ST.pasteJob) { e.preventDefault(); const j = ST.pasteJob; commitPaste(j.pts, 0, 0, j.label === 'Paste' ? 'Paste in place' : j.label, j.from, j.note); return; }   // i18n-ignore: internal labels
     if (k === 'Enter' && ST.draft.length) { e.preventDefault(); finishDraft(); return; }
+    if (k === 'Backspace' && ST.sf?.backspace?.()) { e.preventDefault(); return; }   // ТЗ-001: Backspace drops the pending point of a surface point tool
     if (k === 'Backspace' && ST.flMid) { e.preventDefault(); ST.flMid = null; view.invalidate(); return; }   // 0.6 WL.24: the curve point first
     if (k === 'Backspace' && ST.draft.length) { e.preventDefault(); ST.draft.pop(); if (ST.draft.length) delete ST.draft[ST.draft.length - 1].b; view.invalidate(); return; }
     if (k.toLowerCase() === 'c' && ST.tool === 'feature' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFlArc(); return; }   // 0.6 WL.24

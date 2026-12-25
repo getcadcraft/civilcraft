@@ -134,6 +134,8 @@ $__more = [
         ['sf-rm', Lang::t('se.tb.rm'), Lang::t('se.tb.rm.title'), '', 'menuitemcheckbox'],
         ['sf-flip', Lang::t('se.tb.flip'), Lang::t('se.tb.flip.title'), '', 'menuitemcheckbox'],
         ['sf-line', Lang::t('se.tb.line'), Lang::t('se.tb.line.title'), '', 'menuitemcheckbox'],
+        ['sf-move', Lang::t('tse.tb.move'), Lang::t('tse.tb.move.title'), '', 'menuitemcheckbox'],   // ТЗ-001: point-by-point surface editing
+        ['sf-elev', Lang::t('tse.tb.elev'), Lang::t('tse.tb.elev.title'), '', 'menuitemcheckbox'],
         ['sf-unedit', Lang::t('se.tb.unedit'), Lang::t('se.tb.unedit.title'), '', 'menuitemcheckbox'],
         ['sf-reset', Lang::t('se.tb.reset'), Lang::t('se.tb.reset.title'), '', 'menuitem'],
         ['station-offset', Lang::t('ci.tb'), Lang::t('ci.tb.title'), '', 'menuitemcheckbox'],   // 0.13.1 s-2578: Station and offset input (station-offset-ui.js)
