@@ -54,5 +54,6 @@
   },
   "hardware": true,
   "problems": true,
-  "engines": true
+  "engines": true,
+  "addons": "own"
 }

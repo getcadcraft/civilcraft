@@ -78,6 +78,7 @@ import { createFeatures } from './features-ui.js';   // 0.4 V14
 import { featureProfile, bulgeThrough, flatten as flattenFl, cleanFeature } from './featureline.js';   // 0.5 WL.20, 0.6 WL.24
 import { createSheetsDialog } from './pp-ui.js';
 import { createPipeProfile } from './pipe-profile-ui.js';   // 0.11 SU.1937   // 0.4 V15
+import { bootCivilAddons } from './civil-addon-host.js';   // TZ-002: own add-on loader with the model write API
 import { createCodes } from './codes-ui.js';   // 0.4 V16
 import { superProps } from './super-ui.js';   // 0.4 V18
 import { assemblyProps } from './assembly-ui.js';   // 0.7 D7.35
@@ -1040,6 +1041,8 @@ function init(root) {
     try { f.stamp(tmp, ids); } catch (e) { console.warn('add-on record not stamped', e); }
     return Object.keys(tmp.addons).length ? tmp.addons : null;
   };
+  // TZ-002: own loader (manifest "addons": "own") with gated model writes; the shared shell only consumes window.ccAddons.
+  bootCivilAddons({ getProject: () => ST.project, modelHost: window.ccAddonModel }).catch((err) => console.warn('add-ons did not start:', err));
   function offerAddons() {
     const st = root.querySelector('[data-stage]');
     if (!st) return;

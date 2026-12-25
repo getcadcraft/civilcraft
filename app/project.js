@@ -505,22 +505,26 @@ export class Project {
   editPoints(label, fn, opts = {}) {
     let keys = opts.keys ? this.hint(['k:surface', ...opts.keys]) : null;   // 0.11 PERF.21: the groups live in k:surface
     const arr = this._pts.toArray();
-    const next = fn(arr.slice(), this.state);
-    if (!Array.isArray(next)) { this.h.rollback(this.state); return false; }
-    // 0.11: the step still records only what changed: the rows from the first one the callback changed to the last one (the points before and
-    // after it are the same objects it was handed, or equal ones)
-    const same = (a, b) => { if (a === b) return true; if (!a || !b || typeof b !== 'object') return false; const ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]); };
-    const n0 = arr.length, n1 = next.length;
-    let p = 0; while (p < n0 && p < n1 && same(arr[p], next[p])) p++;
-    let q = 0; while (q < n0 - p && q < n1 - p && same(arr[n0 - 1 - q], next[n1 - 1 - q])) q++;
     const ed = new PointEditor(this._pts);
-    if (n0 - q > p) ed.remove(Array.from({ length: n0 - q - p }, (_, i) => p + i));
-    if (n1 - q > p) ed.insert(p, next.slice(p, n1 - q));
-    this.addGroups();
-    this.pointsVersion++;
-    if (keys) keys = this.grow(keys);
-    if (keys && Project.verifyHints) this.verifyHint(keys, label);
-    this.pushStep(this.stepOf(label, this.h.capture(this.state, keys ? { keys } : {}), { prec: { ops: ed.ops, bytes: ed.bytes() } }));
+    const undo = () => { ed.revert(); this.h.rollback(this.state); if (ed.ops.length) this.pointsVersion++; };
+    let next;
+    try {
+      next = fn(arr.slice(), this.state);
+      if (!Array.isArray(next)) { undo(); return false; }
+      // 0.11: the step still records only what changed: the rows from the first one the callback changed to the last one (the points before and
+      // after it are the same objects it was handed, or equal ones)
+      const same = (a, b) => { if (a === b) return true; if (!a || !b || typeof b !== 'object') return false; const ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]); };
+      const n0 = arr.length, n1 = next.length;
+      let p = 0; while (p < n0 && p < n1 && same(arr[p], next[p])) p++;
+      let q = 0; while (q < n0 - p && q < n1 - p && same(arr[n0 - 1 - q], next[n1 - 1 - q])) q++;
+      if (n0 - q > p) ed.remove(Array.from({ length: n0 - q - p }, (_, i) => p + i));
+      if (n1 - q > p) ed.insert(p, next.slice(p, n1 - q));
+      this.addGroups();
+      this.pointsVersion++;
+      if (keys) keys = this.grow(keys);
+      if (keys && Project.verifyHints) this.verifyHint(keys, label);
+      this.pushStep(this.stepOf(label, this.h.capture(this.state, keys ? { keys } : {}), { prec: { ops: ed.ops, bytes: ed.bytes() } }));
+    } catch (e) { undo(); throw e; }
     this.touch('change');
     return true;
   }
@@ -536,11 +540,13 @@ export class Project {
     let r;
     try { r = fn(ed, this.state); } catch (e) { ed.revert(); this.h.rollback(this.state); if (ed.ops.length) this.pointsVersion++; throw e; }
     if (r === false || r === null) { ed.revert(); this.h.rollback(this.state); if (ed.ops.length) this.pointsVersion++; return false; }
-    this.addGroups();
-    this.pointsVersion++;
-    if (keys) keys = this.grow(keys);
-    if (keys && Project.verifyHints) this.verifyHint(keys, label);
-    this.pushStep(this.stepOf(label, this.h.capture(this.state, keys ? { keys } : {}), { prec: { ops: ed.ops, bytes: ed.bytes() } }));
+    try {
+      this.addGroups();
+      this.pointsVersion++;
+      if (keys) keys = this.grow(keys);
+      if (keys && Project.verifyHints) this.verifyHint(keys, label);
+      this.pushStep(this.stepOf(label, this.h.capture(this.state, keys ? { keys } : {}), { prec: { ops: ed.ops, bytes: ed.bytes() } }));
+    } catch (e) { ed.revert(); this.h.rollback(this.state); if (ed.ops.length) this.pointsVersion++; throw e; }
     this.touch('change');
     return true;
   }
