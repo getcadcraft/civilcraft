@@ -3437,6 +3437,7 @@
   "lx.al.joinFit": "Alignment \"{name}\" was skipped because a straight-line join could not be reconciled within the file's coordinate and measurement precision. Check the source joins, lengths and stations, then export again.",
   "lx.al.rounded": "Alignment \"{name}\" was adjusted for independently rounded source values and kept its supplied endpoints and starting station. Check the imported geometry and measured stations before use.",
   "lx.al.precision": "Alignment \"{name}\" was skipped because its geometry or measured stations conflict beyond the file's coordinate precision. Check the source coordinates, lengths, stations, curve radii, sweep angles and angular units, then export again.",
+  "lx.al.equations": "Alignment \"{name}\" uses station equations (StaEquation). CivilCraft ignored them. Check station labels against the source file.",
   "lx.al.unread": "Alignment \"{name}\" could not be read.",
   "lx.al.gap": "Alignment \"{name}\" was not imported: its element {n} starts {gap} {unit} away from where the element before it ends (east, north {at}). The file's own geometry does not join; fix it in the source file.",
   "lx.vc.other": "Unsymmetrical vertical curves are not read yet; their PVIs were kept without a curve.",
