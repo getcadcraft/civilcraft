@@ -1520,7 +1520,7 @@ function init(root) {
   ui.over.addEventListener('contextmenu', (e) => { e.preventDefault(); if (ST.tool === 'select' && !ST.pickJob) { const s = local(e), w = view.toWorld(s.x, s.y); pcUi.menu(w, (gripR() + 3) / view.zoom, e.clientX, e.clientY); } });   // 0.16 MW.1061: a parcel's corner or side
   mountPointer({
     ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say,
-    get ptUi() { return ptUi; }, get settings() { return settings; },
+    get ptUi() { return ptUi; }, get sfUi() { return sfUi; }, get settings() { return settings; },
   });
   // 0.8 Track ID: hand the view to the input-device layer (assets/js/app-devices-ui.js) — the plan as the wheel and a pan drag move
   // it (zoomAt, panBy), fit = Fit (F). The 3D stage opens over the plan canvas and the layer takes the first view under the pointer,

@@ -18,13 +18,18 @@
  *      { k: 'line', pts: [{x,y}, …] }               triangles deleted by a line: every triangle the line passes through
  *      { k: 'add',  x, y, z }                       a point added to the surface
  *      { k: 'rm',   x, y }                          a survey point left out of the surface (the point itself stays in the project)
+ *      { k: 'elev', x, y, z, oldZ? }                surface vertex elevation changed (the survey point stays untouched)
+ *      { k: 'move', from:{x,y}, to:{x,y}, z?, oldZ? } surface vertex moved in plan, and in Z when z is given
  *      { k: 'flip', a:{x,y}, b:{x,y}, c:{x,y}, d:{x,y} }   the edge a-b swapped for c-d (the two other corners of the two triangles it joined)
- *    Order of use: points removed and added, the surface triangulated, edges flipped (in the order made), triangles deleted. An edit that no
- *    longer fits (an edge that is not there now, a point outside the boundary) is kept and reported as `dormant`, so "Remove edits" still shows it.
+ *    Order of use: points removed, then point edits (move / elev / add in journal order), the surface triangulated, edges flipped (in the order
+ *    made), triangles deleted. Survey points are copied before editing: an edit never mutates the project's point table. An edit that no longer
+ *    fits (an edge that is not there now, a point outside the boundary) is kept and reported as `dormant`, so "Remove edits" still shows it.
  *      buildEdited(input, edits) → { surface, report }   like tin.js buildSurface, plus report.edits = [{ state: 'applied' | 'dormant', n }]
+ *      pointEditsOnInput(input, edits) → { points, state }  survey points with the point edits applied (non-mutating)
  *      cleanEdits(list) → [edit]                         untrusted file data
  *      triangleAt(S, x, y) → { t, pts } | null           the triangle under a plan point
- *      nearestVertex(S, x, y, tol) → { x, y, z } | null
+ *      nearestVertex(S, x, y, tol) → { x, y, z } | null  (also exported as vertexAt)
+ *      vertexOnLine(p, breaklines, boundary, tol) → bool   true when p belongs to a breakline or the boundary
  *      flipAt(S, x, y) → { ok, a, b, c, d } | { ok: false, why: 'none' | 'border' | 'fixed' | 'concave' }   the edge nearest the point, if it can be swapped
  *      crossedBy(S, pts) → number of triangles a line passes through
  */
@@ -159,6 +164,8 @@ export function cleanEdits(list) {
       if (p.every(Boolean)) out.push({ k: 'line', pts: p });
     } else if (e.k === 'add' && fin(e.x) && fin(e.y) && fin(e.z)) out.push({ k: 'add', x: e.x, y: e.y, z: e.z });
     else if (e.k === 'rm' && fin(e.x) && fin(e.y)) out.push({ k: 'rm', x: e.x, y: e.y });
+    else if (e.k === 'elev' && fin(e.x) && fin(e.y) && fin(e.z)) out.push({ k: 'elev', x: e.x, y: e.y, z: e.z, ...(fin(e.oldZ) ? { oldZ: e.oldZ } : {}) });
+    else if (e.k === 'move' && xy(e.from) && xy(e.to)) out.push({ k: 'move', from: xy(e.from), to: xy(e.to), ...(fin(e.z) ? { z: e.z } : {}), ...(fin(e.oldZ) ? { oldZ: e.oldZ } : {}) });
     else if (e.k === 'flip') {
       const p = ['a', 'b', 'c', 'd'].map((k) => xy(e[k]));
       if (p.every(Boolean)) out.push({ k: 'flip', a: p[0], b: p[1], c: p[2], d: p[3] });
@@ -270,6 +277,14 @@ export function nearestVertex(S, x, y, tol) {
   }
   return best ? { x: best.x, y: best.y, z: best.z } : null;
 }
+export const vertexAt = nearestVertex;
+/** True when a plan point belongs to a breakline or the boundary (those are edited as lines, not as surface points). */
+export function vertexOnLine(p, breaklines = [], boundary = null, tol = TOL) {
+  const hit = (q) => q && Math.hypot(q.x - p.x, q.y - p.y) <= tol;
+  if ((boundary || []).some(hit)) return true;
+  for (const b of breaklines || []) if ((b.pts || []).some(hit)) return true;
+  return false;
+}
 export function flipAt(S, x, y) {
   const tr = triangleAt(S, x, y);
   if (!tr) return { ok: false, why: 'none' };
@@ -291,30 +306,85 @@ export function flipAt(S, x, y) {
 // ---------------------------------------------------------------------------------------------------- building
 const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) <= TOL;
 
-/** tin.js buildSurface with the edits applied (see the header for the order). */
-export function buildEdited(input, edits) {
+/** Survey points with the point edits applied, in journal order, without mutating the input. Returns the state of the point edits. */
+export function pointEditsOnInput(input, edits) {
   const E = Array.isArray(edits) ? edits : [];
   const state = E.map(() => ({ state: 'dormant', n: 0 }));
-  const points = (input.points || []).slice();
-  // points taken out, points put in
+  const points = (input.points || []).map((p) => ({ ...p }));
+  // points taken out first: they are anchored to the original survey coordinates
   E.forEach((e, i) => {
     if (e.k !== 'rm') return;
     let n = 0;
     for (let j = points.length - 1; j >= 0; j--) if (Math.hypot(points[j].x - e.x, points[j].y - e.y) <= TOL) { points.splice(j, 1); n++; }
     if (n) state[i] = { state: 'applied', n };
   });
-  E.forEach((e) => { if (e.k === 'add') points.push({ x: e.x, y: e.y, z: e.z }); });
+  // move, elev and add in journal order, so an elevation follows a moved point and can follow an added one
+  E.forEach((e, i) => {
+    if (e.k === 'move') {
+      let n = 0;
+      for (const p of points) if (Math.hypot(p.x - e.from.x, p.y - e.from.y) <= TOL) {
+        p.x = e.to.x; p.y = e.to.y;
+        if (fin(e.z)) p.z = e.z;
+        n++;
+      }
+      if (n) state[i] = { state: 'applied', n };
+    } else if (e.k === 'elev') {
+      let n = 0;
+      for (const p of points) if (Math.hypot(p.x - e.x, p.y - e.y) <= TOL) { p.z = e.z; n++; }
+      if (n) state[i] = { state: 'applied', n };
+    } else if (e.k === 'add') points.push({ x: e.x, y: e.y, z: e.z });
+  });
+  return { points, state };
+}
+
+/** tin.js buildSurface with the edits applied (see the header for the order). */
+export function buildEdited(input, edits) {
+  const E = Array.isArray(edits) ? edits : [];
+  const { points, state } = pointEditsOnInput(input, E);
   const r = buildSurface({ ...input, points });
   r.report.edits = state;
   if (!r.surface) return r;
   return editSurface(r, E, state);
 }
 
-/** A TIN that was read from a file (no points to take out or put in): the flips and deletions of the edits. */
+/** Point edits on a TIN read from a file (LandXML): its vertices are moved / re-elevated in place, in journal order. */
+function pointEditsOnTin(S, E, state) {
+  const X = Float64Array.from(S.X), Y = Float64Array.from(S.Y), Z = Float64Array.from(S.Z);
+  const used = S.usedVertices(), map = new Map();
+  for (let i = 0; i < X.length; i++) if (used[i]) map.set(vkey(X[i] + S.ox, Y[i] + S.oy), i);
+  const find = (x, y) => {
+    const gx = Math.round(x * 1000), gy = Math.round(y * 1000);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const i = map.get((gx + dx) + ',' + (gy + dy));
+      if (i !== undefined && Math.hypot(X[i] + S.ox - x, Y[i] + S.oy - y) <= TOL) return i;
+    }
+    return -1;
+  };
+  let touched = false;
+  E.forEach((e, i) => {
+    if (e.k !== 'elev' && e.k !== 'move') return;
+    const k = find(e.k === 'move' ? e.from.x : e.x, e.k === 'move' ? e.from.y : e.y);
+    if (k < 0) return;
+    map.delete(vkey(X[k] + S.ox, Y[k] + S.oy));
+    if (e.k === 'move') { X[k] = e.to.x - S.ox; Y[k] = e.to.y - S.oy; if (fin(e.z)) Z[k] = e.z; }
+    else Z[k] = e.z;
+    map.set(vkey(X[k] + S.ox, Y[k] + S.oy), k);
+    state[i] = { state: 'applied', n: 1 };
+    touched = true;
+  });
+  if (!touched) return S;
+  const S2 = new Surface(X, Y, Z, S.tris, S.ox, S.oy);
+  S2.constrainedEdges = S.constrainedEdges;
+  return S2;
+}
+
+/** A TIN that was read from a file (no survey points to take out or put in): point edits, flips and deletions of the edits. */
 export function editTin(r, edits) {
   const E = Array.isArray(edits) ? edits : [];
   r.report.edits = E.map(() => ({ state: 'dormant', n: 0 }));
-  return r.surface ? editSurface(r, E, r.report.edits) : r;
+  if (!r.surface) return r;
+  r.surface = pointEditsOnTin(r.surface, E, r.report.edits);
+  return editSurface(r, E, r.report.edits);
 }
 
 function editSurface(r, E, state) {
