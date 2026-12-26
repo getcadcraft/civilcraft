@@ -1,0 +1,61 @@
+--- a/devshell/site/assets/js/app-addons-account.js
++++ b/devshell/site/assets/js/app-addons-account.js
+@@ -1043,7 +1043,7 @@
+ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library', win = typeof window !== 'undefined' ? window : null, fromFile = null, loader = null } = {}) {
+   const doc = el.ownerDocument;
+   const mk = (tag, text, cls) => { const n = doc.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+-  const btn = (text, cls, fn) => { const b = mk('button', text, cls); b.type = 'button'; b.addEventListener('click', fn); return b; };
++  const btn = (text, cls, fn, attrs) => { const b = mk('button', text, cls); b.type = 'button'; if (attrs) for (const [k, v] of Object.entries(attrs)) b.setAttribute(k, v); b.addEventListener('click', fn); return b; };
+   const why = { major: t('addons.account.why.major', 'a new major version'), permissions: t('addons.account.why.permissions', 'it asks for more permissions'), pin: t('addons.account.why.pin', 'you pinned another version'), channel: t('addons.account.why.channel', 'it is a lab version') };
+   const reasonText = { 'no-package': t('addons.account.r.nopackage', 'the library has no download for it yet'), hash: t('addons.account.r.hash', 'a file did not match its checksum'), offline: t('addons.account.r.offline', 'you are offline'), write: t('addons.account.r.write', 'this device could not store it') };
+   const nameOf = (id) => { const it = acc.items.find((x) => x.id === id); return (it && it.name) || id; };
+@@ -1173,6 +1173,49 @@
+     // owner 2026-11-22: small buttons, the three actions on one row (they had stretched across Settings at the site's page-button size)
+     const actions = mk('div', null, 'shell-acc-actions');
+     el.appendChild(actions);
++    // T11: Enable all / Disable all, using AddonLoader.setEnabled only and dependency order.
++    const bulkToggle = async (enabled) => {
++      const L = win && win.ccAddons && win.ccAddons.loader;
++      if (!L || typeof L.setEnabled !== 'function') { say(t('addons.account.bulk.noLoader', 'Add-ons are not ready yet.')); return; }
++      if (!enabled && typeof win.confirm === 'function' && !win.confirm('Turn off all add-ons?')) return;
++      say(t('addons.account.bulk.working', '{what} all add-ons…', { what: enabled ? 'Enabling' : 'Disabling' }));
++      const entries = (L.list ? L.list() : []).slice();
++      const byId = new Map(entries.map((x) => [x.id, x]));
++      const order = [], seen = new Set();
++      const visit = (e) => {
++        if (!e || seen.has(e.id)) return;
++        seen.add(e.id);
++        const needs = Array.isArray(e.manifest?.needs) ? e.manifest.needs : [];
++        for (const d of needs) visit(byId.get(typeof d === 'string' ? d : d && d.id));
++        order.push(e);
++      };
++      for (const e of entries) visit(e);
++      const list = enabled ? order : order.slice().reverse();
++      const activeNow = new Set(entries.filter((x) => x.state === 'active' || x.state === 'ready').map((x) => x.id));
++      const done = [], failed = [], skipped = [], reload = [];
++      for (const e of list) {
++        if (e.state === 'refused') { skipped.push(e.id + ' (refused)'); continue; }
++        // Check dependents against the live active set: dependents turned off earlier in this
++        // reverse-order pass no longer keep a dependency from being switched off.
++        if (!enabled && activeNow.has(e.id) && entries.some((x) => activeNow.has(x.id) && x.id !== e.id
++          && (Array.isArray(x.manifest?.needs) ? x.manifest.needs : []).some((d) => (typeof d === 'string' ? d : d && d.id) === e.id))) {
++          skipped.push(e.id + ' (required by another add-on)'); continue;
++        }
++        const want = enabled ? (e.state !== 'active' && e.state !== 'ready') : activeNow.has(e.id);
++        if (!want) continue;
++        try {
++          const r = await L.setEnabled(e.id, enabled);
++          if (r === false) failed.push(e.id);
++          else { done.push(e.id); if (e.reloadNeeded) reload.push(e.id); if (!enabled) activeNow.delete(e.id); }
++        } catch (err) { failed.push(e.id); }
++        say(t('addons.account.bulk.progress', '{what} all: {n} of {total}…', { what: enabled ? 'Enabling' : 'Disabling', n: done.length + failed.length, total: list.length }));
++      }
++      say(t('addons.account.bulk.done', 'Changed {n}, failed {f}, skipped {s}.', { n: done.length, f: failed.length, s: skipped.length })
++        + (reload.length ? ' ' + t('addons.account.bulk.reload', 'Reload to finish: {list}.', { list: reload.join(', ') }) : ''));
++      draw();
++    };
++    actions.appendChild(btn(t('addons.account.bulk.enableAll', 'Enable all'), 'btn-line btn-sm-cc', () => bulkToggle(true), { 'data-addons-bulk': 'on' }));
++    actions.appendChild(btn(t('addons.account.bulk.disableAll', 'Disable all'), 'btn-line btn-sm-cc', () => bulkToggle(false), { 'data-addons-bulk': 'off' }));
+     const a = mk('a', t('addons.account.browse', 'Browse the Library'), 'btn-plot btn-sm-cc');
+     a.href = browseUrl; a.target = '_blank'; a.rel = 'noopener';
+     actions.appendChild(a);

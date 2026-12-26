@@ -1,0 +1,12 @@
+{
+  "id": "hyphen-addon",
+  "name": "Hyphen ID Regression Fixture",
+  "version": "0.1.0",
+  "apps": ["civilcraft"],
+  "api": "1.6",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["panel"],
+  "default": "off",
+  "description": "Fixture with a hyphen in the add-on id for the host.js addon_ regex regression."
+}
