@@ -180,8 +180,9 @@ section('super elevation control');
 }
 
 section('a corridor with no controls builds as before');
-{
+released: {
   const REL = path.join(REPO, 'public_html/assets/apps/civilcraft/current');
+  if (!fs.existsSync(REL)) { console.log('  note the released build (civilcraft/current) is not here (a one-app clone): the comparison with it is skipped'); break released; }
   const relMod = (f) => import(pathToFileURL(path.join(REL, f)).href);
   const restore = JSON.parse(JSON.stringify(manifest));
   // the released build has its own manifest imports; it is loaded through its own i18n
@@ -228,10 +229,13 @@ section('the project file: round trip, an old file, untrusted, undo');
   ok(!rb.pc && !rb.regions[0].L.uses[0].ctl, 'untrusted tables and controls are cleaned away', rb.regions[0].L.uses[0]);
   // a build that has no controls reads it: the keys are optional and ignored by the older reader
   const REL = path.join(REPO, 'public_html/assets/apps/civilcraft/current');
+  if (!fs.existsSync(REL)) console.log('  note the released build (civilcraft/current) is not here (a one-app clone): opening the file in it is skipped');
+  else {
   const OLDI = await imp('i18n.js', REL); OLDI.init({ strings: JSON.parse(fs.readFileSync(path.join(REL, 'lang/en.json'), 'utf8')) });
   const OLD = await imp('project.js', REL);
   const ro = OLD.Project.fromJSON(JSON.parse(JSON.stringify(j))).project;
   ok(ro.state.alignments[0].corridor.regions.length === 1 && ro.state.alignments[0].corridor.regions[0].L.uses[0].tpl === 'tp1', 'the released build opens the file (it ignores the keys)');
+  }
   // an old file (no keys) opens and saves with none
   const old = JSON.parse(JSON.stringify(j));
   delete old.alignments[0].corridor.pc; for (const sd of ['L', 'R']) for (const u of old.alignments[0].corridor.regions[0][sd].uses) delete u.ctl;

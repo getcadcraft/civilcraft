@@ -19,6 +19,7 @@ ok(!/HIDE_IN_\w+\.includes\(g\.getAttribute\('aria-label'\)\)/.test(rd('landscap
 ok(/groupNamed = .*dataset\.tbKey === key/.test(rd('landscape/landscape-ui.js')), 'groupNamed reads tbKey');
 // every group key printed by ui.inc is one a selector can name, and no T() names a group that does not exist
 const uiKeys = new Set([...rd('ui.inc').matchAll(/^\s+'(\w[\w ]*)' => \[/gm)].map((m) => m[1])); for (const k of ['File', 'Edit', 'View']) uiKeys.add(k); uiKeys.add('Landscape'); uiKeys.add('Power lines');
-const used = new Set([...inp.matchAll(/\bT\('([^']+)'/g)].map((m) => m[1]));
+// (T('input.…') further down the file is a translated text, a local function of the same name)
+const used = new Set([...inp.matchAll(/\bT\('(?!input\.)([^']+)'/g)].map((m) => m[1]));
 ok([...used].every((g) => uiKeys.has(g)), 'every group named by T(): ' + [...used].join(', '));
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

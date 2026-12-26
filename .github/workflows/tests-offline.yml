@@ -1,0 +1,70 @@
+# Runs a pull request's tests with the network switched off, as an unprivileged user.
+#
+# Uses pull_request, not pull_request_target: this job runs the PR's code, so it gets GitHub's fork limits
+# (read-only token, no secrets). A PR could edit this file, but security-audit.yml, which a PR cannot edit,
+# fails any PR that touches .github/.
+name: tests-offline
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-offline:
+    name: Tests with no network
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Trusted code (base branch) downloads the libraries, with the network on, before any PR code runs.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Poppler
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      # Running one base-branch test also fetches the reference libraries and installs the npm and Python packages the tests use.
+      - name: Fetch libraries and test packages (base branch code)
+        working-directory: base
+        run: |
+          first=$(node devshell/test.mjs --list | head -n 1)
+          npm test -- --oracles --only "$first" || echo "::notice::$first fails on the base branch"
+      # The PR code: checked out without credentials, from the PR's own commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          path: pr
+          persist-credentials: false
+      - name: Libraries into the PR tree
+        run: mkdir -p pr/devshell && cp -a base/devshell/vendor pr/devshell/vendor
+      # In /srv, not in the workspace: /home/runner is closed to other users, so the sandbox user could not even read package.json there.
+      - name: npm test, network off, unprivileged user, scratch HOME
+        run: |
+          sudo useradd -m -s /bin/bash sandbox
+          sudo cp -a pr /srv/pr
+          for d in base/.cc-test/tools/*/; do
+            for k in venv node_modules; do
+              if [ -d "$d$k" ]; then t="/srv/pr/.cc-test/tools/$(basename "$d")"; sudo mkdir -p "$t"; sudo cp -a "$d$k" "$t/"; fi
+            done
+          done
+          sudo chown -R sandbox: /srv/pr
+          cd /srv/pr
+          sudo -n unshare --net -- bash -c '
+            ip link set lo up
+            exec setpriv --reuid=sandbox --regid=sandbox --init-groups --no-new-privs \
+              env -i HOME=/home/sandbox PATH="$PATH" CI=1 npm test -- --oracles'
+      - name: The tests must not leave new or changed files in the tree
+        run: |
+          # the workspace's own .git, which the PR's code could not touch, against the tree the tests ran in
+          st=$(git --git-dir="$GITHUB_WORKSPACE/pr/.git" --work-tree=/srv/pr status --porcelain --untracked-files=all)
+          out=$(echo "$st" | grep -v 'devshell/vendor' || true)
+          if [ -n "$out" ]; then echo "::error::The tests created or changed files in the repository:"; echo "$out"; exit 1; fi

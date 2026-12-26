@@ -67,6 +67,9 @@ export function buildMirror() {
     if (d === 'vendor') continue;
     link(path.join(HERE, 'site/assets', d), path.join(MIRROR, 'public_html/assets', d));
   }
+  // The full repo keeps the shared scripts in assets/scripts; an app's repo ships them as assets/js. Tests written there name the first.
+  const js = path.join(HERE, 'site/assets/js');
+  if (fs.existsSync(js) && !fs.existsSync(path.join(HERE, 'site/assets/scripts'))) link(js, path.join(MIRROR, 'public_html/assets/scripts'));
   link(path.join(HERE, 'site/core'), path.join(MIRROR, 'public_html/core'));
   for (const f of fs.readdirSync(path.join(HERE, 'site'))) if (/^favicon/.test(f)) link(path.join(HERE, 'site', f), path.join(MIRROR, 'public_html', f));
   for (const [lib, v] of Object.entries(vend)) {
