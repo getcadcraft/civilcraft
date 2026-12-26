@@ -1,0 +1,44 @@
+{
+  "name": "addon-bridge-test-site",
+  "units": "m",
+  "crs": "EPSG:4326",
+  "points": [
+    { "n": "1", "x": 2.3522, "y": 48.8566, "z": 34.83, "d": "GRD" },
+    { "n": "2", "x": 2.3530, "y": 48.8566, "z": 35.10, "d": "GRD" },
+    { "n": "3", "x": 2.3530, "y": 48.8560, "z": 34.52, "d": "GRD" },
+    { "n": "4", "x": 2.3522, "y": 48.8560, "z": 34.10, "d": "GRD" },
+    { "n": "5", "x": 2.3526, "y": 48.8563, "z": 34.70, "d": "GRD" }
+  ],
+  "alignment": {
+    "name": "Main St",
+    "stations": [
+      { "station": 0, "elevation": 34.8 },
+      { "station": 60, "elevation": 35.0 },
+      { "station": 120, "elevation": 35.2 }
+    ]
+  },
+  "water": {
+    "nodes": [
+      { "id": "R1", "kind": "reservoir", "x": 0, "y": 0, "head": 125 },
+      { "id": "J1", "kind": "junction", "x": 100, "y": 0, "demand": 5 },
+      { "id": "J2", "kind": "junction", "x": 200, "y": 0, "demand": 8 }
+    ],
+    "links": [
+      { "id": "P1", "kind": "pipe", "a": "R1", "b": "J1", "d": 300, "length": 100 },
+      { "id": "P2", "kind": "pipe", "a": "J1", "b": "J2", "d": 250, "length": 100 }
+    ]
+  },
+  "noise": {
+    "sources": [{ "x": 10, "y": 0, "levelDay": 65, "levelEvening": 60, "levelNight": 55 }],
+    "receivers": [{ "x": 50, "y": 25 }, { "x": 90, "y": 40 }],
+    "limits": { "day": 55, "evening": 50, "night": 45, "Lden": 55 }
+  },
+  "lighting": {
+    "outline": "0, 0 6000, 0 6000, 4000 0, 4000",
+    "ceilingHeight": 2800,
+    "workplane": 800,
+    "targetLux": 500,
+    "uniformity": 0.6,
+    "ugr": 19
+  }
+}

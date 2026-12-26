@@ -1,0 +1,19 @@
+ply
+format ascii 1.0
+comment minimal CivilCraft add-on bridge point cloud fixture
+element vertex 8
+property float x
+property float y
+property float z
+property uchar red
+property uchar green
+property uchar blue
+end_header
+0.0 0.0 100.0 120 120 120
+10.0 0.0 101.5 130 130 130
+10.0 10.0 103.0 140 140 140
+0.0 10.0 102.0 130 130 130
+2.5 2.5 105.0 60 130 60
+7.5 2.5 106.0 60 130 60
+7.5 7.5 104.0 60 130 60
+2.5 7.5 103.5 60 130 60

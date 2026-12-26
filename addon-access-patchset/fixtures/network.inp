@@ -1,0 +1,26 @@
+[TITLE]
+CivilCraft add-on bridge test network
+
+[OPTIONS]
+UNITS           LPS
+HEADLOSS        H-W
+HYDRAULIC TIMEOUT 30
+
+[JUNCTIONS]
+;ID               Elevation   Demand
+J1                100.0       5.0
+J2                99.5        8.0
+J3                99.0        4.0
+
+[RESERVOIRS]
+;ID               Head
+R1                125.0
+
+[PIPES]
+;ID               Start   End   Length   Diameter   Roughness
+P1                R1      J1    250.0    300.0      130
+P2                J1      J2    180.0    250.0      130
+P3                J2      J3    160.0    200.0      130
+P4                J3      J1    200.0    150.0      130
+
+[END]
