@@ -2,6 +2,13 @@ name: Feature request
 description: A tool or workflow you need in CivilCraft
 labels: [enhancement]
 body:
+  - type: checkboxes
+    id: roadmap
+    attributes:
+      label: Before you submit
+      options:
+        - label: "I did a basic search of the [roadmap](https://getcadcraft.com/roadmap), and this is not already an active item or being deployed in the current build."
+          required: true
   - type: textarea
     id: need
     attributes: {label: What do you need to do, description: The task, in your own words.}

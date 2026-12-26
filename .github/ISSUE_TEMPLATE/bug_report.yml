@@ -2,6 +2,13 @@ name: Bug report
 description: Something in CivilCraft did the wrong thing
 labels: [bug]
 body:
+  - type: checkboxes
+    id: roadmap
+    attributes:
+      label: Before you submit
+      options:
+        - label: "I did a basic search of the [roadmap](https://getcadcraft.com/roadmap), and this is not already an active item or being deployed in the current build."
+          required: true
   - type: textarea
     id: what
     attributes: {label: What happened, description: What you did, what you expected, and what happened instead.}
