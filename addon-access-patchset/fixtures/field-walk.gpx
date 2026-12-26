@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="CivilCraft add-on bridge fixture" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Test parcel walk</name>
+    <trkseg>
+      <trkpt lat="48.856600" lon="2.352200"><ele>35</ele></trkpt>
+      <trkpt lat="48.856600" lon="2.353000"><ele>35</ele></trkpt>
+      <trkpt lat="48.856000" lon="2.353000"><ele>34</ele></trkpt>
+      <trkpt lat="48.856000" lon="2.352200"><ele>34</ele></trkpt>
+      <trkpt lat="48.856600" lon="2.352200"><ele>35</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

@@ -1,0 +1,13 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Test parcel", "area_m2": 100.0 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[2.3522, 48.8566], [2.3530, 48.8566], [2.3530, 48.8560], [2.3522, 48.8560], [2.3522, 48.8566]]]
+      }
+    }
+  ]
+}

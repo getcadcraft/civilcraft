@@ -1678,7 +1678,19 @@ function uiTools(host, st, d) {
   };
   const hooks = () => st.ui || {};
   const S = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
-  const ID = { type: 'string', minLength: 1, maxLength: 200, description: 'A control\'s id from ui_list.' };
+  const ID = { type: 'string', minLength: 1, maxLength: 200, description: 'A stable key or legacy id from ui_list.' };
+  // T5: stable control keys, independent of positional "~N" suffixes.
+  const keyOf = (c, used) => {
+    if (c.dataCcId) return String(c.dataCcId);
+    const role = String(c.role || 'control').replace(/[^a-z]/gi, '').toLowerCase() || 'control';
+    const slug = String(c.label || '').replace(/[~▾…*]+/g, ' ').replace(/\s+/g, ' ').trim()
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const base = slug ? role + ':' + slug : String(c.id || '').replace(/(?:~\d+)+$/, '');
+    let key = base, n = 2;
+    while (used.has(key)) key = base + '#' + (n++);
+    used.add(key); return key;
+  };
+  const withKeys = (list) => { const used = new Set(); return list.map((c) => ({ ...c, key: keyOf(c, used), legacyId: c.id })); };
   const commands = (doc) => {
     const map = new Map();
     let own = [];
@@ -1688,9 +1700,12 @@ function uiTools(host, st, d) {
     return [...map.entries()].sort((a, b) => (a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1));
   };
   const find = (doc, id) => {
-    const c = uiControls(doc).find((x) => x.id === id);
-    if (!c) throw new ToolError('not_found', 'There is no control "' + clean(id) + '" in this window.', { next: ['Call ui_list and use an id from it.'] });
-    return c;
+    const all = uiControls(doc);
+    const described = withKeys(all.map((c) => ({ ...uiDescribe(c), el: c.el })));
+    const ref = String(id || '');
+    const hit = described.find((c) => c.id === ref || c.key === ref || c.legacyId === ref || String(c.id).replace(/(?:~\d+)+$/, '') === ref);
+    if (!hit) throw new ToolError('not_found', 'There is no control "' + clean(id) + '" in this window.', { next: ['Call ui_list and use a key or id from it.'] });
+    return all.find((c) => c.id === hit.id) || { id: hit.id, el: hit.el };
   };
   const usable = (c) => {
     if (!uiVisible(c.el)) throw new ToolError('conflict', '"' + c.id + '" is not on screen now.', { next: ['Open the menu, panel or mode that shows it, then call ui_list again.'], retry: 'after_change' });
@@ -1704,7 +1719,7 @@ function uiTools(host, st, d) {
     run: async (a) => {
       const doc = win().document, f = String(a.filter || '').toLowerCase();
       const cmds = commands(doc).map((x) => x[1]).filter((x) => !f || x.toLowerCase().includes(f));
-      const all = uiControls(doc).filter((c) => uiVisible(c.el)).map(uiDescribe).filter((c) => !f || (c.id + ' ' + c.label).toLowerCase().includes(f));
+      const all = withKeys(uiControls(doc).filter((c) => uiVisible(c.el)).map(uiDescribe)).filter((c) => !f || (c.id + ' ' + (c.key || '') + ' ' + c.label).toLowerCase().includes(f));
       const out = { commands: cmds.slice(0, 1500), commands_total: cmds.length, controls: all.slice(a.offset, a.offset + a.limit), controls_total: all.length };
       while (JSON.stringify(out).length > MAX_RESULT_BYTES - 2000 && (out.controls.length || out.commands.length)) { if (out.controls.length > 20) out.controls.length = Math.floor(out.controls.length * 0.8); else out.commands.length = Math.floor(out.commands.length * 0.8); }
       if (a.offset + out.controls.length < all.length) out.next_offset = a.offset + out.controls.length;
@@ -3135,9 +3150,9 @@ export function createControlRelay({ channel, now = () => Date.now(), timeout = 
       const g = { read: [], edit: [], save: [], export: [] }, checks = [], after = [], addons = new Map();
       for (const t of tools) {
         const pub = publicName(app, t.name), grp = groupOf(t), meta = (t._meta && t._meta['com.getcadcraft/tool']) || {};
-        const ad = /^(?:[a-z]+_)?addon_([a-z0-9]+)_/.exec(t.name);
+        const ad = /^(?:[a-z]+_)?addon_([a-z0-9][a-z0-9_-]*)_/.exec(t.name);
         if (ad) { const e = addons.get(ad[1]) || { id: ad[1], tools: [] }; e.tools.push({ name: pub, group: grp, does: t.description }); addons.set(ad[1], e); continue; }
-        g[grp].push({ name: pub, does: t.description, title: t.title });
+        (g[grp] ||= []).push({ name: pub, does: t.description, title: t.title });
         if (isCheck(t, t.name)) checks.push(pub);
         if (Array.isArray(meta.after) && meta.after.length) after.push({ tool: pub, then: meta.after.map((n) => publicName(app, n)) });
       }

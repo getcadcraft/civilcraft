@@ -1,0 +1,16 @@
+{
+  "name": "civilcraft-addon-access-patchset",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.4",
+  "description": "Independent patch set for stock CivilCraft 0.16: assistant tools for all add-ons, numbered Settings list, Enable all / Disable all",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "apply": "node apply.mjs",
+    "check": "node apply.mjs --check"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
