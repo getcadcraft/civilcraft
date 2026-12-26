@@ -44,7 +44,7 @@ section('The command: registry, ribbon, typed names, menus');
   ok(IN.COMMANDS.some((x) => x.id === id), 'Sample lines is in the command registry');
   const tabsOf = (st) => st.tabs.filter((t) => !/landscape|powerlines/.test(t.label));
   const rib = IN.STYLES.ribbon, dra = IN.STYLES.drafting;
-  ok(tabsOf(rib).length === 10 && tabsOf(dra).length === 8, 'tab counts after FX.805: ribbon 10, Drafting 8', [tabsOf(rib).length, tabsOf(dra).length]);
+  ok(tabsOf(rib).length === 11 && tabsOf(dra).length === 9, 'tab counts after FX.805 and the Drawing tab (FX.958): ribbon 11, Drafting 9', [tabsOf(rib).length, tabsOf(dra).length]);
   const items = (pn) => [...pn.items.flatMap((i) => (typeof i === 'string' ? [i] : i.id ? [i.id] : i.split || [])), ...(pn.more || [])];
   for (const [name, st] of [['ribbon', rib], ['Drafting', dra]]) {
     const tabs = st.tabs.filter((t) => t.panels.some((pn) => items(pn).includes(id)));
