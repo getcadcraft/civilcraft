@@ -334,7 +334,48 @@ export function createAddonToolsHub(opts = {}) {
         },
         required: ['source'], additionalProperties: false,
       },
-      run: (a) => fetchSource(a.source, a, { fetchImpl: opts.httpFetch, timeoutMs: opts.timeoutMs }),
+      run: (a) => fetchSource(a.source, a, { fetchImpl: opts.httpFetch, timeoutMs: opts.timeoutMs, decodePng: opts.decodePng }),
+    });
+    list.push({
+      name: 'civil_addon_site_context', group: 'read', title: 'Load real terrain, buildings and roads around a point',
+      description: 'Live site context for any place (e.g. Germany): elevation grid from Open-Meteo / Copernicus DEM plus building footprints and streets from OpenStreetMap Overpass. Returns structured JSON ready to import into CivilCraft.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          lat: num, lon: num, radius: { type: 'number', minimum: 20, maximum: 5000 },
+          grid: { type: 'integer', minimum: 2, maximum: 10 },
+          limit: { type: 'integer', minimum: 1, maximum: 100 },
+        },
+        required: ['lat', 'lon'], additionalProperties: false,
+      },
+      run: async (a) => {
+        const lat = Number(a.lat), lon = Number(a.lon);
+        const radius = Number(a.radius) || 300;
+        const grid = Number(a.grid) || 5;
+        const limit = Number(a.limit) || 50;
+        const dLat = radius / 111320, dLon = radius / (111320 * Math.max(0.01, Math.cos(lat * Math.PI / 180)));
+        const bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat];
+        const points = [];
+        for (let i = 0; i < grid; i++) {
+          for (let j = 0; j < grid; j++) {
+            points.push({ lat: lat - dLat + (2 * dLat * i) / (grid - 1), lon: lon - dLon + (2 * dLon * j) / (grid - 1) });
+          }
+        }
+        const io = { fetchImpl: opts.httpFetch, timeoutMs: opts.timeoutMs, decodePng: opts.decodePng };
+        const [elev, buildings, roads] = await Promise.all([
+          points.length <= 100 ? fetchSource('elevation', { points }, io) : Promise.resolve({ ok: false, status: 'invalid_arguments', reason: 'Grid exceeds 100 points.' }),
+          fetchSource('osm-overpass', { bbox, kind: 'building', limit }, io),
+          fetchSource('osm-overpass', { bbox, kind: 'highway', limit }, io),
+        ]);
+        return {
+          ok: elev.ok && buildings.ok && roads.ok,
+          crs: 'EPSG:4326', center: { lat, lon }, radius, bbox, grid,
+          elevation: elev,
+          buildings: buildings.ok ? { count: buildings.values.count, features: buildings.values.features } : { status: buildings.status, reason: buildings.reason },
+          roads: roads.ok ? { count: roads.values.count, features: roads.values.features } : { status: roads.status, reason: roads.reason },
+          licences: [elev.licence, buildings.licence, roads.licence].filter(Boolean),
+        };
+      },
     });
     list.push({
       name: 'civil_addon_probe', group: 'read', title: 'Probe all add-ons',

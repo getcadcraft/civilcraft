@@ -33,6 +33,32 @@ test('fetchSource calls the live endpoint shape and parses JSON', async () => {
   assert.equal(await fetchSource('unknown', {}, { fetchImpl: fakeFetch }).then((x) => x.status), 'unsupported');
 });
 
+test('Germany elevation source and live site_context compose terrain + buildings + roads', async () => {
+  const urls = [];
+  const fakeFetch = async (url) => {
+    urls.push(url);
+    if (url.includes('api.open-meteo.com/v1/elevation')) {
+      const lats = new URL(url).searchParams.get('latitude').split(',');
+      return { ok: true, text: async () => JSON.stringify({ elevation: lats.map(() => 520) }) };
+    }
+    return { ok: true, text: async () => JSON.stringify({ elements: [{ type: 'way', id: 1, tags: { building: 'yes', 'building:levels': '4' }, geometry: [{ lon: 11.58, lat: 48.13 }] }] }) };
+  };
+  const elev = await fetchSource('elevation', { points: [{ lat: 48.1351, lon: 11.5820 }, { lat: 48.1361, lon: 11.5830 }] }, { fetchImpl: fakeFetch });
+  assert.equal(elev.ok, true);
+  assert.equal(elev.values.count, 2);
+  assert.equal(elev.values.points[0].z, 520);
+  assert.equal(allowedUrl('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/1/1.png'), true);
+
+  const hub = createAddonToolsHub({ httpFetch: fakeFetch });
+  const ctxDef = hub.toolDefinitions().find((d) => d.name === 'civil_addon_site_context');
+  const ctx = await ctxDef.run({ lat: 48.1351, lon: 11.5820, grid: 2, radius: 200 });
+  assert.equal(ctx.ok, true);
+  assert.equal(ctx.elevation.values.count, 4);
+  assert.equal(ctx.buildings.count, 1);
+  assert.equal(ctx.roads.count, 1);
+  assert.equal(urls.some((u) => u.includes('api.open-meteo.com/v1/elevation')), true);
+});
+
 test('hub network_get and universal uiPress/uiType/command invoke', async () => {
   const uiCalls = [];
   const hub = createAddonToolsHub({
