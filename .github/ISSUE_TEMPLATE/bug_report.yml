@@ -11,7 +11,7 @@ body:
           required: true
   - type: textarea
     id: what
-    attributes: {label: What happened, description: What you did, what you expected, and what happened instead.}
+    attributes: {label: What happened, description: "What you did, what you expected, and what happened instead."}
     validations: {required: true}
   - type: textarea
     id: steps
