@@ -1,0 +1,46 @@
+--- a/app/addons.js
++++ b/app/addons.js
+@@ -1265,13 +1265,13 @@
+       // add-ons made for another app are folded into one group at the foot (owner 2026-12-20): a list of dashed "Not loaded" cards hid the ones that run
+       const other = rows.filter((a) => a.state === 'refused' && a.reason === 'app'), mine = rows.filter((a) => !other.includes(a));
+       const extra = typeof this.otherRows === 'function' ? (this.otherRows() || []) : [];   // the account's engines and add-ons for other apps (app-addons-account.js), as cards of the same look
+-      const kids = mine.map((a) => this.row(a));
++      const kids = mine.map((a, i) => this.row(a, i + 1));
+       if (other.length || extra.length) {
+         const g = document.createElement('li'); g.className = 'shell-addons-other';
+         const dt = document.createElement('details'); dt.className = 'shell-fold';
+         const sm = document.createElement('summary'); sm.textContent = 'Engines and add-ons for other apps (' + (other.length + extra.length) + ')';   // lab-only English stand-in (no new key in lang/shell/en.json for a lab-only change)
+         const ul = document.createElement('ul'); ul.className = 'shell-addons shell-addons-nested';
+-        ul.append(...other.map((a) => this.row(a)), ...extra);
++        ul.append(...other.map((a, i) => this.row(a, mine.length + i + 1)), ...extra);
+         dt.append(sm, ul); g.append(dt);
+         if (this.otherOpen) dt.open = true;
+         dt.addEventListener('toggle', () => { this.otherOpen = dt.open; });
+@@ -1287,7 +1287,7 @@
+     render();
+   }
+ 
+-  row(a) {
++  row(a, index) {
+     const d = document;
+     const el = (tag, attrs = {}, ...kids) => {
+       const n = d.createElement(tag);
+@@ -1303,7 +1303,8 @@
+           : a.reloadNeeded ? T('shell.addons.reload')
+             : a.reason === 'unsigned-dev' ? T('shell.addons.unsigned_dev') : '';
+     const id = 'shell-addon-' + a.id.replace(/[^a-z0-9-]/g, '-');
+-    const box = el('input', { type: 'checkbox', id, 'data-addon-toggle': a.id, disabled: a.state === 'refused' });
++    const num = index != null ? String(index) + '. ' : '';
++    const box = el('input', { type: 'checkbox', id, 'data-addon-toggle': a.id, 'data-addon-index': index != null ? index : '', disabled: a.state === 'refused' });
+     box.checked = on;
+     box.addEventListener('change', async () => { box.disabled = true; await this.setEnabled(a.id, box.checked); });
+     const perms = (m.permissions || []).map((p) => { const k = 'shell.addons.perm.' + p; const v = T(k); return v === k ? (p === LIVE_PERMISSION ? 'TeamWork' : p) : v; });   // a product name: no new shell words while it is lab-only
+@@ -1321,7 +1322,7 @@
+       more.length ? el('p', { class: 'shell-addon-more' }, ...more) : null);
+     return el('li', { class: 'shell-addon', 'data-addon': a.id, 'data-state': a.state },
+       el('div', { class: 'shell-addon-head' },
+-        el('label', { class: 'shell-check', for: id }, box, ' ', el('strong', {}, a.name), ' ', el('span', { class: 'shell-addon-ver' }, a.version)),
++        el('label', { class: 'shell-check', for: id }, num ? el('span', { class: 'shell-addon-num' }, num) : null, box, ' ', el('strong', {}, a.name), ' ', el('span', { class: 'shell-addon-ver' }, a.version)),
+         extras.length ? el('span', { class: 'shell-addon-acts' }, ...extras) : null),
+       status ? el('p', { class: 'shell-addon-status', role: 'status' }, status) : null,
+       about);

@@ -1,0 +1,11 @@
+--- a/app/civilcraft.js
++++ b/app/civilcraft.js
+@@ -1634,6 +1634,8 @@
+     saveProject, exportDwg, changed: () => { refresh(); view.invalidateScene(); view.invalidate(); },
+     files: fileHost.control.files, download,
+   })) fileHost.control.tool(def);
++  import('./addon-tools/browser-hub.js').then((m) => m.registerHubTools(fileHost.control, { project: () => ST.project }))
++    .catch((e) => console.warn('add-on tools hub:', e));
+   { const reg = () => window.ccProblems?.registerTools?.(fileHost.control); if (window.ccProblems) reg(); else document.addEventListener('cc-problems-ready', reg, { once: true }); }   // problems-08's mount line: the Problems tools for assistants
+   for (const def of landscapeTools({ project: () => ST.project, seed: () => lsUi.seedSpecies(), changed: () => { refresh(); view.invalidateScene(); view.invalidate(); } })) fileHost.control.tool(def);   // 0.7 LD.8
+   for (const def of siteGenTools({ project: () => ST.project, seed: () => lsUi.seedSpecies(), zAt: groundExisting, changed: () => { refresh(); view.invalidateScene(); view.invalidate(); } })) fileHost.control.tool(def);   // 0.10 SU.1815 + SU.1814b

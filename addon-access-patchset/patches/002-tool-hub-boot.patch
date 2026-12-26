@@ -1,0 +1,23 @@
+--- a/devshell/site/assets/js/app-addons.js
++++ b/devshell/site/assets/js/app-addons.js
+@@ -37,6 +37,12 @@
+     importers: new Map(), exporters: new Map(), listeners: new Set(),
+     changed() { for (const fn of this.listeners) { try { fn(); } catch { /* app */ } } },
+   };
++  if (cfg.app === 'civilcraft') {
++    try {
++      const toolsMod = await import(new URL('addon-tools/addon-tools-hub.js', new URL(cfg.build, location.href)).href);
++      toolsMod.installToolHub({ app: cfg.app });
++    } catch (e) { try { console.warn('add-on tools hub:', e); } catch { /* no console */ } }
++  }
+   const loader = new mod.AddonLoader({
+     app: cfg.app, appName: cfg.appName, apiVersion: cfg.apiVersion || SHARED_API_VERSION,
+     base: new URL('addons/', new URL(cfg.build, location.href)).href,
+@@ -57,6 +63,7 @@
+     onChange: (fn) => { registry.listeners.add(fn); loader.on(fn); return () => registry.listeners.delete(fn); },
+   };
+   window.ccAddons = api;
++  if (window.ccAddonTools && window.ccAddonTools.hub) window.ccAddonTools.hub.setLoader(loader);
+   await loader.start();
+   return api;
+ }
