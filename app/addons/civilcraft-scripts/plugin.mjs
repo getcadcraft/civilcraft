@@ -25,7 +25,7 @@ async function loadEmbedded() {
 
 const MANIFEST = Object.freeze({
   id: 'civilcraft-scripts',
-  version: '1.0.27',
+  version: '1.0.32',
   name: 'CivilCraft Scripts',
 });
 const API_ORIGIN = 'https://civilcraft-scripts-api.dronov-dmitry-bim.workers.dev';
@@ -474,18 +474,33 @@ async function buildTopoGrid(args = {}) {
   };
 }
 
-/** Metric rectangle corners for a footprint given by center, size and rotation. */
-function rectFootprint({ centerX, centerY, width, length, rotation = 0 } = {}) {
-  const cx = Number(centerX) || 0, cy = Number(centerY) || 0;
-  const w = Math.max(0.5, Math.min(1000, Math.abs(Number(width) || 10))) / 2;
-  const l = Math.max(0.5, Math.min(1000, Math.abs(Number(length) || 12))) / 2;
-  const a = (Number(rotation) || 0) * Math.PI / 180;
-  const c = Math.cos(a), s = Math.sin(a);
-  return [[-w, -l], [w, -l], [w, l], [-w, l]]
-    .map(([x, y]) => ({ x: cx + x * c - y * s, y: cy + x * s + y * c }));
-}
-
 const modelHost = () => apiRef?.model || (typeof window !== 'undefined' ? window.ccAddonModel : null);
+const M_PER_FT = 0.3048006096;
+
+/** Closed contours already drawn in CivilCraft (feature lines, parcels, pads), in metres. */
+function siteContours() {
+  const model = modelHost();
+  if (!model || typeof model.read !== 'function') return [];
+  let doc = null;
+  try { model.read((d) => { doc = d || null; }); } catch { return []; }
+  const st = (doc && doc.state && typeof doc.state === 'object') ? doc.state : (doc || {});
+  const ft = st.units === 'ft';
+  const conv = (p) => ({ x: ft ? Number(p.x) * M_PER_FT : Number(p.x), y: ft ? Number(p.y) * M_PER_FT : Number(p.y) });
+  const out = [];
+  const add = (prefix, list, closedOnly) => {
+    for (const s of Array.isArray(list) ? list : []) {
+      if (!s || !Array.isArray(s.pts) || s.pts.length < 3) continue;
+      if (closedOnly && s.closed !== true) continue;
+      const pts = s.pts.map(conv);
+      if (pts.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) continue;
+      out.push({ source: prefix + ':' + (s.id || out.length), name: String(s.name || s.id || prefix), points: pts });
+    }
+  };
+  add('feature', st.features, true);
+  add('parcel', st.parcels, false);
+  add('pad', st.pads, false);
+  return out;
+}
 
 /** Commands for the compiled Python-subset scripts (inspect, topography, building placement). */
 async function command(name, args = {}) {
@@ -500,24 +515,31 @@ async function command(name, args = {}) {
     }
     return { ok: false, error: 'this CivilCraft build cannot write topography' };
   }
-  if (name === 'pick_footprint') {
+  if (name === 'site_contour') {
     if (Array.isArray(args.points) && args.points.length >= 3) {
-      return { ok: true, points: args.points, closed: true, mode: 'selected' };
+      return { ok: true, points: args.points, closed: true,
+        source: args.source || 'selected', name: args.name || 'Selected contour' };
     }
-    const model = modelHost();
-    if (args.pick === true) {
+    if (typeof args.source === 'string' && args.source) {
+      const hit = siteContours().find((c) => c.source === args.source);
+      if (!hit) return { ok: false, error: 'contour not found: ' + args.source };
+      return { ok: true, points: hit.points, closed: true, source: hit.source, name: hit.name };
+    }
+    if (args.existing === true) {
+      const model = modelHost();
       if (!model || typeof model.pickFootprint !== 'function') {
-        return { ok: false, error: 'graphical footprint pick requires host ТЗ-004.2' };
+        return { ok: false, error: 'contour selection requires host ТЗ-004.02' };
       }
       let picked = null;
-      try { picked = await model.pickFootprint({ mode: args.mode || 'rect' }); }
-      catch (e) { return { ok: false, error: 'footprint pick: ' + String(e?.message || e) }; }
+      try { picked = await model.pickFootprint({ existing: true }); }
+      catch (e) { return { ok: false, error: 'contour pick: ' + String(e?.message || e) }; }
       if (!picked || !Array.isArray(picked.points) || picked.points.length < 3) {
-        return { ok: false, error: 'footprint selection cancelled' };
+        return { ok: false, error: 'no closed contour selected (click a drawn line, Esc cancels)' };
       }
-      return { ok: true, points: picked.points, closed: true, mode: args.mode || 'rect' };
+      return { ok: true, points: picked.points, closed: true,
+        source: picked.source || 'selected', name: picked.name || 'Selected contour' };
     }
-    return { ok: true, points: rectFootprint(args), closed: true, mode: 'rect' };
+    return { ok: false, error: 'no contour selected — draw a closed line in CivilCraft or select one' };
   }
   if (name === 'surface_sample') {
     const pts = (Array.isArray(args.points) ? args.points : []).slice(0, 32);
@@ -933,34 +955,52 @@ function openScriptForm(item) {
       const btn = doc.createElement('button');
       btn.type = 'button';
       btn.textContent = field.label || 'Pick on plan';
-      btn.style.cssText = css + ';cursor:pointer';
+      btn.style.cssText = 'padding:6px 10px;border:1px solid var(--line,#c6d0de);border-radius:5px;background:var(--sheet-2,#f6f8fb);color:var(--ink,#17202b);font:inherit;font-size:13px;cursor:pointer';
       const note = doc.createElement('span');
       note.className = 'cc-ph-meta';
-      note.textContent = 'Or enter center, size and rotation below.';
+      note.textContent = 'Click a closed line, parcel or pad drawn in CivilCraft.';
       btn.addEventListener('click', async () => {
         const model = modelHost();
         if (!model || typeof model.pickFootprint !== 'function') {
-          note.textContent = 'Graphical pick requires host ТЗ-004.2.';
+          note.textContent = 'Contour selection requires host ТЗ-004.2.';
           return;
         }
         err.textContent = '';
         try {
           overlay.style.display = 'none';
-          pickedFootprint = await model.pickFootprint({ mode: 'rect' });
+          pickedFootprint = await model.pickFootprint({ existing: true });
           overlay.style.display = 'flex';
           note.textContent = pickedFootprint && pickedFootprint.points && pickedFootprint.points.length
-            ? 'Footprint selected: ' + pickedFootprint.points.length + ' points.'
-            : 'Selection cancelled.';
+            ? 'Contour selected: ' + (pickedFootprint.name || pickedFootprint.source || 'drawn line') +
+              ' (' + pickedFootprint.points.length + ' vertices).'
+            : 'No closed contour selected.';
         } catch (e) {
           overlay.style.display = 'flex';
           err.textContent = String(e?.message || e);
         }
       });
       wrap.append(btn, note);
+    } else if (field.type === 'contour') {
+      const inp = doc.createElement('select');
+      inp.style.cssText = fieldCss;
+      const none = doc.createElement('option');
+      none.value = '';
+      none.textContent = '— Select contour on plan —';
+      inp.append(none);
+      for (const c of siteContours()) {
+        const o = doc.createElement('option');
+        o.value = c.source;
+        o.textContent = c.name + ' (' + c.source + ', ' + c.points.length + ' pts)';
+        inp.append(o);
+      }
+      if (field.default !== undefined) inp.value = String(field.default);
+      wrap.append(inp);
+      readers.push([field.name, () => inp.value]);
     } else {
       const inp = doc.createElement('input');
       inp.type = field.type === 'number' ? 'number' : 'text';
       if (inp.type === 'number') inp.step = 'any';
+      if (field.placeholder) inp.placeholder = String(field.placeholder);
       inp.value = String(field.default ?? '');
       inp.style.cssText = fieldCss;
       wrap.append(inp);
@@ -1012,6 +1052,8 @@ function openScriptForm(item) {
     for (const [k, read] of readers) params[k] = read();
     if (pickedFootprint && pickedFootprint.points && pickedFootprint.points.length) {
       params.footprint = pickedFootprint.points;
+      if (pickedFootprint.source) params.source = pickedFootprint.source;
+      if (pickedFootprint.name) params.name = pickedFootprint.name;
     }
     try { await executeScript({ name: item.id, file: item.file, params, checkOnly: false }); close(); }
     catch (e) { err.textContent = String(e?.message || e); }
