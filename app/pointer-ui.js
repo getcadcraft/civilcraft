@@ -62,7 +62,8 @@ export function mountPointer(ctx) {
           if (g) { ST.drag = { kind: 'grip', g, s, last: s, moved: false, orig: JSON.stringify(g.list[g.i]) }; return; }
           ST.drag = { kind: 'revitBox', s, last: s, moved: false, ctrl: e.ctrlKey, shift: e.shiftKey }; return;
         }
-        ST.drag = { kind: 'maybe', s, last: s, moved: false, w, shift: false, alt: e.altKey, path: [s], revit: true }; return;
+        // ТЗ-004.03: in Revit mode only a held middle button (or the Shift+right fallback) pans the view.
+        ST.drag = { kind: 'none', s, last: s, moved: false, revit: true }; return;
       }
     }
     if (e.button === 2 && ctx.settings.rightEnter && !ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: false, rightEnter: true }; return; }   // 0.15 FX.1298: Settings › CivilCraft › Mouse: a right click is Enter; a right drag still pans (it starts panning once it moves)
@@ -135,7 +136,7 @@ export function mountPointer(ctx) {
     ST.snapHit = !e.altKey && (ST.pickJob || (ST.drag?.kind === 'grip' && ST.drag.moved) || dragPt || ST.mounts.job || snapsTool(ST.tool)) ? snapHere(s, ST.drag?.kind === 'grip' ? ST.drag.g.list[ST.drag.g.i] : null, dragPt ? ST.drag.pt.n : null, ST.drag?.kind === 'grip' ? (ST.drag.g.list[ST.drag.g.i - 1] || ST.drag.g.list[ST.drag.g.i + 1] || null) : null) : null;   // FX.846: perpendicular to the neighbouring vertex
     if (ST.snapHit) ST.cursor = { x: ST.snapHit.x, y: ST.snapHit.y };
     if (ST.drag) {
-      if (!ST.drag.moved && Math.hypot(s.x - ST.drag.s.x, s.y - ST.drag.s.y) > slack(e)) { clearTimeout(ST.longTimer); ST.drag.moved = true; if (ST.drag.kind === 'maybe') { ST.drag.kind = 'pan'; ui.over.classList.add('is-panning'); } else if (ST.drag.kind === 'maybe-box') ST.drag.kind = 'box'; else if (ST.drag.rightEnter) ui.over.classList.add('is-panning'); }
+      if (!ST.drag.moved && Math.hypot(s.x - ST.drag.s.x, s.y - ST.drag.s.y) > slack(e)) { clearTimeout(ST.longTimer); ST.drag.moved = true; if (ST.drag.kind === 'maybe' && !revit?.active()) { ST.drag.kind = 'pan'; ui.over.classList.add('is-panning'); } else if (ST.drag.kind === 'maybe-box') ST.drag.kind = 'box'; else if (ST.drag.rightEnter) ui.over.classList.add('is-panning'); }
       if (ST.drag.kind === 'pan' && ST.drag.moved) { view.panBy(s.x - ST.drag.last.x, s.y - ST.drag.last.y); ST.drag.last = s; }
       else if (ST.drag.kind === 'box' || ST.drag.kind === 'lasso') { ST.drag.last = s; ST.drag.path.push(s); lassoTrack(ST.drag); }
       else if (ST.drag.kind === 'grip' && ST.drag.moved) { const g = ST.drag.g; g.list[g.i].x = ST.cursor.x; g.list[g.i].y = ST.cursor.y; view.invalidateScene(); ST.project.cache.clear(); }

@@ -31,6 +31,7 @@ ok(C.mouseAction('2d', { button: 1 }) === 'pan', 'middle drag pans');
 ok(C.mouseAction('2d', { button: 0 }) === 'none' && C.mouseAction('2d', { button: 2 }) === 'none', 'left and right do not pan');
 ok(C.mouseAction('2d', { button: 2, shiftKey: true }) === 'pan', 'Shift+right fallback pans in 2D');
 ok(M.revitNav() && M.panButton(1) && !M.panButton(0) && !M.panButton(2), 'input-mouse exports Revit bindings by default');
+ok(M.revitAction('2d', { button: 1 }) === 'pan' && M.revitAction('2d', { button: 0 }) === 'none' && M.revitAction('2d', { button: 2 }) === 'none', 'only the held middle button pans the 2D view');
 ok(I.STYLES.civilcraft.mouse.pan2d.join(',') === 'middle', 'all built-in styles pan with the middle button');
 
 console.log('camera_revit_wheel_always_zoom_at_pointer_2d_3d');
