@@ -172,7 +172,7 @@ export function mountRevit(ctx) {
     const move = (ev) => {
       const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
       start.x = ev.clientX; start.y = ev.clientY;
-      if (wedge === 'zoom') { if (c) c.zoomAt(Math.exp(dy * 0.01)); else view.zoomAt(view.w / 2, view.h / 2, Math.exp(dy * 0.01)); }
+      if (wedge === 'zoom') { if (c) c.zoomAt(Math.exp(dy * 0.01)); else view.zoomAt(view.w / 2, view.h / 2, Math.exp(-dy * 0.01)); }
       else if (wedge === 'rewind') { if (dy > 0) prev(); else if (dy < 0) next(); return; }
       else if (wedge === 'pan') { if (c) c.pan(dx, dy); else view.panBy(dx, dy); }
       else if (wedge === 'orbit') { if (c) c.orbit(dx, dy, state.pivot); else view.panBy(dx, dy); }

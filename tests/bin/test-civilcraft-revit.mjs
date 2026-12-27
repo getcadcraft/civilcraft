@@ -35,7 +35,8 @@ ok(I.STYLES.civilcraft.mouse.pan2d.join(',') === 'middle', 'all built-in styles 
 
 console.log('camera_revit_wheel_always_zoom_at_pointer_2d_3d');
 ok(M.revitNav() === true && M.wheelAlwaysZoom() === false, 'Revit mode is on by default; the Legacy wheel setting stays independent');
-ok(C.wheelZoomFactor({ deltaY: -100 }) < 1 && C.wheelZoomFactor({ deltaY: 100 }) > 1, 'wheel up zooms in, down zooms out');
+ok(C.wheelZoomFactor({ deltaY: -100 }) > 1 && C.wheelZoomFactor({ deltaY: 100 }) < 1, 'wheel up zooms in (>1 in 2D), down zooms out');
+ok(near(C.wheelZoomFactor({ deltaY: -100 }) * C.wheelZoomFactor({ deltaY: 100 }), 1), 'wheel in/out are symmetric');
 ok(near(C.wheelZoomFactor({ deltaY: -100, deltaMode: 1 }), C.wheelZoomFactor({ deltaY: -1600 })), 'line-mode wheel deltas scale');
 M.setRevitNav(false);
 ok(!M.revitNav() && M.wheelAlwaysZoom() === false, 'Legacy profile restores the old bindings');

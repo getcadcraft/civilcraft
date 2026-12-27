@@ -754,7 +754,7 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
     if (revit?.active()) {   // ТЗ-007: the wheel always zooms at the pointer in 3D too
       revit.recordDebounced();
       const p = pos(e);
-      view.cam.zoomAt(wheelZoomFactor(e, wheelFactor()), p.x, p.y);
+      view.cam.zoomAt(1 / wheelZoomFactor(e, wheelFactor()), p.x, p.y);   // Camera.zoomAt takes a distance multiplier
       view.invalidate();
       return;
     }

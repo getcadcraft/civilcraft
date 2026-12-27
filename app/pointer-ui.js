@@ -99,7 +99,7 @@ export function mountPointer(ctx) {
     // ТЗ-007: Revit-specific drag gestures and Shift-ortho / alignment snapping
     if (revit?.active()) {
       const d = ST.drag;
-      if (d?.kind === 'revitZoom') { view.zoomAt(s.x, s.y, Math.exp((s.y - d.last.y) * 0.01)); d.last = s; view.invalidate(); return; }
+      if (d?.kind === 'revitZoom') { view.zoomAt(s.x, s.y, Math.exp((d.last.y - s.y) * 0.01)); d.last = s; view.invalidate(); return; }
       if (d?.kind === 'region') { d.last = s; ST.revitBox = { s: d.s, e: s, mode: 'window' }; view.invalidate(); return; }
       if (d?.kind === 'revitBox') {
         if (!d.moved && Math.hypot(s.x - d.s.x, s.y - d.s.y) > slack(e)) d.moved = true;

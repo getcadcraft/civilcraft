@@ -63,10 +63,10 @@ export function mouseAction(kind, e) {
   return 'pan';
 }
 
-/** The wheel always zooms at the pointer in Revit; scroll up / negative deltaY zooms in. */
+/** Revit wheel: scroll up / negative deltaY zooms IN → factor > 1 (PlanView.zoomAt convention). */
 export function wheelZoomFactor(e, factor = 1) {
   const dy = (Number(e?.deltaY) || 0) * (e?.deltaMode === 1 ? 16 : 1);
-  return Math.exp(dy * 0.0015 * factor);
+  return Math.exp(-dy * 0.0015 * factor);
 }
 
 /** Bounded stack of view states for Previous / Next Pan/Zoom. Independent of project Undo. */
