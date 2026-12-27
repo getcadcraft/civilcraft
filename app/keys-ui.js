@@ -6,7 +6,7 @@
  */
 import { t } from './i18n.js';
 import { nextMode } from './lasso-core.js';
-import { parseCommandBuffer } from './revit-core.js';
+import { parseCommandBuffer, layoutKey } from './revit-core.js';
 import { cycleTab } from './revit-select.js';
 
 export function mountKeys(ctx) {
@@ -32,11 +32,17 @@ export function mountKeys(ctx) {
         if (ST.tool && ST.tool !== 'select' && ST.draft?.length) {
           if (revit.cycleDrawingSnap(dir, s, ST.draft[ST.draft.length - 1], ST.snapHit, ST.shiftDown)) { e.preventDefault(); return; }
         } else if (ST.tool === 'select') {
-          const list = pickCandidates(s);
-          if (list.length) {
-            const ch = ctx.buildChain(revitEdges(), ST.revitSelected, list[0].id);
-            if (ch.partial?.length > 1) list.unshift({ kind: 'chain', key: 'chain:partial', ids: ch.partial, name: 'Chain (part)', dist: 0 });
-            if (ch.full?.length > 1) list.push({ kind: 'chain', key: 'chain:full', ids: ch.full, name: 'Chain (' + ch.full.length + ')', dist: list[0].dist || 0 });
+          // Keep the candidate list stable across Tab presses at the same pointer position, so the
+          // second Tab reaches the connected chain (Revit: Tab 1 = nearest line, Tab 2 = chain).
+          let list = ST.tabPick && Math.hypot(s.x - ST.tabPick.s.x, s.y - ST.tabPick.s.y) <= 8 ? ST.tabPick.candidates : null;
+          if (!list) {
+            list = pickCandidates(s);
+            if (list.length) {
+              const ch = ctx.buildChain(revitEdges(), ST.revitSelected, list[0].id);
+              const chain = ch.partial?.length > 1 ? { key: 'chain:partial', ids: ch.partial, name: 'Chain (part)' }
+                : ch.full?.length > 1 ? { key: 'chain:full', ids: ch.full, name: 'Chain (' + ch.full.length + ')' } : null;
+              if (chain) list.splice(1, 0, { kind: 'chain', dist: list[0].dist || 0, ...chain });
+            }
           }
           const step = cycleTab(ST.tabPick, list, dir);
           ST.tabPick = step.candidate ? { ...step.state, s, candidates: list } : null;
@@ -44,27 +50,27 @@ export function mountKeys(ctx) {
           if (step.candidate) { e.preventDefault(); say(step.candidate.name || step.candidate.label || step.candidate.kind); view.invalidate(); return; }
         }
       }
-      if (e.key === 'F8' || (e.shiftKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'w')) { e.preventDefault(); revit.run('toggleWheel'); return; }
+      if (e.key === 'F8' || e.code === 'F8' || (e.shiftKey && !e.ctrlKey && !e.altKey && layoutKey(e) === 'w')) { e.preventDefault(); revit.run('toggleWheel'); return; }
       if (e.key === 'Home') { e.preventDefault(); revit.run('home'); return; }
       if (e.ctrlKey && !e.altKey && e.key === 'ArrowLeft' && ST.revitLastSel) {
         e.preventDefault();
         const last = ST.revitLastSel; ST.sel = last.sel; ST.revitChain = last.chain; ST.revitSelected = last.list; ST.picked.clear(); refresh(); view.invalidate(); return;
       }
-      if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zA-Z]$/.test(e.key)) {
-        ST.revitBuf = ((ST.revitBuf || '') + e.key).slice(-2);
+      const ch = !e.ctrlKey && !e.metaKey && !e.altKey ? layoutKey(e) : null;
+      if (ch) {
+        ST.revitBuf = ((ST.revitBuf || '') + ch).slice(-2);
         clearTimeout(ST.revitBufTimer);
         ST.revitBufTimer = setTimeout(() => { ST.revitBuf = ''; }, 600);
         const cmd = parseCommandBuffer(ST.revitBuf);
         if (cmd) { e.preventDefault(); ST.revitBuf = ''; revit.run(cmd.command, { code: cmd.code }); return; }
       }
     }
-    const k = e.key, ctrl = e.ctrlKey || e.metaKey;
-    if (ctrl && !e.altKey && !typing(e.target) && k.toLowerCase() === 'v') { armClip('paste', e.shiftKey); return; }   // the paste event does the rest
+    const k = e.key, lk = layoutKey(e), ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && !e.altKey && !typing(e.target) && lk === 'v') { armClip('paste', e.shiftKey); return; }   // the paste event does the rest
     if (ctrl && !e.shiftKey && !e.altKey) {
-      const m = { z: 'undo', y: 'redo', s: 'save', o: 'open', p: 'pdf' }[k.toLowerCase()];
-      if (m && !(typing(e.target) && (k === 'z' || k === 'y'))) { e.preventDefault(); command(m); return; }
+      const m = { z: 'undo', y: 'redo', s: 'save', o: 'open', p: 'pdf' }[lk];
+      if (m && !(typing(e.target) && (lk === 'z' || lk === 'y'))) { e.preventDefault(); command(m); return; }
       if (typing(e.target)) return;
-      const lk = k.toLowerCase();
       if (lk === 'a') { e.preventDefault(); selectAll(); }
       else if (lk === 'd') { e.preventDefault(); duplicatePoints(); }
       else if ((lk === 'c' || lk === 'x') && !hasTextSelection()) armClip(lk === 'c' ? 'copy' : 'cut');   // the copy/cut event does the rest
@@ -93,13 +99,13 @@ export function mountKeys(ctx) {
     if (k === 'Enter' && ST.draft.length) { e.preventDefault(); finishDraft(); return; }
     if (k === 'Backspace' && ST.flMid) { e.preventDefault(); ST.flMid = null; view.invalidate(); return; }   // 0.6 WL.24: the curve point first
     if (k === 'Backspace' && ST.draft.length) { e.preventDefault(); ST.draft.pop(); if (ST.draft.length) delete ST.draft[ST.draft.length - 1].b; view.invalidate(); return; }
-    if (k.toLowerCase() === 'c' && ST.tool === 'feature' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFlArc(); return; }   // 0.6 WL.24
-    if (k.toLowerCase() === 'r' && ST.tool === 'feature' && ST.flArc && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ctx.flRadiusPick(); return; }   // 0.12 SU.2168: the radius from a point on the curve
+    if (lk === 'c' && ST.tool === 'feature' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFlArc(); return; }   // 0.6 WL.24
+    if (lk === 'r' && ST.tool === 'feature' && ST.flArc && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ctx.flRadiusPick(); return; }   // 0.12 SU.2168: the radius from a point on the curve
     // FX.801: the Mac's Delete key sends Backspace: on the plan it deletes the selected points too
     if (k === 'Delete' || (k === 'Backspace' && (e.target === ui.prof || (e.target === ui.over && ST.picked.size && !ST.draft.length)))) { e.preventDefault(); command('delete'); return; }
-    const keyCmd = { m: 'measure', v: 'select', a: 'alignment', g: 'pad', p: 'pipe', b: 'breakline', o: 'boundary', r: 'profile', f: 'fit', d: 'view3d', x: 'sections', l: 'feature', e: 'grades' }[k.toLowerCase()];
-    if (keyCmd && !e.shiftKey && !(revit?.active() && keyCmd === 'fit')) { e.preventDefault(); command(keyCmd); return; }   // ТЗ-007: Zoom to Fit is ZE / double middle button
-    if (k.toLowerCase() === 'i') { if (ui.profPanel.hidden) showProfile(true); setPviAdd(ui.pviAdd.getAttribute('aria-pressed') !== 'true'); return; }
+    const keyCmd = { m: 'measure', v: 'select', a: 'alignment', g: 'pad', p: 'pipe', b: 'breakline', o: 'boundary', r: 'profile', f: 'fit', d: 'view3d', x: 'sections', l: 'feature', e: 'grades' }[lk];
+    if (keyCmd && !e.shiftKey && !(revit?.active() && keyCmd === 'fit')) { e.preventDefault(); command(keyCmd); return; }   // ТЗ-004.03: Zoom to Fit is ZE / double middle button
+    if (lk === 'i') { if (ui.profPanel.hidden) showProfile(true); setPviAdd(ui.pviAdd.getAttribute('aria-pressed') !== 'true'); return; }
     if (e.target === ui.over && !revit?.active()) {   // ТЗ-007: arrow keys and +/- do not move the camera in Revit mode
       const step = 60;
       const pan = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[k];

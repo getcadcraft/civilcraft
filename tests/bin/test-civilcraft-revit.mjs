@@ -20,6 +20,7 @@ const { Camera } = await imp('camera.js');
 const M = await imp('input-mouse.js');
 const I = await imp('input-civilcraft.js');
 const { mountRevit } = await imp('revit-ui.js');
+const { mountPointer } = await imp('pointer-ui.js');
 const { REVIT_ORIENT_VIEWS } = await imp('viewcube.js');
 
 let pass = 0, fail = 0;
@@ -57,6 +58,11 @@ for (const k of ['ZE', 'ZF', 'ZX']) ok(C.REVIT_NAV_COMMANDS[k] === 'zoomFit', k 
 for (const [k, cmd] of Object.entries(C.REVIT_NAV_COMMANDS)) ok(C.parseCommandBuffer(k.toLowerCase())?.command === cmd, k + ' parses without Enter');
 for (const [k, cmd] of Object.entries(C.REVIT_SNAP_OVERRIDES)) ok(C.parseCommandBuffer(k)?.kind === 'snap' && C.parseCommandBuffer(k).command === cmd, k + ' snap override parses');
 ok(C.parseCommandBuffer('AB') === null, 'unassigned pairs are ignored');
+ok(C.layoutKey({ code: 'KeyZ', key: 'я' }) === 'z' && C.layoutKey({ code: 'KeyE', key: 'у' }) === 'e'
+  && C.layoutKey({ code: 'KeyW', key: 'ц' }) === 'w' && C.layoutKey({ code: 'KeyS', key: 'ы' }) === 's',
+  'Latin shortcuts work with a Russian keyboard layout (physical e.code)');
+ok(C.parseCommandBuffer(C.layoutKey({ code: 'KeyZ', key: 'я' }) + C.layoutKey({ code: 'KeyE', key: 'у' }))?.command === 'zoomFit',
+  'ZE typed on a Russian layout still means Zoom to Fit');
 
 console.log('camera_revit_zoom_history_prev_next_no_project_undo');
 const hist = new C.RevitNavHistory(3);
@@ -210,6 +216,42 @@ ok(S.mergeSelection(box, [], S.selectionMode({ ctrl: true })).join(',') === box.
 ok(S.mergeSelection(box, [], S.selectionMode({ shift: true })).join(',') === box.join(','), 'Shift+click on empty space keeps the selection');
 ok(S.mergeSelection(box, [], S.selectionMode({})).length === 0, 'plain click on empty space clears the selection');
 ok(S.boxMode({ x: 0, y: 0 }, { x: -5, y: 2 }) === 'crossing', 'right→left box is crossing');
+
+console.log('revit_middle_pan_and_draw_click_pointer_handlers');
+{
+  const handlers = new Map(), winHandlers = new Map();
+  const target = {
+    addEventListener(t, fn) { (handlers.get(t) || handlers.set(t, []).get(t)).push(fn); },
+    focus() {}, setPointerCapture() {},
+    getBoundingClientRect() { return { left: 0, top: 0, width: 1200, height: 900 }; },
+    classList: { add() {}, remove() {} },
+  };
+  const prevWin = globalThis.window;
+  globalThis.window = { addEventListener(t, fn) { (winHandlers.get(t) || winHandlers.set(t, []).get(t)).push(fn); }, removeEventListener(t, fn) { const l = winHandlers.get(t); if (l) winHandlers.set(t, l.filter((x) => x !== fn)); } };
+  const fire = (map, t, e) => { for (const fn of map.get(t) || []) fn(e); };
+  let panCalls = 0, clickCalls = 0, records = 0;
+  const ST = { tool: 'feature', draft: [], drag: null, pickJob: null, mounts: { job: null }, cursorScreen: { x: 100, y: 100 }, cursor: { x: 0, y: 0 }, snapHit: null, picked: new Set(), sel: null, selPvi: -1, project: { state: { features: [], alignments: [], pads: [], parcels: [] }, pointTable: { blocks: [] } }, pinch: null };
+  const view = { w: 1200, h: 900, zoom: 1, panBy() { panCalls++; }, invalidate() {}, toWorld: (x, y) => ({ x, y }), viewBounds: () => ({ minX: 0, maxX: 0, minY: 0, maxY: 0 }) };
+  const ctx = {
+    ST, ui: { over: target }, view, say() {}, refresh() {}, finishDraft() {}, syncDraftBar() {},
+    pointers: new Map(), LONG_MS: 500, slack: () => 4, gripR: () => 6, local: (e) => ({ x: e.clientX, y: e.clientY }),
+    updateStatus() {}, nearestPoint: () => null, gripAt: () => null, snapHere: () => ({ x: 100, y: 100 }),
+    lassoTrack() {}, boxSelect() {}, lassoPick() {}, click() { clickCalls++; },
+    revit: { active: () => true, record() { records++; }, recordDebounced() {}, run() {}, state: {}, drawingCursor: (s, from, raw) => raw || { x: s.x, y: s.y, kind: 'free' }, cycleDrawingSnap() { return false; } },
+    pickCandidates: () => [], elementBoxPick: () => false, selectRevit() {},
+    settings: {}, rightEnter: false,
+  };
+  mountPointer(ctx);
+  const ev = (button, x, y) => ({ button, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y, altKey: false, shiftKey: false, ctrlKey: false, preventDefault() {}, stopPropagation() {} });
+  fire(handlers, 'pointerdown', ev(0, 100, 100));
+  fire(handlers, 'pointerup', ev(0, 100, 100));
+  ok(clickCalls === 1 && panCalls === 0, 'left click with a drawing tool starts the line without panning');
+  fire(handlers, 'pointerdown', ev(1, 100, 100));
+  fire(winHandlers, 'pointermove', ev(-1, 230, 190));   // WebKitGTK middle autoscroll reports button=-1 on window
+  fire(winHandlers, 'pointerup', ev(1, 230, 190));
+  ok(panCalls === 1 && ST.drag === null && records === 1, 'held middle button pans once via window pointermove and records view history');
+  globalThis.window = prevWin;
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

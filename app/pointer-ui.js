@@ -47,7 +47,7 @@ export function mountPointer(ctx) {
     // left starts a window/crossing element box in Select or a Zoom In Region drag.
     if (revit?.active() && e.pointerType !== 'touch') {
       const act = revitAction('2d', e);
-      if (act === 'pan') { ST.drag = { kind: 'pan', s, last: s, moved: true, revit: true }; ui.over.classList.add('is-panning'); return; }
+      if (act === 'pan') { e.preventDefault(); ST.drag = { kind: 'pan', s, last: s, moved: true, revit: true }; ui.over.classList.add('is-panning'); return; }
       if (act === 'zoom') { e.preventDefault(); ST.drag = { kind: 'revitZoom', s, last: s, moved: true }; return; }
       if (e.button === 1) { if (e.detail >= 2) revit.run('zoomFit'); return; }
       if (e.button === 2) {
@@ -62,8 +62,9 @@ export function mountPointer(ctx) {
           if (g) { ST.drag = { kind: 'grip', g, s, last: s, moved: false, orig: JSON.stringify(g.list[g.i]) }; return; }
           ST.drag = { kind: 'revitBox', s, last: s, moved: false, ctrl: e.ctrlKey, shift: e.shiftKey }; return;
         }
-        // ТЗ-004.03: in Revit mode only a held middle button (or the Shift+right fallback) pans the view.
-        ST.drag = { kind: 'none', s, last: s, moved: false, revit: true }; return;
+        // ТЗ-004.03: keep 'maybe' so pointerup still dispatches the drawing click;
+        // the maybe -> pan conversion is blocked for Revit mode in pointermove.
+        ST.drag = { kind: 'maybe', s, last: s, moved: false, w, shift: false, alt: e.altKey, path: [s], revit: true }; return;
       }
     }
     if (e.button === 2 && ctx.settings.rightEnter && !ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: false, rightEnter: true }; return; }   // 0.15 FX.1298: Settings › CivilCraft › Mouse: a right click is Enter; a right drag still pans (it starts panning once it moves)
@@ -137,7 +138,7 @@ export function mountPointer(ctx) {
     if (ST.snapHit) ST.cursor = { x: ST.snapHit.x, y: ST.snapHit.y };
     if (ST.drag) {
       if (!ST.drag.moved && Math.hypot(s.x - ST.drag.s.x, s.y - ST.drag.s.y) > slack(e)) { clearTimeout(ST.longTimer); ST.drag.moved = true; if (ST.drag.kind === 'maybe' && !revit?.active()) { ST.drag.kind = 'pan'; ui.over.classList.add('is-panning'); } else if (ST.drag.kind === 'maybe-box') ST.drag.kind = 'box'; else if (ST.drag.rightEnter) ui.over.classList.add('is-panning'); }
-      if (ST.drag.kind === 'pan' && ST.drag.moved) { view.panBy(s.x - ST.drag.last.x, s.y - ST.drag.last.y); ST.drag.last = s; }
+      if (ST.drag.kind === 'pan' && ST.drag.moved && !ST.drag.revit) { view.panBy(s.x - ST.drag.last.x, s.y - ST.drag.last.y); ST.drag.last = s; }
       else if (ST.drag.kind === 'box' || ST.drag.kind === 'lasso') { ST.drag.last = s; ST.drag.path.push(s); lassoTrack(ST.drag); }
       else if (ST.drag.kind === 'grip' && ST.drag.moved) { const g = ST.drag.g; g.list[g.i].x = ST.cursor.x; g.list[g.i].y = ST.cursor.y; view.invalidateScene(); ST.project.cache.clear(); }
       else if (ST.drag.kind === 'ptable' && ST.drag.moved) ctx.ptUi.drag.move(view.toWorld(s.x, s.y));
@@ -201,6 +202,26 @@ export function mountPointer(ctx) {
     if (revit?.active() && e.button === 1) { e.preventDefault(); revit.run('zoomFit'); return; }
     if (ST.tool !== 'select' && ST.draft.length) { e.preventDefault(); ST.draft.pop(); finishDraft(); }
   });
+  // WebKitGTK/GTK's middle-button autoscroll retargets pointermove to window with button=-1,
+  // bypassing ui.over. Drive the middle-button pan from window-level events using our own drag state.
+  window.addEventListener('pointermove', (e) => {
+    const d = ST.drag;
+    if (!revit?.active() || !d || d.kind !== 'pan' || !d.revit) return;
+    const s = local(e);
+    view.panBy(s.x - d.last.x, s.y - d.last.y);
+    d.last = s;
+    view.invalidate();
+  }, true);
+  const endMiddlePan = (e) => {
+    if (e.button !== 1) return;
+    const d = ST.drag;
+    if (d && d.kind === 'pan' && d.revit) { ST.drag = null; ui.over.classList.remove('is-panning'); revit?.record(); }
+  };
+  window.addEventListener('pointerup', endMiddlePan, true);
+  window.addEventListener('pointercancel', endMiddlePan, true);
+  window.addEventListener('mousedown', (e) => { if (e.button === 1 && revit?.active()) e.preventDefault(); }, true);
+  window.addEventListener('auxclick', (e) => { if (e.button === 1 && revit?.active()) e.preventDefault(); }, true);
+
   const padDetector = new PadDetector();
   ui.over.addEventListener('wheel', (e) => {
     e.preventDefault();
