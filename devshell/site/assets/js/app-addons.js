@@ -37,17 +37,38 @@ export async function boot(cfg) {
     importers: new Map(), exporters: new Map(), listeners: new Set(),
     changed() { for (const fn of this.listeners) { try { fn(); } catch { /* app */ } } },
   };
+  let pluginHost = null;
+  if (cfg.app === 'civilcraft') {
+    try {
+      const toolsMod = await import(new URL('addon-tools/addon-tools-hub.js', new URL(cfg.build, location.href)).href);
+      toolsMod.installToolHub({ app: cfg.app });
+    } catch (e) { try { console.warn('add-on tools hub:', e); } catch { /* no console */ } }
+    // ТЗ-004.01: install the plugin host (identity, ABI, scripts, storage, net, process, updates, reports).
+    try {
+      const phTag = document.getElementById('cc-plugin-host');
+      const phCfg = phTag ? JSON.parse(phTag.textContent) : {};
+      const hostMod = await import(new URL('plugin-host/index.js', new URL(cfg.build, location.href)).href);
+      pluginHost = hostMod.installPluginHost({ app: cfg.app, config: { ...phCfg, bundledOnly: !!(window.ccEdition && window.ccEdition.addons === 'bundled') } });
+      registry.pluginHost = pluginHost;
+    } catch (e) { try { console.warn('plugin host:', e); } catch { /* no console */ } }
+  }
   const loader = new mod.AddonLoader({
     app: cfg.app, appName: cfg.appName, apiVersion: cfg.apiVersion || SHARED_API_VERSION,
+    ...(pluginHost ? { abi: pluginHost.abi, pluginHost } : {}),
     base: new URL('addons/', new URL(cfg.build, location.href)).href,
     // No addons/index.json in the build: do not ask for it (a 404 would land in the console of every app).
     fetchJson: cfg.bundled ? undefined : async (u) => (/\/addons\/index\.json$/.test(u) ? null : fetchJsonQuiet(u)),
-    makeApi: (base, addon) => mod.sharedApi(base, addon, registry),
+    makeApi: (base, addon) => {
+      const shared = mod.sharedApi(base, addon, registry);
+      return pluginHost ? { ...shared, ...pluginHost.apiFor(addon) } : shared;
+    },
     ...(trust && trust.bundledOnly && trust.bundledOnly() ? { packages: trust.NO_PACKAGES } : {}),   // a store build (A.11, session addons)
   });
   const api = {
     ...(typeof mod.hostApi === 'function' ? mod.hostApi(registry) : {}),   // rules(), onRules(), setModelHost(), modelChanged() — the app attaches its model (add-on API 1.4)
     loader,
+    reload: (id) => loader.reloadAddon(id),
+    openSettings: (id) => mod.openAddonSettings(id),
     list: () => loader.list(),
     installPackage: (p) => loader.installPackage(p),
     uninstall: (id) => loader.uninstall(id),
@@ -56,9 +77,16 @@ export async function boot(cfg) {
     importerFor: (name) => { const n = String(name || '').toLowerCase(); return [...registry.importers.values()].find((e) => e.extensions.some((x) => n.endsWith(x))) || null; },
     onChange: (fn) => { registry.listeners.add(fn); loader.on(fn); return () => registry.listeners.delete(fn); },
   };
-  window.ccAddons = api;
+  // Persist signed add-on packages in the loader's store so in-app updates survive a restart.
+  if (pluginHost && typeof pluginHost.setUpdateStore === 'function') pluginHost.setUpdateStore(loader.packages);
+  window.ccAddons = { ...api, ...(pluginHost ? { pluginHost } : {}) };
+  if (window.ccAddonTools && window.ccAddonTools.hub) window.ccAddonTools.hub.setLoader(loader);
   await loader.start();
-  return api;
+  // Silent signed startup check + in-app install (origin comes from local config, never from code).
+  if (pluginHost && typeof pluginHost.autoUpdate === 'function') {
+    pluginHost.autoUpdate(loader).catch((e) => { try { console.warn('add-on auto-update:', e); } catch { /* quiet */ } });
+  }
+  return window.ccAddons;
 }
 async function fetchJsonQuiet(u) { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } }
 

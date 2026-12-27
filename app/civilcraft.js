@@ -1011,7 +1011,34 @@ function init(root) {
   };
   // The add-on host (add-on API 1.4, addons.js): the open project, for the Building regulations add-on's checks. `project` is replaced when a project is
   // opened, so the host reads the variable each time.
-  window.ccAddonModel = { current: () => ({ name: ST.project.state.name || '' }), read: (fn) => fn(ST.project) };
+  window.ccAddonModel = {
+    current: () => ({ name: ST.project.state.name || '', file: ST.project.pointsFile || '' }),
+    read: (fn) => fn(ST.project),
+    /** Replaces the project's survey points in one undoable step and rebuilds the existing-ground TIN. */
+    setTopography: (points, file = '') => {
+      const p = ST.project;
+      if (!p || !Array.isArray(points) || !points.length || points.length > 200000) {
+        return { ok: false, error: 'invalid topography points' };
+      }
+      const clean = [];
+      for (const r of points) {
+        if (!r || typeof r !== 'object') return { ok: false, error: 'invalid point row' };
+        const x = Number(r.x), y = Number(r.y), z = (r.z === null || r.z === undefined || r.z === '') ? null : Number(r.z);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || (z !== null && !Number.isFinite(z))) {
+          return { ok: false, error: 'invalid point coordinates' };
+        }
+        clean.push({ n: String(r.n ?? clean.length + 1), x, y, z, d: String(r.d ?? 'GRD') });
+      }
+      const changed = p.editPointTable('Topography from coordinates', (ed) => {
+        ed.removeWhere(() => true);
+        ed.add(clean);
+      });
+      if (changed === false) return { ok: false, error: 'topography edit was cancelled' };
+      p.rebuildDerived();
+      window.dispatchEvent(new CustomEvent('cc-addon-model-changed', { detail: { why: 'topography' } }));
+      return { ok: true, count: clean.length, file: String(file || '') };
+    },
+  };
   // Autosave (0.4 1.2; app-autosave.js): the project is the document; its copy is the project file's JSON, written ~2 s
   // after changes stop while it has unsaved work. A new or opened project replaces it (the old copy goes: the person kept
   // or discarded that work on purpose).
@@ -1634,6 +1661,8 @@ function init(root) {
     saveProject, exportDwg, changed: () => { refresh(); view.invalidateScene(); view.invalidate(); },
     files: fileHost.control.files, download,
   })) fileHost.control.tool(def);
+  import('./addon-tools/browser-hub.js').then((m) => m.registerHubTools(fileHost.control, { project: () => ST.project }))
+    .catch((e) => console.warn('add-on tools hub:', e));
   { const reg = () => window.ccProblems?.registerTools?.(fileHost.control); if (window.ccProblems) reg(); else document.addEventListener('cc-problems-ready', reg, { once: true }); }   // problems-08's mount line: the Problems tools for assistants
   for (const def of landscapeTools({ project: () => ST.project, seed: () => lsUi.seedSpecies(), changed: () => { refresh(); view.invalidateScene(); view.invalidate(); } })) fileHost.control.tool(def);   // 0.7 LD.8
   for (const def of siteGenTools({ project: () => ST.project, seed: () => lsUi.seedSpecies(), zAt: groundExisting, changed: () => { refresh(); view.invalidateScene(); view.invalidate(); } })) fileHost.control.tool(def);   // 0.10 SU.1815 + SU.1814b

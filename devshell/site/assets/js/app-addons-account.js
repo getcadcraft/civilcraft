@@ -1043,16 +1043,45 @@ export function fileResultText(r, t = defaultT) {
 export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library', win = typeof window !== 'undefined' ? window : null, fromFile = null, loader = null } = {}) {
   const doc = el.ownerDocument;
   const mk = (tag, text, cls) => { const n = doc.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
-  const btn = (text, cls, fn) => { const b = mk('button', text, cls); b.type = 'button'; b.addEventListener('click', fn); return b; };
+  const btn = (text, cls, fn, attrs) => { const b = mk('button', text, cls); b.type = 'button'; if (attrs) for (const [k, v] of Object.entries(attrs)) b.setAttribute(k, v); b.addEventListener('click', fn); return b; };
   const why = { major: t('addons.account.why.major', 'a new major version'), permissions: t('addons.account.why.permissions', 'it asks for more permissions'), pin: t('addons.account.why.pin', 'you pinned another version'), channel: t('addons.account.why.channel', 'it is a lab version') };
   const reasonText = { 'no-package': t('addons.account.r.nopackage', 'the library has no download for it yet'), hash: t('addons.account.r.hash', 'a file did not match its checksum'), offline: t('addons.account.r.offline', 'you are offline'), write: t('addons.account.r.write', 'this device could not store it') };
   const nameOf = (id) => { const it = acc.items.find((x) => x.id === id); return (it && it.name) || id; };
-  let updates = null, sizes = {}, note = null, msg = '';
+  let updates = null, localUpdates = null, sizes = {}, note = null, msg = '';
   const sizeText = (id) => (sizes[id] && sizes[id].bytes ? ' · ' + t('addons.account.upsize', '{size} to download', { size: downloadSize(sizes[id].bytes) }) : '');
   const say = (m) => { msg = m; if (note) note.textContent = m; };
   // Owner 2026-12-13 (a Revit reader fix packaged as 0.1.7 did not reach an open lab): the button asks the site first. checkUpdates() alone compares
   // with the list of the last sync, up to SYNC_EVERY_MS old, so a version published since then was never found. Offline or signed out: the kept list.
-  const checkUpdates = async () => { say(t('addons.account.checking', 'Checking…')); try { await acc.sync(); } catch { /* the kept list */ } updates = await acc.checkUpdates(); try { sizes = await acc.updateSizes([...updates.auto, ...updates.confirm].map((u) => u.id)); } catch { sizes = {}; } say(''); draw(); };
+  const checkLocalPluginUpdates = async () => {
+    const out = [];
+    if (!loader || typeof loader.list !== 'function') return out;
+    for (const a of loader.list().filter((x) => x.manifest && x.manifest.plugin)) {
+      const from = String(a.version || a.manifest.version || '');
+      const feed = a.manifest.update && a.manifest.update.url ? a.manifest.update.url : 'https://civilcraft-scripts.pages.dev/latest.json';
+      try {
+        const r = await fetch(feed, { cache: 'no-store', credentials: 'omit' });
+        if (!r.ok) continue;
+        const f = await r.json();
+        const to = String(f.version || '');
+        const parts = (s) => String(s || '').split('.').map((n) => parseInt(n, 10) || 0);
+        const x = parts(to), y = parts(from);
+        let newer = false;
+        for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) { newer = (x[i] || 0) > (y[i] || 0); break; }
+        if (newer) out.push({ id: a.id, name: a.manifest.name || a.id, from, to,
+          cmd: 'curl -fsSL https://civilcraft-scripts.pages.dev/install.sh | bash' });
+      } catch { /* feed unavailable: leave the local plugin out of the update list */ }
+    }
+    return out;
+  };
+  const checkUpdates = async () => {
+    say(t('addons.account.checking', 'Checking…'));
+    try { await acc.sync(); } catch { /* the kept list */ }
+    const [lib, local] = await Promise.all([acc.checkUpdates(), checkLocalPluginUpdates()]);
+    updates = lib;
+    localUpdates = local;
+    try { sizes = await acc.updateSizes([...updates.auto, ...updates.confirm].map((u) => u.id)); } catch { sizes = {}; }
+    say(''); draw();
+  };
   // what the account can do with one add-on: the newer version on offer, keep a version, stable or lab versions, Remove. For the loader's row (a = its entry) or a loose one.
   const refreshRows = () => { try { if (loader && typeof loader.changed === 'function') loader.changed(); } catch { /* the rows stay as they were */ } };
   const itemControls = (it, a, split = false) => {
@@ -1095,6 +1124,10 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
   };
   if (loader) loader.rowExtras = (a) => { const it = acc.items.find((x) => x.id === a.id); return it ? itemControls(it, a) : []; };
   let lastSig = '';
+  // Keep the Account > Add-ons section (including local ABI 1 versions) in sync after a hot reload.
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('cc-addons-reloaded', () => draw());
+  }
   const draw = () => {
     const keeps = [...el.children].filter((c) => c.hasAttribute && c.hasAttribute('data-keep'));   // the loader's list and the Add-on options live INSIDE this section: they stay while it is drawn again
     el.textContent = '';
@@ -1150,9 +1183,18 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
     const up = mk('div', null, 'mb-2');
     up.appendChild(mk('strong', t('addons.account.updates', 'Updates'), 'd-block'));
     if (!updates) up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn-line btn-sm-cc', checkUpdates));
-    else if (!updates.auto.length && !updates.confirm.length) { up.appendChild(mk('p', t('addons.account.uptodate', 'Everything is up to date.'), 'small mb-1')); up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn-line btn-sm-cc', checkUpdates)); }
+    else if (!updates.auto.length && !updates.confirm.length && !(localUpdates && localUpdates.length)) { up.appendChild(mk('p', t('addons.account.uptodate', 'Everything is up to date.'), 'small mb-1')); up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn-line btn-sm-cc', checkUpdates)); }
     else {
       const ul2 = mk('ul', null, 'list-unstyled small mb-1');
+      if (localUpdates) for (const u of localUpdates) {
+        const li = mk('li', u.name + ': ' + u.from + ' to ' + u.to + ' — run ');
+        li.appendChild(mk('code', u.cmd));
+        li.appendChild(doc.createTextNode(' '));
+        li.appendChild(btn('Copy', 'btn-line btn-sm-cc', async () => {
+          try { await navigator.clipboard.writeText(u.cmd); say('Copied'); } catch { say('Select the command to copy'); }
+        }));
+        ul2.appendChild(li);
+      }
       for (const u of updates.auto) ul2.appendChild(mk('li', t('addons.account.upauto', '{name}: {from} to {to}', { name: nameOf(u.id), from: u.from, to: u.to }) + sizeText(u.id)));
       for (const u of updates.confirm) ul2.appendChild(mk('li', t('addons.account.upask', '{name}: {from} to {to}. Needs your yes because {why}.', { name: nameOf(u.id), from: u.from, to: u.to, why: why[u.why] || u.why }) + (u.added && u.added.length ? ' (' + u.added.join(', ') + ')' : '') + sizeText(u.id)));
       up.appendChild(ul2);
@@ -1166,6 +1208,33 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
       up.appendChild(doc.createTextNode(' '));
       up.appendChild(btn(t('addons.account.rollback', 'Roll back'), 'btn-line btn-sm-cc', async () => { const r = await acc.rollBack(all); say(r.back.length ? t('addons.account.rolledback', 'Back to {list}.', { list: r.back.join(', ') }) : t('addons.account.nothingback', 'Nothing to roll back.')); }));
     }
+    // Local ABI 1 script plugins are not Library packages: show their version, one-command
+    // update and hot reload next to the Library "Updates" block.
+    if (loader && typeof loader.list === 'function') {
+      for (const a of loader.list().filter((x) => x.manifest && x.manifest.plugin)) {
+        const box = mk('div', null, 'mb-2');
+        box.appendChild(mk('strong', (a.manifest.name || a.id) + ' v' + (a.version || a.manifest.version || ''), 'd-block'));
+        const line = mk('p', null, 'small mb-1');
+        const cmd = 'curl -fsSL https://civilcraft-scripts.pages.dev/install.sh | bash';
+        line.appendChild(doc.createTextNode('Update: '));
+        line.appendChild(mk('code', cmd));
+        line.appendChild(doc.createTextNode(' '));
+        line.appendChild(btn('Copy', 'btn-line btn-sm-cc', async () => {
+          try { await navigator.clipboard.writeText(cmd); say('Copied'); } catch { say('Select the command to copy'); }
+        }));
+        line.appendChild(doc.createTextNode(' '));
+        line.appendChild(btn('Reload plugin', 'btn-line btn-sm-cc', async () => {
+          try {
+            const r = window.ccAddons && typeof window.ccAddons.reload === 'function'
+              ? await window.ccAddons.reload(a.id)
+              : await loader.reloadAddon(a.id);
+            say(r && r.ok ? 'Reloaded ' + a.id + ' v' + (r.version || '') : 'Reload failed');
+          } catch (e) { say('Reload failed: ' + (e && e.message || e)); }
+        }));
+        box.appendChild(line);
+        el.appendChild(box);
+      }
+    }
     el.appendChild(up);
     note = mk('p', msg, 'small');
     note.setAttribute('role', 'status');
@@ -1173,6 +1242,49 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
     // owner 2026-11-22: small buttons, the three actions on one row (they had stretched across Settings at the site's page-button size)
     const actions = mk('div', null, 'shell-acc-actions');
     el.appendChild(actions);
+    // T11: Enable all / Disable all, using AddonLoader.setEnabled only and dependency order.
+    const bulkToggle = async (enabled) => {
+      const L = win && win.ccAddons && win.ccAddons.loader;
+      if (!L || typeof L.setEnabled !== 'function') { say(t('addons.account.bulk.noLoader', 'Add-ons are not ready yet.')); return; }
+      if (!enabled && typeof win.confirm === 'function' && !win.confirm('Turn off all add-ons?')) return;
+      say(t('addons.account.bulk.working', '{what} all add-ons…', { what: enabled ? 'Enabling' : 'Disabling' }));
+      const entries = (L.list ? L.list() : []).slice();
+      const byId = new Map(entries.map((x) => [x.id, x]));
+      const order = [], seen = new Set();
+      const visit = (e) => {
+        if (!e || seen.has(e.id)) return;
+        seen.add(e.id);
+        const needs = Array.isArray(e.manifest?.needs) ? e.manifest.needs : [];
+        for (const d of needs) visit(byId.get(typeof d === 'string' ? d : d && d.id));
+        order.push(e);
+      };
+      for (const e of entries) visit(e);
+      const list = enabled ? order : order.slice().reverse();
+      const activeNow = new Set(entries.filter((x) => x.state === 'active' || x.state === 'ready').map((x) => x.id));
+      const done = [], failed = [], skipped = [], reload = [];
+      for (const e of list) {
+        if (e.state === 'refused') { skipped.push(e.id + ' (refused)'); continue; }
+        // Check dependents against the live active set: dependents turned off earlier in this
+        // reverse-order pass no longer keep a dependency from being switched off.
+        if (!enabled && activeNow.has(e.id) && entries.some((x) => activeNow.has(x.id) && x.id !== e.id
+          && (Array.isArray(x.manifest?.needs) ? x.manifest.needs : []).some((d) => (typeof d === 'string' ? d : d && d.id) === e.id))) {
+          skipped.push(e.id + ' (required by another add-on)'); continue;
+        }
+        const want = enabled ? (e.state !== 'active' && e.state !== 'ready') : activeNow.has(e.id);
+        if (!want) continue;
+        try {
+          const r = await L.setEnabled(e.id, enabled);
+          if (r === false) failed.push(e.id);
+          else { done.push(e.id); if (e.reloadNeeded) reload.push(e.id); if (!enabled) activeNow.delete(e.id); }
+        } catch (err) { failed.push(e.id); }
+        say(t('addons.account.bulk.progress', '{what} all: {n} of {total}…', { what: enabled ? 'Enabling' : 'Disabling', n: done.length + failed.length, total: list.length }));
+      }
+      say(t('addons.account.bulk.done', 'Changed {n}, failed {f}, skipped {s}.', { n: done.length, f: failed.length, s: skipped.length })
+        + (reload.length ? ' ' + t('addons.account.bulk.reload', 'Reload to finish: {list}.', { list: reload.join(', ') }) : ''));
+      draw();
+    };
+    actions.appendChild(btn(t('addons.account.bulk.enableAll', 'Enable all'), 'btn-line btn-sm-cc', () => bulkToggle(true), { 'data-addons-bulk': 'on' }));
+    actions.appendChild(btn(t('addons.account.bulk.disableAll', 'Disable all'), 'btn-line btn-sm-cc', () => bulkToggle(false), { 'data-addons-bulk': 'off' }));
     const a = mk('a', t('addons.account.browse', 'Browse the Library'), 'btn-plot btn-sm-cc');
     a.href = browseUrl; a.target = '_blank'; a.rel = 'noopener';
     actions.appendChild(a);
