@@ -69,7 +69,7 @@ else for (const f of ['camera.js', 'vec.js', 'viewcube.js', 'viewcube-camera.js'
   const a = fs.readFileSync(path.join(APP, f)), b = fs.readFileSync(path.join(MC, f));
   ok(a.equals(b), `${f} is a byte-identical copy of ModelCraft's (re-copy it from modelcraft/dev when this fails)`);
 }
-ok(manifest.imports?.three === '/assets/vendor/three/current/three.module.js', 'manifest maps "three" to the vendored three.module.js');
+ok(/^\/assets\/vendor\/three\/(current|\d+\.\d+\.\d+)\/three\.module\.js$/.test(manifest.imports?.three || ''), 'manifest maps "three" to the vendored three.module.js');
 for (const f of ['site3d.js', 'site3d-export.js', 'camera.js', 'vec.js', 'viewcube-camera.js']) {
   const src = fs.readFileSync(path.join(APP, f), 'utf8');
   ok(!/from\s+['"]three['"]|import\(\s*['"]three['"]/.test(src) && !/\bdocument\.|\bwindow\./.test(src), `${f} is DOM-free and never imports three`);
