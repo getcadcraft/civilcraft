@@ -4,7 +4,7 @@
  * install(host) registers an opener for .dwg / .dxf (Open, drop, GIS › Import) and the command 'cad-open'.
  *
  * The drawing is read in the browser (nothing is uploaded): DWG by cc-dwg in a worker (dwg/read-async.js), DXF by
- * dxf-model.js — both loaded on first use. The dialog lists the drawing's layers that hold linework (lines, closed
+ * dxf-model.js in a worker (dxf-read.js) — both loaded on first use. The dialog lists the drawing's layers that hold linework (lines, closed
  * shapes, points; with or without elevations), the drawing units and what they become, and for each layer an optional
  * "Use for the surface" (breaklines from the lines' own elevations or their ELEV, the boundary, survey points — the same
  * choices as a GIS layer's). Add = the chosen layers become GIS layers (one undo step), then each chosen use is one
@@ -60,10 +60,9 @@ export async function install(host) {
     try {
       if (/\.dxf$/i.test(f.name)) {
         let m;
-        try { m = await import('./dxf-model.js'); } catch { host.say(t('cad.ui.no.reader')); return null; }
-        const text = await f.text();
-        if (/^\s*AutoCAD Binary DXF/.test(text.slice(0, 32))) { host.say(t('cad.ui.binary.dxf', { file: f.name })); return null; }
-        return m.readDxfModel(text);
+        try { m = await import('./dxf-read.js'); } catch { host.say(t('cad.ui.no.reader')); return null; }
+        if (/^\s*AutoCAD Binary DXF/.test(await f.slice(0, 32).text())) { host.say(t('cad.ui.binary.dxf', { file: f.name })); return null; }
+        return await m.readDxfAsync(f);
       }
       let m;
       try { m = await import('./dwg/read-async.js'); } catch { host.say(t('cad.ui.no.reader')); return null; }
