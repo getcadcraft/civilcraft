@@ -290,9 +290,6 @@ function init(root) {
     get hotPoint() { return hotPoint; },
   });
   view.drawOverlay = drawOverlay;
-  // ТЗ-007: Revit navigation / drawing / selection controller (shared with pointer, keys and 3D).
-  const revit = mountRevit({ ST, view, say, fitAll, is3D: () => is3D(), getView3D: () => view3d });
-  window.ccRevit = revit;
   const pview = new ProfileView(ui.prof);
   const { openFile, openText, openProject, download, fileStem, saveProject, saveOlder, exportLandXml, extentsAll, fitAll, exportDxf, DWG_YEAR, dwgDialog, exportDwg, visibleMaps, plotNow, plotDialog } = mountFiles({
     ui, view, gisLoad, buildScene, refresh, rebind, say, nativeUi, ifcUi, refocus, busy, confirmDiscard,
@@ -323,6 +320,9 @@ function init(root) {
     get u() { return u; },
     get TEXT_PARTS_FROM() { return TEXT_PARTS_FROM; },
   });
+  // ТЗ-004.03: Revit navigation / drawing / selection controller (created after fitAll is defined).
+  const revit = mountRevit({ ST, view, say, fitAll, is3D: () => is3D(), getView3D: () => view3d });
+  window.ccRevit = revit;
   // 0.4 V13: sample lines and the section view (sections-ui.js); `row` and friends are defined further down, so wrapped
   const secUi = createSections({ root, el, project: () => ST.project, units, say, download, fileStem,
     numInput, row, layout: () => { updateTools(); view.resize(); }, redraw: () => view.invalidate(),
@@ -2003,7 +2003,7 @@ function init(root) {
   }
 
   view.onFirstSize = () => fitAll();
-  revit.mount(root);   // ТЗ-007: Navigation Bar + SteeringWheels
+  revit.mount(ui.plan || root);   // ТЗ-004.03: Navigation Bar + SteeringWheels inside the plan viewport
   applyCorner();
   refresh();
   // 0.7 WS.12 (session ws-civilcraft): the workspace layouts (Settings › Global › Layout) on the shell's engine, only where the page

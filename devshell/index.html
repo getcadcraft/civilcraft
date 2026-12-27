@@ -37,6 +37,7 @@
   <script type="module" src="/assets/apps/civilcraft/dev/civilcraft.js"></script>
 </head>
 <body class="app-shell layer-green shell-lab shell-bar-next shell-icons-final shell-dlg-compact">
+<script>(function(){var list=[];function show(k,m){list.push(k+': '+m);var b=document.getElementById('cc-build-error-banner');if(!b){b=document.createElement('div');b.id='cc-build-error-banner';b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:90vw;max-height:40vh;overflow:auto;background:#b00020;color:#fff;padding:10px 14px;border-radius:6px;font:13px/1.4 monospace;white-space:pre-wrap;box-shadow:0 4px 20px rgba(0,0,0,.4);cursor:pointer';b.title='Click to dismiss';b.addEventListener('click',function(){b.remove();});(document.body||document.documentElement).appendChild(b);}b.textContent=list.slice(-12).join('\n');try{console.error(list[list.length-1]);}catch(e){}}window.addEventListener('error',function(e){show('Error',(e.message||'load failed')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno+':'+e.colno);},true);window.addEventListener('unhandledrejection',function(e){show('Promise',e.reason&&e.reason.message||String(e.reason));});})();</script>
 <header class="app-bar">
   <span class="app-bar-mark" aria-hidden="true"><i class="bi bi-bounding-box"></i></span>
   <div class="app-bar-name">

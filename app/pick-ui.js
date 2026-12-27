@@ -428,7 +428,7 @@ export function mountPick(ctx) {
       if (a3 && b3) test('pipe', p.id, bbox([a3, b3]));
     }
     for (const x of ctx.net()?.structures || []) test('structure', x.id, { minX: x.x, minY: x.y, maxX: x.x, maxY: x.y });
-    const m = selectionMode(opts);
+    const selMode = selectionMode(opts);
     const x0 = Math.min(rect.x0, rect.x1), x1 = Math.max(rect.x0, rect.x1);
     const y0 = Math.min(rect.y0, rect.y1), y1 = Math.max(rect.y0, rect.y1);
     const T = ST.project.pointTable;
@@ -436,15 +436,15 @@ export function mountPick(ctx) {
       const o = b.irr && b.irr.get(k), x = o ? o.x : b.x[k], y = o ? o.y : b.y[k];
       if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
       const n = o ? o.n : T.rowName(b, k);
-      if (m === 'remove') ST.picked.delete(n); else ST.picked.add(n);
+      if (selMode === 'remove') ST.picked.delete(n); else ST.picked.add(n);
     }
-    ST.revitSelected = mergeSelection(ST.revitSelected, found, m);
-    if (m === 'replace') { ST.revitChain = null; ST.sel = null; }
-    else if (m === 'add' && found.length) {
+    ST.revitSelected = mergeSelection(ST.revitSelected, found, selMode);
+    if (selMode === 'replace') { ST.revitChain = null; ST.sel = null; }
+    else if (selMode === 'add' && found.length) {
       const last = found[found.length - 1], sep = last.indexOf(':');
       ST.sel = { kind: last.slice(0, sep), id: last.slice(sep + 1) };
-    } else if (m === 'remove' && ST.sel && found.includes(`${ST.sel.kind}:${ST.sel.id}`)) ST.sel = null;
-    say(found.length ? `${m === 'remove' ? 'Deselected' : 'Selected'} ${found.length} element${found.length === 1 ? '' : 's'}` : 'Nothing selected');
+    } else if (selMode === 'remove' && ST.sel && found.includes(`${ST.sel.kind}:${ST.sel.id}`)) ST.sel = null;
+    say(found.length ? `${selMode === 'remove' ? 'Deselected' : 'Selected'} ${found.length} element${found.length === 1 ? '' : 's'}` : 'Nothing selected');
     view.invalidate(); refresh();
     return true;
   }
