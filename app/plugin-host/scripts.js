@@ -23,7 +23,7 @@ const fail = (code, message = '') => ({ ok: false, code, message: message || cod
 const isPy = (n) => /\.py$/i.test(String(n));
 
 /** Validate a plugin-supplied relative path; returns a POSIX-style relative path or null. */
-export function cleanScriptPath(input) {
+export function cleanPath(input, ext = '.py') {
   if (typeof input !== 'string' || !input || input.includes('\0') || input.includes('\\')) return null;
   if (input.startsWith('/') || /^[a-z]:/i.test(input)) return null;
   const parts = input.split('/');
@@ -31,9 +31,11 @@ export function cleanScriptPath(input) {
   for (const p of parts) {
     if (!SEG_RE.test(p) || p === '.' || p === '..') return null;
   }
-  if (!isPy(parts[parts.length - 1])) return null;
+  const last = parts[parts.length - 1];
+  if (!last.toLowerCase().endsWith(String(ext).toLowerCase())) return null;
   return parts.join('/');
 }
+export const cleanScriptPath = (input) => cleanPath(input, '.py');
 
 export function createScriptsHost({ allowedDir = null, fs = null, path = null, limits = SCRIPT_LIMITS } = {}) {
   let dir = allowedDir;
@@ -58,7 +60,7 @@ export function createScriptsHost({ allowedDir = null, fs = null, path = null, l
     ]).finally(() => clearTimeout(timer));
   };
 
-  return {
+  const api = {
     allowed: () => !!dir,
     get allowedDir() { return dir; },
     limits: () => limits,
@@ -100,9 +102,10 @@ export function createScriptsHost({ allowedDir = null, fs = null, path = null, l
       files.sort((a, b) => a.name.localeCompare(b.name));
       return ok({ dir, files, count: files.length });
     },
-    async read(name) {
-      const clean = cleanScriptPath(name);
-      if (!clean) return fail('bad_path', 'only relative .py paths inside the selected folder');
+    read: (name) => api.readPath(name),
+    async readPath(name, { ext = '.py', maxBytes = limits.maxBytes } = {}) {
+      const clean = cleanPath(name, ext);
+      if (!clean) return fail('bad_path', 'only relative ' + ext + ' paths inside the selected folder');
       const r = await ready();
       if (r.error) return r.error;
       const { root } = r;
@@ -112,7 +115,7 @@ export function createScriptsHost({ allowedDir = null, fs = null, path = null, l
       try { st = await fs.lstat(full); } catch { return fail('missing'); }
       if (st.isSymbolicLink()) return fail('symlink', 'symlinks are not allowed');
       if (!st.isFile()) return fail('missing', 'not a file');
-      if (st.size > limits.maxBytes) return fail('size', 'file exceeds the size limit');
+      if (st.size > maxBytes) return fail('size', 'file exceeds the size limit');
       try {
         const real = await fs.realpath(full);
         if (!inside(root, real)) return fail('outside', 'resolved path outside the allowed folder');
@@ -130,11 +133,12 @@ export function createScriptsHost({ allowedDir = null, fs = null, path = null, l
           size = u.byteLength;
           text = new TextDecoder().decode(u);
         } else return fail('io', 'the filesystem adapter returned an unknown value');
-        if (size > limits.maxBytes) return fail('size', 'file exceeds the size limit');
+        if (size > maxBytes) return fail('size', 'file exceeds the size limit');
         return ok({ name: clean, size, text });
       } catch (e) {
         return fail(e && e.code === 'timeout' ? 'timeout' : 'missing', e && e.message);
       }
     },
   };
+  return api;
 }

@@ -56,6 +56,8 @@ import { unitOf, formatStation, parseStation, fixed, pct, volumeText, areaText, 
 import { limitSelect, onUnitsChange } from './unit-prefs.js';   // 0.7 UNITS: Settings › General › Units
 import { buildProfile } from './profile.js';
 import { polyArea, pointInPoly } from './tin.js';
+import { createElevationBudget, buildingSitePreview, setBuildingSite, placeIfcGeometry, toMeters, fromMeters } from './building-site.js';   // ТЗ-004.02
+import { createFootprintPicker } from './building-site-pick.js';
 import { METHODS as GRID_METHODS } from './gridding.js';   // 0.9 D9.6
 import { normAng } from './alignment.js';
 import { curveWhy, verticalWhy } from './solve-why.js';   // 0.5 WL.23
@@ -1011,9 +1013,60 @@ function init(root) {
   };
   // The add-on host (add-on API 1.4, addons.js): the open project, for the Building regulations add-on's checks. `project` is replaced when a project is
   // opened, so the host reads the variable each time.
+  // ТЗ-004.02: 512 elevation calls per script run (sliding window; beginScriptRun resets).
+  let elevBudget = createElevationBudget();
+  let elevWindow = 0;
+  const elevationBudget = () => {
+    const now = Date.now();
+    if (now - elevWindow > 60000) { elevBudget = createElevationBudget(); elevWindow = now; }
+    return elevBudget;
+  };
+  const parseBuildingIfc = async (text, units) => {
+    const m = await import('./ifc-civil-read.js');
+    return m.readCivilIfc(new TextEncoder().encode(text), { units });
+  };
+  const buildingSiteCtx = () => ({
+    project: ST.project,
+    surface: (which) => (which === 'graded' ? ST.project.graded().surface : ST.project.eg().surface),
+    budget: createElevationBudget(),
+    parseIfc: parseBuildingIfc,
+    changed: (why) => window.dispatchEvent(new CustomEvent('cc-addon-model-changed', { detail: { why } })),
+    audit: (entry) => { try { window.ccActivity?.push?.(entry); } catch { /* Activity is optional */ } },
+  });
+  const pickFootprint = createFootprintPicker({
+    mounts,
+    project: () => ST.project,
+    units: () => ST.project.state.units,
+    onStart: () => window.dispatchEvent(new CustomEvent('cc-addon-pick-start')),
+    onEnd: () => window.dispatchEvent(new CustomEvent('cc-addon-pick-end')),
+  });
   window.ccAddonModel = {
-    current: () => ({ name: ST.project.state.name || '', file: ST.project.pointsFile || '' }),
+    current: () => ({ name: ST.project.state.name || '', file: ST.project.pointsFile || '', units: ST.project.state.units, crs: ST.project.state.crs || null }),
     read: (fn) => fn(ST.project),
+    /** ТЗ-004.02 §3.2: TIN elevation in metres at (x, y) in project metres. */
+    surfaceElevation(x, y, opts = {}) {
+      if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return null;
+      const b = elevationBudget();
+      if (!b.consume(1)) return null;
+      const sf = opts.which === 'graded' ? ST.project.graded().surface : ST.project.eg().surface;
+      if (!sf || typeof sf.elevationAt !== 'function') return null;
+      const units = ST.project.state.units;
+      const z = sf.elevationAt(fromMeters(Number(x), units), fromMeters(Number(y), units), 1e-6);
+      return Number.isFinite(z) ? toMeters(z, units) : null;
+    },
+    beginScriptRun() { elevBudget = createElevationBudget(); elevWindow = Date.now(); },
+    elevationCalls: () => elevationBudget().used,
+    pickFootprint: (opts) => pickFootprint(opts || {}),
+    /** ТЗ-004.02 §4: IFC text only from the person's selected debug folder, bounded by the host. */
+    async readIfc(path) {
+      const sh = window.ccPluginHost && window.ccPluginHost.scripts;
+      if (!sh || typeof sh.readIfc !== 'function') throw new Error('IFC file access requires the scripts folder permission');
+      const r = await sh.readIfc(path);
+      if (!r.ok) throw new Error('readIfc: ' + r.code);
+      return r.text;
+    },
+    buildingSitePreview: (spec) => buildingSitePreview(spec, buildingSiteCtx()),
+    setBuildingSite: (spec, opts = {}) => setBuildingSite(spec, buildingSiteCtx()),
     /** Replaces the project's survey points in one undoable step and rebuilds the existing-ground TIN. */
     setTopography: (points, file = '') => {
       const p = ST.project;
@@ -1039,6 +1092,25 @@ function init(root) {
       return { ok: true, count: clean.length, file: String(file || '') };
     },
   };
+  // ТЗ-004.02: keep display IFC geometry in sync with buildingSites across Undo / Redo / project load.
+  ST.project.on((kind) => {
+    if (kind !== 'undo' && kind !== 'redo' && kind !== 'change') return;
+    const p = ST.project, sites = (p.state.buildingSites || []);
+    const ids = new Set(sites.map((s) => s.id));
+    p.ifcRefs = (p.ifcRefs || []).filter((r) => !r.site || ids.has(r.site));
+    for (const site of sites) {
+      if (!site.ifc || (p.ifcRefs || []).some((r) => r.site === site.id)) continue;
+      parseBuildingIfc(site.ifc.text, p.state.units).then((res) => {
+        if (!(ST.project.state.buildingSites || []).some((s) => s.id === site.id)) return;
+        const at = site.ifc.placement || { x: 0, y: 0, z: site.zFloor, rotation: site.rotation };
+        const u = ST.project.state.units;
+        const refs = placeIfcGeometry(res,
+          { x: fromMeters(at.x, u), y: fromMeters(at.y, u), z: fromMeters(at.z, u), rotation: at.rotation },
+          { siteId: site.id, name: site.ifc.name, file: site.ifc.name, crs: site.crs });
+        ST.project.ifcRefs = [...(ST.project.ifcRefs || []).filter((r) => r.site !== site.id), ...refs];
+      }).catch(() => { /* display geometry is optional; the IFC text stays in the file */ });
+    }
+  });
   // Autosave (0.4 1.2; app-autosave.js): the project is the document; its copy is the project file's JSON, written ~2 s
   // after changes stop while it has unsaved work. A new or opened project replaces it (the old copy goes: the person kept
   // or discarded that work on purpose).

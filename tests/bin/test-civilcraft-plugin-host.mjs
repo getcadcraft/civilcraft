@@ -146,6 +146,7 @@ test('host_scripts_list_read_allowlist', async () => {
     fs.writeFileSync(path.join(dir, 'a.py'), 'print("a")\n');
     fs.writeFileSync(path.join(dir, 'b.py'), 'print("b")\n');
     fs.writeFileSync(path.join(dir, 'notes.txt'), 'other\n');
+    fs.writeFileSync(path.join(dir, 'building.ifc'), 'ISO-10303-21;\nEND-ISO-10303-21;\n');
     fs.mkdirSync(path.join(dir, 'sub'));
     fs.writeFileSync(path.join(dir, 'sub', 'c.py'), 'x = 1\n');
     fs.writeFileSync(path.join(dir, 'huge.py'), 'x=1\n'.repeat(100000));
@@ -170,6 +171,8 @@ test('host_scripts_list_read_allowlist', async () => {
     assert.equal((await h.read('../outside.py')).code, 'bad_path');
     assert.equal((await h.read('/etc/passwd')).code, 'bad_path');
     assert.equal((await h.read('notes.txt')).code, 'bad_path');
+    assert.equal((await h.read('building.ifc')).code, 'bad_path', 'scripts_read stays .py only');
+    assert.equal((await h.readPath('building.ifc', { ext: '.ifc', maxBytes: 1024 })).ok, true);
     assert.equal((await h.read('huge.py')).code, 'size');
     assert.equal((await h.read('missing.py')).code, 'missing');
     assert.equal((await h.read('sub/../../secret.py')).code, 'bad_path');

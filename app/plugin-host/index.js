@@ -132,7 +132,10 @@ export function installPluginHost({
           ...(typeof options.onClose === 'function' ? { onClose: options.onClose } : {}),
         });
       },
-      ...(perms.has('scripts') ? { scripts: { list: () => scripts.list(), read: (name) => scripts.read(name) } } : {}),
+      ...(perms.has('scripts') ? { scripts: {
+        list: () => scripts.list(), read: (name) => scripts.read(name),
+        readIfc: (name) => scripts.readPath(name, { ext: '.ifc', maxBytes: 20 * 1024 * 1024 }),
+      } } : {}),
       ...(perms.has('report.markdown') ? { reports } : {}),
       ...(store ? { store } : {}),
       ...(perms.has('net') ? { net } : {}),

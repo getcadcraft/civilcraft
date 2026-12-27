@@ -2243,6 +2243,28 @@ export function sharedApi(base, addon, registry, host = {}) {
       if (typeof h?.setTopography !== 'function') return { ok: false, error: 'this app cannot write topography' };
       return h.setTopography(points, file);
     },
+    // ТЗ-004.02: read-only surface elevations, graphical footprint input, preview and one-Undo building placement.
+    surfaceElevation(x, y, opts = {}) {
+      const h = mh();
+      return typeof h?.surfaceElevation === 'function' ? h.surfaceElevation(x, y, opts) : null;
+    },
+    pickFootprint(opts = {}) {
+      const h = mh();
+      return typeof h?.pickFootprint === 'function' ? h.pickFootprint(opts) : Promise.resolve(null);
+    },
+    readIfc(path) {
+      const h = mh();
+      if (typeof h?.readIfc !== 'function') return Promise.reject(new Error('this app cannot read IFC files'));
+      return h.readIfc(path);
+    },
+    buildingSitePreview(spec) {
+      const h = mh();
+      return typeof h?.buildingSitePreview === 'function' ? h.buildingSitePreview(spec) : { ok: false, error: 'this app cannot preview building sites' };
+    },
+    setBuildingSite(spec, opts = {}) {
+      const h = mh();
+      return typeof h?.setBuildingSite === 'function' ? h.setBuildingSite(spec, opts) : Promise.resolve({ ok: false, error: 'this app cannot place building sites' });
+    },
     onChange(fn) {
       if (typeof fn !== 'function') throw new Error('model.onChange: (fn)');
       hostState.modelOn.add(fn);
