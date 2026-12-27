@@ -29,6 +29,8 @@ export const PATH_RE = /^[A-Za-z0-9_][A-Za-z0-9_./-]{0,200}$/;
 /** getcadcraft.com's add-on signing keys (public). A key id is never reused; a retired key is removed here. */
 export const TRUSTED_KEYS = {
   'cc-addons-2026-1': 'osQRAZ6eDOd+PTxSKjDJ7eInmbEqm6pLGfkek4D+yX8=',
+  // CivilCraft Scripts self-hosted release feed and signed packages (public key only).
+  'ccs-2026-1': 'Ri11Wxfcpt3QfDcMiVMZLekkqHznVhVg8U50t4wIoz4=',
 };
 
 const te = new TextEncoder();

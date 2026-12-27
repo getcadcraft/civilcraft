@@ -1,0 +1,20 @@
+{
+  "id": "civilcraft-scripts",
+  "version": "1.0.26",
+  "name": "CivilCraft Scripts",
+  "abi": 1,
+  "module": "plugin.mjs",
+  "permissions": [
+    "scripts",
+    "storage",
+    "net",
+    "ui.panel",
+    "report.markdown",
+    "update",
+    "read"
+  ],
+  "update": {
+    "url": "https://civilcraft-scripts.pages.dev/latest.json",
+    "key": "2026-12"
+  }
+}
