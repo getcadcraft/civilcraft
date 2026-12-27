@@ -1627,7 +1627,7 @@ function init(root) {
 
   ui.over.addEventListener('contextmenu', (e) => { e.preventDefault(); if (ST.tool === 'select' && !ST.pickJob) { const s = local(e), w = view.toWorld(s.x, s.y); pcUi.menu(w, (gripR() + 3) / view.zoom, e.clientX, e.clientY); } });   // 0.16 MW.1061: a parcel's corner or side
   mountPointer({
-    ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say, revit,
+    ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say, revit, pickCandidates, elementBoxPick, selectRevit,
     get ptUi() { return ptUi; }, get settings() { return settings; }, get root() { return root; },
   });
   // 0.8 Track ID: hand the view to the input-device layer (assets/js/app-devices-ui.js) — the plan as the wheel and a pan drag move
@@ -1661,7 +1661,7 @@ function init(root) {
   function say(msg, opts = {}) { ui.status.textContent = msg; ST.sayUntilChange = opts && opts.untilChange === true ? msg : ''; clearTimeout(ST.sayTimer); ST.sayTimer = setTimeout(() => { if (ui.status.textContent === msg) ui.status.textContent = ''; }, 12000); }
 
   mountKeys({
-    ST, ui, view, toggleFlArc, flRadiusPick: () => flUi.armRadiusPoint(), settingsDlg, refresh, showProfile, setPviAdd, setTool, command, closeMenus, selectAll, copyPoints, pasteFromButton, paste, duplicatePoints, commitPaste, finishDraft, endPick, say, root, revit, buildChain,
+    ST, ui, view, toggleFlArc, flRadiusPick: () => flUi.armRadiusPoint(), settingsDlg, refresh, showProfile, setPviAdd, setTool, command, closeMenus, selectAll, copyPoints, pasteFromButton, paste, duplicatePoints, commitPaste, finishDraft, endPick, say, root, revit, buildChain, pickCandidates, revitEdges, cleanSel,
   });
 
   // ------------------------------------------------------------------ left panel inputs
