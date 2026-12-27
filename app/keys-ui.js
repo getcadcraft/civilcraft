@@ -6,9 +6,11 @@
  */
 import { t } from './i18n.js';
 import { nextMode } from './lasso-core.js';
+import { parseCommandBuffer } from './revit-core.js';
+import { cycleTab } from './revit-select.js';
 
 export function mountKeys(ctx) {
-  const { ST, ui, view, toggleFlArc, settingsDlg, refresh, showProfile, setPviAdd, setTool, command, closeMenus, selectAll, copyPoints, pasteFromButton, paste, duplicatePoints, commitPaste, finishDraft, endPick, say, root } = ctx;
+  const { ST, ui, view, toggleFlArc, settingsDlg, refresh, showProfile, setPviAdd, setTool, command, closeMenus, selectAll, copyPoints, pasteFromButton, paste, duplicatePoints, commitPaste, finishDraft, endPick, say, root, revit, pickCandidates, revitEdges, cleanSel } = ctx;
 
   // ------------------------------------------------------------------ keyboard
   const typing = (t) => t && (t.matches?.('select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=button])') || t.isContentEditable);
@@ -21,7 +23,41 @@ export function mountKeys(ctx) {
       return;
     }
     if (e.key === ' ' && !typing(e.target)) ST.spaceDown = true;
+    ST.shiftDown = !!e.shiftKey;
     if (root.querySelector('dialog[open]:not([data-gisa]):not([data-gist])')) return;   // the GIS analysis panel is not modal (0.9 SU.1080): keys still work beside it
+    // ТЗ-007: Revit keyboard navigation, Tab cycling and typed two-letter commands
+    if (revit?.active() && !typing(e.target)) {
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        const dir = e.shiftKey ? -1 : 1, s = ST.cursorScreen || { x: view.w / 2, y: view.h / 2 };
+        if (ST.tool && ST.tool !== 'select' && ST.draft?.length) {
+          if (revit.cycleDrawingSnap(dir, s, ST.draft[ST.draft.length - 1], ST.snapHit, ST.shiftDown)) { e.preventDefault(); return; }
+        } else if (ST.tool === 'select') {
+          const list = pickCandidates(s);
+          if (list.length) {
+            const ch = ctx.buildChain(revitEdges(), ST.revitSelected, list[0].id);
+            if (ch.partial?.length > 1) list.unshift({ kind: 'chain', key: 'chain:partial', ids: ch.partial, name: 'Chain (part)', dist: 0 });
+            if (ch.full?.length > 1) list.push({ kind: 'chain', key: 'chain:full', ids: ch.full, name: 'Chain (' + ch.full.length + ')', dist: list[0].dist || 0 });
+          }
+          const step = cycleTab(ST.tabPick, list, dir);
+          ST.tabPick = step.candidate ? { ...step.state, s, candidates: list } : null;
+          ST.revitHover = step.candidate || null;
+          if (step.candidate) { e.preventDefault(); say(step.candidate.name || step.candidate.label || step.candidate.kind); view.invalidate(); return; }
+        }
+      }
+      if (e.key === 'F8' || (e.shiftKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'w')) { e.preventDefault(); revit.run('toggleWheel'); return; }
+      if (e.key === 'Home') { e.preventDefault(); revit.run('home'); return; }
+      if (e.ctrlKey && !e.altKey && e.key === 'ArrowLeft' && ST.revitLastSel) {
+        e.preventDefault();
+        const last = ST.revitLastSel; ST.sel = last.sel; ST.revitChain = last.chain; ST.revitSelected = last.list; ST.picked.clear(); refresh(); view.invalidate(); return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zA-Z]$/.test(e.key)) {
+        ST.revitBuf = ((ST.revitBuf || '') + e.key).slice(-2);
+        clearTimeout(ST.revitBufTimer);
+        ST.revitBufTimer = setTimeout(() => { ST.revitBuf = ''; }, 600);
+        const cmd = parseCommandBuffer(ST.revitBuf);
+        if (cmd) { e.preventDefault(); ST.revitBuf = ''; revit.run(cmd.command, { code: cmd.code }); return; }
+      }
+    }
     const k = e.key, ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && !e.altKey && !typing(e.target) && k.toLowerCase() === 'v') { armClip('paste', e.shiftKey); return; }   // the paste event does the rest
     if (ctrl && !e.shiftKey && !e.altKey) {
@@ -42,6 +78,7 @@ export function mountKeys(ctx) {
       if (took) { e.preventDefault(); view.invalidate(); return; }
     }
     if (k === 'Escape') {
+      if (revit?.active()) { revit.cancel(); ST.tabPick = null; ST.revitHover = null; ST.revitBox = null; cleanSel?.(); view.invalidate(); }
       if (ST.pickJob) { const j = ST.pickJob; endPick(); j.cancel?.(); say(t('cv.pick.cancelled')); return; }   // 0.9 WB.15 (FX.802: a multi-pick's own cancel)
       if (ST.ptMode) { ST.ptMode = null; refresh(); say(t('cv.pts.mode.off')); return; }   // FX.801: the Add / Remove / Box select buttons are on: Esc turns them off first
       if (ST.drag?.kind === 'point') { ST.drag.cancelled = true; view.invalidate(); say(t('pt.drag.cancel')); return; }   // 0.4 V2
@@ -61,9 +98,9 @@ export function mountKeys(ctx) {
     // FX.801: the Mac's Delete key sends Backspace: on the plan it deletes the selected points too
     if (k === 'Delete' || (k === 'Backspace' && (e.target === ui.prof || (e.target === ui.over && ST.picked.size && !ST.draft.length)))) { e.preventDefault(); command('delete'); return; }
     const keyCmd = { m: 'measure', v: 'select', a: 'alignment', g: 'pad', p: 'pipe', b: 'breakline', o: 'boundary', r: 'profile', f: 'fit', d: 'view3d', x: 'sections', l: 'feature', e: 'grades' }[k.toLowerCase()];
-    if (keyCmd && !e.shiftKey) { e.preventDefault(); command(keyCmd); return; }
+    if (keyCmd && !e.shiftKey && !(revit?.active() && keyCmd === 'fit')) { e.preventDefault(); command(keyCmd); return; }   // ТЗ-007: Zoom to Fit is ZE / double middle button
     if (k.toLowerCase() === 'i') { if (ui.profPanel.hidden) showProfile(true); setPviAdd(ui.pviAdd.getAttribute('aria-pressed') !== 'true'); return; }
-    if (e.target === ui.over) {
+    if (e.target === ui.over && !revit?.active()) {   // ТЗ-007: arrow keys and +/- do not move the camera in Revit mode
       const step = 60;
       const pan = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[k];
       if (pan) { e.preventDefault(); view.panBy(...pan); return; }
@@ -71,7 +108,7 @@ export function mountKeys(ctx) {
       if (k === '-' || k === '_') { e.preventDefault(); view.zoomAt(view.w / 2, view.h / 2, 0.8); return; }
     }
   });
-  window.addEventListener('keyup', (e) => { if (e.key === ' ') ST.spaceDown = false; });
+  window.addEventListener('keyup', (e) => { if (e.key === ' ') ST.spaceDown = false; if (e.key === 'Shift' || e.shiftKey === false) ST.shiftDown = false; });
 
   // Ctrl+C / Ctrl+X / Ctrl+V reach us as the browser's copy, cut and paste events, which can put text on (and read
   // text from) the system clipboard without asking. The key arms the operation (Ctrl+Shift+V = in place); if no event

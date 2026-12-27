@@ -11,7 +11,11 @@
  *   action3d(b)       'orbit' | 'pan' | 'zoom' | 'none' for this button in the 3D views, or null = the view's own
  */
 
+import { mouseAction as revitMouseAction } from './revit-core.js';
+
 let cur = { wheel: 1, zoomSpeed: 1, pan2d: ['middle', 'right'], orbit3d: null };
+/** ТЗ-007: Revit navigation is the default; Settings › CivilCraft can switch back to Legacy. */
+let revit = true;
 const subs = new Set();
 const NAME = ['left', 'middle', 'right'];
 
@@ -19,8 +23,12 @@ export function mouse() { return cur; }
 export function setMouse(m) { cur = m; for (const f of subs) f(cur); }
 /** Call fn now and whenever the settings change; returns the unsubscribe function. */
 export function onMouse(fn) { subs.add(fn); fn(cur); return () => subs.delete(fn); }
+export function revitNav() { return revit; }
+export function setRevitNav(on) { revit = !!on; for (const f of subs) f(cur); }
+/** ТЗ-007: Revit button bindings (middle pan, Shift+middle orbit, Ctrl+middle zoom). */
+export function revitAction(kind, e) { return revit ? revitMouseAction(kind, e) : null; }
 export function wheelFactor() { return cur.wheel * cur.zoomSpeed; }
-export function panButton(b) { return cur.pan2d.includes(NAME[b]); }
+export function panButton(b) { return revit ? b === 1 : cur.pan2d.includes(NAME[b]); }
 /** m-1711 (owner 2026-11-29): with Select, a left drag that starts on empty plan pans (default) or draws a window / crossing pick.
  *  BimCraft's own setting (Settings › BimCraft, bcPlanDrag), not the shared input profile. */
 let dragSel = false;
@@ -31,4 +39,4 @@ export function dragSelect() { return dragSel; }
 let wheelZoom = false;
 export function setWheelAlwaysZoom(on) { wheelZoom = !!on; }
 export function wheelAlwaysZoom() { return wheelZoom; }
-export function action3d(b) { return cur.orbit3d ? (cur.orbit3d[NAME[b]] || 'none') : null; }
+export function action3d(b) { return revit ? null : (cur.orbit3d ? (cur.orbit3d[NAME[b]] || 'none') : null); }

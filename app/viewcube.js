@@ -451,6 +451,9 @@ const CSS = `
 .cc-vc .vc-home:hover { color: var(--action); border-color: var(--action); }
 .cc-vc .vc-home:focus-visible, .cc-vc .vc-menu:focus-visible { outline: var(--pen-3, 2px) solid var(--action); outline-offset: 1px; }
 .cc-vc .vc-menu-row { display: flex; justify-content: center; margin-top: .15rem; }
+.cc-vc .vc-orient { position: absolute; top: 1.8rem; right: 0; z-index: 12; display: flex; flex-direction: column; gap: .1rem; padding: .25rem; border: var(--pen-1, 1px) solid var(--line); border-radius: .25rem; background: color-mix(in srgb, var(--sheet-2, #fff) 96%, transparent); box-shadow: 0 .2rem .5rem color-mix(in srgb, var(--ink) 20%, transparent); pointer-events: auto; }
+.cc-vc .vc-orient button { font: inherit; font-size: .75rem; text-align: left; padding: .2rem .5rem; border: 0; border-radius: .15rem; background: transparent; color: var(--ink-2); cursor: pointer; }
+.cc-vc .vc-orient button:hover { background: color-mix(in srgb, var(--action) 15%, transparent); color: var(--action); }
 .cc-vc .vc-menu { pointer-events: auto; font: inherit; font-size: .75rem; color: var(--ink-2); background: color-mix(in srgb, var(--sheet-2) 85%, transparent); border: var(--pen-1, 1px) solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--radius, 2px); padding: .1rem 1.1rem .1rem .45rem; cursor: pointer; }
 .cc-vc .vc-grip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 2.2rem; height: .85rem; border-radius: var(--radius, 2px); pointer-events: auto; cursor: grab; touch-action: none; opacity: 0; transition: opacity .15s;
   background: radial-gradient(circle, var(--ink-2) 1.1px, transparent 1.6px) 0 0 / .45rem .4rem; outline: none; }
@@ -548,6 +551,9 @@ export function setCubePlace(win, p) {
   try { if (p) win?.localStorage?.setItem(PLACE_KEY, JSON.stringify(p)); else win?.localStorage?.removeItem(PLACE_KEY); } catch { /* private mode: lasts until reload */ }
   try { win?.dispatchEvent?.(new win.Event(PLACE_EVENT)); } catch { /* no events */ }
 }
+
+/** ТЗ-004.03: faces and commands shown in the Revit "Orient to" context menu on the ViewCube. */
+export const REVIT_ORIENT_VIEWS = Object.freeze(['top', 'bottom', 'front', 'back', 'left', 'right', 'Isometric', 'Home']);
 
 export function mountViewCube(host, opts = {}) {
   const doc = host.ownerDocument;
@@ -956,7 +962,30 @@ export function mountViewCube(host, opts = {}) {
   svg.addEventListener('pointercancel', (e) => endDrag(e, true));
   svg.addEventListener('pointerleave', () => { if (!drag) setHot(null); });
   svg.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
-  svg.addEventListener('contextmenu', (e) => e.preventDefault());
+  // ТЗ-007 (Revit ViewCube): right-click -> Orient to (faces, Isometric, Home).
+  svg.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    root.querySelectorAll('.vc-orient').forEach((n) => n.remove());
+    const menu = doc.createElement('div');
+    menu.className = 'vc-orient';
+    menu.setAttribute('role', 'menu');
+    const act = (label, fn) => {
+      const b = doc.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = label;
+      b.addEventListener('click', (ev) => { ev.stopPropagation(); menu.remove(); fn(); });
+      menu.appendChild(b);
+    };
+    const orient = (name) => {
+      const n = FACES[name].n, dir = [-n[0], -n[1], -n[2]];
+      opts.setView?.({ dir, up: name === 'top' || name === 'bottom' ? [0, 1, 0] : [0, 0, 1] }, { animate: true });
+    };
+    for (const name of REVIT_ORIENT_VIEWS.slice(0, 6)) act(tr('viewcube.face.' + name) || DEFAULT_LABELS[name], () => orient(name));
+    act('Isometric', () => opts.setView?.({ dir: [-0.6, 0.65, -0.47], up: [0, 0, 1] }, { animate: true }));
+    act(tr('viewcube.home') || 'Home view', () => opts.home?.());
+    root.appendChild(menu);
+    const away = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); doc.removeEventListener('pointerdown', away, true); } };
+    setTimeout(() => doc.addEventListener('pointerdown', away, true), 0);
+  });
 
   // ---- keyboard ----
   // the keyboard's choice shows only when focus came from the keyboard; a click leaves the mouse's highlight alone

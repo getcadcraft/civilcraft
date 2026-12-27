@@ -163,6 +163,47 @@ export function mountOverlay(mc) {
       ctx.strokeStyle = C.orange; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, 11, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = C.orange; ctx.fillRect(q.x - 5.5, q.y - 5.5, 11, 11);
     }
+    // ТЗ-007: Revit alignment / ortho guides, pre-highlight and window/crossing box
+    if (ST.revitGuide) {
+      const g = ST.revitGuide, a = g.from && S(g.from), b = g.to && S(g.to);
+      if (a && b) {
+        ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = C.action; ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        if (g.axis === 'h' || (Math.abs(b.y - a.y) < 0.01 && Math.abs(b.x - a.x) > 0.01)) { ctx.moveTo(0, a.y); ctx.lineTo(v.w, a.y); }
+        else if (g.axis === 'v' || (Math.abs(b.x - a.x) < 0.01 && Math.abs(b.y - a.y) > 0.01)) { ctx.moveTo(a.x, 0); ctx.lineTo(a.x, v.h); }
+        else { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+        ctx.stroke(); ctx.restore();
+        if (ST.snapLabel) { ctx.font = '600 11px Helvetica, Arial, sans-serif'; ctx.fillStyle = C.action; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText(ST.snapLabel, b.x + 8, b.y - 6); }
+      }
+    }
+    if (ST.revitBox) {
+      const rb = ST.revitBox, x = Math.min(rb.s.x, rb.e.x), y = Math.min(rb.s.y, rb.e.y), w = Math.abs(rb.e.x - rb.s.x), h = Math.abs(rb.e.y - rb.s.y);
+      ctx.save(); ctx.strokeStyle = rb.mode === 'crossing' ? C.green : C.action; ctx.lineWidth = 1.5;
+      if (rb.mode === 'crossing') ctx.setLineDash([5, 4]);
+      ctx.fillStyle = rb.mode === 'crossing' ? 'rgba(23,112,58,.08)' : 'rgba(30,72,200,.08)';
+      ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h); ctx.restore();
+    }
+    if (ST.revitHover?.geom?.length > 1) {
+      ctx.save(); ctx.strokeStyle = C.action; ctx.lineWidth = 3.5; ctx.setLineDash([]);
+      ctx.beginPath(); ST.revitHover.geom.forEach((p, i) => { const q = S(p); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+      if (ST.revitHover.closed) ctx.closePath();
+      ctx.stroke(); ctx.restore();
+    }
+    if (Array.isArray(ST.revitSelected) && ST.revitSelected.length > 1) {
+      ctx.save(); ctx.strokeStyle = C.action; ctx.lineWidth = 3; ctx.setLineDash([]);
+      for (const key of ST.revitSelected) {
+        const sep = String(key).indexOf(':'), kind = String(key).slice(0, sep), id = String(key).slice(sep + 1);
+        let pts = null, closed = false;
+        if (kind === 'feature') { const f = ST.project.state.features.find((q) => String(q.id) === id); pts = f && flattenFl(f); }
+        else if (kind === 'pad' || kind === 'parcel') { const o = (ST.project.state[kind + 's'] || []).find((q) => String(q.id) === id); pts = o?.pts; closed = true; }
+        else if (kind === 'alignment') { const a = ST.project.state.alignments.find((q) => String(q.id) === id), al = a && ST.project.alignment(a); pts = al?.ok ? al.polyline(Infinity, Math.PI / 90) : a?.pis; }
+        if (pts?.length > 1) {
+          ctx.beginPath(); pts.forEach((p, i) => { const q = S(p); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+          if (closed) ctx.closePath(); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
     if (ST.snapHit) {   // 0.9 WB.10: where the pointer will land
       const q = S(ST.snapHit);
       ctx.strokeStyle = C.orange; ctx.lineWidth = 2;

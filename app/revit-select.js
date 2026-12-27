@@ -1,0 +1,98 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * revit-select.js — DOM-free selection logic from ТЗ-007 §3.7 / §5.7:
+ * Tab cycling through overlapping candidates, chains of connected lines and Revit's
+ * window (left→right) vs crossing (right→left) box rules.
+ */
+
+const ORDER = [
+  'table', 'structure', 'pipe', 'alignment', 'feature', 'pad', 'parcel',
+  'point', 'boundary', 'gis', 'water', 'river', 'area', 'mass', 'chain',
+];
+const orderOf = (k) => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
+const keyOf = (c) => c?.key || `${c?.kind || '?'}:${c?.id ?? c?.n ?? ''}`;
+
+export function rankCandidates(candidates, tolPx = 10) {
+  const list = (Array.isArray(candidates) ? candidates : [])
+    .filter((c) => c && Number.isFinite(c.dist) && c.dist <= tolPx && !c.hidden)
+    .slice();
+  list.sort((a, b) => (a.dist - b.dist) || (orderOf(a.kind) - orderOf(b.kind)) || String(keyOf(a)).localeCompare(String(keyOf(b))));
+  return list.map((c, i) => ({ ...c, key: keyOf(c), rank: i }));
+}
+
+export function candidateSetKey(cands) { return cands.map((c) => c.key).join('|'); }
+
+/** Advance a Tab cycle; `state` is { key, index }. Returns { candidate, index, state }. */
+export function cycleTab(state, cands, dir = 1) {
+  if (!cands.length) return { candidate: null, index: -1, state: { key: '', index: -1 } };
+  const key = candidateSetKey(cands);
+  const start = state && state.key === key ? state.index : -1;
+  const step = dir < 0 ? -1 : 1;
+  const index = ((start + step) % cands.length + cands.length) % cands.length;
+  return { candidate: cands[index], index, state: { key, index } };
+}
+
+/** Revit selection-set edits: Ctrl adds, Shift removes, plain click/box replaces. */
+export function mergeSelection(current, keys, mode = 'replace') {
+  const cur = Array.isArray(current) ? current.slice() : [];
+  const add = (Array.isArray(keys) ? keys : [keys]).filter((k) => k != null && k !== '');
+  if (mode === 'add') { for (const k of add) if (!cur.includes(k)) cur.push(k); return cur; }
+  if (mode === 'remove') { const drop = new Set(add); return cur.filter((k) => !drop.has(k)); }
+  return add.filter((k, i) => add.indexOf(k) === i);
+}
+
+export function selectionMode(e = {}) { return e.ctrl ? 'add' : e.shift ? 'remove' : 'replace'; }
+
+/** Revit: left→right = containing window (solid), right→left = crossing window (dashed). */
+export function boxMode(start, end) { return end.x >= start.x ? 'window' : 'crossing'; }
+
+/** `bb` = {minX,minY,maxX,maxY}; `rect` = {x0,y0,x1,y1} in the same (world) units. */
+export function inBox(bb, rect, mode) {
+  if (!bb || !rect || !Number.isFinite(bb.minX) || !Number.isFinite(rect.x0)) return false;
+  const x0 = Math.min(rect.x0, rect.x1), x1 = Math.max(rect.x0, rect.x1);
+  const y0 = Math.min(rect.y0, rect.y1), y1 = Math.max(rect.y0, rect.y1);
+  if (bb.maxX < x0 || bb.minX > x1 || bb.maxY < y0 || bb.minY > y1) return false;
+  if (mode === 'crossing') return true;
+  return bb.minX >= x0 && bb.maxX <= x1 && bb.minY >= y0 && bb.maxY <= y1;
+}
+
+/**
+ * Connected chains of line-like elements sharing endpoints (within `eps`).
+ * With a first element already selected, returns the partial chain between it and the hovered
+ * element; the next Tab returns the whole connected component, as in Revit.
+ */
+export function buildChain(edges, selectedIds = [], hoveredId = null, eps = 1e-6) {
+  const list = Array.isArray(edges) ? edges.filter((e) => e && e.id != null && e.a && e.b) : [];
+  if (!list.length) return { full: [], partial: null };
+  const nodeKey = (p) => `${Math.round(p.x / eps)}:${Math.round(p.y / eps)}`;
+  const nodes = new Map();
+  for (const e of list) for (const p of [e.a, e.b]) { const k = nodeKey(p); if (!nodes.has(k)) nodes.set(k, []); nodes.get(k).push(e.id); }
+  const adj = new Map(list.map((e) => [e.id, new Set()]));
+  for (const ids of nodes.values()) for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    adj.get(ids[i])?.add(ids[j]); adj.get(ids[j])?.add(ids[i]);
+  }
+  const component = (start) => {
+    const seen = new Set([start]), q = [start];
+    for (let i = 0; i < q.length; i++) for (const n of adj.get(q[i]) || []) if (!seen.has(n)) { seen.add(n); q.push(n); }
+    return list.filter((e) => seen.has(e.id)).map((e) => e.id);
+  };
+  if (hoveredId == null || !adj.has(hoveredId)) return { full: [], partial: null };
+  const full = component(hoveredId);
+  const sel = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+  const starts = full.filter((id) => sel.has(id));
+  if (!starts.length) return { full, partial: null };
+  // Shortest path between any selected element in this chain and the hovered one.
+  const parent = new Map([[hoveredId, null]]), q = [hoveredId];
+  let found = null;
+  for (let i = 0; i < q.length && !found; i++) {
+    for (const n of adj.get(q[i]) || []) if (!parent.has(n)) {
+      parent.set(n, q[i]);
+      if (sel.has(n)) { found = n; break; }
+      q.push(n);
+    }
+  }
+  if (!found) return { full, partial: null };
+  const path = [], seen = new Set();
+  for (let cur = found; cur != null && !seen.has(cur); cur = parent.get(cur)) { seen.add(cur); path.push(cur); }
+  return { full, partial: path };
+}

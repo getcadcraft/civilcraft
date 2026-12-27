@@ -100,8 +100,8 @@ export class Camera {
    * Turn the view by a drag of dx, dy pixels (× orbitSpeed). With a `pivot` (0.7.1: the point under the cursor) the view
    * turns about that point, so it stays where it is on screen; without one it turns about the target (the view centre).
    */
-  orbit(dx, dy, pivot = null) {
-    this.up = null;   // turning the view leaves a matched (rolled) camera
+  orbit(dx, dy, pivot = null, { keepUpright = true } = {}) {
+    if (keepUpright) this.up = null;   // blue Z stays up; a rolled up is kept only when Keep Scene Upright is off
     const k = 0.008 * this.orbitSpeed;
     const off = sub(this.eye, this.target);
     const r = len(off);
@@ -155,6 +155,25 @@ export class Camera {
       this.eye = add(t2, mul(z, nd));
     }
   }
+  /** Roll the camera around its view axis by `angle` radians (SteeringWheels Orbit + Shift). */
+  roll(angle) {
+    const { z, y } = this.axes();
+    const cur = this.up ? norm(sub(this.up, mul(z, dot(this.up, z)))) : y;
+    this.up = norm(turnAbout(len(cur) > 1e-9 ? cur : y, z, angle));
+  }
+  /** Swivel the view direction from the eye without moving the eye (SteeringWheels Look). */
+  look(dx, dy, k = 0.006) {
+    const off = sub(this.target, this.eye), r = len(off);
+    if (!(r > 1e-9)) return;
+    const { x, y } = this.axes();
+    let dir = norm(add(add(off, mul(x, dx * k)), mul(y, -dy * k)));
+    this.target = add(this.eye, mul(dir, r));
+  }
+  /** Slide eye and target along world Z (SteeringWheels Up/Down). */
+  upDown(dz) { this.eye = [this.eye[0], this.eye[1], this.eye[2] + dz]; this.target = [this.target[0], this.target[1], this.target[2] + dz]; }
+  /** Centre of a bounding box, for use as an orbit pivot. */
+  static pivotOf(bb) { return bb ? mul(add(bb.min, bb.max), 0.5) : null; }
+
   /** Look at a bounding box from the current direction (or `dir`). */
   fit(bb, dir = null) {
     const d = norm(dir || sub(this.eye, this.target));

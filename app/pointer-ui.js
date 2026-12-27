@@ -6,14 +6,16 @@
  */
 import { t } from './i18n.js';
 import { num } from './ui-util.js';
-import { panButton, wheelFactor, wheelAlwaysZoom } from './input-mouse.js';
+import { panButton, wheelFactor, wheelAlwaysZoom, revitAction } from './input-mouse.js';
+import { boxMode } from './revit-select.js';
+import { wheelZoomFactor } from './revit-core.js';
 import { fixed } from './units.js';
 import { movePoint } from './point-edit.js';
 import { PadDetector } from './wheel-pad.js';
 import { roadHover } from './gis-road-hover.js';   // 0.14 MW.585: a street's name under the pointer
 
 export function mountPointer(ctx) {
-  const { ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say } = ctx;
+  const { ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say, revit, pickCandidates, elementBoxPick, selectRevit } = ctx;
   const hover = roadHover({ host: ui.over, project: () => ST.project, view });
 
   ui.over.addEventListener('pointerdown', (e) => {
@@ -41,6 +43,28 @@ export function mountPointer(ctx) {
         }
       }, LONG_MS);
     }
+    // ТЗ-007: Revit mouse bindings — middle pans, Ctrl+middle zooms, double middle fits;
+    // left starts a window/crossing element box in Select or a Zoom In Region drag.
+    if (revit?.active() && e.pointerType !== 'touch') {
+      const act = revitAction('2d', e);
+      if (act === 'pan') { ST.drag = { kind: 'pan', s, last: s, moved: true, revit: true }; ui.over.classList.add('is-panning'); return; }
+      if (act === 'zoom') { e.preventDefault(); ST.drag = { kind: 'revitZoom', s, last: s, moved: true }; return; }
+      if (e.button === 1) { if (e.detail >= 2) revit.run('zoomFit'); return; }
+      if (e.button === 2) {
+        if (ST.tool === 'select' && pickCandidates(s)[0]) selectRevit(s, w, {});   // right-click on a highlighted element selects it
+        return;
+      }
+      if (e.button === 0) {
+        if (revit.state.region?.armed) { ST.drag = { kind: 'region', s, last: s, moved: false }; return; }
+        if (ST.tool === 'select' && !ST.pickJob && !ST.mounts.job) {
+          if (ST.sel?.kind === 'ptable' && !e.shiftKey && ctx.ptUi.hit(w)?.id === ST.sel.id) { ST.drag = { kind: 'ptable', id: ST.sel.id, s, last: s, moved: false }; ctx.ptUi.drag.start(ST.sel.id, w); return; }
+          const g = gripAt(s);
+          if (g) { ST.drag = { kind: 'grip', g, s, last: s, moved: false, orig: JSON.stringify(g.list[g.i]) }; return; }
+          ST.drag = { kind: 'revitBox', s, last: s, moved: false, ctrl: e.ctrlKey, shift: e.shiftKey }; return;
+        }
+        ST.drag = { kind: 'maybe', s, last: s, moved: false, w, shift: false, alt: e.altKey, path: [s], revit: true }; return;
+      }
+    }
     if (e.button === 2 && ctx.settings.rightEnter && !ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: false, rightEnter: true }; return; }   // 0.15 FX.1298: Settings › CivilCraft › Mouse: a right click is Enter; a right drag still pans (it starts panning once it moves)
     if ((e.button !== 0 && panButton(e.button)) || ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: true }; ui.over.classList.add('is-panning'); return; }   // IP.3: the style's pan buttons (middle and right unless changed)
     if (e.button !== 0) return;   // a middle or right button the style took off panning does nothing
@@ -62,6 +86,7 @@ export function mountPointer(ctx) {
   });
   ui.over.addEventListener('pointermove', (e) => {
     const s = local(e);
+    ST.cursorScreen = s;
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, s);
     if (ST.pinch && pointers.size === 2) {
       const [p, q] = [...pointers.values()];
@@ -71,6 +96,39 @@ export function mountPointer(ctx) {
       ST.pinch = { d, m }; return;
     }
     ST.cursor = view.toWorld(s.x, s.y);
+    // ТЗ-007: Revit-specific drag gestures and Shift-ortho / alignment snapping
+    if (revit?.active()) {
+      const d = ST.drag;
+      if (d?.kind === 'revitZoom') { view.zoomAt(s.x, s.y, Math.exp((s.y - d.last.y) * 0.01)); d.last = s; view.invalidate(); return; }
+      if (d?.kind === 'region') { d.last = s; ST.revitBox = { s: d.s, e: s, mode: 'window' }; view.invalidate(); return; }
+      if (d?.kind === 'revitBox') {
+        if (!d.moved && Math.hypot(s.x - d.s.x, s.y - d.s.y) > slack(e)) d.moved = true;
+        if (d.moved) { d.last = s; ST.revitBox = { s: d.s, e: s, mode: boxMode(d.s, s) }; view.invalidate(); return; }
+      }
+      const drawing = ST.tool && ST.tool !== 'select' && (ST.draft?.length || ST.pickJob || ST.mounts?.job);
+      if (drawing && !e.altKey && snapsTool(ST.tool)) {
+        const from = ST.draft?.length ? ST.draft[ST.draft.length - 1] : null;
+        const raw = snapHere(s, null, null, from);
+        const hit = revit.drawingCursor(s, from, raw, e.shiftKey);
+        ST.cursor = { x: hit.x, y: hit.y };
+        ST.snapHit = hit.kind === 'align' || hit.kind === 'ortho' ? { ...hit, label: hit.label } : raw;
+      } else {
+        ST.revitGuide = null; ST.snapLabel = null;
+        if (ST.tool === 'select' && !d && e.pointerType !== 'touch') {
+          const cands = pickCandidates(s);
+          if (ST.tabPick && Math.hypot(s.x - ST.tabPick.s.x, s.y - ST.tabPick.s.y) > 8) ST.tabPick = null;
+          ST.revitHover = ST.tabPick?.candidate || cands[0] || null;
+        } else ST.revitHover = null;
+        ST.snapHit = !e.altKey && (ST.pickJob || (d?.kind === 'grip' && d.moved) || (d?.kind === 'point' && d.moved) || ST.mounts.job || snapsTool(ST.tool))
+          ? snapHere(s, d?.kind === 'grip' ? d.g.list[d.g.i] : null, d?.kind === 'point' ? d.pt.n : null, d?.kind === 'grip' ? (d.g.list[d.g.i - 1] || d.g.list[d.g.i + 1] || null) : null) : null;
+        if (ST.snapHit) ST.cursor = { x: ST.snapHit.x, y: ST.snapHit.y };
+      }
+      if (ST.mounts.job?.move) { try { ST.mounts.job.move({ x: ST.cursor.x, y: ST.cursor.y }, e); } catch { /* its own */ } }
+      ST.snapPt = ST.tool === 'breakline' ? nearestPoint(s, 14, true) : null;
+      ST.hoverPt = ST.tool === 'select' && !d ? nearestPoint(s, 6, false) : null;
+      if (ST.tool === 'select' && !d && e.pointerType !== 'touch') hover.move(e, s); else hover.hide();
+      updateStatus(); view.invalidate(); return;
+    }
     // 0.9 WB.10: drawing tools, a grip being dragged and a waiting Pick button snap to survey points and to the vertices of what is drawn (Alt = free)
     // FX.801 (s-2347): a survey point being dragged snaps too (not to itself), and so does every tool that places or moves something: snapsTool() in civilcraft.js
     const dragPt = ST.drag?.kind === 'point' && ST.drag.moved;
@@ -97,6 +155,22 @@ export function mountPointer(ctx) {
     if (ST.pinch) { if (pointers.size < 2) ST.pinch = null; ST.drag = null; return; }
     const d = ST.drag; ST.drag = null;
     ui.over.classList.remove('is-panning');
+    // ТЗ-007: complete Revit gestures, record the resulting view in the navigation history
+    if (revit?.active() && d) {
+      if (d.kind === 'region') {
+        ST.revitBox = null;
+        if (d.moved) { revit.record(); view.zoomRegion(d.s, d.last); revit.state.region = null; }
+        else { revit.state.region = { armed: true, start: d.s }; say('Zoom In Region: click the opposite corner'); }
+        view.invalidate(); return;
+      }
+      if (d.kind === 'revitBox') {
+        ST.revitBox = null;
+        if (d.moved) elementBoxPick(d.s, local(e), undefined, { ctrl: d.ctrl, shift: d.shift });
+        else selectRevit(local(e), view.toWorld(local(e).x, local(e).y), { ctrl: d.ctrl, shift: d.shift });
+        view.invalidate(); return;
+      }
+      if (d.kind === 'revitZoom' || (d.kind === 'pan' && d.revit)) { if (d.moved) revit.record(); return; }
+    }
     if (!d || e.type === 'pointercancel') { ctx.ptUi.drag.cancel(); return; }
     if (d?.rightEnter) { if (!d.moved && e.type === 'pointerup') ui.over.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return; }   // 0.15 FX.1298: the same Enter the keyboard sends (finish the line, end a pick, place a paste)
     if (d?.kind === 'ptable') { if (d.moved) ctx.ptUi.drag.end(); else ctx.ptUi.drag.cancel(); view.invalidate(); return; }
@@ -121,11 +195,20 @@ export function mountPointer(ctx) {
   };
   ui.over.addEventListener('pointerup', endPointer);
   ui.over.addEventListener('pointercancel', endPointer);
-  ui.over.addEventListener('pointerleave', () => { ST.cursor = null; updateStatus(); view.invalidate(); });
-  ui.over.addEventListener('dblclick', (e) => { if (ST.tool !== 'select' && ST.draft.length) { e.preventDefault(); ST.draft.pop(); finishDraft(); } });
+  ui.over.addEventListener('pointerleave', () => { ST.cursor = null; ST.revitHover = null; updateStatus(); view.invalidate(); });
+  ui.over.addEventListener('dblclick', (e) => {
+    if (revit?.active() && e.button === 1) { e.preventDefault(); revit.run('zoomFit'); return; }
+    if (ST.tool !== 'select' && ST.draft.length) { e.preventDefault(); ST.draft.pop(); finishDraft(); }
+  });
   const padDetector = new PadDetector();
   ui.over.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (revit?.active()) {   // ТЗ-007: the wheel always zooms at the pointer, like Revit
+      const s = local(e);
+      revit.recordDebounced();
+      view.zoomAt(s.x, s.y, wheelZoomFactor(e, wheelFactor()));
+      return;
+    }
     if (!wheelAlwaysZoom() && padDetector.isSwipe(e)) { view.panBy(-e.deltaX, -e.deltaY); return; }   // D7.56: two fingers pan (the plan follows them); a pinch and a mouse wheel zoom
     const s = local(e);
     view.zoomAt(s.x, s.y, Math.pow(1.0015, -e.deltaY * (e.deltaMode === 1 ? 16 : 1) * (e.ctrlKey ? 1 : wheelFactor())));   // IP.3: the style's wheel (a pinch stays as it is)

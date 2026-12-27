@@ -773,6 +773,14 @@
   <p class="shell-hint-text">How much the 3D view stretches elevations. The list on the 3D view&#039;s bar is the same setting. Volumes, profiles and 3D exports stay at true scale.</p>
 </fieldset>
 <fieldset data-sec-group="view" class="shell-set">
+  <legend>Navigation profile</legend>
+  <div class="shell-seg cv-set-seg2" role="radiogroup" aria-label="Navigation profile">
+    <label><input type="radio" name="cvNavProfile" value="revit"> Revit</label>
+    <label><input type="radio" name="cvNavProfile" value="legacy"> Legacy CivilCraft</label>
+  </div>
+  <p class="shell-hint-text">Revit (the default): middle drag pans, Shift+middle orbits in 3D, Ctrl+middle zooms, the wheel always zooms at the pointer, Shift constrains drawn lines to horizontal/vertical, Tab cycles overlapping elements and connected line chains. Legacy keeps the earlier CivilCraft bindings.</p>
+</fieldset>
+<fieldset data-sec-group="view" class="shell-set">
   <legend>Mouse</legend>
   <label class="shell-check"><input type="checkbox" name="cvRightEnter"> Right click is the Enter key</label>
   <p class="shell-hint-text">Off (the default): a right click on the plan does nothing and dragging with the right button pans. On: a right click finishes the line you are drawing, ends a pick or places a paste, the same as Enter. A right drag still pans.</p>

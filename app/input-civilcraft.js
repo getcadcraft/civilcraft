@@ -18,6 +18,10 @@
  */
 
 import { setMouse } from './input-mouse.js';
+import { REVIT_TYPED_COMMANDS } from './revit-core.js';
+
+// ТЗ-007: Revit's two-letter navigation and snap overrides also work in the Drafting command line.
+const REVIT_TYPED = Object.fromEntries(Object.keys(REVIT_TYPED_COMMANDS).map((k) => [k, [k]]));
 
 const C = (id, group, icon, sel, more = {}) => ({ id, group, icon, sel, label: 'input.cmd.' + id, defKeys: [], ...more });
 const T = (grp, cmd) => `.cv-tools [data-tb-key="${grp}"] [data-cmd="${cmd}"]`;   // a toolbar button inside its group
@@ -288,7 +292,7 @@ export const STYLES = {
   civilcraft: {
     format: 'cadcraft-input', version: 1, id: 'civilcraft', name: 'input.style.civilcraft', builtin: true, layout: 'toolbar',
     keys: DEFAULT_KEYS,
-    mouse: { wheel: 1, zoomSpeed: 1, pan2d: ['middle', 'right'], orbit3d: null },   // null: the 3D site view keeps its own buttons
+    mouse: { wheel: 1, zoomSpeed: 1, pan2d: ['middle'], orbit3d: { left: 'none', middle: 'pan', right: 'none' } },   // ТЗ-007: Revit bindings
   },
   drafting: {
     format: 'cadcraft-input', version: 1, id: 'drafting', name: 'input.style.drafting', builtin: true, layout: 'ribbon', commandLine: true,
@@ -331,6 +335,7 @@ export const STYLES = {
       'gis.import': ['MAPIMPORT', 'IMPORT', 'KML', 'IMPORTKML'], 'gis.export': ['MAPEXPORT', 'EXPORT'], 'gis.crs': ['MAPCSASSIGN', 'CRS', 'COORDINATES'], 'gis.basemap': ['MAP', 'BASEMAP', 'GEOMAP'], 'gis.analysis': ['GISANALYSIS', 'ANALYZE', 'BUFFER'], 'gis.table': ['ATTRIBUTES', 'ATTTABLE', 'TABLE'],
       'app.settings': ['OPTIONS', 'SETTINGS'], 'app.help': ['HELP'],
       'surface.measure': ['MEASURE', 'DIST'], 'measure.two-point': ['MEASURE3D', 'DIST3D'], 'measure.station': ['STAOFFSET', 'STATIONOFFSET'], 'measure.label-soe': ['LABELSTATION'], 'measure.label-point': ['LABELPOINT'], 'measure.label-slope': ['LABELSLOPE'], 'measure.labels': ['LABELS'], 'measure.label-bearing': ['BEARINGLABEL', 'LABELBEARING', 'LINELABEL', 'CURVELABEL', 'LABELCURVE'], 'survey.inverse': ['INVERSE', 'INV'], 'survey.best-fit': ['BESTFIT', 'FITLINE', 'FITCURVE'],   // 0.12 SU.2032
+      ...REVIT_TYPED,
     },
     mouse: { wheel: 1, zoomSpeed: 1, pan2d: ['middle'], orbit3d: { left: 'none', middle: 'pan', right: 'none' } },
   },

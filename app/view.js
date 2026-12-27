@@ -80,6 +80,18 @@ export class PlanView {
     this.invalidate(true);
   }
   panBy(dx, dy) { this.cx -= dx / this.zoom; this.cy += dy / this.zoom; this.invalidate(true); }
+  /** ТЗ-007: view state for Previous / Next Pan/Zoom (never part of project Undo). */
+  state() { return { cx: this.cx, cy: this.cy, zoom: this.zoom }; }
+  set(s) { if (!s || !Number.isFinite(s.cx) || !Number.isFinite(s.cy) || !Number.isFinite(s.zoom) || !(s.zoom > 0)) return; this.cx = s.cx; this.cy = s.cy; this.zoom = s.zoom; this.invalidate(true); }
+  /** Zoom to the world rectangle a–b (Revit Zoom In Region). */
+  zoomRegion(a, b) {
+    if (!a || !b) return;
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    const bw = Math.max(x1 - x0, 1e-6), bh = Math.max(y1 - y0, 1e-6);
+    this.cx = (x0 + x1) / 2; this.cy = (y0 + y1) / 2;
+    this.zoom = Math.min(this.w / bw, this.h / bh) * 0.92;
+    this.invalidate(true);
+  }
   fit(b) {
     if (!b || !Number.isFinite(b.minX)) { this.zoom = 1; this.invalidate(true); return; }
     const bw = Math.max(b.maxX - b.minX, 1e-6), bh = Math.max(b.maxY - b.minY, 1e-6);

@@ -69,6 +69,14 @@
   <p class="shell-hint-text"><?= Lang::e('set.exag.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="view" class="shell-set">
+  <legend>Navigation profile</legend>
+  <div class="shell-seg cv-set-seg2" role="radiogroup" aria-label="Navigation profile">
+    <label><input type="radio" name="cvNavProfile" value="revit"> Revit</label>
+    <label><input type="radio" name="cvNavProfile" value="legacy"> Legacy CivilCraft</label>
+  </div>
+  <p class="shell-hint-text">Revit (the default): middle drag pans, Shift+middle orbits in 3D, Ctrl+middle zooms, the wheel always zooms at the pointer, Shift constrains drawn lines to horizontal/vertical, Tab cycles overlapping elements and connected line chains. Legacy keeps the earlier CivilCraft bindings.</p>
+</fieldset>
+<fieldset data-sec-group="view" class="shell-set">
   <legend><?= Lang::e('set.mouse') ?></legend>
   <label class="shell-check"><input type="checkbox" name="cvRightEnter"> <?= Lang::e('set.mouse.right') ?></label>
   <p class="shell-hint-text"><?= Lang::e('set.mouse.right.hint') ?></p>
