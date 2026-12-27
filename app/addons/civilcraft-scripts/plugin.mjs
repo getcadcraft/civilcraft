@@ -25,7 +25,7 @@ async function loadEmbedded() {
 
 const MANIFEST = Object.freeze({
   id: 'civilcraft-scripts',
-  version: '1.0.26',
+  version: '1.0.27',
   name: 'CivilCraft Scripts',
 });
 const API_ORIGIN = 'https://civilcraft-scripts-api.dronov-dmitry-bim.workers.dev';
@@ -474,18 +474,134 @@ async function buildTopoGrid(args = {}) {
   };
 }
 
-/** Host capability bridge for the compiled Python-subset scripts (read/inspect + topography). */
+/** Metric rectangle corners for a footprint given by center, size and rotation. */
+function rectFootprint({ centerX, centerY, width, length, rotation = 0 } = {}) {
+  const cx = Number(centerX) || 0, cy = Number(centerY) || 0;
+  const w = Math.max(0.5, Math.min(1000, Math.abs(Number(width) || 10))) / 2;
+  const l = Math.max(0.5, Math.min(1000, Math.abs(Number(length) || 12))) / 2;
+  const a = (Number(rotation) || 0) * Math.PI / 180;
+  const c = Math.cos(a), s = Math.sin(a);
+  return [[-w, -l], [w, -l], [w, l], [-w, l]]
+    .map(([x, y]) => ({ x: cx + x * c - y * s, y: cy + x * s + y * c }));
+}
+
+const modelHost = () => apiRef?.model || (typeof window !== 'undefined' ? window.ccAddonModel : null);
+
+/** Commands for the compiled Python-subset scripts (inspect, topography, building placement). */
 async function command(name, args = {}) {
   if (name === 'inspect') return inspectProject(args.brief === true);
   if (name === 'topo_grid') return await buildTopoGrid(args);
   if (name === 'apply_topography') {
     const rows = Array.isArray(args.points) ? args.points : [];
     if (!rows.length) return { ok: false, error: 'no topography points' };
-    const model = apiRef?.model || (typeof window !== 'undefined' ? window.ccAddonModel : null);
+    const model = modelHost();
     if (model && typeof model.setTopography === 'function') {
       return await model.setTopography(rows, args.file || '02_topo_from_coords.csv');
     }
     return { ok: false, error: 'this CivilCraft build cannot write topography' };
+  }
+  if (name === 'pick_footprint') {
+    if (Array.isArray(args.points) && args.points.length >= 3) {
+      return { ok: true, points: args.points, closed: true, mode: 'selected' };
+    }
+    const model = modelHost();
+    if (args.pick === true) {
+      if (!model || typeof model.pickFootprint !== 'function') {
+        return { ok: false, error: 'graphical footprint pick requires host ТЗ-004.2' };
+      }
+      let picked = null;
+      try { picked = await model.pickFootprint({ mode: args.mode || 'rect' }); }
+      catch (e) { return { ok: false, error: 'footprint pick: ' + String(e?.message || e) }; }
+      if (!picked || !Array.isArray(picked.points) || picked.points.length < 3) {
+        return { ok: false, error: 'footprint selection cancelled' };
+      }
+      return { ok: true, points: picked.points, closed: true, mode: args.mode || 'rect' };
+    }
+    return { ok: true, points: rectFootprint(args), closed: true, mode: 'rect' };
+  }
+  if (name === 'surface_sample') {
+    const pts = (Array.isArray(args.points) ? args.points : []).slice(0, 32);
+    if (!pts.length) return { ok: false, error: 'empty footprint' };
+    const model = modelHost();
+    if (!model || typeof model.surfaceElevation !== 'function') {
+      return { ok: false, error: 'this CivilCraft build cannot sample surface elevations (host ТЗ-004.2 required)' };
+    }
+    const elevations = [];
+    for (let i = 0; i < pts.length; i++) {
+      let z = null;
+      try { z = await model.surfaceElevation(Number(pts[i].x), Number(pts[i].y), { which: 'existing' }); }
+      catch { /* point outside surface */ }
+      const num = Number(z);
+      elevations.push({ n: String(i + 1), x: Number(pts[i].x), y: Number(pts[i].y),
+        z: Number.isFinite(num) ? num : null });
+    }
+    const zs = elevations.map((e) => e.z).filter((z) => z !== null);
+    if (!zs.length) return { ok: false, error: 'no elevation data under the footprint' };
+    const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+    const meanZ = zs.reduce((a, b) => a + b, 0) / zs.length;
+    const align = String(args.align || 'mean'), offset = Number(args.offsetZ) || 0;
+    const zFloor = align === 'min' ? minZ + offset : align === 'max' ? maxZ + offset
+      : align === 'manual' ? offset : meanZ + offset;
+    const cur = typeof model.current === 'function' ? (model.current() || {}) : {};
+    return { ok: true, elevations, minZ, maxZ, meanZ, zFloor, units: cur.units || 'm', crs: cur.crs || 'none' };
+  }
+  if (name === 'house_model') {
+    const building = {
+      width: Number(args.width) || 10, length: Number(args.length) || 12,
+      floors: Number(args.floors) || 1, floorHeight: Number(args.floorHeight) || 3,
+      foundation: String(args.foundation || 'slab'),
+    };
+    building.height = building.floors * building.floorHeight;
+    building.area = building.width * building.length;
+    const path = String(args.ifcPath || '').trim();
+    if (!path) return { ok: true, building, source: 'parametric', ifcStatus: 'none' };
+    const model = modelHost();
+    if (!model || typeof model.readIfc !== 'function') {
+      return { ok: false, error: 'IFC model loading requires host support (ТЗ-004.2)' };
+    }
+    try {
+      const text = await model.readIfc(path);
+      if (typeof text !== 'string' || !text.includes('ISO-10303-21')) {
+        return { ok: false, error: 'invalid IFC 4.3 file' };
+      }
+      return { ok: true, building, source: 'ifc', ifcText: text, ifcStatus: 'loaded' };
+    } catch (e) { return { ok: false, error: 'IFC read: ' + String(e?.message || e) }; }
+  }
+  if (name === 'apply_building') {
+    const model = modelHost();
+    const spec = {
+      name: String(args.name || 'Building on surface'),
+      footprint: Array.isArray(args.footprint) ? args.footprint : [],
+      zFloor: Number(args.zFloor) || 0,
+      rotation: Number(args.rotation) || 0,
+      align: String(args.align || 'mean'),
+      pad: args.pad && typeof args.pad === 'object' ? args.pad : { slope: 2 },
+      building: args.building && typeof args.building === 'object' ? args.building : {},
+      ifc: typeof args.ifc === 'string' && args.ifc ? { name: 'building.ifc', text: args.ifc } : null,
+    };
+    if (args.checkOnly) {
+      if (model && typeof model.buildingSitePreview === 'function') {
+        return await model.buildingSitePreview(spec);
+      }
+      return { ok: true, status: 'preview', cutM3: 0, fillM3: 0, conflicts: [], padId: 'preview' };
+    }
+    if (!model || typeof model.setBuildingSite !== 'function') {
+      return { ok: false, error: 'this CivilCraft build cannot place buildings (host ТЗ-004.2 required)' };
+    }
+    let res;
+    try { res = await model.setBuildingSite(spec, {}); }
+    catch (e) { return { ok: false, error: 'setBuildingSite: ' + String(e?.message || e) }; }
+    if (res && res.ok) {
+      try {
+        if (apiRef.reports && typeof apiRef.reports.save === 'function') {
+          const csv = 'n,x,y,z\n' + spec.footprint.map((p, i) =>
+            [i + 1, p.x, p.y, spec.zFloor].join(',')).join('\n') + '\n';
+          const saved = await apiRef.reports.save({ text: csv, name: '03_house_on_surface.csv' });
+          res.csvPath = (saved && saved.path) || '';
+        }
+      } catch { /* CSV is best-effort */ }
+    }
+    return res;
   }
   return { ok: false, error: 'unknown command: ' + String(name).slice(0, 60) };
 }
@@ -690,7 +806,7 @@ async function executeScript({ name, file, source, params = {}, checkOnly = fals
     usage.total += 1;
     saveUsage(usage);
   }
-  const merged = { ...params, licenseKey: access.key || '' };
+  const merged = { ...params, licenseKey: access.key || '', checkOnly: !!checkOnly };
   const started = hostClock();
   let res;
   if (!item || !item.embedded || typeof source === 'string') {
@@ -714,7 +830,7 @@ async function executeScript({ name, file, source, params = {}, checkOnly = fals
     .trim() || 'Script';
   const fileNote = srcFile && !String(item.title || '').includes(srcFile) ? ' (`' + srcFile + '`)' : '';
   const header = '**Script:** ' + (scriptNo ? scriptNo + ' · ' : '') + scriptTitle + fileNote + '\n\n' + (checkOnly
-    ? '# Check: ' + (item ? item.file : 'script') + '\n\nSubset syntax and limits validated; no solver launched.\n\n'
+    ? '# Check: ' + (item ? item.file : 'script') + '\n\nSubset syntax and limits validated; preview only, no project changes.\n\n'
     : '');
   const report = header + res.output + timingTable(started, finished);
   const scriptFile = item ? (item.file || item.id) : 'script';
@@ -766,6 +882,7 @@ function openScriptForm(item) {
   const form = doc.createElement('form');
   form.style.cssText = 'display:grid;gap:14px';
   const readers = [];
+  let pickedFootprint = null;
   for (const field of spec?.fields || []) {
     const wrap = doc.createElement('div');
     wrap.style.cssText = 'display:grid;gap:6px;font-size:13px';
@@ -812,6 +929,34 @@ function openScriptForm(item) {
       if (field.default !== undefined) inp.value = String(field.default);
       wrap.append(inp);
       readers.push([field.name, () => inp.value]);
+    } else if (field.type === 'pick') {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.textContent = field.label || 'Pick on plan';
+      btn.style.cssText = css + ';cursor:pointer';
+      const note = doc.createElement('span');
+      note.className = 'cc-ph-meta';
+      note.textContent = 'Or enter center, size and rotation below.';
+      btn.addEventListener('click', async () => {
+        const model = modelHost();
+        if (!model || typeof model.pickFootprint !== 'function') {
+          note.textContent = 'Graphical pick requires host ТЗ-004.2.';
+          return;
+        }
+        err.textContent = '';
+        try {
+          overlay.style.display = 'none';
+          pickedFootprint = await model.pickFootprint({ mode: 'rect' });
+          overlay.style.display = 'flex';
+          note.textContent = pickedFootprint && pickedFootprint.points && pickedFootprint.points.length
+            ? 'Footprint selected: ' + pickedFootprint.points.length + ' points.'
+            : 'Selection cancelled.';
+        } catch (e) {
+          overlay.style.display = 'flex';
+          err.textContent = String(e?.message || e);
+        }
+      });
+      wrap.append(btn, note);
     } else {
       const inp = doc.createElement('input');
       inp.type = field.type === 'number' ? 'number' : 'text';
@@ -865,6 +1010,9 @@ function openScriptForm(item) {
     err.textContent = '';
     const params = {};
     for (const [k, read] of readers) params[k] = read();
+    if (pickedFootprint && pickedFootprint.points && pickedFootprint.points.length) {
+      params.footprint = pickedFootprint.points;
+    }
     try { await executeScript({ name: item.id, file: item.file, params, checkOnly: false }); close(); }
     catch (e) { err.textContent = String(e?.message || e); }
   });
