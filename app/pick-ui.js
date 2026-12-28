@@ -56,7 +56,7 @@ export function mountPick(ctx) {
     const tz = ST.typedPoint && Number.isFinite(ST.typedZ) ? ST.typedZ : null;   // 0.15 FX.1073: Civil input's typed elevation, for this one point
     if (ST.mounts.job) {   // 0.12 SW.4: a job that drives the plan takes the click (Alt = no snap, as for a Pick)
       const j = ST.mounts.job, h = d.alt ? null : snapHere(s);
-      try { j.click(h ? { x: h.x, y: h.y } : { x: w.x, y: w.y }, d); } catch { /* the add-on's job is its own */ }
+      try { j.click(h ? { x: h.x, y: h.y, raw: w } : { x: w.x, y: w.y, raw: w }, d); } catch { /* the add-on's job is its own */ }
       view.invalidate();
       return;
     }

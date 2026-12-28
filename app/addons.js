@@ -2252,6 +2252,10 @@ export function sharedApi(base, addon, registry, host = {}) {
       const h = mh();
       return typeof h?.pickFootprint === 'function' ? h.pickFootprint(opts) : Promise.resolve(null);
     },
+    listContours() {
+      const h = mh();
+      return typeof h?.listContours === 'function' ? h.listContours() : [];
+    },
     readIfc(path) {
       const h = mh();
       if (typeof h?.readIfc !== 'function') return Promise.reject(new Error('this app cannot read IFC files'));

@@ -25,7 +25,7 @@ async function loadEmbedded() {
 
 const MANIFEST = Object.freeze({
   id: 'civilcraft-scripts',
-  version: '1.0.32',
+  version: '1.0.34',
   name: 'CivilCraft Scripts',
 });
 const API_ORIGIN = 'https://civilcraft-scripts-api.dronov-dmitry-bim.workers.dev';
@@ -480,6 +480,15 @@ const M_PER_FT = 0.3048006096;
 /** Closed contours already drawn in CivilCraft (feature lines, parcels, pads), in metres. */
 function siteContours() {
   const model = modelHost();
+  if (model && typeof model.listContours === 'function') {
+    try {
+      const list = model.listContours();
+      if (Array.isArray(list)) {
+        return list.filter((c) => c && Array.isArray(c.points) && c.points.length >= 3)
+          .map((c) => ({ source: String(c.source), name: String(c.name || c.source), points: c.points }));
+      }
+    } catch { /* fall back to reading the project directly */ }
+  }
   if (!model || typeof model.read !== 'function') return [];
   let doc = null;
   try { model.read((d) => { doc = d || null; }); } catch { return []; }
@@ -517,8 +526,11 @@ async function command(name, args = {}) {
   }
   if (name === 'site_contour') {
     if (Array.isArray(args.points) && args.points.length >= 3) {
+      const same = (a, b) => Math.abs(a.x - b.x) < 1e-3 && Math.abs(a.y - b.y) < 1e-3;
+      const hit = siteContours().find((c) => c.points.length === args.points.length
+        && c.points.every((p, i) => same(p, args.points[i])));
       return { ok: true, points: args.points, closed: true,
-        source: args.source || 'selected', name: args.name || 'Selected contour' };
+        source: args.source || hit?.source || 'selected', name: args.name || hit?.name || 'Selected contour' };
     }
     if (typeof args.source === 'string' && args.source) {
       const hit = siteContours().find((c) => c.source === args.source);
@@ -874,23 +886,24 @@ function openScriptForm(item) {
   const doc = typeof document !== 'undefined' ? document : null;
   if (!doc || !apiRef?.report) return;
   const spec = SCRIPT_CATALOG.find((s) => s.file === item.file);
-  const fieldCss = 'padding:6px 8px;border:1px solid var(--line,#c6d0de);border-radius:5px;background:var(--sheet-2,#fff);color:var(--ink,#17202b);font:inherit;font-size:13px';
+  const fieldCss = 'box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:6px 8px;border:1px solid var(--line,#c6d0de);border-radius:5px;background:var(--sheet-2,#fff);color:var(--ink,#17202b);font:inherit;font-size:13px';
   const overlay = doc.createElement('div');
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(10,15,25,.62);display:flex;align-items:center;justify-content:center;padding:20px;font:14px/1.5 system-ui,sans-serif;color:var(--ink,#17202b)';
   const box = doc.createElement('div');
-  box.style.cssText = 'background:var(--sheet,#fff);color:var(--ink,#17202b);border:1px solid var(--line,#c6d0de);border-radius:10px;box-shadow:0 18px 60px rgba(0,0,0,.3);width:min(560px,100%);max-height:86vh;overflow:auto;padding:20px';
+  box.style.cssText = 'box-sizing:border-box;background:var(--sheet,#fff);color:var(--ink,#17202b);border:1px solid var(--line,#c6d0de);border-radius:10px;box-shadow:0 18px 60px rgba(0,0,0,.3);width:min(520px,100%);max-width:100%;min-width:0;max-height:86vh;overflow:auto;padding:20px';
   const head = doc.createElement('div');
-  head.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px';
+  head.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;min-width:0';
   const heading = doc.createElement('div');
+  heading.style.cssText = 'flex:1 1 auto;min-width:0';
   const title = doc.createElement('h2');
   title.textContent = item.title;
   title.style.cssText = 'margin:0 0 6px;font-size:18px;color:var(--ink,#17202b)';
   heading.append(title);
   const desc = doc.createElement('p');
   desc.textContent = (spec && spec.description) || 'Runs a Python-subset script from the debug folder.';
-  desc.style.cssText = 'margin:0;font-size:13px;color:var(--ink-2,#55637a)';
+  desc.style.cssText = 'margin:0;font-size:13px;color:var(--ink-2,#55637a);overflow-wrap:anywhere';
   heading.append(desc);
   const closeX = doc.createElement('button');
   closeX.type = 'button';
@@ -902,12 +915,12 @@ function openScriptForm(item) {
   head.append(heading, closeX);
   box.append(head);
   const form = doc.createElement('form');
-  form.style.cssText = 'display:grid;gap:14px';
+  form.style.cssText = 'display:grid;gap:14px;min-width:0;max-width:100%';
   const readers = [];
   let pickedFootprint = null;
   for (const field of spec?.fields || []) {
     const wrap = doc.createElement('div');
-    wrap.style.cssText = 'display:grid;gap:6px;font-size:13px';
+    wrap.style.cssText = 'display:grid;gap:6px;font-size:13px;min-width:0;max-width:100%';
     const cap = doc.createElement('div');
     cap.textContent = field.label || field.name;
     cap.style.cssText = 'color:var(--ink-2,#55637a)';
@@ -958,6 +971,7 @@ function openScriptForm(item) {
       btn.style.cssText = 'padding:6px 10px;border:1px solid var(--line,#c6d0de);border-radius:5px;background:var(--sheet-2,#f6f8fb);color:var(--ink,#17202b);font:inherit;font-size:13px;cursor:pointer';
       const note = doc.createElement('span');
       note.className = 'cc-ph-meta';
+      note.style.cssText = 'min-width:0;color:var(--ink-2,#55637a);font-size:12px;overflow-wrap:anywhere';
       note.textContent = 'Click a closed line, parcel or pad drawn in CivilCraft.';
       btn.addEventListener('click', async () => {
         const model = modelHost();
@@ -990,10 +1004,12 @@ function openScriptForm(item) {
       for (const c of siteContours()) {
         const o = doc.createElement('option');
         o.value = c.source;
-        o.textContent = c.name + ' (' + c.source + ', ' + c.points.length + ' pts)';
+        o.title = c.source;
+        o.textContent = c.name.slice(0, 40) + ' (' + c.points.length + ' pts)';
         inp.append(o);
       }
       if (field.default !== undefined) inp.value = String(field.default);
+      inp.addEventListener('change', () => { if (inp.value) pickedFootprint = null; });
       wrap.append(inp);
       readers.push([field.name, () => inp.value]);
     } else {
@@ -1009,7 +1025,7 @@ function openScriptForm(item) {
     form.append(wrap);
   }
   const err = doc.createElement('p');
-  err.style.cssText = 'color:var(--layer-red,#b42318);font-size:13px;margin:0';
+  err.style.cssText = 'color:var(--layer-red,#b42318);font-size:13px;margin:0;min-width:0;overflow-wrap:anywhere';
   err.setAttribute('role', 'alert');
   const actions = doc.createElement('div');
   actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px';

@@ -57,7 +57,7 @@ import { limitSelect, onUnitsChange } from './unit-prefs.js';   // 0.7 UNITS: Se
 import { buildProfile } from './profile.js';
 import { polyArea, pointInPoly } from './tin.js';
 import { createElevationBudget, buildingSitePreview, setBuildingSite, placeIfcGeometry, toMeters, fromMeters } from './building-site.js';   // ТЗ-004.02
-import { createFootprintPicker } from './building-site-pick.js';
+import { createFootprintPicker, siteContours } from './building-site-pick.js';
 import { METHODS as GRID_METHODS } from './gridding.js';   // 0.9 D9.6
 import { normAng } from './alignment.js';
 import { curveWhy, verticalWhy } from './solve-why.js';   // 0.5 WL.23
@@ -1049,6 +1049,14 @@ function init(root) {
     mounts,
     project: () => ST.project,
     units: () => ST.project.state.units,
+    // The Tab-highlighted element (or the closest drawn line under the click) takes priority.
+    elements: (s) => {
+      const near = (p) => p && Math.hypot(s.x - p.x, s.y - p.y) <= 16;
+      const tab = ST.tabPick && near(ST.tabPick.s) ? ST.tabPick.candidate : null;
+      const hover = near(ST.cursorScreen) ? ST.revitHover : null;
+      return tab || hover || (s ? pickCandidates(s)[0] : null) || null;
+    },
+    tolerance: () => toMeters(16 / Math.max(view.zoom, 1e-6), ST.project.state.units),
     onStart: () => window.dispatchEvent(new CustomEvent('cc-addon-pick-start')),
     onEnd: () => window.dispatchEvent(new CustomEvent('cc-addon-pick-end')),
   });
@@ -1069,6 +1077,8 @@ function init(root) {
     beginScriptRun() { elevBudget = createElevationBudget(); elevWindow = Date.now(); },
     elevationCalls: () => elevationBudget().used,
     pickFootprint: (opts) => pickFootprint(opts || {}),
+    /** Closed contours already drawn in CivilCraft (feature lines, chains, parcels, pads), in metres. */
+    listContours: () => siteContours(ST.project, ST.project.state.units),
     /** ТЗ-004.02 §4: IFC text only from the person's selected debug folder, bounded by the host. */
     async readIfc(path) {
       const sh = window.ccPluginHost && window.ccPluginHost.scripts;
