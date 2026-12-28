@@ -101,6 +101,65 @@ try {
   const stl2 = stl(await save('stl', 'a2.stl'));
   ok(near(bounds(stl2.P).size[2], 1.5) && Buffer.from(fs.readFileSync(path.join(TMP, 'a2.stl'))).equals(fs.readFileSync(path.join(TMP, 'a.stl'))), 'back to As each format expects: the STL is byte for byte the first one');
   await page.screenshot({ path: path.join(TMP, '9-end.png') });
+
+  console.log('\n== MW.1714: the Unit choice, the glTF unit, glTF text, reading back');
+  const fresh = async () => { await page.goto(BASE + '/lab/modelcraft?space=model', { waitUntil: 'load', timeout: 180000 }); await page.waitForFunction(() => window.modelcraft?.model, null, { timeout: 60000 }); await page.click('[data-autosave-discard-all]', { timeout: 1500 }).catch(() => {}); await page.evaluate(() => { const m = window.modelcraft.model; m.change('clear', (x) => { for (const id of [...x.root.insts.keys()]) x.root.insts.delete(id); for (const id of [...x.root.faces.keys()]) x.root.faces.delete(id); }); }); };
+  await fresh();
+  const build = () => page.evaluate(`(async () => {
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    const find = (re) => { const k = Object.keys(map).find((x) => re.test(x)); return map[k] || k; };
+    const M = await import(find(/\\/modelcraft\\/dev\\/model\\.js$/));
+    const m = window.modelcraft.model;
+    const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#00ff00'; g.fillRect(0, 0, 4, 4);
+    const data = c.toDataURL('image/png').split(',')[1];
+    m.change('box', (x) => {
+      const img = x.addImage({ name: 'green.png', mime: 'image/png', data, avg: '#00ff00' });
+      M.addPolygon(x.root, M.rectPts([0, 0, 0], [1, 0, 0], [0, 1, 0], 2, 2));
+      M.pushPull(x.root, [...x.root.faces.keys()][0], 2);
+      const f = [...x.root.faces.values()];
+      f[0].color = '#ff0000'; f[1].color = M.imagePaint(img, [1, 0, 0, 0], [0, 1, 0, 0], '#00ff00');
+    });
+  })()`);
+  await build();
+  await page.evaluate(() => { document.querySelector('[data-export-menu]').open = true; });
+  const uSel = page.locator('[data-export-unit]'), gSel = page.locator('[data-export-gltf-unit]');
+  ok(await uSel.isVisible() && await gSel.isVisible() && (await uSel.inputValue()) === 'auto' && (await gSel.inputValue()) === 'm' && await page.locator('[data-export="gltf"]').isVisible(), 'the Export menu has Unit (as each format expects), glTF unit (meters) and glTF text');
+  const words = await page.evaluate(() => document.querySelector('[data-export-menu]').textContent);
+  ok(/read glTF numbers as meters/.test(words) && !/mw1714/.test(words), 'the words and the glTF line are shown');
+  await page.screenshot({ path: path.join(TMP, 'u1-menu.png') });
+  const set = async (sel, v) => { await page.evaluate(() => { document.querySelector('[data-export-menu]').open = true; }); await page.locator(sel).selectOption(v); await page.waitForTimeout(200); };
+  const rawStl = (b) => { const n = b.readUInt32LE(80); let lo = 1e18, hi = -1e18; for (let t = 0; t < n; t++) for (let k = 0; k < 3; k++) { const v = b.readFloatLE(84 + t * 50 + 12 + k * 12); lo = Math.min(lo, v); hi = Math.max(hi, v); } return { n, w: hi - lo, head: b.subarray(0, 80).toString().replace(/\0+$/, '') }; };
+  const first = {};
+  for (const [u, stlW, objW, wrlW, amfW] of [['auto', 2000, 2, 2, 2000], ['mm', 2000, 2000, 2000, 2000], ['m', 2, 2, 2, 2], ['in', 2 / 0.0254, 2 / 0.0254, 2 / 0.0254, 2 / 0.0254]]) {
+    await set('[data-export-unit]', u);
+    const st = await save('stl', u + '.stl'), s0 = rawStl(st);
+    let ob = await save('obj', u + '.obj');
+    if (ob.subarray(0, 2).toString() === 'PK') { const n = ob.readUInt32LE(18), l = ob.readUInt16LE(26); ob = ob.subarray(30 + l, 30 + l + n); }
+    fs.writeFileSync(path.join(TMP, u + '.obj'), ob);   // the .obj itself (a textured model downloads as a zip)
+    const wr = await shared(u + '.wrl', await save('wrl', u + '.wrl')), am = text(await save('amf', u + '.amf'));
+    const ow = bounds(obj(ob).P).size[0], ww = bounds(wr.P).size[0], aw = bounds([...am.matchAll(/<x>([^<]+)<\/x>/g)].flatMap((q) => [+q[1], 0, 0])).size[0];
+    ok(near(s0.w, stlW) && near(ow, objW) && near(aw, amfW), 'Unit ' + u + ': STL ' + s0.w.toFixed(3) + ', OBJ ' + ow.toFixed(3) + ', AMF ' + aw.toFixed(3) + '; VRML read back ' + ww.toFixed(4) + '; ' + s0.head);
+    if (u === 'auto') first.stl = st; else if (u === 'mm') ok(st.equals(first.stl), 'STL in millimeters is byte for byte As each format expects');
+  }
+  console.log('  status after inches: ' + (await msg()).slice(0, 140));
+  const inchStl = path.join(TMP, 'in.stl'), inchObj = path.join(TMP, 'in.obj');
+  await set('[data-export-unit]', 'auto');
+  const glbB = await save('glb', 'box.glb'), gltfB = await save('gltf', 'box.gltf'), sg = await msg();
+  const J = JSON.parse(text(gltfB)), jl = glbB.readUInt32LE(12), G = JSON.parse(glbB.subarray(20, 20 + jl).toString());
+  ok(J.buffers[0].uri.startsWith('data:') && J.images?.[0]?.uri.startsWith('data:image/png') && JSON.stringify(J.meshes) === JSON.stringify(G.meshes) && JSON.stringify(J.materials) === JSON.stringify(G.materials) && /gltf/.test(sg), 'glTF text: one JSON file, data and texture inside, the .glb\'s meshes and materials; ' + sg);
+  await set('[data-export-gltf-unit]', 'mm');
+  const mmB = await save('glb', 'box-mm.glb'), sm = await msg(), Gm = JSON.parse(mmB.subarray(20, 20 + mmB.readUInt32LE(12)).toString());
+  const acc = (j) => j.accessors[j.meshes[0].primitives[0].attributes.POSITION];
+  ok(Math.max(...acc(Gm).max.map(Math.abs)) > 1999 && Gm.asset.extras?.unit === 'millimeter' && /meters/.test(sm), 'glTF millimeters: 2000 and the note; status: ' + sm.slice(0, 120));
+  await set('[data-export-gltf-unit]', 'm');
+  const seen = () => page.evaluate(() => { const m = window.modelcraft.model, b = m.bbox(); let tris = 0; const paints = new Set(); m.walk((d, wm, path2, pc) => { if (d.mesh) { const M = d.mesh; for (let f = 0; f < M.nf; f++) { if (M.fFl[f] & 1) continue; const c = []; M.faceCorners(f, c); tris += c.length - 2; const p = M.facePaint(f) || pc; if (p) paints.add(p.startsWith('#') ? p : 'image'); } } }); return { size: b ? b.max.map((v, i) => v - b.min[i]) : null, tris, paints: [...paints].sort().join(), images: m.images?.size || 0 }; });
+  const imp = async (f) => { await fresh(); await page.setInputFiles('[data-file-import]', f); await page.waitForFunction(() => window.modelcraft.model.root.insts.size > 0, null, { timeout: 60000 }); await page.waitForTimeout(800); return { ...(await seen()), say: await msg() }; };
+  const a1 = await imp(path.join(TMP, 'box.glb')), a2 = await imp(path.join(TMP, 'box.gltf'));
+  ok(a2.tris === a1.tris && a2.tris === 12 && a2.paints === a1.paints && a2.images === a1.images && a2.images >= 1 && a2.size.every((v, i) => near(v, a1.size[i])) && near(a2.size[0], 2), '.gltf opens like the .glb: ' + JSON.stringify([a2.tris, a2.size, a2.paints, a2.images]));
+  const s1 = await imp(inchStl), s2 = await imp(inchObj).catch(async (e) => ({ error: e.message }));
+  ok(near(s1.size[0], 2) && /inches/.test(s1.say), 'the STL written in inches comes back 2 m without asking: ' + s1.size.join(' x ') + '; ' + s1.say);
+  ok(s2.size && near(s2.size[0], 2), 'the OBJ written in inches comes back 2 m: ' + JSON.stringify(s2));
+  if (fs.existsSync(path.join(REPO, 'tmp/mw1142/in.stl'))) { const p1 = await imp(path.join(REPO, 'tmp/mw1142/in.stl')); ok(near(p1.size[0], 0.1), 'PartCraft\'s 100 mm cube written in inches comes into ModelCraft 0.1 m: ' + p1.size[0]); }
   ok(problems.length === 0, 'no console or page errors' + (problems.length ? ': ' + problems.slice(0, 3).join(' / ') : ''));
 } catch (e) {
   ok(false, 'stopped: ' + (e.stack || e.message));

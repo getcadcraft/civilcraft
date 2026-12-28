@@ -131,6 +131,48 @@ function readJsonExt(u8) { try { const t = new TextDecoder().decode(u8.subarray(
 const cut = new Uint8Array(fs.readFileSync(files.find((f) => /\.glb$/i.test(f)))).slice(0, 400);
 const bad = await J.importJob({ kind: 'gltf', bytes: cut.buffer, name: 'cut', lang });
 ok(typeof bad.fail === 'string' && bad.fail.length > 5, 'a broken glb comes back as a message: ' + bad.fail);
+// STL and PLY (0.16): the worker's read gives the same model as the reader run on the page
+{
+  const { readStl, importStl, exportStl } = await imp('io/stl.js');
+  const { readPly, importPly, exportPly } = await imp('io/ply.js');
+  const { makePrimitive } = await imp('mesh/primitives.js');
+  const src = new M.Model();
+  src.change('seed', (x) => { for (const [i, k] of ['cube', 'cylinder'].entries()) { const d = x.newMeshDef(makePrimitive(k, { size: 1 }), k); x.place(x.root, d.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, i * 3, 0, 0, 1]); } });
+  const out = (r) => (r instanceof Uint8Array ? r : r.bytes || new TextEncoder().encode(r.text ?? r));
+  const stlBytes = out(exportStl(src)), plyBytes = out(exportPly(src));
+  const ascii = new TextEncoder().encode('solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t\n');
+  for (const [kind, bytes, label] of [['stl', stlBytes, 'binary stl'], ['stl', ascii, 'ascii stl'], ['ply', plyBytes, 'ply']]) {
+    const A = await busyModel(), B = await busyModel();
+    const ra = A.change('import', (m) => { const x = kind === 'stl' ? importStl(m, readStl(bytes), 'f', { unit: 'mm' }) : importPly(m, readPly(bytes), 'f'); m.place(m.root, x.def.id, I); return x; }, [A.root.id]);
+    const pkg = await J.importJob({ kind, bytes: bytes.slice().buffer, name: 'f', lang });
+    ok(!pkg.fail && !pkg.pageOnly, `${label}: read by the job (${pkg.fail || pkg.pageOnly || ''})`);
+    const moved = structuredClone(pkg, { transfer: pkg.buffers.flat() });
+    const rb = B.change('import', (m) => { const x = J.graftImport(m, moved); m.place(m.root, x.def.id, I); return x; }, [B.root.id]);
+    ok(sha(A) === sha(B), `${label}: the same model`);
+    ok(JSON.stringify(ra.report) === JSON.stringify(rb.report) && ra.report.faces > 0, `${label}: the same report (${ra.report.faces} faces)`);
+    ok(A.undoStack.length === B.undoStack.length, `${label}: one undo step`);
+  }
+  const bad = await J.importJob({ kind: 'stl', bytes: new Uint8Array(20).buffer, name: 'x', lang });
+  let words = null;
+  try { readStl(new Uint8Array(20)); } catch (e) { words = e.message; }
+  ok(bad.fail === words && !!words, 'a broken stl comes back with the page reader\'s words: ' + bad.fail);
+}
+// a stopped job (0.16): the pool ends the worker, rejects with 'cancelled', and the next job gets a fresh worker
+{
+  const { createPool } = await imp('compute/pool.js');
+  const made = [];
+  const makeWorker = () => { const w = { dead: false, postMessage() {}, terminate() { this.dead = true; } }; made.push(w); return w; };
+  const pool = createPool({ workerUrl: 'x', size: 1, makeWorker, graceMs: 10 });
+  const ctl = new AbortController();
+  const run = pool.run('file:///import-job.js', 'importJob', {}, { signal: ctl.signal });
+  setTimeout(() => ctl.abort(), 5);
+  let code = null;
+  try { await run; } catch (e) { code = e.code; }
+  ok(code === 'cancelled', 'a stopped job rejects as cancelled: ' + code);
+  ok(made[0].dead && made.length === 2 && !made[1].dead, 'its worker is ended and a fresh one stands by');
+  ok(pool.stats().busy === 0 && pool.stats().queued === 0, 'nothing is left behind');
+  pool.close();
+}
 console.log(`\n${list.length} files: ${same_n} identical, ${skipped} refused alike, ${page_only} left to the page`);
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

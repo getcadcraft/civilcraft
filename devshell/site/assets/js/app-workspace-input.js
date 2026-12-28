@@ -46,7 +46,7 @@ export async function fromInput({ app, root, stage, panels = {}, status = null, 
   const style = Object.values(I.styles).find((p) => p && p.layout === 'ribbon') || null;
   const label = (id) => tx((style?.labels && style.labels[id]) || byId.get(id)?.label || id);
   const ribbon = () => (style?.tabs || []).map((tab, ti) => ({
-    tab: 't' + ti, label: tx(tab.label),
+    tab: 't' + ti, key: String(tab.label).replace(/^input\.m\./, ''), label: tx(tab.label),   // key: what a layout's ribbon `tab` names
     groups: (tab.panels || []).map((pn, pi) => {
       const large = [], stacks = [], rest = [], splits = {}, menus = {}; let stack = null;
       for (const it of panelLayout(pn)) {

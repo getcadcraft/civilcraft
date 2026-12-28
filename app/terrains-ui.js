@@ -455,7 +455,7 @@ export function createTerrains(ctx) {
     const help = el('a', { className: 'btn-line btn-sm-cc', href: '#', 'data-tn-help': '', onclick: (e) => { e.preventDefault(); window.cadcraftHelp?.open('terrains'); } }, t('tn.help'));
     const undo = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tn-undo': '', onclick: () => { P().undo(); } }, t('tn.undo'));
     // a panel, not a <dialog>: the shell and the plan stop taking keys while any <dialog> is open, and this one stays open while you draw
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id, 'data-tn-explorer': '', 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id, 'data-tn-explorer': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id }, t('tn.title')), close), el('div', { className: 'cv-dlg-body', 'data-tn-body': '' }), el('div', { className: 'cv-dlg-foot' }, help, undo)));
     close.onclick = () => shut();
     dlg.addEventListener('pointerdown', (e) => { if (popup && !popup.contains(e.target)) closePopup(); }, true);

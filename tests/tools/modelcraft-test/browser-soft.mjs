@@ -19,7 +19,7 @@ let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m + (d ? ' (' + d + ')' : '')); } else { fail++; console.log('  FAIL ' + m + (d ? ' — ' + d : '')); } };
 
 const problems = [];
-const browser = await launch({ webgl: true });
+const browser = await launch({ webgl: true });   // (the formula part is at the end)
 try {
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 }, locale: 'en-US', acceptDownloads: true });
   await ctx.addCookies(labCookie());
@@ -218,6 +218,53 @@ try {
   const text = await page.locator('.help-panel .help-topic').innerText();
   ok(/Add soft shapes/.test(text) && /Blend radius/.test(text) && !/\{\{/.test(text), 'the Soft shapes help topic is found and reads with the app words');
   await page.screenshot({ path: path.join(OUT, '5-help.png') });
+
+  // ---- a formula shape: add, move its slider, blend with a ball, carve, save and reopen ----
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.goto(BASE + '/lab/modelcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.modelcraft?.view);
+  await page.evaluate(() => { const h = document.querySelector('[data-hint]'); if (h) h.hidden = true; });
+  const b2 = await page.locator('[data-gl]').first().boundingBox();
+  await page.mouse.click(b2.x + b2.width * 0.75, b2.y + b2.height * 0.3, { button: 'right' });
+  await page.click('[data-ctx="soft-new"]');
+  await page.waitForSelector('[data-soft]');
+  await type('#mc-soft-r', '1 m'); await type('#mc-soft-p-x', '0 m'); await type('#mc-soft-p-z', '1 m'); await type('#mc-soft-blend', '0.2 m');
+  const ball = (await facts()).volume;
+  await page.click('[data-soft-add="formula"]'); await page.waitForSelector('[data-soft-formula]');
+  let q = await facts();
+  ok(q.soft.shapes.length === 2 && q.soft.shapes[1].type === 'formula' && q.closed && q.pieces === 1 && q.volume > ball, 'a formula shape beside the ball, blended into one closed skin', q.volume.toFixed(2));
+  ok(await page.locator('[data-soft-slider="r"]').count() === 1 && /cells about/.test(await page.locator('[data-soft-cell]').textContent()), 'its parameter has a slider and the panel says the cell size');
+  const before2 = q.volume;
+  await page.locator('[data-soft-slider="r"]').evaluate((i) => { i.value = String(Number(i.max) * 0.5); i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); });
+  await page.waitForTimeout(500); q = await facts();
+  ok(q.volume !== before2 && q.closed, 'moving the slider changes the skin', before2.toFixed(2) + ' → ' + q.volume.toFixed(2));
+  await page.locator('[data-soft-expr]').fill('length(x, y, z) - r + 0.05 * sin(x*freq)'); await page.locator('[data-soft-expr]').blur();
+  await page.waitForTimeout(500);
+  ok(await page.locator('[data-soft-slider="freq"]').count() === 1, 'a new name in the formula gets its own slider');
+  await page.locator('[data-soft-expr]').fill('length(x,y,z) - '); await page.locator('[data-soft-expr]').blur();
+  await page.waitForTimeout(500);
+  const errText = await page.locator('[data-soft-formula-error]').textContent().catch(() => '');
+  ok(/Character \d+/.test(errText || ''), 'a formula that cannot be read says where', errText);
+  await page.screenshot({ path: path.join(OUT, '6-formula-error.png') });
+  await page.selectOption('[data-soft-ready]', 'gyroid'); await page.waitForTimeout(900);
+  q = await facts();
+  ok(q.closed && /sin\(x\*k\)/.test(q.soft.shapes[1].expr), 'the gyroid starter meshes closed', q.faces + ' faces');
+  await page.evaluate(() => { const mc = window.modelcraft; const d = [...mc.model.defs.values()].find((x) => x.soft), i = [...mc.model.root.insts.values()][0], bb = d.shown.bounds(); mc.cam.persp = true; mc.cam.standard('iso', { min: [bb.min[0] + i.m[12], bb.min[1] + i.m[13], bb.min[2] + i.m[14]], max: [bb.max[0] + i.m[12], bb.max[1] + i.m[13], bb.max[2] + i.m[14]] }); mc.view.invalidate(); });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(OUT, '7-gyroid.png') });
+  await page.selectOption('#mc-soft-op', 'carve'); await page.waitForTimeout(900);
+  q = await facts();
+  ok(q.closed && q.volume < ball && q.volume > 0, 'carving the ball with it', ball.toFixed(2) + ' → ' + q.volume.toFixed(2));
+  await page.screenshot({ path: path.join(OUT, '8-gyroid-carve.png') });
+  const [dl2] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.keyboard.press('Control+s')]);
+  const f2 = path.join(OUT, 'formula.modelcraft');
+  await dl2.saveAs(f2);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.modelcraft?.view);
+  await page.setInputFiles('[data-file-open]', f2);
+  await page.waitForFunction(() => [...window.modelcraft.model.defs.values()].some((d) => d.soft), null, { timeout: 30000 });
+  const r2 = await facts();
+  ok(r2.soft.shapes[1].type === 'formula' && r2.soft.shapes[1].op === 'carve' && r2.faces === q.faces, 'saved and reopened: the formula is still there, the same skin', r2.faces + ' faces');
 } catch (e) {
   fail++; console.log('  FAIL ' + e.stack);
 } finally {

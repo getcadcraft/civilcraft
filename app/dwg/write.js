@@ -374,7 +374,9 @@ export function writeDwg(model = {}, opts = {}) {
   const transparency = (t) => {
     if (t === undefined || t === null) return undefined;
     const v = t >>> 0;
-    if ((v & 0xFF000000) >>> 0 === 0x02000000) return (0x03000000 | (v & 0xFF)) >>> 0;
+    // Alpha transparency goes with type 0x02 in the top byte, as AutoCAD itself writes it in a DWG. With 0x03 AutoCAD
+    // ignored the value: every transparency made or kept in CadCraft was lost when the file was opened in AutoCAD.
+    if ((v & 0xFF000000) >>> 0 === 0x02000000 || (v & 0xFF000000) >>> 0 === 0x03000000) return (0x02000000 | (v & 0xFF)) >>> 0;
     if (v === 0x01000000 || v === 0) return 0x01000000;
     return undefined;
   };
@@ -435,7 +437,7 @@ export function writeDwg(model = {}, opts = {}) {
       case 'OLE2FRAME': case 'OLEFRAME':   // the OLE2 data is kept as it was read (0.7 D7.23); an object without it has nothing to keep
         { const d = typeof e.data === 'string' ? unb64(e.data) : e.data;   // read models carry it as base64
           if (!(d && d.length)) return null;
-          return [{ ...c('OLE2FRAME'), oleFlags: e.flags | 0, oleMode: e.mode | 0, data: d }]; }
+          return [{ ...c('OLE2FRAME'), oleFlags: e.flags | 0, oleMode: e.mode | 0, lockAspect: e.lockAspect | 0, data: d }]; }
       case 'RAY': case 'XLINE': {
         if (!okP(e.start) || !okP(e.direction)) return null;
         const d = P3(e.direction), n = Math.hypot(d.x, d.y, d.z);
@@ -797,7 +799,11 @@ export function writeDwg(model = {}, opts = {}) {
   for (const L of layers) { if (L.xdep) L.xrefBlock = blockByName.get(L.xrefOf.toUpperCase())?.hdr || 0; push(L); }
   for (const s of styles) push(s);
   for (const a of appids) push(a);
-  for (const d of dimstyles) push(d);
+  for (const d of dimstyles) {   // MW.1687: DIMBLK given as a block's name points the style at that block (arrows, dots)
+    const B = typeof d.vars.DIMBLK === 'string' && blockByName.get(d.vars.DIMBLK.toUpperCase());
+    if (B) d.blk = B.hdr;
+    push(d);
+  }
   for (const v of views) push(v);
   for (const u of ucsList) push(u);
   // the *Active viewport

@@ -12,7 +12,8 @@
 
 import { t } from './i18n.js';
 import { num } from './ui-util.js';
-import { COLUMNS, DEF_ROWS, MAX_ROWS, MAX_TABLES, cleanPlanTable, columnLabel, tableData, layoutPlanTable } from './plan-tables.js';
+import { COLUMNS, DEF_ROWS, MAX_ROWS, MAX_TABLES, SHAPES, cleanPlanTable, columnLabel, tableData, layoutPlanTable, shapeOf } from './plan-tables.js';
+import { parseRanges } from './point-groups.js';
 
 const CMD = { 'table-parcels': 'parcels', 'table-courses': 'courses', 'table-points': 'points' };
 
@@ -27,7 +28,7 @@ export function createPlanTables(ctx) {
   /** A point table is read again only when the points, the groups or the table itself change; parcel tables follow a corner as it moves. */
   function laid(rec, unitPerMm) {
     const st = P().state, T = P().pointTable;
-    const key = rec.kind === 'points' ? JSON.stringify([T.version, T.length, P().pointsVersion, rec.cols, rec.rows, rec.source, st.pointGroups || [], ctx.units()]) : null;
+    const key = rec.kind === 'points' ? JSON.stringify([T.version, T.length, P().pointsVersion, rec.cols, rec.rows, rec.source, st.pointGroups || [], ctx.units(), shapeOf(st, rec.source.shape)]) : null;
     let c = cache.get(rec.id);
     if (!c || c.project !== P() || key === null || c.key !== key) c = { project: P(), key, data: tableData(rec, { state: st, pointTable: T, units: ctx.units() }) };
     if (!c.layout || c.unitPerMm !== unitPerMm || c.x !== rec.x || c.y !== rec.y || c.mm !== rec.mm) Object.assign(c, { unitPerMm, x: rec.x, y: rec.y, mm: rec.mm, layout: layoutPlanTable(rec, c.data, unitPerMm) });
@@ -71,8 +72,9 @@ export function createPlanTables(ctx) {
   function openAdd(kind, parcelId = null) {
     const st = P().state, parcels = st.parcels || [], groups = st.pointGroups || [], picked = ctx.picked();
     if (kind !== 'points' && !parcels.length) { ctx.say(t('ptb.no.parcels')); return; }
-    if (kind === 'points' && !P().pointTable.length) { ctx.say(t('cv.pts.none')); return; }
-    const sel = ctx.selected(), selParcel = parcelId || (sel?.kind === 'parcel' ? sel.id : null);
+    const sel = ctx.selected(), shape = kind === 'points' && SHAPES[sel?.kind] ? shapeOf(st, sel) : null;
+    if (kind === 'points' && !P().pointTable.length && !shape) { ctx.say(t('cv.pts.none')); return; }
+    const selParcel = parcelId || (sel?.kind === 'parcel' ? sel.id : null);
     const id = 'cv-ptb';
     const body = [];
     const radio = (name, value, label, checked, disabled = false) => {
@@ -102,20 +104,34 @@ export function createPlanTables(ctx) {
     } else {
       const gs = el('select', { className: 'cv-select', id: id + '-group', 'aria-label': t('ptb.src.points.group'), 'data-ptb-group': '' }, ...groups.map((g) => el('option', { value: g.id }, g.name)));
       const per = el('input', { type: 'text', className: 'cv-input', id: id + '-rows', inputMode: 'numeric', value: String(DEF_ROWS), style: 'width:6rem', 'data-ptb-rows': '' });
-      body.push(radio('src', 'all', t('ptb.src.points.all'), !picked.size),
+      const nums = el('input', { type: 'text', className: 'cv-input', id: id + '-nums', autocomplete: 'off', placeholder: '1-8, 12', 'aria-label': t('ptb.src.points.numbers'), 'data-ptb-numbers': '' });
+      const T = P().pointTable;
+      body.push(radio('src', 'all', t('ptb.src.points.all'), !picked.size && !shape, !T.length),
         radio('src', 'group', t('ptb.src.points.group'), false, !groups.length),
         ...(groups.length ? [el('div', { className: 'cv-row' }, gs)] : []),
         radio('src', 'sel', t('ptb.src.points.sel', { n: picked.size, count: num(picked.size) }), !!picked.size, !picked.size),
+        radio('src', 'numbers', t('ptb.src.points.numbers'), false, !T.length),
+        el('div', { className: 'cv-row' }, nums),
+        ...(shape ? [radio('src', 'shape', t('ptb.src.points.shape', { name: shape.name }), !picked.size)] : []),
         el('div', { className: 'cv-row' }, el('label', { for: per.id }, t('ptb.rows')), per),
         el('p', { className: 'cv-note' }, t('ptb.cap', { count: num(MAX_ROWS) })));
       gs.addEventListener('change', () => { dlg.querySelector('#' + id + '-src-group').checked = true; });
+      nums.addEventListener('input', () => { dlg.querySelector('#' + id + '-src-numbers').checked = true; nums.removeAttribute('aria-invalid'); });
       spec = () => {
         const rows = Number(per.value.trim());
         if (!(Number.isInteger(rows) && rows >= 1 && rows <= MAX_ROWS)) { per.setAttribute('aria-invalid', 'true'); ctx.say(t('ptb.rows.bad', { count: num(MAX_ROWS) })); return null; }
         const mode = chosen();
         const source = { mode };
         if (mode === 'group') source.group = gs.value;
-        if (mode === 'sel') { const names = [...ctx.picked()]; source.names = names.slice(0, MAX_ROWS); if (names.length > MAX_ROWS) source.skipped = names.length - MAX_ROWS; }
+        let names = mode === 'sel' ? [...ctx.picked()] : null;
+        if (mode === 'numbers') {
+          const ranges = parseRanges(nums.value);
+          names = Array.isArray(ranges) ? [...T.names()].map(String).filter((n) => /^\d+$/.test(n) && ranges.some(([lo, hi]) => Number(n) >= lo && Number(n) <= hi)) : [];
+          if (!names.length) { nums.setAttribute('aria-invalid', 'true'); ctx.say(t('ptb.numbers.bad')); return null; }
+          source.mode = 'sel';
+        }
+        if (names) { source.names = names.slice(0, MAX_ROWS); if (names.length > MAX_ROWS) source.skipped = names.length - MAX_ROWS; }
+        if (mode === 'shape') source.shape = { kind: sel.kind, id: sel.id };
         return { kind, rows, source };
       };
     }

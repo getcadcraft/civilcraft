@@ -316,6 +316,8 @@ export class LiveClient {
     this.redoStack = [];
     this.revs = new Map();         // key → seq of its last write
     this.propRevs = new Map();     // key\0field → [seq, client]
+    this.goneRevs = new Map();     // the same, of an object that was deleted and came back: what it came back with was written then
+    this.backTo = new Map();       // 'key @ seq' of an undo or redo of mine → the seq whose value it put back there (sameAs)
     this.edits = [];               // DC.23 edit log, oldest first: {q, c, name, of, label, keys[], more, at}; memory only
     this.lastEdits = new Map();    // DC.23: key → its newest entry in this.edits
     this.byPerson = new Map();     // 0.9 ED.2: c → { n, at, label } (the class view's "last edited")
@@ -771,11 +773,15 @@ export class LiveClient {
   track(cm) {
     this.q = cm.q;
     this.logEdit(cm);
+    const was = new Map();         // each key's version before this commit, for the undo of it
+    cm.was = was;
     for (const t of cm.touched || []) {
       if (t.m === 'r') continue;
+      if (!was.has(t.k)) was.set(t.k, this.revs.get(t.k) || 0);
+      if (t.m === 'p' && t.f && !was.has(keyOf(t.k, t.f))) was.set(keyOf(t.k, t.f), this.propRevs.get(keyOf(t.k, t.f))?.[0] || 0);
       this.revs.set(t.k, cm.q);
       if (t.m === 'p' && t.f) this.propRevs.set(keyOf(t.k, t.f), [cm.q, cm.c]);
-      if (t.m === 'c') for (const k of [...this.propRevs.keys()]) if (k.startsWith(t.k + '\u0000')) this.propRevs.delete(k);
+      if (t.m === 'c') for (const k of [...this.propRevs.keys()]) if (k.startsWith(t.k + '\u0000')) { this.goneRevs.set(k, this.propRevs.get(k)); this.propRevs.delete(k); }
       if (t.m === 'd') { this.myHolds.delete(t.k); }
     }
   }
@@ -888,9 +894,19 @@ export class LiveClient {
     if (p.kind === 'undo' || p.kind === 'redo') owner.emit('undo-skipped', { label: p.of ? p.of.label : p.label, reason: x.reason, by: x.by, byName: x.byName || '' });
   }
 
+  /** Has a key at version `q` the value it had at `want`? An undo of mine puts back what was there before, so the edit under it can be undone too. `soon`: as after my undos still under way. */
+  sameAs(key, q, want, soon = false) {
+    const back = (this.person || this).backTo, way = soon ? this.pending.filter((p) => p.of?.was?.has(key) && (p.kind === 'undo' || p.kind === 'redo')) : [];
+    const down = (stop) => { for (let n = 0; q !== undefined && n < 2000; n++) { if (q === stop) return true; q = back.get(key + ' @ ' + q); } return false; };
+    for (const p of way) { if (!down(p.of.q)) return false; q = p.of.was.get(key); }
+    return down(want);
+  }
+
   record(cm, p, inverse) {
-    const entry = { label: cm.label, ops: cm.ops, inverse, touched: cm.touched || [], q: cm.q };
-    const kind = p ? p.kind : 'do';
+    const entry = { label: cm.label, ops: cm.ops, inverse, touched: cm.touched || [], q: cm.q, was: cm.was || new Map() };
+    const kind = p ? p.kind : 'do', back = (this.person || this).backTo;
+    if (p?.of?.was && kind !== 'do') for (const [k, r] of entry.was) if (p.of.was.has(k) && (!r || this.sameAs(k, r, p.of.q))) back.set(k + ' @ ' + cm.q, p.of.was.get(k));   // nobody wrote between them (0: not since the object came back)
+    if (back.size > 200000) back.clear();
     if (kind === 'undo') this.redoStack.push(Object.assign(entry, { label: p.of ? p.of.label : cm.label }));
     else {
       if (kind === 'redo') entry.label = p.of ? p.of.label : cm.label;
@@ -968,8 +984,8 @@ export class LiveClient {
     // A property I wrote that someone wrote over since: skip, and say who (spec § 5).
     for (const t of e.touched) {
       if (t.m !== 'p' || !t.f) continue;
-      const cur = R.propRevs.get(keyOf(t.k, t.f));
-      if (cur && cur[0] !== e.q) {
+      const cur = R.propRevs.get(keyOf(t.k, t.f)) || R.goneRevs.get(keyOf(t.k, t.f));
+      if (cur && !this.sameAs(keyOf(t.k, t.f), cur[0], e.q, true)) {
         const by = this.peers.get(cur[1]);
         this.emit('undo-skipped', { label: e.label, reason: 'changed', by: cur[1], byName: (by && by.name) || '' });
         return false;
@@ -982,7 +998,7 @@ export class LiveClient {
       if (t.r === null) { delete t.r; continue; }
       if (t.r !== undefined) continue;
       if (t.m === 'p') t.r = mine.has(t.k) ? e.q : undefined;
-      else if (t.m === 's' || t.m === 'd') t.r = mine.has(t.k) ? e.q : (R.revs.get(t.k) || 0);
+      else if (t.m === 's' || t.m === 'd') { const r = R.revs.get(t.k) || 0; t.r = !mine.has(t.k) || this.sameAs(t.k, r, e.q) ? r : e.q; }
       if (t.r === undefined) delete t.r;
     }
     // Property conditions are per property: the one I wrote at e.q.

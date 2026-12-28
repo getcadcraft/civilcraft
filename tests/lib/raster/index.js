@@ -16,12 +16,12 @@ import { isJpeg, readJpeg } from './jpeg.js';
 import { RasterError, refuse, bytesOf } from './util.js';
 
 export * from './util.js';
-export { isTiff, readTiff, tiffInfo } from './tiff.js';
+export { isTiff, readTiff, tiffInfo, openTiff, tiffLayout, bytesSource, blobSource } from './tiff.js';
 export { isPng, pngSize, readPng, writePng } from './png.js';
 export { isJpeg, jpegSize, readJpeg } from './jpeg.js';
 export { decodeG4 } from './ccitt.js';
 export { toGrey, otsu, flatten, threshold, despeckle, findSkew, rotateGrey, rotateBitmap, rotateImage, crop, paintPolygon, paintRect, eraseRect, erasePolygon, bitmapToGrey, greyToBitmap, label } from './image.js';
-export { trace } from './trace.js';
+export { trace, outlines, simplifyOutward } from './trace.js';
 export { RasterSnap, snapPointsOf } from './snap.js';
 
 export function sniffScan(bytes) {

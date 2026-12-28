@@ -182,5 +182,20 @@ console.log('== ORS4.44 compare, solo and duplicate lamps, scene copy, frame gui
   ok(F.frameRect(800, 600, NaN).w === 800, 'a bad aspect falls back to the view');
 }
 
+// MW.1551: the grid and ground seen from underneath (one measure in each app, the same numbers)
+for (const [who, file] of [['ModelCraft', 'public_html/assets/apps/modelcraft/dev/view-floor-mc.js'], ['PartCraft', 'public_html/assets/apps/partcraft/dev/view-below.js']]) {
+  const B = await import(new URL('../../' + file, import.meta.url));
+  const at = (deg, h = null) => B.belowAmount([0, Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180)], [0, 0, 1], h);
+  ok(at(-90) === 0 && at(-30) === 0 && at(0) === 0, who + ': from above and edge-on count as not below');
+  ok(at(6) === 1 && at(30) === 1 && at(90) === 1, who + ': 6 degrees past edge-on is fully below');
+  let prev = 0, biggest = 0, rising = true;
+  for (let d = -2; d <= 8; d += 0.25) { const a = at(d); rising &&= a >= prev; biggest = Math.max(biggest, a - prev); prev = a; }
+  ok(rising && biggest < 0.07, who + ': turning through edge-on rises steadily in small steps', String(biggest));
+  ok(at(40, 2) === 0 && at(40, -2) === 1, who + ': in perspective an eye above the plane sees its top side');
+  ok(B.belowFade(0, 0) === 1 && B.belowFade(1, 100) === 1 && B.belowFade(1, 50) === 0.5 && B.belowFade(1, 0) === 0, who + ': the fill keeps the setting\'s share');
+  ok(B.cleanBelow(undefined) === 100 && B.cleanBelow(-5) === 0 && B.cleanBelow(150) === 100 && B.cleanBelow(49.6) === 50 && B.cleanBelow('0') === 100, who + ': the setting is 0 to 100, else 100');
+  if (B.belowLines) ok(Math.abs(B.belowLines(1, 0) - 1 / 3) < 1e-15 && B.belowLines(1, 100) === 1 && B.belowLines(0, 0) === 1, who + ': grid lines thin to a third at 0 %');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

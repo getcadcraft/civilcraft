@@ -54,6 +54,7 @@
  *       out); `skip` = an id left out (the selected line has its own labels)
  */
 
+import { cleanRuled } from './line-limits.js';
 import { styleKeys } from './element-styles.js';
 import { t } from './i18n.js';
 import { cleanLink } from './landscape/links.js';   // 0.8 LA.2 outputs (landscape-finish_PART_4): a feature line made from a line keeps its link
@@ -68,11 +69,28 @@ export function FEATURE_DEFAULTS(units = 'ft') {
   return { use: 'eg', daylight: false, cut: 2, fill: 3, offset: units === 'm' ? 1 : 3 };
 }
 
+/** 0.17 (s-3311): how a line was made (tool, source element, values), so "Update vertical" can make its elevations again. Untrusted: the project file. */
+const SRC_TOOLS = ['drape', 'long', 'offset'];
+const SRC_MODES = ['slope', 'elev', 'grade', 'toelev'];
+const SRC_PROFILES = ['source', 'fg', 'eg'];
+const SRC_NUMS = ['a', 'b', 'side', 'off0', 'off1', 's0', 's1', 'z0', 'z1', 'grade', 'target', 'dist', 'dz', 'slope', 'iv'];
+
+export function cleanSrc(o) {
+  if (!o || typeof o !== 'object' || !SRC_TOOLS.includes(o.tool) || !/^[a-z]{1,4}\d{1,16}$/.test(String(o.id))) return null;
+  const out = { tool: o.tool, id: String(o.id), name: String(o.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 120) };
+  for (const k of SRC_NUMS) if (fin(o[k]) && Math.abs(o[k]) <= 1e9) out[k] = o[k];
+  if (SRC_MODES.includes(o.mode)) out.mode = o.mode;
+  if (SRC_PROFILES.includes(o.profile)) out.profile = o.profile;
+  if (o.ivOn === true) out.ivOn = true;
+  return out;
+}
+
 export function cleanFeature(o, units = 'ft') {
   if (!o || typeof o !== 'object' || !Array.isArray(o.pts)) return null;
   const pts = o.pts.slice(0, MAX_VERTICES).filter((p) => p && fin(p.x) && fin(p.y) && Math.abs(p.x) < 1e9 && Math.abs(p.y) < 1e9).map((p) => {
     const q = { x: p.x, y: p.y, z: fin(p.z) && Math.abs(p.z) < 1e6 ? p.z : 0 };
     if (okBulge(p.b)) q.b = p.b;   // 0.6 WL.24: the segment starting here is an arc
+    if (p.ep === true) q.ep = true;   // an elevation point: put on the line for its height (older builds see a vertex)
     return q;
   });
   if (pts.length < 2) return null;
@@ -97,10 +115,22 @@ export function cleanFeature(o, units = 'ft') {
     ...(o.shared && typeof o.shared === 'object' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(o.shared.uuid || ''))
       ? { shared: { uuid: String(o.shared.uuid).toLowerCase(), revision: Number.isInteger(o.shared.revision) && o.shared.revision >= 1 && o.shared.revision < 1e9 ? o.shared.revision : 1 } } : {}),
     ...(o.link && cleanLink(o.link) ? { link: cleanLink(o.link) } : {}),   // 0.8 LA.2: "From a line" made it; it follows its line (landscape/link-ui.js)
+    ...(o.ruled && cleanRuled(o.ruled) ? { ruled: cleanRuled(o.ruled) } : {}),   // s-3311: ends ruled to an offset alignment, a curve return or an alignment (line-limits.js)
+    ...(o.slopeFrom && cleanSlopeFrom(o.slopeFrom) ? { slopeFrom: cleanSlopeFrom(o.slopeFrom) } : {}),   // 0.16: a slope to a surface kept tied to its source line (feature-slope-tie.js)
+    ...(o.src && cleanSrc(o.src) ? { src: cleanSrc(o.src) } : {}),   // 0.17 s-3311: what made it (feature-source.js)
   };
 }
 
 const segLen = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+/** 0.16: what a tied slope result keeps (untrusted: the project file): the source line's id, the side, the stretch (`to: 'end'` = to
+ *  the line's end, whatever its length), the slopes (H for 1 V), the surface and what was made. null when anything is wrong. */
+export function cleanSlopeFrom(o) {
+  if (!o || typeof o !== 'object' || !/^f\d{1,16}$/.test(String(o.source))) return null;
+  const good = (v) => fin(v) && v > 0 && v < 1e6;
+  if (!good(o.slope0) || !good(o.slope1) || !(fin(o.from) && o.from >= 0) || !(o.to === 'end' || (fin(o.to) && o.to > o.from))) return null;
+  return { source: String(o.source), side: o.side === -1 ? -1 : 1, from: o.from, to: o.to, slope0: o.slope0, slope1: o.slope1, surface: o.surface === 'fg' ? 'fg' : 'eg', make: o.make === 'area' ? 'area' : 'line' };
+}
 
 /** 0.13 FX.800: a construction element (a control line, a shape or a target used for design): drawn dashed in its own colour, graded into nothing,
  *  never a breakline of any terrain or filter result; still a clip shape, a template shape and a target. Stored as `construction: true` with
@@ -230,7 +260,7 @@ export function raise(f, dz) { return fin(dz) ? withPts(f, f.pts.map((p) => ({ .
 /** Vertex i moved in plan to (x, y); its elevation and the arcs on either side (their bulges) stay. */
 export function moveVertex(f, i, x, y) {
   if (!f.pts[i] || !fin(x) || !fin(y)) return f;
-  return withPts(f, f.pts.map((p, k) => (k === i ? { ...p, x, y } : p)));
+  return withPts(f, f.pts.map((p, k) => { if (k !== i) return p; const { ep, ...q } = p; return { ...q, x, y }; }));   // moved in plan it bends the line: no longer an elevation point
 }
 /** A new vertex ON segment i (from vertex i to the next) at fraction u of its length (0 < u < 1): the line keeps its shape and
  *  grade, an arc becomes two arcs of the same circle; the elevation is the segment's there. The same line when it cannot. */
@@ -335,7 +365,8 @@ export function offsetFeature(f, dist, { dz = null, slope = null } = {}) {
     const a = P[i], b = P[(i + 1) % n], c = out[i], d = out[(i + 1) % n];
     if ((b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y) <= 0) return { f: null, problem: t('fl.offset.fold') };
   }
-  return { f: { ...f, id: null, pts: out }, problem: null };
+  const { slopeFrom, src, ...copy } = f;   // 0.16: a copy of a tied slope line is a plain line
+  return { f: { ...copy, id: null, pts: out }, problem: null };
 }
 
 export function featureBreaklines(features, use, units = 'ft') {

@@ -47,6 +47,7 @@ import { styleKeys } from './element-styles.js';
 import { t } from './i18n.js';
 import { Alignment, transitionShape } from './alignment.js';
 import { buildProfile } from './profile.js';
+import { cleanLimits, cleanTie } from './line-limits.js';   // s-3311: limits and a table kept by a rule (intersection-corridor.js writes from / to / hz from them)
 
 export const MAX_OA = 400;
 export const MAX_ROWS = 2000;
@@ -95,6 +96,11 @@ export function cleanOffsetAlignment(o) {
   for (const k of ['from', 'to', 'start']) if (fin(o[k]) && Math.abs(o[k]) <= 1e9) out[k] = o[k];
   if (fin(out.from) && fin(out.to) && out.to <= out.from) delete out.to;
   if (o.on === false) out.on = false;
+  const lim = cleanLimits(o.lim), tie = cleanTie(o.tie);
+  if (lim) out.lim = lim;
+  if (tie) out.tie = tie;
+  if (o.stn === true) out.stn = true;   // its own stationing is drawn too
+  if (fin(o.stroke) && o.stroke >= 0.05 && o.stroke <= 1e5) out.stroke = o.stroke;   // s-3311: the interval its breaklines and templates take
   Object.assign(out, styleKeys(o));
   return out;
 }
@@ -391,7 +397,7 @@ class OffsetAlignment {
   /** A Profile (profile.js) of the samples with a z, as grade breaks: for the profile view and for sampling. Null when the parent has no profile. */
   toProfile() {
     if (this._prof !== undefined) return this._prof;
-    const pts = this.profileSamples().filter((q) => q.z !== null).map((q) => ({ sta: q.sta, z: q.z, L: 0 }));
+    const pts = this.profileSamples().filter((q) => q.z !== null).map((q) => ({ sta: q.sta, z: q.z, L: 0 })).filter((q, i, a) => !i || q.sta - a[i - 1].sta > 1e-6);   // s-3311: a limit that is not a round number can fall a hair beside a sample
     return (this._prof = pts.length >= 2 ? buildProfile(pts) : null);
   }
   facts() {

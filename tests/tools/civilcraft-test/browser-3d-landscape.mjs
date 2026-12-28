@@ -5,7 +5,7 @@
  * https://getcadcraft.com/lab/civilcraft, as a new user would meet it:
  *   1. a new project with nothing but a plant: the 3D button is on and 3D shows the tree (instanced);
  *   2. the sample survey + a road with an urban assembly + plants, a bed and a ramp: 3D shows the road body, the plants and
- *      the ramp by default, the Show menu has Road surfaces / Plants / Hardscape, a click on a tree selects that plant
+ *      the ramp by default, the Show menu has Plants / Hardscape, a click on a tree selects that plant
  *      (Properties), a click on the ramp selects it; GLB export carries the plants; no console errors.
  * Run as root; signs in with a minted session (tag c3l).   node tools/civilcraft-test/browser-3d-landscape.mjs
  * Screenshots in tmp/shots/civilcraft-3d-landscape/.
@@ -59,7 +59,7 @@ try {
   await page.waitForSelector('[data-corridor-warning="corridor.standin"]');
   ok(await page.$eval('[data-corridor-warning]', (n) => /flat ground at elevation 102\.00 ft/.test(n.textContent)), 'Properties: the corridor warns it is drawn on flat ground at 102.00 ft');
   await page.evaluate(() => window.civilcraft.show3D(true));
-  await page.waitForFunction(() => window.civilcraft.view3d.scene?.meshes.some((m) => m.key === 'road'));
+  await page.waitForFunction(() => window.civilcraft.view3d.scene?.meshes.some((m) => m.key === 'cbodies'));
   ok(await page.$eval('[data-3d-note]', (n) => !n.hidden && /flat ground/.test(n.textContent)), '3D: the road is drawn and the note warns it is provisional');
   await page.screenshot({ path: path.join(SHOTS, '03-road-stand-in.png') });
   await page.evaluate(() => { window.civilcraft.show3D(false); window.civilcraft.project.change('x', (s) => { s.alignments = s.alignments.filter((a) => a.id !== 'a90'); }); window.civilcraft.select(null); });
@@ -87,11 +87,11 @@ try {
   });
   ok(ids.g.some(([k, n]) => k === 'corridor' && n === 0), 'the urban road builds into the graded surface', ids.g);
   await page.click('[data-cmd="view3d"]');
-  await page.waitForFunction(() => window.civilcraft.view3d?.scene?.meshes.some((m) => m.key === 'road'), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.civilcraft.view3d?.scene?.meshes.some((m) => m.key === 'cbodies'), null, { timeout: 30000 });
   const sc = await page.evaluate(() => { const v = window.civilcraft.view3d; v.view.standard('iso'); return { meshes: v.scene.meshes.map((m) => m.key), inst: v.scene.instances.reduce((n, s) => n + s.count, 0), menu: [...document.querySelectorAll('[data-3d-show]')].filter((i) => ['roads', 'plants', 'hardscape'].includes(i.dataset['3dShow'])).map((i) => i.checked) }; });
-  ok(sc.meshes.includes('road') && sc.meshes.includes('hardscape'), 'by default 3D shows the road body and the ramp', sc.meshes);
+  ok(sc.meshes.includes('cbodies') && sc.meshes.includes('hardscape'), 'by default 3D shows the road body and the ramp', sc.meshes);
   ok(sc.inst >= 5, `the three plants (trunks and crowns: ${sc.inst} instances)`);
-  ok(sc.menu.length === 3 && sc.menu.every(Boolean), 'Show menu: Road surfaces, Plants, Hardscape, all on');
+  ok(sc.menu.length === 2 && sc.menu.every(Boolean), 'Show menu: Plants, Hardscape, all on');
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(SHOTS, '02-road-plants-ramp.png') });
   // a click on the tree selects it
@@ -110,7 +110,7 @@ try {
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-3d-glb]')]);
   const glb = fs.readFileSync(await dl.path());
   const jl = glb.readUInt32LE(12), json = JSON.parse(glb.subarray(20, 20 + jl).toString('utf8'));
-  ok(json.meshes.some((m) => /Plants/.test(m.name || '')) && json.meshes.some((m) => /Road surfaces/.test(m.name || '')) && json.meshes.some((m) => /Hardscape/.test(m.name || '')), 'GLB export: road surfaces, hardscape and plants', json.meshes.map((m) => m.name));
+  ok(json.meshes.some((m) => /Plants/.test(m.name || '')) && json.meshes.some((m) => /Corridor components/.test(m.name || '')) && json.meshes.some((m) => /Hardscape/.test(m.name || '')), 'GLB export: corridor components, hardscape and plants', json.meshes.map((m) => m.name));
   await page.click('[data-3d-show-menu] summary');
   await page.uncheck('[data-3d-show="plants"]');
   ok(await page.evaluate(() => !window.civilcraft.view3d.scene.instances.length && !window.civilcraft.view3d.view.root.children.some((o) => o.isInstancedMesh)), 'Show › Plants off: gone');

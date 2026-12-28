@@ -65,7 +65,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Arcs in drawn breaklines (through survey points), spirals in feature lines | Draw a feature line with arcs and use it as a breakline of the existing ground |
 | Grading to a distance, elevation or another surface | Daylight to existing ground only |
 | Adding or removing a pad corner | Delete the pad and draw it again |
-| TIN-to-TIN (prism) volumes, choosing the grid cell size | Grid method, cell size chosen for you |
+| In the Earthwork block: triangle prisms and a typed grid cell size | [Volume between two surfaces](topic:volume-between-surfaces) has both |
 | Swell and shrink, topsoil, pavement depths | Apply factors to the reported numbers yourself |
 | Free-haul and overhaul costs, haul across different alignments, borrow pits and waste sites placed on the plan | The mass-haul diagram with balance points, volumes moved and average haul distances |
 

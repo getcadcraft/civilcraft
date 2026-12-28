@@ -97,6 +97,17 @@ export function cantXml({ name = '', plan, rail, units = 'm', speed = null, spee
   return L.join('\n');
 }
 
+/** `marked` = a TIN read from a file ({ pts, edges: [[i, j]] }) → face (indexes into `pts`) → its LandXML b mask. Sides are matched by
+ *  plan position, so they follow the surface through a rebuild or a triangle edit; a side that no longer exists is not written. */
+function edgeMasker(marked, pts) {
+  if (!marked?.edges?.length) return () => 0;
+  const at = (p) => Math.round(p.x * 1e4) + ' ' + Math.round(p.y * 1e4);
+  const side = (p, q) => { const a = at(p), b = at(q); return a < b ? a + '|' + b : b + '|' + a; };
+  const set = new Set();
+  for (const [i, j] of marked.edges) if (marked.pts[i] && marked.pts[j]) set.add(side(marked.pts[i], marked.pts[j]));
+  return (f) => { let m = 0; for (let k = 0; k < 3; k++) if (set.has(side(pts[f[k]], pts[f[(k + 1) % 3]]))) m |= 1 << k; return m; };
+}
+
 // i18n-ignore: the default <Project name> written into the file (file content)
 export function writeLandXml(o) { return writeLandXmlChunks(o).string(); }
 
@@ -220,7 +231,8 @@ export function writeLandXmlChunks({ name = 'CivilCraft project', units = 'ft', 
       pts.forEach((p, i) => L.push(`          <P id="${i + 1}">${nez(p)}</P>`));
       L.push('        </Pnts>');
       L.push('        <Faces>');
-      for (const f of faces) L.push(`          <F>${f[0] + 1} ${f[1] + 1} ${f[2] + 1}</F>`);
+      const mask = edgeMasker(s.marked, pts);   // the breakline sides a read file marked, on the triangles that still have them
+      for (const f of faces) { const b = mask(f); L.push(`          <F${b ? ` b="${b}"` : ''}>${f[0] + 1} ${f[1] + 1} ${f[2] + 1}</F>`); }
       L.push('        </Faces>');
       L.push('      </Definition>');
       L.push('    </Surface>');
@@ -385,19 +397,35 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
         }
       }
       let hidden = 0;
+      // <F b="…">: which of a face's sides lie on a breakline (1: corner 1-2, 2: corner 2-3, 4: corner 3-1). Kept as point pairs beside the
+      // triangles, never joined into polylines (the file does not say which sides make one line).
+      const marked = new Set();
+      const mark = (face, mask) => {
+        if (!face || !(mask > 0 && mask <= 7 && Number.isInteger(mask))) return;
+        for (let k = 0; k < 3; k++) {
+          const a = face[k], b = face[(k + 1) % 3];
+          if (mask & (1 << k) && a >= 0 && b >= 0 && a !== b) marked.add(a < b ? a + ',' + b : b + ',' + a);
+        }
+      };
       const at = (k) => { if (pend.length) ensureMap(); return id.has(k) ? id.get(k) : -1; };
       for (const fs of kids(def, 'Faces')) {
         const b = blockOf(fs);
-        if (b && b.resolved && only && !others && cut.blocks[b.against] === only) { hidden += b.hidden; const r = b.resolved; for (let k = 0; k < r.length; k += 3) rec.faces.push([r[k], r[k + 1], r[k + 2]]); continue; }
-        if (b) { hidden += b.hidden; const w = b.faces; for (let k = 0; k < w.length; k += 3) rec.faces.push([at(w[k]), at(w[k + 1]), at(w[k + 2])]); continue; }
+        const first = rec.faces.length, markBlock = () => { const g = b.flags || []; for (let k = 0; k < g.length; k += 2) mark(rec.faces[first + g[k]], g[k + 1]); };
+        if (b && b.resolved && only && !others && cut.blocks[b.against] === only) { hidden += b.hidden; const r = b.resolved; for (let k = 0; k < r.length; k += 3) rec.faces.push([r[k], r[k + 1], r[k + 2]]); markBlock(); continue; }
+        if (b) { hidden += b.hidden; const w = b.faces; for (let k = 0; k < w.length; k += 3) rec.faces.push([at(w[k]), at(w[k + 1]), at(w[k + 2])]); markBlock(); continue; }
         for (const f of kids(fs, 'F')) {
           if (f.attrs.i === '1') { hidden++; continue; }
           const ids = textOf(f).split(/\s+/);
           if (ids.length < 3) continue;
           rec.faces.push(ids.slice(0, 3).map(at));
+          if (f.attrs.b !== undefined) mark(rec.faces[rec.faces.length - 1], Number(f.attrs.b));
         }
       }
       if (hidden) note(t('lx.faces.hidden', { n: hidden }));
+      if (marked.size) {
+        rec.edges = Array.from(marked, (k) => k.split(',').map(Number));
+        note(t('lx.faces.edges', { name: rec.name, n: rec.edges.length }));
+      }
     }
     if (!rec.faces.length && !rec.breaklines.length) { note(t('lx.surf.nofaces', { name: rec.name })); continue; }
     out.surfaces.push(rec);

@@ -167,6 +167,39 @@ export class IfcFile {
   refsTo(id) { return this.refIndex().get(id) || []; }
 
   /**
+   * Of the line ids in `group` (a Set or a Map's keys), those that a line outside the group names. One pass over the file's bytes,
+   * without parsing its lines: for a question asked at every delete, where refIndex would parse them all again after each edit.
+   */
+  namedFromOutside(group) {
+    const out = new Set(), ix = this.ix, b = this.bytes;
+    for (let i = 0; i < ix.count; i++) {
+      const from = ix.ids[i];
+      if (group.has(from) || this.gone.has(from) || this.edits.has(from) || this.rec(from) !== i) continue;
+      for (let p = ix.starts[i], end = ix.ends[i]; p < end; p++) {
+        const c = b[p];
+        if (c === 35) {   // "#123"
+          let id = 0;
+          while (b[p + 1] >= 48 && b[p + 1] <= 57) id = id * 10 + b[++p] - 48;
+          if (group.has(id)) out.add(id);
+        } else if (c === 39) {   // a string may hold "#1" (a doubled quote ends it and begins the next)
+          do p++; while (p < end && b[p] !== 39);
+        } else if (c === 47 && b[p + 1] === 42) {   // and so may a comment
+          p += 2;
+          while (p < end && !(b[p] === 42 && b[p + 1] === 47)) p++;
+          p++;
+        }
+      }
+    }
+    const walk = (v) => {
+      if (!v || typeof v !== 'object') return;
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v.ref !== undefined) { if (group.has(v.ref)) out.add(v.ref); } else if (v.typed !== undefined) walk(v.value);
+    };
+    for (const [from, e] of this.edits) if (!group.has(from)) walk(e.params);
+    return out;
+  }
+
+  /**
    * Relations of one entity type keyed by the target of one attribute: inverse('IFCRELDEFINESBYPROPERTIES',
    * 'RelatedObjects') → Map(element id → [relation ids]). Cached per version.
    */

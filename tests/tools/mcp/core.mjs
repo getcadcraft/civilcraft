@@ -58,7 +58,7 @@ export class ToolError extends Error {
 }
 
 /** A tool result with its own content list (images) and optional structured data. */
-export function toolResult(content, structured) { return { [RAW]: true, content, structured }; }
+export function toolResult(content, structured, meta) { return { [RAW]: true, content, structured, ...(meta ? { meta } : {}) }; }
 
 /**
  * Rollback for previews (AI-CONNECT-SPEC § 2.3) over the stack shape the apps share: an object with `undoStack`, `redoStack`
@@ -209,6 +209,86 @@ export function logArgs(args, depth = 0) {
   return args;
 }
 
+/* MW.1721: the built-in `batch` tool: up to BATCH_MAX_CALLS independent calls in one request, each checked, run and answered on its own. */
+export const BATCH_NAME = 'batch';
+export const BATCH_MAX_CALLS = 50, BATCH_MAX_PICTURES = 12;
+export const BATCH_MAX_BYTES = 4 * 1024 * 1024 - 256 * 1024;   // Studio's local server takes 4 MB; the rest is headroom for the envelope
+export const BATCH_META = 'com.getcadcraft/batch';   // params._meta: a transport may only NARROW a batch: { refuse: { index: {code, message, next} }, maxBytes, maxMs }
+export const BATCH_TOOL = { name: BATCH_NAME, group: 'read', title: 'Run several tools at once', untrusted: true,
+  description: 'Run 1 to 50 independent tool calls in one request, in order, each checked and answered on its own (its own permission, errors and undo step). No call can read another\'s result; a later call sees the model as the earlier ones left it. A failed call does not stop the rest unless stopOnError is true. Nothing is rolled back (for all-or-nothing edits in BimCraft use ifc_batch). Large results may be refused: ask for those alone.',
+  inputSchema: { type: 'object', additionalProperties: false, required: ['calls'], properties: {
+    calls: { type: 'array', minItems: 1, maxItems: BATCH_MAX_CALLS, description: 'The calls, run one after the other: 1 to 50.', items: { type: 'object', additionalProperties: false, required: ['name'], properties: {
+      name: { type: 'string', maxLength: 120, description: 'The tool to call.' }, arguments: { type: 'object', description: 'Its arguments, as for a call on its own.' } } } },
+    stopOnError: { type: 'boolean', default: false, description: 'true = the first failed call ends the batch; the rest are marked not run.' } } } };
+const batchRun = async () => ({});   // the sentinel d.call() looks for; an app's own tool of the same name would replace it
+const bytesOf = (s) => new TextEncoder().encode(s).length;
+
+/**
+ * Run a batch. `one(name, args, index)` → a CallToolResult (it must not throw for a tool's own failure). → a CallToolResult whose structuredContent is
+ * { results: [{ index, name, ok, result | error }], done, failed, notRun? }; pictures of a call follow the text block, each after a line naming it.
+ */
+export async function runBatch({ calls, stopOnError = false }, { one, signal, progress, refuse = {}, maxBytes = BATCH_MAX_BYTES, maxPictures = BATCH_MAX_PICTURES, maxMs = 0, now = () => Date.now() } = {}) {
+  const n = calls.length, t0 = now(), results = [], pictures = [];
+  let bytes = 0, shown = 0, done = 0, failed = 0, notRun = 0, stopped = null, untrusted = false;
+  const errorOf = (code, message, next = []) => ({ content: [{ type: 'text', text: message }], structuredContent: { isError: true, error: { code, message, next, retry: 'never' } }, isError: true });
+  const why = { error: 'the batch stopped at an earlier error (stopOnError)', canceled: 'the batch was canceled', time: 'this connection has no time left for it: ask again for the rest' };
+  for (let i = 0; i < n; i++) {
+    const c = calls[i], name = String(c.name);
+    if (!stopped && signal && signal.aborted) stopped = 'canceled';
+    if (!stopped && maxMs > 0 && now() - t0 >= maxMs) stopped = 'time';
+    if (stopped) { notRun++; const e = { index: i, name, ok: false, notRun: true, error: { code: 'failed', message: 'Not run: ' + why[stopped] + '.' } }; results.push(e); bytes += 2 * bytesOf(JSON.stringify(e)); continue; }
+    let res;
+    const no = refuse && Object.prototype.hasOwnProperty.call(refuse, i) ? refuse[i] : null;
+    try {
+      res = name === BATCH_NAME ? errorOf('invalid_argument', 'A batch cannot hold another batch.', ['Put its calls in this batch.'])
+        : no ? errorOf(String(no.code || 'permission_needed'), String(no.message || 'This call is not allowed here.'), Array.isArray(no.next) ? no.next : [])
+          : await one(name, JSON.parse(JSON.stringify(c.arguments || {})), i);
+    } catch (err) {
+      const m = err && err.message ? err.message : String(err);
+      res = errorOf(/^Unknown tool/.test(m) ? 'not_found' : 'failed', m, /^Unknown tool/.test(m) ? ['Call tools/list to see the tool names.'] : []);
+    }
+    res = res || errorOf('failed', 'The call gave no answer.');
+    const blocks = [];
+    for (const b of res.content || []) {
+      if (!b) continue;
+      if (b.type === 'text' && b.text === UNTRUSTED_NOTE) { untrusted = true; continue; }
+      blocks.push(b);
+    }
+    let entry, keep = [];
+    if (res.isError) {
+      const e = (res.structuredContent && res.structuredContent.error) || { code: 'failed', message: blocks.map((b) => b.text || '').join(' ').slice(0, 1000) };
+      entry = { index: i, name, ok: false, error: e };
+      failed++;
+      if (stopOnError) stopped = 'error';
+    } else {
+      const sc = res.structuredContent;
+      // a plain result's text is only its structured data again; a tool with pictures (or text only) keeps its blocks
+      const plain = sc !== undefined && blocks.length === 1 && blocks[0].type === 'text' && blocks[0].text === JSON.stringify(sc, null, 1);
+      if (!plain) keep = blocks;
+      entry = { index: i, name, ok: true, result: sc !== undefined ? sc : null };
+      done++;
+    }
+    const pics = keep.filter((b) => b.type === 'image').length;
+    if (pics) entry.pictures = pics;
+    const cost = () => { const j = JSON.stringify(entry); return bytesOf(j) + bytesOf(JSON.stringify(j)) + (keep.length ? bytesOf(JSON.stringify(keep)) + 100 : 0); };
+    let size = cost();
+    if (shown + pics > maxPictures || bytes + size + (n - i - 1) * 400 + 1024 > maxBytes) {
+      const ran = entry.ok;
+      if (ran) { done--; failed++; }
+      entry = { index: i, name, ok: false, ...(ran ? { ran: true } : {}), error: { code: 'result_too_large', message: (ran ? 'The call ran, but its result is' : 'The call failed, and its error is') + ' too large to carry in this batch. Ask for ' + name.slice(0, 80) + ' alone' + (ran ? '; do not repeat a change.' : '.') } };
+      keep = []; size = cost();
+    }
+    bytes += size; shown += keep.filter((b) => b.type === 'image').length;
+    results.push(entry);
+    if (keep.length) pictures.push({ type: 'text', text: 'Result ' + i + ' (' + name.slice(0, 80) + '):' }, ...keep);
+    if (progress) progress(i + 1, n, name);
+  }
+  const structured = { results, done, failed, ...(notRun ? { notRun } : {}) };
+  const content = [{ type: 'text', text: JSON.stringify(structured) }, ...pictures];
+  if (untrusted) content.push({ type: 'text', text: UNTRUSTED_NOTE });
+  return { content, structuredContent: structured, ...(untrusted ? { _meta: { 'com.getcadcraft/untrusted': true } } : {}) };
+}
+
 class RpcError extends Error { constructor(code, message, data) { super(message); this.code = code; this.data = data; } }
 
 export function createDispatcher(opts = {}) {
@@ -228,7 +308,7 @@ export function createDispatcher(opts = {}) {
     if (typeof t.run !== 'function') throw new Error('Tool ' + t.name + ' has no run().');
     if (t.kind !== undefined && !/^[a-z][a-z-]{0,30}$/.test(String(t.kind))) throw new Error('Tool ' + t.name + ': kind is a short lower case word, e.g. check.');
     if (t.after !== undefined && !(Array.isArray(t.after) && t.after.length <= 8 && t.after.every((n) => typeof n === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(n)))) throw new Error('Tool ' + t.name + ': after is a list of up to 8 tool names.');
-    return { name: t.name, title: t.title || t.name, description: t.description || '', group: t.group, ...(t.kind ? { kind: String(t.kind) } : {}), ...(t.after ? { after: t.after.slice() } : {}), inputSchema: t.inputSchema || { type: 'object', properties: {}, additionalProperties: false }, run: t.run, outputSchema: t.outputSchema, preview: t.preview, previewTarget: t.previewTarget, rollbackPreview: !!t.rollbackPreview, dryRun: !!t.dryRun, untrusted: !!t.untrusted, looksOnly: !!t.looksOnly };
+    return { name: t.name, title: t.title || t.name, description: t.description || '', group: t.group, ...(t.kind ? { kind: String(t.kind) } : {}), ...(t.after ? { after: t.after.slice() } : {}), inputSchema: t.inputSchema || { type: 'object', properties: {}, additionalProperties: false }, run: t.run, outputSchema: t.outputSchema, preview: t.preview, previewTarget: t.previewTarget, rollbackPreview: !!t.rollbackPreview, dryRun: !!t.dryRun, untrusted: !!t.untrusted, looksOnly: !!t.looksOnly, ...(t._meta && typeof t._meta === 'object' ? { _meta: t._meta } : {}) };
   };
   /** The schema clients see: non-read tools that can preview also take `preview` (AI-CONNECT-SPEC § 2.3); one that cannot does not list it (ai_PART_3). */
   const ownPreview = (t) => !!(t.inputSchema && t.inputSchema.properties && t.inputSchema.properties.preview);   // a tool with its own `preview` argument keeps it (nothing is stripped)
@@ -245,7 +325,9 @@ export function createDispatcher(opts = {}) {
   /** Preview kinds the dispatcher can answer for a tool (the contract checker and the tests ask). */
   const canPreview = (t) => t.group === 'read' ? false : !!(t.preview || ownPreview(t) || (t.rollbackPreview && rollbackOn()) || t.dryRun || t.previewTarget || t.group === 'save' || t.group === 'export');
   const has = (a, g) => a.has(g) || (g === 'edit' && a.has('suggest'));
-  const definition = (t) => ({ name: t.name, title: t.title, description: t.description + ' (Permission: ' + t.group + '.)', inputSchema: schemaOf(t), annotations: { title: t.title, ...groupHints(t.looksOnly ? 'read' : t.group) }, _meta: { 'com.getcadcraft/tool': { group: t.group, ...(t.kind ? { kind: t.kind } : {}), ...(t.after ? { after: t.after } : {}) } }, ...(t.outputSchema ? { outputSchema: t.outputSchema } : {}) });
+  // MW.1721: batch can do whatever its calls can, so a client that trusts "read only" hints must not be told it only reads unless that is all that is allowed
+  const hintsOf = (t, a) => (t.run !== batchRun ? groupHints(t.looksOnly ? 'read' : t.group) : [...a].every((g) => g === 'read') ? groupHints('read') : groupHints('interface'));
+  const definition = (t, a = allowed()) => ({ name: t.name, title: t.title, description: t.description + ' (Permission: ' + t.group + '.)', inputSchema: schemaOf(t), annotations: { title: t.title, ...hintsOf(t, a) }, _meta: { 'com.getcadcraft/tool': { group: t.group, ...(t.kind ? { kind: t.kind } : {}), ...(t.after ? { after: t.after } : {}) }, ...(t._meta || {}) }, ...(t.outputSchema ? { outputSchema: t.outputSchema } : {}) });
 
   const d = {
     server,
@@ -253,7 +335,12 @@ export function createDispatcher(opts = {}) {
     has: (name) => tools.has(name),
     get: (name) => tools.get(name) || null,
     all: () => [...tools.values()],
-    list() { const a = allowed(); return [...tools.values()].filter((t) => has(a, t.group)).sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0)).map(definition); },
+    list() {
+      const a = allowed();
+      let on = [...tools.values()].filter((t) => has(a, t.group));
+      if (on.every((t) => t.run === batchRun)) on = [];   // MW.1721: batch is listed only when there is a tool to put in it
+      return on.sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0)).map((t) => definition(t, a));
+    },
     onNotify(fn) { notifiers.add(fn); return () => notifiers.delete(fn); },
     changed() { d.notify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }); },
     /** Hand a notification to every listener (d.onNotify) with the session it belongs to, when there is one (progress). */
@@ -273,13 +360,23 @@ export function createDispatcher(opts = {}) {
       const t = tools.get(name);
       const client = (session.client && session.client.name) || session.clientName || null;
       const entry = { time: new Date(t0).toISOString(), client, tool: String(name), group: t ? t.group : null, args: logArgs(args || {}), outcome: 'ok', undo: null, ms: 0 };
-      const finish = (res, outcome, message) => { entry.outcome = outcome; entry.ms = now() - t0; if (message) entry.message = String(message).slice(0, 300); d.log(entry); return res; };
+      const finish = (res, outcome, message) => { res = withNotice(res); entry.outcome = outcome; entry.ms = now() - t0; if (message) entry.message = String(message).slice(0, 300); d.log(entry); return res; };
       // Model data only (opts.outgoing, assets/js/ai-model-only.js modelOnly): what a tool returns passes this filter before it leaves; the log keeps
       // its short record (size, field names, what was held back), never the result. A filter that fails sends nothing rather than everything.
       const leaving = (v, record = true) => {
         if (!opts.outgoing) return v;
         try { const o = opts.outgoing(v, { tool: String(name), group: t ? t.group : null, client }); if (record && o && o.sent) entry.sent = o.sent; return o && 'value' in o ? o.value : v; }
         catch { return typeof v === 'string' ? '' : { held: 'This result could not be checked for personal data, so it was not sent.' }; }
+      };
+      // MW.1546: opts.notice(session, tool) → something the assistant is to be told with its next result, whichever tool it called, or nothing
+      // (the field is then absent). Never for the person's own scripts or for Accept.
+      const withNotice = (res) => {
+        if (!opts.notice || extra.inBatch || session.person === true || session.apply === true) return res;
+        let n = null;
+        try { n = opts.notice(session, String(name)); } catch { n = null; }
+        if (!n) return res;
+        n = leaving(n, false);
+        return { ...res, content: [...(res.content || []), { type: 'text', text: JSON.stringify({ notice: n }) }], structuredContent: { ...(res.structuredContent || {}), notice: n } };
       };
       const fail = (msg, outcome = 'error', code = 'failed', extra = {}) => {
         msg = leaving(String(msg), false);
@@ -307,6 +404,7 @@ export function createDispatcher(opts = {}) {
           const res = { content: (r.content || []).map((b) => (b && b.type === 'text' && typeof b.text === 'string' ? { ...b, text: leaving(b.text, false) } : b)) };
           if (r.structured !== undefined) res.structuredContent = leaving(r.structured);
           if (r.structured && r.structured.undo) entry.undo = r.structured.undo;
+          if (r.meta) res._meta = r.meta;   // MW.1614: a tool may put _meta on its result (the view it is shown in)
           return res;
         }
         const structured = leaving(r === undefined || r === null ? { ok: true } : typeof r === 'object' && !Array.isArray(r) ? r : { result: r });
@@ -319,6 +417,7 @@ export function createDispatcher(opts = {}) {
         let lastAt = -Infinity, lastDone = -Infinity;
         /** AC.24: tell the client how far a long call is (notifications/progress, only when its request had a progressToken). Returns true when it was sent. */
         const progress = (done, total, message) => {
+          if (extra.onProgress) { if (!signal.aborted) extra.onProgress(Number(done), Number(total), message); return !signal.aborted; }   // MW.1721: a call inside a batch moves the batch's own progress
           if (extra.progressToken === undefined || extra.progressToken === null || signal.aborted) return false;
           done = Number(done);
           if (!Number.isFinite(done) || done <= lastDone) return false;   // the protocol: progress only goes up
@@ -330,8 +429,29 @@ export function createDispatcher(opts = {}) {
           return true;
         };
         const ctx = { group: t.group, client, session, tool: t.name, log: entry, preview, suggest: false, args: copy, signal, progress };
+        if (t.run === batchRun) {   // MW.1721: each call inside goes through call() (or opts.around) on its own; the batch itself grants nothing and is not logged
+          const n = copy.calls.length, lim = extra.batch && typeof extra.batch === 'object' ? extra.batch : {};
+          const lower = (v, top) => (Number.isFinite(v) && v > 0 && v < top ? v : top);
+          const out = await runBatch(copy, {
+            signal: extra.signal, now, refuse: lim.refuse && typeof lim.refuse === 'object' ? lim.refuse : {},
+            maxBytes: lower(lim.maxBytes, BATCH_MAX_BYTES), maxMs: Number.isFinite(lim.maxMs) && lim.maxMs > 0 ? lim.maxMs : 0,
+            progress: (i, total, what) => progress(i, total, i + ' of ' + total + ': ' + what),
+            one: async (one, oneArgs, i) => {
+              const inner = tools.get(one);
+              const run = () => d.call(one, oneArgs, session, { signal: extra.signal, inBatch: true, onProgress: (done, total, message) => { if (total > 0 && done < total) progress(i + done / total, n, message); } });
+              try { return await (opts.around ? opts.around({ session, tool: inner, name: one, args: oneArgs, signal: extra.signal, index: i, meta: extra.meta }, run) : run()); }
+              catch (err) {
+                if (!tools.has(one)) d.log({ time: new Date(now()).toISOString(), client, tool: one, group: null, args: logArgs(oneArgs), outcome: 'refused', undo: null, ms: 0, message: 'Unknown tool' });
+                throw err;
+              }
+            },
+          });
+          return withNotice(out);
+        }
         let ask = null;
-        try { ask = !preview && t.group === 'edit' && opts.ask ? opts.ask(session) : null; } catch { ask = null; }   // read in the app at call time, never from the request
+        try { ask = !preview && t.group === 'edit' && opts.ask ? opts.ask(session, t) : null; } catch { ask = null; }   // read in the app at call time, never from the request
+        const asking = !!(ask && ask.mode && ask.mode !== 'never' && typeof ask.holds === 'function');
+        const noWindow = asking && al.has('edit') && typeof ask.held === 'function';   // MW.1376, file mode: nothing records a suggestion; ask.held(tool, would) answers for a held change
         let r;
         if (preview) {
           // AI-CONNECT-SPEC § 2.3: native → rollback → validate; nothing is changed
@@ -347,15 +467,20 @@ export function createDispatcher(opts = {}) {
           } else if (t.previewTarget) r = { preview: true, applied: false, would: await t.previewTarget(copy, ctx) };
           else if (t.group === 'save' || t.group === 'export') r = { preview: true, applied: false, would: { validated: true, path: typeof copy.path === 'string' ? copy.path : null, overwrite: copy.overwrite === true, note: 'The arguments are valid and the permission is allowed. Nothing was written.' } };
           else return fail(t.name + ' has no preview.', 'refused', 'unsupported', { next: ['Call it without preview only if the person has asked for the change.'] });
-        } else if (t.group === 'edit' && ((!al.has('edit') && al.has('suggest')) || (al.has('edit') && opts.suggest && ask && ask.mode && ask.mode !== 'never' && typeof ask.holds === 'function'))) {
+        } else if (t.group === 'edit' && ((!al.has('edit') && al.has('suggest')) || (al.has('edit') && asking && (opts.suggest || noWindow)))) {
           const suggestOnly = !al.has('edit');
-          if (!opts.suggest) return fail('This app cannot record suggestions yet, so ' + t.name + ' is not run.', 'refused', 'unsupported', { next: ['Ask the person to allow Edit, or call ' + t.name + ' with preview: true to show what it would do.'] });
+          if (!opts.suggest && !noWindow) return fail('This app cannot record suggestions yet, so ' + t.name + ' is not run.', 'refused', 'unsupported', { next: ['Ask the person to allow Edit, or call ' + t.name + ' with preview: true to show what it would do.'] });
           let would;
           if (t.preview) would = await t.preview(copy, ctx);
-          else if (t.rollbackPreview && rollbackOn()) { const token = await opts.rollback.begin(ctx); try { would = await t.run(copy, ctx); } finally { ctx.would = would; await opts.rollback.rollback(token, ctx); } }
+          else if (t.rollbackPreview && rollbackOn()) {
+            let token, begun = false;
+            try { token = await opts.rollback.begin(ctx); begun = true; } catch (e) { if (!noWindow) throw e; }   // no window: a kind of file that cannot preview is judged as a tool with no preview
+            if (begun) try { would = await t.run(copy, ctx); } finally { ctx.would = would; await opts.rollback.rollback(token, ctx); }
+          }
           // Balanced level: with Edit allowed the change is made unless the person's setting holds it (what its preview says it adds, changes and removes; no preview = held)
           const held = suggestOnly || ask.mode === 'always' || ask.holds(t.name, would, copy) === true;
           if (!held) r = await t.run(copy, ctx);
+          else if (noWindow) { r = await ask.held(t, would); entry.outcome = 'held'; }
           else {
             ctx.suggest = true;
             const cs = await opts.suggest(t, copy, { ...ctx, would });
@@ -376,7 +501,7 @@ export function createDispatcher(opts = {}) {
         const res = w.res;
         if (t.untrusted) { res.content.push({ type: 'text', text: UNTRUSTED_NOTE }); res._meta = { ...(res._meta || {}), 'com.getcadcraft/untrusted': true }; }
         if (structured.error && structured.isError) { res.isError = true; return finish(res, 'error', structured.error.message || structured.error); }
-        return finish(res, entry.outcome === 'suggested' ? 'suggested' : 'ok');
+        return finish(res, entry.outcome === 'suggested' || entry.outcome === 'held' ? entry.outcome : 'ok');
       } catch (err) {
         if (extra.signal && extra.signal.aborted) return fail('The call was canceled.', 'error', 'failed');
         if (err instanceof ToolError || (err && err.name === 'ToolError')) return fail(err.message, err.refused ? 'refused' : 'error', err.code, { next: err.next, retry: err.retry, group: err.group, elements: err.elements, fields: err.fields });
@@ -438,11 +563,12 @@ export function createDispatcher(opts = {}) {
             if (typeof p.name !== 'string') throw new RpcError(-32602, 'tools/call needs a tool name.');
             const tok = meta && meta.progressToken !== undefined ? meta.progressToken : p._meta && typeof p._meta === 'object' && p._meta.progressToken !== undefined ? p._meta.progressToken : undefined;
             if (isNote) return reply(await d.call(p.name, p.arguments, session));
+            const batch = tools.get(p.name) && tools.get(p.name).run === batchRun;
             const rec = { ac: new AbortController(), cancelled: false }, key = flightKey(session, msg.id);
             inflight.set(key, rec);
             try {
-              const res = await d.call(p.name, p.arguments, session, { signal: rec.ac.signal, progressToken: typeof tok === 'string' || typeof tok === 'number' ? tok : undefined });
-              return rec.cancelled ? null : reply(res);   // cancelled: no answer (the client stopped waiting)
+              const res = await d.call(p.name, p.arguments, session, { signal: rec.ac.signal, progressToken: typeof tok === 'string' || typeof tok === 'number' ? tok : undefined, ...(batch ? { batch: p._meta && p._meta[BATCH_META], meta: p._meta } : {}) });
+              return rec.cancelled && !batch ? null : reply(res);   // cancelled: no answer (the client stopped waiting); a batch still says what was done
             } finally { if (inflight.get(key) === rec) inflight.delete(key); }
           }
           // the JSON control channel (§6.1)
@@ -469,6 +595,7 @@ export function createDispatcher(opts = {}) {
       }
     },
   };
+  tools.set(BATCH_NAME, def({ ...BATCH_TOOL, run: batchRun }));   // MW.1721: built in, in every surface that uses this dispatcher
   return d;
 }
 // <<< mcp-core

@@ -23,7 +23,7 @@
  *   plantsToCsv(species, {langs}) → text                        one row per species; formula-looking text gets a leading '
  *   plantsFromCsv(text) → { species, notes }                    the same columns (header names any order), then readPlants rules
  *   search(species, query, filters) → species[]                 any field; filters {type, form, foliage, water, light, zone, region, maxHeight}
- *   displayName(sp, lang) · sizeOf(sp, 'plant'|'mature') → {h, s} · spacingOf(sp) · symbolOf(sp) · modelOf(sp)
+ *   displayName(sp, lang) · sizeOf(sp, STAGES) → {h, s} · yearsOf(sp, stage) · yearsRange(list, stage) · stageScale(sp, stage, from) · planStage(stage, mature) · spacingOf(sp) · symbolOf(sp) · modelOf(sp)
  *   mergeLists(base, own) → species[]                          own rows (the project's list) replace base rows with the same key
  *   symbolPlan(sp, {which, scale}) → {layers, entities}         a 2D planting symbol drawn from numbers, at the plant's spread
  *   libraryItem(sp, {which, body}) → a CadCraft library item, format 1, without uuid/version/license/provenance
@@ -52,7 +52,7 @@ export const GROWTH = ['slow', 'medium', 'fast'];
 export const LIGHT = ['sun', 'part', 'shade'];
 export const WATER = ['low', 'medium', 'high'];
 export const SOILS = ['any', 'well-drained', 'moist', 'wet', 'dry', 'sandy', 'loam', 'clay', 'chalk', 'acid', 'neutral', 'alkaline', 'saline'];
-export const REGIONS = ['temperate', 'mediterranean', 'subtropical', 'coastal'];
+export const REGIONS = ['temperate', 'mediterranean', 'subtropical', 'coastal', 'desert', 'rainforest', 'mountain', 'swamp', 'xeriscape'];
 export const SYMBOLS = ['canopy', 'canopy-scallop', 'conifer', 'palm', 'shrub', 'grass', 'groundcover', 'climber', 'hedge'];
 export const LIMITS = { species: 20000, text: 200, notes: 1000, spec: 2000, height: 150, spread: 60, spacing: 50, density: 400, girth: 500, volume: 10000, cultivars: 50, supplies: 20, bytes: 16 * 1024 * 1024 };
 export const CSV_COLUMNS = ['key', 'botanical', 'type', 'form', 'foliage', 'height_m', 'spread_m', 'plant_height_m', 'plant_spread_m', 'growth', 'light', 'water',
@@ -373,7 +373,39 @@ export function displayName(sp, lang = 'en') {
   const n = sp.names || {};
   return n[lang] || n[String(lang).split('-')[0]] || n.en || sp.botanical;
 }
-export function sizeOf(sp, which = 'mature') { return (which === 'plant' && sp.size.plant) || sp.size.mature; }
+/** "Show planting at": one choice for a whole project. 'plant' and 'mature' are the list's own sizes; 'young' and
+ *  'established' are estimates between them (approximate). They are stages of growth, not ages. */
+export const STAGES = ['plant', 'young', 'established', 'mature'];
+export const STAGE_APPROX = { young: true, established: true };
+// share of the way from the planting size to the mature size; share of the years to maturity
+const STAGE_GROWN = { young: [0.3, 0.2], established: [0.65, 0.5] };
+// typical years from planting to mature size, by growth rate: trees; shrubs, hedges and climbers; the rest (estimates)
+const YEARS = { tree: { slow: 40, medium: 25, fast: 15 }, woody: { slow: 12, medium: 8, fast: 5 }, soft: { slow: 5, medium: 3, fast: 2 } };
+/** The plant's size {h, s} (m) at a stage. A plant with no planting size has nothing to estimate from: it stays at mature. */
+export function sizeOf(sp, which = 'mature') {
+  const m = sp.size.mature, p = sp.size.plant;
+  if (which === 'plant') return p || m;
+  const g = STAGE_GROWN[which];
+  return g && p ? { h: r3(p.h + (m.h - p.h) * g[0]), s: r3(p.s + (m.s - p.s) * g[0]) } : m;
+}
+/** About how many years after planting a stage is reached, from the growth rate (an estimate; 0 at planting). */
+export function yearsOf(sp, which = 'mature') {
+  if (which === 'plant') return 0;
+  const y = YEARS[sp.type === 'tree' ? 'tree' : ['shrub', 'hedge', 'climber'].includes(sp.type) ? 'woody' : 'soft'][sp.growth || 'medium'];
+  return Math.max(1, Math.round(y * (STAGE_GROWN[which]?.[1] ?? 1)));
+}
+/** The fewest and most years a stage takes among these plants → {min, max} | null. */
+export function yearsRange(species, which) {
+  const all = (species || []).map((sp) => yearsOf(sp, which));
+  return all.length ? { min: Math.min(...all), max: Math.max(...all) } : null;
+}
+/** What a plant drawn at `from` is multiplied by to show it at `stage` → {s (across), h (high)}. A hand scale stays on top. */
+export function stageScale(sp, stage, from = 'mature') {
+  const a = sizeOf(sp, from), b = sizeOf(sp, stage);
+  return { s: a.s > 0 ? b.s / a.s : 1, h: a.h > 0 ? b.h / a.h : 1 };
+}
+/** The size plan symbols are drawn at: the mature spread (a project's default) or, when the person turns that off, the stage shown. */
+export function planStage(stage, mature = true) { return mature || !STAGES.includes(stage) ? 'mature' : stage; }
 export function spacingOf(sp, pattern = 'triangular') { return sp.spacing != null ? sp.spacing : sp.density ? densityToSpacing(sp.density, pattern) : defaultsFor(sp.type, sp.form, sp.size.mature).spacing; }
 export function symbolOf(sp) {
   if (sp.symbol) return sp.symbol;
@@ -475,4 +507,45 @@ export function libraryItem(sp, { which = 'mature', body = null, lang = 'en' } =
     params: { width: mm(sz.s), depth: mm(sz.s), height: mm(sz.h), remarks: clean(sp.notes, 500) },
     source_attrs: { 'CC-PLANT-KEY': sp.key, 'CC-PLANT-BOTANICAL': sp.botanical, 'CC-PLANT-TYPE': sp.type, 'CC-PLANT-SIZE': which, 'CC-PLANT-HEIGHT-M': String(sz.h), 'CC-PLANT-SPREAD-M': String(sz.s) },
   };
+}
+
+// ---- placing a Library plant item ----
+/** A simple 3D stand-in (mm, on the ground, centered): a turned trunk under a crown, sized from the numbers. → {body, parts}. */
+function standIn(sp) {
+  const R = sp.size.mature.s * 500, H = sp.size.mature.h * 1000, N = 12;
+  const positions = [], indices = [], parts = [];
+  const lathe = (rings, color) => {   // rings [z, r] from the bottom; closed at both ends
+    const from = indices.length / 3, base = positions.length / 3;
+    positions.push(0, 0, r3(rings[0][0]));
+    for (const [z, r] of rings) for (let i = 0; i < N; i++) { const a = (2 * Math.PI * i) / N; positions.push(r3(r * Math.cos(a)), r3(r * Math.sin(a)), r3(z)); }
+    const top = positions.length / 3, at = (k, i) => base + 1 + k * N + (i % N);
+    positions.push(0, 0, r3(rings[rings.length - 1][0]));
+    for (let i = 0; i < N; i++) {
+      indices.push(base, at(0, i + 1), at(0, i));
+      for (let k = 0; k + 1 < rings.length; k++) indices.push(at(k, i), at(k, i + 1), at(k + 1, i + 1), at(k, i), at(k + 1, i + 1), at(k + 1, i));
+      indices.push(top, at(rings.length - 1, i), at(rings.length - 1, i + 1));
+    }
+    parts.push(`${from}-${indices.length / 3 - 1} ${color}`);
+  };
+  const ball = (z0, z1) => [0.04, 0.2, 0.4, 0.6, 0.8, 0.96].map((u) => [z0 + (z1 - z0) * u, R * Math.sin(Math.PI * (0.08 + u * 0.88))]);
+  const leaf = sp.foliage === 'evergreen' ? '#3f6b3a' : '#5b8f3a', trunk = (z, r) => lathe([[0, r], [z, r * 0.7]], '#7a5a3a');
+  if (sp.form === 'palm') { trunk(H * 0.82, R * 0.09); lathe(ball(H * 0.74, H), leaf); }
+  else if (sp.form === 'conifer') { trunk(H * 0.12, R * 0.12); lathe([[H * 0.1, R], [H, R * 0.02]], leaf); }
+  else if (sp.type === 'tree') { trunk(H * 0.36, R * 0.09); lathe(ball(H * 0.3, H), leaf); }
+  else lathe([[0, R * 0.7], [H * 0.35, R], [H * 0.75, R * 0.8], [H, R * 0.2]], leaf);
+  return { body: { type: 'mesh', positions, indices }, parts: parts.join(';') };
+}
+
+/**
+ * A Library item of kind plant keeps no geometry (released apps refuse one), so a placed one is drawn from its plant record:
+ * the planting symbol as its plan, a stand-in body, and the sizes at maturity as its width, depth and height (mm).
+ * Anything else (and a plant without usable sizes) is returned unchanged.
+ */
+export function placingItem(item, { solid = null } = {}) {   // solid(sp) → {body, parts} | null: an app's own 3D plant
+  const sp = item?.kind === 'plant' ? item.plant : null, m = sp?.size?.mature;
+  if (!sp || !fin(m?.s) || !fin(m?.h) || !(m.s > 0 && m.s <= 1000 && m.h > 0 && m.h <= 1000) || item.plan?.entities?.length) return item;
+  const { body, parts } = solid?.(sp) || standIn(sp), mm = (v) => Math.round(v * 1000);
+  return { ...item, plan: symbolPlan(sp), body: item.body || body,
+    params: { width: mm(m.s), depth: mm(m.s), height: mm(m.h), ...item.params },
+    source_attrs: { ...(item.body ? null : { 'CC-RENDER-PARTS': parts }), ...(sp.key ? { 'CC-PLANT-KEY': sp.key } : null), ...item.source_attrs } };
 }

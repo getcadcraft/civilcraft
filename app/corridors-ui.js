@@ -314,7 +314,7 @@ export function createCorridors(ctx) {
     const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('co.close'), 'data-co-close': '', onclick: () => shut() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     const help = el('a', { className: 'btn-line btn-sm-cc', href: '#', 'data-co-help': '', onclick: (e) => { e.preventDefault(); window.cadcraftHelp?.open('corridors'); } }, t('co.help'));
     const undo = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-co-undo': '', onclick: () => { P().undo(); } }, t('co.undo'));
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-co-explorer': '', 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-co-explorer': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('co.title')), close), el('div', { className: 'cv-dlg-body', 'data-co-body': '' }), el('div', { className: 'cv-dlg-foot' }, help, undo)));
     dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ctx.root.querySelector('.is-picking')) return;   /* 0.13.2 #2598: Esc ends a waiting Pick even while a button of this panel has the focus */
       if (e.target.closest('button, summary, input, select, a')) e.stopPropagation(); });

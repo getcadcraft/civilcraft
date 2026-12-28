@@ -172,7 +172,7 @@ export function createStationOffset(ctx) {
       el('summary', { className: 'cv-tn-sum' }, t('so.more')),
       el('div', { className: 'cv-dlg-body', style: 'padding-top:.5rem' }, el('p', { className: 'cv-note' }, t('so.more.lede')), lab(brgIn, t('so.brg')), lab(distIn, t('so.dist')),
         el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-so-next': '', onclick: () => next() }, t('so.next')))));
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-so-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(22rem,calc(100vw - 2rem));inset:9rem auto auto 19rem' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-so-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(22rem,calc(100vw - 2rem));inset:9rem auto auto 19rem' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('ci.title')), close),
         el('div', { className: 'cv-dlg-body', 'data-so-body': '' },
           el('p', { className: 'cv-note' }, t('ci.lede.s')),

@@ -19,6 +19,7 @@
  *   spaceName(key)        a short name for someone else's space (optional; else the key)
  *   toModel(x, y, w, h)   pointer in el's CSS px → a model point [x, y] or [x, y, z], or null
  *   toScreen(p, w, h)     model point → [x, y] in el's CSS px, or null (behind the camera, not drawable)
+ *   figure(c)             true when the app draws this person itself (a walking figure): no camera mark for them (optional)
  *   selection()           what is selected, as model boxes [x0, y0, x1, y1] or [x0, y0, z0, x1, y1, z1] (optional)
  *   command()             the tool or command running, shown after the name (optional)
  *   selectionLabel()      shown after the name when no command runs: a selection with no place on screen (optional)
@@ -343,7 +344,7 @@ export function attachPresence(client, adapter, view, opts = {}) {
         ctx.restore();
       }
       // their camera (MW.210), eased as the pointer is; not the one you follow: you are looking through it
-      if (own && own.k === '3d' && p.vw && p.vw.k === '3d' && !(following && following.following === c)) {
+      if (own && own.k === '3d' && p.vw && p.vw.k === '3d' && !(following && following.following === c) && !call(view.figure, c)) {
         const was = camShown.get(c), v = { k: '3d', e: ease(was && was.e, p.vw.e, dt), t: ease(was && was.t, p.vw.t, dt) };
         camShown.set(c, v);
         const m = cameraMark({ sp: p.sp, vw: v }, here, toScreen, w, h, own);

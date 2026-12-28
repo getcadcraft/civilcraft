@@ -67,7 +67,7 @@ export function filterPoints(points, a) {
 export function landXmlOf(p, { date } = {}) {
   const s = p.state, r = p.eg();
   const surfaces = [];
-  if (r.surface) surfaces.push({ name: s.surface.name || t('surface.eg'), desc: t('surface.eg'), surface: r.surface, breaklines: p.egBreaklines(), boundary: s.surface.boundary });
+  if (r.surface) surfaces.push({ name: s.surface.name || t('surface.eg'), desc: t('surface.eg'), surface: r.surface, breaklines: p.egBreaklines(), boundary: s.surface.boundary, marked: s.surface.tin });
   const g = p.graded();
   if (g.surface) surfaces.push({ name: t('cv.lx.proposed'), desc: t('cv.lx.proposed.desc', { n: s.pads.length }), surface: g.surface });
   return writeLandXml({
@@ -281,14 +281,14 @@ function moreTools(app, P, findAl) {
     },
     {
       name: 'usd_export', group: 'export', title: 'Export USD',
-      description: 'The site in 3D as OpenUSD (the existing ground, graded surface, pads, corridors, pipes, as the 3D view\'s Export › USD makes it), .usdz (default), .usda or .usdc; with the coordinate system when the project has one.',
-      inputSchema: { type: 'object', properties: { format: { type: 'string', enum: ['usdz', 'usda', 'usdc'], description: 'Default: from the path, else usdz.' }, path: PATH, overwrite: { description: 'true replaces an existing file at the path (default false: an existing file is never overwritten).', type: 'boolean', default: false } }, additionalProperties: false },
+      description: 'The site in 3D as OpenUSD (the existing ground, graded surface, pads, corridors, pipes, as the 3D view\'s Export › USD makes it), .usdz (default), .usda or .usdc; with the coordinate system when the project has one. up: y or z is the file\'s up axis (default z).',
+      inputSchema: { type: 'object', properties: { format: { type: 'string', enum: ['usdz', 'usda', 'usdc'], description: 'Default: from the path, else usdz.' }, up: { type: 'string', enum: ['y', 'z'], description: 'The file\'s up axis (default z).' }, path: PATH, overwrite: { description: 'true replaces an existing file at the path (default false: an existing file is never overwritten).', type: 'boolean', default: false } }, additionalProperties: false },
       run: async (a) => {
         const p = P(), fmt = a.format || (a.path && /\.(usd[acz])$/i.exec(a.path)?.[1].toLowerCase()) || 'usdz';
         if (a.path && !new RegExp('\\.' + fmt + '$', 'i').test(a.path)) throw new Error('A .' + fmt + ' file ends in .' + fmt + '.');
         if (!p.points.length && !p.eg().surface) throw new Error('The site has nothing to show in 3D yet.');
         const [{ siteInput, buildSite3D }, { siteUsd }] = await Promise.all([import('./site3d.js'), import('./usd-civilcraft.js')]);
-        const r = siteUsd(buildSite3D(siteInput(p)), { format: fmt, name: p.state.name || 'site', crs: p.state.crs });
+        const r = siteUsd(buildSite3D(siteInput(p)), { format: fmt, name: p.state.name || 'site', crs: p.state.crs, up: a.up });
         const bytes = typeof r.data === 'string' ? new TextEncoder().encode(r.data) : r.data;
         return { format: fmt, bytes: bytes.length, report: r.report, ...(await out(bytes, stem(p) + '-3d.' + fmt, fmt === 'usda' ? 'model/vnd.usda' : fmt === 'usdz' ? 'model/vnd.usdz+zip' : 'application/octet-stream', a)) };
       },

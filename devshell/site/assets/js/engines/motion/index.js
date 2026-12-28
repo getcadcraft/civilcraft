@@ -9,5 +9,6 @@ export * from './mjcf.js';   // 0.12 ORS4.6
 export * from './sdf.js';
 export * from './srdf.js';
 export * from './loops.js';
+export * from './episode.js';
 export { problem, singularValues, rotvec, rpy, toRpy, axisAngle } from './math.js';
 export const VERSION = 1;

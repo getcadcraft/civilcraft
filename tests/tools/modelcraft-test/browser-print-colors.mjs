@@ -3,77 +3,31 @@
 /**
  * browser-print-colors.mjs — Check for 3D printing, 3MF colors (0.14 MW.319): two groups, a painted face, keep / merge / one color, headless Chromium at
  * /lab/modelcraft.
- *   node tools/modelcraft-test/browser-print3d.mjs [--out <dir>] [--keep-admin]
- * Run as root: ModelCraft's test admin (`sudo -u www-data php tools/modelcraft-test/admin.php up|down`), the session
- * saved in tmp/skp-browser-state.json is shared with tools/skp-test/browser.mjs. Builds a 20 mm cube (closed) and a
- * box with no top (open) through the page's own model, opens the dialog from the Export menu, downloads STL and 3MF
- * and reads them back with trimesh (tools/modelcraft-test/venv); then the SketchUp PIMETA board (outside git, skipped
- * when missing) is checked as a big real model. Screenshots of the dialog in both themes (tmp/shots/print3d).
+ *   tools/gpu-remote/run.sh --session mw1446 --lab -- tools/modelcraft-test/browser-print-colors.mjs
+ * 0.16 MW.1446 (after the older checks, which run with no spools): My spools, the nearest spool, the snap, undo, the grid, CSV and reload.
  * Fails on any console error.
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { launch, labCookie, machine, remote, BASE } from '../gpu-remote/browser.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const BASE = 'https://getcadcraft.com';
-const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const OUT = path.resolve(arg('--out', path.join(REPO, 'tmp/shots/print-colors')));
-const DL = path.join(REPO, 'tmp/modelcraft-test');
-const STATE = path.join(REPO, 'tmp/skp-browser-state.json');
-const SKP = '/var/www/CADCRAFT/testfiles/skp-corpus/owner/pimeta-v2-pcb-model-12-v6.skp';
-const KEEP_ADMIN = process.argv.includes('--keep-admin');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const OUT = path.resolve(HERE, '../../tmp/shots/print-colors');
+const DL = path.resolve(HERE, '../../tmp/modelcraft-test');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(DL, { recursive: true });
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+// the lines go to a file too: it comes back with the results even when the console is cut short
+const LOG = path.join(DL, 'mw1446-colors.log');
+fs.writeFileSync(LOG, '');
+for (const k of ['log']) { const was = console[k].bind(console); console[k] = (...a) => { fs.appendFileSync(LOG, a.join(' ') + '\n'); was(...a); }; }
+process.on('exit', (c) => fs.appendFileSync(LOG, 'exit ' + c + '\n'));
+const browser = await launch({ webgl: true });
 
-const { chromium } = createRequire(path.join(REPO, 'tools/modelcraft-test/package.json'))('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const adminPhp = path.join(REPO, 'tools/modelcraft-test/admin.php');
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-
-async function signedInContext(opts) {
-  if (fs.existsSync(STATE)) {
-    const c = await browser.newContext({ ...opts, storageState: STATE, acceptDownloads: true });
-    const p = await c.newPage();
-    const r = await p.goto(BASE + '/lab/modelcraft', { waitUntil: 'domcontentloaded' });
-    const okLab = r && r.status() === 200 && p.url().includes('/lab/modelcraft');
-    await p.close();
-    if (okLab) return c;
-    await c.close();
-  }
-  const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'up'], { encoding: 'utf8' }));
-  const c = await browser.newContext({ ...opts, acceptDownloads: true });
-  const p = await c.newPage();
-  await p.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' });
-  await p.fill('input[name="email"]', admin.email);
-  await p.fill('input[name="password"]', admin.password);
-  await Promise.all([p.waitForNavigation(), p.click('form button[type="submit"]')]);
-  await c.storageState({ path: STATE });
-  fs.chmodSync(STATE, 0o600);
-  await p.close();
-  return c;
-}
-
-const py = path.join(REPO, 'tools/modelcraft-test/venv/bin/python');
-const readBack = (f) => { try { return JSON.parse(execFileSync(py, [path.join(REPO, 'tools/modelcraft-test/print_check.py'), f], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); } catch (err) { return { error: String(err.stderr || err.message).slice(-300) }; } };
-
-async function openDialog(page) {
-  await page.click('[data-export-menu] > summary');
-  await page.click('[data-export="print3d"]');
-  await page.waitForSelector('dialog.mc-dialog [data-print-ok]', { timeout: 120000 });
-  return page.evaluate(() => {
-    const d = document.querySelector('dialog.mc-dialog');
-    return { ok: d.querySelector('[data-print-ok]').dataset.printOk, text: d.textContent, problems: [...d.querySelectorAll('[data-print-problems] li')].map((l) => l.textContent), warnings: [...d.querySelectorAll('[data-print-warnings] li')].map((l) => l.textContent), title: d.querySelector('h2').textContent };
-  });
-}
-
-const unzipModel = (f) => execFileSync('unzip', ['-p', f, '3D/3dmodel.model'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+/** The model part of a stored zip (the app's writer stores). */
+const unzipModel = (f) => { const b = fs.readFileSync(f); let o = 0; while (o + 30 <= b.length && b.readUInt32LE(o) === 0x04034b50) { const cs = b.readUInt32LE(o + 18), nl = b.readUInt16LE(o + 26), xl = b.readUInt16LE(o + 28); if (b.subarray(o + 30, o + 30 + nl).toString() === '3D/3dmodel.model') return b.subarray(o + 30 + nl + xl, o + 30 + nl + xl + cs).toString('utf8'); o += 30 + nl + xl + cs; } return ''; };
 const count = (s, re) => (s.match(re) || []).length;
 const buildTwo = (page) => page.evaluate(async () => {
   const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
@@ -91,7 +45,9 @@ const buildTwo = (page) => page.evaluate(async () => {
 });
 const problems = [];
 try {
-  const ctx = await signedInContext({ viewport: { width: 1400, height: 900 }, locale: 'en-US' });
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: 'en-US', acceptDownloads: true });
+  await ctx.addCookies(labCookie());
+  await ctx.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'skipped'); } catch { /* no storage */ } });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
@@ -125,12 +81,107 @@ try {
   const f3 = path.join(DL, 'colors-one.3mf'); await dl3.saveAs(f3);
   const m3 = unzipModel(f3);
   ok(!m3.includes('basematerials') && count(m3, /<object /g) === 2, '3MF one color: no color records, objects kept');
-  await page.evaluate(() => localStorage.removeItem('mc.print3mf.colors'));
-  ok(problems.length === 0, 'no console errors' + (problems.length ? ': ' + problems.join(' | ') : ''));
-} finally {
+  await page.evaluate(() => { localStorage.removeItem('mc.print3mf.colors'); localStorage.removeItem('cc.print.spools'); });
 
+  // ---- MW.1446: My spools
+  console.log('\n== My spools (' + await machine(page) + ')');
+  const D = 'dialog.mc-dialog ';
+  const openWin = async () => { await page.click('[data-export-menu] > summary'); await page.click('[data-export="print3d"]'); await page.waitForSelector(D + '[data-print-color-box]', { timeout: 120000 }); };
+  const bases = (x) => [...x.matchAll(/<base name="([^"]*)" displaycolor="(#[0-9A-F]{6})FF"/g)].map((q) => q[1] + '=' + q[2]).sort();
+  const down = async (name) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(D + 'button[data-key="3mf"]')]); const f = path.join(DL, name); await d.saveAs(f); return bases(unzipModel(f)); };
+  const near = () => page.$$eval(D + 'li[data-color]', (n) => Object.fromEntries(n.map((x) => [x.dataset.color, (x.querySelector('[data-spool-near]')?.dataset.spoolNear || '') + ' ' + (x.querySelector('[data-spool-near]')?.textContent.trim() || '')])));
+  const addSpool = async (name, color) => { await page.fill(D + '[data-spool-add] [data-spool-field="name"]', name); await page.fill(D + '[data-spool-add] [data-spool-field="color"]', color); await page.click(D + '[data-spool-add-go]'); };
+  await openWin();
+  ok((await page.$$(D + '[data-spool-near]')).length === 0 && (await page.$$(D + '[data-spool-grid]')).length === 0 && await page.$eval(D + '[data-spool-body]', (e) => e.hidden), 'no spools: the fold is closed and nothing else is new');
+  const before = await list();
+  await page.click(D + '[data-spool-fold]');
+  await addSpool('Signal red', '#d0302a'); await addSpool('Jet black', '#101010');
+  let n = await near();
+  ok(n['#c0392b'].startsWith('close') && n['#c0392b'].includes('Signal red') && n['#2b5fbd'].startsWith('far'), 'nearest spool beside each color: ' + JSON.stringify(n));
+  await addSpool('Chalk white', '#f4f4f1');
+  n = await near();
+  ok(n['#f4f4f1'].startsWith('same') && n['#f4f4f1'].includes('Chalk white'), 'a color equal to a spool says same');
+  const snapN = await page.$eval(D + '[data-spool-snap]', (e) => e.dataset.spoolSnap);
+  ok(snapN === '1', 'the snap button counts the one color it will change: ' + snapN);
+  await page.screenshot({ path: path.join(OUT, '10-spools.png') });
+  await page.click(D + '[data-spool-snap]');
+  ok((await list()).includes('#d0302a') && !(await list()).includes('#c0392b') && (await list()).includes('#2b5fbd'), 'after the snap the list shows the spool color, the far one stays: ' + await list());
+  ok(await page.$eval(D + '[data-color-name="#d0302a"]', (e) => e.value) === 'Signal red' && await page.$eval(D + '[data-spool-left]', (e) => e.dataset.spoolLeft) === '#2b5fbd', 'the name box holds the spool name; the line lists the color left alone');
+  await page.screenshot({ path: path.join(OUT, '11-snapped.png') });
+  const snapped = await down('spools-snap.3mf');
+  ok(snapped.join() === '#2b5fbd=#2B5FBD,Chalk white=#F4F4F1,Signal red=#D0302A', '3MF holds the spool colors and names: ' + snapped);
+  await openWin();
+  ok((await list()).includes('#d0302a'), 'the snap is remembered');
+  await page.click(D + '[data-spool-undo]');
+  ok(JSON.stringify((await list()).sort()) === JSON.stringify([...before].sort()), 'undo puts the colors of the file back: ' + await list());
+  const undone = await down('spools-undo.3mf');
+  ok(undone.join() === '#2b5fbd=#2B5FBD,#c0392b=#C0392B,#f4f4f1=#F4F4F1', 'the download has the first colors: ' + undone);
+
+  console.log('\n== the grid, filament numbers');
+  await openWin();
+  await page.click(D + '[data-spool-pick] >> nth=0');
+  ok((await page.textContent(D + '[data-spool-said]')).includes('Click a color'), 'a square with no color chosen says what to do');
+  await page.click(D + '[data-color-name="#2b5fbd"]');
+  await page.click(D + '[data-spool-grid] button[aria-label="Jet black"]');
+  ok((await list()).includes('#101010') && !(await list()).includes('#2b5fbd') && (await list()).includes('#c0392b'), 'a square gives that one color the spool: ' + await list());
+  await page.hover(D + '[data-spool-grid] button[aria-label="Jet black"]');
+  await page.waitForTimeout(600);
+  console.log('  tip: ' + await page.evaluate(() => document.querySelector('.tooltip')?.textContent || '(native title: ' + document.querySelector('[data-spool-pick]').title + ')'));
+  await page.screenshot({ path: path.join(OUT, '12-grid.png') });
+  await page.click(D + '[data-spool-undo]');
+  ok((await list()).includes('#2b5fbd'), 'undo takes the hand pick back');
+
+  console.log('\n== two colors to one spool');
+  await page.click(D + 'button[data-key="cancel"]');
+  await page.evaluate(async () => {
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    const M = await import(map[Object.keys(map).find((k) => /\/modelcraft\/dev\/model\.js/.test(k))]);
+    window.modelcraft.model.change('second red', (mm) => { const insts = [...mm.root.insts.values()]; const d = mm.defs.get(insts[0].def); M.paintFaces(d, [[...d.faces.keys()][0]], '#cb3329'); });
+    window.modelcraft.host.changed?.();
+  });
+  await openWin();
+  await page.fill(D + '[data-color-filament="#c0392b"]', '3'); await page.fill(D + '[data-color-filament="#cb3329"]', '2');
+  const four = (await list()).length;
+  await page.click(D + '[data-spool-snap]');
+  ok(four === 4 && (await list()).length === 3 && (await page.textContent(D + '[data-spool-joined="#d0302a"]')).includes('print as one'), 'two reds become one: ' + await list());
+  ok(await page.$eval(D + '[data-color-filament="#d0302a"]', (e) => e.value) === '2', 'the joined color keeps the lower filament number');
+  await page.screenshot({ path: path.join(OUT, '13-joined.png') });
+  const [dj] = await Promise.all([page.waitForEvent('download'), page.click(D + 'button[data-key="3mf"]')]);
+  const fj = path.join(DL, 'spools-joined.3mf'); await dj.saveAs(fj);
+  const order = [...unzipModel(fj).matchAll(/<base name="([^"]*)"/g)].map((q) => q[1]);
+  ok(order.length === 3 && order[1] === 'Signal red', 'one base for both reds, in filament place 2: ' + order);
+  await openWin();
+  await page.click(D + '[data-spool-undo]');
+  const back = await page.$$eval(D + '[data-color-filament]', (q) => Object.fromEntries(q.map((x) => [x.dataset.colorFilament, x.value])));
+  ok(back['#c0392b'] === '3' && back['#cb3329'] === '2', 'undo: the numbers are still on the colors of the file ' + JSON.stringify(back));
+
+  console.log('\n== CSV and reload');
+  await page.click(D + '[data-spool-fold]');
+  const [dc] = await Promise.all([page.waitForEvent('download'), page.click(D + '[data-spool-save]')]);
+  const csv = fs.readFileSync(await dc.path(), 'utf8');
+  ok(csv.startsWith('\ufeffName,Color,Maker,Material\r\n') && csv.includes('Signal red,#d0302a'), 'Save as CSV: ' + JSON.stringify(csv));
+  while (await page.locator(D + '[data-spool-delete]').count()) await page.locator(D + '[data-spool-delete]').first().click();
+  ok((await page.$$(D + '[data-spool-near]')).length === 0 && (await page.$$(D + '[data-spool-grid]')).length === 0, 'the list deleted: the window is as with no spools');
+  await page.setInputFiles(D + '[data-spool-file]', { name: 'my-spools.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.waitForSelector(D + '[data-spool]');
+  ok((await page.$$(D + '[data-spool]')).length === 3, 'Read a CSV: the list is back');
+  await page.fill(D + '[data-spool] >> nth=0 >> [data-spool-field="name"]', 'Signal red 2'); await page.press(D + '[data-spool] >> nth=0 >> [data-spool-field="name"]', 'Tab');
+  ok((await near())['#c0392b'].includes('Signal red 2'), 'a changed name shows beside the color');
+  await page.screenshot({ path: path.join(OUT, '14-list.png') });
+  await page.reload({ waitUntil: 'networkidle' });
+  await buildTwo(page);
+  await openWin();
+  ok((await page.textContent(D + '[data-spool-fold]')).includes('(3)') && (await near())['#c0392b'].includes('Signal red 2'), 'after a reload the list is still there');
+  await page.click(D + 'button[data-key="cancel"]');
+  await page.evaluate(() => { localStorage.removeItem('mc.print3mf.colors'); localStorage.removeItem('cc.print.spools'); });
+  const bad = problems.filter((p) => !/status of 429/.test(p));
+  if (bad.length !== problems.length) console.log('  note: ' + (problems.length - bad.length) + ' rate-limit (429) console lines set aside');
+  ok(bad.length === 0, 'no console errors' + (bad.length ? ': ' + bad.join(' | ') : ''));
+} catch (e) {
+  fail++; console.log('  FAIL ' + (e.stack || e.message));
+  console.log(problems.join('\n'));
+} finally {
   await browser.close();
-  if (!KEEP_ADMIN) { try { execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'down']); } catch {} if (fs.existsSync(STATE)) fs.unlinkSync(STATE); }
 }
-console.log(`\n${pass} passed, ${fail} failed — screenshots in ${OUT}`);
+console.log(`\n${pass} passed, ${fail} failed${remote ? '' : ' (VPS)'} — screenshots in ${OUT}`);
 process.exit(fail ? 1 : 0);

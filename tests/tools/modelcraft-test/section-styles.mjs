@@ -100,6 +100,10 @@ export async function run({ ok, close, section, APP }) {
     area += Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]) / 2; }
   ok(close(area, 0.48, 1e-9), 'ribbons of width 0.1 cover 0.1 x (4 + 8 x 0.1) = 0.48');
   function J(x) { return JSON.stringify(x); }
+
+  // 0.16 MW.1442: Show layers is written only when it is off
+  const one = [{ id: 1, name: 'a', fill: '#8d96a0', outline: null, weight: 2 }];
+  ok(!('layers' in S.cleanSectionStyles(one)[0]) && S.cleanSectionStyles([{ ...one[0], layers: false }])[0].layers === false, 'Show layers: a style without it is written as before, off is kept');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

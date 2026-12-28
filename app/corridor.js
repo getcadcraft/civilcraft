@@ -281,6 +281,30 @@ function walkSide(parts, c) {
 }
 
 /**
+ * s-3311: the station-to-station point controls of a feature template. A row { code, from, to, off, off2?, line?, z? } that covers the
+ * section's station places the template point `code`: `off` out from the line the template runs on (changing evenly to `off2` at `to`), or
+ * where the section, square to that line, crosses `line` (3D points); `z` takes that line's elevation too. Outside its stations, or where
+ * the section does not reach the line, the template's own point stays. The last row that covers a station wins.
+ */
+function rangeControl(rows, s, before) {
+  return (q, nat, base, pts) => {
+    const was = before ? before(q, nat, base, pts) : null;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i];
+      if (r.code !== q.code || s.sta < r.from - 1e-6 || s.sta > r.to + 1e-6) continue;
+      if (r.src) {
+        const h = sectionHit(s.p, s.ux, s.uy, r.line);
+        if (!h) continue;   // s-3311: an earlier row that also covers this station may reach (two elements that meet end to end)
+        return { ...was, o: h.t, ...(r.z && Number.isFinite(h.z) ? { z: h.z } : {}), mark: 'a' };
+      }
+      const u = r.to > r.from ? Math.min(1, Math.max(0, (s.sta - r.from) / (r.to - r.from))) : 0;
+      return { ...was, o: r.off + ((r.off2 ?? r.off) - r.off) * u, mark: 'a' };
+    }
+    return was;
+  };
+}
+
+/**
  * 0.9 SU.1110: one side of one section from its templates: the pavement uses outward, then the end condition. Returns
  * { det (CL + every top point, coded), eop (where the pavement ends), sh (the point before the daylight), dl, comps }.
  * A use's `lines` ({ CODE: 3D polyline }) are its resolved targets.
@@ -302,9 +326,18 @@ function walkTemplates(sideDef, c) {
     if (!tpl) { tplMiss.add(u.tpl); return; }
     const hit = (cd, what) => { const line = u.lines?.[cd]; if (!line || line.length < 2) return null; const h = sectionHit(p, ux, uy, line); return h ? (what === 'width' ? { o: h.t } : Number.isFinite(h.z) ? { z: h.z } : null) : null; };
     // 0.13 WB.10: this use's point controls (project.js resolves them to sources: u.ctlRes); none = exactly as before
-    const control = u.ctlRes && c.ctlLog ? makeControl({ resolved: u.ctlRes, rates: A.pc?.rates, log: c.ctlLog, tplId: u.tpl, sec: { sta, px: p.x, py: p.y, dir: p.dir, rx: rx0, ry: ry0, sx: c.sx, z0, side: c.side, region: c.ri, use: end ? 'E' : k } }) : null;
+    let control = u.ctlRes && c.ctlLog ? makeControl({ resolved: u.ctlRes, rates: A.pc?.rates, log: c.ctlLog, tplId: u.tpl, sec: { sta, px: p.x, py: p.y, dir: p.dir, rx: rx0, ry: ry0, sx: c.sx, z0, side: c.side, region: c.ri, use: end ? 'E' : k } }) : null;
+    if (A.ranges?.length && !end) control = rangeControl(A.ranges, { sta, p, ux, uy }, control);   // s-3311: station-to-station point controls of a feature template
     const r = evalTemplate(tpl, { params: named ? { ...(u.params || {}), ...named } : u.params || {}, origin: base, ground, cast, hit, ...(control ? { control } : {}) });
-    for (const q of r.top) {
+    // s-3311 (2026-12-26): "no end condition" also takes off a template's OWN tie to the ground (a side slope, a to-the-ground point or a wall at its end), as templates are usually drawn
+    let top = r.top, ends = r.end, comp = r.comps, attach = r.attach;
+    if (sideDef?.noEnd && ends) {
+      const tie = new Set((tpl.points || []).filter((q) => q.kind === 'daylight' || q.kind === 'ground' || q.kind === 'wall').flatMap((q) => [q.code, q.code + '_I']));
+      top = [...r.top]; while (top.length && tie.has(top[top.length - 1].code)) top.pop();
+      comp = r.comps.filter((cp) => !(cp.wall && tie.has(cp.wall)));
+      attach = top[top.length - 1] || base; ends = false;
+    }
+    for (const q of top) {
       // the surface is one height per offset: a point straight above or below the last one (a wall face, a curb face) is
       // nudged out by eps, a point that would step back inward is kept just outside the last one
       const o = Math.max(q.o, lastO + eps);
@@ -312,14 +345,14 @@ function walkTemplates(sideDef, c) {
       const w = W(o);
       det.push({ x: w.x, y: w.y, z: q.z, code: code(q.code), ...(q.kind === 'off' ? { kind: 'off' } : {}), ...(q.ctl ? { ctl: q.ctl } : {}) });
     }
-    for (const cp of r.comps) comps.push({ key: (end ? 'E' : 'P' + k) + ':' + u.tpl + ':' + cp.k, use: k, end, tpl: u.tpl, name: cp.name, material: cp.material, kind: cp.kind, poly: cp.poly, area: cp.area, ...(cp.wall ? { wall: true, h: cp.h } : {}) });
-    if (r.end) {
+    for (const cp of comp) comps.push({ key: (end ? 'E' : 'P' + k) + ':' + u.tpl + ':' + cp.k, use: k, end, tpl: u.tpl, name: cp.name, material: cp.material, kind: cp.kind, poly: cp.poly, area: cp.area, ...(cp.wall ? { wall: true, h: cp.h } : {}) });
+    if (ends) {
       dl = det[det.length - 1];
-      const lk = r.top[r.top.length - 1]?.kind;
+      const lk = top[top.length - 1]?.kind;
       dl.code = 'DL'; dl.kind = lk === 'off' ? 'off' : dl.z > base.z + 1e-9 ? 'cut' : dl.z < base.z - 1e-9 ? 'fill' : 'flat';
       return;
     }
-    base = { o: r.attach.o, z: r.attach.z };
+    base = { o: attach.o, z: attach.z };
     if (!end) eop = det[det.length - 1];
   });
   if (!dl) {

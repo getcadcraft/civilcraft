@@ -165,6 +165,43 @@ section('the fixture (no line codes) builds the same surface as before');
   ok(p.egBreaklines().filter((b) => b.fromGroup).map((b) => b.name).sort().join() === 'FL,RIDGE,TBN,TBS', 'one breakline per group');
 }
 
+section('a feature code library (MW.1324)');
+{
+  const FX = await mod('fxl-read.js');
+  // a made-up library, written by hand to the public layout: 6 point codes, 3 line codes, control codes B, E, C
+  const pt = (c, n) => `<PointFeatureDefinition Code="${c}" Name="${n}" Layer="S-${c}"><Symbol Name="x"/><AttributeDefinition Name="h"/></PointFeatureDefinition>`;
+  const ln = (c, n) => `<LineFeatureDefinition><Code>${c}</Code><Description>${n}</Description><Layer>L-${c}</Layer><LineStyle>Dashed</LineStyle></LineFeatureDefinition>`;
+  const xml = `<?xml version="1.0"?><FeatureCodeLibrary><FeatureDefinitions>${['ZMH', 'ZTR', 'ZPL', 'ZHY', 'ZSG', 'ZCP'].map((c, i) => pt(c, 'Point ' + i)).join('')}${['ZEP', 'ZTC', 'ZFL'].map((c) => ln(c, 'Line ' + c)).join('')}
+    <PointFeatureDefinition Code="two words" Name="bad"/><PointFeatureDefinition Name="nocode"/></FeatureDefinitions>
+    <ControlCodes><ControlCodeDefinition Code="B" Action="Start line"/><ControlCodeDefinition Code="E" Action="EndLine"/><ControlCodeDefinition Code="C" Action="Close"/><ControlCodeDefinition Code="R" Action="Rectangle"/></ControlCodes></FeatureCodeLibrary>`;
+  const lib = FX.readFxl(xml);
+  ok(lib.keys.length === 9, '9 keys read (' + lib.keys.length + ')');
+  ok(lib.keys.filter((k) => k.use === 'points').length === 6 && lib.keys.filter((k) => k.use === 'breakline').length === 3, '6 point codes, 3 line codes');
+  ok(lib.keys[0].code === 'ZMH' && lib.keys[0].group === 'ZMH' && lib.keys[0].label === 'Point 0' && lib.keys[0].layer === 'S-ZMH', 'code, group, label, layer');
+  ok(lib.lineCodes.begin.join() === 'B' && lib.lineCodes.end.join() === 'E' && lib.lineCodes.close.join() === 'C', 'control codes B, E, C');
+  const why = lib.skipped.map((x) => x.why);
+  ok(['badcode', 'nocode', 'control', 'attributes', 'symbols', 'style'].every((w) => why.includes(w)), 'skipped with reasons: ' + why.join(' '));
+  const refused = (t) => { try { FX.readFxl(t); return ''; } catch (e) { return e.code; } };
+  ok(refused('<a><b></a>') === 'xml' && refused('<LandXML><Feature code="x"/></LandXML>') === 'notfxl' && refused('<note><to>x</to></note>') === 'notfxl' && refused('not xml') === 'notfxl', 'broken and non-FXL files refused');
+  const m = FX.mergeLibrary([{ code: 'ZEP', group: 'OLD', use: 'points', label: 'mine' }, { code: 'Z*', group: 'ALL' }], {}, lib, { take: 'mine' });
+  ok(m.over.join() === 'ZEP' && m.keys.find((k) => k.code === 'ZEP').label === 'mine' && m.added.length === 8, 'keep mine');
+  ok(m.keys.findIndex((k) => k.code === 'ZMH') < m.keys.findIndex((k) => k.code === 'Z*'), 'new keys go ahead of a wildcard that would catch them');
+  ok(FX.mergeLibrary([{ code: 'ZEP', label: 'mine' }], {}, lib, { take: 'file' }).keys.find((k) => k.code === 'ZEP').label === 'Line ZEP', "take the file's");
+  const sw = FX.mergeLibrary([], { begin: ['X'], end: ['B'] }, lib);
+  ok(sw.lineCodes.begin.includes('B') && sw.lineCodes.begin.includes('X') && !sw.lineCodes.end.includes('B'), "the file's meaning of a word holds");
+  // one Undo takes it back; the points that are there group and make lines
+  const p = new PJ.Project();
+  p.setPoints([P(1, 0, 0, 1, 'ZEP B'), P(2, 10, 0, 1, 'ZEP'), P(3, 20, 0, 1, 'ZEP E'), P(4, 0, 5, 1, 'ZMH'), P(5, 0, 9, 2, 'ZTC B'), P(6, 9, 9, 2, 'ZTC E')], 'lib');
+  const before = JSON.stringify(p.state.surface);
+  const mm = FX.mergeLibrary(p.state.surface.descKeys, p.state.surface.lineCodes, lib);
+  p.setCoding(mm.keys, mm.lineCodes, 'lib');
+  ok(p.figures(null, { coded: true }).length === 2 && p.state.surface.descKeys.length === 9, 'two lines from the coded points');
+  ok(DK.cleanDescKeys(JSON.parse(JSON.stringify(p.toJSON())).surface?.descKeys ?? p.state.surface.descKeys)[0].layer === 'S-ZMH', 'the layer is kept in the project');
+  p.undo();
+  const sorted = (o) => JSON.stringify(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
+  ok(sorted(p.state.surface) === sorted(JSON.parse(before)), 'one Undo takes the whole import back');
+}
+
 // the CSV of the description keys: a cell a spreadsheet would run as a formula, or one led by a tab or a carriage return, gets a leading '
 {
   const { keysToCsv } = await import(pathToFileURL(path.join(REPO, 'public_html/assets/apps/civilcraft/dev/codes-ui.js')).href);

@@ -134,6 +134,10 @@ function devshell_shell_js(array $panels, bool $offline): array
     // no Bootstrap tooltips, no About (its Help link did nothing), no tour, and its start card had no small buttons, no close x and no "Don't show this again". Same order as app-shell.inc.
     // MW.1212, as app-shell.inc (dev, and releases from 0.16): the report kind, activity log and file copy, before app-about.js.
     if (devshell_from($edition ?? 'dev', '0.16')) $out[] = $R . 'assets/js/app-about-log.js';
+    // As app-shell.inc (dev, and releases from 0.16.1): Settings > Global > Color theme's editor (the store is in app-settings.js).
+    if (devshell_from($edition ?? 'dev', '0.16.1')) $out[] = $R . 'assets/js/app-theme-editor.js';
+    // 0.17, as app-shell.inc: the log store, Help > Activity log, the dropdown tint and the one title bar.
+    if (devshell_from($edition ?? 'dev', '0.17')) foreach (['app-about-log-store', 'app-activity-log', 'app-select', 'app-wco'] as $__j) $out[] = $R . 'assets/js/' . $__j . '.js';
     foreach (['app-about', 'app-newhere', 'app-popfit', 'app-white-label', 'app-tooltips', 'app-start-tip', 'app-tabs-scroll', 'app-doc-title'] as $__j) $out[] = $R . 'assets/js/' . $__j . '.js';
     // About's picture with a report, as app-shell.inc (dev, and releases from 0.13).
     if (devshell_from($edition ?? 'dev', '0.13')) $out[] = $R . 'assets/js/app-about-capture.js';
@@ -165,6 +169,15 @@ ob_start();
       d.setAttribute('data-space', s);
     })();
   </script>
+<?php $__themeJs = is_file(__DIR__ . '/site/assets/js/app-theme-apply.js') ? __DIR__ . '/site/assets/js/app-theme-apply.js' : __DIR__ . '/../public_html/assets/scripts/app-theme-apply.js';
+if (devshell_from($__ver, '0.16.1') && is_file($__themeJs)): /* as app-shell.inc: the person's color theme before the first paint */ ?>
+  <script><?= str_ireplace('</script', '<\/script', (string)file_get_contents($__themeJs)) ?></script>
+<?php endif; ?>
+<?php /* MW.1685: the host file (host.json beside index.html), asked for first of all, as app-shell.inc (ModelCraft and PartCraft) */
+$__hostJs = is_file(__DIR__ . '/site/assets/js/host-file.js') ? __DIR__ . '/site/assets/js/host-file.js' : __DIR__ . '/../public_html/assets/scripts/host-file.js';
+if (($__build['is_dev'] || version_compare((string)$__ver, '0.16.1', '>=')) && in_array($app['slug'], ['modelcraft', 'partcraft'], true) && is_file($__hostJs)): ?>
+  <script>window.ccHostApp=<?= json_embed($app['slug']) ?>;<?= str_ireplace('</script', '<\/script', file_get_contents($__hostJs)) ?></script>
+<?php endif; ?>
 <?php if ($edition === null): ?>
   <title><?= e($app['name']) ?> — dev shell</title>
 <?php else: ?>
@@ -204,7 +217,7 @@ ob_start();
 <?php if ($__relDefaults && is_file(__DIR__ . '/site/core/components/app-splash.inc')) {   /* the start-up splash (owner 2026-11-27 / 2026-11-29), first in <body> as on the site */
     if (!function_exists('env')) { function env(string $k, mixed $d = null): mixed { return $k === 'APP_SPLASH' ? '1' : $d; } }
     require __DIR__ . '/site/core/components/app-splash.inc';
-} ?>
+} elseif ($__relDefaults) fwrite(STDERR, "devshell: warning: devshell/site/core/components/app-splash.inc is missing: the page starts without its splash\n"); ?>
 <header class="app-bar">
   <span class="app-bar-mark" aria-hidden="true"><i class="bi bi-bounding-box"></i></span>
   <div class="app-bar-name">
@@ -240,8 +253,11 @@ ob_start();
 </header>
 <?php require "$__appDir/ui.inc"; ?>
 <?php require __DIR__ . '/site/core/components/app-settings.inc'; ?>
-<?php /* FX.901: the About dialog and the first-time tour card, as app-shell.inc draws them (About in every build; the tour in a dev build and releases from 0.12.1). A pack made before this carries neither file: skipped then. */
+<?php /* FX.901: the About dialog and the first-time tour card, as app-shell.inc draws them (About in every build; the tour in a dev build and releases from 0.12.1). Without the file the page still draws, and this says what it lacks. */
 $__member = null; $__stamp = null;
+foreach (['app-about.inc' => 'the About dialog ("About" and "Report a problem" open nothing)', 'app-newhere.inc' => 'the first-time tour card'] as $__part => $__what) {
+    if (!is_file(__DIR__ . "/site/core/components/$__part")) fwrite(STDERR, "devshell: warning: devshell/site/core/components/$__part is missing: the page has no $__what\n");
+}
 if (is_file(__DIR__ . '/site/core/components/app-about.inc')) {
     ob_start(); require __DIR__ . '/site/core/components/app-about.inc'; $__aboutHtml = (string)ob_get_clean();
     // An edition runs from any folder: its site links (home, support, suggest, the report form) name the website in full, as app-about.js does for [data-about-site].

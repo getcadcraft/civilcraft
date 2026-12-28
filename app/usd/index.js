@@ -19,11 +19,12 @@ import { openStage, stageFromLayer, parseLayer, resolveName } from './stage.js';
 import { Layer, V, TYPES, ROLES, typeInfo, path, identifier, isIdentifier, isPropertyName, listOpItems, applyListOp } from './sdf.js';
 import { valueAt, localMatrix, worldMatrix, stageFrame, meshOf, shapeMesh, visibleOf, purposeOf, mul, invert, IDENTITY, transformPoint, quatMatrix } from './geom.js';
 import { UsdError, LIMITS, halfToFloat, floatToHalf } from './util.js';
-import { UsdBuilder, OPENPBR_TYPES, OPENPBR_DEFAULTS, hexToLinear, linearToHex, valueOf, frameLookingAlong } from './build.js';
+import { UsdBuilder, OPENPBR_TYPES, OPENPBR_DEFAULTS, hexToLinear, linearToHex, valueOf, frameLookingAlong, turnUpPoints, unturnUpPoints, turnUpMatrix, unturnUpMatrix } from './build.js';
 import { sceneOf } from './scene.js';
 import { msg, MESSAGES } from './messages.js';
 
 export {
+  turnUpPoints, unturnUpPoints, turnUpMatrix, unturnUpMatrix,
   readUsda, isUsda, writeUsda, writeUsdaTo, formatValue, readUsdc, isUsdc, writeUsdc, readUsdz, writeUsdz, isZip, crc32, openStage, stageFromLayer,
   parseLayer, resolveName, Layer, V, TYPES, ROLES, typeInfo, path, identifier, isIdentifier, isPropertyName, listOpItems, applyListOp,
   valueAt, localMatrix, worldMatrix, stageFrame, meshOf, shapeMesh, visibleOf, purposeOf, mul, invert, IDENTITY, transformPoint, quatMatrix,

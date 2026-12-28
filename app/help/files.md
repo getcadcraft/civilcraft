@@ -3,7 +3,7 @@ title: Files you can open, save and export
 summary: Point files, LandXML and CivilCraft projects in; projects, LandXML, DXF and PDF out; what each keeps, where the files go, and what changes offline.
 section: start
 order: 30
-keywords: open, save, export, import, file formats, csv, txt, landxml, xml, dxf, pdf, json, download, project file
+keywords: 12da, machine control, open, save, export, import, file formats, csv, txt, landxml, xml, dxf, pdf, json, download, project file
 ---
 
 CivilCraft opens files from your computer and saves by downloading files back to it. Nothing is uploaded and nothing is kept on a server. See also [Your files](common:your-files).
@@ -54,12 +54,30 @@ It does not keep the undo history. Surfaces, contours, daylight lines and volume
 | Button | File | Contents |
 |---|---|---|
 | {{ui:LandXML}} | `<name>.xml` | LandXML 1.2: points, the existing ground (and the graded surface when there is one) as TIN surfaces, alignments, ground and design profiles, the pipe network |
+| {{ui:Machine control}} | `<name>.12da`, `.xml` or `.dxf` | The design for machine control: the surfaces, alignments, breaklines and feature lines, and points you tick, as 12da, LandXML or DXF (see below) |
 | {{ui:DXF}} | `<name>.dxf` | R12 DXF of the plan linework as it is displayed, on named layers |
 | {{ui:DWG}} | `<name>.dwg` | The same linework as a DWG drawing, in the format you pick (2000 to 2018) |
 | {{ui:PDF}} | `<name>.pdf` | A vector plot of the plan on a sheet, at a scale you pick |
 | {{ui:GLB}} or {{ui:OBJ}} (on the 3D view's bar) | `<name>-3d.glb`, `<name>-3d.obj` | What the 3D view shows as a 3D model: meters, Y up, true scale, around a recorded local origin |
 
 What each one leaves out: [Exchange LandXML](topic:landxml), [Export the plan to DXF](topic:dxf-export) (DWG too), [Plot the plan to PDF](topic:plot-pdf), [Export the site in 3D](topic:export-3d).
+
+## Machine control export
+
+This is in the lab (0.16). {{ui:Machine control}} (also in {{ui:Save as…}} and as the command **Machine control export…**) puts the three formats machine control software asks for in one place. Pick the {{ui:Format}}, tick {{ui:Surfaces}}, {{ui:Alignments}}, {{ui:Breaklines and feature lines}} and {{ui:Points}}, and click {{ui:Save file}}. The line at the bottom counts what was written.
+
+**12da** is a text archive with one model for each kind:
+
+- each surface (the design surface when the project has grading, the existing ground, and any extra surface) as a TIN with its points and triangles;
+- each alignment as a 3D string with its start chainage, with levels from the design profile, or from the existing ground when there is no profile;
+- breaklines and feature lines as 3D strings;
+- survey and design points as point strings, each point named by its number and description.
+
+Names are kept, and each object gets the nearest of the format's color names. A 12da file is in meters: in a project in feet, coordinates, levels and chainages are converted (1 US survey foot = 1200/3937 m). Coordinates are otherwise written as they are, with no reprojection. Curves are written as closely spaced straight pieces. The pipe network, pads and parcels are not in it.
+
+**LandXML** and **DXF** from this dialog are in the project's units and hold only what you tick. In LandXML, breaklines drawn or made by line codes are written as part of the ground surface, so tick {{ui:Surfaces}} with them; without it only feature lines are written, although the result line counts both. The DXF holds 3D faces, 3D polylines and points, not the plan drawing.
+
+The 12da file has not yet been tried on machine control equipment or in other 12da software. Check it there before it is used on site.
 
 ## Where the files go
 

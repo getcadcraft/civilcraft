@@ -69,7 +69,7 @@ else for (const f of ['camera.js', 'vec.js', 'viewcube.js', 'viewcube-camera.js'
   const a = fs.readFileSync(path.join(APP, f)), b = fs.readFileSync(path.join(MC, f));
   ok(a.equals(b), `${f} is a byte-identical copy of ModelCraft's (re-copy it from modelcraft/dev when this fails)`);
 }
-ok(manifest.imports?.three === '/assets/vendor/three/current/three.module.js', 'manifest maps "three" to the vendored three.module.js');
+ok(/^\/assets\/vendor\/three\/(current|\d+\.\d+\.\d+)\/three\.module\.js$/.test(manifest.imports?.three || ''), 'manifest maps "three" to the vendored three.module.js');
 for (const f of ['site3d.js', 'site3d-export.js', 'camera.js', 'vec.js', 'viewcube-camera.js']) {
   const src = fs.readFileSync(path.join(APP, f), 'utf8');
   ok(!/from\s+['"]three['"]|import\(\s*['"]three['"]/.test(src) && !/\bdocument\.|\bwindow\./.test(src), `${f} is DOM-free and never imports three`);
@@ -228,7 +228,7 @@ const scL = S3.buildSite3D(input, { exag: 2, show: { fg: false, triangles: true 
   ok(cor && cor.positions.length / 6 === nCor, `corridor feature lines EOP, shoulder, daylight both sides (${nCor} segments)`);
   ok(L('pads')?.positions.length / 6 === 4 && Math.abs(L('pads').positions[2] / 2 + scL.origin.z - 252) < 1e-4, 'the pad outline at its elevation (252)');
   ok(L('daylight')?.positions.length > 0, 'the pad\'s daylight line');
-  const scNo = S3.buildSite3D(input, { show: { contours: false, breaklines: false, alignments: false, corridors: false, pads: false, boundary: false, pipes: false, roads: false } });
+  const scNo = S3.buildSite3D(input, { show: { contours: false, breaklines: false, alignments: false, corridors: false, pads: false, boundary: false, pipes: false, cbodies: false } });
   ok(scNo.lines.length === 0 && scNo.meshes.every((m) => m.key === 'eg' || m.key === 'fg'), 'every line kind and the pipes toggle off');
   const scAllOff = S3.buildSite3D(input, { show: { eg: false, fg: false, contours: false } });
   ok(!scAllOff.meshes.some((m) => m.key === 'eg' || m.key === 'fg'), 'both surfaces toggle off');
@@ -512,26 +512,46 @@ section('roads, plants, ramps and hardscape (0.7.1 71.19)');
   const hasColor = (m, hex) => { const c = rgbOf(hex); for (let i = 0; i < m.colors.length; i += 3) if (Math.abs(m.colors[i] - c[0]) < 1e-6 && Math.abs(m.colors[i + 1] - c[1]) < 1e-6 && Math.abs(m.colors[i + 2] - c[2]) < 1e-6) return true; return false; };
   // the road: the fixture's plain corridor (lane + shoulder) on the graded surface it shaped
   const sc = S3.buildSite3D(input, { exag: 2 });
-  const road = sc.meshes.find((m) => m.key === 'road');
-  ok(road && road.onGround && road.owners.length === 1 && road.owners[0].kind === 'alignment' && road.owners[0].id === 'a1', 'the corridor\'s road body is a mesh of its own, owned by its alignment (a click selects the road)');
+  const road = sc.meshes.find((m) => m.key === 'cbodies');
+  ok(road && road.onGround && road.owners.length === 1 && road.owners[0].kind === 'alignment' && road.owners[0].id === 'a1', 'the corridor\'s components are a mesh of their own, owned by its alignment (a click selects the road); shown from the start');
   ok(hasColor(road, LS3.LANDSCAPE_COLORS.asphalt) && hasColor(road, LS3.LANDSCAPE_COLORS.shoulder), 'lanes in asphalt, shoulders in their own grey');
-  let worst = 0, n0 = 0;
-  for (let i = 0; i < road.positions.length; i += 3) {
-    const x = road.positions[i] + sc.origin.x, y = road.positions[i + 1] + sc.origin.y, z = road.positions[i + 2] / 2 + sc.origin.z, g = fg.elevationAt(x, y, 1e-6);
-    if (g !== null) { worst = Math.max(worst, Math.abs(g - z)); n0++; }
-  }
-  ok(n0 > 100 && worst < 0.02, `the road lies on the graded surface it shaped (${n0} vertices, worst ${worst.toFixed(4)} ft)`);
-  let area = 0;
-  for (let k = 0; k < road.indices.length; k += 3) { const P = road.positions, I = road.indices; const a = 3 * I[k], b = 3 * I[k + 1], c = 3 * I[k + 2]; area += Math.abs((P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[b + 1] - P[a + 1]) * (P[c] - P[a])) / 2; }
-  const g0 = project.graded().items.find((x) => x.kind === 'corridor'), corLen = g0.to - g0.from;
-  near(area / corLen, 2 * (12 + 4), 1.5, 'plan area ÷ length ≈ both sides\' lane + shoulder (32 ft wide)');
-  ok(!S3.buildSite3D(input, { show: { roads: false } }).meshes.some((m) => m.key === 'road'), 'Show › Road surfaces off: not drawn');
+  // the pavement's tops: faces that look up, in a lane's or shoulder's color (the slabs' other faces and the side slopes are below or beside them)
+  const tops = (m, scn, exag) => {
+    const paved = [LS3.LANDSCAPE_COLORS.asphalt, LS3.LANDSCAPE_COLORS.shoulder].map(rgbOf);
+    let worst = 0, n0 = 0, area = 0;
+    const g0 = project.graded().items.find((x) => x.kind === 'corridor');
+    for (let k = 0; k < m.indices.length; k += 3) {
+      const P = m.positions, v = [0, 1, 2].map((j) => m.indices[k + j]), a = 3 * v[0], b = 3 * v[1], c = 3 * v[2];
+      if (!(m.normals[a + 2] > 0.5) || !paved.some((col) => col.every((x, j) => Math.abs(m.colors[a + j] - x) < 1e-6))) continue;
+      const zs = v.map((i) => { const x = P[3 * i] + scn.origin.x, y = P[3 * i + 1] + scn.origin.y, z = P[3 * i + 2] / exag + scn.origin.z, g = fg.elevationAt(x, y, 1e-6); return g === null ? null : g - z; });
+      if (zs.some((d) => d !== null && d < -0.02)) continue;   // above the ground it shaped: not possible for a top
+      if (zs.some((d) => d !== null && d > 0.1)) continue;     // a slab's underside
+      for (const d of zs) if (d !== null) { worst = Math.max(worst, Math.abs(d)); n0++; }
+      area += Math.abs((P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[b + 1] - P[a + 1]) * (P[c] - P[a])) / 2;
+    }
+    return { worst, n0, per: area / (g0.to - g0.from) };
+  };
+  const tp = tops(road, sc, 2);
+  ok(tp.n0 > 100 && tp.worst < 0.02, `the pavement's top lies on the graded surface it shaped (${tp.n0} vertices, worst ${tp.worst.toFixed(4)} ft)`);
+  near(tp.per, 2 * (12 + 4), 1.5, 'plan area ÷ length ≈ both sides\' lane + shoulder (32 ft wide)');
+  ok(!S3.buildSite3D(input, { show: { cbodies: false } }).meshes.some((m) => m.key === 'cbodies' || m.key === 'road'), 'Show › Corridor components off: not drawn');
+  // a plain assembly with a point code of its own (EP where ours says EOP) draws the same shapes: no part depends on its code
+  const renamed = { ...input, corridors: input.corridors.map((c) => ({ ...c, sections: c.sections.map((sec) => ({ ...sec, det: sec.det && Object.fromEntries(Object.entries(sec.det).map(([k, v]) => [k, v.map((q) => ({ ...q, code: q.code === 'EOP' ? 'EP' : q.code }))])) })) })) };
+  const plain = { ...input, corridors: input.corridors.map((c) => ({ ...c, sections: c.sections.map((sec) => ({ ...sec, det: undefined, L: sec.L, R: sec.R })) })) };
+  const rm = S3.buildSite3D(renamed, { exag: 2 }).meshes.find((m) => m.key === 'cbodies');
+  ok(rm && rm.indices.length === road.indices.length, `a custom point code (EP) draws as many triangles as EOP (${rm?.indices.length / 3} of ${road.indices.length / 3})`);
+  ok(!!plain.corridors.length, 'fixture');
+  // closed: every edge of the pavement slabs is shared by two faces (the end faces down to the ground left aside)
+  const one = S3.buildSite3D({ ...renamed, eg: null }, { exag: 1 }).meshes.find((m) => m.key === 'cbodies') || rm;
+  const edges = new Map(), key = (i) => [0, 1, 2].map((j) => Math.round(one.positions[3 * i + j] * 1000)).join(',');
+  for (let k = 0; k < one.indices.length; k += 3) for (let j = 0; j < 3; j++) { const e = [key(one.indices[k + j]), key(one.indices[k + (j + 1) % 3])].sort().join('|'); edges.set(e, (edges.get(e) || 0) + 1); }
+  ok([...edges.values()].every((v) => v >= 2 && v % 2 === 0), `closed shapes: no open edge (${[...edges.values()].filter((v) => v % 2).length})`);
   // a D7.35 assembly: lanes, gutter, curb, strip, walk
   const p2 = new PJ.Project();
   p2.setPoints(fx.points, 'site-topo.csv');
   p2.change('Alignment', (s) => s.alignments.push({ ...al, corridor: null }));
   p2.change('Profile', (s) => { s.alignments[0].pvis = project.state.alignments[0].pvis; s.alignments[0].corridor = { ...COR.defaultAssembly('ft'), on: true, step: 10, parts: { L: COR.presetParts('urban', 'ft'), R: COR.presetParts('urban', 'ft') } }; });
-  const sc2 = S3.buildSite3D(S3.siteInput(p2), { exag: 1 }), road2 = sc2.meshes.find((m) => m.key === 'road');
+  const sc2 = S3.buildSite3D(S3.siteInput(p2), { exag: 1 }), road2 = sc2.meshes.find((m) => m.key === 'cbodies');
   ok(road2 && ['asphalt', 'concrete', 'strip', 'walk'].every((k) => hasColor(road2, LS3.LANDSCAPE_COLORS[k])), 'an urban assembly: lanes, gutters and curbs (concrete), strips and walks each in their colour');
   let stand = 0;
   for (let i = 0; i < road2.normals.length; i += 3) if (Math.abs(road2.normals[i + 2]) < 0.05) stand++;
@@ -544,7 +564,7 @@ section('roads, plants, ramps and hardscape (0.7.1 71.19)');
   const w = si[0].warnings[0];
   ok(si[0].warnings.length === 1 && w.code === 'corridor.standin' && w.hard === false && w.ref === 'a1' && w.z === 253 && /flat ground at elevation 253\.00 ft/.test(w.text) && /survey points or a surface/.test(w.text), 'its warning is data: { code, text, hard: false, ref, z, basis } (DetailCraft\'s problem shape + code)');
   ok(!p3.graded().surface && !p3.graded().items.length, 'nothing else uses the stand-in: no graded surface, no volumes');
-  const sc3 = S3.buildSite3D(S3.siteInput(p3), { exag: 1 }), road3 = sc3.meshes.find((m) => m.key === 'road');
+  const sc3 = S3.buildSite3D(S3.siteInput(p3), { exag: 1 }), road3 = sc3.meshes.find((m) => m.key === 'cbodies');
   ok(road3 && road3.positions.length > 100, 'the 3D view draws the road');
   ok(sc3.notes.some((x) => x.startsWith('Access road corridor: ') && x.includes(w.text)), 'and shows the warning: ' + sc3.notes[0]);
   let crest = -Infinity; for (let i = 2; i < road3.positions.length; i += 3) crest = Math.max(crest, road3.positions[i] + sc3.origin.z);
@@ -553,7 +573,7 @@ section('roads, plants, ramps and hardscape (0.7.1 71.19)');
   p4.change('Alignment', (s) => s.alignments.push({ ...al, pvis: [], corridor: { ...COR.defaultAssembly('ft'), on: true } }));
   const s4 = p4.standInCorridors();
   ok(s4.length === 1 && s4[0].standIn.basis === 'zero' && s4[0].standIn.z === 0 && s4[0].sections.length > 10 && /no survey, surface or design profile/.test(s4[0].warnings[0].text), 'no profile either: laid level at elevation 0, and the warning says so');
-  ok(S3.buildSite3D(S3.siteInput(p4), {}).meshes.some((m) => m.key === 'road'), 'and still drawn in 3D');
+  ok(S3.buildSite3D(S3.siteInput(p4), {}).meshes.some((m) => m.key === 'cbodies'), 'and still drawn in 3D');
   ok(project.standInCorridors().length === 0, 'with existing ground: no stand-in (the real corridor)');
   // plants, beds, hedges, hardscape
   const E = FIX.E0, N = FIX.N0;

@@ -31,7 +31,9 @@ function editionNoLibrary() {
     return !!(f && f.library === false);
   } catch { return false; }
 }
-export const LIBRARY_PLANTS_PATH = '/api/v1/library/plants.csv';
+/** LD.16: what this app can read; the Library leaves out plants that need a newer one (and gives apps that do not say only the older plants). */
+export const PLANTS_READS = '0.17';
+export const LIBRARY_PLANTS_PATH = '/api/v1/library/plants.csv?cadcraft=' + PLANTS_READS;
 
 /** NET.2 (Lucas, Discord 2026-11-12): a server that misbehaves must not cost memory or hang the app. The list is ~90 KB today; 8 MB leaves
  *  room for a big Library and refuses anything past it. The default collection's JSON is small; 1 MB. */
@@ -98,7 +100,7 @@ export async function loadPlants({ seed = [], fetchFn = (typeof fetch === 'funct
   };
   let note = '';
   if (app) {
-    const c = await get('/api/v1/library/collections/app/' + encodeURIComponent(app) + '/plants.csv');
+    const c = await get('/api/v1/library/collections/app/' + encodeURIComponent(app) + '/plants.csv?cadcraft=' + PLANTS_READS);
     if (c.species) return { species: mergeLists(seed, c.species), source: 'library', fromLibrary: c.species.length, note: '', collection: true };
     note = c.note;
   }

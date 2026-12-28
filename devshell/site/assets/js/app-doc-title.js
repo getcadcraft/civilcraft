@@ -14,6 +14,7 @@
   if (window.ccDocTitleFollow) return;
   window.ccDocTitleFollow = function (host) {
     try { if (typeof window.ccDocTitleHosted === 'function' && window.ccDocTitleHosted(host) === true) return; } catch (e) { /* the hook is the host window's: a mistake there never stops the follower */ }
+    window.ccDocNow = function () { try { return host && host.document ? host.document() : null; } catch (e) { return null; } };   // MW.1610: Recent files asks whether the document is a new one
     var last = null;   // per follower: the app's own follower rewrites the title only when ITS name or unsaved state changes
     function tick() {
       var d = null, dirty = false;

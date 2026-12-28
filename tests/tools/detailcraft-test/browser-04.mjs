@@ -530,7 +530,7 @@ try {
     await page.click('[data-clash-run]');
     await settle();
     const rows = await dc(() => [...document.querySelectorAll('[data-clash]')].map((tr) => [...tr.children].slice(0, 2).map((td) => td.textContent.trim()).join(' × ')));
-    ok(rows.length === 6 && rows.every((r) => /HSS4x4x1\/4/.test(r)) && /\(6\)/.test(await page.textContent('[data-tab="clashes"]')), 'Check now: 6 clashes, each with the brace (HSS4x4x1/4); the tab says (6)', rows.join(' | '));
+    ok(rows.length === 5 && rows.every((r) => /BR1/.test(r)) && /\(8\)/.test(await page.textContent('[data-tab="clashes"]')), 'Check now: 5 lines, each with the brace\'s assembly (BR1); the tab says (8): 6 pairs of parts and 2 bolts', rows.join(' | '));
     const cam0 = await dc(() => window.detailcraft.view.controls.target.toArray().join());
     await page.click('[data-clash] .dc-linkbtn');
     await settle();

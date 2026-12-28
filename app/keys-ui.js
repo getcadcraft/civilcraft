@@ -52,6 +52,7 @@ export function mountKeys(ctx) {
       if (ST.draft.length) { ST.draft = []; ST.flMid = null; view.invalidate(); say(t('cv.cancelled')); } else { setTool('select'); if (ST.sel || ST.picked.size || ST.selPvi >= 0) { ST.sel = null; ST.selPvi = -1; ST.picked.clear(); refresh(); } }
       return;
     }
+    if (ST.pickJob?.key && !e.ctrlKey && !e.metaKey && ST.pickJob.key(k.toLowerCase())) { e.preventDefault(); e.stopPropagation(); return; }   // 0.17 s-3311: a pick that takes letters (Quick drape: D, E)
     if (k === 'Enter' && ST.pickJob?.enter) { e.preventDefault(); ST.pickJob.enter(); return; }   // FX.802: Enter ends the picking of several feature lines
     if (k === 'Enter' && ST.tool === 'paste' && ST.pasteJob) { e.preventDefault(); const j = ST.pasteJob; commitPaste(j.pts, 0, 0, j.label === 'Paste' ? 'Paste in place' : j.label, j.from, j.note); return; }   // i18n-ignore: internal labels
     if (k === 'Enter' && ST.draft.length) { e.preventDefault(); finishDraft(); return; }

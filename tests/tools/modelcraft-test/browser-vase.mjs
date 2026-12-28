@@ -13,6 +13,7 @@
  *   9  STL and 3MF read back; one undo removes every group
  *   10 to 16 (0.15 MW.806) Lamp shade and Night light
  *   17 (0.15) straight pieces at the foot and the mouth (--straight runs step 17 alone)
+ *   18 (MW.1371) Lamp base (--base runs step 18 alone)
  *   flock /var/lock/cmp-browser.lock tools/gpu-remote/run.sh --session <name> --lab -- tools/modelcraft-test/browser-vase.mjs
  *   (--light runs steps 10 to 16 alone; or on this machine: node tools/modelcraft-test/browser-vase.mjs [--out <dir>])
  */
@@ -144,6 +145,96 @@ const spokeRuns = () => page.evaluate(() => {
   for (let g = 0; g < 360; g++) { const a = ((g + 0.5) * Math.PI) / 180, is = hit(27 * Math.cos(a), 27 * Math.sin(a)); if (is && !was) runs++; was = is; }
   return { runs, centre: hit(3, 2) };
 });
+// ---- MW.1371: the lamp base ----
+/** The placed solids' corners in mm, and the gap from them to a bulb, worked out in the page by the app's own function. */
+const placedBase = (bulb) => page.evaluate(async (bulb) => {
+  const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+  const at = (n) => Object.entries(map).find(([k]) => k.endsWith('/modelcraft/dev/' + n))?.[1] || '/assets/apps/modelcraft/dev/' + n;
+  const PS = await import(at('print-solid.js')), L = await import(at('lamp-solid.js'));
+  const m = window.modelcraft.model, iid = [...m.root.insts.keys()][0], d = m.def(m.root.insts.get(iid).def);
+  let tris;
+  if (d.mesh) { tris = []; const vs = []; for (let f = 0; f < d.mesh.nf; f++) { if (d.mesh.faceDead(f)) continue; d.mesh.faceVerts(f, vs); const P = vs.map((v) => d.mesh.pos(v)); for (let k = 1; k + 1 < P.length; k++) tris.push([P[0], P[k], P[k + 1]]); } }
+  else tris = PS.placementTris(m, m.root, iid);
+  tris = tris.map((t) => t.map((p) => p.map((v) => v * 1000)));
+  const P = tris.flat(), H = Math.max(...P.map((p) => p[2]));
+  const rAt = (z, under) => { const r = P.filter((p) => Math.abs(p[2] - z) < 1e-3).map((p) => Math.hypot(p[0], p[1])).filter((x) => x < under); return r.length ? Math.max(...r) : null; };
+  return { H, seat: rAt(H - 25, 25), hole: rAt(H, 10), gap: bulb ? L.bulbGap(tris, bulb) : null };
+}, bulb || null);
+const BASE_SET = { lbShape: 'round', lbH: 70, lbFootW: 120, lbTopW: 100, lbWall: 2.4, lbSocket: 'e27', lbMount: 'cup', lbSeat: 40, lbSeatD: 25, lbClamp: false, lbCord: 8, lbExit: 'side', lbGrip: 'bar', lbWeight: 'round', lbWeightD: 40, lbWeightH: 15, lbClear: 0.3, lbCollar: false, lbShade: true, bulb: true, bulbDia: 60, bulbLen: 90, lbUp: 20, least: 10 };
+const baseSteps = async () => {
+  await clearAll();
+  console.log('== 18a: lamp base, round, large screw cap in a cup, shade drawn');
+  await openKind('base');
+  await setAll(BASE_SET);
+  await setAll({ body: 'cone', height: 150, width: 170, footW: 120, section: 'round', top: 'same', twist: 0, pattern: 'none', wallT: 2, hole: 40, ringW: 6, ringT: 3, spokes: 4, spokeW: 4 });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { document.querySelector('[data-v-preview]').closest('.mc-dialog-text').scrollTop = 0; });
+  await page.screenshot({ path: path.join(OUT, '18a-base-dialog.png') });
+  console.log('     ' + await text('line') + ' | gap: ' + await text('gap') + ' | warn: ' + await text('warn') + ' | err: ' + await text('err'));
+  ok(/Holder seat 40/.test(await text('line')) && /Lamp base cover/.test(await text('line')) && !(await text('err')), 'the line names base, cover and the 40 seat');
+  ok(await page.evaluate(() => ['lbTube', 'lbNut', 'lbCorner', 'lbGrommet', 'ringAt', 'pocket'].every((k) => document.querySelector(`[data-v-row="${k}"]`).hidden)), 'only the lamp base fields that apply are shown');
+  ok((await text('gap')).includes('Nearest distance') && !/not drawn/.test(await text('line')), 'the shade and bulb are drawn, the distance is shown');
+  await setAll({ lbUp: 2 }); await page.waitForTimeout(1500);
+  const red = await page.evaluate(() => getComputedStyle(document.querySelector('[data-v-gap]')).color);
+  ok(red === 'rgb(176, 0, 32)' && /least gap|overlap/.test(await text('warn')), 'bulb 2 above the base: red, with a warning (' + await text('warn') + ')');
+  await setAll({ lbUp: 20, lbShade: false }); await page.waitForTimeout(1500);
+  const shown = await gapNumber();
+  await make();
+  let m = await measure();
+  console.log('     placed: ' + m.solids.map((s) => `${s.name} ${s.tris} ${s.w.toFixed(1)}×${s.dp.toFixed(1)}×${s.h.toFixed(1)} bad ${s.bad}`).join(' | '));
+  ok(m.n === 3 && m.solids.every((s) => s.bad === 0 && s.vol > 0 && Math.abs(s.z0) < 1e-3), 'base, cover and clamp bar placed, each closed, on the ground');
+  ok(Math.abs(m.solids[0].w - 120) < 0.2 && Math.abs(m.solids[0].h - 70) < 1e-3 && m.solids[1].x0 > m.solids[0].x1, 'base 120 × 70, the cover beside it');
+  const pb = await placedBase({ dia: 60, length: 90, dir: 1, z0: 90 });
+  ok(Math.abs(pb.seat - 20) < 0.01, 'seat radius 20 at 25 under the top: ' + pb.seat);
+  ok(Math.abs(shown - pb.gap) < 0.02, `the shown distance ${shown} matches bulbGap of the placed base ${pb.gap.toFixed(3)}`);
+  await printCheck('lamp base three solids', true);
+  const re = await page.evaluate(() => { const mm = window.modelcraft.model, m2 = new mm.constructor(); m2.load(JSON.parse(mm.snapshot())); const c = (x) => [...x.root.insts.values()].map((i) => { const d = x.def(i.def); return d.name + ':' + (d.mesh ? d.mesh.nf : d.faces.size); }).join(' | '); return { a: c(mm), b: c(m2) }; });
+  ok(re.a === re.b, 'saved and reopened: ' + re.b);
+  await page.evaluate(() => window.modelcraft.model.undo());
+  ok(await page.evaluate(() => window.modelcraft.model.root.insts.size) === 0, 'one undo removes all three');
+
+  console.log('== 18b: small screw cap, grommet; the settings are kept');
+  await openKind('base');
+  ok(!(await page.isChecked('[data-v-field="lbShade"]')) && await page.inputValue('[data-v-field="lbUp"]') !== '', 'the last lamp base settings are kept');
+  await setAll({ lbSocket: 'e14' });
+  ok(parseFloat(await page.inputValue('[data-v-field="lbSeat"]')) === 28 && parseFloat(await page.inputValue('[data-v-field="lbSeatD"]')) === 20, 'small screw cap fills 28 and 20: ' + await page.inputValue('[data-v-field="lbSeat"]'));
+  await setAll({ lbGrip: 'grommet' }); await page.waitForTimeout(1200);
+  await make(); m = await measure();
+  ok(m.n === 2 && m.solids.every((s) => s.bad === 0), 'with a grommet: two closed solids, base and cover');
+  await clearAll();
+
+  console.log('== 18c: threaded tube with a collar');
+  await openKind('base', { lbSocket: 'e27', lbMount: 'tube', lbGrip: 'bar', lbCollar: true });
+  await page.waitForTimeout(1200);
+  console.log('     ' + await text('line') + ' | err: ' + await text('err'));
+  ok(/nut pocket/.test(await text('line')) && /collar stands/.test(await text('line')), 'tube hole, nut pocket and collar, with the support advice');
+  await page.screenshot({ path: path.join(OUT, '18c-tube.png') });
+  await make(); m = await measure();
+  const pt = await placedBase();
+  ok(m.n === 3 && m.solids[0].bad === 0 && Math.abs(pt.hole - 5.25) < 0.01 && Math.abs(pt.H - 73) < 1e-3, `through hole 10.5 on the axis (radius ${pt.hole}), collar 3 above the 70 base (${pt.H})`, m.solids.map((s) => `${s.name}:${s.bad}/${s.tris}/${s.kind}`).join() + " n " + m.n);
+  await clearAll();
+
+  console.log('== 18d: from the vase outline, under exit, rectangular weight pocket');
+  await openKind('base', { lbMount: 'cup', lbCollar: false, lbShape: 'vase', lbShade: false });
+  await setAll({ body: 'belly', width: 170, footW: 150, mouthW: 130, footStraight: 0, mouthStraight: 0, twist: 0, pattern: 'none', top: 'same', section: 'polygon', sides: 8, rounding: 0.2 });
+  await setAll({ lbH: 90, lbExit: 'under', lbWeight: 'rect', lbWeightW: 40, lbWeightL: 30 }); await page.waitForTimeout(2000);
+  console.log('     ' + await text('line') + ' | err: ' + await text('err'));
+  await page.screenshot({ path: path.join(OUT, '18d-vase-outline.png') });
+  await make(); m = await measure();
+  ok(m.n === 3 && m.solids.every((s) => s.bad === 0) && m.solids[0].w > 150 && Math.abs(m.solids[0].h - 90) < 1e-3, `vase outline base ${m.solids[0].w.toFixed(1)} wide, 90 high, closed`);
+  await printCheck('lamp base vase outline', false);
+  await clearAll();
+
+  console.log('== 18e: refusals in words');
+  await openKind('base', { lbShape: 'square', lbExit: 'side', lbH: 30 });
+  await page.waitForTimeout(1200);
+  ok(/too low/.test(await text('err')) && await page.isDisabled('[data-v-apply]'), 'a base too low is refused: ' + await text('err'));
+  await setAll({ lbH: 70, lbFootW: 130, lbTopW: 110 }); await page.waitForTimeout(1500);
+  ok(!(await text('err')) && !(await page.isDisabled('[data-v-apply]')), 'the square base builds at 70');
+  await page.screenshot({ path: path.join(OUT, '18e-square.png') });
+  await cancel();
+};
+
 const lightSteps = async () => {
   await clearAll();
   console.log('== 10: lamp shade, cone 150, hole 40 at the top, 4 spokes, bulb 60 × 110');
@@ -418,7 +509,7 @@ try {
   console.log('     ' + await machine(page));
   await page.evaluate(() => { window.ccInput.setStyle('modelcraft'); window.modelcraft.model.units = 'mm'; localStorage.removeItem('mc.vase.v1'); });
 
-  if (!process.argv.includes('--light') && !process.argv.includes('--straight')) {   // --light: only the lamp shade and night light steps
+  if (!process.argv.includes('--light') && !process.argv.includes('--straight') && !process.argv.includes('--base')) {   // --light: only the lamp shade and night light steps
   console.log('== 1: belly, round, hollow');
   await open();
   await page.screenshot({ path: path.join(OUT, '01-dialog.png') });
@@ -568,8 +659,10 @@ try {
   const left = await page.evaluate(() => window.modelcraft.model.root.insts.size);
   ok(left === 0 && undoBefore - 1 === await page.evaluate(() => window.modelcraft.model.undoStack.length), 'one undo removes all three groups');
   }
-  if (!process.argv.includes('--straight')) await lightSteps();
-  await straightSteps();
+  const base = process.argv.includes('--base');
+  if (!process.argv.includes('--straight') && !base) await lightSteps();
+  if (!base) await straightSteps();
+  if (!process.argv.includes('--straight') && !process.argv.includes('--light')) await baseSteps();
 } catch (e) {
   fail++; console.log('  FAIL ' + (e.stack || e.message));
 } finally {

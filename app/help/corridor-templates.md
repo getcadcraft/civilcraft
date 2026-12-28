@@ -40,7 +40,7 @@ Open {{ui:Surface}} › {{ui:More}} › {{ui:Corridor templates…}} (on a ribbo
 | Retaining wall | A wall of the thickness you give: in cut its top meets the ground at the road face, in fill the road runs over it and its outer face drops to the ground |
 
    Tick **Top** for the points the finished surface runs through. The last top point is where the next template on that side starts. A **Target** lets a corridor move the point: its offset or its elevation comes from a line.
-4. Add **components**: closed shapes through point codes (`0` is the 0,0 point), each with a name, a material and a kind. Their areas give the volumes.
+4. Add **components**: closed shapes through point codes (`0` is the 0,0 point), each with a name, a material and an element style. The style says what kind the component is (base, concrete, topsoil and so on). Their areas give the volumes.
 
 The drawing follows every change to true scale, and the list under it says what is wrong (a point that meets the ground before the end, a value the template does not have, a component with no area). {{ui:Add to this project}} or {{ui:Save}} keeps it, as one undo step.
 

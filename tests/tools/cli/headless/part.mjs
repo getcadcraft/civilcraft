@@ -14,20 +14,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { load, vendorDir } from './apps.mjs';
+import { load, vendorDir, libDir } from './apps.mjs';
+
+const { stampJson } = await import(pathToFileURL(path.join(libDir('checksum'), 'checksum.js')).href);   // MW.1726
 
 const APP = 'partcraft';
 let M = null;
 export async function partModules() {
   if (M) return M;
-  const [P, K, A, CS] = await Promise.all([load(APP, 'part.js'), load(APP, 'kernel.js'), load(APP, 'agents.js'), load(APP, 'cs-all.js')]);
+  const [P, K, A, CS, S, W, WT] = await Promise.all([load(APP, 'part.js'), load(APP, 'kernel.js'), load(APP, 'agents.js'), load(APP, 'cs-all.js'), load(APP, 'script.js'), load(APP, 'workshop.js'), load(APP, 'workshop-tools.js')]);
   const dir = vendorDir('manifold-3d');
   if (!dir) throw new Error('PartCraft needs manifold-3d (its vendor folder) to build parts.');
   const { default: Module } = await import(pathToFileURL(path.join(dir, 'manifold.js')).href);
   const man = await Module({ locateFile: (f) => path.join(dir, f) });
   man.setup();
-  M = { P, K, A, CS, man };
+  M = { P, K, A, CS, S, W, WT, man };
   return M;
+}
+
+/** MW.1776: the workshop file PartCraft exports (--workshop <file>) → the record; throws on anything else. */
+export async function readWorkshopFile(file) {
+  const m = await partModules();
+  if (fs.statSync(file).size > m.W.LIMITS.bytes) throw new Error('This file is too large to be a workshop file.');
+  return m.W.readFile(fs.readFileSync(file, 'utf8'));
 }
 
 export class PartSession {
@@ -41,6 +50,30 @@ export class PartSession {
     try { raw = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { throw new Error(base + ' is not a PartCraft part (' + e.message + ').'); }
     if (raw && raw.format === 'partcraft-assembly') throw new Error(base + ' is an assembly; the PartCraft tools here work on parts.');
     return new PartSession(m.P.readPart(raw), m);
+  }
+
+  /** MW.1414: a new empty part. */
+  static async blank(name) {
+    const m = await partModules();
+    return new PartSession(m.P.newPart(name), m);
+  }
+
+  /**
+   * MW.1414: a new part from part script text (script.js). No `readFile` is given, so a script that names a file (a STEP, a
+   * component library) is refused in words: nothing is read from disk. `name` replaces the script's own. → { session, warnings }
+   */
+  static async fromScript(text, name) {
+    const m = await partModules();
+    let built;
+    try { built = m.S.scriptToPart(String(text)); }
+    catch (e) {
+      if (!(e instanceof m.S.ScriptError)) throw e;
+      const list = e.errors || [];
+      const first = list.slice(0, 5).map((x) => (x.line ? 'line ' + x.line + ': ' : '') + x.message);
+      throw new Error('The part script was refused, no part was started (part_new reads no files). ' + (first.join(' | ') || e.message) + (list.length > 5 ? ' (and ' + (list.length - 5) + ' more)' : ''));
+    }
+    if (name !== undefined) built.part.name = name;
+    return { session: new PartSession(built.part, m), warnings: built.warnings || [] };
   }
 
   /** The built part (cached until the part changes). */
@@ -71,7 +104,7 @@ export class PartSession {
     return undone;
   }
 
-  save() { return new TextEncoder().encode(this.m.P.toJSON(this.part)); }
+  save() { return new TextEncoder().encode(stampJson(this.m.P.toJSON(this.part))); }   // MW.1726
 
   async script(source, { lang = 'craft', file = 'assistant.craft', budget = 2e9 } = {}) {
     const { CS, A } = this.m;

@@ -293,7 +293,7 @@ export function primitive(g, id) {
     m.polygon([b.slice().reverse()]);
     for (let i = 0; i < 4; i++) m.tri(b[i], b[(i + 1) % 4], top);
   } else if (t === 'IFCSPHERE') {
-    const r = n('Radius'), st = 12, sl = 24;
+    const r = n('Radius'), sl = Math.round(arcSegments(2 * Math.PI, r) * 2 / 3), st = sl / 2;   // 24 × 12 at 36 segments to a circle
     const pt = (i, j) => { const th = Math.PI * i / st, ph = 2 * Math.PI * j / sl; return [r * Math.sin(th) * Math.cos(ph), r * Math.sin(th) * Math.sin(ph), r * Math.cos(th)]; };
     for (let i = 0; i < st; i++) for (let j = 0; j < sl; j++) {
       const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);

@@ -3,7 +3,7 @@
  * desckeys.js — description keys and line codes (0.4 V16). No DOM; the Node test drives it (bin/test-civilcraft-codes.mjs).
  *
  * A survey point's description starts with its field code ("EP", "EP1", "TOPO"); after it may come a line code and words.
- *   description key   { code: 'EP*', group: 'EP', use: 'points'|'breakline'|'off'|'', label: 'Edge of pavement' }
+ *   description key   { code: 'EP*', group: 'EP', use: 'points'|'breakline'|'off'|'', label: 'Edge of pavement', layer? }
  *     `code` is matched against the point's code, case-blind, * = any run of characters, ? = one; the first key that
  *     matches wins. `group` names the point group the point joins (empty = the code itself), `use` sets that group's use
  *     the first time the group appears (empty = leave it to the user), `label` is the long description shown for it.
@@ -50,7 +50,8 @@ export function cleanDescKeys(list) {
     if (!code || !/^[A-Z0-9*?_.\-/#]+$/.test(code)) continue;
     // element styles: es = the point's style name; existing = the key's points take the style's Existing look
     const es = cleanStyleName(k.es);
-    out.push({ code, group: tok(k.group, 40).replace(/\s+/g, ''), use: USES.includes(k.use) ? k.use : '', label: String(k.label ?? '').replace(CTRL, ' ').trim().slice(0, 120), ...(es ? { es } : {}), ...(k.existing === true ? { existing: true } : {}) });
+    const layer = String(k.layer ?? '').replace(CTRL, ' ').trim().slice(0, 80);   // MW.1324: the layer a feature code library names
+    out.push({ code, group: tok(k.group, 40).replace(/\s+/g, ''), use: USES.includes(k.use) ? k.use : '', label: String(k.label ?? '').replace(CTRL, ' ').trim().slice(0, 120), ...(layer ? { layer } : {}), ...(es ? { es } : {}), ...(k.existing === true ? { existing: true } : {}) });
   }
   return out;
 }

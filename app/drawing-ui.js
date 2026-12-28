@@ -20,10 +20,11 @@ import { endsOf, nearestEnd, tangentArcTo, tangentArcBy, circleFromRadius, apply
 import { floatPanel } from './float-panel.js';
 import { NEED, buildShape, previewPath, isDrawn, drawnShapes, moveShape, rotateShape, offsetShape, centreOf, toFeatureData, toPadPoints, toParcelPoints } from './drawing.js';
 
-const KINDS = { 'dw-line': 'line', 'dw-polyline': 'polyline', 'dw-arc': 'arc', 'dw-circle': 'circle', 'dw-circled': 'circle', 'dw-rect': 'rect' };   // dw-circled: circle by center and diameter (the typed number is a diameter)
+const KINDS = { 'dw-line': 'line', 'dw-sectline': 'polyline', 'dw-polyline': 'polyline', 'dw-arc': 'arc', 'dw-circle': 'circle', 'dw-circled': 'circle', 'dw-rect': 'rect' };   // dw-circled: circle by center and diameter (the typed number is a diameter)
 const RUN = ['dw-move', 'dw-copy', 'dw-rotate', 'dw-offset', 'dw-tofeature', 'dw-topad', 'dw-toparcel'];
 const TARC = 'dw-tarc', FILLET = 'dw-fillet';   // 0.15 FX.1075: the tangent arc (a tool, like the five) and the arc between elements (picks two elements, then asks the radius)
 const SER = 'dw-arcser', CSE = 'dw-arccse', CONIC = 'dw-conic', MTOOLS = [SER, CSE, CONIC];   // s-2678 (12-12): arc by start / end / radius, by center / start / end, and the conic arc (tools, like the tangent arc)
+const SECT = 'dw-sectline';   // s-3194: a section line (PLSS): a polyline, drawn solid, with the Section line style
 const CIR2 = 'dw-circle2', CIR3 = 'dw-circle3', CTOOLS = [CIR2, CIR3];   // circle by two places (a diameter) and by three places
 export const COMMANDS = [...Object.keys(KINDS), TARC, ...MTOOLS, ...CTOOLS, ...RUN, FILLET];
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -34,7 +35,7 @@ export function createDrawing(ctx) {
   const P = () => ctx.project(), U = () => ctx.units();
   const feats = () => P().state.features || [];
   const find = (id) => feats().find((f) => f.id === id) || null;
-  const hints = { ...Object.fromEntries(Object.keys(KINDS).map((k) => [k, 'dw.hint.' + KINDS[k]])), 'dw-circle': 'dw.hint.circle2', [TARC]: 'dw.hint.tarc', [SER]: 'dw.hint.ser', [CSE]: 'dw.hint.cse', [CONIC]: 'dw.hint.conic', 'dw-circled': 'dw.hint.cd', [CIR2]: 'dw.hint.c2p', [CIR3]: 'dw.hint.c3p' };
+  const hints = { ...Object.fromEntries(Object.keys(KINDS).map((k) => [k, 'dw.hint.' + KINDS[k]])), 'dw-circle': 'dw.hint.circle2', [TARC]: 'dw.hint.tarc', 'dw-sectline': 'dw.hint.sectline', [SER]: 'dw.hint.ser', [CSE]: 'dw.hint.cse', [CONIC]: 'dw.hint.conic', 'dw-circled': 'dw.hint.cd', [CIR2]: 'dw.hint.c2p', [CIR3]: 'dw.hint.c3p' };
   let job = null;                     // { c, id, step, base, ids } while a run command waits for a click
   let dlg = null, fp = null;
 
@@ -45,9 +46,9 @@ export function createDrawing(ctx) {
   function addShape(kind, built, o = {}) {
     const p = P(), id = p.nextId('f');
     const n = feats().filter((f) => f.shape === kind).length + 1, name = o.name || t('dw.name.' + kind, { n });
-    if (p.state.display?.construction === false) p.setDisplay('construction', true);   // a hidden drawing could not be seen or picked: show construction elements again
+    if (!o.es && p.state.display?.construction === false) p.setDisplay('construction', true);   // a hidden drawing could not be seen or picked: show construction elements again
     p.change(o.undo || t('dw.undo.draw.' + kind), (s) => {
-      (s.features ||= []).push({ id, name, pts: built.pts, closed: built.closed, use: 'off', construction: true, shape: kind, daylight: false, cut: FEATURE_DEFAULTS(U()).cut, fill: FEATURE_DEFAULTS(U()).fill });
+      (s.features ||= []).push({ id, name, pts: built.pts, closed: built.closed, use: 'off', ...(o.es ? { es: o.es } : { construction: true }), shape: kind, daylight: false, cut: FEATURE_DEFAULTS(U()).cut, fill: FEATURE_DEFAULTS(U()).fill });
     });
     ctx.select({ kind: 'feature', id });
     return { id, name };
@@ -57,8 +58,10 @@ export function createDrawing(ctx) {
     const kind = KINDS[tool];
     const r = buildShape(kind, pts, { closed, zAt: groundAt });
     if (r.problem) { ctx.say(t(r.problem)); return false; }
-    const { name } = addShape(kind, r);
-    ctx.say(t('dw.drawn.' + kind, { name, ...measure(kind, r) }));
+    // s-3194: a section line is a real line of the drawing (it prints and exports), not construction linework
+    const sect = tool === SECT ? { es: 'Section line', name: t('dw.name.sectline', { n: feats().filter((f) => /^Section /.test(f.es || '')).length + 1 }), undo: t('dw.undo.draw.sectline') } : {};   // i18n-ignore: stored style name
+    const { name } = addShape(kind, r, sect);
+    ctx.say(t(tool === SECT ? 'dw.drawn.sectline' : 'dw.drawn.' + kind, { name, ...measure(kind, r) }));
     ctx.redraw?.();
     return true;
   }
@@ -225,7 +228,7 @@ export function createDrawing(ctx) {
     }
     const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('dw.close'), 'data-bs-toggle': 'tooltip', 'data-bs-title': t('dw.close'), 'data-dw-close': '', onclick: () => closePanel() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     const foot = el('div', { className: 'cv-dlg-foot' }, ...(apply ? [el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-dw-apply': '', onclick: apply }, t('dw.apply'))] : []), el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-dw-undo': '', onclick: () => P().undo() }, t('dw.undo')));
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx cv-dw', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-dw-panel': c, 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx cv-dw', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-dw-panel': c, 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('dw.cmd.' + need(c))), close), el('div', { className: 'cv-dlg-body' }, ...body), foot));
     dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePanel(); } else if (e.target.closest('button, input, select, a')) e.stopPropagation(); });
     ctx.root.append(dlg);
@@ -279,7 +282,7 @@ export function createDrawing(ctx) {
   // ------------------------------------------------------------------ 0.15 FX.1075 (s-2678): helpers for the three new ways
   const panelShell = (key, hid, title, body, foot, attr) => {
     const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('dw.close'), 'data-bs-toggle': 'tooltip', 'data-bs-title': t('dw.close'), 'data-dw-close': '', onclick: () => closeAllPanels() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
-    const d = el('div', { className: 'cv-dialog cv-gisv cv-tnx cv-dw', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, [attr]: '', 'data-popfit': 'off', open: '' },
+    const d = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx cv-dw', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, [attr]: '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, title), close), el('div', { className: 'cv-dlg-body' }, ...body), el('div', { className: 'cv-dlg-foot' }, ...foot)));
     d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeAllPanels(); } else if (e.target.closest('button, input, select, a')) e.stopPropagation(); });
     ctx.root.append(d);

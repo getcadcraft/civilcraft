@@ -20,14 +20,19 @@
  * is found by name, or picked once and remembered per file) can come in as survey points (one undo step), and a check report before use — units,
  * coordinate system, distance from the origin, contours flat at 0, level outliers, duplicates — is listed in the dialog and, on Add, handed to the
  * shell's Problems as the source 'civilcraft.survey' (kind import; one row per kind of issue). Nothing is changed in the drawing.
+ * MW.1316: the layers that hold levels are listed with their counts and ticked; only ticked layers come in (and are checked). The ticked levels
+ * can instead be kept as a surface of their own (extra-surfaces.js, from 'levels'; one undo step; ground and points untouched). Ticks and
+ * choice are remembered per file name.
  * window.civilcraft.gis.cad (host.cad) = { open(files), last } for tests. Every word goes through t() (lang/en.json, cad.*).
  */
 
 import { t } from './i18n.js';
 import { cadLinework, unitScale, cadFeatureLines } from './cad-linework.js';
 import { blockRefs, pointsFromBlocks } from './block-points.js';
+import { buildSurface } from './tin.js';
+import { checkLimits } from './surface-offset.js';
 import { addLayers, useChoices, useForSurface, layerOf } from './gis-layers.js';
-import { surveyLevels, checkSurvey, toProblems, rememberTag, recallTag } from './survey.js';   // 0.8 LA.3 (lib/survey, synced)
+import { surveyLevels, checkSurvey, toProblems, rememberTag, recallTag, rememberLayers, recallLayers } from './survey.js';   // 0.8 LA.3 (lib/survey, synced)
 
 const CAD = /\.(dwg|dxf)$/i;
 const MAX_BYTES = 200 * 1024 * 1024;
@@ -158,12 +163,32 @@ export async function install(host) {
       const svSel = el('select', { className: 'cv-select', id: 'cv-sv-tag-' + uid, 'data-sv-tag': '' });
       const svWhat = el('p', { className: 'cv-note', 'data-sv-what': '' });
       const svReport = el('div', { className: 'cv-report', 'data-sv-report': '', role: 'status' });
-      svBox.onchange = () => { svOn = svBox.checked; surveyRun(); };
+      // MW.1316: which layers' levels come in, and whether they join the survey points or become a surface of their own
+      const kept = recallLayers(globalThis.localStorage, file);
+      const svOff = new Set(kept.off);
+      let svOwn = kept.own, svName = kept.name, lvAll = [];
+      const svLayers = el('div', { className: 'cv-blk-layers cv-sv-layers', 'data-sv-layers': '' });
+      const svLayersWrap = el('div', { 'data-sv-layers-sec': '', role: 'group', 'aria-label': t('cad.sv.layers.head') }, el('p', { className: 'cv-note' }, t('cad.sv.layers.head')), svLayers);
+      const svAs = (value) => el('input', { type: 'radio', name: 'cv-sv-as-' + uid, value, checked: (value === 'own') === svOwn, 'data-sv-as': value });
+      const svAsPoints = svAs('points'), svAsOwn = svAs('own');
+      const svNameIn = el('input', { type: 'text', className: 'cv-input', id: 'cv-sv-name-' + uid, maxLength: 120, autocomplete: 'off', 'data-sv-name': '' });
+      const svNameRow = el('div', { className: 'cv-props' }, el('label', { for: svNameIn.id }, t('cad.sv.as.name')), svNameIn);
+      const svWhy = el('p', { className: 'cv-note cv-sv-why', 'data-sv-why': '', role: 'alert', hidden: true });
+      const svAsBox = el('div', { 'data-sv-as-sec': '', role: 'radiogroup', 'aria-label': t('cad.sv.as.head') },
+        el('label', { className: 'cv-check' }, svAsPoints, ' ', t('cad.sv.as.points')),
+        el('label', { className: 'cv-check' }, svAsOwn, ' ', t('cad.sv.as.own')), svNameRow);
+      const keepChoice = () => rememberLayers(globalThis.localStorage, file, { off: [...svOff], own: svOwn, name: svName });
+      svAsPoints.onchange = svAsOwn.onchange = () => { svOwn = svAsOwn.checked; keepChoice(); sum(); };
+      svNameIn.oninput = () => { svName = svNameIn.value; keepChoice(); };
+      svNameIn.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } };
+      const svTicked = () => lv.layers.filter((l) => !svOff.has(l.name));
+      const svDefaultName = () => { const on = svTicked(); return on.length === 1 ? on[0].name : t('cad.sv.as.default'); };
+      svBox.onchange = () => { svOn = svBox.checked; sum(); };
       svSel.onchange = () => { svTag = svSel.value === '' ? undefined : svSel.value === '-' ? null : svSel.value.slice(5); rememberTag(globalThis.localStorage, file, svTag); surveyRun(true); };
       const svSec = el('section', { className: 'cv-blk', 'data-sv-sec': '' },
         el('h3', { className: 'cv-h3' }, t('cad.sv.head')), el('p', { className: 'cv-note' }, t('cad.sv.lede')),
         el('label', { className: 'cv-check' }, svBox, ' ', el('span', { 'data-sv-take-label': '' })),
-        el('div', { className: 'cv-props' }, el('label', { for: svSel.id }, t('cad.sv.tag')), svSel), svWhat,
+        el('div', { className: 'cv-props' }, el('label', { for: svSel.id }, t('cad.sv.tag')), svSel), svLayersWrap, svAsBox, svWhy, svWhat,
         el('h4', { className: 'cv-h3' }, t('cad.sv.check.head')), svReport);
       const svSeverity = { warning: 'bi-exclamation-triangle', note: 'bi-info-circle', error: 'bi-x-octagon' };
       const svRows = () => toProblems(chk.issues, { file }).map((q) => ({ ...q, text: t(q.msg.key, q.msg.vars) }));
@@ -172,19 +197,32 @@ export async function install(host) {
         const header = unitCode === null ? model.header : { ...model.header, INSUNITS: unitCode };
         if (reread) {
           lv = surveyLevels({ ...model, header }, { scale: r.scale, tag: svTag });
+          lvAll = lv.points;
+          svLayers.replaceChildren(...lv.layers.map((l) => {
+            const box = el('input', { type: 'checkbox', checked: !svOff.has(l.name), 'data-sv-layer': l.name });
+            box.onchange = () => { if (box.checked) svOff.delete(l.name); else svOff.add(l.name); keepChoice(); sum(); };
+            return el('label', { className: 'cv-check' }, box, ' ', t('cad.sv.layers.n', { layer: l.name, n: num(l.text + l.attrib) }));
+          }));
+          svLayersWrap.hidden = !lv.layers.length;
           const opts = [['', t('cad.sv.tag.auto')], ['-', t('cad.sv.tag.none')], ...lv.tags.map((x) => ['attr:' + x.tag, t('cad.sv.tag.n', { tag: x.tag, n: x.numeric, all: x.count })])];
           svSel.replaceChildren(...opts.map(([v, label]) => el('option', { value: v }, label)));
           svSel.value = svTag === undefined ? '' : svTag === null ? '-' : 'attr:' + svTag;
           if (svSel.value !== (svTag === undefined ? '' : svTag === null ? '-' : 'attr:' + svTag)) svSel.value = '';
           if (svOn === null) svOn = false;   // opt in: the block section below already takes attribute levels, and text levels are not always spot heights
         }
+        // the ticks filter what comes in; the list above keeps every layer that has a level
+        lv = { ...lv, points: lvAll.filter((q) => !svOff.has(q.layer)) };
+        svAsBox.hidden = !lv.layers.length;
+        svNameRow.hidden = !svOwn;
+        if (!svName) svNameIn.value = svDefaultName(); else if (svNameIn.value !== svName) svNameIn.value = svName;
+        svWhy.hidden = true;
         svBox.checked = !!svOn && lv.points.length > 0;
         svBox.disabled = !lv.points.length;
-        svSec.querySelector('[data-sv-take-label]').textContent = lv.points.length ? t('cad.sv.take', { n: num(lv.points.length), text: lv.points.filter((x) => x.src === 'text').length, attr: lv.points.filter((x) => x.src === 'attrib').length }) : t('cad.sv.none');
+        svSec.querySelector('[data-sv-take-label]').textContent = lv.points.length ? t(svOwn ? 'cad.sv.take.own' : 'cad.sv.take', { n: num(lv.points.length), text: lv.points.filter((x) => x.src === 'text').length, attr: lv.points.filter((x) => x.src === 'attrib').length }) : lvAll.length ? t('cad.sv.layers.none') : t('cad.sv.none');
         const taken = svBox.checked ? lv.points : [];
         const fromBlocks = chosenRefs().map((x) => ({ x: x.x, y: x.y, z: Number.isFinite(x.z) && x.z !== 0 ? x.z : null }));
         chk = checkSurvey({ header, points: [...taken, ...fromBlocks], layers: r.layers, projectUnit, scale: r.scale, crs: P().state.crs });
-        svWhat.textContent = taken.length ? t('cad.sv.what', { n: taken.length }) : '';
+        svWhat.textContent = taken.length ? t(svOwn ? 'cad.sv.what.own' : 'cad.sv.what', { n: taken.length }) : '';
         svReport.replaceChildren(...(chk.issues.length
           ? [el('ul', { className: 'cv-sv-list' }, ...svRows().map((q) => el('li', { 'data-sv-issue': q.code, className: 'is-' + q.severity }, el('i', { className: 'bi ' + (svSeverity[q.severity] || 'bi-info-circle'), 'aria-hidden': 'true' }), ' ', q.text)))]
           : [el('p', { className: 'cv-note', 'data-sv-clean': '' }, t('cad.sv.check.clean'))]));
@@ -289,7 +327,20 @@ export async function install(host) {
         svSec,
         el('h3', { className: 'cv-h3' }, t('cad.ui.what.head')), what]);
       let result = null;
+      /** The ticked levels as a TIN → { tin } or { why } (words). Checked before anything is added. */
+      function ownTin() {
+        const b = buildSurface({ points: lv.points.map((q) => ({ x: q.x, y: q.y, z: q.z })) });
+        const tin = b.surface?.toFaces();
+        if (lv.points.length < 3 || !tin?.faces.length) return { why: t('cad.sv.as.few') };
+        const over = checkLimits(P().extraList(), tin.pts.length, tin.faces.length);
+        return over ? { why: t('xs.offset.err.' + over) } : { tin };
+      }
       go.onclick = () => {
+        let own = null;
+        if (svOwn && svBox.checked && lv.points.length) {
+          own = ownTin();
+          if (own.why) { svWhy.textContent = own.why; svWhy.hidden = false; host.say(own.why); svWhy.scrollIntoView({ block: 'nearest' }); return; }
+        }
         const ls = chosen();
         const ids = ls.length ? addLayers(P(), ls, { label: t('cad.ui.undo', { file }) }) : [];
         const msgs = ls.length ? [t('cad.ui.added', { n: ids.length, file })] : [];
@@ -304,8 +355,15 @@ export async function install(host) {
           if (bV.value !== 'none') msgs.push(t('cad.blk.second', { n: blk.points.filter((q) => q.blk.v !== undefined).length, tag: bV.value.slice(5) }));
           if (blk.skipped.noSecond) msgs.push(t('cad.blk.nosecond', { n: blk.skipped.noSecond }));
         }
-        let svN = 0;
-        if (svBox.checked && lv.points.length) {   // 0.8 LA.3: levels from text and attributes, one undo step
+        let svN = 0, svMade = null;
+        if (own) {   // MW.1316: the ticked levels as a surface of their own; ground and survey points stay as they are
+          const used = new Set(P().extraList().map((m) => m.name.toLowerCase()));
+          const stem = (svName || svDefaultName()).trim() || t('cad.sv.as.default');
+          let name = stem;
+          for (let k = 2; used.has(name.toLowerCase()); k++) name = stem.slice(0, 110) + ' (' + k + ')';
+          const ids = P().addExtraSurfaces(t('cad.sv.as.undo', { name }), [{ name, pts: own.tin.pts, faces: own.tin.faces, from: 'levels' }]);
+          if (ids.length) { svMade = { id: ids[0], name, n: own.tin.pts.length }; msgs.push(t('cad.sv.as.added', { name, n: num(own.tin.pts.length) })); }
+        } else if (svBox.checked && lv.points.length) {   // 0.8 LA.3: levels from text and attributes, one undo step
           const taken = new Set(P().points.map((q) => String(q.n)));
           let highest = P().points.reduce((m, q) => (/^\d+$/.test(String(q.n)) ? Math.max(m, Number(q.n)) : m), 0);
           const fresh = () => { do highest++; while (taken.has(String(highest))); taken.add(String(highest)); return String(highest); };
@@ -331,7 +389,7 @@ export async function install(host) {
           const u = useForSurface(P(), ids[i], { use: c.use, from: c.from, field });
           msgs.push(u.message);
         });
-        result = { ids, layers: ids.map((id) => layerOf(P(), id)?.name), notes: r.notes, scale: r.scale, points: blk ? blk.points.length : 0, levels: svN, survey: chk.issues.map((q) => q.code), features: flOn ? fls.length : 0 };
+        result = { ids, layers: ids.map((id) => layerOf(P(), id)?.name), notes: r.notes, scale: r.scale, points: blk ? blk.points.length : 0, levels: svN, surface: svMade, survey: chk.issues.map((q) => q.code), features: flOn ? fls.length : 0 };
         api.last = result;
         dlg.close();
         host.fitAll();

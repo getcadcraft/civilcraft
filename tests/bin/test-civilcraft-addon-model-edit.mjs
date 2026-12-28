@@ -19,7 +19,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'ut
 registerHooks({ resolve(spec, ctx, next) { const m = manifest.imports?.[spec]; return m ? { url: pathToFileURL(path.join(REPO, 'public_html', m)).href, shortCircuit: true } : next(spec, ctx); } });
 const imp = (f) => import(pathToFileURL(path.join(APP, f)).href);
 
-// Minimal page shim: Project / addons.js / civil-addon-host.js are DOM-optional, but sharedApi listens on window.
+// Minimal page shim: Project / addons.js / civilcraft-model-api.js are DOM-optional, but sharedApi listens on window.
 function memStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -37,8 +37,8 @@ let p, api, cleanups;
 win.ccAddonModel = { current: () => ({ name: p?.state?.name || '' }), read: (fn) => fn(p) };
 
 const ADDONS = await imp('addons.js');
-const API = await imp('addons/civilcraft-api.js');
-const HOST = await imp('civil-addon-host.js');
+const API = await imp('civilcraft-model-api.js');
+const HOST = await imp('addons/civilcraft-api.js');
 const { Project } = await imp('project.js');
 const DEMO_MANIFEST = JSON.parse(fs.readFileSync(path.join(APP, 'addons/model-edit-demo/addon.json'), 'utf8'));
 const DEMO = await import(pathToFileURL(path.join(APP, 'addons/model-edit-demo/main.js')).href);
@@ -256,7 +256,8 @@ section('addon-model-edit-deactivate-cleanup');
     a.model.onChange(() => listenerCalls++);
     a.onDeactivate(() => cleanupsCalled++);
   } });
-  const cc = await HOST.bootCivilAddons({ getProject: () => p, base: 'https://test.invalid/addons/', fetchJson, importer, storage, packages, pkgCache: false });
+  delete win.ccAddons;
+  const cc = await HOST.startAddons({ project: () => p, base: 'https://test.invalid/addons/', fetchJson, importer, storage, packages });
   ok(publishedBeforeStart && win.ccAddons === cc, 'window.ccAddons is published before loader.start()');
   ok(cc.list().some((x) => x.id === 'write-check' && x.state === 'active'), 'bundled add-on activates without a signature');
   ok(activated && typeof activated.model.editGisPoints === 'function', 'activated add-on received the gated write API');
@@ -342,11 +343,13 @@ section('addon-model-edit-trust-unsigned-package');
   await packages.put({ id: 'rogue', manifest: { ...WRITER, id: 'rogue', name: 'Rogue' }, files: {}, signature: null });
   win.localStorage.removeItem('cc-addons-dev');
   const fetchJson = async (u) => (u.endsWith('/addons/index.json') ? { addons: [] } : null);
-  const cc = await HOST.bootCivilAddons({ getProject: () => world(), base: 'https://test.invalid/addons/', fetchJson, packages, storage: win.localStorage, pkgCache: false });
+  delete win.ccAddons;
+  const cc = await HOST.startAddons({ project: () => world(), base: 'https://test.invalid/addons/', fetchJson, packages, storage: win.localStorage });
   const rogue = cc.list().find((x) => x.id === 'rogue');
-  ok(rogue && rogue.state === 'refused' && rogue.reason === 'unsigned', 'unsigned installed package is refused without dev mode', rogue);
+  ok(rogue && rogue.state === 'refused' && rogue.reason === 'unsigned', 'unsigned installed package is refused without dev mode');
   const importer = async () => ({ activate() { throw new Error('must not run'); } });
-  const cc2 = await HOST.bootCivilAddons({ getProject: () => world(), base: 'https://test.invalid/addons/', fetchJson, packages, storage: win.localStorage, importer, pkgCache: false });
+  delete win.ccAddons;
+  const cc2 = await HOST.startAddons({ project: () => world(), base: 'https://test.invalid/addons/', fetchJson, packages, storage: win.localStorage, importer });
   ok(cc2.list().find((x) => x.id === 'rogue').state === 'refused', 'refused package never activates');
 }
 

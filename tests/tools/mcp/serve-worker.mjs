@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import { createDispatcher, TOOL_GROUPS } from './core.mjs';
+import { askSeam } from './ask.mjs';
 import { createEnv, headlessTools, headlessRollback } from '../cli/headless/tools.mjs';
 import { PACKAGE_VERSION } from '../cli/headless/apps.mjs';
 import { runFiles } from '../cli/cadcraft.mjs';
@@ -15,15 +16,25 @@ import { runFiles } from '../cli/cadcraft.mjs';
 // what the apps' modules print belongs on stderr: stdout is the server's own
 console.log = console.info = console.warn = (...a) => process.stderr.write(a.join(' ') + '\n');
 
-const { roots, allow } = workerData;
+const { roots, allow, ask = null } = workerData;
 const env = createEnv({ roots, undoPrefix: 'Assistant: ' });
+env.mayExport = () => allow.includes('export');   // MW.1666: ids_check writing a report
 const d = createDispatcher({
   server: { name: 'cadcraft', title: 'CadCraft', version: PACKAGE_VERSION },
   allowed: () => allow.filter((g) => TOOL_GROUPS.includes(g)),
-  rollback: headlessRollback(env),
+  rollback: headlessRollback(env, { ifc: !!ask }),
+  ask: await askSeam(ask),   // MW.1376: the level cadcraft serve was started with
   howToAllow: (g) => 'Start the server with --allow ' + [...new Set([...allow, g])].join(',') + '.',
   allowNext: (g) => 'Start the server with ' + g + ' in --allow.',
+  // MW.1721: the calls inside a batch change files as calls on their own do
+  around: async ({ name, args }, run) => {
+    const before = changeBefore(name, args), r = await run();
+    const c = r && !r.isError ? changeAfter(before, r.structuredContent) : null;
+    if (c && batchChanges) batchChanges.push(c);
+    return r;
+  },
 });
+let batchChanges = null;
 for (const t of headlessTools(env)) d.tool(t);
 
 // MW.1065: progress notices of the running call go to the main thread, which numbers them and writes the event stream.
@@ -89,6 +100,7 @@ const ops = {
   async call({ name, args, seq }) {
     if (!d.get(name)) return { status: 404, error: { code: 'not_found', message: 'There is no tool "' + name + '". GET /tools lists them.', next: [] } };
     running = seq;
+    batchChanges = [];
     const before = changeBefore(name, args);
     let r;
     try { r = await d.call(name, args, { client: { name: 'http' } }, { progressToken: seq }); } finally { running = 0; }
@@ -101,7 +113,7 @@ const ops = {
     }
     const result = r.structuredContent !== undefined ? r.structuredContent : { content: r.content };
     const change = changeAfter(before, result);
-    return { result, ...(change ? { change } : {}) };
+    return { result, ...(change ? { change } : {}), ...(batchChanges.length ? { changes: batchChanges } : {}) };
   },
   /** MW.1198: the views of a drawing as pictures in `out` (headless/prerender.mjs); a finished folder is kept. */
   async prerender({ input, out, size, color }) {

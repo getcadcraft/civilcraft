@@ -24,6 +24,7 @@ import { fixed, formatStation } from './units.js';
 import { floatPanel } from './float-panel.js';
 import * as OA from './offset-alignment.js';
 import { runOnAlignment } from './alignment-pick.js';
+import { crosshairButton } from './target-pick-ui.js';
 
 const r4 = (v) => (Number.isFinite(v) ? String(Math.round(v * 1e6) / 1e6) : '');
 
@@ -175,7 +176,20 @@ export function createOffsetAlignments(ctx) {
     const par = el('select', { className: 'cv-select', 'data-oa-reparent': rec.id, 'aria-label': t('oa.parent.label') }, ...all.map((a) => el('option', { value: a.id, selected: a.id === rec.parent }, a.name)));
     par.addEventListener('change', () => { edit(t('oa.undo.parent'), (s) => { OA.setOffsetParent(s, rec.id, par.value); }); });
     const L = parentRange(rec.parent);
-    const range = (k, label, v, ph) => el('label', {}, label, ' ', numBox(v, { ['oa-' + k]: rec.id }, label, (x) => { if (x === undefined) { render(); return; } edit(t('oa.undo.range'), (s) => { OA.setOffsetRange(s, rec.id, { [k]: x }); }); }), ph ? el('span', { className: 'cv-note' }, ph) : null);
+    const setRange = (k, x) => edit(t('oa.undo.range'), (s) => {
+      OA.setOffsetRange(s, rec.id, { [k]: x });
+      const r = OA.findOffset(s, rec.id);   // s-3311: a station entered or picked replaces a limit that was kept by a rule
+      if (r?.lim && (k === 'from' || k === 'to')) { delete r.lim[k]; if (!r.lim.from && !r.lim.to) delete r.lim; }
+    });
+    // s-3311: From and To can be picked on the plan: the station of the parent nearest the click
+    const pickAtParent = (k, label) => (ctx.armPick ? crosshairButton(el, t('sta.pick', { what: label }), () => ctx.armPick(t('sta.pick.what', { what: label }), (pt) => {
+      const al = P().alignment(alOf(rec.parent)), w = Number.isFinite(pt.x) ? pt : pt.raw, q = al?.ok && al.stationOffset(w.x, w.y);
+      if (!q) { ctx.say(t('sta.pick.none')); return; }
+      setRange(k, Number(q.sta.toFixed(3)));
+      ctx.say(t('oa.picked', { what: label, sta: formatStation(q.sta, ctx.units()) }));
+    }), { 'data-oa-pick': k + ':' + rec.id }) : null);
+    const range = (k, label, v, ph) => el('label', {}, label, ' ', numBox(v, { ['oa-' + k]: rec.id }, label, (x) => { if (x === undefined) { render(); return; } setRange(k, x); }), k !== 'start' ? pickAtParent(k, label) : null, ph ? el('span', { className: 'cv-note' }, ph) : null);
+    const stroke = el('label', {}, t('oa.stroke', { u: ctx.units() }), ' ', numBox(rec.stroke, { 'oa-stroke': rec.id }, t('oa.stroke', { u: ctx.units() }), (x) => { if (x === undefined) { render(); return; } edit(t('oa.undo.stroke'), (s) => { const r = OA.findOffset(s, rec.id); if (!r) return; if (x >= 0.05) r.stroke = x; else delete r.stroke; }); }));
     const head = el('summary', { className: 'cv-tn-sum' }, el('span', { className: 'cv-tn-name', 'data-oa-iname': rec.id }, rec.name), el('span', { className: 'cv-tn-stats' }, o.ok ? t('oa.len', { len: fixed(o.length, 2) }) : t('oa.bad')));
     const body = el('div', { className: 'cv-tn-body' },
       el('div', { className: 'cv-row' }, on, nm, par,
@@ -183,6 +197,7 @@ export function createOffsetAlignments(ctx) {
         xbtn('bi-zoom-in', t('oa.zoom'), () => zoom(rec.id), { 'oa-zoom': rec.id }),
         xbtn('bi-trash3', t('oa.delete', { name: rec.name }), () => remove(rec.id), { 'oa-del': rec.id })),
       el('div', { className: 'cv-row cv-co-range' }, range('from', t('oa.from'), rec.from, Number.isFinite(L.start) ? t('oa.span', { a: fixed(L.start, 2), b: Number.isFinite(L.end) ? fixed(L.end, 2) : '' }) : ''), range('to', t('oa.to'), rec.to), range('start', t('oa.start'), rec.start)),
+      el('div', { className: 'cv-row' }, stroke, el('span', { className: 'cv-note' }, t('oa.stroke.note'))),
       // s-3037: element style of this offset alignment
       styleControls(el, P().state, rec, [{ key: 'es', label: t('es.field'), types: ['Offset alignment'] }], (label, fn) => edit(label, (s) => { const r = OA.findOffset(s, rec.id); if (r) fn(r); }), 'oa-es'),
       facts(rec, o), hzTable(rec), vtTable(rec));
@@ -237,7 +252,7 @@ export function createOffsetAlignments(ctx) {
     const help = el('a', { className: 'btn-line btn-sm-cc', href: '#', 'data-oa-help': '', onclick: (e) => { e.preventDefault(); window.cadcraftHelp?.open('offset-alignment'); } }, t('oa.help'));
     const undo = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-oa-undo': '', onclick: () => { P().undo(); } }, t('oa.undo'));
     const redo = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-oa-redo': '', onclick: () => { P().redo(); } }, t('oa.redo'));
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-oa-explorer': '', 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-oa-explorer': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('oa.title')), close), el('div', { className: 'cv-dlg-body', 'data-oa-body': '' }), el('div', { className: 'cv-dlg-foot' }, help, undo, redo)));
     dlg.addEventListener('keydown', (e) => { if (e.target.closest('button, summary, input, select, a')) e.stopPropagation(); });
     listen();
@@ -272,7 +287,7 @@ export function createOffsetAlignments(ctx) {
   // ------------------------------------------------------------------ what the rest of the app reads
   /** For the plan: every offset alignment that is on and built, as { name, alignment (an Alignment), pis: [], id }. */
   function sceneAlignments() {
-    return P().offsetAlignments().filter((x) => x.rec.on !== false && x.oa.ok).map((x) => ({ name: x.rec.name, alignment: x.oa.toAlignment(), pis: [], id: x.rec.id, offset: true, st: { name: x.rec.es || '', existing: !!x.rec.existing } }));
+    return P().offsetAlignments().filter((x) => x.rec.on !== false && x.oa.ok).map((x) => ({ name: x.rec.name, alignment: x.oa.toAlignment(), pis: [], id: x.rec.id, offset: true, stations: x.rec.stn === true, quiet: (P().state.featureGroups || []).some((g) => g.ix && g.members.some((m) => m.id === x.rec.id)), st: { name: x.rec.es || '', existing: !!x.rec.existing } }));
   }
   /** For the profile view: { al, profile, pvis, eg, start, end } of one offset alignment, or null. */
   function profileData(id) {

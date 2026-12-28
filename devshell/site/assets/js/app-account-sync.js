@@ -607,6 +607,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && !window.
     window.addEventListener('beforeunload', () => { try { acc.collect(); } catch { /* leaving */ } });
     setInterval(() => { clearTimeout(to); to = setTimeout(() => { if (acc.signedIn()) collectSafe(acc); }, 0); }, 120 * 1000);
   };
-  const ready = () => { window.dispatchEvent(new CustomEvent('cc-account-sync-ready')); start(); };
+  // MW.1685: a copy whose host file holds settings keeps them apart from the person's own, so none of it goes to or from an account
+  const ready = async () => { if (window.ccHost) { await window.ccHostReady; if (window.ccHost.apart) return; } window.dispatchEvent(new CustomEvent('cc-account-sync-ready')); start(); };
   if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready, { once: true });
 }

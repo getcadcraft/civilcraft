@@ -1,9 +1,9 @@
 ---
 title: Read contours, elevations and slopes
-summary: Set the contour interval and major contours, show elevation bands, slope arrows and triangles, and read ground elevations under the pointer.
+summary: Set the contour interval and major contours, show elevation bands, aspect, slope arrows and triangles, and read ground elevations under the pointer.
 section: tasks
 order: 30
-keywords: contours, contour interval, major contours, labels, elevation bands, slope arrows, triangles, spot elevation, surface analysis, elevation analysis, slope analysis
+keywords: contours, contour interval, major contours, labels, elevation bands, slope arrows, triangles, spot elevation, surface analysis, elevation analysis, slope analysis, aspect, aspect analysis, slope direction, which way slopes face, north facing, south facing, orientation
 ---
 
 The surface is shown with contours as soon as it exists. Everything in this topic is set under **Display** in the left panel. Display settings change only what you see (and what you export); they are not undo steps.
@@ -71,6 +71,19 @@ Bands are for looking only. They are not exported to DXF or plotted to PDF.
 ## Show slope arrows
 
 Tick {{ui:Slope arrows}}. A short arrow on each triangle large enough to hold one points downhill. Flat triangles get no arrow. Arrows are a quick check for drainage direction; the slope value itself is not labeled yet.
+
+## Show which way slopes face
+
+Tick {{ui:Aspect}}. Each triangle of the surface is filled with the color of the compass direction its ground falls toward: north, northeast, east, southeast, south, southwest, west or northwest. Gray is flat ground. A north-facing slope falls to the north, the same way its slope arrow points.
+
+The legend under the checkboxes lists the nine directions with their color, plan area and percent of the surface, and the total. The areas use the area unit of your settings.
+
+- **Flat below** is a slope in percent, 2 to start. Ground less steep than this counts as flat.
+- {{ui:Save CSV}} saves direction, area (in the project's unit, sq ft or sq m) and percent.
+- {{ui:Elevation bands}} and {{ui:Aspect}} both fill the surface, so ticking one unticks the other. Contours, slope arrows and triangles draw over the colors. While the cut and fill map is shown, it takes their place.
+- The colors follow the surface the plan shows, existing or proposed.
+- Directions are measured from grid north (the project's Y axis), not true north.
+- The colors are in the plan view; the 3D view does not show them. Like the bands, they are not exported to DXF or plotted to PDF.
 
 ## Show triangles, points and edges
 

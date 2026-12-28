@@ -1,0 +1,20 @@
+{
+  "format": "cadcraft-workspace",
+  "version": 1,
+  "id": "three-d",
+  "name": "3D",
+  "description": "The screen for 3D work: the ribbon opens on its 3D tab (modeling, solid edit, views and visual styles), Properties on the left, Layers on the right, view tabs over the drawing and a command line in the status bar.",
+  "author": "CadCraft",
+  "license": "Apache-2.0",
+  "look": { "density": "compact", "outline": "none", "tabs": "underline", "skin": "pro" },
+  "blocks": [
+    {"block": "titlebar", "place": "top", "order": 0, "quick": ["open", "save", "undo", "redo"]},
+    {"block": "ribbon", "place": "top", "order": 1, "tab": "3d", "file": ["open", "save"], "collapse": true, "tearOff": true},
+    {"block": "options", "place": "top", "order": 2},
+    {"block": "toolbar", "place": "none"},
+    {"block": "palettes", "place": "left-panel", "upper": "properties", "lower": ["panel"]},
+    {"block": "viewtabs", "place": "view-top", "order": 0, "mode": "open"},
+    {"block": "viewbar", "place": "view-bottom", "order": 0, "slots": ["fit"]},
+    {"block": "statusbar", "place": "bottom", "order": 0, "command": true}
+  ]
+}

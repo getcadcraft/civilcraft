@@ -466,6 +466,11 @@ final class Lang
         foreach ((array)($d['groups'] ?? []) as $g) if (is_string($g)) $groups[$g] = true;
         $keys = [];
         foreach ((array)($d['keys'] ?? []) as $k) if (is_string($k)) $keys[$k] = true;
+        // "since": keys that newer builds read at start, {"0.16": [key, …]}; the dev build and releases from that number get them inline, older releases ship what they shipped.
+        $ver = (string)($build['version'] ?? '');
+        foreach ((array)($d['since'] ?? []) as $from => $more) {
+            if ($ver === 'dev' || version_compare($ver, (string)$from, '>=')) foreach ((array)$more as $k) if (is_string($k)) $keys[$k] = true;
+        }
         self::$split = ['eager' => $groups, 'keys' => $keys, 'dir' => $publicDir . '/assets/lang/cache/ns', 'url' => '/assets/lang/cache/ns/', 'slug' => $slug,
             'version' => (string)($build['version'] ?? 'v')];
         return true;

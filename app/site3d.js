@@ -30,8 +30,8 @@
  *           lines:[{ key, name, color, positions (Float32, segment pairs), owners?:[{kind, id, name}], segOwner? (Uint32 per segment) }],
  *           points: { positions, ids:[point numbers], color } | null, counts,
  *           labels:[{ text, at:[x,y,z] (local), kind, pri, color }] }   (0.5 WL.22, show.labels: drawn facing the camera)
- * 0.7.1 71.19 (site3d-landscape.js): meshes 'road' (each corridor's lanes, shoulders, gutters, curbs, strips and walks from its
- * sections, in their own colours) and 'hardscape' (paving, paths, walls, kerbs, ramps, steps), both `onGround`; scene.instances =
+ * Meshes 'cbodies' (site3d-corridor-body.js: every corridor part as closed shapes) and, 0.7.1 71.19 (site3d-landscape.js),
+ * 'hardscape' (paving, paths, walls, kerbs, ramps, steps), both `onGround`; scene.instances =
  * the plants, one instanced set per shape { key, shape, proto, at, size, colors, owners, instOwner, count }. Without an existing
  * ground the corridors come from project.standInCorridors() (flat stand-in ground) and their `warnings` go into `notes`.
  * Labels (0.5 WL.22): each alignment's name at its start and its station at every major tick, each major contour's
@@ -45,7 +45,7 @@
  */
 
 import { stylesOf } from './element-styles.js';
-import { styleLines3D } from './element-scene.js';
+import { styleLines3D, bodyLooks3D } from './element-scene.js';
 import { rayTri } from './vec.js';
 import { DIA_UNIT } from './pipes.js';
 import { cutFillMeshes, EXACT_MAX_TRIANGLES } from './cutfill-3d.js';   // FX.1092
@@ -55,7 +55,7 @@ import { formatStation, fixed } from './units.js';   // 0.5 WL.22 labels
 import { flatten as flattenFeature } from './featureline.js';   // 0.6 WL.24: feature lines with arcs
 import { structGeom } from './structs.js';   // 0.6 WL.27: structure types (outside size, rectangles)
 import { measureMass, massMesh, massHeight, centroid as massCentroid } from './massing.js';   // 0.7 LC.1 M2: building masses
-import { landscapeInput, roadMesh, hardMesh, wallMesh, plantInstances, pickInstances, LANDSCAPE_COLORS, MAX_PLANTS_3D } from './site3d-landscape.js';   // 0.7.1 71.19
+import { landscapeInput, hardMesh, wallMesh, plantInstances, pickInstances, LANDSCAPE_COLORS, MAX_PLANTS_3D } from './site3d-landscape.js';   // 0.7.1 71.19
 import { solarMesh } from './site3d-solar.js';   // 0.8 EG.15 (civil_PART_3)
 import { planArray } from './solar-run.js';
 import { pitMesh, pitLines, PIT_COLORS } from './site3d-pit.js';   // 0.8 EG.27 (civil_PART_4)
@@ -76,8 +76,8 @@ export const SHOW_DEFAULTS = {
   terrains: true,   // 0.12 CV.10: terrains shown on their own
   masses: true,   // 0.7 LC.1
   mapeg: true, mapclip: true,   // 0.15 FX.1021: with Surface color > Map layers, the aerial image on each ground (a ground left off keeps the elevation bands)
-  cbodies: false,   // 0.14 FX.1020: corridor courses, side slopes and end faces as bodies (off: heavy)
-  roads: true, plants: true, hardscape: true, walls: true,   // walls: 0.7.1 71.22 retaining walls of pads and platforms
+  cbodies: true,   // 0.14 FX.1020, s-3212: every corridor part as closed meshes (courses, components, slabs, side slopes, ends)
+  plants: true, hardscape: true, walls: true,   // walls: 0.7.1 71.22 retaining walls of pads and platforms
   track: true,   // 0.7.1 71.26: rails, sleepers and the ballast bed of a railway track
   solar: true,   // 0.8 EG.15 (civil_PART_3): ground PV tables
   templates: true,   // 0.12 #2116: terrain templates (topsoil and the like)
@@ -108,7 +108,7 @@ function solarInput(project) {
   return (project.state.solar?.arrays || []).map((a) => ({ id: a.id, name: a.name, plan: planArray(project, a) })).filter((x) => x.plan.ok && x.plan.count);
 }
 
-export function siteInput(project, { species = null } = {}) {
+export function siteInput(project, { species = null, ownModels = false } = {}) {
   const s = project.state, d = s.display;
   const eg0 = project.eg().surface || null;
   const ps = pitScene(project);   // 0.8 EG.27: the ground with the pits dug out of it
@@ -121,6 +121,7 @@ export function siteInput(project, { species = null } = {}) {
     styled: s,   // element styles: what each element keeps
     eg, fg,
     clipped: !!(s.merge?.clips || []).length,   // FX.776
+    designRings: (g.regions || []).filter(Boolean),   // s-3212: what "Existing ground clipped" is cut along
     terrains: project.terrainViews3d ? project.terrainViews3d() : [],   // 0.12 CV.10: terrains shown on their own
     contours: { eg: eg ? (ps.ground ? (project.contoursOf ? project.contoursOf(ps.ground) : ps.ground.contours(Number(d.interval) || 1) || []) : project.contours(eg, 'eg')) : [], fg: fg ? project.contours(fg, 'fg') : [] },
     interval: Number(d.interval) || 1, major: Number(d.major) || 5, bandCount: Number(d.bandCount) || 8,
@@ -130,7 +131,7 @@ export function siteInput(project, { species = null } = {}) {
     alignments: s.alignments.map((a) => ({ id: a.id, name: a.name, alignment: project.alignment(a), profile: project.designProfile(a) })),
     // sections: 0.7.1 71.19. With no existing ground, the corridors built on a flat stand-in ground (project.standInCorridors),
     // each with its warning (owner 2026-10-26: drawn, but plainly provisional)
-    corridors: (eg ? items.filter((x) => (x.kind === 'corridor' || x.kind === 'ftemplate') && x.lines) : project.standInCorridors?.() || []).map((x) => ({ id: x.id, name: x.name, lines: x.shown?.line1 || x.lines || {}, sections: x.shown?.sections || x.sections || [], warnings: x.warnings || [], cornerFill: x.cornerFill || [] })),   // shown: 0.12 #2167, a corridor cut by a clip boundary
+    corridors: (eg ? items.filter((x) => (x.kind === 'corridor' || x.kind === 'ftemplate') && x.lines && x.clip?.after !== 0) : project.standInCorridors?.() || []).map((x) => ({ id: x.id, name: x.name, lines: x.shown?.lines || x.lines || {}, runs: !!x.shown?.lines, sections: x.sections || [], clip: x.shown?.own || null, warnings: x.warnings || [], cornerFill: x.cornerFill || [] })),   // a corridor cut by a clip boundary: every run of its lines; its meshes are cut to `clip` (site3d-bodies.js)
     pads: s.pads.map((p) => { const it = items.find((x) => x.id === p.id); return { id: p.id, name: p.name, pts: p.pts, z: Number(p.z), daylight: it?.daylight || [], daylightRuns: it?.shown?.daylight || null, under: it?.shown?.later?.length ? it.shown.later : null }; }),   // daylightRuns: 0.12 #2167
     // 0.7 LC.1 M2: each mass on the ground it was set on (existing, or the graded one by choice; no graded surface: existing)
     masses: (s.masses || []).map((m) => {
@@ -152,7 +153,7 @@ export function siteInput(project, { species = null } = {}) {
     tracks: railInput(eg ? items : project.standInCorridors?.() || []),   // 0.7.1 71.26: corridors built as railway tracks
     // CV.1 2026-11-12: each turnout's diverging rails at the main track's top of rail (its design profile; none = not drawn in 3D)
     turnouts: (project.allTurnouts?.() || []).flatMap((x) => { const pr = x.alignment.pvis?.length >= 2 ? project.designProfile(x.alignment) : null; return pr?.ok ? turnoutLines3d(x.placed, (sta) => pr.elevationAt(sta)).map((l) => ({ ...l, owner: { kind: 'alignment', id: x.alignment.id, name: x.alignment.name } })) : []; }),
-    landscape: landscapeInput(project, { species, zAt: fg || eg ? (x, y) => { const z = (fg || eg).elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null }),
+    landscape: landscapeInput(project, { species, ownModels, zAt: fg || eg ? (x, y) => { const z = (fg || eg).elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null }),
     extraSurfaces: project.extraViews3d ? project.extraViews3d() : [],   // civilcraft#6: the extra TIN surfaces
     ifcRefs: project.ifcRefs || [],   // 0.7.1 71.24: an opened IFC's other surfaces and elements (ifc-civil-read.js applyIfcImport), as reference
   };
@@ -205,11 +206,11 @@ export function buildSite3D(input, opts = {}) {
   if (show.eg && input.eg) surfs.push({ key: 'eg', name: t('surface.eg'), s: input.eg, color: C.surface });
   if (show.fg && input.fg) surfs.push({ key: 'fg', name: t('surface.fg'), s: input.fg, color: C.graded });
   if ((show.proposed || show.egclip) && input.eg && input.fg) {   // 0.15 FX.1021
-    const d = designSplit(input.eg, input.fg);
+    const d = designSplit(input.eg, input.fg, { rings: input.designRings });
     if (!d.ok) notes.push(t('s3.design.large'));
     else {
       if (show.proposed && d.proposed) surfs.push({ key: 'proposed', name: t('v3d.show.proposed'), s: d.proposed, color: C.graded });
-      if (show.egclip && d.clipped) surfs.push({ key: 'egclip', name: t('v3d.show.egclip'), s: d.clipped, color: C.surface });
+      if (show.egclip && d.clipped) surfs.push({ key: 'egclip', name: t('v3d.show.egclip'), s: d.clipped, color: C.surface, ...(show.contours && !show.eg ? { list: d.clipped.contours(Number(input.interval) || 1) } : {}) });
       if (show.proposed && !d.proposed) notes.push(t('s3.design.none'));
     }
   }
@@ -272,6 +273,7 @@ export function buildSite3D(input, opts = {}) {
 
   buildBodies3D({
     show, exag, C, notes, L, scene, label, input, meshBuilder,
+    looks: input.styled ? bodyLooks3D(input.styled, stylesOf(input.styled)) : null,   // element styles: component solids and pad walls
   });
   if (show.templates !== false && input.terrainTpl?.length) {   // 0.12 #2116
     const tb = meshBuilder();

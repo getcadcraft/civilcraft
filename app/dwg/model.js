@@ -254,7 +254,7 @@ export const colorRgb = (rgb, name, book) => { const c = { rgb }; if (name) c.na
 export const isByLayer = (c) => !c || (c.rgb === undefined && c.index === 256);
 export const isByBlock = (c) => !!c && c.rgb === undefined && c.index === 0;
 
-/** DWG transparency word (top byte 0 ByLayer, 1 ByBlock, 3 alpha in the low byte). */
+/** DWG transparency word (top byte 0 ByLayer, 1 ByBlock, 2 alpha in the low byte, as AutoCAD writes it; 3 is also read as alpha). */
 export function transparencyFromWord(w) {
   const type = w >>> 24;
   if (type === 0) return { byLayer: true };

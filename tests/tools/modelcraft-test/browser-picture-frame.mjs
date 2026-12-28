@@ -8,57 +8,28 @@
  *   3  Scoop (an undercut) at an overhang limit of 45: the window says the profile was flattened
  *   4  Split: four closed pieces laid apart; hanging slot on: a keyhole cut into the back at the top
  *   5  Export STL of the frame: closed, Print check says ready, no problems
- *   flock /var/lock/cadcraft-browser.lock node tools/modelcraft-test/browser-picture-frame.mjs [--out <dir>] [--base <url>] [--state <file>] [--pw <package.json of playwright-core>] [--local]
+ *   6  turn buttons printed in place: 8 counted, the frame one object, closed; a narrow back; split
+ *   tools/gpu-remote/run.sh --session <name> --lab -- tools/modelcraft-test/browser-picture-frame.mjs
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const arg0 = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const BASE = arg0('--base', 'https://getcadcraft.com');
 const OUT = path.resolve(arg('--out', path.join(REPO, 'tmp/shots/picture-frame')));
-const KEEP_ADMIN = process.argv.includes('--keep-admin');
-const STATE = arg('--state', path.join(REPO, 'tmp/skp-browser-state.json'));
 fs.mkdirSync(OUT, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' — ' + d : '')); } };
 
-const { chromium } = createRequire(arg('--pw', path.join(REPO, 'tools/modelcraft-test/package.json')))('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const adminPhp = path.join(REPO, 'tools/modelcraft-test/admin.php');
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', ...(process.argv.includes('--local') ? ['--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] : []), '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const py = path.join(REPO, 'tools/modelcraft-test/venv/bin/python');
-
+const browser = await launch({ webgl: true });
 
 async function signedInContext(opts) {
-  if (fs.existsSync(STATE)) {
-    const c = await browser.newContext({ ...opts, storageState: STATE });
-    const p = await c.newPage();
-    const r = await p.goto(BASE + '/lab/modelcraft', { waitUntil: 'domcontentloaded' });
-    const good = r && r.status() === 200 && p.url().includes('/lab/modelcraft');
-    await p.close();
-    if (good) return c;
-    await c.close();
-  }
-  const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'up'], { encoding: 'utf8' }));
   const c = await browser.newContext(opts);
-  const p = await c.newPage();
-  await p.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' });
-  await p.fill('input[name="email"]', admin.email);
-  await p.fill('input[name="password"]', admin.password);
-  await Promise.all([p.waitForNavigation(), p.click('form button[type="submit"]')]);
-  await c.storageState({ path: STATE });
-  fs.chmodSync(STATE, 0o600);
-  await p.close();
+  await c.addCookies(labCookie());
   return c;
 }
-
 
 const DLG = 'dialog[data-dialog="pframe"]';
 const problems = [];
@@ -77,7 +48,7 @@ const setAll = async (o) => {
 const open = async (set = {}) => {
   await page.evaluate(() => window.ccInput.run('draw.picture-frame'));
   await page.waitForSelector(DLG + '[open]');
-  await setAll({ paper: 'custom', picW: 100, picH: 150, outline: 'rect', profile: 'ogee', mouldW: 20, mouldH: 12, edge: 'round', glassT: 2, matT: 0, backT: 3, lip: 5, clear: 0.5, maxOverhang: 45, tabs: 0, hangers: 'none', split: false, ...set });
+  await setAll({ paper: 'custom', picW: 100, picH: 150, outline: 'rect', profile: 'ogee', mouldW: 20, mouldH: 12, edge: 'round', glassT: 2, matT: 0, backT: 3, lip: 5, clear: 0.5, maxOverhang: 45, tabs: 0, buttons: false, hangers: 'none', split: false, ...set });
 };
 // the dialog closes at once; the solids are made and placed after that (slots, keys and cuts load the solid library): wait for the undo step
 const make = async () => {
@@ -202,6 +173,29 @@ try {
   ok(m.undo >= 1, 'one undo step');
   await clearAll();
   ok((await measure()).n === 0, 'undo removes the frame');
+  console.log('== 6: turn buttons printed in place');
+  await open({ tabs: 2, buttons: true, profile: 'flat', edge: 'square' });
+  const bl = await page.textContent('[data-f-line]'); console.log('     ' + bl);
+  ok(bl.includes('8 turn buttons, printed in place.'), 'the line counts 8 turn buttons');
+  ok(await page.inputValue('[data-f-field="play"]') === '0.3 mm' && await page.isVisible('[data-f-buttons-note]'), 'play 0.3 mm, and the note about the deeper step');
+  await page.screenshot({ path: path.join(OUT, '06-buttons-dialog.png') });
+  await make(); m = await measure(); v = m.solids[0];
+  ok(m.n === 1 && v.bad === 0 && v.vol > 0 && Math.abs(v.z0) < 1e-3, `one object, every shell closed, on the ground (${v.tris} triangles)`);
+  await page.evaluate(() => { window.ccInput.run('view.bottom'); }); await page.waitForTimeout(500);
+  await page.evaluate(() => (document.querySelector('[data-act="extents"]') || {}).click?.()); await page.waitForTimeout(900);
+  await page.screenshot({ path: path.join(OUT, '07-buttons-back.png') });
+  const stl2 = await printCheck('frame with buttons', 'stl');
+  ok(stl2 && stl2.bad === 0 && stl2.vol > 0, `STL with buttons read back: ${stl2 && stl2.n} triangles, closed`);
+  await clearAll();
+  await open({ tabs: 2, buttons: true, mouldW: 11.8, profile: 'flat', edge: 'square' });
+  ok(/narrower than the bar/.test(await page.textContent('[data-f-warn]')), 'a narrow back: said, no buttons');
+  await setAll({ mouldW: 20, tabs: 0 });
+  ok(/1 or more/.test(await page.textContent('[data-f-warn]')), 'no slots asked: says what to set');
+  await setAll({ tabs: 2, split: true });
+  console.log('     ' + await page.textContent('[data-f-line]'));
+  await make(); m = await measure();
+  ok(m.n === 4 && m.solids.every((s) => s.bad === 0 && s.vol > 0), 'split with buttons: four closed pieces');
+  await clearAll();
   ok(!problems.length, 'no console errors', problems.join(' | '));
   await ctx.close();
 } catch (e) {

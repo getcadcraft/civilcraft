@@ -147,7 +147,7 @@ export function createStylesPanel(ctx) {
     }
 
     const x = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('pc.dlg.close'), 'data-pcs-close': '' }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
-    const dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id + '-h', 'data-pcs-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(22rem,calc(100vw - 2rem));inset:6rem auto auto 19rem' },
+    const dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id + '-h', 'data-pcs-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(22rem,calc(100vw - 2rem));inset:6rem auto auto 19rem' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: id + '-h' }, t('pcs.title')), x),
         el('div', { className: 'cv-dlg-body', style: 'display:grid;gap:.5rem;max-height:calc(100vh - 12rem);overflow:auto' },
           list,

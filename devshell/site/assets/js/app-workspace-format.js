@@ -176,7 +176,7 @@ export const BLOCKS = Object.freeze({
     quick: cmds(LIMITS.list), inventory: bool,   // quick: the well-known actions or any registry command id (0.10 UI.8)
     menus: flag, switcher: flag, find: flag, pins: flag } },   // 0.10 UI.8 / UI.24: the absolute top (app-block-titlebar.js): the Craft menu, the layout switcher, Find, up to six pinned options
   ribbon: { places: ['top', 'stage-top', 'window'], needs: ['ribbon'], opts: {   // the app's ribbon (tabs → groups → large and small tools), a File menu
-    file: (v) => list(v, isAction, LIMITS.list), collapse: bool, collapsed: bool, tearOff: bool, tools: readRibbonTools, when: readWhen, more: flag, slots: flag, contextual: flag } },   // more, slots, contextual: UI.11 (app-block-ribbonx.js)   // tools (v2): the tabs, groups and tools; collapsed: starts folded to its tabs (needs collapse)
+    file: (v) => list(v, isAction, LIMITS.list), tab: (v) => (typeof v === 'string' && PART_RE.test(v) ? v : undefined), collapse: bool, collapsed: bool, tearOff: bool, tools: readRibbonTools, when: readWhen, more: flag, slots: flag, contextual: flag } },   // more, slots, contextual: UI.11 (app-block-ribbonx.js)   // tools (v2): the tabs, groups and tools; collapsed: starts folded to its tabs (needs collapse)
   options: { places: ['top', 'bottom', 'stage-top', 'stage-bottom'], needs: [], opts: {   // what the running tool asks for, or what to do next
     commands: (v) => list(v, isAction, LIMITS.list) } },
   toolbar: { places: ['none', 'stage-top', 'stage-bottom'], needs: ['toolbar'], opts: {} },   // the app's own toolbar (every toolbar style, Arrange, lock)

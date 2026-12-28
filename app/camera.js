@@ -7,9 +7,10 @@
  *   cam.view() / proj() / viewProj()      4×4 column-major (OpenGL clip space, like three.js)
  *   cam.project(p) → [x, y, depth] | null screen pixels from the top-left; null behind the eye
  *   cam.ray(x, y) → {o, d}                the pick ray through a pixel (d unit)
- *   cam.orbit(dx, dy, pivot?) · pan(dx, dy, at?) · zoomAt(factor, x, y, pivot?) · fit(bbox) · standard(name)
+ *   cam.orbit(dx, dy, pivot?, style?) · pan(dx, dy, at?) · zoomAt(factor, x, y, pivot?) · fit(bbox) · standard(name)
  *   cam.orbitSpeed / panSpeed               1 = as before; the app's settings scale drags with them
  *   cam.toJSON() / set(json)              {eye, target, fov, persp, height} (scenes)
+ *   cam.orbitStyle 'upright' (default) | 'free' | 'vertical' (MW.1782): how a drag turns the view
  * Z is up. Parallel projection shows the same area the perspective view shows at the target.
  */
 import { add, sub, mul, dot, cross, len, norm, dist, mmul, rayPlane } from './vec.js';
@@ -37,6 +38,7 @@ export class Camera {
     this.orbitSpeed = 1;      // 0.7.1: how far a drag turns / slides the view (the viewer's setting, not saved with scenes)
     this.panSpeed = 1;
     this.up = null;           // MW.23: optional camera up (a rolled view matched to a photo); null = blue up, as always
+    this.orbitStyle = 'upright';   // MW.1782: the viewer's setting, not saved with scenes
   }
   setSize(w, h) { this.w = Math.max(1, w); this.h = Math.max(1, h); }
   get aspect() { return this.w / this.h; }
@@ -100,7 +102,9 @@ export class Camera {
    * Turn the view by a drag of dx, dy pixels (× orbitSpeed). With a `pivot` (0.7.1: the point under the cursor) the view
    * turns about that point, so it stays where it is on screen; without one it turns about the target (the view centre).
    */
-  orbit(dx, dy, pivot = null) {
+  orbit(dx, dy, pivot = null, style = this.orbitStyle) {
+    if (style === 'free') { this.orbitFree(dx, dy, pivot); return; }
+    if (style === 'vertical') { this.orbitVertical(dx, pivot); return; }
     this.up = null;   // turning the view leaves a matched (rolled) camera
     const k = 0.008 * this.orbitSpeed;
     const off = sub(this.eye, this.target);
@@ -123,6 +127,30 @@ export class Camera {
     e = turnAbout(e, side, pitch - pitch0); tg = turnAbout(tg, side, pitch - pitch0);
     this.eye = add(pivot, e);
     this.target = add(pivot, tg);
+  }
+  /**
+   * MW.1782 free turning: about the view's own side and up axes, one turn about the axis at right angles to the drag.
+   * No pole to stop at, and the roll a curved drag makes is kept in `up`.
+   */
+  orbitFree(dx, dy, pivot = null) {
+    const angle = 0.008 * this.orbitSpeed * Math.hypot(dx, dy);
+    if (!(angle > 0)) return;
+    const { x, y } = this.axes();
+    const axis = norm(add(mul(x, -dy), mul(y, -dx)));
+    const c = pivot || this.target;
+    if (pivot) this.target = add(c, turnAbout(sub(this.target, c), axis, angle));
+    this.eye = add(c, turnAbout(sub(this.eye, c), axis, angle));
+    this.up = squareTo(turnAbout(y, axis, angle), norm(sub(this.eye, this.target)));
+  }
+  /** MW.1782 around the vertical only: the sideways part of the drag turns about blue; heights and the tilt stay. */
+  orbitVertical(dx, pivot = null) {
+    const a = -dx * 0.008 * this.orbitSpeed;
+    if (!a) return;
+    const c = pivot || this.target, cs = Math.cos(a), sn = Math.sin(a);
+    const spin = (p) => { const u = p[0] - c[0], v = p[1] - c[1]; return [c[0] + cs * u - sn * v, c[1] + sn * u + cs * v, p[2]]; };
+    this.eye = spin(this.eye);
+    if (pivot) this.target = spin(this.target);
+    if (this.up) this.up = [cs * this.up[0] - sn * this.up[1], sn * this.up[0] + cs * this.up[1], this.up[2]];
   }
   /** Slide the view by dx, dy pixels (× panSpeed); `at` (0.7.1: the point under the cursor) moves with the cursor, else the target does. */
   pan(dx, dy, at = null) {
@@ -182,9 +210,44 @@ function turnAbout(v, u, a) {
   return add(add(mul(v, c), mul(cross(u, v), s)), mul(u, dot(u, v) * (1 - c)));
 }
 
+/** v made square to the unit view axis z (unit length); v itself when it lies along z. */
+function squareTo(v, z) {
+  const w = sub(v, mul(z, dot(v, z)));
+  return len(w) < 1e-9 ? v.slice() : norm(w);
+}
+
+/** The screen-up direction of a camera given as {eye, target, up?}. */
+function screenUp(j) {
+  const c = new Camera();
+  c.eye = j.eye; c.target = j.target; c.up = j.up || null;
+  return c.axes().y;
+}
+
+/**
+ * MW.1782 Level view: brings a rolled camera back to blue up, the eye and the target held. → null when the camera holds
+ * no roll of its own, else step(k) for k from 0 to 1 (k = 1 drops `up`).
+ */
+export function levelSteps(cam) {
+  if (!cam.up) return null;
+  const { y, z } = cam.axes();
+  const level = screenUp({ eye: cam.eye, target: cam.target });
+  const angle = Math.atan2(dot(cross(y, level), z), dot(y, level));
+  return (k) => { cam.up = k >= 1 ? null : turnAbout(y, z, angle * k); };
+}
+
 /** Camera halfway between two saved cameras (scene transitions): eye and target move in straight lines. */
 export function lerpCam(a, b, t) {
   const s = t * t * (3 - 2 * t);
   const l = (p, q) => add(p, mul(sub(q, p), s));
-  return { eye: l(a.eye, b.eye), target: l(a.target, b.target), fov: a.fov + (b.fov - a.fov) * s, persp: s < 0.5 ? a.persp : b.persp };
+  const out = { eye: l(a.eye, b.eye), target: l(a.target, b.target), fov: a.fov + (b.fov - a.fov) * s, persp: s < 0.5 ? a.persp : b.persp };
+  // MW.1782: a rolled camera at either end keeps its roll: `up` turns by the shortest arc from one end to the other
+  if (s >= 1) { if (b.up) out.up = b.up.slice(); }
+  else if (a.up || b.up) {
+    const ua = screenUp(a), ub = screenUp(b), view = norm(sub(out.eye, out.target));
+    let axis = cross(ua, ub);
+    const angle = Math.atan2(len(axis), dot(ua, ub));
+    axis = len(axis) < 1e-9 ? view : norm(axis);
+    out.up = squareTo(turnAbout(ua, axis, angle * s), view);
+  }
+  return out;
 }

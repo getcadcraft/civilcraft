@@ -333,8 +333,6 @@ class BlockOut {
 }
 
 export function layoutR2004(parts, version) {
-  const { code, maint } = VERSION_INFO[version];
-  const CODEPAGE = 30;
   // AcDb:AcDbObjects: RL 0x0DCA then the objects (20); the object map's offsets are relative to this section.
   const { source: objData, map } = objectsSection(parts.objects);
   const sections = [
@@ -355,6 +353,21 @@ export function layoutR2004(parts, version) {
   // section ids: "" is 0, the rest count down in section-map order (4.5)
   const mapOrder = [...(parts.acds ? ['AcDb:AcDsPrototype_1b'] : []), 'AcDb:Preview', 'AcDb:SummaryInfo', 'AcDb:RevHistory', 'AcDb:AcDbObjects', 'AcDb:ObjFreeSpace', 'AcDb:Template',
     'AcDb:Handles', 'AcDb:Classes', 'AcDb:AuxHeader', 'AcDb:Header'];
+  return packSections(sections, mapOrder, version, parts.preview);
+}
+
+// Reuse the page writer without regenerating the object stream or handle map.
+// Physical section order and section-map order need not agree.
+export function repackSections(c, original) {
+  const physical = [...c.layout].sort((a, b) => a.address - b.address);
+  const sections = physical.map(({ name, compressed, maxSize, address }) =>
+    [name, c.sections[name], compressed, maxSize, address]);
+  return packSections(sections, c.layout.map((s) => s.name), c.version, null, original);
+}
+
+function packSections(sections, mapOrder, version, preview, original = null) {
+  const { code, maint } = VERSION_INFO[version];
+  const CODEPAGE = 30;
   const ids = new Map(mapOrder.map((n, i) => [n, mapOrder.length - i]));
 
   const out = new BlockOut();
@@ -363,9 +376,11 @@ export function layoutR2004(parts, version) {
   const descs = [];                                            // section map entries
   let pageId = 0;
   const pad32 = () => { while (out.pos % 0x20) out.RC(MAGIC[out.pos % 0x100]); };
-  for (const [name, data0, compressed, maxSize0] of sections) {
+  for (const [name, data0, compressed, maxSize0, address] of sections) {
+    // Previews, summaries and application metadata may store absolute offsets.
+    if (original && compressed === 1 && out.pos !== address) return null;
     const late = data0 === PREVIEW_LATE;   // ORS.19: the preview with a picture, laid out now that its file offset is known; one page, as AutoCAD's
-    const data = late ? previewSection(parts.preview, out.pos + 32) : data0;
+    const data = late ? previewSection(preview, out.pos + 32) : data0;
     const maxSize = late ? Math.max(maxSize0, (data.length + 0x1F) & ~0x1F) : maxSize0;
     const id = ids.get(name);
     const desc = { name, size: data.length, maxSize, compressed, id, pages: [] };
@@ -457,6 +472,11 @@ export function layoutR2004(parts, version) {
   const enc = plain.map((b, i) => b ^ MAGIC[i]);
   out.raw(enc);
 
+  if (original) {
+    const header = original.slice(0, 0x100);
+    header.set(enc, 0x80);
+    return out.bytes(header);
+  }
   const head = new ByteWriter(0x100);
   head.raw([...version].map((ch) => ch.charCodeAt(0)));
   head.raw([0, 0, 0, 0, 0]); head.RC(maint); head.RC(3);

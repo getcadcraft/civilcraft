@@ -63,6 +63,7 @@
  *   api.log(...)           console.info with the add-on's id
  *   api.help(topics)       add compiled help topics to the help panel (done for you when addon.json has "help")
  *   api.renderEngines.register(def) / .remove(id)   (1.4, 0.8 RE.7, needs engine.run) a render engine; see ADDONS-SPEC § 16
+ *   api.assistant.ask(text)  (MW.1399) a question to the person's own assistant through the Ask box; manifest permission "assistant"
  *   api.tools.add / granted   (1.6, MW.599) assistant tools, only where the host page has a tool hub (window.ccAddonTools); ADDONS-SPEC § 11
  *   api.ui.panelTab · api.rules · api.model   (1.4, 0.8 REG.1 step 4) the host APIs every app shares — see sharedApi below and hostApi()
  *   api.model.pickPoint({ prompt, signal })   (1.7, 0.14 MW.507; only where the app's model host has it: PartCraft, ModelCraft — check typeof first) asks the person
@@ -112,8 +113,11 @@ export function apiParts(v) {
   return m ? [Number(m[1]), Number(m[2] || 0)] : null;
 }
 
-/** Check a manifest for this app and API. → {ok, manifest (normalised), reason, detail}. */
-export function checkManifest(raw, { app, apiVersion }) {
+/** MW.1612: what a .ts add-on is told outside developer mode (and a signed one always: a Library package is never compiled in the browser). */
+export const TS_REFUSED = 'TypeScript add-ons are packed to JavaScript before they are added; see the add-on guide';   // i18n-ignore (a developer's message; no new shell words)
+
+/** Check a manifest for this app and API. → {ok, manifest (normalised), reason, detail}. ts: an entry may end .ts (developer mode, a package added in this browser). */
+export function checkManifest(raw, { app, apiVersion, ts = false }) {
   const bad = (reason, detail) => ({ ok: false, reason, detail: detail || '', manifest: raw && typeof raw === 'object' ? raw : null });
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return bad('manifest', 'addon.json is not an object');
   const m = {};
@@ -137,7 +141,7 @@ export function checkManifest(raw, { app, apiVersion }) {
     if (raw.entry !== undefined) return bad('manifest', 'entry');
     m.kind = 'lang';
   } else {
-    if (typeof raw.entry !== 'string' || !/^(\.\/)?[A-Za-z0-9_][A-Za-z0-9_./-]*\.m?js$/.test(raw.entry) || raw.entry.includes('..') || raw.entry.includes('//')) return bad('manifest', 'entry');
+    if (typeof raw.entry !== 'string' || !/^(\.\/)?[A-Za-z0-9_][A-Za-z0-9_./-]*\.(m?js|ts)$/.test(raw.entry) || /\.d\.ts$/.test(raw.entry) || raw.entry.includes('..') || raw.entry.includes('//')) return bad('manifest', 'entry');
     m.entry = raw.entry.replace(/^\.\//, '');
   }
   // langFor: [{addon: "<id>", lang: "./pid/"}] — language files this add-on lays over ANOTHER add-on's strings (adds a language, fixes words).
@@ -186,6 +190,7 @@ export function checkManifest(raw, { app, apiVersion }) {
   if (!m.apps.includes(app)) return { ok: false, reason: 'app', detail: m.apps.join(', '), manifest: m };
   if (!have || need[0] !== have[0]) return { ok: false, reason: need[0] > (have ? have[0] : 0) ? 'api-newer' : 'api-older', detail: m.api, manifest: m };
   if (need[1] > have[1]) return { ok: false, reason: 'api-newer', detail: m.api, manifest: m };
+  if (!ts && /\.ts$/.test(m.entry || '')) return { ok: false, reason: 'ts', detail: TS_REFUSED, manifest: m };
   return { ok: true, manifest: m, reason: '', detail: '' };
 }
 
@@ -377,7 +382,16 @@ export function readVendorPins(doc = typeof document !== 'undefined' ? document 
   } catch { return null; }
 }
 
-export async function linkPackage(files, { createURL = (b) => URL.createObjectURL(b), revokeURL = (u) => URL.revokeObjectURL(u), external = null, stable = null, pins = null } = {}) {
+export async function linkPackage(files, { createURL = (b) => URL.createObjectURL(b), revokeURL = (u) => URL.revokeObjectURL(u), external = null, stable = null, pins = null, compile = null } = {}) {
+  // MW.1612: .ts files are code only where the caller hands over the compiler (developer mode, a package added in this browser): each becomes its .js
+  // (addons-ts.js), imports between them included, and the .ts path keeps answering with the same URL (the manifest's entry may name it)
+  if (compile && Object.keys(files).some((p) => /\.ts$/.test(p) && !/\.d\.ts$/.test(p))) {
+    const c = await compile(files);
+    const out = await linkPackage(c.files, { createURL, revokeURL, external, pins });
+    for (const [from, to] of Object.entries(c.renamed)) out.urls[from] = out.urls[to];
+    out.tsErrors = c.errors;
+    return out;
+  }
   const isJs = (p) => /\.m?js$/.test(p);
   const text = {};
   const dec = typeof TextDecoder === 'function' ? new TextDecoder() : null;   // PERF.58: a sync decode of the bytes already in memory; Blob.text() per file was ~20 ms of hvac's start
@@ -528,6 +542,55 @@ export function jobsHost(urlFor, { workerUrl = null, makeWorker = null } = {}) {
 }
 
 // ------------------------------------------------------------------ api.ownData (add-on API 1.5, 0.12 EC.23)
+
+/**
+ * MW.1399 (ADDONS-SPEC § 26): api.assistant for one add-on whose manifest lists "assistant". A thin pass to the page's Ask box (window.ccAsk):
+ * the question goes where the person's own questions go, shows in that box's history, and runs under the same permissions and limits. The add-on
+ * gets no key, no address and no choice of model. `source` = () → the box (tests pass one).
+ *   await ask(text) → { state: 'answer', text } | { state: 'waiting', onAnswer(fn) → off() } | { state: 'none' } | { state: 'failed', message }
+ * onAnswer's fn gets one { state: 'answer', text } or { state: 'failed', message } when a connected assistant has replied or the question ended.
+ */
+export const ASSISTANT_PERMISSION = 'assistant';
+export const ASSISTANT_LIMIT = 2000;   // the Ask box cuts a question there (ai-ask.js LIMITS.question)
+/** MW.1503: what the person's own engine says about itself ({ model, local }), {} when it says nothing. Studio's entry wins, as in app-ai-ownkey.js. */
+export function engineFacts(list = g.ccAskEngines) {
+  try {
+    const p = Array.isArray(list) ? list.find((x) => x && x.id === 'studio') || list.find((x) => x && x.id === 'own-ai-key') : null;
+    const i = p && typeof p.info === 'function' ? p.info() : null;
+    return i && i.model ? { model: String(i.model).slice(0, 80), local: i.local === true } : {};
+  } catch { return {}; }
+}
+
+export function assistantHost(e, source = null) {
+  const page = () => (source ? source() : g.ccAsk) || null;
+  const ended = (q) => (!q ? { state: 'failed', message: '' } : q.state === 'answered' ? { state: 'answer', text: String(q.answer || ''), ...(q.route === 'engine' ? engineFacts() : {}) }
+    : q.state === 'no_route' ? { state: 'none' } : q.state === 'failed' || q.state === 'cancelled' ? { state: 'failed', message: String(q.error || '') } : null);
+  return {
+    limit: ASSISTANT_LIMIT,
+    async ask(text) {
+      const p = page();
+      if (typeof text !== 'string' || !text.trim()) throw new Error('assistant.ask: a question is needed');
+      if (!p || typeof p.ask !== 'function' || (typeof p.state === 'function' && !p.state().attached)) return { state: 'none' };
+      let q;
+      try { q = await p.ask(text); } catch (err) { return { state: 'failed', message: String((err && err.message) || err) }; }
+      const box = p.box, done = ended(q);
+      if (done) return done;
+      if (!box || typeof box.on !== 'function') return { state: 'failed', message: '' };
+      return {
+        state: 'waiting',
+        onAnswer(fn) {
+          let off = null, over = false;
+          const stop = () => { over = true; if (off) { off(); off = null; } };
+          const look = () => { if (over) return; const r = ended(box.get(q.id)); if (r) { stop(); fn(r); } };
+          off = box.on(look);
+          if (e && Array.isArray(e.cleanups)) e.cleanups.push(stop);
+          look();   // it may have been answered in the meantime
+          return stop;
+        },
+      };
+    },
+  };
+}
 
 /**
  * FX.1331 (ADDONS-SPEC § TeamWork): api.live for one add-on, over whatever TeamWork session this window is in. Safe to call with
@@ -751,6 +814,7 @@ export class AddonLoader {
     this.packages = o.packages || packageStore();
     this.storage = o.storage !== undefined ? o.storage : (() => { try { return g.localStorage || null; } catch { return null; } })();
     this.hostBase = String(o.hostBase || new URL('../', this.base));   // where the app's own modules (host:) and its bundled engines (engine:) live: the build folder
+    this.askSource = o.askSource || null;   // () → the page's Ask box; window.ccAsk without it (MW.1399)
     this.liveSource = o.liveSource || null;   // () → host.live; window.ccLive without it (FX.1331)
     if (!this.hostBase.endsWith('/')) this.hostBase += '/';
     this.ownDataOpts = { fetchFn: typeof o.fetchFn === 'function' ? o.fetchFn : null, sessionStore: o.sessionStore || null };   // api.ownData (tests pass a fake fetch and sessionStorage)
@@ -864,7 +928,7 @@ export class AddonLoader {
   /** Every add-on found, in load order. */
   list() {
     return [...this.entries.values()].map((e) => ({ id: e.id, name: e.manifest ? e.manifest.name : e.id, version: e.manifest ? e.manifest.version : '',
-      source: e.source, state: e.state, reason: e.reason, detail: e.detail, manifest: e.manifest, reloadNeeded: !!e.reloadNeeded, newer: e.newer || null }));
+      source: e.source, state: e.state, reason: e.reason, detail: e.detail, manifest: e.manifest, reloadNeeded: !!e.reloadNeeded, newer: e.newer || null, tsErrors: e.tsErrors || [] }));
   }
 
   /** Find, check and activate everything. Never throws. */
@@ -942,6 +1006,7 @@ export class AddonLoader {
         if (!trusted && !this.devMode) { e.state = 'refused'; e.reason = 'unsigned'; }
         else if (!trusted) e.unsigned = true;
         e.verified = trusted;   // PERF.58 part 2: only a package that passed the check on this start may take the stable-URL path
+        if (trusted && /\.ts$/.test(e.manifest.entry || '')) { e.state = 'refused'; e.reason = 'ts'; e.detail = TS_REFUSED; }   // MW.1612: a signed package is never compiled here
       }
       if (e.state === 'refused' && e.reason === 'app') { notHere.push(e); continue; }
       // Owner 2026-12-14 (BimCraft kept running Revit reader 0.1.6 after 0.1.8 was stored, reload after reload): one add-on can have two records here
@@ -955,7 +1020,7 @@ export class AddonLoader {
   }
 
   entryFor(raw, { source, root = null, pkg = null, key }) {
-    const r = checkManifest(raw, { app: this.app, apiVersion: this.apiVersion });
+    const r = checkManifest(raw, { app: this.app, apiVersion: this.apiVersion, ts: source === 'installed' && this.devMode });
     const id = r.manifest && typeof r.manifest.id === 'string' && ID_RE.test(r.manifest.id) ? r.manifest.id : source + ':' + key;
     const e = { id, source, root, pkg, manifest: r.manifest, state: r.ok ? 'ready' : 'refused', reason: r.reason, detail: r.detail, cleanups: [], mod: null };
     if (r.ok) {
@@ -1043,6 +1108,8 @@ export class AddonLoader {
       ...((e.manifest.permissions || []).includes(OWNDATA_PERMISSION) ? { ownData: ownDataHost({ app: this.app, ...this.ownDataOpts }) } : {}),
       // FX.1331: only an add-on whose manifest lists "live": this window's TeamWork session (liveHost below)
       ...((e.manifest.permissions || []).includes(LIVE_PERMISSION) ? { live: liveHost(e, this.liveSource) } : {}),
+      // MW.1399: only an add-on whose manifest lists "assistant": a question to the assistant the person set up, through the page's Ask box (assistantHost below)
+      ...((e.manifest.permissions || []).includes(ASSISTANT_PERMISSION) ? { assistant: assistantHost(e, this.askSource) } : {}),
       // FX.647: only an add-on whose manifest lists "jobs.run"; its own modules in a worker (addon-job-worker.js beside this file)
       ...((e.manifest.permissions || []).includes(JOBS_PERMISSION) ? { jobs: jobsHost((p) => this.urlOf(e, p), { workerUrl: this.jobWorkerUrl, makeWorker: this.makeJobWorker }) } : {}),
     };
@@ -1082,10 +1149,18 @@ export class AddonLoader {
     };
   }
 
+  /** MW.1612: .ts → .js with the vendored compiler, fetched at this moment only (addons-ts.js beside this file). */
+  async compileTs(files, opts) {
+    const T2 = await (this.tsModule || import('./addons-ts.js'));
+    return T2.compilePackage(files, opts);
+  }
+
   /** Import and activate one add-on; on any failure switch it off with the reason. */
   async activate(e) {
     if (e.state === 'active') return true;
+    const LOG = g.ccAboutLog, logStep = LOG?.step?.(LOG.word('shell.actlog.step.addon', { name: e.manifest?.name || e.id }));   // MW.1481
     const fail = (reason, error) => {
+      logStep?.fail(error);
       e.state = 'failed';
       e.reason = reason;
       e.detail = (error && (error.message || String(error))) || '';
@@ -1104,6 +1179,7 @@ export class AddonLoader {
       if (e.source === 'installed' && !e.linked) {
         const env = e.verified ? this.pkgEnv() : null;
         e.linked = await linkPackage(e.pkg.files || {}, { external: this.externalFor(e.manifest), pins: this.vendorPins,
+          compile: !e.verified && this.devMode ? (f) => this.compileTs(f) : null,
           stable: env ? { ...env, meta: { id: e.id, version: e.manifest.version, installedAt: e.pkg.installedAt || 0 }, probe: e.manifest.entry, signature: e.pkg.signature || null, onFallback: (err) => { try { console.info('[add-ons] ' + e.id + ': stable URLs not used (' + ((err && err.message) || err) + ')'); } catch { /* no console */ } } } : null });
       }
       if (typeof g.ccAddonLicenseGate === 'function') { const why = await g.ccAddonLicenseGate(e.id); if (why) return fail('license', new Error(why)); }   // a paid item's code does not load without a live entitlement (AL.15)
@@ -1112,8 +1188,11 @@ export class AddonLoader {
         this.scheduleCacheWrite(e);
         if ([...this.entries.values()].some((t) => t.state === 'active' && e.manifest.langFor.some((x) => x.addon === t.id))) e.reloadNeeded = true;
         this.changed();
+        logStep?.end();
         return true;
       }
+      e.tsErrors = (e.linked && e.linked.tsErrors) || [];
+      if (e.tsErrors.length) this.changed();   // MW.1612: listed on the add-on's row; the add-on still loads
       const entryUrl = this.urlOf(e, e.manifest.entry);
       if (!entryUrl) return fail('entry', new Error(e.manifest.entry));
       e.mod = await this.importer(entryUrl);
@@ -1138,6 +1217,7 @@ export class AddonLoader {
       e.detail = '';
       this.scheduleCacheWrite(e);
       this.changed();
+      logStep?.end();
       return true;
     } catch (error) {
       return fail(e.mod ? 'activate' : 'import', error);
@@ -1232,11 +1312,12 @@ export class AddonLoader {
 
   /** Install (or update) a package {manifest, files: {path: Blob|string}, signature?, source?}. → {ok, reason}. */
   async installPackage(pkg) {
-    const r = checkManifest(pkg && pkg.manifest, { app: this.app, apiVersion: this.apiVersion });
+    const ts = this.devMode && !(pkg && pkg.signature);   // MW.1612: .ts only in developer mode, never from a signed Library package
+    const r = checkManifest(pkg && pkg.manifest, { app: this.app, apiVersion: this.apiVersion, ts });
     if (!r.ok) return { ok: false, reason: r.reason, detail: r.detail };
     if (!pkg.files || typeof pkg.files !== 'object' || !(r.manifest.entry in pkg.files)) return { ok: false, reason: 'entry' };
     for (const p of Object.keys(pkg.files)) if (p.includes('..') || p.startsWith('/') || /^[a-z]+:/i.test(p)) return { ok: false, reason: 'files', detail: p };
-    try { const ext = this.externalFor(r.manifest); await linkPackage(pkg.files, { createURL: () => 'blob:check', revokeURL: () => {}, external: async (s) => { await ext(s); return 'blob:check'; } }); } catch (e) { return { ok: false, reason: 'link', detail: e.message }; }
+    try { const ext = this.externalFor(r.manifest); await linkPackage(pkg.files, { compile: ts ? (f) => this.compileTs(f, { check: false }) : null, createURL: () => 'blob:check', revokeURL: () => {}, external: async (s) => { await ext(s); return 'blob:check'; } }); } catch (e) { return { ok: false, reason: 'link', detail: e.message }; }
     await this.packages.put({ id: r.manifest.id, manifest: pkg.manifest, files: pkg.files, signature: pkg.signature || null, source: pkg.source || null, installedAt: Date.now() });
     return { ok: true, id: r.manifest.id, reloadNeeded: true };
   }
@@ -1297,7 +1378,7 @@ export class AddonLoader {
     };
     const m = a.manifest || {};
     const on = a.state === 'active' || a.state === 'ready';
-    const status = a.state === 'refused' ? T('shell.addons.refused.' + (a.reason || 'manifest'), { app: this.appName, api: a.detail, apps: a.detail })
+    const status = a.state === 'refused' ? (a.reason === 'ts' ? TS_REFUSED : T('shell.addons.refused.' + (a.reason || 'manifest'), { app: this.appName, api: a.detail, apps: a.detail }))
       : a.state === 'failed' ? T('shell.addons.failed', { reason: a.detail || a.reason })
         : a.state === 'off' && a.reason === 'failed' ? T('shell.addons.failed.before')
           : a.reloadNeeded ? T('shell.addons.reload')
@@ -1306,7 +1387,9 @@ export class AddonLoader {
     const box = el('input', { type: 'checkbox', id, 'data-addon-toggle': a.id, disabled: a.state === 'refused' });
     box.checked = on;
     box.addEventListener('change', async () => { box.disabled = true; await this.setEnabled(a.id, box.checked); });
-    const perms = (m.permissions || []).map((p) => { const k = 'shell.addons.perm.' + p; const v = T(k); return v === k ? (p === LIVE_PERMISSION ? 'TeamWork' : p) : v; });   // a product name: no new shell words while it is lab-only
+    const perms = (m.permissions || []).map((p) => { const k = 'shell.addons.perm.' + p; const v = T(k); return v === k ? (p === LIVE_PERMISSION ? 'TeamWork' : p) : v; })   // a product name: no new shell words while it is lab-only
+      // MW.1503: with a model server on this computer as the assistant, the line says that nothing leaves the computer
+      .map((v, i) => ((m.permissions || [])[i] === ASSISTANT_PERMISSION && engineFacts().local ? v + ' ' + T('shell.addons.perm.assistant.local') : v));
     // Owner 2026-12-20: ONE add-ons section (Settings > Account), not two. The row is the whole add-on: the switch, name and version, what the account can do with it
     // (rowExtras: update badge, pin, channel, Remove, set by app-addons-account.js), the status when something is wrong, and the license, source, permissions and
     // description folded away behind "About this add-on".
@@ -1324,6 +1407,10 @@ export class AddonLoader {
         el('label', { class: 'shell-check', for: id }, box, ' ', el('strong', {}, a.name), ' ', el('span', { class: 'shell-addon-ver' }, a.version)),
         extras.length ? el('span', { class: 'shell-addon-acts' }, ...extras) : null),
       status ? el('p', { class: 'shell-addon-status', role: 'status' }, status) : null,
+      // MW.1612: the type errors of a TypeScript add-on in developer mode (it loads all the same): the first 20 as file:line message
+      (a.tsErrors || []).length ? el('ul', { class: 'shell-addon-status shell-addon-ts', 'data-addon-ts': true, role: 'status' },
+        ...a.tsErrors.slice(0, 20).map((x) => el('li', {}, x.file + ':' + x.line + ' ' + x.message)),
+        a.tsErrors.length > 20 ? el('li', {}, 'and ' + (a.tsErrors.length - 20) + ' more') : null) : null,   // i18n-ignore (developer mode only)
       about);
   }
 }

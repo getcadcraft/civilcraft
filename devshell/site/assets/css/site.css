@@ -223,7 +223,7 @@ html.cc-phone body.app-shell main [data-hint] { padding: .5rem .75rem; font-size
 html.cc-phone body.app-shell main [data-hint] > :is(ul, ol) { display: none; }
 html.cc-phone body.app-shell main [data-hint] :is(.shell-hint-pair, .shell-hint-never) { margin-top: .5rem; }
 html.cc-phone body.app-shell main [data-hint] .shell-recent { margin-top: .5rem; gap: .25rem; }
-html.cc-phone body.app-shell main [data-hint] :is(.shell-recent-views, .shell-recent-thumb, .shell-recent-note, .shell-recent-note-input, .shell-recent-where, .shell-recent-foot, .shell-recent-said) { display: none; }
+html.cc-phone body.app-shell main [data-hint] :is(.shell-recent-findbox, .shell-recent-found, .shell-recent-sortbox, .shell-recent-views, .shell-recent-thumb, .shell-recent-note, .shell-recent-note-input, .shell-recent-where, .shell-recent-foot, .shell-recent-said) { display: none; }
 html.cc-phone body.app-shell main [data-hint] .shell-recent-h { font-size: inherit; }
 html.cc-phone body.app-shell main [data-hint] .shell-recent-row:nth-child(n+4) { display: none; }
 html.cc-phone body.app-shell main [data-hint] .shell-recent-tiles { display: block; padding-top: 0; }
@@ -757,41 +757,40 @@ a.status-chip:hover, a.status-chip:focus-visible { background: var(--ink); color
   padding: .7rem .8rem; min-height: 3rem; line-height: 1.4;
 }
 .form-cc textarea { min-height: 7.5rem; resize: vertical; }
-/* A dropdown's arrow (the owner, 2026-12-08: "the site drawn arrows, but make them respond properly: > = closed state, v = opened state").
-   Drawn here, so it is the same in every browser and in both themes: a small solid arrow at the right end that points RIGHT while the list
-   is closed and DOWN while it is open (:open: a browser that cannot say so keeps the closed arrow). --dd-s is half the arrow's long side,
-   --dd-x its distance from the end: a place that needs the arrow elsewhere sets those two, never the background itself. */
+/* A dropdown's arrow (the owner, 2026-12-26: "all dropdowns should have a down triangle, not a rotating triangle"; it replaces the
+   right-closed / down-open arrow of 2026-12-08). Drawn here, so it is the same in every browser and in both themes: a small solid arrow at
+   the right end that points DOWN, open or closed. --dd-s is half the arrow's long side, --dd-x its distance from the end: a place that
+   needs the arrow elsewhere sets those two, never the background itself. */
 .select-cc, .form-cc select, .form-select {
   appearance: none; -webkit-appearance: none; padding-right: 2.5rem; --dd-s: .375rem; --dd-x: 1.0625rem;
-  background-image: linear-gradient(45deg, var(--ink) 50%, transparent 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
-  background-position: right var(--dd-x) top calc(50% - var(--dd-s) / 2), right var(--dd-x) top calc(50% + var(--dd-s) / 2);
-  background-size: var(--dd-s) var(--dd-s); background-repeat: no-repeat;
-}
-:is(.select-cc, .form-cc select, .form-select):open {
-  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
-  background-position: right calc(var(--dd-x) + var(--dd-s) / 2) top 50%, right calc(var(--dd-x) - var(--dd-s) / 2) top 50%;
+  background-image: var(--dd-arrow);
+  background-position: right var(--dd-x) top 50%;
+  background-size: calc(var(--dd-s) * 2) var(--dd-s); background-repeat: no-repeat;
 }
 /* Every dropdown of an APP page takes that arrow, whatever class it has or has not (about 640 showed the browser's own arrow and about 550
    the drawn one), in the compact size of an app's controls. A list box (multiple, or a size) is not a dropdown. The weight and the
    !important are deliberate: a place's `background:` or `padding:` must not be able to take the arrow away or put text under it. */
 body.app-shell select:not([multiple], [size]):not([hidden]), body.app-shell select[size="1"]:not([multiple]):not([hidden]) {
   appearance: none !important; -webkit-appearance: none !important; --dd-s: .25rem; --dd-x: .5rem; padding-inline-end: 1.25rem !important;
-  background-image: linear-gradient(45deg, var(--ink) 50%, transparent 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%) !important;
-  background-position: right var(--dd-x) top calc(50% - var(--dd-s) / 2), right var(--dd-x) top calc(50% + var(--dd-s) / 2) !important;
-  background-size: var(--dd-s) var(--dd-s) !important; background-repeat: no-repeat !important;
+  background-image: var(--dd-arrow) !important;
+  background-position: right var(--dd-x) top 50% !important;
+  background-size: calc(var(--dd-s) * 2) var(--dd-s) !important; background-repeat: no-repeat !important;
 }
-body.app-shell select:not([multiple], [size]):not([hidden]):open, body.app-shell select[size="1"]:not([multiple]):not([hidden]):open {
-  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%) !important;
-  background-position: right calc(var(--dd-x) + var(--dd-s) / 2) top 50%, right calc(var(--dd-x) - var(--dd-s) / 2) top 50% !important;
-}
-/* a right-to-left language: the arrow sits at the left end and points left while closed */
+/* a right-to-left language: the arrow sits at the left end */
 html[dir="rtl"] body.app-shell select:not([multiple], [size]):not([hidden]) {
-  background-image: linear-gradient(135deg, transparent 50%, var(--ink) 50%), linear-gradient(45deg, transparent 50%, var(--ink) 50%) !important;
-  background-position: left var(--dd-x) top calc(50% - var(--dd-s) / 2), left var(--dd-x) top calc(50% + var(--dd-s) / 2) !important;
+  background-position: left var(--dd-x) top 50% !important;
 }
-html[dir="rtl"] body.app-shell select:not([multiple], [size]):not([hidden]):open {
-  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%) !important;
-  background-position: left calc(var(--dd-x) - var(--dd-s) / 2) top 50%, left calc(var(--dd-x) + var(--dd-s) / 2) top 50% !important;
+/* The open list, current choice tinted in the app's color (owner 2026-12-26). app-select.js puts .cc-pick on a dropdown while it is used. */
+@supports (appearance: base-select) {
+  body.app-shell select.cc-pick:not([multiple], [size]):not([hidden]), body.app-shell select.cc-pick:not([multiple], [size]):not([hidden])::picker(select) { appearance: base-select !important; }
+  body.app-shell select.cc-pick:not([multiple], [size]):not([hidden]) { display: inline-flex; align-items: center; white-space: nowrap; overflow: hidden; }
+  body.app-shell select.cc-pick:not([multiple], [size]):not([hidden])::picker-icon { display: none; }
+  body.app-shell select.cc-pick:not([multiple], [size]):not([hidden])::picker(select) { background: var(--sheet-2); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 18px rgb(0 0 0 / .18); padding: .15rem 0; max-height: min(24rem, 60vh); }
+  body.app-shell select.cc-pick:not([multiple], [size]):not([hidden]) option { padding: .2rem .6rem; min-height: 0; gap: 0; }
+  body.app-shell select.cc-pick:not([multiple], [size]):not([hidden]) option::checkmark { display: none; }
+  body.app-shell select.cc-pick:not([multiple], [size]):not([hidden]) option:hover, body.app-shell select.cc-pick:not([multiple], [size]):not([hidden]) option:focus-visible { background: color-mix(in srgb, var(--ink) 8%, var(--sheet-2)); }
+  body.app-shell select.cc-pick:not([multiple], [size]):not([hidden]) option:checked { background: color-mix(in srgb, var(--btn, var(--action)) 18%, var(--sheet-2)); }
+  body.app-shell select.cc-pick:not([multiple], [size]):not([hidden]) option:checked:hover, body.app-shell select.cc-pick:not([multiple], [size]):not([hidden]) option:checked:focus-visible { background: color-mix(in srgb, var(--btn, var(--action)) 28%, var(--sheet-2)); }
 }
 .form-cc input:focus-visible, .form-cc select:focus-visible, .form-cc textarea:focus-visible, .form-control:focus, .form-select:focus {
   outline: 2px solid var(--action); outline-offset: 1px; border-color: var(--ink); box-shadow: none;

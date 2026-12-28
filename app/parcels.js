@@ -38,12 +38,13 @@ const wrap = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 export function cleanParcel(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.pts)) return null;
   const pts = o.pts.filter((p) => p && fin(p.x) && fin(p.y) && Math.abs(p.x) < 1e9 && Math.abs(p.y) < 1e9).slice(0, MAX_CORNERS)
-    .map((p) => (fin(p.b) && p.b !== 0 && Math.abs(p.b) <= 1 ? { x: p.x, y: p.y, b: p.b } : { x: p.x, y: p.y }));
+    .map((p) => ({ x: p.x, y: p.y, ...(fin(p.b) && p.b !== 0 && Math.abs(p.b) <= 1 ? { b: p.b } : {}), ...(p.h ? { h: 1 } : {}) }));   // h: the side that starts here is not drawn (s-3194)
   if (pts.length < 2 || (pts.length === 2 && !pts.some((p) => p.b))) return null;
   const pob = String(o.pob ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
   const style = /^(lot|row|ease|open|ps\d{1,16})$/.test(o.style) ? o.style : null;   // parcel-styles.js; none = Standard
   const members = cleanMembers(o.members);
-  return { id: /^r\d{1,16}$/.test(String(o.id)) ? String(o.id) : null, name: String(o.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) || 'Parcel', pts, ...(pob ? { pob } : {}), ...(style ? { style } : {}), ...styleKeys(o), ...(members ? { members } : {}) };
+  const xs = /^(rw|pl|none)$/.test(o.xs) ? o.xs : null;   // the symbol its lines take in cross sections (xs-bounds.js); none stored = by its styles
+  return { id: /^r\d{1,16}$/.test(String(o.id)) ? String(o.id) : null, name: String(o.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) || 'Parcel', pts, ...(pob ? { pob } : {}), ...(style ? { style } : {}), ...styleKeys(o), ...(xs ? { xs } : {}), ...(members ? { members } : {}) };
 }
 /** The most parcels one joined parcel keeps. */
 export const MAX_MEMBERS = 200;
@@ -226,7 +227,7 @@ export function flattenOutline(pts, sag) {
   return out;
 }
 /** Whether two sides of a closed outline cross each other (touching does not count). */
-function crosses(q) {
+export function crosses(q) {
   const n = q.length, seg = q.map((a, i) => { const b = q[(i + 1) % n]; return { i, a, b, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) }; }).sort((u, v) => u.x0 - v.x0);
   const side = (a, b, p) => { const v = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x), e = 1e-9 * (Math.hypot(b.x - a.x, b.y - a.y) || 1); return v > e ? 1 : v < -e ? -1 : 0; };
   for (let i = 0; i < n; i++) {
@@ -362,7 +363,8 @@ export function rightOfWay(al, { left, right, sta0 = null, sta1 = null, tol = RO
 // ------------------------------------------------------------------ corners and sides, joined parcels (0.16 MW.1061)
 /** How near two points, or a point and a side, must be to count as the same / on it. */
 export const EDIT_TOL = ROW_TOL;
-const clonePts = (pts) => pts.map((p) => (p.b ? { x: p.x, y: p.y, b: p.b } : { x: p.x, y: p.y }));
+const keep = (p) => ({ x: p.x, y: p.y, ...(p.b ? { b: p.b } : {}), ...(p.h ? { h: 1 } : {}) });
+const clonePts = (pts) => pts.map(keep);
 const clonePcl = (p) => JSON.parse(JSON.stringify(p));
 const near = (p, q, tol = EDIT_TOL) => Math.hypot(p.x - q.x, p.y - q.y) <= tol;
 /** The same outline run the other way round from the same first corner (a side's bulge changes sign with its direction). */
@@ -421,7 +423,7 @@ function tidyRing(pts) {
   }
   return out;
 }
-const outOf = (pts) => pts.map((p) => (p.b ? { x: p.x, y: p.y, b: p.b } : { x: p.x, y: p.y }));
+const outOf = (pts) => pts.map(keep);
 const sagOf = (pts) => Math.max(ROW_TOL, Math.sqrt(parcelArea(pts) || 1) / 200);
 /** The new outline of an edit is good when its sides do not cross and it still runs the same way round. */
 function sound(was, now) {
@@ -449,7 +451,7 @@ export function addCorner(parcel, side, at) {
   const [h1, h2] = cutEdge(e, [s]);
   const out = clonePts(pts);
   if (h1.bu) out[side].b = h1.bu; else delete out[side].b;
-  out.splice(side + 1, 0, h2.bu ? { x: h2.a.x, y: h2.a.y, b: h2.bu } : { x: h2.a.x, y: h2.a.y });
+  out.splice(side + 1, 0, { x: h2.a.x, y: h2.a.y, ...(h2.bu ? { b: h2.bu } : {}), ...(out[side].h ? { h: 1 } : {}) });
   return { ok: true, parcel: edited(parcel, out), index: side + 1 };
 }
 
@@ -630,6 +632,7 @@ export function parcelLabels(parcel, { units = 'ft', unitPerMm = 1 } = {}) {
   const len = (v) => labelLength(v, units);
   const ccw = signedArea(pts) > 0;   // the outside is to the right of travel for a counter-clockwise outline
   for (const c of cs) {
+    if (c.from.h) continue;   // s-3194: a side left open (a right of way's end line) or not drawn: no line, no label
     if (c.kind === 'line') items.push({ layer: 'V-PROP', kind: 'poly', pts: [c.from, c.to] });
     else {
       const a0 = Math.atan2(c.from.y - c.c.y, c.from.x - c.c.x), a1 = Math.atan2(c.to.y - c.c.y, c.to.x - c.c.x);

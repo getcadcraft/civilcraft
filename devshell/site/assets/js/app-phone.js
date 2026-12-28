@@ -443,9 +443,9 @@
   function barFit() {
     var appBar = document.querySelector('.app-bar');
     if (!appBar) return;
-    var sig = appBar.clientWidth + '|' + appBar.querySelectorAll('[hidden]').length + '|' + appBar.children.length + '|' + appBar.textContent.length + '|' + (root.classList.contains('cc-phone') ? 1 : 0) + '|' + (root.getAttribute('data-ui-size') || '') + '|' + (root.style.getPropertyValue('--shell-ui') || '');
+    var sig = appBar.clientWidth + '|' + appBar.querySelectorAll('[hidden]').length + '|' + appBar.children.length + '|' + appBar.textContent.length + '|' + (root.classList.contains('cc-phone') ? 1 : 0) + '|' + (root.getAttribute('data-ui-size') || '') + '|' + (root.style.getPropertyValue('--shell-ui') || '') + '|' + appBar.style.paddingLeft + appBar.style.paddingRight;   /* 0.17 FX.1396: room kept for the window buttons (app-wco.js) */
     if (sig === barSig) return;
-    root.classList.remove('cc-bar-narrow', 'cc-bar-tight');
+    root.classList.remove('cc-bar-narrow', 'cc-bar-tight', 'cc-bar-wrap');
     // 0.9 FX.89 (owner 2026-11-06, CadCraft at ~1330 px: Help sat on top of the Lab badge): the bar's name block shrinks instead of the bar
     // overflowing, so scrollWidth alone said "fits". Crowded = the bar overflows, the name block is clipped, or two neighbours overlap.
     var crowded = function () {
@@ -465,6 +465,8 @@
       // stage 1: icons only (the buttons keep their titles); stage 2: fold Find, Paper/Model and the rest into the More menu
       root.classList.add('cc-bar-tight');
       if (crowded()) { root.classList.add('cc-bar-narrow'); }
+      // 0.17 FX.1396: still too full even folded (the window buttons' room taken, or a tablet or fold width): a second line beats buttons over the name
+      if (crowded()) root.classList.add('cc-bar-wrap');
     }
     barSig = sig;
   }
@@ -571,7 +573,7 @@
     var PALM_MS = 600, PALM_PX = 40, TAP_MS = 400, TAP_LAND_MS = 200, TAP_MOVE = 12;
     var penDown = false, penAt = -1e9, last = { pressure: 0, tiltX: 0, tiltY: 0, twist: 0, hover: false };
     var dropped = new Set(), penOwn = new Set(), held = new Map(), passed = new Set();
-    var tap = null, eatMenuAt = -1e9, replaying = false;
+    var tap = null, eatMenuAt = -1e9, eatAuxAt = -1e9, menuOwn = null, auxOwn = null, replaying = false;
     var now = function () { return performance.now(); };
     var stageOf = function () { return classify().stage; };
     function inStage(t) { var st = stageOf(); return !!(st && t && t.nodeType === 1 && st.contains(t)); }
@@ -631,12 +633,20 @@
     window.addEventListener('pointerdown', function (e) {
       if (replaying) return;
       if (e.pointerType === 'pen') {
+        // MW.1707: a press an app made itself (PartCraft: the pen held still, sent as a right press) is not the person's button
+        if (e.ccMade) return;
         seen(); record(e); penDown = true;
+        // one command per press: a second "down" for a press still held runs nothing
+        if (penOwn.has(e.pointerId)) { swallow(e); return; }
         if (!inStage(e.target)) return;
-        var eraser = e.button === 5 || (e.buttons & 32) !== 0, barrel = e.button === 2;
-        var what = eraser ? choice('pen.eraser', P.eraser) : barrel ? choice('pen.side', P.side) : 'app';
-        if (what === 'off') { swallow(e); penOwn.add(e.pointerId); if (barrel) eatMenuAt = now(); return; }
-        if (what !== 'app') { swallow(e); penOwn.add(e.pointerId); if (barrel) eatMenuAt = now(); act(what); }
+        // button 0 is the tip, 2 the side (barrel) button, 5 the eraser end; 1, 3 and 4 are what a second barrel button reports
+        var eraser = e.button === 5 || (e.buttons & 32) !== 0, barrel = e.button === 2, second = e.button === 1 || e.button === 3 || e.button === 4;
+        var what = eraser ? choice('pen.eraser', P.eraser) : barrel ? choice('pen.side', P.side) : second ? choice('pen.barrel2', 'app') : 'app';
+        if (what === 'app') return;
+        swallow(e); penOwn.add(e.pointerId);
+        if (barrel) { eatMenuAt = now(); menuOwn = e.pointerId; }
+        if (second) auxOwn = e.pointerId;
+        if (what !== 'off') act(what);
         return;
       }
       if (e.pointerType !== 'touch' || !inStage(e.target)) return;
@@ -651,7 +661,8 @@
     }, true);
     window.addEventListener('pointermove', function (e) {
       if (replaying) return;
-      if (e.pointerType === 'pen') { record(e); if (penOwn.has(e.pointerId)) swallow(e); return; }
+      // (a move with nothing pressed means the lift was missed: the next press counts again)
+      if (e.pointerType === 'pen') { record(e); if (penOwn.has(e.pointerId)) { if (e.buttons === 0) { penOwn.delete(e.pointerId); menuOwn = auxOwn = null; } else swallow(e); } return; }
       if (e.pointerType !== 'touch') return;
       if (dropped.has(e.pointerId)) { swallow(e); return; }
       tapMove(e);
@@ -661,7 +672,11 @@
     function ended(e) {
       if (replaying) return;
       if (e.pointerType === 'pen') {
+        if (e.ccMade) return;
         record(e); penDown = false;
+        // the menu some systems open on the button's release is the press's too, however long it was held
+        if (menuOwn === e.pointerId) { menuOwn = null; eatMenuAt = now(); }
+        if (auxOwn === e.pointerId) { auxOwn = null; eatAuxAt = now(); }
         if (penOwn.delete(e.pointerId)) swallow(e);
         return;
       }
@@ -674,7 +689,11 @@
     window.addEventListener('pointerup', ended, true);
     window.addEventListener('pointercancel', ended, true);
     // the side button's own right click, after the shell took the press
-    window.addEventListener('contextmenu', function (e) { if (now() - eatMenuAt < 800) { eatMenuAt = -1e9; swallow(e); } }, true);
+    window.addEventListener('contextmenu', function (e) { if (!e.ccMade && (menuOwn !== null || now() - eatMenuAt < 800)) { eatMenuAt = -1e9; swallow(e); } }, true);
+    // MW.1707: nor the middle click or the browser's Back / Forward a second barrel button also means
+    ['mousedown', 'mouseup', 'auxclick'].forEach(function (type) {
+      window.addEventListener(type, function (e) { if ((e.button === 1 || e.button === 3 || e.button === 4) && (auxOwn !== null || now() - eatAuxAt < 800)) swallow(e); }, true);
+    });
     // a pen hovering out of range: the palm window starts from then
     window.addEventListener('pointerleave', function (e) { if (e.pointerType === 'pen') penAt = now(); }, true);
 

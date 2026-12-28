@@ -109,8 +109,17 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-vtable td .cv-row { display: block; }
 .cv-vtable .cv-rowbtns .cv-x { display: block; padding: .02rem .1rem; line-height: 1.1; }
 .cv-vtable .cv-pickcell .btn-line, .cv-vtable .cv-pickcell button { padding: .1rem .25rem; }
+.cv-vtable .cv-vsel { background: none; border: 1px solid transparent; border-radius: 3px; padding: 0; color: inherit; font: inherit; width: 100%; cursor: pointer; } .cv-vtable .cv-vsel[aria-pressed="true"] { border-color: var(--bs-primary, #2563eb); font-weight: 700; }
+.cv-vtable .cv-ep-tag { display: block; font-size: .85em; font-weight: 600; text-align: center; opacity: .8; }
 .cv-swatch { display: inline-block; width: .9rem; height: .9rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); vertical-align: -2px; margin-right: .35rem; }
 .cv-legend { margin-top: .6rem; font-size: .8125rem; display: grid; gap: .1rem; font-variant-numeric: tabular-nums; }
+.cv-aspect { display: grid; gap: .35rem; }
+.cv-aspect-flat { display: flex; align-items: center; gap: .35rem; margin: 0; }
+.cv-aspect-flat .cv-input { width: 4.5rem; }
+.cv-aspect-table { width: 100%; border-collapse: collapse; }
+.cv-aspect-table th, .cv-aspect-table td { padding: .05rem .2rem; font-weight: 400; text-align: end; white-space: nowrap; }
+.cv-aspect-table th:first-child { text-align: start; }
+.cv-aspect-table thead th, .cv-aspect-table tfoot th, .cv-aspect-table tfoot td { font-weight: 600; }
 .cv-vol { display: grid; grid-template-columns: auto 1fr; gap: .2rem .75rem; font-size: .9375rem; margin: .35rem 0 0; }
 .cv-vol dt { color: var(--ink-2); }
 .cv-vol dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -341,6 +350,8 @@ summary.cv-toggle::-webkit-details-marker { display: none; }
 .cv-gisv-unknown { margin-top: .5rem !important; }
 .cv-gisv-unknown legend { margin-bottom: .25rem; }
 .cv-gisv-what { margin: 0; }
+.cv-sv-layers { max-height: 13rem; overflow-y: auto; }
+.cv-sv-why { color: var(--danger, #b3261e); }
 .cv-gisv-extra:empty, .cv-gisv-extra > :empty { display: none; }
 .cv-gisv-extra { margin-top: .75rem; border-top: var(--pen-1) solid var(--line); }
 
@@ -471,6 +482,11 @@ dialog.cv-inarea[open]:not(:modal) { z-index: 6; }   /* over the empty drawing's
 .cv-tpl-use .cv-select { max-width: 100%; }
 .cv-badge { display: inline-block; margin-left: .4rem; padding: 0 .35rem; font-size: .8em; border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
 .cv-tpl-thumb { width: 8rem; }
+/* The list's spacing: room round each row, a gap before the check badge and between a row's buttons */
+.cv-tpl-dlg [data-tpl-list] td { padding: .5rem .6rem; vertical-align: middle; }
+.cv-tpl-dlg [data-tpl-list] .cv-badge { margin-inline-start: .6rem; }
+.cv-tpl-dlg [data-tpl-list] .cv-note { margin-top: .2rem; }
+.cv-tpl-acts > div { display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: .5rem; white-space: nowrap; }
 .cv-tpl-thumb .cv-tpl-canvas { max-width: none; }
 
 /* 0.9 SU.1080 GIS analysis panel (gis-analysis-ui.js): a panel that does not block the plan, so the selection stays in view */
@@ -604,6 +620,11 @@ summary.cv-tool { position: relative; }
 .cv-tn-sum .cv-input { flex: 1 1 8rem; min-width: 6rem; }
 .cv-tn-stats { flex: 1 0 100%; order: 5; min-width: 0; font-size: .8125rem; color: var(--ink-2); text-align: left; overflow-wrap: anywhere; }   /* FX.776: on its own line under the name */
 .cv-tn-sum { position: relative; }
+.cv-tn[data-ix][open] { padding: 0 .5rem .5rem; }
+.cv-tn[data-ix] > .cv-tn-sum { margin: 0 -.5rem; }
+.cv-tn[data-ix] > * + * { margin-top: .5rem; }
+.cv-tn[data-ix] .cv-tn > summary { padding: .3rem .5rem; }
+.cv-tn[data-ix] .cv-tn > ul { margin: 0; padding: 0 .5rem .4rem; }   /* s-3311: an intersection corridor's card */
 /* FX.776: the shell turns every fold's summary into a one-line block that is cut with an ellipsis (app-shell.css). A terrain's row holds a rename box and buttons, so it was cut to "..." and
    the typed text vanished. More specific than that rule: the row is a wrapping flex row again (the caret is still the shell's, at the right). */
 .cv-tnx details.cv-tn > summary.cv-tn-sum { display: flex; flex-wrap: wrap; align-items: center; overflow: visible; text-overflow: clip; white-space: normal; padding-right: 1.6rem; }
@@ -781,3 +802,12 @@ div.cv-tnx { display: block; }   /* the explorer is a panel (role dialog), not a
 /* s-3037: a Display check box with its element style beside it (below it where the panel is narrow) */
 .cv-es-check { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; min-width: 0; }
 .cv-es-check .cv-select { flex: 1 1 6rem; min-width: 0; max-width: 100%; }
+/* A terrain's "Shown on its own": one column of names, one column of pickers and numbers */
+.cv-tn-group[data-tn-own] > .cv-es-check { display: grid; grid-template-columns: 11rem minmax(0, 1fr); align-items: center; gap: .5rem; }
+.cv-tn-group[data-tn-own] > .cv-check, .cv-tn-group[data-tn-own] .cv-es-check > .cv-check { margin: 0; }
+.cv-tn-group[data-tn-own] > .cv-tf-f { display: grid; grid-template-columns: 11rem 6rem; align-items: center; gap: .5rem; }
+
+/* MW.1324: the description keys table has a Layer column: the dialog is wider so every column shows and Use keeps its words */
+.cv-dialog.cv-codes { width: min(62rem, calc(100vw - 2rem)); }
+.cv-codes .cv-table-wrap { overflow-x: auto; }
+.cv-codes .cv-table td:nth-child(3) .cv-select { min-width: 7.5rem; }

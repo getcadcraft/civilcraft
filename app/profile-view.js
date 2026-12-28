@@ -225,6 +225,8 @@ export class ProfileView {
     this.drawPoints(C);
 
     // labels
+    const an = looks.activeAnnot || {};   // s-3194: the profile color styles of the VPI, VPC and VPT points and labels
+    this.drawOtherAnnot(C, d, looks);
     ctx.font = '600 11.5px ' + LABEL_FONT;
     if (prof && prof.pvis.length >= 2) {
       ctx.fillStyle = C.fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -236,10 +238,9 @@ export class ProfileView {
       });
       for (const c of prof.curves) {
         const a = this.toScreen(c.bvc, c.zBvc), b = this.toScreen(c.evc, c.zEvc), v = this.toScreen(c.pvi, c.zPvi);
-        ctx.strokeStyle = C.fg; ctx.lineWidth = 1; ctx.beginPath();
-        for (const q of [a, b]) { ctx.moveTo(q.x, q.y - 8); ctx.lineTo(q.x, q.y + 8); }
-        ctx.stroke();
-        ctx.fillStyle = C.ink;
+        ctx.lineWidth = 1;
+        for (const [q, look] of [[a, an.vpcPoint], [b, an.vptPoint]]) { ctx.strokeStyle = look?.color || C.fg; ctx.beginPath(); ctx.moveTo(q.x, q.y - 8); ctx.lineTo(q.x, q.y + 8); ctx.stroke(); }
+        ctx.fillStyle = an.vpcData?.color || C.ink;
         // label on the outside of the curve, or inside when there is no room
         let up = c.kind === 'crest';
         let ly = up ? Math.min(v.y, a.y, b.y) - 16 : Math.max(v.y, a.y, b.y) + 16;
@@ -258,10 +259,10 @@ export class ProfileView {
     // PVIs
     pv.forEach((v, i) => {
       const s = this.toScreen(v.sta, v.z), sel = d.sel === i, hov = d.hover === i;
-      ctx.lineWidth = sel ? 2.4 : 1.6; ctx.strokeStyle = sel ? C.action : C.fg; ctx.fillStyle = C.bg;
+      ctx.lineWidth = sel ? 2.4 : 1.6; ctx.strokeStyle = sel ? C.action : an.vpiPoint?.color || C.fg; ctx.fillStyle = C.bg;
       ctx.beginPath(); ctx.arc(s.x, s.y, sel || hov ? 6 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (sel || pv.length <= 8) {
-        ctx.fillStyle = C.ink2; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = '11px ' + LABEL_FONT;
+        ctx.fillStyle = an.vpiData?.color || C.ink2; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = '11px ' + LABEL_FONT;
         ctx.fillText(t('pv.pvi', { sta: formatStation(v.sta, u), z: fixed(v.z, 2) }), s.x, s.y + 9);
       }
     });
@@ -279,6 +280,29 @@ export class ProfileView {
     if (this.cantH()) this.drawCant(C);   // 0.7.1 71.26
   }
 }
+
+/** s-3194: the VPI, VPC and VPT points and labels of the other profiles whose line has a "Profile <color>" style, above their
+ *  points (the active profile's are below), so two profiles are annotated on one grid. */
+ProfileView.prototype.drawOtherAnnot = function drawOtherAnnot(C, d, looks) {
+  const ctx = this.ctx, u = d.units;
+  ctx.save();
+  for (const q of d.profiles || []) {
+    const an = !q.active && looks.annot?.[q.id];
+    if (!an || !q.profile || q.profile.pvis.length < 2) continue;
+    const col = (k) => an[k]?.color || C.pcol(q.color);
+    ctx.lineWidth = 1;
+    for (const c of q.profile.curves) {
+      for (const [sta, z, k] of [[c.bvc, c.zBvc, 'vpcPoint'], [c.evc, c.zEvc, 'vptPoint']]) { const s = this.toScreen(sta, z); ctx.strokeStyle = col(k); ctx.beginPath(); ctx.moveTo(s.x, s.y - 8); ctx.lineTo(s.x, s.y + 8); ctx.stroke(); }
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = '11px ' + LABEL_FONT;
+    for (const v of q.profile.pvis) {
+      const s = this.toScreen(v.sta, v.z);
+      ctx.strokeStyle = col('vpiPoint'); ctx.lineWidth = 1.6; ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (q.profile.pvis.length <= 8) { ctx.fillStyle = col('vpiData'); ctx.fillText(t('pv.pvi', { sta: formatStation(v.sta, u), z: fixed(v.z, 2) }), s.x, s.y - 9); }
+    }
+  }
+  ctx.restore();
+};
 
 /** 0.7.1 71.26: the cant band under the profile — each rail's height over the profile (left solid, right dashed, mm), the curves'
  *  applied cant written at the full-cant stretch, at the same stations as the profile above. */
@@ -305,7 +329,7 @@ ProfileView.prototype.drawCant = function drawCant(C) {
 ProfileView.prototype.drawFeatures = function drawFeatures(C) {
   const ctx = this.ctx, d = this.data, P = this.plot;
   for (const f of d.features || []) {
-    const col = f.id === d.featSel ? C.action : C.fl;
+    const col = f.id === d.featSel ? C.action : d.looks?.features?.[f.id]?.color || C.fl;
     ctx.font = '600 11px ' + LABEL_FONT;
     for (const r of f.runs) {
       const m = r[Math.floor(r.length / 2)], s = this.toScreen(m.sta, m.z);

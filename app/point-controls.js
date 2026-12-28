@@ -123,6 +123,31 @@ export function cleanPc(raw) {
   return rates ? { rates } : null;
 }
 
+// ------------------------------------------------------------------------------------------------- the super table as a file of its own
+/** The super elevation table as CSV, one row per station: rate,name,station,slope_percent,transition. Stations in the alignment's stationing. */
+export function ratesToCsv(rates) {
+  const q = (s) => (/[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
+  const out = ['rate,name,station,slope_percent,transition'];   // i18n-ignore: file columns
+  for (const r of rates || []) for (const row of r.rows) out.push([r.key, q(r.name || ''), String(row.sta), String(Math.round(row.v * 1e8) / 1e6), row.tr || 'linear'].join(','));
+  return out.join('\n') + '\n';
+}
+/** A CSV table (untrusted) → rates, or null when it holds none. Rows of a rate are put in station order. */
+export function ratesFromCsv(text) {
+  const by = new Map();
+  const lines = String(text ?? '').slice(0, 2e6).split(/\r?\n/);
+  for (const line of lines.slice(1)) {
+    const f = [];
+    for (const m of line.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)) { f.push(m[1].startsWith('"') ? m[1].slice(1, -1).replace(/""/g, '"') : m[1]); if (!m[2]) break; }
+    const [key, name, sta, pct, tr] = f.map((x) => x.trim());
+    if (!key || sta === '' || pct === '' || sta === undefined || pct === undefined) continue;
+    let r = by.get(key);
+    if (!r) by.set(key, (r = { key, ...(name ? { name } : {}), rows: [] }));
+    r.rows.push({ sta: Number(sta), v: Number(pct) / 100, ...(tr && tr !== 'linear' ? { tr } : {}) });
+  }
+  for (const r of by.values()) r.rows.sort((a, b) => a.sta - b.sta);
+  return cleanRates([...by.values()]);
+}
+
 // ------------------------------------------------------------------------------------------------- the super table
 /** The cross slope of one rate at a station (rise / run toward the right); null with no rows. */
 export function rateValueAt(rate, sta) {

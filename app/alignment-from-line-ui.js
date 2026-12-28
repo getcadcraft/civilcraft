@@ -172,7 +172,7 @@ export function createAlignmentFromLine(ctx) {
         el('strong', {}, sta), ' ', noteText(q), ' ',
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-alfl-zoom': '', 'aria-label': t('alfl.zoom.at', { sta }), onclick: () => { ctx.select({ kind: 'alignment', id }); ctx.fit({ minX: q.at.x - pad, minY: q.at.y - pad, maxX: q.at.x + pad, maxY: q.at.y + pad }); } }, t('alfl.zoom')));
     })));
-    panel = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'cv-alfl-nh', 'data-alfl-notes': '', 'data-popfit': 'off', open: '' },
+    panel = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'cv-alfl-nh', 'data-alfl-notes': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: 'cv-alfl-nh' }, t('alfl.places', { n: notes.length })), close),
         el('div', { className: 'cv-dlg-body' }, el('p', { className: 'cv-note' }, t('alfl.places.of', { name })), list,
           rows.length > 200 ? el('p', { className: 'cv-note' }, t('alfl.more', { n: rows.length - 200 })) : ''),

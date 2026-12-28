@@ -227,7 +227,26 @@ export async function run({ ok, close, section, APP }) {
     const o2 = exportObj(model2);
     ok(o2.report.faces === 7 && o2.report.brushed >= 1, 'a face with two colors is written as two triangles', String(o2.report.faces));
   }
+
+  section('color preview on the selection: what is shown, and the size limit');
+  {
+    const { paintPreviewPlan, PREVIEW_MAX_FACES } = await import(path.join(APP, 'paint-preview-plan.js'));
+    const model = new M.Model(), sq = (x) => [[x, 0, 0], [x + 1, 0, 0], [x + 1, 1, 0], [x, 1, 0]];
+    M.addPolygon(model.root, sq(0));
+    const comp = model.newDef('component', 'c');
+    M.addPolygon(comp, sq(0)); M.addPolygon(comp, sq(2));
+    const a = model.place(model.root, comp.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 0, 1]);
+    const fid = [...model.root.faces.keys()][0], text = JSON.stringify(model.toJSON());
+    ok(PREVIEW_MAX_FACES === 20000, 'the limit is 20,000 faces');
+    ok(paintPreviewPlan(model, [], [], '#c0392b') === null, 'nothing selected: no preview');
+    const p = paintPreviewPlan(model, [], [{ t: 'f', id: fid }, { t: 'i', id: a }], '#c0392b');
+    ok(p.n === 3 && p.faces.length === 1 && p.insts.length === 1 && p.dflt === null, 'one face and one copy: 3 faces', String(p.n));
+    ok(paintPreviewPlan(model, [], [{ t: 'i', id: a }], null, 1).over === 2, 'above the limit: no preview');
+    ok(paintPreviewPlan(model, [a], [{ t: 'f', id: [...comp.faces.keys()][0] }], null).chain.length === 1, 'inside an open component: its placement is in the chain');
+    ok(JSON.stringify(model.toJSON()) === text, 'planning writes nothing');
+  }
 }
+
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public_html/assets/apps/modelcraft/dev');

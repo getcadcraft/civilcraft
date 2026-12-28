@@ -5,7 +5,7 @@
  * pieces to draw: a mesh in the file's length unit, the matrix that places it in the world (file units, Z up) and a
  * colour. Representation items read: mapped items (IfcRepresentationMap + IfcCartesianTransformationOperator), swept
  * solids and CSG primitives (geo-solid.js), breps and face sets (geo-brep.js), booleans, half-spaces and CSG trees
- * (geo-bool.js); openings (IfcRelVoidsElement) are cut from their element. Identical items shared through a
+ * (geo-bool.js); what is added to an element (IfcRelProjectsElement) is joined to it and openings (IfcRelVoidsElement) are cut from it. Identical items shared through a
  * representation map are built once (geometry ids are shared then).
  *
  *   const geo = new Geometry(file)            file = model.js IfcFile
@@ -22,6 +22,7 @@ import { extruded, revolved, sweptDisk, sweptArea, primitive } from './geo-solid
 import { brep, faceSet, surfaceModel, boundingBox, shellFaces } from './geo-brep.js';
 import { boolean, halfSpaceCut, hasManifold, subtractAll } from './geo-bool.js';
 import { mul, invert, I4 } from './geo-math.js';
+import { withCircleSegments } from './geo-curve.js';
 import { advancedBrep } from './geo-nurbs.js';
 import { sectionedSolid } from './geo-align.js';
 
@@ -30,7 +31,7 @@ const SKIP_IDS = new Set(['AXIS', 'FOOTPRINT', 'BOX', 'ANNOTATION', 'PROFILE', '
 const SOLID_TYPES = new Set(['SWEPTSOLID', 'ADVANCEDSWEPTSOLID', 'BREP', 'ADVANCEDBREP', 'CSG', 'CLIPPING', 'SURFACEMODEL', 'TESSELLATION', 'SOLIDMODEL', 'MAPPEDREPRESENTATION', 'BOUNDINGBOX', 'SECTIONEDSPINE', 'ADVANCEDSURFACE', 'SURFACE3D', 'CURVE3D']);
 // openings are cut from their elements and spaces are rooms (an app streams them on their own); everything else with a
 // body is drawn — products that only have 2D or axis representations give no pieces
-const DEFAULT_EXCLUDE = ['IFCOPENINGELEMENT', 'IFCSPACE'];
+const DEFAULT_EXCLUDE = ['IFCOPENINGELEMENT', 'IFCPROJECTIONELEMENT', 'IFCSPACE'];   // a projection is drawn as part of its element
 
 export const GEOM_ID_BASE = 2 ** 28;   // above any express ID a file uses in practice; geometry ids are ours
 
@@ -43,13 +44,14 @@ export class Geometry {
     this.itemGeom = new Map();       // item id → geomId (items whose mesh does not depend on the product)
     this.nextId = GEOM_ID_BASE;
     this.voids = null;
+    this.projs = null;
     this.tracking = false;           // 0.10 PERF.8 / 23: see sweep()
     this.fresh = []; this.shared = new Set(); this.direct = new Map();
   }
 
   get notes() { return this.g.notes; }
 
-  clear() { this.store.clear(); this.itemGeom.clear(); this.g.places.clear(); this.voids = null; }
+  clear() { this.store.clear(); this.itemGeom.clear(); this.g.places.clear(); this.voids = null; this.projs = null; }
 
   products({ types = null, exclude = DEFAULT_EXCLUDE } = {}) {
     const f = this.f, s = f.schema;
@@ -85,13 +87,22 @@ export class Geometry {
   /** Opening meshes of an element (one per opening item), in the element's own frame; null when it has none. */
   openings(pid, world) {
     if (!this.voids) this.voids = this.f.inverse('IFCRELVOIDSELEMENT', 'RelatingBuildingElement');
-    const rels = this.voids.get(pid);
+    return this.features(this.voids.get(pid), 'RelatedOpeningElement', world);
+  }
+
+  /** Meshes of what IfcRelProjectsElement adds to an element, in the element's own frame; null when nothing is. */
+  projections(pid, world) {
+    if (!this.projs) this.projs = this.f.inverse('IFCRELPROJECTSELEMENT', 'RelatingElement');
+    return this.features(this.projs.get(pid), 'RelatedFeatureElement', world);
+  }
+
+  features(rels, end, world) {
     if (!rels || !rels.length) return null;
     const g = this.g;
     const inv = invert(world) || I4();
     const out = [];
     for (const r of rels) {
-      const op = g.ref(g.a(r, 'RelatedOpeningElement'));
+      const op = g.ref(g.a(r, end));
       if (op === null) continue;
       const ow = g.placement(g.ref(g.a(op, 'ObjectPlacement')));
       const toLocal = mul(inv, ow);
@@ -112,8 +123,19 @@ export class Geometry {
     const raw = [];
     for (const rep of this.bodyReps(pid)) for (const it of g.refs(g.a(rep, 'Items'))) raw.push(...this.item(it, I4(), null, 0, false));
     if (!raw.length) return [];
-    const cuts = this.openings(pid, world);
+    const cuts = this.openings(pid, world), adds = this.projections(pid, world);
     const out = [];
+    if (adds) {   // body and what is added joined into one piece, the openings cut from the whole
+      let body = null;
+      for (const p of raw) {
+        const m = new Mesh().append(this.store.get(p.geomId) || p.mesh, p.matrix);
+        body = body ? this.join(body, m) : m;
+      }
+      for (const m of adds) body = this.join(body, m);
+      if (cuts) body = subtractAll(body, cuts, g) || body;
+      const id = this.keep(body);
+      return body.isEmpty ? [] : [{ geomId: id, matrix: world, color: raw[0].color || fallback || Styles.DEFAULT }];
+    }
     for (const p of raw) {
       const color = p.color || fallback || Styles.DEFAULT;
       if (cuts) {
@@ -129,6 +151,77 @@ export class Geometry {
       }
     }
     return out.filter((p) => !this.store.get(p.geomId).isEmpty);
+  }
+
+  /** a ∪ b; both kept as they are (overlapping) when no boolean engine can join them. */
+  join(a, b) {
+    const r = hasManifold() ? boolean('UNION', a, b, this.g) : null;
+    if (r) return r;
+    this.g.note('What is added to an element could not be joined to it and is drawn over it');
+    return new Mesh().append(a).append(b);
+  }
+
+  /**
+   * Figures of a product with curved parts as its true curves give them, whatever cuts it (openings, clippings, booleans, revolves):
+   * the shape is built with 72, 144 and 288 segments to a circle and the limit taken (the error falls with the square of the segment
+   * count). `figures(pieces [{pos, idx, matrix}], lengthUnit)` → {name: number}. Returns the limits of the names that change with the
+   * segment count and converge that way (the drawn mesh's own number stands for any other), or null: nothing curved.
+   */
+  trueFigures(pid, figures) {
+    if (!this.hasCurves(pid)) return null;
+    const at = (n) => withCircleSegments(n, () => {
+      // one finer builder per segment count, kept: it reads the file's styles and voids once, not once per element
+      this.fine = this.fine || new Map();
+      let fresh = this.fine.get(n);
+      if (!fresh) this.fine.set(n, fresh = new Geometry(this.f));
+      const out = figures(fresh.pieces(pid).map((p) => ({ ...fresh.mesh(p.geomId), matrix: p.matrix })), fresh.g.lengthUnit || 1);
+      fresh.clear();
+      return out;
+    });
+    const a = at(72), b = at(144), c = at(288), out = {};
+    for (const k of Object.keys(c)) {
+      const d1 = b[k] - a[k], d2 = c[k] - b[k];
+      if (!(c[k] > 0) || Math.abs(d2) <= 1e-10 * c[k]) continue;   // nothing that changes with the segment count
+      if (d1 / d2 > 3 && d1 / d2 < 5) out[k] = c[k] + d2 / 3;     // the square law (else: a cut that came out differently, say)
+    }
+    return out;
+  }
+
+  /** The volume (m³) from trueFigures, or null. */
+  trueVolume(pid) {
+    return this.trueFigures(pid, (pieces, u) => {
+      let v = 0;
+      for (const { pos, idx, matrix: m } of pieces) {
+        let sum = 0;
+        for (let i = 0; i < idx.length; i += 3) {
+          const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+          sum += (pos[a] * (pos[b + 1] * pos[c + 2] - pos[b + 2] * pos[c + 1]) - pos[a + 1] * (pos[b] * pos[c + 2] - pos[b + 2] * pos[c]) + pos[a + 2] * (pos[b] * pos[c + 1] - pos[b + 1] * pos[c])) / 6;
+        }
+        v += Math.abs(sum * (m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2])));
+      }
+      return { volume: v * u * u * u };
+    })?.volume ?? null;
+  }
+
+  /** Does the body, or an opening in it, name a curve or a round solid anywhere? */
+  hasCurves(pid) {
+    const g = this.g;
+    if (!this.voids) this.voids = this.f.inverse('IFCRELVOIDSELEMENT', 'RelatingBuildingElement');
+    const seen = new Set(), todo = [...this.bodyReps(pid)];
+    for (const r of this.voids.get(pid) || []) { const op = g.ref(g.a(r, 'RelatedOpeningElement')); if (op !== null) todo.push(...this.bodyReps(op)); }
+    if (!this.projs) this.projs = this.f.inverse('IFCRELPROJECTSELEMENT', 'RelatingElement');
+    for (const r of this.projs.get(pid) || []) { const op = g.ref(g.a(r, 'RelatedFeatureElement')); if (op !== null) todo.push(...this.bodyReps(op)); }
+    const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') { if ('ref' in v) todo.push(v.ref); else if ('value' in v) walk(v.value); } };
+    while (todo.length && seen.size < 4000) {
+      const id = todo.pop();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const t = g.t(id);
+      if (/CIRCLE|ELLIPSE|CIRCULAR|SPHERE|REVOLVED|SWEPTDISK|CYLINDRICAL/.test(t || '')) return true;
+      if (t === 'IFCINDEXEDPOLYCURVE' && JSON.stringify(this.f.params(id)).includes('IFCARCINDEX')) return true;   // straight outlines use it too
+      if (t !== 'IFCGEOMETRICREPRESENTATIONCONTEXT' && t !== 'IFCGEOMETRICREPRESENTATIONSUBCONTEXT') walk(this.f.params(id));
+    }
+    return false;
   }
 
   keep(mesh) { const id = this.nextId++; this.store.set(id, mesh); if (this.tracking) this.fresh.push(id); return id; }

@@ -280,7 +280,7 @@ export function createFilters(ctx) {
     const id = 'cv-tf-h';
     const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('tf.close'), 'data-tf-close': '' }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     const undo = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-undo': '', onclick: () => { P().undo(); } }, t('tn.undo'));
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx cv-tfx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id, 'data-tf-dialog': '', 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx cv-tfx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id, 'data-tf-dialog': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id }, t('tf.title')), close), el('div', { className: 'cv-dlg-body', 'data-tf-body': '' }), el('div', { className: 'cv-dlg-foot' }, undo)));
     close.onclick = () => shut();
     dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target === dlg) return; if (e.target.closest('button, summary, input, select, a, label')) e.stopPropagation(); });

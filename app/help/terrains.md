@@ -125,6 +125,10 @@ Any feature line can be in a terrain, and in more than one. The terrain uses the
 
 Curves go in as short straight pieces within 0.01 of the true curve. When you trim, extend, break or join a line, the terrain follows at once, and a piece cut off stays in the same terrains.
 
+## Ground fetched for an address
+
+In the United States, the add-on **Ground surface (USGS)** draws the ground round an address as the existing ground surface, without a file. See [Address to site](topic:address-to-site).
+
 ## What is not built
 
 - A mesh surface file other than LandXML and DXF 3D faces, and cut and fill between a terrain and the existing ground. Sections and the cut and fill map still use the proposed surface.

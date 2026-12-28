@@ -73,7 +73,7 @@ export function createSurveyTools(ctx) {
     const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('sy.close'), 'data-sy-close': '', onclick: closeFn }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     const body = el('div', { className: 'cv-dlg-body', style: 'display:grid;gap:.5rem' });
     const foot = el('div', { className: 'cv-actions', style: 'flex-wrap:wrap' });
-    const dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, [attr]: '', 'data-popfit': 'off', open: '', style: 'width:min(25rem,calc(100vw - 2rem));inset:' + inset },
+    const dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, [attr]: '', 'data-popfit': 'off', open: '', style: 'width:min(25rem,calc(100vw - 2rem));inset:' + inset },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t(titleKey)), close), body, foot));
     dlg.addEventListener('keydown', (e) => { if (e.target.closest('button, summary, input, select, a')) e.stopPropagation(); });
     ctx.root.append(dlg);

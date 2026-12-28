@@ -222,6 +222,8 @@ section('older files open and save as before');
 {
   // the released build (current) makes and saves the project; this build opens it and saves it again
   const REL = path.join(REPO, 'public_html/assets/apps/civilcraft/current');
+  if (!fs.existsSync(REL)) console.log('  note the released build (civilcraft/current) is not here (a one-app clone): the round trip with it is skipped');
+  else {
   const relMod = (f) => import(pathToFileURL(path.join(REL, f)).href);
   (await relMod('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(REL, 'lang/en.json'), 'utf8')) });
   const OLD = await relMod('project.js');
@@ -248,6 +250,7 @@ section('older files open and save as before');
   const newer = JSON.parse(JSON.stringify(P1.toJSON()));
   const o2 = OLD.Project.fromJSON(newer);
   ok(o2.project.state.alignments[0].corridor.on && o2.project.graded().items.length === 1, 'a file with templates still opens in the released build (it ignores the new keys and grades the assembly)');
+  }
   const j2 = JSON.parse(JSON.stringify(P1.toJSON()));
   j2.alignments[0].corridor.regions[0].R.uses.push({ tpl: 'tp99' }); j2.templates.push({ name: 1, points: 'x' });
   const r2 = PJ.Project.fromJSON(j2);

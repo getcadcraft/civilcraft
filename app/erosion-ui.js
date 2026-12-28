@@ -298,7 +298,7 @@ export function createErosion(ctx) {
     const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('tv.close'), 'data-ec-close': '', onclick: () => shut() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     const help = button(t('ec.help'), { 'data-ec-help': '' }, () => window.cadcraftHelp?.open('erosion-control'));
     const undo = button(t('ec.undo'), { 'data-ec-undo': '' }, () => { P().undo(); redraw(); });
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-ec-panel': '', 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-ec-panel': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('ec.title')), close),
         el('div', { className: 'cv-dlg-body', 'data-ec-body': '' }),
         el('div', { className: 'cv-dlg-foot' }, help, undo)));

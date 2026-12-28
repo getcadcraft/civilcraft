@@ -4,25 +4,17 @@
  * browser-laps.mjs — MW.501 in the real app at 1280 x 800: a 20 m concrete beam with four bottom bars, the lap pattern chosen in the
  * Concrete tab (equal steps -> staggered -> at positions), a zone with no laps, a zone no lap can avoid (reported with its place), the
  * drawing choices (ticks, mark), the file read back, undo, no console errors.
- *   node tools/detailcraft-test/browser-laps.mjs [--shots <dir>]   (root: a signed-in lab session)
+ *   tools/gpu-remote/run.sh --session <name> --lab -- tools/detailcraft-test/browser-laps.mjs [--shots <dir>]
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const BASE = 'https://getcadcraft.com';
+import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 const si = process.argv.indexOf('--shots');
 const SHOTS = si > 0 ? process.argv[si + 1] : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' — ' + d : '')); } };
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const lab = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/shell-test/admin.php'), 'session'], { encoding: 'utf8' })).cookie.split('=');
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
+const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
 await ctx.addInitScript(() => { window.showOpenFilePicker = undefined; window.showSaveFilePicker = undefined; });
 const page = await ctx.newPage();
@@ -34,7 +26,7 @@ const settle = () => page.waitForTimeout(200);
 const shot = async (n) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, n + '.png') }); };
 const item = () => dc(() => { const it = window.detailcraft.rcBuild.items[0]; return { laps: it.res.laps.filter((l) => l.role === 'bot').map((l) => ({ at: l.at, n: l.n, provided: l.provided, req: l.req })), marks: it.res.marks.length, issues: it.res.lapIssues, checks: it.checks.filter((c) => c.status === 'fail').map((c) => c.code), lens: [...new Set(it.res.groups.filter((g) => g.role === 'bot').map((g) => Math.round(g.length)))] }; });
 try {
-  await ctx.addCookies([{ name: lab[0], value: lab.slice(1).join('='), domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await ctx.addCookies(labCookie());
   await page.goto(`${BASE}/lab/detailcraft?space=paper`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => !!window.detailcraft && !!window.detailcraft.rc);
   const id = await dc(() => window.detailcraft.model.change('beam', (tx) => tx.addRc({ kind: 'beam', a: [0, 0, 0], b: [20000, 0, 0], ends: { top: 'straight', bot: 'straight' }, bot: { bar: '#7', n: 4 } })));

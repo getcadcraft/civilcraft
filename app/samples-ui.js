@@ -48,7 +48,7 @@ export function createSampleLines(ctx) {
     const undo = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sl-undo': '', onclick: () => { P().undo(); } }, t('co.undo'));
     const sel = el('select', { className: 'cv-select', 'data-sl-al': '', 'aria-label': t('sl.al.label') });
     sel.addEventListener('change', () => { want = sel.value; ctx.select?.({ kind: 'alignment', id: want }); render(); });
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-sl-panel': '', 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-sl-panel': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('sl.title')), close),
         el('div', { className: 'cv-dlg-body' }, el('div', { className: 'cv-row' }, el('label', {}, t('sl.al'), ' ', sel)), el('div', { 'data-sl-body': '' })),
         el('div', { className: 'cv-dlg-foot' }, help, undo)));

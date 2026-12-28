@@ -322,7 +322,7 @@ const post = async (body, headers) => { const r = await fetch(url, { method: 'PO
 let r = await post({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'cad_hello', arguments: {}, _meta: META } }, { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', 'Mcp-Name': 'cad_hello' });
 ok(r.status === 200 && r.body.result.resultType === 'complete' && r.body.result.structuredContent.hi === 'stateless-test' && !r.headers.get('mcp-session-id'), 'stateless tools/call: 200, resultType, client from clientInfo, no session id', r);
 r = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: { _meta: META } }, { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/list' });
-ok(r.status === 200 && r.body.result.tools[0].name === 'cad_hello' && r.body.result.cacheScope === 'private', 'stateless tools/list, no Mcp-Name needed');
+ok(r.status === 200 && r.body.result.tools.find((t) => t.name !== 'batch').name === 'cad_hello' && r.body.result.cacheScope === 'private', 'stateless tools/list, no Mcp-Name needed');
 r = await post({ jsonrpc: '2.0', id: 3, method: 'server/discover', params: { _meta: META } }, { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'server/discover' });
 ok(r.status === 200 && r.body.result.supportedVersions[0] === '2026-07-28' && r.body.result.instructions === 'hello', 'server/discover');
 r = await post({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'cad_hello', arguments: {}, _meta: META } }, { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', 'Mcp-Name': 'other' });

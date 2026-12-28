@@ -36,7 +36,7 @@ With a ribbon tab focused, {{key:Left}} and {{key:Right}} move between tabs and 
 - Double-click a ribbon tab to fold the ribbon to its tabs; a click on a tab then shows its tools until you move on. Double-click again to keep it open. The {{ui:Move the ribbon}} button at the ribbon's right end has {{ui:Collapse the ribbon}} and {{ui:Keep the ribbon open}} too. Each app remembers it.
 - {{ui:Move the ribbon}} › {{ui:Move to a new window}} puts the ribbon in a window of its own, for example on a second monitor. Keys pressed there reach the app. {{ui:Put the ribbon back}}, or closing that window, brings it home.
 
-The toolbar settings apply to the ribbon: {{ui:Settings}} › {{ui:Global}} › {{ui:Toolbar}} › {{ui:Icons and labels}}, {{ui:Icons only}} (the ribbon then shows two rows of small icons per group) or {{ui:Labels only}}, and {{ui:Show group names (File, Draw, …)}}.
+The toolbar settings apply to the ribbon: {{ui:Settings}} › {{ui:Global}} › {{ui:Toolbar}} › {{ui:Icons and labels}}, {{ui:Icons only}} (the ribbon then shows two rows of small icons per group) or {{ui:Labels only}}, and {{ui:Show group names (File, Draw, …)}}. With Icons and labels, a window too narrow for every name keeps them on the larger buttons first; narrower still, two rows of icons are shown and as many of the main tools as fit (in CadCraft: line, polyline, circle, arc, text, dimension, layer manager, then the others) keep a button with their name.
 
 ## Your panels stay yours
 

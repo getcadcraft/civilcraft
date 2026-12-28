@@ -72,4 +72,32 @@ const { t } = await imp('i18n.js'); ok(/no surface to write/.test(t('io.export.m
   const lo = W.exportScad(L, {}); ok(lo.text && lo.report.open === 1 && /OPEN/.test(lo.text), 'scad: loose faces are written and counted open', JSON.stringify(lo.report));
   ok(W.exportScad(new Model()).text === null, 'scad: an empty model gives no file');
 }
+// ---- 0.16 MW.1714: the unit of mesh files
+{
+  const { exportStl, readStl, importStl } = await imp('io/stl.js'), { exportObj, readObj, importObj } = await imp('io/obj.js'), { exportGltf } = await imp('io/gltf-write.js'), PR = await imp('print3d.js');
+  const C = new Model(); C.change('b', (x) => { const a = x.newMeshDef(P.makePrimitive('cube', { size: 2 }), 'Box'); x.place(x.root, a.id, I); });
+  const wide = (p) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < p.length; i += 3) { lo = Math.min(lo, p[i]); hi = Math.max(hi, p[i]); } return hi - lo; };
+  const near = (a, b) => Math.abs(a - b) < 1e-4 * Math.max(1, b);
+  const same = (a, b) => Buffer.from(a).equals(Buffer.from(b));
+  ok(same(exportStl(C).bytes, exportStl(C, { unit: 'auto' }).bytes) && same(exportStl(C).bytes, exportStl(C, { unit: 'mm' }).bytes) && String(exportObj(C).obj) === String(exportObj(C, { unit: 'm' }).obj) && W.exportVrml(C).text === W.exportVrml(C, { unit: 'm' }).text && W.exportAmf(C).text === W.exportAmf(C, { unit: 'mm' }).text && same(exportGltf(C).bytes, exportGltf(C, { unit: 'm' }).bytes), 'mw1714 each format\'s own unit is its default, byte for byte');
+  for (const [u, size] of [['mm', 2000], ['m', 2], ['in', 2 / 0.0254]]) {
+    const st = readStl(exportStl(C, { unit: u }).bytes), ob = await readObj(String(exportObj(C, { unit: u }).obj));
+    ok(near(wide(st.positions), size) && st.unit === u, 'mw1714 STL ' + u, wide(st.positions) + ' ' + st.unit);
+    ok(near(wide(ob.positions), size) && ob.unit === u, 'mw1714 OBJ ' + u, wide(ob.positions) + ' ' + ob.unit);
+    for (const [name, out] of [['wrl', W.exportVrml(C, { unit: u })], ['amf', W.exportAmf(C, { unit: u })]]) {
+      const back = await R.readMeshFormat('a.' + name, U(out.text)), bb = bbox(back), k = back.unit || 1;
+      ok(near((bb.mx[0] - bb.mn[0]) * k, 2), 'mw1714 ' + name + ' ' + u + ': 2 m again', (bb.mx[0] - bb.mn[0]) * k);
+    }
+    const back = new Model(); back.change('in', (x) => { const r = importStl(x, st, 'Box', { unit: st.unit || 'mm' }); x.place(x.root, r.def.id, I); });
+    const back2 = new Model(); back2.change('in', (x) => { const r = importObj(x, ob, 'Box'); x.place(x.root, r.def.id, I); });
+    const s1 = back.bbox(), s2 = back2.bbox();
+    ok(near(s1.max[0] - s1.min[0], 2) && near(s2.max[0] - s2.min[0], 2), 'mw1714 ' + u + ' STL and OBJ read back at true size', (s1.max[0] - s1.min[0]) + ' ' + (s2.max[0] - s2.min[0]));
+    const mesh = { positions: [0, 0, 0, 1000, 0, 0, 0, 1000, 0], indices: [0, 1, 2] }, z = PR.threeMF(mesh, { unit: u });
+    ok(Buffer.from(z).toString('latin1').includes('<model unit="' + { mm: 'millimeter', m: 'meter', in: 'inch' }[u] + '"'), 'mw1714 3MF ' + u);
+  }
+  const J = (b) => { const d = new DataView(b.buffer, b.byteOffset); return JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + d.getUint32(12, true)))); };
+  const gm = J(exportGltf(C).bytes), gmm = J(exportGltf(C, { unit: 'mm' }).bytes), pos = (j) => j.accessors[j.meshes[0].primitives[0].attributes.POSITION];
+  ok(near(pos(gm).max[0] - pos(gm).min[0], 2) && near(pos(gmm).max[0] - pos(gmm).min[0], 2000) && !gm.asset.extras && gmm.asset.extras.unit === 'millimeter', 'mw1714 glTF meters, and millimeters with the note');
+}
+
 console.log(`mesh-writers: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

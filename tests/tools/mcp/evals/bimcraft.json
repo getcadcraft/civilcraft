@@ -845,5 +845,116 @@
     "exists": false
    }
   ]
+ },
+ {
+  "id": "overlap-check",
+  "title": "Find and fix walls over each other",
+  "prompt": "Draw a 6 m wall, then another over its second half, check the model for build errors and fix what you find.",
+  "fixtures": {},
+  "allow": [
+   "read",
+   "edit",
+   "save"
+  ],
+  "steps": [
+   {
+    "tool": "ifc_new",
+    "args": {},
+    "as": "n"
+   },
+   {
+    "tool": "walls_add",
+    "args": {
+     "doc": "$n.doc",
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       6000,
+       0
+      ]
+     ]
+    },
+    "expect": [
+     {
+      "path": "errorsBefore",
+      "eq": 0
+     }
+    ]
+   },
+   {
+    "tool": "walls_add",
+    "args": {
+     "doc": "$n.doc",
+     "points": [
+      [
+       3000,
+       0
+      ],
+      [
+       9000,
+       0
+      ]
+     ]
+    },
+    "expect": [
+     {
+      "path": "errors.0.kind",
+      "eq": "walls_overlap"
+     }
+    ]
+   },
+   {
+    "tool": "model_errors_check",
+    "args": {
+     "doc": "$n.doc"
+    },
+    "as": "c",
+    "expect": [
+     {
+      "path": "count",
+      "eq": 1
+     }
+    ]
+   },
+   {
+    "tool": "wall_change",
+    "args": {
+     "doc": "$n.doc",
+     "guid": "$c.errors.0.fix.args.guid",
+     "a": "$c.errors.0.fix.args.a",
+     "joined": false
+    }
+   },
+   {
+    "tool": "model_errors_check",
+    "args": {
+     "doc": "$n.doc"
+    },
+    "expect": [
+     {
+      "path": "count",
+      "eq": 0
+     }
+    ]
+   },
+   {
+    "tool": "ifc_save",
+    "args": {
+     "doc": "$n.doc",
+     "path": "fixed.ifc"
+    }
+   }
+  ],
+  "check": [
+   {
+    "file": "fixed.ifc",
+    "kind": "ifc",
+    "path": "classes.IFCWALL",
+    "eq": 2
+   }
+  ]
  }
 ]

@@ -7,7 +7,7 @@
 import { nearestSnap, snapTargets, segmentSnap, snapSegments, alignmentSnaps } from './snap.js';
 import { t } from './i18n.js';
 import { el, num } from './ui-util.js';
-import { bulgeThrough } from './featureline.js';
+import { bulgeThrough, flatten } from './featureline.js';
 import { fixed } from './units.js';
 import { lassoMode, thin } from './lasso-core.js';
 import { lassoPoints } from './points.js';
@@ -17,18 +17,28 @@ import { pointGrid, POINT_GRID_FROM } from './point-grid.js';   // PERF.81
 export function mountPick(ctx) {
   const { ST, ui, SNAP_TOOLS, snapsTool, view, refresh, commitPaste, measureText, finishDraft, say, is3D } = ctx;
 
+  /** s-3311: the offset alignments and curve returns as snap lines: [{ l: the line (project.lineRef), al: its chords and joints }]. */
+  function lineSnaps() {
+    const s = ST.project.state;
+    return [...(s.offsetAlignments || []), ...(s.curveReturns || [])].filter((o) => o.on !== false).map((o) => ST.project.lineRef(o.id)).filter((r) => r?.ok).map((l) => ({ l, al: alignmentSnaps([{ id: l.id, pis: [], al: l.al }]) }));
+  }
+  /** The elevation of such a line at a place on it ({} when it has none). */
+  const zOn = (l, x, y) => { const k = l.al.stationOffset(x, y), z = k ? l.z(k.sta) : null; return Number.isFinite(z) ? { z } : {}; };
   /** 0.9 WB.10: the closest vertex of anything drawn, or survey point, within 10 pixels of screen point s. */
   function snapHere(s, skip = null, skipN = null, from = null) {   // skipN: FX.801, the survey point being dragged (it must not snap to itself); from: FX.846, the vertex the perpendicular is square from while a vertex is edited
     const als = alignmentSnaps(ST.project.state.alignments.filter((a) => !skip || !a.pis.includes(skip)).map((a) => ({ id: a.id, pis: a.pis, al: ST.project.alignment(a) })), { skip });   // FX.846: the alignments' joints and centerlines
+    for (const { l, al } of lineSnaps()) { als.segs.push(...al.segs); als.ends.push(...al.ends.map((e) => ({ ...e, line: l }))); }   // s-3311: offset alignments and curve returns
     const v = nearestSnap(snapTargets(ST.project.state, { skip, alignments: als }), (x, y) => view.toScreen(x, y), s, 10);
     const p = nearestPoint(s, 10, false, skipN);
     if (p && (!v || Math.hypot(view.toScreen(p.x, p.y).x - s.x, view.toScreen(p.x, p.y).y - s.y) < Math.hypot(view.toScreen(v.x, v.y).x - s.x, view.toScreen(v.x, v.y).y - s.y))) return { x: p.x, y: p.y, z: p.z, kind: 'point', label: String(p.n) };
-    if (v) return v;
+    if (v) { const l = v.kind === 'curveend' && v.ref?.line; return l ? { ...v, ...zOn(l, v.x, v.y) } : v; }
     // 0.10.1 #1970: no vertex there, so the lines themselves: where two cross, a middle, the perpendicular from the last point placed, the nearest place
     const h = segmentSnap(snapSegments(ST.project.state, { skip, alignments: als }), view.toWorld(s.x, s.y), 10 / view.zoom, { from: from || (ST.draft.length && !ST.pickJob ? ST.draft[ST.draft.length - 1] : null) });
     if (h?.src?.al) {   // on an alignment's curve: the exact place, not the chord's
       const so = h.src.al.stationOffset(h.x, h.y);
       if (so && Math.hypot(so.x - h.x, so.y - h.y) < 0.05) { h.x = so.x; h.y = so.y; }
+      const l = lineSnaps().find((q) => q.l.al === h.src.al);
+      if (l) Object.assign(h, zOn(l.l, h.x, h.y));
     }
     if (h) delete h.src;
     return h;
@@ -90,6 +100,7 @@ export function mountPick(ctx) {
       return;
     }
     if (ST.tool === 'select') {
+      if (d.alt && !d.shift && pickUnder(s)) return;   // s-3311: Alt+click takes the next object under the pointer
       if (d.shift) {
         // Shift+click adds a survey point to the selection, or takes it out
         const pt = nearestPoint(s, 8, false);
@@ -99,6 +110,7 @@ export function mountPick(ctx) {
       }
       const hit = pickAt(s);
       ST.picked.clear();
+      if (hit?.kind === 'ttemplate') { ctx.tpUi.showTerrain(hit.id); return; }   // s-3311
       if (hit?.kind === 'point') { ST.picked.add(hit.p.n); ST.sel = null; } else ST.sel = hit;
       ST.selPvi = -1;
       if (hit?.kind === 'alignment' && !ui.profPanel.hidden) ui.profAl.dataset.want = hit.id;
@@ -244,6 +256,8 @@ export function mountPick(ctx) {
     if (lg) return lg.only >= 0 ? (test([lg.list[lg.only]], '', null) ? { list: lg.list, i: lg.only, label: lg.label, get: lg.get } : null) : test(lg.list, lg.label, lg.get);
     const sg = ctx.sfUi.grip(ST.sel);   // 0.13.1 s-2582: the surface boundary's corners (a move that would cross the outline is refused)
     if (sg) { const h = test(sg.list, sg.label, sg.get); return h ? { ...h, apply: sg.apply } : null; }
+    const rg = ctx.ixUi?.grip(ST.sel);   // s-3311: a curve return's radius
+    if (rg) { const h = test(rg.list, rg.label, rg.get); return h ? { ...h, apply: rg.apply } : null; }
     const fg = ctx.flUi.grip(ST.sel);   // 0.4 V14: a feature line's vertices
     if (fg) { const h = test(fg.list, fg.label, fg.get, fg.keys || null); return h && fg.apply ? { ...h, apply: fg.apply } : h; }   // apply: 0.12 SU.2168, a line with tangent curves is moved by its PIs (features-edit-ui.js)
     const pc = ST.sel?.kind === 'parcel' ? ctx.pcUi.find(ST.sel.id) : null;   // 0.15 MW.835: a selected parcel's corners drag like a pad's
@@ -258,6 +272,27 @@ export function mountPick(ctx) {
     let best = null, bd = px;
     for (const x of ctx.net()?.structures || []) { const q = view.toScreen(x.x, x.y); const d = Math.hypot(q.x - s.x, q.y - s.y); if (d < bd) { bd = d; best = x; } }
     return best;
+  }
+  /** s-3311: everything under screen point s, one of a kind each line or shape, in a fixed order. */
+  function stackAt(s) {
+    const w = view.toWorld(s.x, s.y), tol = 7 / view.zoom, S = ST.project.state, out = [];
+    const near = (pts) => pts.length > 1 && polyDist(pts, w) < tol;
+    for (const a of S.alignments) { const al = ST.project.alignment(a); if (near(al.ok ? al.polyline(Infinity, Math.PI / 90) : a.pis)) out.push({ kind: 'alignment', id: a.id, name: a.name }); }
+    for (const { l } of lineSnaps()) if (near(l.al.polyline(Infinity, Math.PI / 90))) out.push({ kind: 'offalign', id: l.id, name: l.name });
+    for (const f of S.features || []) if (near(f.closed ? [...flatten(f), flatten(f)[0]] : flatten(f))) out.push({ kind: 'feature', id: f.id, name: f.name });
+    for (const p of S.pads) if (pointInPoly(w.x, w.y, p.pts) || near([...p.pts, p.pts[0]])) out.push({ kind: 'pad', id: p.id, name: p.name });
+    const tt = ctx.tpUi?.pickTerrain(w, tol); if (tt) out.push(tt);
+    const pc = ctx.pcUi.pick(w); if (pc) out.push({ kind: 'parcel', id: pc.id, name: pc.name });
+    return out;
+  }
+  function pickUnder(s) {
+    const L = stackAt(s);
+    if (!L.length) return false;
+    const at = L.findIndex((x) => x.kind === ST.sel?.kind && x.id === ST.sel.id), i = (at + 1) % L.length, x = L[i];
+    ST.picked.clear(); ST.selPvi = -1;
+    if (x.kind === 'ttemplate') { ST.sel = null; ctx.tpUi.showTerrain(x.id); } else { ST.sel = { kind: x.kind, id: x.id }; refresh(); }
+    say(t('cv.under', { i: i + 1, n: L.length, name: x.name || x.id }));
+    return true;
   }
   function pickAt(s) {
     const w = view.toWorld(s.x, s.y), tol = 7 / view.zoom;
@@ -279,6 +314,7 @@ export function mountPick(ctx) {
       const d = polyDist(line, w);
       if (d < bd) { bd = d; best = { kind: 'alignment', id: a.id }; }
     }
+    { const rt = ctx.ixUi?.pick(w, bd); if (rt) { best = rt; bd *= 0.5; } }   // s-3311: a curve return or an edge of an intersection corridor
     const fh = ctx.flUi.pick(w, bd);   // 0.4 V14: a feature line nearer than anything so far
     if (fh) { best = fh; bd = 0; }
     for (const p of ST.project.state.pads) {
@@ -296,6 +332,7 @@ export function mountPick(ctx) {
     { const rv = ctx.rvUi.pick(w, tol); if (rv) return rv; }   // 0.8 SU.957: a river's centreline or cut lines
     const area = ctx.msUi.pick(w) || ctx.drUi.pick(w) || ctx.pcUi.pick(w) || ctx.swUi.pick(w) || ctx.lsUi.pick(w, tol) || ctx.plUi.pick(w, tol);   // 0.7 LD: plants, hedges, beds last in the Civil workspace   // 0.4 V19/V21: inside a catchment, else a parcel (anything nearer wins); 0.6 WL.28 a swept path
     if (area) return area;
+    { const tt = ctx.tpUi?.pickTerrain(w, tol); if (tt) return tt; }   // s-3311: a terrain template's shape
     return null;
   }
   function polyDist(pts, p) {

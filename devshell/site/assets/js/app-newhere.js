@@ -310,6 +310,7 @@
   window.addEventListener('cc-work-started', function () { working = true; removeOffer(); });
   window.addEventListener('cc-work-started', function () { if (firstStart && root.dataset.open === '1') { returnFocus = null; close(null); } });
   function maybeOffer() {
+    if (document.documentElement.hasAttribute('data-cc-class')) return;   // MW.1350: a class window offers nothing at start
     if (working || get(KEY) || get(TOURS) === 'off' || root.dataset.open === '1') return;
     if (document.querySelector('dialog[open], [data-autosave-dialog]')) { setTimeout(maybeOffer, 4000); return; }   // a dialog, or the recovery card at the same corner
     // the question ("New to SuperCad Studio?") in bold: up to the first ? in any locale, so translations keep working (owner 2026-11-12)

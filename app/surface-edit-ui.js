@@ -496,7 +496,7 @@ export function createSurfaceEdit(ctx) {
     const hid = 'cv-sf-h';
     const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('se.close'), 'data-sf-close': '', onclick: () => shut() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     const help = el('a', { className: 'btn-line btn-sm-cc', href: '#', 'data-sf-help': '', onclick: (e) => { e.preventDefault(); window.cadcraftHelp?.open('edit-surface'); } }, t('se.help'));
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-sf-panel': '', 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-sf-panel': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('se.title')), close), el('div', { className: 'cv-dlg-body', 'data-sf-body': '' }), el('div', { className: 'cv-dlg-foot' }, help)));
     dlg.addEventListener('keydown', (e) => { if (e.target.closest('button, summary, input, select, a')) e.stopPropagation(); });
     listen();

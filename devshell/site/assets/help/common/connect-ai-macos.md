@@ -264,6 +264,8 @@ The package you can download today (0.15.0) does not have `--all` yet: it answer
 
 AI apps in a web browser, and on phones and tablets, cannot read a settings file on your computer. They use the **hosted connector** instead (needs CadCraft Studio open on a computer). Studio › Connect your AI shows the link.
 
+When the AI app signs in, CadCraft asks what it may do. **Look** and **Suggest changes** start ticked. **Change the open document**, **Save** and **Export** start off: tick the ones you want, then in CadCraft Studio tick them too under Connect your AI › Hosted connector. Having the AI press a button in an app, such as Render, needs **Save**, because a button can do anything you can; it also needs **Press buttons and take pictures of the window** on in that app, under Settings › Assistants. An AI that is already connected keeps what you allowed before: to add a permission, disconnect it and connect it again.
+
 ## If it does not work
 
 - **The AI app does not list CadCraft:** restart it fully (quit, not just close the window), then check the entry is in its settings.

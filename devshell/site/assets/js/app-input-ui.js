@@ -36,6 +36,7 @@
  * Words: shell strings shell.input.*; the registry's own (input.cmd.*, input.grp.*, input.m.*, input.style.*) from the app.
  */
 import * as IP from './app-input.js';
+import * as KL from './app-keylist.js';   // MW.1412: the keys as a plain text list
 import { matchWord, makeHistory, keyLetters } from './app-cmdline.js';   // 0.10 BK.34: one typed-word matcher and one history for every command line
 
 const T = (k, v) => (window.ccShellT ? window.ccShellT(k, v) : k);
@@ -64,6 +65,7 @@ function el(tag, props, ...kids) {
 async function boot() {
   const tag = document.getElementById('cc-input');
   if (!tag) return;
+  if (window.ccHost && !window.ccHost.done) await window.ccHostReady;   // MW.1685: the host file is read first
   let cfg;
   try { cfg = JSON.parse(tag.textContent || 'null'); } catch (e) { cfg = null; }
   if (!cfg || typeof cfg.registry !== 'string') return;
@@ -95,13 +97,24 @@ function mount(cfg, reg) {
 
   // ---- state (app-input.js) ----
   let S = IP.readState(store.get(STORE), reg);
-  if (reg.CARRY) {   // WL.18: an older key store carried into the person's own profile once
+  // MW.1350: hooks().hold = { style, note } keeps one built-in style for this window (a class link): nothing about styles is
+  // stored or followed from other windows, and the settings show the note with the choices held.
+  // MW.1685: the host file may fix the menu style (held the same way) or name the one a person with none of their own starts in
+  const HS = window.ccHost?.menuStyle?.() || null;
+  const hsStyle = HS?.style && Object.prototype.hasOwnProperty.call(STYLES, HS.style) ? HS.style : null;
+  if (HS?.style && !hsStyle) console.warn('host.json: menuStyle "' + HS.style + '" is not a style of this app');
+  const held = H.hold || (HS?.fixed ? { style: hsStyle || OWN, text: window.ccHost.note() } : null);
+  const HOLD = held && Object.prototype.hasOwnProperty.call(STYLES, held.style) ? held : null;
+  const holdWords = () => HOLD.text || T(HOLD.note);
+  if (HOLD) S = { ...S, style: HOLD.style, tab: 0, collapsed: undefined };
+  if (reg.CARRY && !HOLD) {   // WL.18: an older key store carried into the person's own profile once
     const r = IP.carryInto(S, reg, store.get(reg.CARRY.from), T('shell.input.carry.name', { app: cfg.appName }));
     if (r.state !== S) { S = r.state; save(); }
     if (r.carried) setTimeout(() => status(T('shell.input.carry.done', { n: Object.keys(r.carried.macros).length, style: r.carried.name })), 0);
   }
-  S = IP.applyFamily(S, reg, IP.readFamily(store.get(IP.FAMILY_KEY)));
-  function save() { store.set(STORE, IP.writeState(S)); }
+  if (!HOLD) S = IP.applyFamily(S, reg, IP.readFamily(store.get(IP.FAMILY_KEY)));
+  if (!HOLD && hsStyle && (HS.wins || (!window.ccHost.picked() && !window.ccHost.own(STORE)))) S = { ...S, style: hsStyle, tab: 0 };
+  function save() { if (!HOLD) store.set(STORE, IP.writeState(S)); }
   save();
 
   let prof = null, matcher = null, last = null, waitTimer = 0, recording = null, peek = false, rbody = null;
@@ -124,6 +137,7 @@ function mount(cfg, reg) {
     const c = byId.get(id);
     if (!c) return false;
     closeMenus();
+    if (window.ccHost?.refusesTool?.(id)) { window.ccHost.refuse(); return false; }   // MW.1813: "hide:<id>" in the host file
     const w = why(c, target(c));
     if (w) { status(T('shell.input.cant', { cmd: label(id), why: w }), true); return false; }
     let done = false;
@@ -451,6 +465,7 @@ function mount(cfg, reg) {
     if (e.target === cmdInput || (inField(e.target) && !(H.keysIn && H.keysIn(e.target))) || document.querySelector('dialog[open]')) return;
     const combo = IP.eventCombo(e);
     if (!combo) return;
+    if ((combo === 'Ctrl+D' && e.target?.closest?.('[data-dup-row]')) || ((e.key === 'F2' || e.key === 'Delete') && e.target?.closest?.('[data-recent], [data-recent-menu]')) || (e.key === 'F2' && e.target?.closest?.('td, [role="gridcell"], [role="treeitem"], [data-sysb-row]'))) return;   // MW.1558, MW.1610: a focused file row's own keys; MW.1786: F2 edits a focused table cell or row
     if (PASS.has(combo) && (!OWNPASS.has(combo) || e.target?.closest?.(NAV))) { matcher.reset(); return; }
     // a running tool keeps its own keys (the app says which: placing, walking, typed lengths …), except the keys of commands
     // made for a running tool (0.7.1 `whileBusy`: axis lock, cancel)
@@ -480,7 +495,8 @@ function mount(cfg, reg) {
       return;
     }
     if (r.text) { runText(r.text); return; }
-    if (r.run) { status(''); run(r.run); return; }
+    // hooks keyRun(id, keydown) → true: the app ran it from the key itself (MW.1692: a turn that goes on while the key is held)
+    if (r.run) { status(''); if (appHooks().keyRun?.(r.run, e)) return; run(r.run); return; }
     if (r.blocked) {
       const k = matcher.keysOf(r.blocked)[0];
       status(k ? T('shell.input.key.moved', { cmd: label(r.blocked), keys: IP.showSeq(k), style: nameOf(prof) })
@@ -552,8 +568,28 @@ function mount(cfg, reg) {
         btn('shell.input.customize', () => customize()),
         btn('shell.input.export', () => exportCur()),
         btn('shell.input.import', () => fileIn.click()),
-        cur.builtin ? null : btn('shell.input.delete', () => removeCur())),
+        H.exportSettings ? settingsExportBtn() : null,
+        cur.builtin ? null : btn('shell.input.delete', () => removeCur()),
+        LAB ? btn('shell.input.keys.save', () => saveKeys(false), { 'data-keys-save': '' }) : null,
+        LAB ? btn('shell.input.keys.read', () => pickKeys(false), { 'data-keys-read': '' }) : null,
+        keysUndo && keysUndo.after === IP.writeState(S) ? btn('shell.input.keys.undo', () => undoKeys(), { 'data-keys-undo': '' }) : null,
+        H.classLink ? btn(H.classLink.button, () => copyClassLink(), { 'data-class-copy': '' }) : null),
+      ...(H.classLink ? [classSaid] : []),
       fileIn);
+    if (HOLD) {   // MW.1350: shown but held
+      for (const n of setHost.querySelectorAll('input[name="ccInputStyle"], [data-input-every], .cc-in-setbtns button')) n.disabled = true;
+      cards.after(el('p', { className: 'shell-hint-text', 'data-input-held': '', role: 'note' }, holdWords()));
+    }
+  }
+  // MW.1350: hooks().classLink = { url(), button, done, failed }: the address that opens this app for a class
+  const classSaid = el('p', { className: 'shell-hint-text', 'data-class-said': '', 'aria-live': 'polite' });
+  async function copyClassLink() {
+    const url = H.classLink.url();
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { /* no clipboard here: the address is shown to copy by hand */ }
+    const text = T(ok ? H.classLink.done : H.classLink.failed, { url });
+    classSaid.textContent = text;
+    status(text, !ok);
   }
   // ---- what the style in use changes (owner 2026-11-28, lab builds): worked out from the style's own data, so it cannot drift from what the style does ----
   const nowStyle = () => IP.resolve(raw(S.style) || STYLES[OWN], STYLES);
@@ -632,6 +668,8 @@ function mount(cfg, reg) {
   });
   function setStyle(id) {
     if (!raw(id)) return false;
+    if (HOLD && id !== HOLD.style) { status(holdWords(), true); renderSettings(); return false; }
+    window.ccHost?.pick?.();
     S = IP.pickStyle(S, reg, id, Date.now());
     save(); render();
     status(T('shell.input.now', { style: nameOf(raw(id)) }));
@@ -639,6 +677,7 @@ function mount(cfg, reg) {
   }
   /** IP.4: this style's family for every app (on), or every app keeps its own (off). */
   function useEverywhere(on) {
+    if (HOLD) return false;
     const fam = IP.familyOf(reg, S, S.style);
     if (on && fam) {
       const at = Date.now();
@@ -655,11 +694,18 @@ function mount(cfg, reg) {
   }
   // another window (another app, or the Studio hub) chose a family for every app: follow it now
   window.addEventListener('storage', (e) => {
+    if (HOLD) return;
     if (e.key === STORE && e.newValue) { S = IP.readState(e.newValue, reg); render(); return; }
     if (e.key !== IP.FAMILY_KEY) return;
     const next = IP.applyFamily(S, reg, IP.readFamily(e.newValue));
     if (next !== S) { S = next; save(); render(); } else renderSettings();
   });
+  /** MW.1685: the app's whole settings file (hooks().exportSettings), the one a host file's "profile" names. */
+  function settingsExportBtn() {
+    const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-settings-export': '' }, H.exportSettings.label());
+    b.addEventListener('click', () => { const f = H.exportSettings.build(IP.resolve(raw(S.style), STYLES)); download(f.name, f.text, 'application/json'); });
+    return b;
+  }
   function exportCur() {
     const p = IP.resolve(raw(S.style), STYLES);
     download(IP.exportName(nameOf(p)), IP.exportProfile({ ...p, name: nameOf(p), base: p.builtin ? p.id : p.base }), 'application/json');
@@ -673,6 +719,7 @@ function mount(cfg, reg) {
   });
   /** IP.5: a .ccinput.json (a file, or an input add-on's data) → one of the person's own styles. */
   function importText(text) {
+    if (HOLD) { status(holdWords(), true); return null; }
     const r = IP.importProfile(text, COMMANDS, STYLES, OPTS);
     if (!r.ok) { status(T('shell.input.import.bad'), true); return null; }
     if (!r.profile.name) r.profile.name = T('shell.input.import.unnamed');
@@ -681,6 +728,84 @@ function mount(cfg, reg) {
     setStyle(a.profile.id);
     status(r.problems.length ? T('shell.input.import.some', { name: a.profile.name, n: r.problems.length }) : T('shell.input.import.ok', { name: a.profile.name }), r.problems.length > 0);
     return a.profile;
+  }
+
+  // ---- MW.1412: the keys as a plain text list (app-keylist.js); onlyText = CadCraft's Shortcuts window: keys that type a line ----
+  let keysUndo = null;
+  const keyHost = () => window.ccKeyListHost || null;   // CadCraft (keys-ui.js): is this a command line, may this key type it
+  const keyCtx = (style, onlyText) => ({ registry: COMMANDS, name: label, style, onlyText,
+    line: reg.MACROS ? keyHost()?.isLine : null, textProblem: reg.MACROS ? keyHost()?.problem : null });
+  const styleNow = () => IP.resolve(raw(S.style) || STYLES[OWN], STYLES);
+  function saveKeys(onlyText) {
+    const rows = KL.keyRows(styleNow(), { registry: COMMANDS, name: label, onlyText });
+    download(cfg.app + '-keys.txt', KL.writeKeyList({ head: [T('shell.input.keys.head', { app: cfg.appName }), new Date().toISOString().slice(0, 10)], rows }), 'text/plain');
+    status(T('shell.input.keys.saved', { n: rows.length }));
+  }
+  const keyFile = el('input', { type: 'file', accept: '.txt,text/plain', className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true', 'data-keys-file': '' });
+  let keyWait = null;
+  function pickKeys(onlyText) {
+    if (HOLD) { status(holdWords(), true); return Promise.resolve(); }
+    if (!keyFile.isConnected) document.body.append(keyFile);
+    return new Promise((done) => { keyWait = { onlyText, done }; keyFile.click(); });
+  }
+  keyFile.addEventListener('change', async () => {
+    const f = keyFile.files && keyFile.files[0], w = keyWait;
+    keyFile.value = '';
+    keyWait = null;
+    if (!f || !w) return;
+    if (f.size > KL.MAX_BYTES) { status(T('shell.input.keys.big'), true); w.done(); return; }
+    askKeys(await f.text(), w.onlyText, w.done);
+  });
+  /** What reading the list would do, then Read them or Cancel. */
+  function askKeys(text, onlyText, done = () => {}) {
+    const cur = styleNow();
+    const plan = KL.planKeys(cur, KL.parseKeyList(text, keyCtx(cur, onlyText)), COMMANDS);
+    const what = (t) => (t.startsWith('text:') ? t.slice(5) : label(t));
+    const keys = (list) => list.map(IP.showSeq).join(', ');
+    const sec = (head, lines, attr) => (lines.length ? [el('h3', { className: 'cc-in-sub' }, T(head)), el('ul', { [attr]: '' }, lines.map((l) => el('li', {}, l)))] : []);
+    const replaced = plan.replaced.map((e) => [T('shell.input.keys.row', { line: e.line, keys: IP.showSeq(e.key), command: what(e.target) }),
+      ...e.from.map((f) => T('shell.input.keys.from', { keys: IP.showSeq(f.key), command: what(f.target) })),
+      ...(e.old.length ? [T('shell.input.keys.old', { keys: keys(e.old), command: what(e.target) })] : [])].join(' · '));
+    const refused = plan.refused.map((r) => T('shell.input.keys.refused.row', { line: r.line, why: T('shell.input.keys.why.' + r.why), text: r.text }));
+    const said = el('p', { className: 'cc-in-sub', role: 'status' });
+    const copy = el('button', { type: 'button', className: 'btn-link-cc', 'data-keys-copy': '' }, T('shell.input.keys.copy'));
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(refused.join('\n') + '\n'); said.textContent = T('shell.input.keys.copied'); } catch (e) { said.textContent = T('shell.input.keys.copy.failed'); }
+    });
+    const go = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-keys-go': '' }, T('shell.input.keys.go'));
+    const no = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-keys-cancel': '' }, T(plan.changes ? 'shell.input.dlg.cancel' : 'shell.input.keys.close'));
+    const dlg = el('dialog', { className: 'cc-in-dlg', 'aria-labelledby': 'cc-in-keys-h', 'data-keys-ask': '' },
+      el('h2', { className: 'cc-in-h', id: 'cc-in-keys-h' }, T('shell.input.keys.read')),
+      el('p', { 'data-keys-summary': '' }, T('shell.input.keys.summary', { added: plan.added.length, replaced: plan.replaced.length, same: plan.same.length, refused: plan.refused.length })),
+      plan.changes ? (cur.builtin ? el('p', { className: 'cc-in-sub' }, T('shell.input.dlg.copy')) : null) : el('p', { 'data-keys-nothing': '' }, T('shell.input.keys.nothing')),
+      ...sec('shell.input.keys.replaces', replaced, 'data-keys-replaced'),
+      ...sec('shell.input.keys.refused', refused, 'data-keys-refused'),
+      refused.length ? el('p', {}, copy) : null, said,
+      el('div', { className: 'cc-in-dfoot' }, no, plan.changes ? go : null));
+    no.addEventListener('click', () => dlg.close());
+    go.addEventListener('click', () => { applyKeys(cur, plan.next); dlg.close(); });
+    dlg.addEventListener('keydown', (e) => e.stopPropagation());
+    dlg.addEventListener('close', () => { dlg.remove(); done(); });
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+  /** One change of the style (a built-in gets the person's own copy), which "Undo reading keys" takes back whole. */
+  function applyKeys(cur, next) {
+    const before = IP.writeState(S);
+    const name = cur.builtin ? T('shell.input.my', { style: nameOf(cur) }) : cur.name;
+    const p = { ...next, name, builtin: false, base: cur.builtin ? cur.id : cur.base, labels: undefined };
+    if (cur.builtin) { const a = IP.addCustom(S, p); S = IP.pickStyle(a.state, reg, a.profile.id, Date.now()); }
+    else S = { ...S, custom: S.custom.map((c) => (c.id === S.style ? { ...p, id: S.style } : c)) };
+    keysUndo = { before, after: IP.writeState(S) };
+    save(); render();
+    status(T('shell.input.keys.done', { style: name }));
+  }
+  function undoKeys() {
+    if (!keysUndo || keysUndo.after !== IP.writeState(S)) return;
+    S = IP.readState(keysUndo.before, reg);
+    keysUndo = null;
+    save(); render();
+    status(T('shell.input.keys.undone'));
   }
   function removeCur() {
     const i = S.custom.findIndex((c) => c.id === S.style);
@@ -902,7 +1027,7 @@ function mount(cfg, reg) {
     keysOf: (id) => (matcher ? matcher.keysOf(id).map(IP.showSeq) : []), labelOf: (id) => (byId.has(id) ? label(id) : ''), paletteItems, covers, macros, setMacros,
     family: () => IP.familyOf(reg, S, S.style), useEverywhere, importText,
     // 0.6 DF.8 (app-settings.js "Reset the layout"): the style this app starts with; the person's own styles stay listed
-    resetLayout() { S = { ...IP.resetStyle(S, reg, sharedFamily(), Date.now()), collapsed: undefined }; peek = false; save(); render(); },
+    resetLayout() { if (HOLD) return; S = { ...IP.resetStyle(S, reg, sharedFamily(), Date.now()), collapsed: undefined }; peek = false; save(); render(); },
     ribbon: () => ({ on: UI06() && prof?.layout === 'ribbon', collapsed: !!S.collapsed, open: peek }),
     setRibbon,
     /** 0.7 RIBBON-COMPACT: an app registers the drawing of an inline ribbon control: fn({size, t, run, root}) → an element (or null). */
@@ -913,6 +1038,8 @@ function mount(cfg, reg) {
     /** 0.10 BK.34 / BK.33: every command with its name in this style, the style's typed words and its keys (raw combos: 'W', 'W A', 'Ctrl+Z'). */
     words: () => COMMANDS.map((c) => ({ id: c.id, label: label(c.id), words: (prof?.typed && prof.typed[c.id]) || [], keys: matcher ? matcher.keysOf(c.id) : [] })),
     history: cmdHist,
+    // MW.1412 (lab builds): CadCraft's Shortcuts window saves and reads the keys that type a command line through these
+    ...(LAB ? { keyList: { save: () => saveKeys(true), read: () => pickKeys(true) } } : {}),
   };
   // 0.10 BK.33 (lab builds): what the tooltip engine says about a control that runs a command. Stage 1 = the command's name in this
   // style, its keys and its typed word; stage 2 = one line of description. Nothing is written per button: the name, keys and words
@@ -946,6 +1073,7 @@ function mount(cfg, reg) {
     api.describe = describe;
   }
   window.ccInput = api;
+  window.ccHost?.show?.();   // MW.1685
   window.dispatchEvent(new CustomEvent('cc-input-ready', { detail: { app: cfg.app } }));
   return api;
 }

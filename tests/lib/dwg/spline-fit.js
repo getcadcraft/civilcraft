@@ -2,6 +2,10 @@
 // spline-fit.js — the control points of a spline stored by fit points (moved out of read.js 0.7 D7.10, so CadCraft's SPLINE command can use
 // the same curve without loading the reader). No dependencies.
 
+// The solve is banded, so time and memory grow with the number of points, not with its square (s-3341: it stopped at 2,000).
+export const MAX_FIT = 50000;
+const WIDTH = 8;   // columns a row can hold from its first one
+
 /**
  * Control points of a spline the file stores by fit points only (scenario 2, 20.4.40): the DWG holds the fit
  * points, end tangents and knot parameterization; programs compute the curve. Spec gap: the spec does not say
@@ -13,7 +17,7 @@
  */
 export function fitSplineControl(fit, degree, t0, t1, knotParam = 0) {
   const n = fit.length, p = degree || 3;
-  if (p !== 3 || n < 2 || n > 2000) return null;
+  if (p !== 3 || n < 2 || n > MAX_FIT) return null;
   const u = [0];
   for (let i = 1; i < n; i++) {
     const a = fit[i - 1], b = fit[i];
@@ -25,9 +29,9 @@ export function fitSplineControl(fit, degree, t0, t1, knotParam = 0) {
   if (!(L > 0)) return null;
   const knots = [0, 0, 0, 0, ...u.slice(1, n - 1), L, L, L, L];
   const m = n + 2;   // control points
-  // basis functions of degree 3 at parameter t (span search on the knot vector)
+  // basis functions of degree 3 at parameter t (span search on the knot vector; t never goes back, so the search goes on)
+  let span = 3;
   const basis = (t) => {
-    let span = 3;
     while (span < m - 1 && t >= knots[span + 1]) span++;
     const N = [1, 0, 0, 0], left = [], right = [];
     for (let j = 1; j <= 3; j++) {
@@ -43,45 +47,52 @@ export function fitSplineControl(fit, degree, t0, t1, knotParam = 0) {
     return { span, N };
   };
   // linear system A·P = B, rows: start end condition, n interpolation rows, end condition
-  const A = Array.from({ length: m }, () => new Float64Array(m));
+  // each row keeps WIDTH columns from `at` on: everything left of the column being eliminated is finished with
+  const A = Array.from({ length: m }, (_, r) => ({ at: Math.max(0, r - 2), v: new Float64Array(WIDTH) }));
+  const get = (r, c) => { const x = A[r], i = c - x.at; return i >= 0 && i < WIDTH ? x.v[i] : 0; };
+  const set = (r, c, val) => { A[r].v[c - A[r].at] = val; };
+  const from = (r, c) => { const x = A[r], d = c - x.at; if (d > 0) { x.v.copyWithin(0, d); x.v.fill(0, Math.max(0, WIDTH - d)); x.at = c; } };
   const B = Array.from({ length: m }, () => [0, 0, 0]);
   const has = (t) => t && (t.x || t.y || t.z);
   // row 0: P0 = Q0
-  A[0][0] = 1; B[0] = [fit[0].x, fit[0].y, fit[0].z || 0];
+  set(0, 0, 1); B[0] = [fit[0].x, fit[0].y, fit[0].z || 0];
   // row 1: start condition on P1
   const u4 = knots[4], u5 = knots[5];
-  if (has(t0)) { A[1][0] = -1; A[1][1] = 1; B[1] = [t0.x * u4 / 3, t0.y * u4 / 3, (t0.z || 0) * u4 / 3]; }
-  else { A[1][0] = 1 / u4; A[1][1] = -1 / u4 - 1 / (u5 - knots[1] || u5); A[1][2] = 1 / (u5 - knots[1] || u5); }
+  if (has(t0)) { set(1, 0, -1); set(1, 1, 1); B[1] = [t0.x * u4 / 3, t0.y * u4 / 3, (t0.z || 0) * u4 / 3]; }
+  else { set(1, 0, 1 / u4); set(1, 1, -1 / u4 - 1 / (u5 - knots[1] || u5)); set(1, 2, 1 / (u5 - knots[1] || u5)); }
   // interior interpolation rows
   for (let k = 1; k < n - 1; k++) {
     const { span, N } = basis(u[k]);
-    for (let j = 0; j <= 3; j++) A[k + 1][span - 3 + j] = N[j];
+    for (let j = 0; j <= 3; j++) if (N[j]) set(k + 1, span - 3 + j, N[j]);
     B[k + 1] = [fit[k].x, fit[k].y, fit[k].z || 0];
   }
   // end condition on P(m-2), then P(m-1) = Q(n-1)
   const ua = knots[m - 1], ub = knots[m - 2];   // u_{m-1} and u_{m-2} (inner knots next to the end)
   const e1 = L - ua, e2 = L - ub;
-  if (has(t1)) { A[m - 2][m - 2] = -1; A[m - 2][m - 1] = 1; B[m - 2] = [t1.x * e1 / 3, t1.y * e1 / 3, (t1.z || 0) * e1 / 3]; }
-  else { A[m - 2][m - 1] = 1 / e1; A[m - 2][m - 2] = -1 / e1 - 1 / e2; A[m - 2][m - 3] = 1 / e2; }
-  A[m - 1][m - 1] = 1; B[m - 1] = [fit[n - 1].x, fit[n - 1].y, fit[n - 1].z || 0];
+  if (has(t1)) { set(m - 2, m - 2, -1); set(m - 2, m - 1, 1); B[m - 2] = [t1.x * e1 / 3, t1.y * e1 / 3, (t1.z || 0) * e1 / 3]; }
+  else { set(m - 2, m - 1, 1 / e1); set(m - 2, m - 2, -1 / e1 - 1 / e2); set(m - 2, m - 3, 1 / e2); }
+  set(m - 1, m - 1, 1); B[m - 1] = [fit[n - 1].x, fit[n - 1].y, fit[n - 1].z || 0];
   // Gaussian elimination with partial pivoting (the matrix is banded; m is small)
   for (let c = 0; c < m; c++) {
     let piv = c;
-    for (let r = c + 1; r < Math.min(m, c + 5); r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
-    if (!A[piv][c]) return null;
+    for (let r = c + 1; r < Math.min(m, c + 5); r++) if (Math.abs(get(r, c)) > Math.abs(get(piv, c))) piv = r;
+    if (!get(piv, c)) return null;
     if (piv !== c) { [A[piv], A[c]] = [A[c], A[piv]]; [B[piv], B[c]] = [B[c], B[piv]]; }
+    from(c, c);
     for (let r = c + 1; r < Math.min(m, c + 5); r++) {
-      const f = A[r][c] / A[c][c];
+      const f = get(r, c) / get(c, c);
       if (!f) continue;
-      for (let k = c; k < Math.min(m, c + 6); k++) A[r][k] -= f * A[c][k];
+      from(r, c);
+      for (let k = c; k < Math.min(m, c + 6); k++) set(r, k, get(r, k) - f * get(c, k));
       for (let k = 0; k < 3; k++) B[r][k] -= f * B[c][k];
     }
   }
   const P = new Array(m);
   for (let r = m - 1; r >= 0; r--) {
     const v = B[r].slice();
-    for (let k = r + 1; k < Math.min(m, r + 6); k++) if (A[r][k]) for (let q = 0; q < 3; q++) v[q] -= A[r][k] * P[k][q];
-    P[r] = v.map((x) => x / A[r][r]);
+    for (let k = r + 1; k < Math.min(m, r + 6); k++) { const a = get(r, k); if (a) for (let q = 0; q < 3; q++) v[q] -= a * P[k][q]; }
+    const d = get(r, r);
+    P[r] = v.map((x) => x / d);
   }
   return { knots, control: P.map(([x, y, z]) => ({ x, y, z })) };
 }

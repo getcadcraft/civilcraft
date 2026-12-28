@@ -188,8 +188,11 @@ function candidates(m, spec) {
   return [...out].sort((a, b) => a - b);
 }
 
-/** Checks the model against every specification of the IDS. */
-export function checkIds(ids, file, { maxFailures = 20000, now = () => Date.now() } = {}) {
+/**
+ * Checks the model against every specification of the IDS. keepPassed (MW.1608, off by default) also keeps, per specification, passedIds
+ * (the express ids of the objects that passed, ascending, ids only) and restIds (failing objects past maxFailures, not listed in failures).
+ */
+export function checkIds(ids, file, { maxFailures = 20000, now = () => Date.now(), keepPassed = false } = {}) {
   const t0 = now();
   const m = new Model(file);
   const schema = m.schemaName;
@@ -201,10 +204,12 @@ export function checkIds(ids, file, { maxFailures = 20000, now = () => Date.now(
     const applicable = candidates(m, spec).filter((id) => appl.every((f) => facetMatch(m, id, f).ok));
     const failures = [];
     let failed = 0;
+    const passedIds = [], restIds = [];
     if (spec.cardinality === 'prohibited') {
       for (const id of applicable) {
         failed++;
         if (failures.length < maxFailures) { const l = m.label(id); failures.push({ id, ...l, facets: [{ index: -1, kind: 'specification', cardinality: 'prohibited', text: spec.applicability.map(facetText).join(' + '), code: 'spec.prohibited', found: [l.type] }] }); }
+        else if (keepPassed) restIds.push(id);
       }
     } else {
       for (const id of applicable) {
@@ -213,7 +218,8 @@ export function checkIds(ids, file, { maxFailures = 20000, now = () => Date.now(
           const r = facetMatch(m, id, f);
           if (!r.ok) bad.push({ index, kind: f.kind, cardinality: f.cardinality, text: facetText(f), code: r.code, found: (r.found || []).slice(0, 12).map(String) });
         });
-        if (bad.length) { failed++; if (failures.length < maxFailures) failures.push({ id, ...m.label(id), facets: bad }); }
+        if (bad.length) { failed++; if (failures.length < maxFailures) failures.push({ id, ...m.label(id), facets: bad }); else if (keepPassed) restIds.push(id); }
+        else if (keepPassed) passedIds.push(id);
       }
     }
     const specFailure = spec.cardinality === 'required' && !applicable.length ? { code: 'spec.none' } : null;
@@ -225,6 +231,7 @@ export function checkIds(ids, file, { maxFailures = 20000, now = () => Date.now(
       cardinality: spec.cardinality, ifcVersion: spec.ifcVersion, versionMismatch, status, applicabilityText: spec.applicability.map(facetText).join(' + '),
       applicable: applicable.length, passed: spec.cardinality === 'prohibited' ? 0 : applicable.length - failed, failed,
       issues: (ids.issues || []).filter((x) => x.spec === spec.index), specFailure, failures, more: Math.max(0, failed - failures.length),
+      ...(keepPassed ? { passedIds: Uint32Array.from(passedIds), restIds: Uint32Array.from(restIds) } : {}),
     });
   }
   return {
