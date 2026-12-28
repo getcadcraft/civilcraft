@@ -167,12 +167,18 @@ export function mountOverlay(mc) {
     if (ST.revitGuide) {
       const g = ST.revitGuide, a = g.from && S(g.from), b = g.to && S(g.to);
       if (a && b) {
+        const line = (q) => {
+          const p = q.from && S(q.from), r = q.to && S(q.to);
+          if (!p || !r) return;
+          if (q.axis === 'h' || (Math.abs(r.y - p.y) < 0.01 && Math.abs(r.x - p.x) > 0.01)) { ctx.moveTo(0, p.y); ctx.lineTo(v.w, p.y); }
+          else if (q.axis === 'v' || (Math.abs(r.x - p.x) < 0.01 && Math.abs(r.y - p.y) > 0.01)) { ctx.moveTo(p.x, 0); ctx.lineTo(p.x, v.h); }
+          else if (q.axis === 'ext') {   // virtual continuation of an existing line, drawn across the view
+            const dx = r.x - p.x, dy = r.y - p.y, L = Math.hypot(dx, dy);
+            if (L > 0.01) { const k = Math.max(v.w, v.h) * 2 / L; ctx.moveTo(p.x - dx * k, p.y - dy * k); ctx.lineTo(p.x + dx * k, p.y + dy * k); }
+          } else { ctx.moveTo(p.x, p.y); ctx.lineTo(r.x, r.y); }
+        };
         ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = C.action; ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        if (g.axis === 'h' || (Math.abs(b.y - a.y) < 0.01 && Math.abs(b.x - a.x) > 0.01)) { ctx.moveTo(0, a.y); ctx.lineTo(v.w, a.y); }
-        else if (g.axis === 'v' || (Math.abs(b.x - a.x) < 0.01 && Math.abs(b.y - a.y) > 0.01)) { ctx.moveTo(a.x, 0); ctx.lineTo(a.x, v.h); }
-        else { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
-        ctx.stroke(); ctx.restore();
+        ctx.beginPath(); line(g); if (g.extra) line(g.extra); ctx.stroke(); ctx.restore();
         if (ST.snapLabel) { ctx.font = '600 11px Helvetica, Arial, sans-serif'; ctx.fillStyle = C.action; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText(ST.snapLabel, b.x + 8, b.y - 6); }
       }
     }

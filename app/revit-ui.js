@@ -5,7 +5,7 @@
  * state and the Navigation Bar + SteeringWheels widgets. Never writes to project.state.
  */
 import { RevitNavHistory, wheelZoomFactor, REVIT_NAV_COMMANDS, REVIT_TYPED_COMMANDS, REVIT_WHEEL_SECTORS } from './revit-core.js';
-import { revitSnap, alignmentGuides, cycleSnapCandidates } from './revit-draw.js';
+import { revitSnap, alignmentGuides, virtualIntersections, extensionGuides, cycleSnapCandidates } from './revit-draw.js';
 import { snapTargets, snapSegments, alignmentSnaps } from './snap.js';
 import { revitNav } from './input-mouse.js';
 
@@ -71,33 +71,39 @@ export function mountRevit(ctx) {
     }
   }
 
-  /** Anchors for Revit-style alignment guidelines: existing vertices and edge midpoints in/near the view. */
-  function anchors() {
+  /** Anchors and segments for Revit-style virtual guidelines: vertices, edge midpoints and lines in/near the view. */
+  function drawContext() {
     const bb = view.viewBounds(), pad = 30 / Math.max(view.zoom, 1e-6);
-    const inside = (p) => p.x >= bb.minX - pad && p.x <= bb.maxX + pad && p.y >= bb.minY - pad && p.y <= bb.maxY + pad;
-    const out = [];
+    const inside = (p) => p && finite(p.x) && finite(p.y) && p.x >= bb.minX - pad && p.x <= bb.maxX + pad && p.y >= bb.minY - pad && p.y <= bb.maxY + pad;
     const als = alignmentSnaps((ST.project.state.alignments || []).map((a) => ({ id: a.id, pis: a.pis, al: ST.project.alignment(a) })));
+    const segs = snapSegments(ST.project.state, { alignments: als }).filter((s) => inside(s.a) || inside(s.b));
+    const out = [];
     for (const t of snapTargets(ST.project.state, { alignments: als })) if (inside(t)) out.push({ ...t, label: t.kind || 'Vertex' });
-    for (const s of snapSegments(ST.project.state)) {
+    for (const s of segs) {
       const m = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
       if (inside(m)) out.push({ ...m, kind: 'mid', label: 'Midpoint' });
     }
-    return out;
+    return { anchors: out, segs };
+  }
+  const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+  function drawingOptions(s, from, raw, shift) {
+    const w = view.toWorld(s.x, s.y), tol = 10 / Math.max(view.zoom, 1e-6);
+    const { anchors, segs } = drawContext();
+    return { w, from, raw, anchors, segs, shift: !!shift, auto: state.snapOverride !== 'off',
+      tol, snapOff: state.snapOverride === 'off', override: state.snapOverride };
   }
 
-  /** Resolve the cursor for a drawing tool, applying Shift-ortho, auto-ortho and alignment guides. */
+  /** Resolve the cursor for a drawing tool, applying Shift-ortho, auto-ortho and virtual guides. */
   function drawingCursor(s, from, raw, shift) {
     if (!active()) return null;
-    const w = view.toWorld(s.x, s.y), tol = 10 / Math.max(view.zoom, 1e-6);
-    const opt = { from, raw, anchors: anchors(), shift: !!shift, auto: state.snapOverride !== 'off',
-      tol, snapOff: state.snapOverride === 'off', override: state.snapOverride };
+    const opt = drawingOptions(s, from, raw, shift);
     // ТЗ-004.03: without Shift, an existing line's endpoint/vertex wins so a new line starts there.
     const END_KINDS = new Set(['vertex', 'end', 'corner', 'pi', 'curveend', 'point']);
     if (!shift && raw && END_KINDS.has(raw.kind) && state.snapOverride !== 'off') {
       ST.revitGuide = null; ST.snapLabel = raw.label || raw.kind;
       return raw;
     }
-    let snap = revitSnap(w, opt);
+    let snap = revitSnap(opt.w, opt);
     // Tab cycles through the competing snap / alignment candidates at this pointer position.
     if (state.snapIndex >= 0 && state.snapCandidates.length) {
       const pick = state.snapCandidates[state.snapIndex % state.snapCandidates.length];
@@ -110,10 +116,12 @@ export function mountRevit(ctx) {
 
   function cycleDrawingSnap(dir = 1, s, from, raw, shift) {
     if (!active()) return false;
-    const w = view.toWorld(s.x, s.y), tol = 10 / Math.max(view.zoom, 1e-6);
+    const { w, anchors, segs, tol } = drawingOptions(s, from, raw, shift);
     const list = [];
     if (raw) list.push({ x: raw.x, y: raw.y, kind: raw.kind, label: raw.label || raw.kind, guide: null });
-    for (const g of alignmentGuides(w, from, anchors(), tol, !!shift)) {
+    for (const p of virtualIntersections(w, anchors, tol)) list.push({ x: p.x, y: p.y, kind: p.kind, label: p.label, guide: p.guide });
+    for (const p of extensionGuides(w, segs, tol)) list.push({ x: p.x, y: p.y, kind: p.kind, label: p.label, guide: p.guide });
+    for (const g of alignmentGuides(w, from, anchors, tol, !!shift)) {
       list.push({ x: g.x, y: g.y, kind: 'align', label: 'Alignment', axis: g.axis, guide: { from: g.anchor, to: { x: g.x, y: g.y }, axis: g.axis } });
     }
     const step = cycleSnapCandidates(list, dir, state.snapIndex);
@@ -191,6 +199,7 @@ export function mountRevit(ctx) {
     window.addEventListener('pointerup', up);
   }
 
+  const anchors = () => drawContext().anchors;
   return { state, hist, active, record, recordDebounced, prev, next, run, mount, toggleWheel, viewState, setViewState,
     drawingCursor, cycleDrawingSnap, anchors, cancel, wheelZoomFactor, REVIT_NAV_COMMANDS, REVIT_TYPED_COMMANDS };
 }

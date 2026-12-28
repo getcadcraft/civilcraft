@@ -516,5 +516,45 @@ console.log('revit_selection_delete_all_selected_one_undo');
   globalThis.window = prevWin; globalThis.document = prevDoc;
 }
 
+console.log('revit_draw_virtual_intersection_and_extension_snaps');
+{
+  const anchors = [{ x: 10, y: 50, kind: 'vertex' }, { x: 60, y: 20, kind: 'corner' }];
+  const cross = D.virtualIntersections({ x: 60.2, y: 49.8 }, anchors, 0.5);
+  ok(cross.length === 1 && near(cross[0].x, 60) && near(cross[0].y, 50) && cross[0].kind === 'cross'
+    && cross[0].guide.extra.axis === 'v', 'two perpendicular virtual guides snap to their exact intersection');
+  const segs = [{ a: { x: 0, y: 0 }, b: { x: 10, y: 0 }, kind: 'feature' }];
+  const ext = D.extensionGuides({ x: 18, y: 0.3 }, segs, 0.5);
+  ok(ext.length === 1 && near(ext[0].x, 18) && near(ext[0].y, 0) && ext[0].kind === 'extension'
+    && near(ext[0].guide.from.x, 10) && ext[0].guide.axis === 'ext',
+    'extension guide continues a line beyond its end and starts from that end');
+  const crossSnap = D.revitSnap({ x: 60.2, y: 49.8 }, { anchors, segs: [], tol: 0.5 });
+  ok(crossSnap.kind === 'cross' && near(crossSnap.x, 60) && near(crossSnap.y, 50) && crossSnap.label === 'Intersection',
+    'revitSnap prefers the virtual intersection over a single alignment guide');
+  const endPriority = D.revitSnap({ x: 60.02, y: 50.02 }, { anchors, segs: [], raw: { x: 60.02, y: 50.02, kind: 'vertex' }, tol: 0.5 });
+  ok(endPriority.kind === 'vertex', 'an existing endpoint still wins when closer than the virtual intersection');
+  const extSnap = D.revitSnap({ x: 18, y: 0.3 }, { anchors: [], segs, tol: 0.5, shift: true, from: { x: 10, y: 0 } });
+  ok(extSnap.kind === 'extension' && near(extSnap.x, 18) && near(extSnap.y, 0), 'extension snap works with Shift-ortho');
+  const off = D.revitSnap({ x: 18, y: 0.3 }, { anchors, segs, tol: 0.5, snapOff: true });
+  ok(off.kind === 'free', 'SO disables virtual intersections and extensions');
+
+  // Integration: the Revit drawing controller draws both crossing lines and Tab-cycles the candidates.
+  const ST = { project: { state: {
+    alignments: [], pads: [], parcels: [], masses: [],
+    features: [{ pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }] }, { pts: [{ x: 60, y: 20 }, { x: 60, y: 60 }] }],
+    network: { structures: [], pipes: [] },
+  }, alignment: () => ({ ok: false }) } };
+  const view = { zoom: 1, w: 1000, h: 800, viewBounds: () => ({ minX: -100, maxX: 100, minY: -100, maxY: 100 }),
+    toWorld: (x, y) => ({ x, y }), toScreen: (p) => ({ x: p.x, y: p.y }), invalidate() {}, state: () => ({}), set() {} };
+  const rv = mountRevit({ ST, view, say() {}, fitAll() {}, is3D: () => false, getView3D: () => null });
+  const hitCross = rv.drawingCursor({ x: 60.2, y: 0.3 }, null, null, false);
+  ok(hitCross.kind === 'cross' && near(hitCross.x, 60) && near(hitCross.y, 0)
+    && ST.revitGuide?.extra?.axis === 'v', 'drawingCursor snaps to the crossing virtual lines and draws both');
+  const hitExt = rv.drawingCursor({ x: 18, y: 0.3 }, null, null, false);
+  ok(hitExt.kind === 'extension' && near(hitExt.x, 18) && ST.revitGuide?.axis === 'ext', 'drawingCursor snaps to the virtual extension');
+  ok(rv.cycleDrawingSnap(1, { x: 60.2, y: 0.3 }, null, null, false)
+    && rv.state.snapCandidates.some((c) => c.kind === 'cross') && rv.state.snapCandidates.some((c) => c.kind === 'extension'),
+    'Tab cycles virtual intersection and extension snaps');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
