@@ -81,7 +81,7 @@ section('demo_junction_manifest_no_model_edit_or_symlink');
 
   const S = site(), api = apiFor(S.civil); api._p = S.p;
   let threw = false;
-  try { DEMO.activate({ ...api, civil: null }); } catch (e) { threw = /api\.civil/.test(e.message); }
+  try { DEMO.activate({ ...api, civil: null }); } catch (e) { threw = String(e.message).includes('api.civil'); }
   ok(threw, 'activate() refuses a host without api.civil');
 }
 
