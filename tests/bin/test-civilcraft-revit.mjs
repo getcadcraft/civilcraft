@@ -39,6 +39,7 @@ const I = await imp('input-civilcraft.js');
 const { mountRevit } = await imp('revit-ui.js');
 const { mountPointer } = await imp('pointer-ui.js');
 const { mountKeys } = await imp('keys-ui.js');
+const { mountEdit } = await imp('edit-ui.js');
 const { createDrawing } = await imp('drawing-ui.js');
 const { REVIT_ORIENT_VIEWS } = await imp('viewcube.js');
 
@@ -464,6 +465,55 @@ console.log('revit_selection_move_command_whole_selection');
     'Move command shifts all selected shapes by the base-to-target vector');
   ok(changes.length === 1 && !said.some((m) => /Selected \d+ elements|Nothing selected/.test(m)),
     'Move command is one undo step and leaves selection text to the left status label');
+}
+
+console.log('revit_selection_delete_all_selected_one_undo');
+{
+  const state = {
+    features: [{ id: 'f1', name: 'Line 1' }, { id: 'f2', name: 'Line 2' }, { id: 'f3', name: 'Line 3' }],
+    pads: [{ id: 'p1', name: 'Pad 1' }, { id: 'p2', name: 'Pad 2' }],
+    parcels: [{ id: 'pc1', name: 'Parcel 1' }],
+    alignments: [{ id: 'a1', name: 'Alignment 1' }, { id: 'a2', name: 'Alignment 2' }],
+    offsetAlignments: [{ id: 'oa1', parent: 'a1' }, { id: 'oa2', parent: 'a2' }],
+    terrains: [{ id: 't1', features: ['f1', 'f3'], boundary: 'f1', holes: ['f2'] }],
+    network: { structures: [{ id: 's1' }, { id: 's2' }], pipes: [{ id: 'pp1', from: 's1', to: 's2' }, { id: 'pp2', from: 's2', to: 's1' }] },
+  };
+  const changes = [], said = [];
+  const project = { state, change(label, fn) { changes.push(label); fn(state); }, keysOf: () => [], editPointTable() {} };
+  const ST = {
+    tool: 'select', draft: [], drag: null, pickJob: null, mounts: { job: null }, picked: new Set(),
+    sel: { kind: 'chain', ids: ['f1', 'f2'] }, selPvi: -1,
+    revitSelected: ['feature:f1', 'feature:f2', 'pad:p1', 'parcel:pc1', 'alignment:a1', 'pipe:pp1', 'structure:s1'],
+    revitChain: ['f1', 'f2'], revitHover: null, tabPick: null, project,
+  };
+  const remove = () => false;
+  const edit = mountEdit({
+    ST, view: { invalidate() {} }, units: () => 'm', refresh() {}, updateTools() {}, setTool() {}, say: (m) => said.push(m),
+    lsUi: { remove }, plUi: { remove }, rvUi: { remove }, wmUi: { remove },
+  });
+  edit.deleteSelected();
+  ok(state.features.map((f) => f.id).join(',') === 'f3' && state.pads.map((p) => p.id).join(',') === 'p2'
+    && state.parcels.length === 0 && state.alignments.map((a) => a.id).join(',') === 'a2'
+    && state.network.structures.map((s) => s.id).join(',') === 's2' && state.network.pipes.length === 0,
+    'Del removes every selected element type, including all lines of a chain');
+  ok(state.offsetAlignments.map((o) => o.id).join(',') === 'oa2' && state.terrains[0].features.join(',') === 'f3'
+    && state.terrains[0].boundary === null && state.terrains[0].holes.length === 0,
+    'deleting an aligned/feature line also drops its offset alignments and terrain references');
+  ok(changes.length === 1 && ST.revitSelected.length === 0 && ST.revitChain === null && ST.sel === null && said.length === 1,
+    'deleting the whole Revit selection is one undo step and clears the selection');
+
+  // Verify the Del key itself dispatches command('delete') in the Revit profile.
+  const keyHandlers = [], prevWin = globalThis.window, prevDoc = globalThis.document;
+  globalThis.window = { addEventListener: (t, fn) => { if (t === 'keydown') keyHandlers.push(fn); }, removeEventListener() {} };
+  globalThis.document = { addEventListener() {} };
+  let deletes = 0;
+  mountKeys({
+    ST, ui: { prof: {}, over: {} }, view: { w: 1000, h: 800 }, root: { querySelector: () => null }, say() {}, refresh() {},
+    revit: { active: () => true }, command: (c) => { if (c === 'delete') deletes++; },
+  });
+  keyHandlers[0]({ key: 'Delete', preventDefault() {} });
+  ok(deletes === 1, 'Delete key runs command("delete") for the Revit selection');
+  globalThis.window = prevWin; globalThis.document = prevDoc;
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -1273,7 +1273,7 @@ function init(root) {
       case 'redo': return ST.project.redoStack.length ? '' : t('cv.redo.none');
       case 'copy': case 'cut': case 'duplicate': return sp ? '' : pts ? needPts : t('cv.edit.no.pts.open');
       case 'paste': case 'paste-in-place': return ST.clip || storedClip() || navigator.clipboard?.readText ? '' : t('cv.edit.no.paste');
-      case 'delete': return selAl() || selPad() || selStruct() || selPipe() || ST.selPvi >= 0 || sp || ['catchment', 'feature', 'parcel', 'ptable', 'swept', 'mass', 'offalign'].includes(ST.sel?.kind) || lsUi.isMine(ST.sel) || plUi.isMine(ST.sel) || rvUi.isMine(ST.sel) || wmUi.isMine(ST.sel) ? '' : t('cv.delete.none');   // 0.8 SU.957: + a river; 0.8 LC.16: + a water node or pipe
+      case 'delete': return ST.revitSelected?.length || selAl() || selPad() || selStruct() || selPipe() || ST.selPvi >= 0 || sp || ['catchment', 'feature', 'parcel', 'ptable', 'swept', 'mass', 'offalign'].includes(ST.sel?.kind) || lsUi.isMine(ST.sel) || plUi.isMine(ST.sel) || rvUi.isMine(ST.sel) || wmUi.isMine(ST.sel) ? '' : t('cv.delete.none');   // 0.8 SU.957: + a river; 0.8 LC.16: + a water node or pipe; ТЗ-004.03: + the whole Revit selection
       case 'select-all': return pts ? '' : t('cv.pts.none');
       case 'select-none': return sp || ST.sel || ST.selPvi >= 0 ? '' : t('cv.sel.none');
       default: return '';

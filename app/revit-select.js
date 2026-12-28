@@ -90,6 +90,59 @@ export function translateSelection(state, keys, dx, dy) {
   return n;
 }
 
+/** Lists in a project state that hold deletable Revit selection elements. */
+const DROP_LISTS = {
+  feature: (s) => s.features,
+  alignment: (s) => s.alignments,
+  pad: (s) => s.pads,
+  parcel: (s) => s.parcels,
+  ptable: (s) => s.planTables,
+  table: (s) => s.planTables,
+  mass: (s) => s.masses,
+  swept: (s) => s.swept,
+  offalign: (s) => s.offsetAlignments,
+  river: (s) => s.rivers,
+  catchment: (s) => s.network?.catchments,
+  structure: (s) => s.network?.structures,
+  pipe: (s) => s.network?.pipes,
+};
+
+export const hasDeletableRevitKeys = (keys) => (Array.isArray(keys) ? keys : []).some((k) => Object.prototype.hasOwnProperty.call(DROP_LISTS, String(k).split(':')[0]));
+
+/**
+ * Delete every supported element of a Revit selection from project state in place.
+ * Returns { deleted, rest } — `rest` are keys owned by UI modules (landscape, powerlines, water, …).
+ */
+export function deleteSelectionKeys(state, keys) {
+  let deleted = 0;
+  const rest = [];
+  if (!state || !Array.isArray(keys)) return { deleted, rest };
+  for (const key of keys) {
+    const s = String(key), i = s.indexOf(':');
+    if (i < 0) continue;
+    const kind = s.slice(0, i), id = s.slice(i + 1);
+    const listOf = DROP_LISTS[kind];
+    if (!listOf) { rest.push(s); continue; }
+    const list = listOf(state);
+    const j = Array.isArray(list) ? list.findIndex((o) => o && String(o.id) === String(id)) : -1;
+    if (j < 0) continue;
+    list.splice(j, 1);
+    deleted++;
+    if (kind === 'feature') {
+      for (const tn of state.terrains || []) {
+        tn.features = (tn.features || []).filter((x) => x !== id);
+        if (tn.boundary === id) tn.boundary = null;
+        tn.holes = (tn.holes || []).filter((x) => x !== id);
+      }
+    } else if (kind === 'alignment') {
+      if (Array.isArray(state.offsetAlignments)) state.offsetAlignments = state.offsetAlignments.filter((o) => String(o.parent) !== String(id));
+    } else if (kind === 'structure') {
+      if (Array.isArray(state.network?.pipes)) state.network.pipes = state.network.pipes.filter((p) => p.from !== id && p.to !== id);
+    }
+  }
+  return { deleted, rest };
+}
+
 /**
  * Connected chains of line-like elements sharing endpoints (within `eps`).
  * With a first element already selected, returns the partial chain between it and the hovered
