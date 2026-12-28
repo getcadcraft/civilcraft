@@ -900,8 +900,7 @@ export function openAddonSettings(addonId) {
     setTimeout(() => ro.disconnect(), 2000);
   }
   if (typeof dlg.ccWhenOpen === 'function') dlg.ccWhenOpen(center);
-  const sec = dlg.querySelector('[data-addon-settings="' + addonId + ':civilcraft-scripts"]')
-    || dlg.querySelector('[data-addon-settings^="' + addonId + ':"]');
+  const sec = dlg.querySelector('[data-addon-settings^="' + addonId + ':"]');
   if (sec) {
     if (typeof dlg.ccShowSetting === 'function') dlg.ccShowSetting(sec);
     else if (typeof sec.scrollIntoView === 'function') sec.scrollIntoView({ block: 'center' });

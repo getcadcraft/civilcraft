@@ -313,11 +313,7 @@ export async function startAddons(ctx) {
     importerFor: (name) => { const n = String(name || '').toLowerCase(); return [...registry.importers.values()].find((e) => e.extensions.some((x) => n.endsWith(x))) || null; },
     onChange: (fn) => { registry.listeners.add(fn); const off = loader.on(fn); return () => { registry.listeners.delete(fn); off?.(); }; },
   };
-  if (pluginHost && typeof pluginHost.setUpdateStore === 'function') pluginHost.setUpdateStore(loader.packages);
   if (typeof window !== 'undefined' && !ctx.noGlobal) window.ccAddons = { ...api, ...(pluginHost ? { pluginHost } : {}) };
   await loader.start();
-  if (pluginHost && typeof pluginHost.autoUpdate === 'function') {
-    pluginHost.autoUpdate(loader).catch((e) => { try { console.warn('add-on auto-update:', e); } catch { /* quiet */ } });
-  }
   return api;
 }
