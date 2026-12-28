@@ -89,6 +89,7 @@ import { cleanSampling, buildSections } from './sections.js';   // 0.4 V13: samp
 import { cleanSuper } from './superelev.js';   // 0.4 V18
 import { cleanRail, cantPlan, cantAt as cantAtPlan, baseOf as railBaseOf, kmh as railKmh } from './rail.js';   // 0.7.1 71.26: railway alignments and tracks
 import { cleanCatchment, cleanHydro } from './hydro.js';
+import { LIMITS as BUILDING_SITE_LIMITS, validateIfc, simplePolygon, polyArea } from './building-site.js';   // ТЗ-004.02: building sites in the project file
 import { cleanInlet, bypassLoop } from './inlet.js';   // 0.14 MW.430
 import { cleanRuleset, MAX_RULESETS } from './rulesets.js';   // 0.11 SU.1937b   // 0.4 V19/V20
 import { cleanSewer, cleanSewLoad } from './sewer.js';   // 0.6 LC.16 S1
@@ -1456,6 +1457,7 @@ export class Project {
       ...((this.state.volSurfaces || []).length ? { volSurfaces: this.state.volSurfaces } : {}),   // MW.284: volume surfaces (only the definitions: the volumes are worked out again; older builds ignore the key)
       ...(this.extraList().length ? { surfaces: this.extraJSON() } : {}),   // civilcraft#6: extra TIN surfaces (older builds ignore the key)
       alignments: this.state.alignments, pads: this.state.pads, network: this.state.network, seq: savedCounter(this, this.state.seq),
+      ...((this.state.buildingSites || []).length ? { buildingSites: this.state.buildingSites } : {}),   // ТЗ-004.02: optional, older builds ignore the key
       features: this.state.features || [],   // 0.4 V14
       parcels: this.state.parcels || [],   // 0.4 V21
       ...((this.state.parcelStyles || []).length ? { parcelStyles: this.state.parcelStyles } : {}),   // 0.15 MW.840: only once a style was added or changed (older builds ignore the key)
@@ -1677,6 +1679,29 @@ export class Project {
       if (d.pend && typeof d.pend === 'object') { const q = cleanPad(d.pend); if (q) o.pend = q; }   // 0.15 FX.1088: changes waiting for Apply ride in the pad (an older build ignores the key)
       return o;
     }, 1000);
+    // ТЗ-004.02: placed building sites (pad + IFC 4.3 text + placement in metres); untrusted file data.
+    s.buildingSites = list(obj.buildingSites, (b) => {
+      if (!b || typeof b !== 'object') return null;
+      const foot = list(b.footprint, (q) => xy(q), BUILDING_SITE_LIMITS.maxPoints);
+      if (!simplePolygon(foot) || !(Math.abs(polyArea(foot)) > 0) || Math.abs(polyArea(foot)) > BUILDING_SITE_LIMITS.maxAreaM2) return null;
+      const z = fin(b.zFloor) ? b.zFloor : null;
+      if (z === null || Math.abs(z) > BUILDING_SITE_LIMITS.maxZAbs) return null;
+      const rot = fin(b.rotation) ? ((b.rotation % 360) + 360) % 360 : 0;
+      const ifc = b.ifc && typeof b.ifc === 'object' ? validateIfc(b.ifc) : null;
+      if (b.ifc && (!ifc || !ifc.ok)) return null;
+      return {
+        id: id(b.id, 'bs'), padId: str(b.padId, 40) || '', name: str(b.name, 120) || t('scene.pad.default'),
+        footprint: foot, zFloor: z, rotation: rot,
+        align: ['mean', 'min', 'max', 'manual'].includes(b.align) ? b.align : 'mean',
+        units: 'm', crs: readCrs(b.crs, str, fin, notes),
+        ...(ifc && ifc.ok ? { ifc: { name: ifc.name, schema: ifc.schema, text: ifc.text,
+          placement: b.ifc.placement && typeof b.ifc.placement === 'object' ? {
+            x: fin(b.ifc.placement.x) ? b.ifc.placement.x : 0, y: fin(b.ifc.placement.y) ? b.ifc.placement.y : 0,
+            z: fin(b.ifc.placement.z) ? b.ifc.placement.z : z, rotation: rot, units: 'm', crs: readCrs(b.ifc.placement.crs, str, fin, notes),
+          } : null } } : {}),
+      };
+    }, BUILDING_SITE_LIMITS.maxSites);
+    if (!s.buildingSites.length) delete s.buildingSites;
     s.features = list(obj.features, (f) => { const c = cleanFeature(f, s.units); if (c) c.id = id(f?.id, 'f'); return c; }, 1000);   // 0.4 V14
     s.parcels = list(obj.parcels, (f) => { const c = cleanParcel(f); if (c) c.id = id(f?.id, 'r'); return c; }, 2000);   // 0.4 V21
     if (Array.isArray(obj.parcelStyles) && obj.parcelStyles.length) s.parcelStyles = cleanStyles(obj.parcelStyles);   // 0.15 MW.840 (untrusted)

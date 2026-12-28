@@ -59,6 +59,8 @@ import { fills as aspectFills, table as aspectTable, csv as aspectCsv, ASPECT_DI
 import { limitSelect, onUnitsChange } from './unit-prefs.js';   // 0.7 UNITS: Settings › General › Units
 import { buildProfile } from './profile.js';
 import { polyArea, pointInPoly } from './tin.js';
+import { createElevationBudget, buildingSitePreview, setBuildingSite, placeIfcGeometry, toMeters, fromMeters } from './building-site.js';   // ТЗ-004.02
+import { createFootprintPicker, siteContours } from './building-site-pick.js';
 import { METHODS as GRID_METHODS } from './gridding.js';   // 0.9 D9.6
 import { normAng } from './alignment.js';
 import { curveWhy, verticalWhy } from './solve-why.js';   // 0.5 WL.23
@@ -1116,7 +1118,116 @@ function init(root) {
   };
   // The add-on host (add-on API 1.4, addons.js): the open project, for the Building regulations add-on's checks. `project` is replaced when a project is
   // opened, so the host reads the variable each time.
-  window.ccAddonModel = { current: () => ({ name: ST.project.state.name || '' }), read: (fn) => fn(ST.project) };
+  // ТЗ-004.02: 512 elevation calls per script run (sliding window; beginScriptRun resets).
+  let elevBudget = createElevationBudget();
+  let elevWindow = 0;
+  const elevationBudget = () => {
+    const now = Date.now();
+    if (now - elevWindow > 60000) { elevBudget = createElevationBudget(); elevWindow = now; }
+    return elevBudget;
+  };
+  const parseBuildingIfc = async (text, units) => {
+    const m = await import('./ifc-civil-read.js');
+    return m.readCivilIfc(new TextEncoder().encode(text), { units });
+  };
+  const buildingSiteCtx = () => ({
+    project: ST.project,
+    surface: (which) => (which === 'graded' ? ST.project.graded().surface : ST.project.eg().surface),
+    budget: createElevationBudget(),
+    parseIfc: parseBuildingIfc,
+    changed: (why) => window.dispatchEvent(new CustomEvent('cc-addon-model-changed', { detail: { why } })),
+    audit: (entry) => { try { window.ccActivity?.push?.(entry); } catch { /* Activity is optional */ } },
+  });
+  const pickFootprint = createFootprintPicker({
+    mounts,
+    project: () => ST.project,
+    units: () => ST.project.state.units,
+    // The Tab-highlighted element (or the closest drawn line under the click) takes priority.
+    elements: (s) => {
+      const near = (p) => p && Math.hypot(s.x - p.x, s.y - p.y) <= 16;
+      const tab = ST.tabPick && near(ST.tabPick.s) ? ST.tabPick.candidate : null;
+      const hover = near(ST.cursorScreen) ? ST.revitHover : null;
+      return tab || hover || (s ? pickCandidates(s)[0] : null) || null;
+    },
+    tolerance: () => toMeters(16 / Math.max(view.zoom, 1e-6), ST.project.state.units),
+    onStart: () => window.dispatchEvent(new CustomEvent('cc-addon-pick-start')),
+    onEnd: () => window.dispatchEvent(new CustomEvent('cc-addon-pick-end')),
+  });
+  window.ccAddonModel = {
+    current: () => ({ name: ST.project.state.name || '', file: ST.project.pointsFile || '', units: ST.project.state.units, crs: ST.project.state.crs || null }),
+    read: (fn) => fn(ST.project),
+    /** ТЗ-004.02 §3.2: TIN elevation in metres at (x, y) in project metres. */
+    surfaceElevation(x, y, opts = {}) {
+      if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return null;
+      const b = elevationBudget();
+      if (!b.consume(1)) return null;
+      const sf = opts.which === 'graded' ? ST.project.graded().surface : ST.project.eg().surface;
+      if (!sf || typeof sf.elevationAt !== 'function') return null;
+      const units = ST.project.state.units;
+      const z = sf.elevationAt(fromMeters(Number(x), units), fromMeters(Number(y), units), 1e-6);
+      return Number.isFinite(z) ? toMeters(z, units) : null;
+    },
+    beginScriptRun() { elevBudget = createElevationBudget(); elevWindow = Date.now(); },
+    elevationCalls: () => elevationBudget().used,
+    pickFootprint: (opts) => pickFootprint(opts || {}),
+    /** Closed contours already drawn in CivilCraft (feature lines, chains, parcels, pads), in metres. */
+    listContours: () => siteContours(ST.project, ST.project.state.units),
+    /** ТЗ-004.02 §4: IFC text only from the person's selected debug folder, bounded by the host. */
+    async readIfc(path) {
+      const sh = window.ccPluginHost && window.ccPluginHost.scripts;
+      if (!sh || typeof sh.readIfc !== 'function') throw new Error('IFC file access requires the scripts folder permission');
+      const r = await sh.readIfc(path);
+      if (!r.ok) throw new Error('readIfc: ' + r.code);
+      return r.text;
+    },
+    buildingSitePreview: (spec) => buildingSitePreview(spec, buildingSiteCtx()),
+    setBuildingSite: (spec, opts = {}) => setBuildingSite(spec, buildingSiteCtx()),
+    /** Replaces the project's survey points in one undoable step and rebuilds the existing-ground TIN. */
+    setTopography: (points, file = '') => {
+      const p = ST.project;
+      if (!p || !Array.isArray(points) || !points.length || points.length > 200000) {
+        return { ok: false, error: 'invalid topography points' };
+      }
+      const clean = [];
+      for (const r of points) {
+        if (!r || typeof r !== 'object') return { ok: false, error: 'invalid point row' };
+        const x = Number(r.x), y = Number(r.y), z = (r.z === null || r.z === undefined || r.z === '') ? null : Number(r.z);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || (z !== null && !Number.isFinite(z))) {
+          return { ok: false, error: 'invalid point coordinates' };
+        }
+        clean.push({ n: String(r.n ?? clean.length + 1), x, y, z, d: String(r.d ?? 'GRD') });
+      }
+      const changed = p.editPointTable('Topography from coordinates', (ed) => {
+        ed.removeWhere(() => true);
+        ed.add(clean);
+      });
+      if (changed === false) return { ok: false, error: 'topography edit was cancelled' };
+      p.rebuildDerived();
+      window.dispatchEvent(new CustomEvent('cc-addon-model-changed', { detail: { why: 'topography' } }));
+      return { ok: true, count: clean.length, file: String(file || '') };
+    },
+  };
+  // ТЗ-004.02: keep display IFC geometry in sync with buildingSites across Undo / Redo / project load.
+  ST.project.on((kind) => {
+    if (kind !== 'undo' && kind !== 'redo' && kind !== 'change') return;
+    const p = ST.project, sites = (p.state.buildingSites || []);
+    const ids = new Set(sites.map((s) => s.id));
+    p.ifcRefs = (p.ifcRefs || []).filter((r) => !r.site || ids.has(r.site));
+    for (const site of sites) {
+      if (!site.ifc || (p.ifcRefs || []).some((r) => r.site === site.id)) continue;
+      parseBuildingIfc(site.ifc.text, p.state.units).then((res) => {
+        if (!(ST.project.state.buildingSites || []).some((s) => s.id === site.id)) return;
+        const at = site.ifc.placement || { x: 0, y: 0, z: site.zFloor, rotation: site.rotation };
+        const u = ST.project.state.units;
+        const refs = placeIfcGeometry(res,
+          { x: fromMeters(at.x, u), y: fromMeters(at.y, u), z: fromMeters(at.z, u), rotation: at.rotation },
+          { siteId: site.id, name: site.ifc.name, file: site.ifc.name, crs: site.crs });
+        ST.project.ifcRefs = [...(ST.project.ifcRefs || []).filter((r) => r.site !== site.id), ...refs];
+      }).catch(() => { /* display geometry is optional; the IFC text stays in the file */ });
+    }
+  });
+
+  // s-3311: lines ruled to other lines follow them (New / Open rebind); then CivilCraft's own add-on loader and api.civil (addons/civilcraft-api.js)
   // s-3311: lines ruled to other lines follow them (New / Open rebind); then CivilCraft's own add-on loader and api.civil (addons/civilcraft-api.js)
   ruledSync.watch(ST.project); gisReg.onProject.push((p) => { ruledSync.watch(p || ST.project); for (const f of [...ixHeard]) { try { f('project'); } catch { /* the add-on's own */ } } });
   startAddons({ project: () => ST.project, Project, say, label: (n) => tpUi.label(n), addExample: (s, id) => tpUi.exampleIn(s, id),
