@@ -172,7 +172,172 @@ export async function run({ ok, close, section, APP }) {
   r = L.makeMold(M, open, { wall: 0.006, s: 0.025 });
   ok(!r.ok && (r.code === 'open' || r.code === 'split'), 'an open mesh: refused with a code (' + r.code + ')');
   ok(L.SHRINK_MATERIALS.every((m) => m.source === 'not-checked' && m.percent >= 0), 'shrink list: every row says not checked');
+
+  stampTests({ ok, L, M, rel });
 }
+
+/** A dome 40 mm across and 10 mm high on a 60 x 60 x 3 mm plate, as one closed solid. */
+export function domeOnPlate(M, n = 96) {
+  const box = M.Manifold.cube([0.06, 0.06, 0.003], false).translate([-0.03, -0.03, 0]);
+  const ball = M.Manifold.sphere(0.025, n).translate([0, 0, -0.012]);   // radius 25 mm: 40 mm across at z = 3, 10 mm above it
+  const cap = M.Manifold.intersection([ball, M.Manifold.cube([0.05, 0.05, 0.012], false).translate([-0.025, -0.025, 0.0029])]);
+  const g = M.Manifold.union([box, cap]).getMesh(), P = (i) => [0, 1, 2].map((k) => Math.round(g.vertProperties[i * g.numProp + k] * 1e6) / 1e6);
+  const out = [];
+  for (let i = 0; i < g.triVerts.length; i += 3) out.push([P(g.triVerts[i]), P(g.triVerts[i + 1]), P(g.triVerts[i + 2])]);
+  return out;
+}
+
+const dist2Tri = (p, [a, b, c]) => {   // squared distance of a point to a triangle
+  const s = (x, y) => [x[0] - y[0], x[1] - y[1], x[2] - y[2]], d = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+  const ab = s(b, a), ac = s(c, a), ap = s(p, a), d1 = d(ab, ap), d2 = d(ac, ap);
+  const out = (q) => d(s(p, q), s(p, q)), at = (x, u, t) => [x[0] + u[0] * t, x[1] + u[1] * t, x[2] + u[2] * t];
+  if (d1 <= 0 && d2 <= 0) return out(a);
+  const bp = s(p, b), d3 = d(ab, bp), d4 = d(ac, bp);
+  if (d3 >= 0 && d4 <= d3) return out(b);
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) return out(at(a, ab, d1 / (d1 - d3)));
+  const cp = s(p, c), d5 = d(ab, cp), d6 = d(ac, cp);
+  if (d6 >= 0 && d5 <= d6) return out(c);
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) return out(at(a, ac, d2 / (d2 - d6)));
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return out(at(b, s(c, b), (d4 - d3) / (d4 - d3 + (d5 - d6))));
+  const den = 1 / (va + vb + vc), v = vb * den, w = vc * den;
+  return out([a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w]);
+};
+const nearest = (p, tris, reach) => {
+  let best = Infinity;
+  for (const t of tris) {
+    if (Math.min(t[0][0], t[1][0], t[2][0]) > p[0] + reach || Math.max(t[0][0], t[1][0], t[2][0]) < p[0] - reach
+      || Math.min(t[0][1], t[1][1], t[2][1]) > p[1] + reach || Math.max(t[0][1], t[1][1], t[2][1]) < p[1] - reach) continue;
+    const d = dist2Tri(p, t);
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+};
+const manOf = (M, tris) => {
+  const k = new Map(), v = [], ix = [];
+  for (const tri of tris) for (const p of tri) { const id = key(p); if (!k.has(id)) { k.set(id, v.length / 3); v.push(...p); } ix.push(k.get(id)); }
+  const mesh = new M.Mesh({ numProp: 3, vertProperties: new Float32Array(v), triVerts: new Uint32Array(ix) });
+  mesh.merge();
+  return new M.Manifold(mesh);
+};
+const bbox = (t) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const tri of t) for (const p of tri) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } return { lo, hi }; };
+
+function stampTests({ ok, L, M, rel }) {
+  console.log('== A stamp and its die (0.16 MW.1172)');
+  const dome = domeOnPlate(M), gap = 0.001;
+  ok(closed(dome), 'dome on a plate: a closed solid');
+  let t0 = Date.now();
+  const r = L.stampAndDie(M, dome, { layout: 'place' });
+  const ms = Date.now() - t0;
+  ok(r.ok, 'stamp and die made (' + ms + ' ms)' + (r.ok ? '' : ' ' + r.code));
+  if (!r.ok) return;
+  const step = r.stats.step;
+  ok(Math.abs(step - 0.0004) < 1e-12, 'default detail: 0.4 mm for a 60 mm solid (' + step + ')');
+  ok(closed(r.die) && closed(r.stamp), 'both blocks closed');
+  const g = L.stampGrid(dome, [0, 0, 1], 0.01, step);
+  const bare = L.stampAndDie(M, dome, { layout: 'place', key: 'none' });
+  ok(bare.ok && bare.stats.triangles === g.triangles && r.stats.triangles <= g.triangles * 1.01, 'the count shown ahead is what the faces make, and pegs only merge flat ground (' + g.triangles + ' / ' + (bare.ok && bare.stats.triangles) + ' / ' + r.stats.triangles + ')');
+  ok(r.stats.keys === 4 && r.stats.undercutShare === 0, 'four pegs, nothing under (' + r.stats.keys + ', ' + r.stats.undercutShare + ')');
+  const a = manOf(M, r.die), b = manOf(M, r.stamp);
+  ok(a.decompose().length === 1 && b.decompose().length === 1, 'each is one body');
+  const both = M.Manifold.intersection([a, b]);
+  ok(both.volume() < 1e-12, 'seated on the pegs, the two share no volume (' + both.volume().toExponential(2) + ' m3)');
+  // the backs are flat, square to the press
+  const A = bbox(r.die), B = bbox(r.stamp);
+  const flatAt = (t, z) => t.filter((tri) => tri.every((p) => Math.abs(p[2] - z) < 2e-6)).reduce((s, [p, q, u]) => s + Math.abs((q[0] - p[0]) * (u[1] - p[1]) - (q[1] - p[1]) * (u[0] - p[0])) / 2, 0);
+  ok(rel(flatAt(r.die, A.lo[2]), 0.08 * 0.08, 1e-4) && rel(flatAt(r.stamp, B.hi[2]), 0.08 * 0.08, 1e-4), 'both backs are whole flat faces 80 x 80 mm');
+  ok(Math.abs(A.lo[2] + 0.005) < 2e-6, 'base: 5 mm under the lowest point');
+  // the gap, square to the surface: from the stamp face to the die face
+  const { s, nx, ny, x0, y0, dx, dy } = r.field, W = nx + 1;
+  const stampFace = (i, j) => [x0 + i * dx, y0 + j * dy, s[j * W + i]];
+  const inFrame = r.dieFrame;
+  const at = (rad, ang) => [Math.round((rad * Math.cos(ang) - x0) / dx), Math.round((rad * Math.sin(ang) - y0) / dy)];
+  const R = 0.025, zc = -0.012;
+  const report = (name, rad) => {
+    let worst = 0, plain = 0, n = 0;
+    for (let k = 0; k < 8; k++) {
+      // the die point under test, then along its normal by the gap: that point must lie on the stamp face
+      const ang = k * Math.PI / 4 + 0.1, zb = B_mid(rad);
+      const nr = rad / R, nz = Math.sqrt(1 - nr * nr);
+      const q = [(rad + nr * gap) * Math.cos(ang), (rad + nr * gap) * Math.sin(ang), zb + nz * gap];
+      const [i, j] = at(Math.hypot(q[0], q[1]), ang);
+      const node = stampFace(i, j);
+      worst = Math.max(worst, Math.abs(nearest(node, inFrame, 0.004) - gap)); n++;
+      plain = nz * gap;
+    }
+    ok(n === 8 && worst < step, 'gap square to the surface ' + name + ': within ' + (worst * 1000).toFixed(3) + ' mm of 1 mm (a plain move would leave ' + (plain * 1000).toFixed(2) + ')');
+  };
+  // die points are in the pull frame, centred on the solid: heights there are measured from its middle
+  const mid = (bbox(dome).lo[2] + bbox(dome).hi[2]) / 2;
+  function B_mid(rad) { return zc + Math.sqrt(R * R - rad * rad) - mid; }
+  report('on the top', 0.0005);
+  report('on the side at 45 degrees', R * Math.SQRT1_2);
+  report('near the rim', 0.0192);
+  // and everywhere over the shape
+  let lo = Infinity, hi = 0, count = 0;
+  for (let j = 0; j <= ny; j += 4) for (let i = 0; i <= nx; i += 4) {
+    const p = stampFace(i, j);
+    if (Math.abs(p[0]) > 0.028 || Math.abs(p[1]) > 0.028) continue;
+    const d = nearest(p, inFrame, 0.003); lo = Math.min(lo, d); hi = Math.max(hi, d); count++;
+  }
+  ok(count > 1000 && lo > gap - step && hi < gap + step, 'everywhere over the shape the stamp face is 1 mm from the die (' + (lo * 1000).toFixed(3) + ' to ' + (hi * 1000).toFixed(3) + ' mm, ' + count + ' points)');
+  a.delete(); b.delete(); both.delete();
+
+  // ---- gap 0: face on face
+  const z = L.stampAndDie(M, dome, { sheet: 0, layout: 'place', key: 'none', step: 0.001 });
+  ok(z.ok && z.field.s.every((v, i) => v === z.field.h[i]), 'gap 0: the stamp face is the die face');
+  if (z.ok) {
+    const x = manOf(M, z.die), y = manOf(M, z.stamp), c = M.Manifold.intersection([x, y]), u = M.Manifold.union([x, y]);
+    ok(c.volume() < 1e-12 && u.decompose().length === 1, 'gap 0: the blocks close face on face, no shared volume');
+  }
+  // ---- laid open with a bar: beside the die, both backs at one level
+  const o = L.stampAndDie(M, dome, { step: 0.001, grip: 'bar' });
+  ok(o.ok && closed(o.die) && closed(o.stamp), 'laid open with a bar: closed');
+  if (o.ok) {
+    const d = bbox(o.die), st = bbox(o.stamp);
+    ok((st.hi[1] < d.lo[1] - 1e-4 || st.lo[0] > d.hi[0] + 1e-4) && Math.abs(st.lo[2] - d.lo[2]) < 2e-6, 'the stamp lies beside the die, back down at the same level');
+    ok(Math.max(st.hi[0] - st.lo[0], st.hi[1] - st.lo[1]) > 0.08 + 0.02, 'the bar sticks out past two sides');
+    const m = manOf(M, o.stamp);
+    ok(m.decompose().length === 1, 'stamp with its bar is one body');
+    ok(rel(o.stamp.filter((tri) => tri.every((p) => Math.abs(p[2] - st.lo[2]) < 2e-6)).reduce((s2, [p, q, u]) => s2 + Math.abs((q[0] - p[0]) * (u[1] - p[1]) - (q[1] - p[1]) * (u[0] - p[0])) / 2, 0), 0.08 * 0.08 + 2 * 0.012 * 0.02, 1e-3), 'the back with the bar is one flat face');
+  }
+  // ---- a tilted press
+  const tl = L.stampAndDie(M, dome, { dir: [0.3, 0.2, 1], step: 0.001, layout: 'place', wall: 0.012 });
+  ok(tl.ok && closed(tl.die) && closed(tl.stamp), 'tilted press: both closed' + (tl.ok ? '' : ' ' + tl.code));
+  if (tl.ok) {
+    const x = manOf(M, tl.die), y = manOf(M, tl.stamp);
+    ok(M.Manifold.intersection([x, y]).volume() < 1e-12, 'tilted press: no shared volume');
+  }
+  // ---- a mushroom
+  const rs = 0.008, Rc = 0.02, mush = capped([[rs, 0], [rs, 0.03], [Rc, 0.03], [Rc, 0.04]], 48);
+  const um = L.stampUndercuts(mush, [0, 0, 1]);
+  const under = 24 * (Rc * Rc - rs * rs) * Math.sin(2 * Math.PI / 48), side = 48 * 2 * rs * Math.sin(Math.PI / 48) * 0.03;
+  ok(rel(um.area, under + side, 0.02), 'mushroom: the underside of the cap and the stem below it are out of reach (' + (um.area * 1e6).toFixed(0) + ' mm2 of ' + ((under + side) * 1e6).toFixed(0) + ')');
+  ok(um.share > 0.2 && um.share < 0.6, 'mushroom: share ' + (um.share * 100).toFixed(1) + ' %');
+  const mr = L.stampAndDie(M, mush, { step: 0.001, layout: 'place' });
+  ok(mr.ok && closed(mr.die) && closed(mr.stamp), 'mushroom: builds' + (mr.ok ? '' : ' ' + mr.code));
+  if (mr.ok) {
+    const n2 = mr.field.nx + 1, ix = Math.round((0.012 - mr.field.x0) / mr.field.dx), iy = Math.round((0 - mr.field.y0) / mr.field.dy);
+    ok(Math.abs(mr.field.h[iy * n2 + ix] - 0.02) < 1e-6, 'the die fills straight down under the cap');
+  }
+  ok(L.stampUndercuts(dome, [0, 0, 1]).area === 0, 'dome: nothing red (the flat bottom is the base)');
+  // ---- refusals
+  const open = L.stampAndDie(M, dome.slice(3), {});
+  ok(!open.ok && open.code === 'open', 'not closed: refused (' + open.code + ')');
+  const fine = L.stampAndDie(M, dome, { step: 0.0001 });
+  ok(!fine.ok && fine.code === 'detail' && fine.step > 0.0001, 'too fine: refused, naming a step that fits (' + (fine.step * 1000).toFixed(2) + ' mm)');
+  const f2 = L.stampGrid(dome, [0, 0, 1], 0.01, fine.step);
+  ok(f2.fit === null && f2.triangles <= 600000 && L.stampGrid(dome, [0, 0, 1], 0.01, fine.step - 1e-5).fit !== null, 'that step is the finest that fits (' + f2.triangles + ')');
+  const np = L.stampAndDie(M, dome, { wall: 0.003, step: 0.001 });
+  ok(!np.ok && np.code === 'pegs', 'pegs that do not fit in the wall: refused (' + np.code + ')');
+  const nk = L.stampAndDie(M, dome, { wall: 0.003, step: 0.001, key: 'none' });
+  ok(nk.ok, 'the same wall without pegs builds');
+  const rp = L.stampAndDie(M, dome, { key: 'round', step: 0.001 });
+  ok(rp.ok && rp.stats.keys === 4 && closed(rp.die) && closed(rp.stamp), 'round pegs');
+}
+
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const APP = path.join(ROOT, 'public_html/assets/apps/modelcraft/dev');

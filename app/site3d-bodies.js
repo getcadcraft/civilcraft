@@ -4,8 +4,9 @@
  * buildBodies3D(ctx) is called once by buildSite3D(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables buildSite3D() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { roadMesh, wallMesh } from './site3d-landscape.js';
-import { corridorBodyMesh } from './site3d-corridor-body.js';   // 0.14 FX.1020
+import { wallMesh } from './site3d-landscape.js';
+import { corridorBodyMesh, MAX_BODY_TRIANGLES } from './site3d-corridor-body.js';   // 0.14 FX.1020
+import { clipBuilder } from './site3d-clip.js';   // s-3212
 import { t } from './i18n.js';
 import { RAIL_COLORS, railMesh, ballastMesh } from './site3d-rail.js';
 import { fixed } from './units.js';
@@ -15,20 +16,21 @@ import { pitMesh, pitLines, PIT_COLORS } from './site3d-pit.js';
 export function buildBodies3D(ctx) {
   const { show, exag, C, notes, L, scene, label, input, meshBuilder } = ctx;
 
-  // 0.7.1 71.19: the road body of every corridor (lanes, shoulders, gutters, curbs, strips, walks) over the graded surface it
-  // shaped, and the Landscape workspace's hardscape. `onGround`: drawn just in front of the ground and picked only when in front
-  if (show.roads && input.corridors?.length) {
-    const rb = meshBuilder();
-    if (roadMesh(rb, input.corridors, L, exag, C)) scene.meshes.push({ key: 'road', name: t('s3.roads'), onGround: true, ...rb.done() });
-  }
-  if (show.cbodies && input.corridors?.length) {   // 0.14 FX.1020: course slabs, side slopes and end faces at true thickness (off by default: many triangles)
-    const cb = meshBuilder();
-    if (corridorBodyMesh(cb, input.corridors, L, C, { k: ctx.units === 'm' ? 1 : 0.3048, roadTop: !!show.roads })) scene.meshes.push({ key: 'cbodies', name: t('s3.cbodies'), onGround: true, ...cb.done() });
+  // the corridors' design parts as closed meshes (s-3212 follow-up), and the Landscape workspace's hardscape. `onGround`: drawn just in front of
+  // the ground and picked only when in front; each corridor's meshes are cut at its clip boundaries where it has them
+  const perCorridor = (B, build) => input.corridors.forEach((c) => build(c.clip ? clipBuilder(B, c.clip.map((r) => r.map((p) => L(p.x, p.y, 0).slice(0, 2)))) : B, [c]));
+  if (show.cbodies && input.corridors?.length) {   // 0.14 FX.1020
+    const cb = meshBuilder(), eg = input.eg;
+    const groundAt = eg ? (x, y) => { const z = eg.elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null;
+    let made = 0;
+    perCorridor(cb, (b, one) => { made += corridorBodyMesh(b, one, L, C, { k: ctx.units === 'm' ? 1 : 0.3048, compColor: ctx.looks?.component, groundAt }); });
+    if (made >= MAX_BODY_TRIANGLES) notes.push(t('s3.cbodies.cut'));
+    if (cb.idx.length) scene.meshes.push({ key: 'cbodies', name: t('s3.cbodies'), onGround: true, ...cb.done() });
   }
   for (const c of input.corridors || []) for (const w of c.warnings || []) notes.push(t('s3.warning', { name: c.name, text: w.text }));   // 0.7.1 71.19
   if (show.walls && input.walls?.length) {   // 0.7.1 71.22
     const wb = meshBuilder();
-    if (wallMesh(wb, input.walls, L, C)) scene.meshes.push({ key: 'walls', name: t('s3.walls'), onGround: true, ...wb.done() });
+    if (wallMesh(wb, input.walls, L, C, ctx.looks?.wall)) scene.meshes.push({ key: 'walls', name: t('s3.walls'), onGround: true, ...wb.done() });
   }
   if (show.track && input.turnouts?.length) {   // CV.1 2026-11-12: turnouts' diverging rails, as lines
     const pos = [];

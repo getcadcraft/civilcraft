@@ -17,7 +17,7 @@ node devshell/serve.mjs            # Node 20.19 or newer; no packages to install
 
 ```sh
 npm test                 # downloads the libraries by version (checked), installs test packages, runs every test
-npm test -- --only test-<app>.mjs
+npm test -- --only test-<app>.mjs   # installs only the tool folders that file uses
 npm run fetch-vendor     # just the libraries
 ```
 

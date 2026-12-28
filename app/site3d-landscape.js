@@ -5,8 +5,6 @@
  * exporters get the plants written out as plain meshes (expandInstances).
  *
  *   landscapeInput(project, { species, zAt })   → { plants:[{x,y,z,h,s,type,form,foliage,owner}], hard:[{kind,…,owner}], unknown }
- *   roadMesh(B, corridors, L, exag, C)          the corridor's road body from its sections: lanes, shoulders, gutters, curbs,
- *                                                strips and walks in their own colours (the daylight slopes are the graded ground)
  *   hardMesh(B, hard, L, exag, C)                paving and paths (slabs with their falls), walls, kerbs, ramps (sloped, with
  *                                                their landings), steps
  *   plantInstances(plants, L, exag, C, {max})   → { sets, count, cut }  one set per shape, drawn as instances (thousands of
@@ -49,14 +47,14 @@ const rgbOf = (hex) => { const v = parseInt(String(hex).replace('#', ''), 16) ||
  * The Landscape workspace's plants and hardscape for the 3D view. `species` = the plant list (a Map key → species, the
  * workspace's index; without it the project's own list); `zAt(x, y)` = the ground (graded, else existing), or null.
  */
-export function landscapeInput(project, { species = null, zAt = null } = {}) {
+export function landscapeInput(project, { species = null, zAt = null, ownModels = false } = {}) {   // ownModels: rendering takes a record's own model whatever the view shows
   const s = project.state, ls = s.landscape, units = s.units;
   const out = { plants: [], hard: [], unknown: 0 };
   if (!ls) return out;
   const index = species instanceof Map ? species : speciesIndex([], ls.palette || []);
   const k = unitM(units), which = ls.show || 'mature', lang = 'en';
   const view = ls.plants3d || 'forms';   // 0.8 LA.7: simple masses, the built-in forms, or each record's own model where it has one
-  if (view === 'own') for (const [id, a] of Object.entries(ls.assets || {})) if (a.kind === 'model') ownProto(id, a);
+  if (view === 'own' || ownModels) for (const [id, a] of Object.entries(ls.assets || {})) if (a.kind === 'model') ownProto(id, a);
   const names = new Map();
   const ownerOf = (p) => {
     const key = p.from + ':' + p.id;
@@ -73,8 +71,8 @@ export function landscapeInput(project, { species = null, zAt = null } = {}) {
     const sp = index.get(p.key);
     if (!sp) { out.unknown++; continue; }
     const z = sizeOf(sp, which);
-    const own = view === 'own' && sp.own?.model && PROTOS.has('own:' + sp.own.model) ? sp.own.model : '';
-    out.plants.push({ x: p.x, y: p.y, z: fin(p.z) ? p.z : null, h: z.h / k, s: z.s / k, type: sp.type, form: sp.form, foliage: sp.foliage, owner: ownerOf(p), seed: p.id + ':' + out.plants.length, ...(own ? { own } : {}), ...(view === 'simple' ? { simple: true } : {}) });
+    const own = (view === 'own' || ownModels) && sp.own?.model && PROTOS.has('own:' + sp.own.model) ? sp.own.model : '';
+    out.plants.push({ x: p.x, y: p.y, z: fin(p.z) ? p.z : null, h: z.h / k, s: z.s / k, grownH: sp.size.mature.h / k, grownS: sp.size.mature.s / k, type: sp.type, form: sp.form, foliage: sp.foliage, owner: ownerOf(p), seed: p.id + ':' + out.plants.length, ...(own ? { own } : {}), ...(view === 'simple' ? { simple: true } : {}) });
   }
   const surface = zAt ? { elevationAt: (x, y) => zAt(x, y) } : null;
   // 0.10.1 #1977: the bodies of the roads as built (their corridors, or the stand-in ones with no ground)
@@ -91,27 +89,6 @@ export function landscapeInput(project, { species = null, zAt = null } = {}) {
   return out;
 }
 
-// ---------------------------------------------------------------------------- the road
-
-/** What a section point's code makes of the stretch that ends at it (corridor.js codes; D7.35 parts). */
-function partOf(code) {
-  if (!code || code === 'CL') return null;
-  if (/^(LANE|EOP)/.test(code)) return 'asphalt';
-  if (/^SH/.test(code)) return 'shoulder';
-  if (/^(FL|TOC|BOC|BC)/.test(code)) return 'concrete';
-  if (/^STRIP/.test(code)) return 'strip';
-  if (/^WALK/.test(code)) return 'walk';
-  return null;   // DL: the daylight slope is the graded ground itself
-}
-
-/** One side of a section as [{x, y, z, part}] from the centreline out (the plain assembly: lane, shoulder). */
-function sidePoints(sec, side) {
-  if (sec.det?.[side]) return sec.det[side].map((q, i) => ({ x: q.x, y: q.y, z: q.z, code: i ? q.code : 'CL', ...(q.open ? { open: true } : {}) }));
-  const a = sec[side];
-  if (!a) return [];
-  return [{ ...a[0], code: 'CL' }, { ...a[1], code: 'EOP' }, { ...a[2], code: 'SH' }, { ...a[3], code: 'DL' }];   // (a[2].open rides along: 0.10.1 #1977)
-}
-
 /** A flat-shaded triangle in local space; faces turned up unless it stands (a curb face). */
 function face(B, a, b, c, col, up = true) {
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -121,34 +98,6 @@ function face(B, a, b, c, col, up = true) {
   if (up && nz < 0) { nx = -nx; ny = -ny; nz = -nz; [b, c] = [c, b]; }
   const n = [nx / l, ny / l, nz / l];
   B.tri(B.vert(a, n, col), B.vert(b, n, col), B.vert(c, n, col));
-}
-
-export function roadMesh(B, corridors, L, exag, C) {
-  let n = 0;
-  for (const c of corridors || []) {
-    const secs = c.sections || [];
-    if (secs.length < 2) continue;
-    B.owner({ kind: 'alignment', id: c.id, name: c.name });
-    for (let i = 0; i + 1 < secs.length; i++) for (const side of ['L', 'R']) {
-      // 0.10.1 #1977: where this road lies ON the road or pad it joins (both sections in the tie zone) that one is drawn, not this
-      if (secs[i].tie && secs[i + 1].tie) continue;
-      const A = sidePoints(secs[i], side), Bs = sidePoints(secs[i + 1], side);
-      const byCode = new Map(Bs.map((q, k) => [q.code, k]));
-      for (let k = 1; k < A.length; k++) {
-        const kb = byCode.get(A[k].code), kb0 = byCode.get(A[k - 1].code);
-        if (kb === undefined || kb0 === undefined) continue;
-        const part = A[k].open && Bs[kb].open ? 'asphalt' : partOf(A[k].code);   // an opening for another road's mouth is pavement
-        if (!part) continue;
-        const p0 = L(A[k - 1].x, A[k - 1].y, A[k - 1].z), p1 = L(A[k].x, A[k].y, A[k].z), q0 = L(Bs[kb0].x, Bs[kb0].y, Bs[kb0].z), q1 = L(Bs[kb].x, Bs[kb].y, Bs[kb].z);
-        const col = rgbOf(C[part]), standing = /^(TOC|BC)/.test(A[k].code);
-        face(B, p0, p1, q1, col, !standing); face(B, p0, q1, q0, col, !standing);
-        n++;
-      }
-    }
-    // 0.12 SU.1937c: the pavement inside each curb return of a junction (corner polygon fans from junction-corner.js)
-    for (const f of c.cornerFill || []) for (const tri of f.fan || []) { face(B, L(tri[0].x, tri[0].y, tri[0].z), L(tri[1].x, tri[1].y, tri[1].z), L(tri[2].x, tri[2].y, tri[2].z), rgbOf(C.asphalt)); n++; }
-  }
-  return n;
 }
 
 // ---------------------------------------------------------------------------- hardscape
@@ -232,11 +181,12 @@ export function hardMesh(B, hard, L, exag, C) {
 
 /** Retaining walls of pads and platforms (sides.js wallRuns): between the pad edge and the outer face, from the lower to the
  *  higher of the pad and the ground at each station; every run one solid, owned by its pad or platform. */
-export function wallMesh(B, list, L, C) {
+export function wallMesh(B, list, L, C, colorOf = null) {
   let n = 0;
-  const col = rgbOf(C.wall);
+  const plain = rgbOf(C.wall);
   for (const it of list || []) for (const w of it.walls || []) {
     const P = w.pts, m = P.length;
+    const own = colorOf?.(it.owner), col = own ? rgbOf(own) : plain;
     if (m < 2) continue;
     B.owner(it.owner);
     const I = (p, z) => L(p.x, p.y, z), O = (p, z) => L(p.ox, p.oy, z);

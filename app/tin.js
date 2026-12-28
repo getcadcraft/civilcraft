@@ -568,6 +568,37 @@ export class Surface {
     return { slope: Math.hypot(gx, gy), dir: Math.atan2(-gy, -gx), gx, gy };
   }
 
+  /**
+   * The way triangle t's ground falls: degrees clockwise from grid north (+Y), 0 to 360, or -1 when it is flat: level, without
+   * plan area (a vertical or collapsed triangle), or less steep than flatBelow (a slope in percent). Agrees with slopeOf().dir.
+   */
+  aspectOf(t, flatBelow = 0) {
+    const { slope, gx, gy } = this.slopeOf(t);
+    if (!Number.isFinite(slope) || slope === 0 || slope * 100 < flatBelow) return -1;
+    const deg = Math.atan2(-gx, -gy) * 180 / Math.PI;
+    return deg < 0 ? deg + 360 : deg + 0;
+  }
+
+  /** Each triangle's class: 0 to 7 = N, NE, E, SE, S, SW, W, NW (45 degree sectors, half open: N is 337.5 up to 22.5), 8 = flat. */
+  aspects(flatBelow = 0) {
+    const n = this.tris.length / 3, out = new Uint8Array(n);
+    for (let t = 0; t < n; t++) {
+      const a = this.aspectOf(t, flatBelow);
+      out[t] = a < 0 ? 8 : Math.floor((a + 22.5) / 45) % 8;
+    }
+    return out;
+  }
+
+  /** The plan area in each of the nine classes of aspects(); they add up to the surface's plan area. */
+  aspectAreas(flatBelow = 0, classes = this.aspects(flatBelow)) {
+    const { X, Y, tris } = this, out = new Float64Array(9);
+    for (let t = 0; t < classes.length; t++) {
+      const a = tris[3 * t], b = tris[3 * t + 1], c = tris[3 * t + 2];
+      out[classes[t]] += Math.abs((X[b] - X[a]) * (Y[c] - Y[a]) - (Y[b] - Y[a]) * (X[c] - X[a])) / 2;
+    }
+    return out;
+  }
+
   slopes() {
     const { X, Y, tris, nT, ox, oy } = this, out = [];
     for (let t = 0; t < nT; t++) {

@@ -33,7 +33,7 @@
 
 import { t } from './i18n.js';
 
-export const GEOM_KEYS = ['start', 'pis', 'pvis', 'minR', 'design', 'roadStd', 'rail', 'profName'];
+export const GEOM_KEYS = ['start', 'pis', 'pvis', 'minR', 'design', 'roadStd', 'rail', 'profName', 'superTable'];
 export const MAX_CORRIDORS = 20;   // per alignment (the loader's own limit)
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));

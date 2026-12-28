@@ -8,13 +8,15 @@
 export const PAPERS = [
   { key: 'iso-a4', w: 297, h: 210, unit: 'mm' }, { key: 'iso-a3', w: 420, h: 297, unit: 'mm' }, { key: 'iso-a2', w: 594, h: 420, unit: 'mm' },
   { key: 'iso-a1', w: 841, h: 594, unit: 'mm' }, { key: 'iso-a0', w: 1189, h: 841, unit: 'mm' },
+  { key: 'iso-fb-a4', w: 297, h: 210, unit: 'mm' }, { key: 'iso-fb-a3', w: 420, h: 297, unit: 'mm' }, { key: 'iso-fb-a2', w: 594, h: 420, unit: 'mm' },
+  { key: 'iso-fb-a1', w: 841, h: 594, unit: 'mm' }, { key: 'iso-fb-a0', w: 1189, h: 841, unit: 'mm' },
   { key: 'letter', w: 11, h: 8.5, unit: 'in' }, { key: 'legal', w: 14, h: 8.5, unit: 'in' }, { key: 'ansi-b', w: 17, h: 11, unit: 'in' },
   { key: 'ansi-c', w: 22, h: 17, unit: 'in' }, { key: 'ansi-d', w: 34, h: 22, unit: 'in' },
   { key: 'arch-c', w: 24, h: 18, unit: 'in' }, { key: 'arch-d', w: 36, h: 24, unit: 'in' }, { key: 'arch-e', w: 48, h: 36, unit: 'in' },
 ];
 export const UNIT_MM = {
-  millimeters: 1, centimeters: 10, meters: 1000, kilometers: 1e6, inches: 25.4, feet: 304.8, ussurveyfeet: 1200000 / 3937, yards: 914.4,
-  miles: 1609344, microinches: 25.4e-6, mils: 0.0254, mm: 1, in: 25.4,
+  millimeters: 1, centimeters: 10, meters: 1000, kilometers: 1e6, inches: 25.4, feet: 304.8, yards: 914.4,
+  miles: 1609344, microinches: 25.4e-6, mils: 0.0254, mm: 1, in: 25.4, ussurveyfeet: 1200000 / 3937,
 };
 export function arcThrough(p1, p2, p3) {
   const ax = p1.x, ay = p1.y, bx = p2.x, by = p2.y, cx = p3.x, cy = p3.y;

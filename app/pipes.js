@@ -16,6 +16,9 @@
  *     falls at least the minimum slope, stays at least minimum cover under the ground all along, and drops
  *     at least minDrop through each structure. `only` (a Set of pipe ids) limits which pipes change.
  *
+ *   setPipeSlope(net, pipeId, percent) · setPipeLength(net, pipeId, length, units) → { net, problem }   a typed slope
+ *     (the lower invert moves) or length (the lower structure moves along the pipe's line, the slope stays)
+ *
  * Cover is measured from the ground (the surface given) down to the pipe's crown = invert + inside
  * diameter; wall thickness is not counted. Rules are the user's; the defaults are placeholders.
  */
@@ -163,6 +166,52 @@ export function autoInverts(net, surface, units = 'ft', { only = null } = {}) {
     if (p.invDn > p.invUp - s * len + 1e-9) p.invDn = round2(p.invUp - s * len);
   }
   return { pipes: net.pipes.map((p) => res.get(p.id)), problems };
+}
+
+// ---- a typed slope or length ----
+const pipeEnds = (net, pipeId) => {
+  const p = net.pipes.find((q) => q.id === pipeId), a = p && net.structures.find((s) => s.id === p.from), b = p && net.structures.find((s) => s.id === p.to);
+  return a && b && a !== b ? { p, a, b, len: Math.hypot(b.x - a.x, b.y - a.y) } : null;
+};
+
+/** The pipe at `percent` slope: the upper invert and the length stay, the lower invert moves (a negative slope runs
+ *  uphill and is listed by analyzeNetwork). → { net, problem: null | 'pipe' | 'noinv' | 'slope' } */
+export function setPipeSlope(net, pipeId, percent) {
+  const e = pipeEnds(net, pipeId);
+  if (!e) return { net: null, problem: 'pipe' };
+  if (!Number.isFinite(e.p.invUp)) return { net: null, problem: 'noinv' };
+  if (!Number.isFinite(percent) || Math.abs(percent) > 1000) return { net: null, problem: 'slope' };
+  const invDn = e.p.invUp - (percent / 100) * e.len;
+  return { net: { ...net, pipes: net.pipes.map((q) => (q === e.p ? { ...q, invDn } : q)) }, problem: null };
+}
+
+/** Distance from (x, y) to the segment a–b. */
+const offSeg = (x, y, a, b) => {
+  const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / L)) : 0;
+  return Math.hypot(x - a.x - dx * u, y - a.y - dy * u);
+};
+
+/** The pipe `length` long: the lower structure moves along the pipe's own line (its other pipes follow it), and the
+ *  pipe keeps its slope (the lower invert moves). The other pipes keep their inverts: analyzeNetwork says what that
+ *  breaks. Refused when the new stretch of the line runs into another structure.
+ *  → { net, problem: null | 'pipe' | 'length' | 'crosses', other (the structure in the way) } */
+export function setPipeLength(net, pipeId, length, units = 'ft') {
+  const e = pipeEnds(net, pipeId);
+  if (!e || !(e.len > 1e-9)) return { net: null, problem: 'pipe' };
+  if (!Number.isFinite(length) || !(length > 1e-6) || length > 1e7) return { net: null, problem: 'length' };
+  const per = DIA_UNIT[units === 'm' ? 'm' : 'ft'].perUnit, rad = (s) => (Number(s.dia) || 0) / per / 2;
+  const to = { x: e.a.x + ((e.b.x - e.a.x) * length) / e.len, y: e.a.y + ((e.b.y - e.a.y) * length) / e.len };
+  const hit = net.structures.find((s) => {
+    if (s === e.a || s === e.b) return false;
+    const reach = rad(s) + rad(e.b);
+    // the stretch the structure travels over, and the pipe as it will be; one already that close before is left alone
+    return (offSeg(s.x, s.y, e.b, to) < reach && Math.hypot(s.x - e.b.x, s.y - e.b.y) >= reach) || (offSeg(s.x, s.y, e.a, to) < rad(s) && offSeg(s.x, s.y, e.a, e.b) >= rad(s));
+  });
+  if (hit) return { net: null, problem: 'crosses', other: hit };
+  if (Math.hypot(to.x - e.a.x, to.y - e.a.y) < rad(e.a) + rad(e.b) && length < e.len) return { net: null, problem: 'crosses', other: e.a };
+  const known = Number.isFinite(e.p.invUp) && Number.isFinite(e.p.invDn);
+  const invDn = known ? e.p.invUp - ((e.p.invUp - e.p.invDn) / e.len) * length : e.p.invDn;
+  return { net: { ...net, structures: net.structures.map((s) => (s === e.b ? { ...s, x: to.x, y: to.y } : s)), pipes: net.pipes.map((q) => (q === e.p ? { ...q, invDn } : q)) }, problem: null };
 }
 
 const round2 = (v) => Math.floor(v * 100 + 1e-7) / 100;   // round down: never shallower than computed

@@ -125,14 +125,12 @@ editionLangWriteLocales(SRC, path.join(SITE, 'assets/lang/shell'), path.join(ed,
   }
 }
 
-// 2. The shared shell.
-for (const f of ['assets/css/tokens.css', 'assets/css/site.css', 'assets/css/app-shell.css', 'assets/css/help.css',
-  'assets/js/site.js', 'assets/js/app-shell.js', 'assets/js/app-ui-auto.js', 'assets/js/app-settings.js', 'assets/js/app-panels.js', 'assets/js/app-phone.js',
-  'assets/js/app-offline.js', 'assets/js/app-tooltips.js', 'assets/js/app-start-tip.js', 'assets/js/app-tabs-scroll.js', 'assets/js/app-doc-title.js', 'assets/js/app-about-log.js', 'assets/js/app-about.js', 'assets/js/app-newhere.js', 'assets/js/app-popfit.js', 'assets/js/app-white-label.js', 'assets/js/lessons-pointer.js', 'assets/js/screen-tour.js', 'assets/js/app-workspace-custom.js', 'assets/js/app-workspace-addon.js', 'assets/js/app-input.js',   /* 0.12: the shared scripts the site's app-shell.inc loads in every build; render.php (devshell_shell_js) now links them */ 'assets/js/app-input-ui.js', 'assets/css/app-input.css', 'assets/js/app-propgrid.js', 'assets/css/app-propgrid.css', 'assets/js/app-workspace.js', 'assets/js/app-workspace-format.js', 'assets/js/app-workspace-popout.js', 'assets/js/app-windows.js', 'assets/js/app-workspace-input.js', 'assets/js/app-workspace-extras.js', 'assets/js/app-workspace-icons.js', 'assets/js/app-workspace-vector.js', 'assets/js/app-workspace-arrange.js', 'assets/js/app-state.js', 'assets/js/app-workspace-blocks.js', 'assets/js/app-workspace-overflow.js', 'assets/js/app-workspace-tools.js', 'assets/js/app-workspace-edit.js', 'assets/js/app-simple.js', 'assets/css/app-simple.css', 'assets/js/app-boot.js', 'assets/css/app-splash.css', 'assets/js/app-dock.js', 'assets/js/app-block-core.js', 'assets/js/app-block-ribbonx.js', 'assets/js/app-block-density.js', 'assets/js/app-block-labels.js', 'assets/js/app-block-index.js', 'assets/js/app-block-commandline.js', 'assets/js/app-block-modeltabs.js', 'assets/js/app-block-statusx.js', 'assets/js/app-block-titlebar.js', 'assets/js/app-block-menuset-drafting.js', 'assets/js/app-block-tone.js', 'assets/js/app-block-craft.js', 'assets/js/app-block-theme.js', 'assets/js/app-block-viewoverlays.js', 'assets/js/app-pen.js', 'assets/css/app-dock.css', 'assets/css/app-block.css', 'assets/js/app-cmdline.js', 'assets/css/app-workspace.css', 'assets/workspaces/docked.ccworkspace.json', 'assets/workspaces/toolbox.ccworkspace.json', 'assets/js/app-hardware.js', 'assets/js/calc.js', 'assets/js/reasons.js', 'assets/js/totals.js', 'assets/js/lessons.js', 'assets/js/app-tools-ui.js', 'assets/js/app-calc.js', 'assets/js/app-reasons.js', 'assets/js/app-totals.js', 'assets/js/app-lessons.js', 'assets/css/app-tools.css', 'assets/js/ai-suggest.js', 'assets/js/ai-activity.js', 'assets/js/ai-ask.js', 'assets/js/assist-perms.js', 'assets/js/app-ai-ui.js', 'assets/js/app-ai-suggest.js', 'assets/js/app-ai-activity.js', 'assets/js/app-ai-ask.js', 'assets/js/app-ai-dictate.js', 'assets/js/skill-packs.js', 'assets/js/app-ai-ownkey.js', 'assets/js/app-ai-assist.js', 'assets/js/ai-model-only.js', 'assets/js/ai-history.js', 'assets/js/ai-teach.js', 'assets/js/ai-principles.js', 'assets/js/ai-signoff.js', 'assets/js/ai-teacher.js', 'assets/js/knowledge-pack.js', 'assets/css/app-ai.css', 'assets/js/app-access.js', 'assets/js/fields.js', 'assets/js/app-fields.js', 'assets/js/compute/probe.js', 'assets/js/compute/probe-light.js', 'assets/js/compute/report.js', 'assets/js/help-panel.js', 'assets/js/help-fetch.js', 'assets/js/help-core.js', 'assets/js/i18n.js', 'assets/js/app-lang-boot.js',
-  // Kept in step with devshell/edition.php (edition-parity.mjs compares the two editions file by file): the shared scripts the site's packer
-  // copies that this list had fallen behind on.
-  'assets/js/docinfo.js', 'assets/js/ocr-engine.js', 'assets/js/app-docinfo.js', 'assets/js/app-about-capture.js', 'assets/js/app-settings-search.js', 'assets/js/app-connect-ai.js', 'assets/js/mcp-clients.js', 'assets/js/app-import-units.js', 'assets/js/import-units.js', 'assets/js/problems.js', 'assets/js/problems-pdf.js', 'assets/js/app-problems.js', 'assets/css/app-problems.css', 'assets/js/app-nodes.js', 'assets/css/app-nodes.css', 'assets/js/app-addons.js', 'assets/js/app-addon-license.js', 'assets/js/addon-license.js', 'assets/js/addon-license-keys.js', 'assets/js/app-crosshair.js', 'assets/js/app-toolbar-tear.js', 'assets/js/app-fit.js', 'assets/js/app-palette.js', 'assets/js/app-addons-account.js', 'assets/js/app-addons-account-mount.js', 'assets/js/app-devices.js', 'assets/js/app-devices-ui.js', 'assets/js/app-devices-studio.js', 'assets/js/teamwork.js', 'assets/js/app-teamwork.js', 'assets/js/engines.js', 'assets/js/app-engines.js',
-  'favicon.svg', 'favicon.ico', 'favicon-32.png']) {
+// 2. The shared shell. The list is the website packer's own (edition-kit.php writes it into kit.json): no second copy to fall behind.
+if (!Array.isArray(kit.shellFiles) || !kit.shellFiles.length) die('devshell/edition/kit.json has no shellFiles: it was written by an older packer than this script');
+const need = (f, what) => { if (!fs.existsSync(f)) die(`${path.relative(REPO, f)} is missing (${what}): the clone is incomplete, or .gitignore kept it out`); return f; };
+for (const f of kit.shellFiles) need(path.join(SITE, f), 'a shared shell file kit.json lists');
+need(path.join(SITE, 'assets/vendor/bootstrap-icons/current/fonts'), 'the icon font');
+for (const f of kit.shellFiles) {
   fs.mkdirSync(path.dirname(path.join(ed, f)), { recursive: true });
   fs.copyFileSync(path.join(SITE, f), path.join(ed, f));
 }
@@ -146,9 +144,12 @@ copyTree(path.join(SITE, 'assets/lang/shell'), path.join(ed, 'assets/lang/shell'
 // 3. Libraries, each in assets/vendor/<lib>/<version>/ with LICENSE + SOURCE.txt.
 const libs = {};
 {
-  let text = fs.readFileSync(path.join(SRC, 'manifest.json'), 'latin1');
-  for (const f of walk(SRC)) if (/\.(m?js|inc|json)$/.test(path.basename(f))) text += fs.readFileSync(f, 'latin1');
-  for (const m of text.matchAll(/\/assets\/vendor\/([a-z0-9._-]+)\/([a-z0-9._-]+)\//g)) {
+  // Match file by file: joining the whole app into one string passed Node's longest string (RangeError, bimcraft#26).
+  const found = [];
+  for (const f of [path.join(SRC, 'manifest.json'), ...walk(SRC).filter((p) => /\.(m?js|inc|json)$/.test(path.basename(p)))]) {
+    for (const m of fs.readFileSync(f, 'latin1').matchAll(/\/assets\/vendor\/([a-z0-9._-]+)\/([a-z0-9._-]+)\//g)) found.push(m);
+  }
+  for (const m of found) {
     if (m[1] === 'bootstrap-icons') continue;
     libs[m[1]] = m[2] === 'current' ? (dev.vendor?.[m[1]] || vendorList.libs?.[m[1]]?.version) : m[2];
     if (!libs[m[1]]) die(`no version for library ${m[1]} in devshell/app.json`);
@@ -258,14 +259,23 @@ try {
   for (const f of ['render.php', 'stubs.php']) fs.copyFileSync(path.join(HERE, f), path.join(stage, 'devshell', f));
   fs.copyFileSync(path.join(SITE, 'core/components/app-settings.inc'), path.join(stage, 'devshell/site/core/components/app-settings.inc'));
   fs.copyFileSync(path.join(SITE, 'core/classes/Lang.php'), path.join(stage, 'devshell/site/core/classes/Lang.php'));
-  if (fs.existsSync(path.join(SITE, 'core/components/app-splash.inc'))) {   // 0.12: the start-up splash render.php prints in an edition of 0.12 or later
-    fs.copyFileSync(path.join(SITE, 'core/components/app-splash.inc'), path.join(stage, 'devshell/site/core/components/app-splash.inc'));
-    copyTree(path.join(SITE, 'core/components/sheets'), path.join(stage, 'devshell/site/core/components/sheets'));
-    fs.mkdirSync(path.join(stage, 'devshell/site/assets/css'), { recursive: true });
-    fs.copyFileSync(path.join(SITE, 'assets/css/app-splash.css'), path.join(stage, 'devshell/site/assets/css/app-splash.css'));
+  // The page parts render.php includes: the About dialog, the first-time tour card and the start-up splash. A missing one stops the build.
+  for (const n of ['app-about.inc', 'app-newhere.inc', 'app-splash.inc']) fs.copyFileSync(need(path.join(SITE, 'core/components', n), 'a part of the page'), path.join(stage, 'devshell/site/core/components', n));
+  copyTree(need(path.join(SITE, 'core/components/sheets'), 'the splash drawings'), path.join(stage, 'devshell/site/core/components/sheets'));
+  fs.mkdirSync(path.join(stage, 'devshell/site/assets/css'), { recursive: true });
+  fs.copyFileSync(need(path.join(SITE, 'assets/css/app-splash.css'), 'the splash stylesheet'), path.join(stage, 'devshell/site/assets/css/app-splash.css'));
+  // Scripts render.php looks for before it names them: app-launch.js (import map), host-file.js (inlined; ModelCraft and PartCraft).
+  fs.mkdirSync(path.join(stage, 'devshell/site/assets/js'), { recursive: true });
+  for (const n of ['app-launch.js', 'host-file.js']) {
+    const from = path.join(SITE, 'assets/js', n);
+    if (fs.existsSync(from)) fs.copyFileSync(from, path.join(stage, 'devshell/site/assets/js', n));
+  }
+  if (kit.hostSample) {
+    need(path.join(SITE, 'assets/js/host-file.js'), 'the host file reader');
+    fs.writeFileSync(path.join(ed, 'host.sample.json'), kit.hostSample);
   }
   copyTree(path.join(SITE, 'assets/lang/shell'), path.join(stage, 'devshell/site/assets/lang/shell'));
-  if (fs.existsSync(path.join(SITE, 'assets/workspaces'))) copyTree(path.join(SITE, 'assets/workspaces'), path.join(stage, 'devshell/site/assets/workspaces'));   // the built-in layouts render.php embeds (0.7 WS.6)
+  copyTree(need(path.join(SITE, 'assets/workspaces'), 'the built-in layouts'), path.join(stage, 'devshell/site/assets/workspaces'));   // the built-in layouts render.php embeds (0.7 WS.6)
   copyTree(path.join(ed, appRel), path.join(stage, 'app'));
   if (fs.existsSync(path.join(SRC, 'lang'))) for (const f of fs.readdirSync(path.join(SRC, 'lang')).filter((n) => n.endsWith('.json'))) fs.copyFileSync(path.join(SRC, 'lang', f), path.join(stage, 'app/lang', f));   // 0.14 Lane L: rendered with every language listed; the edition carries English only
   for (const f of ['ui.inc', 'settings.inc']) if (fs.existsSync(path.join(SRC, f))) fs.copyFileSync(path.join(SRC, f), path.join(stage, 'app', f));
@@ -277,6 +287,7 @@ try {
   }, null, 4));
   const r = spawnSync(php, [path.join(stage, 'devshell/render.php'), '--edition', label, '--out', path.join(ed, 'index.html')], { encoding: 'utf8' });
   if (r.status !== 0) die('render --edition failed:\n' + r.stdout + r.stderr);
+  for (const l of r.stderr.split('\n')) if (/^devshell: (note|warning):/.test(l)) console.warn('edition: ' + l.slice(10));
 } finally { fs.rmSync(stage, { recursive: true, force: true }); }
 {
   const f = path.join(ed, 'index.html');
@@ -285,6 +296,23 @@ try {
   // an import map's KEYS stay absolute on purpose (the apps' adapters import '/assets/js/app-workspace-input.js'); only keys are skipped
   const abs = html.replace(/"\/assets\/[^"]*"\s*:/g, '"":').match(/(?:src|href|action)=["']\/(?!\/)[^"']*|["']\/assets\/[^"']*/g);
   if (abs) die('index.html still has absolute URLs: ' + [...new Set(abs)].slice(0, 5).join(', '));
+}
+
+// 5b. Everything the page asks for is in the folder: its own links and import map, and what the shared scripts import by relative address.
+{
+  const gone = new Set();
+  const html = fs.readFileSync(path.join(ed, 'index.html'), 'utf8');
+  const has = (dir, u) => fs.existsSync(path.join(dir, decodeURIComponent(u.split(/[?#]/)[0])));
+  for (const m of html.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="(\.\/[^"]+)"/g)) if (!has(ed, m[1])) gone.add(m[1]);
+  const map = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
+  for (const u of Object.values(map ? JSON.parse(map[1]).imports || {} : {})) if (u.startsWith('./') && !has(ed, u)) gone.add(u);
+  for (const f of walk(path.join(ed, 'assets/js'))) {
+    if (!f.endsWith('.js')) continue;
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"\n;]*?['"](\.\.?\/[^'"]+)['"]/gm)) {
+      if (!has(path.dirname(f), m[1])) gone.add(`${rel(f, ed)} imports ${m[1]}`);
+    }
+  }
+  if (gone.size) die('the page asks for files the edition does not have:\n  ' + [...gone].join('\n  '));
 }
 
 // 6. Licenses and notes for the whole edition.

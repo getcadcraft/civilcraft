@@ -60,6 +60,7 @@ const TOOLS = [
   { name: 'cad_export_pdf', title: 'Export PDF', description: 'Exports. (Permission: export.)', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
   { name: 'cad_big', title: 'Big', description: 'Returns a lot. (Permission: read.)', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
   { name: 'cad_nogroup', title: 'No group', description: 'A tool that does not say.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'batch', title: 'Batch', description: 'Runs several. (Permission: read.)', inputSchema: { type: 'object', properties: {} } },
   { name: 'studio_windows_list', title: 'Windows', description: 'Lists windows. (Permission: read.)', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } },
 ];
 const hubSeen = [];
@@ -68,6 +69,7 @@ const hubSrv = createLiveServer({
   port: 0,
   forward: async (msg, session) => {
     hubSeen.push({ method: msg.method, name: msg.params && msg.params.name, client: session.client && session.client.name, args: msg.params && msg.params.arguments });
+    if (state.onForward) state.onForward(msg);
     if (msg.method === 'tools/list') return { jsonrpc: '2.0', id: msg.id, result: { resultType: 'complete', tools: TOOLS, ttlMs: 1000, cacheScope: 'private' } };
     if (msg.method === 'tools/call') {
       const n = msg.params.name;
@@ -99,7 +101,7 @@ ok(names.includes('cad_objects_list') && names.includes('cad_command_run') && na
 ok(!names.includes('cad_file_save') && !names.includes('cad_export_pdf'), 'save and export tools are NOT listed under a read+suggest cap, even when the relay says everything');
 ok(!names.includes('cad_nogroup') === true, 'a tool with no declared group is not listed (fail closed)');
 a = await req({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: modern }, ['read']);
-ok(a.result.tools.map((t) => t.name).sort().join() === 'cad_big,cad_objects_list,studio_windows_list', 'a read-only token lists only read tools');
+ok(a.result.tools.map((t) => t.name).sort().join() === 'batch,cad_big,cad_objects_list,studio_windows_list', 'a read-only token lists only read tools');
 a = await req({ jsonrpc: '2.0', id: 3, method: 'tools/list' }, ['read']);
 ok(a.result && !('resultType' in a.result) && !('ttlMs' in a.result), 'a legacy-era client (no _meta) gets no 2026-only fields');
 a = await req({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: modern }, ['read']);
@@ -199,6 +201,28 @@ ok(err(a) && err(a).code === 'not_open' && err(a).retry === 'after_change', 'a t
 a = await req({ jsonrpc: '2.0', id: 77, method: 'tools/list' }, ['read'], 'down');
 ok(a.error && a.error.code === -32603, 'tools/list says so too');
 hubDown = false;
+
+// ---- MW.1721: every call inside a batch passes the same gate
+{
+  sec('Batch: each inner call checked, counted and asked about');
+  state.cap = cap(['read', 'suggest', 'edit', 'save', 'export']);
+  const bhc = createHostedClient({ site: 'x', deviceToken: () => 'x', hub: () => ({ url, token }), cap: () => state.cap, confirm: async (q) => { confirms.push(q); return confirmAnswer; } });
+  let seen = null;
+  const prev = state.onForward;
+  state.onForward = (m) => { if (m.params && m.params.name === 'batch') seen = m.params; };
+  const calls = [{ name: 'cad_objects_list' }, { name: 'cad_command_run' }, { name: 'cad_file_save' }, { name: 'cad_export_pdf' }, { name: 'cad_nogroup' }, { name: 'ghost' }, { name: 'batch' }];
+  confirms.length = 0; confirmAnswer = false;
+  await bhc.handleReq({ id: 'b1', client: { name: 'batcher' }, levels: ['read', 'suggest', 'edit', 'save', 'export'], msg: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'batch', arguments: { calls }, _meta: { 'com.getcadcraft/batch': { maxBytes: 9e9 } } } } });
+  const m = seen && seen._meta['com.getcadcraft/batch'];
+  ok(m && Object.keys(m.refuse).sort().join() === '2,3,4,5' && m.refuse[2].code === 'needs_person' && m.refuse[4].code === 'not_found' && confirms.length === 2, 'save and export ask once each; unknown and unsaid tools are refused', m && JSON.stringify(m.refuse));
+  ok(m && m.maxBytes === 62 * 1024 && m.maxMs === 45000, 'the limits are Studio\'s own, not the caller\'s', m && m.maxBytes);
+  ok(bhc.sessions.get('batcher').calls === 2, 'only the calls that may run are counted', bhc.sessions.get('batcher').calls);
+  confirmAnswer = true; confirms.length = 0;
+  await bhc.handleReq({ id: 'b2', client: { name: 'batcher' }, levels: ['read'], msg: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'batch', arguments: { calls: calls.slice(0, 3) } } } });
+  const m2 = seen._meta['com.getcadcraft/batch'];
+  ok(m2.refuse[1].code === 'permission_needed' && m2.refuse[2].code === 'permission_needed' && !m2.refuse[0] && confirms.length === 0, 'a Read sign-in: the edit and the save are refused, nobody is asked', JSON.stringify(m2.refuse));
+  state.onForward = prev;
+}
 
 const st = hc.status();
 ok(st.state === 'off' && Array.isArray(st.recent) && st.recent.length > 0 && !JSON.stringify(st).includes('plan.dwg'), 'status() lists recent calls (tool, group, client) and never a result or a path');

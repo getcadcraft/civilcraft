@@ -4,17 +4,19 @@
  * the preview on the plan and the Accept button.
  *
  *   createPointCreate(ctx) → { command(c) → handled, isOn(), updateTools(), overlay(c2d, toScreen, C), open(), close() }
- *   ctx = { root, el, project: () => Project, units, say, ground(x, y) → z | null, select(number), redraw(), planEl, relayout, refocus, updateTools }
+ *   ctx = { root, el, project: () => Project, units, say, ground(x, y) → z | null, groundBox() → { minX, minY, maxX, maxY } | null, select(number), redraw(), planEl, relayout, refocus, updateTools }
  *
  * Command `create-points` (typed CREATEPOINTS, a switch). Panel `[data-cp-panel]`: Way `[data-cp-way]` (bearing and distance · angle turned · two
- * bearings · two distances · bearing and distance to a point · station and offset · every interval · between two points), the boxes of that way
+ * bearings · two distances · bearing and distance to a point · station and offset · every interval · between two points · bearing and distance on the earth (MW.1161) ·
+ * slope to the ground (MW.1161)), the boxes of that way
  * (`[data-cp-f="<name>"]`), Elevation `[data-cp-z]` (a number, a slope as 2.5%, or empty = the profile, else the ground, else none), Answer
  * `[data-cp-answer]` (two distances and a bearing against a distance have two answers: both are drawn, you choose), Description `[data-cp-d]`,
  * `[data-cp-where]` (the points, as they will be numbered), Accept `[data-cp-accept]` (ONE undo step). A point is "5" (a number in the table) or
  * "x, y" (easting, northing). A slope in percent is taken over the horizontal distance from the first point. Nothing is placed until Accept.
  */
 import { t } from './i18n.js';
-import { fixed, formatStation, unitOf, readLength } from './units.js';
+import { fixed, formatStation, unitOf, readLength, bearing } from './units.js';
+import { frame, crsProblem, METRES_PER } from './crs.js';
 import { floatPanel } from './float-panel.js';
 import { parseBearing, parseAngle } from './parcels.js';
 import * as SO from './station-offset.js';
@@ -38,7 +40,55 @@ export function createPointCreate(ctx) {
     so: ['al', 'sta', 'off'],
     iv: ['al', 'sta1', 'sta2', 'step', 'off'],
     bt: ['p1', 'p2', 'count', 'spacing'],
+    geo: ['from', 'az', 'dist'],   // MW.1161: on the earth
+    daylight: ['from', 'brg', 'slope', 'updown'],   // MW.1161: a slope to the existing ground
   };
+  const RAD = Math.PI / 180;
+
+  /** MW.1161: bearing and true distance on the ellipsoid of the file's system. → { error } or { x, y, notes } */
+  function onEarth(from, theta, d) {
+    const crs = P().state.crs;
+    if (!crs) return { error: t('cp.err.geo.nocrs') };
+    const problem = crsProblem(crs, U());
+    if (problem) return { error: problem };
+    const ell = PC.ellipsoidOf(crs.proj4), per = METRES_PER[crs.unit];
+    if (!ell) return { error: t('cp.err.geo.ellipsoid') };
+    let lon, lat, q, back, f;
+    try {
+      f = frame(crs);
+      [lon, lat] = f.toLonLat(from.x, from.y);
+    } catch { return { error: t('cp.err.geo.far') }; }
+    const az = (((90 - theta / RAD) % 360) + 360) % 360;
+    q = PC.geodeticDirect(lat, lon, az, d * per, ell);
+    if (!q.ok) return { error: t('cp.err.geo.far') };
+    try { back = f.fromLonLat(q.lon, q.lat); } catch { return { error: t('cp.err.geo.far') }; }
+    if (!fin(back[0]) || !fin(back[1])) return { error: t('cp.err.geo.far') };
+    const [x, y] = back;
+    const g1 = f.toGrid(from.x, from.y), g2 = f.toGrid(x, y), gx = g2[0] - g1[0], gy = g2[1] - g1[1];
+    const u = unitOf(U()).short;
+    const notes = [
+      t('cp.geo.earth', { d: fixed(d, 3) + ' ' + u, b: bearing(theta) }),
+      t('cp.geo.grid', { d: fixed(Math.hypot(gx, gy), 3) + ' ' + u, b: Math.hypot(gx, gy) > 0 ? bearing(Math.atan2(gy, gx)) : t('cp.noz') }),
+      t('cp.geo.lonlat', { lon: fixed(q.lon, 8), lat: fixed(q.lat, 8) }),
+    ];
+    return { x, y, notes };
+  }
+
+  /** MW.1161: from a point, along a slope, to where it first meets the existing ground. → { error } or { row, notes } */
+  function toGround(from, theta, v, typedZ) {
+    const b = ctx.groundBox?.();
+    if (!b) return { error: t('cp.err.day.noground') };
+    const start = { x: from.x, y: from.y, z: typedZ ?? from.z };
+    if (!fin(start.z)) return { error: t('cp.err.day.noz') };
+    const slope = PC.slopeRatio(v('slope'));
+    if (slope === null) return { error: t('cp.err.day.slope') };
+    const max = Math.max(...[[b.minX, b.minY], [b.minX, b.maxY], [b.maxX, b.minY], [b.maxX, b.maxY]].map(([x, y]) => Math.hypot(x - start.x, y - start.y))) + 1;
+    const per = METRES_PER[P().state.crs?.unit] || METRES_PER[U()] || 1;
+    const r = PC.slopeToGround(start, theta, slope, v('updown'), (x, y) => ctx.ground?.(x, y) ?? null, { max, onTol: PC.ON_GROUND / per });
+    const u = unitOf(U()).short;
+    if (!r.ok) return { error: t('cp.err.day.' + (['noz', 'flat', 'off', 'on', 'edge'].includes(r.why) ? r.why : 'noground'), { d: fixed(r.run ?? 0, 2) + ' ' + u }) };
+    return { row: { x: r.x, y: r.y, z: r.z }, notes: [t(r.up ? 'cp.day.up' : 'cp.day.down', { run: fixed(r.run, 3) + ' ' + u, rise: fixed(Math.abs(r.rise), 3) + ' ' + u })] };
+  }
 
   function readPoint(text) {
     const s = String(text ?? '').trim();
@@ -64,8 +114,20 @@ export function createPointCreate(ctx) {
     else if (zText !== '') { z = Number(zText.replace(/,/g, '')); if (!fin(z)) return bad('z'); }
     const withZ = (r, from, run) => ({ ...r, z: pct !== null ? PC.slopeZ(from?.z, run, pct) : z });
     const ground = (r) => (r.z !== null && r.z !== undefined ? r : { ...r, z: (() => { const g = ctx.ground?.(r.x, r.y); return fin(g) ? g : null; })() });
-    if (pct !== null && !['bd', 'turn'].includes(way)) return bad('slope');
-    let rows = [], pick = [0];
+    if (pct !== null && !['bd', 'turn', 'geo'].includes(way)) return way === 'daylight' ? { error: t('cp.err.day.startz') } : bad('slope');
+    let rows = [], pick = [0], notes = [];
+    if (way === 'geo') {
+      const from = pt('from'); if (!from) return bad('from');
+      const d = dist(v('dist')); if (d === null) return bad('dist');
+      const th = parseBearing(v('az')); if (th === null) return bad('brg');
+      const r = onEarth(from, th, d); if (r.error) return r;
+      rows = [withZ({ x: r.x, y: r.y }, from, d)]; notes = r.notes;
+    } else if (way === 'daylight') {
+      const from = pt('from'); if (!from) return bad('from');
+      const th = parseBearing(v('brg')); if (th === null) return bad('brg');
+      const r = toGround(from, th, v, z); if (r.error) return r;
+      rows = [r.row]; notes = r.notes;
+    } else
     if (way === 'bd' || way === 'turn') {
       const from = pt('from'); if (!from) return bad('from');
       const d = dist(v('dist')); if (d === null) return bad('dist');
@@ -119,7 +181,7 @@ export function createPointCreate(ctx) {
       pick = rows.map((_, i) => i);
     }
     rows = rows.map(ground);
-    return { rows, pick };
+    return { rows, pick, notes };
   }
 
   function recompute() {
@@ -132,6 +194,7 @@ export function createPointCreate(ctx) {
       const u = unitOf(U()).short;
       where.textContent = r.pick.map((i, k) => t('cp.row', { n: nums[k], x: fixed(r.rows[i].x, 3), y: fixed(r.rows[i].y, 3), z: r.rows[i].z === null ? t('cp.noz') : fixed(r.rows[i].z, 2) + ' ' + u })).join('\n');
       if (r.rows.length > 1 && WAYS[wayIn.value].includes('dist2') && ['dd', 'bdist'].includes(wayIn.value)) where.textContent = t('cp.two') + '\n' + where.textContent;
+      if (r.notes?.length) where.textContent += '\n' + r.notes.join('\n');
     }
     if (acceptBtn) acceptBtn.disabled = !!r.error;
     ctx.redraw();
@@ -165,6 +228,9 @@ export function createPointCreate(ctx) {
       else if (k === 'side') {
         i = el('select', { className: 'cv-select', 'data-cp-f': k, id, 'aria-label': t('cp.f.side') }, el('option', { value: 'right' }, t('cp.side.right')), el('option', { value: 'left' }, t('cp.side.left')));
         i.addEventListener('change', recompute);
+      } else if (k === 'updown') {
+        i = el('select', { className: 'cv-select', 'data-cp-f': k, id, 'aria-label': t('cp.f.updown') }, ...['either', 'up', 'down'].map((d) => el('option', { value: d }, t('cp.updown.' + d))));
+        i.addEventListener('change', recompute);
       } else {
         i = el('input', { type: 'text', autocomplete: 'off', className: 'cv-input', 'data-cp-f': k, id, 'aria-label': t('cp.f.' + k), placeholder: t('cp.ph.' + k), style: 'width:100%' });
         i.addEventListener('input', recompute);
@@ -177,6 +243,11 @@ export function createPointCreate(ctx) {
     const two = ['dd', 'bdist'].includes(wayIn.value);
     ansIn.value = '0';   // a new way starts on its first answer
     ansIn.closest('label').hidden = !two;
+    // MW.1161: for a slope to the ground the box holds the START point's elevation; the new point takes the ground's
+    const start = wayIn.value === 'daylight';
+    zIn.placeholder = t(start ? 'cp.z.ph.start' : 'cp.z.ph');
+    zIn.setAttribute('aria-label', t(start ? 'cp.z.start' : 'cp.z'));
+    zIn.closest('label').querySelector('span').textContent = t(start ? 'cp.z.start' : 'cp.z');
     recompute();
   }
 
@@ -194,7 +265,7 @@ export function createPointCreate(ctx) {
     fieldsBox = el('div', { 'data-cp-fields': '', style: 'display:grid;gap:.5rem' });
     where = el('p', { className: 'cv-note', 'data-cp-where': '', 'aria-live': 'polite', style: 'white-space:pre-line' }, '');
     acceptBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cp-accept': '', onclick: () => accept() }, t('cp.accept'));
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-cp-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(24rem,calc(100vw - 2rem));inset:7rem auto auto 19rem' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-cp-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(24rem,calc(100vw - 2rem));inset:7rem auto auto 19rem' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('cp.title')), close),
         el('div', { className: 'cv-dlg-body', 'data-cp-body': '', style: 'display:grid;gap:.5rem' },
           el('p', { className: 'cv-note' }, t('cp.lede')),

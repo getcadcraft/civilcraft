@@ -5,7 +5,7 @@
  * A project has one existing ground (state.surface: built from the points, or a TIN that came from a LandXML / IFC / grid) and may hold
  * any number of EXTRA named TIN surfaces beside it (a stripped surface, a stockpile, a survey of another date):
  *
- *   state.surfaces = [{ id 'sf<n>', name, from?: 'landxml' | 'ifc' | 'grid', show: bool, nPts, nTris }]   the list (this is what undo / history sees)
+ *   state.surfaces = [{ id 'sf<n>', name, from?: 'landxml' | 'ifc' | 'grid' | 'offset' | 'levels', show: bool, nPts, nTris }]   the list (this is what undo / history sees)
  *   project.xtins  = Map id → { pts: [{x, y, z}], faces: [[a, b, c]] }                                  the triangles (big: kept out of the history,
  *                    like state.surface.tin; replaced, never changed in place, so an undo step keeps the Map it came from)
  *   project file   `surfaces: [{ id, name, from?, show?, tin: { pts, faces } }]` (only when there are some: older files stay byte-identical;
@@ -34,7 +34,7 @@ import { cleanText } from './project-rows.js';
 export const MAX_EXTRA = 24;
 export const MAX_EXTRA_POINTS = 5e6;
 export const MAX_TOTAL_POINTS = 1e7;
-const FROMS = ['landxml', 'ifc', 'grid'];
+const FROMS = ['landxml', 'ifc', 'grid', 'offset', 'levels'];   // 'offset' = a copy raised or lowered (surface-offset.js); an older build drops the word and keeps the surface
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /** A TIN from the file (untrusted) → { pts, faces } | null (needs 3 points and one triangle whose corners are all in the list). */
@@ -43,16 +43,24 @@ export function cleanTin(o, maxPts = MAX_EXTRA_POINTS) {
   const pts = [];
   for (const q of o.pts.slice(0, maxPts)) { if (!(q && fin(q.x) && fin(q.y) && fin(q.z))) return null; pts.push({ x: q.x, y: q.y, z: q.z }); }   // a hole in the list moves every index after it: refuse
   const faces = o.faces.slice(0, 1e7).filter((f) => Array.isArray(f) && f.length === 3 && f.every((i) => Number.isInteger(i) && i >= 0 && i < pts.length)).map((f) => [f[0], f[1], f[2]]);
-  return pts.length >= 3 && faces.length ? { pts, faces } : null;
+  const edges = cleanEdges(o.edges, pts.length);
+  return pts.length >= 3 && faces.length ? { pts, faces, ...(edges.length ? { edges } : {}) } : null;
+}
+
+/** The triangle sides a LandXML file marked as breaklines, as pairs of point numbers (untrusted). */
+export function cleanEdges(list, nPts) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 3e7).filter((e) => Array.isArray(e) && e.length === 2 && e[0] !== e[1] && e.every((i) => Number.isInteger(i) && i >= 0 && i < nPts)).map((e) => [e[0], e[1]]);
 }
 
 /** A read surface (LandXML: points may be null = a point the file lists without a height) → { pts, faces } with no holes in the list. */
-export function compactTin({ pts, faces }) {
+export function compactTin({ pts, faces, edges }) {
   const at = new Int32Array(pts.length).fill(-1), out = [];
   pts.forEach((q, i) => { if (q && fin(q.x) && fin(q.y) && fin(q.z)) { at[i] = out.length; out.push({ x: q.x, y: q.y, z: q.z }); } });
   const fs = [];
   for (const f of faces) { const a = at[f[0]], b = at[f[1]], c = at[f[2]]; if (a >= 0 && b >= 0 && c >= 0) fs.push([a, b, c]); }
-  return { pts: out, faces: fs };
+  const es = (edges || []).map(([i, j]) => [at[i], at[j]]).filter(([a, b]) => a >= 0 && b >= 0);
+  return { pts: out, faces: fs, ...(es.length ? { edges: es } : {}) };
 }
 
 /** 0.13 FX.803: a surface that came from another project file along with a referenced alignment: { file, name, at, role: 'ground' | 'extra' } (untrusted). */
@@ -109,7 +117,7 @@ export function installExtraSurfaces(Project) {
     let pts = total(this);
     for (const it of items || []) {
       if (list.length >= MAX_EXTRA) break;
-      const tin = cleanTin({ pts: it.pts, faces: it.faces });
+      const tin = cleanTin({ pts: it.pts, faces: it.faces, edges: it.edges });
       if (!tin || pts + tin.pts.length > MAX_TOTAL_POINTS) continue;
       pts += tin.pts.length;
       const id = this.nextId('sf');
@@ -167,10 +175,10 @@ export function installExtraSurfaces(Project) {
     if (!tin || !meta) return false;
     // the ground now: its TIN, or the surface built from its points (a TIN of that one, kept as an extra; the points stay in the project)
     const was = this.state.surface.tin, wasName = this.state.surface.name || t('surface.eg');
-    let old = was ? { pts: was.pts, faces: was.faces, from: was.from } : null;
+    let old = was ? { pts: was.pts, faces: was.faces, edges: was.edges, from: was.from } : null;
     if (!old) { const g = this.eg().surface; if (g) old = { ...g.toFaces(), from: undefined }; }
     const xt0 = this.xtins;
-    const next = { pts: tin.pts, faces: tin.faces, ...(meta.from === 'grid' || meta.from === 'ifc' ? { from: meta.from } : {}) };
+    const next = { pts: tin.pts, faces: tin.faces, ...(tin.edges ? { edges: tin.edges } : {}), ...(meta.from === 'grid' || meta.from === 'ifc' ? { from: meta.from } : {}) };
     this.setTin(t('xs.undo.ground', { name: meta.name }), next, (st) => {
       const map = new Map(xt0);
       map.delete(id);
@@ -178,7 +186,7 @@ export function installExtraSurfaces(Project) {
       if (old && cleanTin(old)) {
         const nid = this.nextId('sf');
         list.push({ id: nid, name: wasName, ...(FROMS.includes(old.from) ? { from: old.from } : {}), show: true, nPts: old.pts.length, nTris: old.faces.length });
-        map.set(nid, { pts: old.pts, faces: old.faces });
+        map.set(nid, { pts: old.pts, faces: old.faces, ...(old.edges ? { edges: old.edges } : {}) });
       }
       if (list.length) st.surfaces = list; else delete st.surfaces;
       st.surface.name = meta.name;
@@ -200,7 +208,7 @@ export function installExtraSurfaces(Project) {
       .map((x) => ({ ...x, contours: this.memo('xscontours:' + x.id, this.xtins.get(x.id).pts.length + '|' + d.interval + '|' + (d.smooth || ''), () => this.contoursOf(x.surface)) }));
   };
   P.extraForExport = function () {
-    return this.extraList().map((m) => ({ id: m.id, name: m.name, from: m.from, surface: this.extraBuilt(m.id).surface })).filter((x) => x.surface).map((x) => ({ ...x, ...x.surface.toFaces() }));
+    return this.extraList().map((m) => ({ id: m.id, name: m.name, from: m.from, surface: this.extraBuilt(m.id).surface })).filter((x) => x.surface).map((x) => ({ ...x, ...x.surface.toFaces(), marked: this.xtins.get(x.id) }));
   };
   P.extraJSON = function () {
     return this.extraList().filter((m) => this.xtins.has(m.id)).map((m) => ({ id: m.id, name: m.name, ...(m.from ? { from: m.from } : {}), ...(m.ref ? { ref: m.ref } : {}), ...(m.show === false ? { show: false } : {}), tin: this.xtins.get(m.id) }));

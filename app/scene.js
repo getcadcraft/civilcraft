@@ -51,6 +51,7 @@ export const LAYERS = [
   { name: 'V-PROP-TEXT', token: 'ink2', aci: 7, get label() { return t('scene.layer.proptext'); } },
   { name: 'V-PROP-TABL', token: 'ink2', aci: 7, get label() { return t('scene.layer.proptable'); } },   // 0.15 MW.835: parcel and course tables (plan-tables-ui.js)
   { name: 'V-NODE-TABL', token: 'green', aci: 3, get label() { return t('scene.layer.nodetable'); } },   // 0.15 MW.835: point tables
+  { name: 'V-GRID-COOR', token: 'ink2', aci: 8, get label() { return t('scene.layer.coordgrid'); } },   // the coordinate grid (coord-grid-ui.js)
   { name: 'A-MASS', token: 'ink2', aci: 7, get label() { return t('scene.layer.mass'); } },   // 0.7 LC.1 building masses (massing-ui.js adds them)
   { name: 'A-MASS-ENVL', token: 'orange', aci: 30, get label() { return t('scene.layer.massenvl'); } },   // 0.7 LC.1 M3 the setback envelope
   { name: 'A-MASS-TEXT', token: 'ink2', aci: 7, get label() { return t('scene.layer.masstext'); } },
@@ -202,7 +203,7 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
   }
   if (S.alignments) for (const a of state.alignments || []) {
     const al = a.alignment;
-    const main = a.offset ? 'Offset alignment' : 'Alignment line';
+    const main = a.curve ? 'Curve returns' : a.offset ? 'Offset alignment' : 'Alignment line';
     const tag = (from, type = main) => { if (a.st) for (let i = from; i < items.length; i++) items[i].st = { type, name: a.st.name, existing: a.st.existing }; };
     const first = items.length;
     if (a.offset && al?.ok) {   // 0.13 WB.11: an offset alignment: its line and its name; its stationing is the parent's, drawn on the parent
@@ -212,6 +213,12 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
       }
       const q0 = al.pointAt(al.start);
       items.push({ layer: 'C-ROAD-CNTR', kind: 'text', x: q0.x - Math.cos(q0.dir) * 3 * unitPerMm, y: q0.y - Math.sin(q0.dir) * 3 * unitPerMm, rot: 0, mm: 1.8, align: 'right', middle: true, text: a.name });
+      if (a.quiet) items.pop();   // s-3311: a line of an intersection corridor: its name is in Properties and in the Project browser, not on top of the others
+      if (a.stations) for (const tk of al.ticks(u === 'm' ? 5 : 10)) {   // s-3311: its own stationing, when asked for
+        const nx = Math.sin(tk.dir), ny = -Math.cos(tk.dir), k = unitPerMm, big = Math.abs(tk.sta / (u === 'm' ? 10 : 50) - Math.round(tk.sta / (u === 'm' ? 10 : 50))) < 1e-9;
+        items.push({ layer: 'C-ROAD-STAN', kind: 'poly', pts: [{ x: tk.x - nx * k, y: tk.y - ny * k }, { x: tk.x + nx * k, y: tk.y + ny * k }] });
+        if (big) items.push({ layer: 'C-ROAD-STAN', kind: 'text', x: tk.x + nx * 2.5 * k, y: tk.y + ny * 2.5 * k, rot: 0, mm: 1.5, align: 'left', middle: true, text: formatStation(tk.sta, u, 0) });
+      }
       tag(first);
       continue;
     }

@@ -40,7 +40,7 @@ export function mountProfile(ctx) {
   /** 0.13 WB.11: the offset alignment the profile shows (read-only: its rows are edited in the Offset alignments panel), or null. */
   function offsetShown() {
     const k = ST.sel?.kind, want = ui.profAl.dataset.want || '';
-    const id = k === 'offalign' ? ST.sel.id : k !== 'alignment' && /^oa\d+$/.test(want) ? want : null;
+    const id = k === 'offalign' ? ST.sel.id : k !== 'alignment' && /^(oa|rt)\d+$/.test(want) ? want : null;
     return id && ctx.oaUi?.find(id) ? id : null;
   }
   function profileAlignment() {
@@ -53,8 +53,8 @@ export function mountProfile(ctx) {
     if (ui.profPanel.hidden) return;
     const s = ST.project.state, a = profileAlignment();
     const offs = s.offsetAlignments || [], oid = offsetShown();
-    ui.profAl.replaceChildren(...s.alignments.map((x) => el('option', { value: x.id }, x.name)), ...offs.map((x) => el('option', { value: x.id }, t('oa.prof.option', { name: x.name, parent: (s.alignments.find((q) => q.id === x.parent) || {}).name || '?' }))));
-    ui.profAl.disabled = s.alignments.length + offs.length < 2;
+    ui.profAl.replaceChildren(...s.alignments.map((x) => el('option', { value: x.id }, x.name)), ...offs.map((x) => el('option', { value: x.id }, t('oa.prof.option', { name: x.name, parent: (s.alignments.find((q) => q.id === x.parent) || {}).name || '?' }))), ...(s.curveReturns || []).map((x) => el('option', { value: x.id }, t('cret.prof.option', { name: x.name }))));   // s-3311: curve returns
+    ui.profAl.disabled = s.alignments.length + offs.length + (s.curveReturns || []).length < 2;
     if (oid) {   // an offset alignment: its own samples as grade breaks, the ground along it, no editing
       profUi.paintChips(null);
       const d = ctx.oaUi.profileData(oid);
@@ -136,7 +136,7 @@ export function mountProfile(ctx) {
       return true;
     }, { label: t('cv.pvi.slope.of', { a: i + 1, b: i + 2 }), calc: false }));
   }
-  ui.profAl.addEventListener('change', () => { ui.profAl.dataset.want = ui.profAl.value; ST.sel = { kind: /^oa\d+$/.test(ui.profAl.value) ? 'offalign' : 'alignment', id: ui.profAl.value }; ST.selPvi = -1; refresh(); });
+  ui.profAl.addEventListener('change', () => { ui.profAl.dataset.want = ui.profAl.value; ST.sel = { kind: /^(oa|rt)\d+$/.test(ui.profAl.value) ? 'offalign' : 'alignment', id: ui.profAl.value }; ST.selPvi = -1; refresh(); });
   ui.profClose.addEventListener('click', () => showProfile(false));
   ui.pviAdd.addEventListener('click', () => setPviAdd(ui.pviAdd.getAttribute('aria-pressed') !== 'true'));
   function setPviAdd(on) { ui.pviAdd.setAttribute('aria-pressed', String(on)); if (on) say(t('cv.pvi.add.hint')); }

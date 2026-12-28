@@ -24,6 +24,12 @@ In your AI app, paste this:
 Use the CadCraft tools: list the apps you can reach, then open the sample drawing in my CadCraft folder and tell me how many objects it has, by layer.
 ```
 
+## What you allow
+
+When you sign in, CadCraft asks what the AI may do. **Look** and **Suggest changes** start ticked. **Change the open document**, **Save** and **Export** start off: tick the ones you want, press **Allow**, then tick the same ones on the computer under **Connect your AI › Hosted connector**. Studio asks you once a session before a Save or an Export, unless you turned that off.
+
+Having the AI press a button in an app, such as **Render**, needs **Save**, because a button can do anything you can. It also needs **Press buttons and take pictures of the window** on in that app, under Settings › Assistants. An AI that is already connected keeps what you allowed before: to add a permission, disconnect it and connect it again.
+
 ## What it can and cannot do
 
 The hosted connector carries only the tool calls and their answers for the apps and permissions you allowed. It never holds your files, and the answers are marked as data from your files, not as instructions. You can disconnect it in Studio at any time.

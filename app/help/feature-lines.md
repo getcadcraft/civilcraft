@@ -3,7 +3,7 @@ title: Feature lines
 summary: Draw 3D lines you grade vertex by vertex, make stepped offsets of them, and use them as breaklines of the ground or as sloped pads in the design.
 section: tasks
 order: 65
-keywords: feature lines commands, run then pick, ribbon, add to terrain, add to feature group, slope to surface, longitudinal feature, team lines, FLTRIM, FLEXTEND, FLBREAK, FLJOIN, FLREVERSE, FLTERRAIN, FLGROUP, FLOFFSET, FLSLOPE, FLLONG, FLTEAM, construction element, construction line, control line, hidden line, ditch control line, right of way, widening, target, tangent curve, PI, point of intersection, broken back curve, non tangent, fillet, trim, extend, break, join, reverse, arc, curve, radius, 3d arc, helix, curved curb, grade overlay, elevation overlay, grade arrows, feature line, grade, slope, elevation, stepped offset, offset, breakline, curb, ditch, berm, sloped pad, daylight, grading, 3d polyline
+keywords: feature lines commands, run then pick, ribbon, add to terrain, add to feature group, slope to surface, keep tied, tied slope, untie, daylight follows, longitudinal feature, quick drape, drape, update vertical, interval, QUICKDRAPE, UPDATEVERTICAL, quick feature template, QUICKTEMPLATE, point control, boundary from outside elements, OUTSIDEBOUNDARY, outline, team lines, FLTRIM, FLEXTEND, FLBREAK, FLJOIN, FLREVERSE, FLTERRAIN, FLGROUP, FLOFFSET, FLSLOPE, FLLONG, FLTEAM, construction element, construction line, control line, hidden line, ditch control line, right of way, widening, target, tangent curve, PI, point of intersection, broken back curve, non tangent, fillet, trim, extend, break, join, reverse, arc, curve, radius, 3d arc, helix, curved curb, grade overlay, elevation overlay, grade arrows, feature line, grade, slope, elevation, stepped offset, offset, breakline, curb, ditch, berm, sloped pad, daylight, grading, 3d polyline
 ---
 
 A feature line is a line with an elevation at every vertex: a curb, a ditch flow line, the top of a berm, the edge of a sloped pad. You set its elevations by number or by grade, copy it sideways with a step up or down, and choose what the surfaces do with it.
@@ -15,6 +15,8 @@ A feature line is a line with an elevation at every vertex: a curb, a ditch flow
 3. Press {{key:Enter}} to finish an open line, or click the first vertex again to close it.
 
 The new line is selected and starts as a breakline of the existing ground, lying on the ground.
+
+Lines can also be made for you where two surfaces cross: see [Volume between two surfaces](topic:volume-between-surfaces).
 
 ## Curves
 
@@ -63,9 +65,13 @@ The tools that work on a feature line are commands you run first and then point 
 | {{ui:Reverse line}} | FLREVERSE | one line | nothing: it is turned round |
 | {{ui:Add to terrain}} | FLTERRAIN, ADDTOTERRAIN | one or several lines | a small panel: a terrain to add them to, or a new terrain |
 | {{ui:Add to feature group}} | FLGROUP, ADDTOGROUP | one or several lines | a small panel: a group, or a new group |
-| {{ui:Stepped offset}} | FLOFFSET, STEPOFFSET | one or several lines | a small panel: distance, rise or slope |
+| {{ui:Stepped offset}} | FLOFFSET, STEPOFFSET | one or several lines, alignments or curve returns | a small panel: distance, rise or slope |
 | {{ui:Slope to surface}} | FLSLOPE, SLOPETOSURFACE | one or several lines | a small panel: side, slope, surface; each line over its whole length when several are picked |
-| {{ui:Longitudinal feature}} | FLLONG, LONGITUDINAL | one line | a small panel: an offset that changes along the line |
+| {{ui:Longitudinal feature}} | FLLONG, LONGITUDINAL | one line, alignment or curve return | a small panel: an offset that changes along the line |
+| {{ui:Quick drape element}} | QUICKDRAPE, DRAPE | one line, alignment or curve return | start station, end station, profile |
+| {{ui:Quick feature template}} | QUICKTEMPLATE, QUICKFEATURETEMPLATE | the source element, a first point control element, a second one | right-click or {{key:Enter}} to finish with one control |
+| {{ui:Boundary from outside elements}} | OUTSIDEBOUNDARY, BOUNDARYFROMELEMENTS | the elements around the outside | right-click or {{key:Enter}} to finish |
+| {{ui:Update vertical}} | UPDATEVERTICAL, FLUPDATE | one or several made lines | nothing: their elevations are read again |
 | {{ui:Team lines}} | FLTEAM, TEAMLINES | one line | a small panel: share, send, get the team's version, stop |
 
 **Run it, then pick.** Start the command; the status line says what to click. If a feature line is already selected, it is used and nothing more is asked. For the commands that take several lines, click each line (it is ringed on the plan; click it again to take it out), then press {{key:Enter}}; {{key:Esc}} cancels. Each run is one step for {{key:Mod+Z}}, however many lines it took.
@@ -100,8 +106,33 @@ Also in **Properties**:
 | **Raise or lower all by** | Adds the height you type to every vertex. |
 | {{ui:Elevations from the ground}} | Puts every vertex back on the existing ground (vertices off the surface keep theirs, and are listed). |
 | {{ui:One grade, first to last}} | Keeps the first and last elevations and puts the vertices between on one even grade. |
+| **Flatten** | Sets every vertex to one height. Under **To**, choose {{ui:Typed height}} and type it, or {{ui:First}}, {{ui:Lowest}} or {{ui:Highest}}. To flatten only a stretch, click the numbers of its two end vertices in the table first. |
+| {{ui:Add elevation point}} | Type a station (distance along the line, such as 1+25) under **At station**, or use {{ui:Click on the line}}. A point marked **EP** appears there at the height the line already had. Change its elevation to change the grades on either side; the line keeps its shape in plan, arcs too. |
+
+Both are also Feature lines commands, {{ui:Flatten line}} and {{ui:Elevation point}}, and each is one step for {{key:Mod+Z}}. Daylight slopes and terrains built on the line follow, as for any elevation edit.
 
 The selected line shows its elevations at the vertices and its grades along the segments on the plan. Drag a vertex with {{ui:Select}} to move it; its elevation stays.
+
+## Alignments and curve returns as the source
+
+{{ui:Stepped offset}}, {{ui:Longitudinal feature}} and {{ui:Quick drape element}} take a feature line, an alignment, an offset alignment or a curve return. Click it on the plan, or select it first. The elevations come from the element's active profile: an alignment's design profile, an offset alignment's or curve return's own. The line made is a new feature line that is only drawn; put it in a feature group or a terrain. The alignments themselves are not put in either.
+
+**Interval** (in the panel) can be on or off. On, the new line has a point at every interval along the source; leave the box empty to use the source element's own stroking interval (10 ft, or 3 m, when it has none). Off, it has points only where the source's shape or profile changes: on a vertical curve the elevation then runs straight between those places. It starts on for alignments and curve returns and off for feature lines.
+
+## Quick drape element
+
+Run {{ui:Quick drape element}}, then:
+
+1. Click the element to drape.
+2. Click the start station. **Right-click** to take the source's limits (the whole element) and go to the profile.
+3. Click the end station (right-click: the source's limits).
+4. The profile: **right-click** or {{key:Enter}} for the source element, or type **D** for the design surface or **E** for the existing ground.
+
+It uses the source element's interval. On a closed line the stretch runs from the start to the end in the line's direction; the same place twice takes the whole loop.
+
+## Update vertical
+
+A line made by Quick drape, Longitudinal feature or Stepped offset remembers its source element and the values you gave. After the source's profile changes, run {{ui:Update vertical}} (or the button in the line's **Tools** row). The plan of the line stays; its elevations are made again from the source. It runs only when you ask. Elevations you typed on that line are replaced.
 
 ## Stepped offsets
 
@@ -112,6 +143,14 @@ Run {{ui:Stepped offset}} and pick one or several lines. In its panel, type a **
 Run {{ui:Slope to surface}} and pick one or several lines. In its panel, choose the **Side**, the stretch of the line and the slope (for example 3:1), and make either the daylight line or the closed outline of the slope. A slope runs square to the line, up where the surface is higher and down where it is lower, until it meets the surface.
 
 At a corner on the **outside** of a bend, where the line turns away from the side you chose, the slope is swept round the corner: a fan of slope lines about the corner point, so the daylight line is a rounded curve and leaves no sharp point or gap. On the **inside** of a bend the two slopes cut each other at the corner and the daylight line meets itself cleanly. A bend that already has a radius is followed along its curve as before.
+
+### Keep tied
+
+**Keep tied** is in the {{ui:Slope to surface}} panel and is ticked each time the panel opens; it applies to the lines you make then, not to lines already in the drawing. The new line or outline then stays tied to the line it was made from: a small link mark sits on it, and it is worked out again when the source line moves, one of its levels changes, the slope is changed or the surface changes (for example a survey point is added near the toe). The change and the new position are one step: one {{key:Mod+Z}} puts both back.
+
+Select a tied line to see what it follows. Type a new slope and click {{ui:Edit slope}}; {{ui:Update now}} works it out again; {{ui:Untie}} makes it a plain line. Moving or editing a vertex of a tied line by hand asks **Untie and edit?** first; if another tool moves it, it is put back where it belongs and the message says so. Trimming, extending, breaking, joining or reversing it, or making a stepped offset of it, gives plain lines.
+
+If the source line is deleted the result stays and is no longer tied. If the slope can no longer reach the surface the line is left as it was and Properties say why. A graded slope to the proposed surface cannot be kept tied, because it is part of that surface and would follow itself. Untick **Keep tied** to make a one-time line.
 
 ## Grades and elevations on the screen
 
@@ -155,7 +194,24 @@ A feature line can be in any number of [feature groups](topic:feature-groups). R
 
 ## Longitudinal feature
 
-Run {{ui:Longitudinal feature}} and pick a line. In its panel, choose the **Side**, the stretch of the line, the offset at each end and how the elevations change (by slope, to elevations, by grade from an elevation, or by slope up to a target elevation). The result is a new feature line whose distance from the picked line and whose elevations change along it.
+Run {{ui:Longitudinal feature}} and pick a line, alignment or curve return. In its panel, choose the **Side**, the **Start station** and **End station** (type them, or use the buttons beside the boxes and click on the plan), the offset at each end and how the elevations change (by slope, to elevations, by grade from an elevation, or by slope up to a target elevation). The result is a new feature line whose distance from the picked line and whose elevations change along it.
+
+## Quick feature template
+
+For grading that follows control elements, such as the return of an intersection.
+
+1. Run {{ui:Quick feature template}} (**Surface** › {{ui:More}}, or the **Feature lines** group of the {{ui:Site}} ribbon tab). Its panel has a **Template** list: the one you used last, or your first pavement or site template. A drawing without one gets the two-lane example.
+2. Click the **source element**: a feature line, alignment, offset alignment or curve return.
+3. Click the **first point control element**. Right-click (or press {{key:Enter}}) to stop here.
+4. Click the **second point control element**.
+
+The feature template is made along the source. On each side with a control, the outermost top point of the template follows that element, from where the element starts to where it ends along the source, with a section placed exactly at those limits. Its elevation follows the element too, except for a construction line, which steers the plan only. It has no end condition. It is one step for {{key:Mod+Z}}, and it is edited like any [feature template](topic:terrain-template-shapes) afterwards.
+
+## Boundary from outside elements
+
+Run {{ui:Boundary from outside elements}}, click the elements around the outside (click one again to take it out), then right-click or press {{key:Enter}}. The outline of what you picked becomes a closed [construction element](topic:feature-lines) named **Outside boundary**, which you can use as the boundary of a [feature group](topic:feature-groups) or a [terrain](topic:terrains). Elements that lie inside the outline are not used.
+
+Where ends do not meet, nothing is made yet: the panel lists each gap with its size and place, and you choose whether to close them or pick again. When the elements do not go all the way round, the panel says so.
 
 ## Stroking interval and tags
 

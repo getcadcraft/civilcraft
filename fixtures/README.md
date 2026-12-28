@@ -87,6 +87,7 @@ github.com/DraftCraft-DEV/nc1-import-plugin). Invented parts and jobs; no real o
 | `AK` outer contours | closed, counter-clockwise; copes and I-shape mitres notched in | rows with radius and bevel values | — (plates are rectangles; copes come from the importer) |
 | `AK` / `IK` arcs, `IK` cut-outs | not written | radius kept | — |
 | `AK` bevels (angle, land after the radius) | not written | kept as numbers | — |
-| `SI` markings, `KA`, `PU`, `KO`, `SC` … | not written | kept with flags and words | — |
+| `SI`, `KO` markings | the part mark, and where the plates welded to an I-shape sit, when turned on in Settings | kept with flags and words | — |
+| `KA`, `PU`, `SC` … | not written | kept with flags and words | — |
 | After `EN`; no `EN` | — | ignored with a note; refused | — |
 | Round HSS with holes | refused (was written with NaN up to 0.13) | — | — |

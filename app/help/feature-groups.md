@@ -26,7 +26,7 @@ A clip aimed at a group cuts everything the group grades, including its own desi
 
 ## Terrain templates
 
-In Terrain templates, the shape list includes each group's outline. A template on a group is laid on the proposed surface inside its outline.
+**Add a terrain template** in the group (under **Make a terrain**) puts a terrain template on its outline and takes you to it. In Terrain templates, the shape list includes each group's outline. A template on a group is laid on the proposed surface inside its outline.
 
 ## Project browser
 

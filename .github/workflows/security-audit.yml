@@ -1,9 +1,12 @@
 # Security audit. Fails a pull request that adds code able to reach the network, open or save files,
-# run programs, or change the build/CI, and runs the tests with the network switched off.
+# run programs, or change the build/CI. The tests with the network switched off are in tests-offline.yml.
 #
-# Uses pull_request_target ON PURPOSE: GitHub then runs THIS file from the base branch, so a PR cannot
-# edit or delete its own gate. The PR's code is only ever read as text (job 1) or run with no network,
-# no secrets and read-only permissions (job 2). Never add secrets or write permissions to this file.
+# Uses pull_request_target ON PURPOSE: GitHub then runs THIS file from the default branch, so a PR cannot
+# edit or delete its own gate. The PR's code is only ever read as text here, never checked out or run.
+# Never add secrets, write permissions, or a step that runs PR code to this file.
+#
+# GitHub blocks this trigger in public repositories by default (since December 2, 2026). It runs only while
+# Settings > Actions > Policies has a policy that allows pull_request_target for this file.
 name: security-audit
 
 on:
@@ -23,8 +26,14 @@ jobs:
           git init -q . && git remote add origin "https://github.com/${{ github.repository }}.git"
           git fetch -q --no-tags origin "${{ github.event.pull_request.base.sha }}"
           git fetch -q --no-tags origin "pull/${{ github.event.pull_request.number }}/head"
-          git diff --no-color --unified=0 "${{ github.event.pull_request.base.sha }}" FETCH_HEAD > /tmp/pr.diff
-          git diff --name-status "${{ github.event.pull_request.base.sha }}" FETCH_HEAD > /tmp/pr.files
+          # Issue forms are text GitHub shows, never code: they do not need the "build and CI files" stop, and they may link
+          # to our own site. Everything else in them is still scanned (another address, for example, still fails).
+          base="${{ github.event.pull_request.base.sha }}"
+          forms=':(glob).github/ISSUE_TEMPLATE/*.yml'; rest=':(exclude,glob).github/ISSUE_TEMPLATE/*.yml'
+          git diff --no-color --no-renames --unified=0 "$base" FETCH_HEAD -- . "$rest" > /tmp/pr.diff
+          git diff --no-color --no-renames --unified=0 "$base" FETCH_HEAD -- "$forms" \
+            | sed -E 's#https://getcadcraft\.com(/[A-Za-z0-9/_-]*)?($|[])" ])#\2#g' >> /tmp/pr.diff
+          git diff --no-renames --name-status "$base" FETCH_HEAD -- . "$rest" > /tmp/pr.files
       - name: Scan
         run: |
           fail=0
@@ -58,50 +67,3 @@ jobs:
             exit 1
           fi
           echo "No flagged patterns in the added lines."
-
-  tests-offline:
-    name: Tests with no network
-    needs: scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      # Trusted code (base branch) downloads the libraries, with the network on, before any PR code runs.
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Poppler
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
-      - name: Fetch libraries (base branch code)
-        working-directory: base
-        run: npm run fetch-vendor
-      # The PR code: checked out without credentials, from the PR's own commit.
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          path: pr
-          persist-credentials: false
-      - name: Libraries into the PR tree
-        run: mkdir -p pr/devshell && cp -a base/devshell/vendor pr/devshell/vendor
-      - name: npm test, network off, unprivileged user, scratch HOME
-        working-directory: pr
-        run: |
-          sudo useradd -m -s /bin/bash sandbox
-          sudo chown -R sandbox: .
-          sudo -n unshare --net -- bash -c '
-            ip link set lo up
-            exec setpriv --reuid=sandbox --regid=sandbox --init-groups --no-new-privs \
-              env -i HOME=/home/sandbox PATH="$PATH" CI=1 npm test -- --oracles'
-      - name: The tests must not leave new or changed files in the tree
-        working-directory: pr
-        run: |
-          out=$(git status --porcelain --untracked-files=all | grep -v 'devshell/vendor' || true)
-          if [ -n "$out" ]; then echo "::error::The tests created or changed files in the repository:"; echo "$out"; exit 1; fi

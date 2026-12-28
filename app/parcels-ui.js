@@ -19,6 +19,7 @@ import { stylesOf as elementStylesOf } from './element-styles.js';
 import { styleControls, styleSelect as elementSelect, existingBox, styleField, putStyle, OWNERSHIP } from './element-styles-ui.js';
 import { t } from './i18n.js';
 import { parseCalls, runCalls, courses, parcelArea, perimeter, legalDescription, parcelLabels, areaWords, rightOfWay, flattenOutline, ROW_TOL, MAX_CORNERS, splitNumber, lotLabel, prefixInUse, nextNames, namesAfter, renumberPlan, addCorner, removeCorner, removeSide, joinParcels, takeApart, nearestSide, nearestCorner, MAX_MEMBERS } from './parcels.js';
+import { varyingRow, parseOffsets } from './row-vary.js';
 import { floatPanel } from './float-panel.js';
 import { readStation } from './station-box.js';
 import { bearing, dms, fixed, grouped, formatStation, readLength } from './units.js';
@@ -112,6 +113,11 @@ export function createParcels(ctx) {
       ...ctx.row(t('pc.pob'), pob, 'cv-pc-pob'),
       ...ctx.row(t('pcs.style'), styleSelect(styleOf(p, styles()).id, (v) => give([p.id], v), { id: 'cv-pcs-style', 'data-pcs-style': '' }), 'cv-pcs-style')));
     out.push(elementBlock([p.id], p, 'pc-es'));
+    // s-3194: what this parcel's lines show as where they cross a cross section
+    const xs = el('select', { className: 'cv-select', id: 'cv-pc-xs', 'data-pc-xs': '' }, ...[['', 'pc.xs.auto'], ['rw', 'pc.xs.rw'], ['pl', 'pc.xs.pl'], ['none', 'pc.xs.none']].map(([v, k]) => el('option', { value: v }, t(k))));
+    xs.value = p.xs || '';
+    xs.addEventListener('change', () => edit(p.id, t('pc.undo.xs'), (q) => { if (xs.value) q.xs = xs.value; else delete q.xs; }));
+    out.push(el('div', { className: 'cv-props' }, ...ctx.row(t('pc.xs'), xs, 'cv-pc-xs')));
     out.push(noteEl(p.id), el('div', { className: 'cv-actions' }, styleSwatch(el, styleOf(p, styles()), 60, 36), stylesButton(styleOf(p, styles()).id)));
     out.push(...editBlock(p));
     // courses: bearing and distance, or a curve; a radius makes any course a curve (empty = straight)
@@ -159,9 +165,21 @@ export function createParcels(ctx) {
     return styleControls(el, P().state, shown, [{ key: 'es', label: t('es.field'), types: OWNERSHIP }],
       (label, fn) => P().change(label, (st) => { for (const p of st.parcels) if (ids.includes(p.id)) fn(p); }), attr);
   }
+  /** The two sides of a right of way as two parcels, in one undo step. */
+  function addSides(made, label, element) {
+    let id = null;
+    P().change(label, (st) => {
+      if (!st.parcels) st.parcels = [];
+      for (const m of made) {
+        id = P().nextId('r');
+        st.parcels.push({ id, name: m.name, pts: m.pts.map((q) => ({ x: q.x, y: q.y, ...(q.b ? { b: q.b } : {}), ...(q.h ? { h: 1 } : {}) })), ...(currentStyle() !== STD ? { style: currentStyle() } : {}), ...(element?.es ? { es: element.es } : {}), ...(element?.existing ? { existing: true } : {}), ...(element?.xs ? { xs: element.xs } : {}) });
+      }
+    });
+    ctx.select({ kind: 'parcel', id });
+  }
   function add(name, pts, label, pob = null, element = null) {
     const id = P().nextId('r');
-    P().change(label, (st) => { if (!st.parcels) st.parcels = []; st.parcels.push({ id, name, pts: pts.map((q) => (q.b ? { x: q.x, y: q.y, b: q.b } : { x: q.x, y: q.y })), ...(pob ? { pob } : {}), ...(currentStyle() !== STD ? { style: currentStyle() } : {}), ...(element?.es ? { es: element.es } : {}), ...(element?.existing ? { existing: true } : {}) }); });
+    P().change(label, (st) => { if (!st.parcels) st.parcels = []; st.parcels.push({ id, name, pts: pts.map((q) => ({ x: q.x, y: q.y, ...(q.b ? { b: q.b } : {}), ...(q.h ? { h: 1 } : {}) })), ...(pob ? { pob } : {}), ...(currentStyle() !== STD ? { style: currentStyle() } : {}), ...(element?.es ? { es: element.es } : {}), ...(element?.existing ? { existing: true } : {}), ...(element?.xs ? { xs: element.xs } : {}) }); });
     ctx.select({ kind: 'parcel', id });
     return id;
   }
@@ -345,7 +363,15 @@ export function createParcels(ctx) {
     mirror(wl, wr, 'left', 'right');
     mirror(wr, wl, 'right', 'left');
     let result = null;
-    const element = {};   // s-3037: what the right of way parcel takes
+    const element = { xs: 'rw' };   // s-3037: what the right of way parcel takes (s-3194: its lines show as R/W in cross sections)
+    // s-3194: widths that change along the alignment (a station and offset table a side), the ends left open, a parcel a side
+    const table = (key, label) => el('textarea', { className: 'cv-input', id: id + '-' + key + '-t', rows: 4, spellcheck: false, ['data-row-' + key + '-table']: '', style: 'width:100%', placeholder: '10+00 30\n12+00 30\n12+50 45 straight', 'aria-label': label });
+    const tl = table('left', t('pc.row.left.table')), tr = table('right', t('pc.row.right.table'));
+    const tick = (key) => el('input', { type: 'checkbox', id: id + '-' + key, ['data-row-' + key]: '' });
+    const openBox = tick('open'), splitBox = tick('split');
+    const check = (box, text) => el('label', { className: 'cv-check', for: box.id }, box, ' ', text);
+    const vary = el('details', { 'data-row-vary': '' }, el('summary', {}, t('pc.row.vary')), el('div', { style: 'display:grid;gap:.5rem;margin-top:.4rem' },
+      pair(lab(t('pc.row.left.table'), tl), lab(t('pc.row.right.table'), tr)), el('p', { className: 'cv-note' }, t('pc.row.vary.note'))));
     const rowStyle = elementSelect(el, elementStylesOf(P().state), OWNERSHIP, '', (v) => putStyle(element, 'es', v), { 'data-row-es': '' });
     const rowExisting = existingBox(el, false, (on) => putStyle(element, 'existing', on), { 'data-row-existing': '' });
     const sta = (v) => formatStation(v, U());
@@ -367,21 +393,32 @@ export function createParcels(ctx) {
       s0.placeholder = sta(al.start); s1.placeholder = sta(al.end);
       const widths = [wl, wr].map((i) => (i.value.trim() === '' ? null : readLength(i.value, U())));
       widths.forEach((w, k) => bad([wl, wr][k], w && !(w.ok && w.value >= 0)));
+      const tables = [tl, tr].map((i) => parseOffsets(i.value, U()));
+      tables.forEach((r, k) => bad([tl, tr][k], !r.ok));
       const stas = [s0, s1].map((i) => readStation(i.value, U()));
       stas.forEach((v, k) => bad([s0, s1][k], v === undefined));
       const tv = tol.value.trim() === '' ? { ok: true, value: ROW_TOL } : readLength(tol.value, U());
       bad(tol, !(tv.ok && tv.value > 0));
-      if (widths[0] === null || widths[1] === null) return { wait: true };
-      if (widths.some((w) => !(w.ok && w.value >= 0))) return { error: t('pc.row.err.width') };
+      const badRow = tables.findIndex((r) => !r.ok);
+      if (badRow >= 0) return { error: t(badRow ? 'pc.row.err.table.right' : 'pc.row.err.table.left', { n: tables[badRow].line }) };
+      const used = widths.map((w, k) => !tables[k].list.length);   // a side with a table needs no width box
+      if (widths.some((w, k) => used[k] && w === null)) return { wait: true };
+      if (widths.some((w, k) => used[k] && !(w.ok && w.value >= 0))) return { error: t('pc.row.err.width') };
       if (stas.includes(undefined)) return { error: t('pc.row.err.sta') };
       if (!(tv.ok && tv.value > 0)) return { error: t('pc.row.err.tol') };
-      const r = rightOfWay(al, { left: widths[0].value, right: widths[1].value, sta0: stas[0], sta1: stas[1], tol: tv.value });
-      return r.ok ? { r, a } : { error: why(r) };
+      const side = (k) => ({ width: widths[k]?.ok ? widths[k].value : 0, list: tables[k].list });
+      const varied = tables.some((r) => r.list.length) || openBox.checked || splitBox.checked;
+      const v = varyingRow(al, { left: side(0), right: side(1), sta0: stas[0], sta1: stas[1], tol: tv.value, open: openBox.checked, split: splitBox.checked });
+      if (!varied) {   // one width a side, closed: the outline rightOfWay() makes (with its notes on spirals)
+        const r = rightOfWay(al, { left: widths[0].value, right: widths[1].value, sta0: stas[0], sta1: stas[1], tol: tv.value });
+        return r.ok ? { r: { ...r, parts: [{ side: 'both', pts: r.pts, area: r.area }], ...(v.ok ? { leftArea: v.leftArea, rightArea: v.rightArea } : {}) }, a } : { error: why(r) };
+      }
+      return v.ok ? { r: { ...v, spirals: [] }, a } : { error: why(v) };
     }
     function recompute() {
       const c = compute();
       result = c.r ? c : null;
-      preview = result ? result.r.pts : null;
+      preview = result ? result.r.parts.map((p) => p.pts) : null;
       make.disabled = !result;
       if (c.wait) report.replaceChildren(el('p', { className: 'cv-note' }, t('pc.row.wait')));
       else if (c.error) report.replaceChildren(el('div', { className: 'cv-report is-error' }, el('ul', {}, el('li', { 'data-row-error': '' }, c.error))));
@@ -389,19 +426,22 @@ export function createParcels(ctx) {
         const r = c.r;
         report.replaceChildren(el('div', { className: 'cv-props' },
           el('span', { className: 'k' }, t('pc.area')), el('span', { className: 'v', 'data-row-area': '' }, areaWords(r.area, U())),
+          ...(r.leftArea !== undefined ? [el('span', { className: 'k' }, t('pc.row.area.left')), el('span', { className: 'v', 'data-row-area-left': '' }, areaWords(r.leftArea, U())),
+            el('span', { className: 'k' }, t('pc.row.area.right')), el('span', { className: 'v', 'data-row-area-right': '' }, areaWords(r.rightArea, U()))] : []),
           el('span', { className: 'k' }, t('pc.row.stations')), el('span', { className: 'v', 'data-row-stations': '' }, t('pc.row.stations.v', { a: sta(r.sta0), b: sta(r.sta1) })),
-          el('span', { className: 'k' }, t('pc.row.courses')), el('span', { className: 'v', 'data-row-courses': '' }, grouped(r.pts.length, 0))),
+          el('span', { className: 'k' }, t('pc.row.courses')), el('span', { className: 'v', 'data-row-courses': '' }, grouped(r.parts.reduce((m, p) => m + p.pts.length, 0), 0))),
         ...r.spirals.map((s) => el('p', { className: 'cv-note', 'data-row-spiral': '' }, t('pc.row.spiral', { sta: sta(s.sta), left: grouped(s.left, 0), right: grouped(s.right, 0) }))));
       }
       redraw();
     }
-    const dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id + '-h', 'data-row-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(24rem,calc(100vw - 2rem));inset:7rem auto auto 19rem' },
+    const dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id + '-h', 'data-row-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(24rem,calc(100vw - 2rem));inset:7rem auto auto 19rem' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: id + '-h' }, t('pc.row.title')), x),
         el('div', { className: 'cv-dlg-body', style: 'display:grid;gap:.5rem' },
           lab(t('pc.row.al'), alIn),
           pair(lab(t('pc.row.left', { u: L() }), wl), lab(t('pc.row.right', { u: L() }), wr)),
           pair(lab(t('pc.row.sta0'), s0), lab(t('pc.row.sta1'), s1)),
           lab(t('pc.row.tol', { u: L() }), tol),
+          vary, check(openBox, t('pc.row.open')), check(splitBox, t('pc.row.split')),
           rowExisting, styleField(el, t('es.field'), rowStyle),
           report,
           el('p', { className: 'cv-note', 'data-row-note': '' }, t('pc.row.note')),
@@ -420,12 +460,14 @@ export function createParcels(ctx) {
       if (!result) return;
       const { r, a } = result, name = freeName(a.name);
       close();
-      add(name, r.pts, t('pc.row.undo'), null, element);
+      if (r.parts.length === 1 && r.parts[0].side === 'both') add(name, r.parts[0].pts, t('pc.row.undo'), null, element);
+      else addSides(r.parts.map((p) => ({ name: freeName(t(p.side === 'left' ? 'pc.row.name.left' : 'pc.row.name.right', { name })), pts: p.pts })), t('pc.row.undo'), element);
       ctx.say(t('pc.row.done', { name, area: areaWords(r.area, U()) }), { untilChange: true });
     }
     x.onclick = () => close();
     make.onclick = () => accept();
-    for (const i of [wl, wr, s0, s1, tol]) i.addEventListener('input', recompute);
+    for (const i of [wl, wr, s0, s1, tol, tl, tr]) i.addEventListener('input', recompute);
+    for (const i of [openBox, splitBox]) i.addEventListener('change', recompute);
     alIn.addEventListener('change', recompute);
     dlg.addEventListener('keydown', (e) => {
       e.stopPropagation();   // the plan's own keys stay out of the boxes
@@ -441,13 +483,23 @@ export function createParcels(ctx) {
   }
   function rowOverlay(c2d, S, C) {
     if (!preview) return;
-    const q = flattenOutline(preview, U() === 'm' ? 0.02 : 0.05);
     c2d.save();
-    c2d.beginPath();
-    q.forEach((p, i) => { const s = S(p.x, p.y); i ? c2d.lineTo(s.x, s.y) : c2d.moveTo(s.x, s.y); });
-    c2d.closePath();
-    c2d.fillStyle = C.action; c2d.globalAlpha = 0.12; c2d.fill();
-    c2d.globalAlpha = 1; c2d.strokeStyle = C.action; c2d.lineWidth = 2; c2d.setLineDash([8, 5]); c2d.stroke();
+    for (const ring of preview) {
+      const q = flattenOutline(ring, U() === 'm' ? 0.02 : 0.05);
+      c2d.beginPath();
+      q.forEach((p, i) => { const s = S(p.x, p.y); i ? c2d.lineTo(s.x, s.y) : c2d.moveTo(s.x, s.y); });
+      c2d.closePath();
+      c2d.fillStyle = C.action; c2d.globalAlpha = 0.12; c2d.fill();
+      // the sides that will be drawn (an open end or a hidden center side has no line)
+      c2d.globalAlpha = 1; c2d.strokeStyle = C.action; c2d.lineWidth = 2; c2d.setLineDash([8, 5]);
+      ring.forEach((p, i) => {
+        if (p.h) return;
+        const next = ring[(i + 1) % ring.length], run = p.b ? flattenOutline([p, { x: next.x, y: next.y }], U() === 'm' ? 0.02 : 0.05).slice(0, -1) : [p];
+        c2d.beginPath();
+        [...run, next].forEach((v, k) => { const s = S(v.x, v.y); k ? c2d.lineTo(s.x, s.y) : c2d.moveTo(s.x, s.y); });
+        c2d.stroke();
+      });
+    }
     c2d.restore();
   }
 

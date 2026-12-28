@@ -19,14 +19,14 @@ export const MY_KEY = 'civilcraft.elementstandard';
 
 /** The style types each item of the surface display takes. */
 export const PART_TYPES = {
-  surface: ['Surface cross section display', 'Surface profile display', 'Surface triangles'], contours: ['Surface contour major', 'Surface contour minor'], labels: ['Surface contour major'], triangles: ['Surface triangles'],
+  surface: ['Surface profile and section display', 'Surface triangles'], contours: ['Surface contour major', 'Surface contour minor'], labels: ['Surface contour major'], triangles: ['Surface triangles'],
   points: ['Surface points'], pointLabels: ['Point name'], breaklines: ['Surface breaklines'], edge: ['Surface boundary'], slopes: ['Surface slope arrows'],
 };
 /** The types a parcel (or right of way, or traverse) may take. */
 export const OWNERSHIP = ['Ownership parcel', 'Ownership property', 'Ownership right-of-way', 'Ownership sections', 'Ownership easement'];
 /** The surface display settings a saved preference holds (the display object's own keys, nothing else). */
 export function surfaceSettings(d) {
-  const KEYS = ['surface', 'interval', 'major', 'contourSmooth', 'bandCount', 'contours', 'labels', 'triangles', 'bands', 'cutfill', 'slopes', 'points', 'pointLabels', 'breaklines', 'gradeOverlay', 'outline', 'pipes', 'construction', 'textLabels', 'dimensions', 'es'];
+  const KEYS = ['surface', 'interval', 'major', 'contourSmooth', 'bandCount', 'contours', 'labels', 'triangles', 'bands', 'aspect', 'aspectFlat', 'cutfill', 'slopes', 'points', 'pointLabels', 'breaklines', 'gradeOverlay', 'outline', 'pipes', 'construction', 'textLabels', 'dimensions', 'es'];
   return Object.fromEntries(KEYS.filter((k) => d?.[k] !== undefined).map((k) => [k, structuredClone(d[k])]));
 }
 /** What a saved terrain preference holds. */
@@ -34,7 +34,7 @@ export const TERRAIN_KEYS = ['contours', 'labels', 'triangles', 'edge', 'points'
 export const terrainPrefs = (tn) => Object.fromEntries(TERRAIN_KEYS.filter((k) => tn?.[k] !== undefined).map((k) => [k, structuredClone(tn[k])]));
 /** Fill an existing <select> with the styles of the types ('' = Default); redrawn only when the list or the value changes. */
 export function fillStyleSelect(el, sel, styles, types, value) {
-  const cur = value === 'Default' ? '' : value || '';   // i18n-ignore: stored name
+  const cur = value === 'Default' ? '' : ES.nameNow(types[0], value || '');   // i18n-ignore: stored name
   const names = ES.namesOf(styles, ...types).filter((n) => n !== 'Default');   // i18n-ignore: stored name
   if (cur && !names.includes(cur)) names.push(cur);
   const sig = JSON.stringify([names, cur]);
@@ -46,7 +46,7 @@ export function fillStyleSelect(el, sel, styles, types, value) {
 
 export function styleSelect(el, styles, types, value, onpick, attrs = {}) {
   const names = ES.namesOf(styles, ...types).filter((n) => n !== 'Default');   // i18n-ignore: a style's stored name
-  const cur = value === 'Default' ? '' : value || '';
+  const cur = value === 'Default' ? '' : ES.nameNow(types[0], value || '');
   if (cur && !names.includes(cur)) names.push(cur);
   const sel = el('select', { className: 'cv-select', ...attrs }, el('option', { value: '' }, t('es.default')), ...names.map((n) => el('option', { value: n }, n)));
   sel.value = cur;
@@ -125,6 +125,22 @@ export function createElementStyles(ctx) {
       change(t('es.undo.edit'), (st) => ES.setStyle(st, r));
       render();
     }
+    const fClass = input('class', { maxLength: ES.MAX_NAME });
+    fClass.addEventListener('change', () => {
+      const r = structuredClone(rec());
+      if (!r) return;
+      r.cls = fClass.value;
+      change(t('es.undo.edit'), (st) => ES.setStyle(st, r));
+      render();
+    });
+    const fIfc = select('ifc', [['', t('es.ifc.none')], ...ES.IFC_CLASSES.map((c) => [c, c])]);   // i18n-ignore: IFC entity names
+    fIfc.addEventListener('change', () => {
+      const r = structuredClone(rec());
+      if (!r) return;
+      r.ifc = fIfc.value;
+      change(t('es.undo.edit'), (st) => ES.setStyle(st, r));
+      render();
+    });
     const fLayer = input('layer', { maxLength: 31 });
     fLayer.addEventListener('change', () => set('layer', ES.layerName(fLayer.value)));
     const colorPair = (key) => {
@@ -222,6 +238,8 @@ export function createElementStyles(ctx) {
       sides.sync(); views.sync();
       const v = rec()?.[side][view] || {};
       for (const i of [fWeight, fScale, fTrans, fHeight]) i.removeAttribute('aria-invalid');
+      fClass.value = ES.classOf(rec());
+      fIfc.value = ES.ifcOf(rec());
       fLayer.value = v.layer || ''; fLine.value = v.linetype || ''; fSym.value = v.pointSymbol || ''; fFont.value = v.textFont || '';
       fWeight.value = v.weight ?? ''; fScale.value = v.pointScale ?? ''; fTrans.value = v.transparency ?? ''; fHeight.value = v.textHeight ?? '';
       fFill.checked = !!v.fill;
@@ -237,13 +255,14 @@ export function createElementStyles(ctx) {
     }
 
     const x = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('es.close'), 'data-es-close': '' }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
-    const dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id + '-h', 'data-es-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(26rem,calc(100vw - 2rem));inset:5rem auto auto 19rem' },
+    const dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': id + '-h', 'data-es-panel': '', 'data-popfit': 'off', open: '', style: 'width:min(26rem,calc(100vw - 2rem));inset:5rem auto auto 19rem' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: id + '-h' }, t('es.title')), x),
         el('div', { className: 'cv-dlg-body', style: 'display:grid;gap:.5rem;max-height:calc(100vh - 11rem);overflow:auto' },
           two(lab(t('es.category'), selCat), lab(t('es.type'), selType)),
           lab(t('es.style'), selName),
           newName,
           el('div', { className: 'cv-actions' }, bAdd, bCopy, bDelete, bReset),
+          two(lab(t('es.ifc'), fIfc), lab(t('es.class'), fClass)),
           sides, views, note,
           two(lab(t('es.layer'), fLayer), lab(t('es.linetype'), fLine)),
           color.row(t('es.color')),

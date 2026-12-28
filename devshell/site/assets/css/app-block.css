@@ -5,8 +5,8 @@
    prefers-reduced-motion: no-preference. Everything scales with --ws-scale (UI.29's density step). */
 
 /* ---- UI.16: the chrome tone, once. "theme" (no attribute) follows the site; dark and light are the same values as tokens.css ---- */
-[data-ws-tone="dark"] { color-scheme: dark; --sheet: #1D232B; --sheet-2: #252D37; --ink: #E8EEF4; --ink-2: #C3CDD8; --line: #6C7A8A; --action: #6E95FF; --layer: #6E95FF; }
-[data-ws-tone="light"] { color-scheme: light; --sheet: #F3F6F8; --sheet-2: #FFFFFF; --ink: #17202B; --ink-2: #34404E; --line: #7A8796; --action: #1E48C8; --layer: #1E48C8; }
+[data-ws-tone="dark"] { color-scheme: dark; --sheet: #1D232B; --sheet-2: #252D37; --ink: #E8EEF4; --dd-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1' preserveAspectRatio='none'%3E%3Cpath d='M0 0H2L1 1z' fill='%23E8EEF4'/%3E%3C/svg%3E"); --ink-2: #C3CDD8; --line: #6C7A8A; --action: #6E95FF; --layer: #6E95FF; }
+[data-ws-tone="light"] { color-scheme: light; --sheet: #F3F6F8; --sheet-2: #FFFFFF; --ink: #17202B; --dd-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1' preserveAspectRatio='none'%3E%3Cpath d='M0 0H2L1 1z' fill='%2317202B'/%3E%3C/svg%3E"); --ink-2: #34404E; --line: #7A8796; --action: #1E48C8; --layer: #1E48C8; }
 [data-ws-tone] :is(canvas, .ws-drawing, [data-ws-drawing]) { color-scheme: normal; }   /* the drawing keeps the app's own background */
 :root { --ws-scale: 1; --ws-panel-min: 13rem; --ws-panel-max: 28rem; }
 

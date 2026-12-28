@@ -32,6 +32,12 @@ import { installStudioDevices } from './app-devices-studio.js';   // 0.8 ID.8: W
 
 const cfg = (() => { try { return JSON.parse(document.getElementById('cc-devices')?.textContent || 'null'); } catch (e) { return null; } })();
 const T = (k, v) => (window.ccShellT ? window.ccShellT(k, v) : k);
+// MW.1707: words added after the last translation run: a language key wins, else the English here (the comment is the translator note)
+const EN = {
+  'shell.dev.pen.side.barrel': 'Side (barrel) button',   // label of the pen's first barrel button; "barrel" is the trade word for a pen's side button
+  'shell.dev.pen.barrel2': 'Second barrel button',   // label of a pen's other side button, on pens that have two
+};
+const TW = (k, v) => { const s = T(k, v); return s === k && EN[k] ? EN[k] : s; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* this tab keeps it */ } } };
 const root = document.documentElement;
 
@@ -350,7 +356,7 @@ function mountSettings(A) {
     s.value = value;
     return s;
   }
-  const row = (labelKey, control, vars) => el('div', { className: 'shell-row' }, el('label', { for: control.id }, T(labelKey, vars)), control);
+  const row = (labelKey, control, vars) => el('div', { className: 'shell-row' }, el('label', { for: control.id }, TW(labelKey, vars)), control);
   const check = (path, on, labelKey) => el('label', { className: 'shell-check' }, el('input', { type: 'checkbox', 'data-dev': path, checked: !!on }), ' ', T(labelKey));
   const range = (path, value, labelKey, min, max, step) => {
     const i = el('input', { type: 'range', min, max, step, value: String(value), 'data-dev': path, id: 'cc-dev-' + (++uid), 'data-num': '' });
@@ -404,7 +410,8 @@ function mountSettings(A) {
       hint('shell.dev.ms.hint'),
     ]));
     box.append(card('pen', 'bi-pen', [
-      row('shell.dev.pen.side', actionSelect('pen.side', P.pen.side, { appLabel: 'shell.pen.app.side' })),
+      row('shell.dev.pen.side.barrel', actionSelect('pen.side', P.pen.side, { appLabel: 'shell.pen.app.side' })),
+      row('shell.dev.pen.barrel2', actionSelect('pen.barrel2', P.pen.barrel2)),
       row('shell.dev.pen.eraser', actionSelect('pen.eraser', P.pen.eraser, { appLabel: 'shell.pen.app.eraser' })),
       ...(penOn() ? [
         row('shell.dev.pen.double', actionSelect('pen.double', P.pen.double, { appLabel: 'shell.dev.act.app' })),
@@ -535,6 +542,23 @@ function mountSettings(A) {
     const c = id && commands().find((x) => x.id === id);
     return c ? c.label : (id || action);
   }
+
+  // MW.1707: Settings at one device's card, open and in view (an app's own settings group points here)
+  A.showCard = (dev) => {
+    openCards.add(dev);
+    const go = () => {
+      const d = box.querySelector('[data-dev-card="' + dev + '"]');
+      if (!d) return;
+      d.open = true;
+      try { d.scrollIntoView({ block: 'nearest' }); } catch (e) { /* stays where it is */ }
+      d.querySelector('summary')?.focus();
+    };
+    if (!window.ccShellSettingsAt || !window.ccShellSettingsAt('[data-dev-set]')) return false;
+    if (!box.querySelector('[data-dev-card]')) render();
+    go();
+    afterPaint(() => { if (dlg.open) go(); });
+    return true;
+  };
 
   box.addEventListener('change', (e) => {
     const t = e.target;

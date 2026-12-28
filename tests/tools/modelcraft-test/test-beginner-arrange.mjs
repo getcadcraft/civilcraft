@@ -91,5 +91,32 @@ ok(near(P.middleRate('box', S.defaultSizes('box'), 'height'), 0.5) && near(P.mid
 const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
 ok(!P.loadFromMiddle(store) && P.saveFromMiddle(store, true) && P.loadFromMiddle(store) && P.saveFromMiddle(store, false) && !P.loadFromMiddle(store) && !P.loadFromMiddle(null), 'the switch: off at the start, remembered');
 
+// sides and centers that catch while dragging (align-catch.js)
+{
+  const C = await load('align-catch.js');
+  const box = (x0, y0, x1, y1, z1 = 10) => ({ min: [x0, y0, 0], max: [x1, y1, z1] });
+  const moving = box(0, 0, 10, 10), other = { id: 'o', ...box(50, 30, 70, 50) };
+  const run = (delta, opts = {}) => C.alignCatch(moving, [other], delta, { tol: 1, ...opts });
+  let h = run([50.6, 3, 0]);
+  ok(h && h.delta[0] === 50 && h.delta[1] === 3 && h.axes.length === 1 && h.axes[0].mine === 'min' && h.axes[0].theirs === 'min', 'left side to left side: exact');
+  h = run([69.4, 3, 0]);
+  ok(h && h.delta[0] === 70 && h.axes[0].theirs === 'max', 'left side to the right side');
+  h = C.alignCatch(moving, [{ id: 'w', ...box(50, 30, 80, 50) }], [64.5, 3, 0], { tol: 1 });
+  ok(h && h.delta[0] === 65 && h.axes[0].mine === 'min' && h.axes[0].theirs === 'mid', 'left side to the center');
+  h = run([55.3, 34.8, 0]);
+  ok(h && h.delta[0] === 55 && h.delta[1] === 35 && h.axes.map((x) => x.mine + x.theirs).join() === 'midmid,midmid', 'centers both ways, on two axes');
+  ok(h.axes[0].a[0] === 60 && h.axes[0].b[0] === 60 && h.axes[0].a[1] < 30 && h.axes[0].b[1] > 49, 'the line lies at x = 60 and runs past both boxes');
+  ok(run([33, 3, 0]) === null, 'none past the tolerance');
+  ok(run([50.6, 3, 0], { tol: 0.5 }) === null, 'a smaller tolerance catches less');
+  h = run([3, 0.5, 0]);
+  ok(h === null, 'an axis that does not move is left alone');
+  h = run([50.6, 30.4, 0], { axes: [0] });
+  ok(h && h.delta[0] === 50 && h.delta[1] === 30.4, 'only the axes asked for');
+  h = run([50.6, 0, 0.5], { axes: [2] });
+  ok(h && h.delta[2] === 0, 'up and down too');
+  const many = Array.from({ length: 300 }, (_, i) => ({ id: 'f' + i, ...box(1000 + i * 50, 0, 1010 + i * 50, 10) }));
+  ok(C.alignCatch(moving, [...many, other], [50.6, 3, 0], { tol: 1 }).axes[0].id === 'o', 'more than 200 objects: the nearest ones are looked at');
+}
+
 console.log(`beginner arranging: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

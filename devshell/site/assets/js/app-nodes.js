@@ -10,6 +10,7 @@
  *     data    the saved graph (the file's data, or null)
  *     onChange(json, label)   after every edit (one undo step each): the host saves `json` in the file
  *     onResult(res)           after every evaluation: res = Evaluator.run() — the host draws res.shown and may list res.errors as Problems
+ *     engineUrl               the page's address of the mesh engine, so the workers can run the solid Booleans too (MW.1421; may be left out)
  *   p.graph · p.result · p.set(json) · p.undo() · p.redo() · p.fit() · p.evaluate() · p.script() · p.dispose()
  *   p.selected · p.dragStart(id) · p.dragSet(port, comp, value) · p.dragEnd(commit)   a value dragged in the 3D view: shown live, one undo step
  * Wires: drag from an output dot to an input dot (green = fits, red = the reason in the tooltip); drag from a wired input to move or drop it.
@@ -22,12 +23,13 @@
  */
 const CSS = new URL('../css/app-nodes.css', import.meta.url).href;   // FX.43: beside this module, so a packed page (any folder) finds it; on the site it is /assets/css/app-nodes.css as before
 const CORES_KEY = 'cc-nodes-cores', LINE_AFTER = 250;   // ms of solving before the progress line shows
-/** What "Cores to use" may be here: 1 up to one less than the browser reports; the default is the smaller of 4 and that. */
-function coreChoice() {
+/** What "Cores to use" may be here: 1 up to one less than the browser reports (16 at most). The default is all of those (MW.1421); with an
+ *  older cc-nodes (the released editions load this file too) it stays the smaller of 4 and that. */
+function coreChoice(all) {
   const most = Math.max(1, Math.min(16, (globalThis.navigator?.hardwareConcurrency || 2) - 1));
   let saved = 0;
   try { saved = Math.trunc(+localStorage.getItem(CORES_KEY)) || 0; } catch { /* no storage here */ }
-  return { most, now: saved >= 1 ? Math.min(saved, most) : Math.min(4, most) };
+  return { most, now: saved >= 1 ? Math.min(saved, most) : all ? most : Math.min(4, most) };
 }
 const W = 192, HEAD = 28, ROW = 26.4;   // canvas units (a 16px canvas: 12em, 1.75em, 1.65em)
 
@@ -39,7 +41,7 @@ function el(tag, attrs = {}, kids = []) {
 }
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, onResult = () => {}, onView = () => {}, isSwipe = null }) {
+export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, onResult = () => {}, onView = () => {}, isSwipe = null, engineUrl = null }) {
   if (!document.querySelector('link[data-nodes-css]')) { const l = el('link', { rel: 'stylesheet', href: CSS, 'data-nodes-css': '' }); document.head.append(l); }
   const { Graph, Evaluator, BY_ID, LIBRARY, CATEGORIES } = E;
   const ZONES = typeof Graph.prototype.addZone === 'function';
@@ -48,7 +50,7 @@ export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, o
   let sel = null, view = { x: 40, y: 40, k: 1 }, undo = [], redo = [], pending = null, raf = 0, scripting = false, dead = false;
   let preview = null;   // a value being dragged in the 3D view: { id, before, params }
   const SOLVES = typeof Evaluator.prototype.solve === 'function';
-  const cores = coreChoice(), pool = SOLVES && E.Pool ? new E.Pool({ size: cores.now }) : null;
+  const cores = coreChoice(!!E.estimateMs), pool = SOLVES && E.Pool ? new E.Pool({ size: cores.now, engineUrl }) : null;
   let running = null, again = false, stopped = false, idle = [];   // the solve under way: { ctl, line, timer, at }
   const dom = new Map();   // node id → { root, foot, ports }
   const tr = (key, vars, fallback) => { const s = t(key, vars); return s === key && fallback !== undefined ? fallback : s; };
@@ -529,7 +531,7 @@ export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, o
  *               gives the selected node drag handles over the host's 3D view (el = the element that takes the view's pointer)
  *   w.panel · w.display · w.show() · w.hide() · w.toggle() · w.reload() (the file changed) · w.dispose()
  */
-export function openNodesWindow({ parent, E, N, THREE, scene, scale = 1, t, store, redraw = () => {}, problemsId = null, status = () => {}, onBake = null, view3d = null, isSwipe = null }) {
+export function openNodesWindow({ parent, E, N, THREE, scene, scale = 1, t, store, redraw = () => {}, problemsId = null, status = () => {}, onBake = null, view3d = null, isSwipe = null, engineUrl = null }) {
   if (!document.querySelector('link[data-nodes-css]')) document.head.append(el('link', { rel: 'stylesheet', href: CSS, 'data-nodes-css': '' }));
   if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
   const display = new E.NodesDisplay(THREE, N, scene, { scale });
@@ -541,7 +543,7 @@ export function openNodesWindow({ parent, E, N, THREE, scene, scale = 1, t, stor
   parent.append(win);
   let src = null, last = null, handles = null;
   const panel = mountNodesPanel({
-    box: body, E, t, data: store.get(), isSwipe,
+    box: body, E, t, data: store.get(), isSwipe, engineUrl,
     onChange: (json) => store.set(json),
     onView: () => handles?.update(),
     onResult: (res) => {

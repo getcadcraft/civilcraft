@@ -26,6 +26,44 @@ const ours = async () => (await caches.keys()).filter((k) => k.startsWith(PREFIX
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+/* MW.1685: the host file and the profile it names sit beside index.html and are the host's to change: the network is asked
+   first, its answer goes into the saved copy (a removed file leaves it), and offline the last copy answers. */
+const isHostFile = (url) => /^[^/]+\.json$/.test(rel(url)) && rel(url) !== 'manifest.json';
+async function hostFile(req, url) {
+  const address = url.origin + url.pathname;
+  try {
+    const res = await fetch(req);
+    for (const k of await ours()) {
+      const c = await caches.open(k);
+      if (res.ok && !res.redirected) await c.put(address, res.clone());
+      else if (res.status === 404 || res.status === 410) await c.delete(address);
+    }
+    return res;
+  } catch (err) {
+    const near = await saved(new Request(address));
+    if (near) return near.hit;
+    throw err;
+  }
+}
+/** At "Save for offline": the host file, and the profiles it names, when there are any. A copy without one saves as before. */
+async function saveHostFiles(cache) {
+  const take = async (name) => {
+    try {
+      const u = new URL(name, SCOPE);
+      if (!inScope(u) || !isHostFile(u)) return null;
+      const res = await fetch(u.href, { cache: 'no-cache', credentials: 'same-origin' });
+      if (!res.ok || res.redirected) return null;
+      await cache.put(u.href, res.clone());
+      return res;
+    } catch { return null; }
+  };
+  const host = await take('host.json');
+  if (!host) return;
+  try {
+    for (const section of Object.values(await host.json())) if (typeof section?.profile === 'string') await take(section.profile);
+  } catch { /* a broken file is kept as it is: the app says so */ }
+}
+
 async function saved(req, loose = true) {
   for (const k of await ours()) {
     const c = await caches.open(k);
@@ -55,6 +93,7 @@ self.addEventListener('fetch', (e) => {
     })());
     return;
   }
+  if (isHostFile(url)) { e.respondWith(hostFile(req, url)); return; }
   e.respondWith((async () => {
     if (IMMUTABLE.test(rel(url))) {
       const exact = await saved(req, false);
@@ -126,6 +165,7 @@ self.addEventListener('message', (e) => {
         reply({ type: 'failed', key, failed: failed.slice(0, 5), count: failed.length });
         return;
       }
+      await saveHostFiles(tmp);
       await tmp.put(META, new Response(JSON.stringify({ saved: new Date().toISOString(), files: urls.length }), { headers: { 'Content-Type': 'application/json' } }));
       for (const k of older) await caches.delete(k);
       reply({ type: 'saved', key, files: urls.length });

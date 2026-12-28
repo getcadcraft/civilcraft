@@ -6,7 +6,8 @@
  *
  * state.planTables = [{ id 'tb<n>', kind 'parcels' | 'courses' | 'points', x, y (the top left corner), mm (text height on paper),
  *   cols [column ids shown], rows (points: rows per block of columns), source }]
- *   source  parcels { ids: null (all) | [parcel id] } · courses { parcel: id } · points { mode 'all' | 'group' | 'sel', group?, names?, skipped? }
+ *   source  parcels { ids: null (all) | [parcel id] } · courses { parcel: id } · points { mode 'all' | 'group' | 'sel' | 'shape', group?, names?, skipped?,
+ *           shape?: { kind 'feature' | 'parcel' | 'pad', id } (the corners of that object, numbered from 1; s-3133) }
  *
  *   cleanPlanTable(o) → record | null · cleanPlanTables(list) (untrusted: the project file)
  *   tableData(record, { state, pointTable, units }) → { title, cols: [{ id, label, num }], rows: [[text…]…], more, note }
@@ -28,6 +29,9 @@ const NUMERIC = new Set(['area', 'perim', 'no', 'dist', 'radius', 'length', 'del
 export const LAYER_OF = { parcels: 'V-PROP-TABL', courses: 'V-PROP-TABL', points: 'V-NODE-TABL' };
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+export const SHAPES = { feature: 'features', parcel: 'parcels', pad: 'pads' };   // object kind → its list in the project state
+/** The line, parcel or pad a table of corners reads, or null when it is gone. */
+export const shapeOf = (state, h) => (h && SHAPES[h.kind] ? (state[SHAPES[h.kind]] || []).find((x) => x.id === h.id) : null) || null;
 const pid = (v) => (/^r\d{1,16}$/.test(String(v)) ? String(v) : null);
 const clamp = (v, lo, hi, d) => (fin(v) ? Math.min(hi, Math.max(lo, v)) : d);
 
@@ -39,8 +43,13 @@ export function cleanPlanTable(o) {
   if (o.kind === 'parcels') source = { ids: Array.isArray(s.ids) ? [...new Set(s.ids.slice(0, MAX_ROWS).map(pid).filter(Boolean))] : null };
   else if (o.kind === 'courses') { const p = pid(s.parcel); if (!p) return null; source = { parcel: p }; }
   else {
-    const mode = s.mode === 'group' || s.mode === 'sel' ? s.mode : 'all';
+    const mode = s.mode === 'group' || s.mode === 'sel' || s.mode === 'shape' ? s.mode : 'all';
     source = { mode };
+    if (mode === 'shape') {
+      const h = s.shape;
+      if (!h || !SHAPES[h.kind] || !/^[a-z]{1,3}\d{1,16}$/.test(String(h.id))) return null;
+      source.shape = { kind: h.kind, id: String(h.id) };
+    }
     if (mode === 'group') { if (!/^pg\d{1,16}$/.test(String(s.group))) return null; source.group = String(s.group); }
     if (mode === 'sel') {
       source.names = [...new Set((Array.isArray(s.names) ? s.names.slice(0, MAX_ROWS) : []).map((n) => String(n ?? '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40)).filter(Boolean))];
@@ -99,6 +108,12 @@ function pointRows(rec, state, T) {
     }
     return { points: out, more: T.length - out.length };
   }
+  if (s.mode === 'shape') {
+    const f = shapeOf(state, s.shape);
+    if (!f) return { points: [], more: 0, gone: 'shape' };
+    const pts = f.pts.slice(0, MAX_ROWS).map((p, i) => ({ n: i + 1, x: p.x, y: p.y, z: fin(p.z) ? p.z : (fin(f.z) ? f.z : null), d: '' }));
+    return { points: pts, more: f.pts.length - pts.length, shape: f.name };
+  }
   if (s.mode === 'sel') {
     const want = new Set(s.names);
     let start = 0;
@@ -138,9 +153,9 @@ export function tableData(rec, { state, pointTable, units = 'ft' }) {
   }
   const r = pointRows(rec, state, pointTable);
   return {
-    title: r.name ? t('ptb.title.group', { name: r.name }) : t('ptb.title.points'), cols,
+    title: r.name ? t('ptb.title.group', { name: r.name }) : r.shape ? t('ptb.title.shape', { name: r.shape }) : t('ptb.title.points'), cols,
     rows: r.points.map((p) => row((id) => pointCell(p, id))), more: r.more,
-    note: r.gone ? t('ptb.gone.group') : r.more ? t('ptb.more.points', { n: r.more, count: grouped(r.more, 0) }) : '',
+    note: r.gone === 'shape' ? t('ptb.gone.shape') : r.gone ? t('ptb.gone.group') : r.more ? t('ptb.more.points', { n: r.more, count: grouped(r.more, 0) }) : '',
   };
 }
 

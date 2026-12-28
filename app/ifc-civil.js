@@ -103,7 +103,8 @@ export function writeCivilIfc(model, { schema = 'IFC4X3_ADD2', now = new Date(),
     OH = w.ent('IfcOwnerHistory', { OwningUser: pao, OwningApplication: app, ChangeAction: '.NOCHANGE.', CreationDate: String(Math.floor(now.getTime() / 1000)) });
   }
   const tags = {};   // GlobalId → the tag it was made from (71.27: which project object an element came from)
-  const root = (cls, tag, a) => { const gid = guid(seed + '|' + tag); tags[gid] = tag; return w.ent(cls, { GlobalId: S(gid), OwnerHistory: OH, ...a }); };
+  const byTag = new Map();   // tag → the entity made from it (s-3194: classification)
+  const root = (cls, tag, a) => { const gid = guid(seed + '|' + tag); tags[gid] = tag; const ref = w.ent(cls, { GlobalId: S(gid), OwnerHistory: OH, ...a }); byTag.set(tag, ref); return ref; };
   const O3 = w.pt([0, 0, 0]), O2 = w.pt([0, 0]), X2D = w.dir([1, 0]);
   const WCS = w.ent('IfcAxis2Placement3D', { Location: O3 });
   const ax0 = w.ent('IfcAxis2Placement3D', { Location: O3 });   // the identity every element placement shares
@@ -254,6 +255,24 @@ export function writeCivilIfc(model, { schema = 'IFC4X3_ADD2', now = new Date(),
 
   // 0.7.1 71.27: property sets on the project (the native save's CadCraft_Native), last in the file
   for (const [pname, props] of projectPsets) pset([project], pname, props, 'project');
+
+  // ---- s-3194: classification: elements drawn with their own element style, under one reference per code and IFC class
+  if (model.classes?.length) {
+    const groups = new Map();
+    for (const c of model.classes) {
+      const ref = byTag.get('el|' + c.tag) ?? byTag.get(c.tag);
+      if (!ref) continue;
+      const key = c.code + '|' + (c.ifc || '');
+      (groups.get(key) || groups.set(key, { ...c, refs: [] }).get(key)).refs.push(ref);
+    }
+    if (groups.size) {
+      const source = w.ent('IfcClassification', { Source: S('CadCraft'), Edition: S('1'), Name: S('CivilCraft element styles') });   // i18n-ignore: IFC file data
+      for (const [key, g] of groups) {
+        const rcr = w.ent('IfcClassificationReference', { Identification: S(g.code), ItemReference: S(g.code), Name: S(g.ifc || g.style), ReferencedSource: source });
+        root('IfcRelAssociatesClassification', 'class|' + key, { RelatedObjects: L(g.refs), RelatingClassification: rcr });
+      }
+    }
+  }
 
   // ---- the spatial tree
   root('IfcRelAggregates', 'rel-project', { RelatingObject: project, RelatedObjects: L(projectKids) });

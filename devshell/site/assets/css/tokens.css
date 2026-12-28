@@ -46,6 +46,7 @@
   --sheet:   #F3F6F8;
   --sheet-2: #FFFFFF;
   --ink:     #17202B;
+  --dd-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1' preserveAspectRatio='none'%3E%3Cpath d='M0 0H2L1 1z' fill='%2317202B'/%3E%3C/svg%3E");   /* a dropdown's down triangle, in --ink */
   --dialog-veil: color-mix(in srgb, var(--ink) 35%, transparent);   /* the veil behind an open dialog: the theme's ink at 35% (a dark dim on Paper, a pale haze on Model). Used once, by dialog::backdrop in site.css */
   --ink-2:   #34404E;
   --grid:    #D5DDE5;
@@ -120,6 +121,7 @@ html { font-size: clamp(100%, min(0.75rem + 0.2083 * var(--cc-vw, 1vw), 1.25vw),
     --sheet:   #1D232B;
     --sheet-2: #252D37;
     --ink:     #E8EEF4;
+    --dd-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1' preserveAspectRatio='none'%3E%3Cpath d='M0 0H2L1 1z' fill='%23E8EEF4'/%3E%3C/svg%3E");   /* a dropdown's down triangle, in --ink */
     --ink-2:   #C3CDD8;
     --grid:    #36414E;
     --line:    #6C7A8A;
@@ -147,6 +149,7 @@ html { font-size: clamp(100%, min(0.75rem + 0.2083 * var(--cc-vw, 1vw), 1.25vw),
   --sheet:   #1D232B;
   --sheet-2: #252D37;
   --ink:     #E8EEF4;
+  --dd-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1' preserveAspectRatio='none'%3E%3Cpath d='M0 0H2L1 1z' fill='%23E8EEF4'/%3E%3C/svg%3E");   /* a dropdown's down triangle, in --ink */
   --ink-2:   #C3CDD8;
   --grid:    #36414E;
   --line:    #6C7A8A;

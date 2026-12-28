@@ -22,6 +22,7 @@ import { wheelAlwaysZoom } from './input-mouse.js';   // 0.15 FX.1298   // D7.56
 import { SectionView } from './section-view.js';
 import { snapSection } from './section-measure.js';   // CV.3 (#1534)
 import { SAMPLE_DEFAULTS, cleanSampling, sectionsCsv } from './sections.js';
+import { boundaryMarks } from './xs-bounds.js';   // s-3194: right of way and property lines
 import { sectionSheets, SHEET_VEXES } from './section-sheets.js';   // 0.4 V17
 import { massHaulDialog } from './masshaul-ui.js';   // 0.4 V24
 import { PAPERS, scalesFor, toPdfPages } from './plot.js';
@@ -73,7 +74,7 @@ export function createSections(ctx) {
     ui.read.textContent = t('sec.read', { cut: volumeText(tot.cut, U()), fill: volumeText(tot.fill, U()) });
     if (ui.basis) ui.basis.value = P().state.display?.secBasis === 'top' ? 'top' : 'bottom';
     const U0 = unitOf(U());
-    sv.set({ looks: sectionLooks(P().state, stylesOf(P().state)), section: sec, station: t('sec.station', { sta: sta(sec.sta) }), exaggeration: ve || null, snap: hoverSnap, measure: meas,
+    sv.set({ looks: sectionLooks(P().state, stylesOf(P().state)), bounds: boundaryMarks(P().state, sec), section: sec, station: t('sec.station', { sta: sta(sec.sta) }), exaggeration: ve || null, snap: hoverSnap, measure: meas,
       labels: { mh: (v) => t('sec.m.dh', { v: fixed(v, 2), u: U0.short }), mv: (v) => t('sec.m.dv', { v: fixed(v, 2), u: U0.short }), ms: (g) => (g === null ? '' : t('sec.m.slope', { g: fixed(g * 100, 2), r: Math.abs(g) > 1e-9 ? '1:' + fixed(1 / Math.abs(g), 1) : '—' })), md: (v) => t('sec.m.dist', { v: fixed(v, 2), u: U0.short }), cut: t('sec.area.cut', { a: fixed(sec.cut, 2), u: areaU() }), fill: t('sec.area.fill', { a: fixed(sec.fill, 2), u: areaU() }), ve: t('sec.ve', { ve: sv.ve >= 10 ? Math.round(sv.ve) : fixed(sv.ve || 1, 1) }) } });
     // the exaggeration is known only after fitting: draw the label again with it
     sv.data.labels.ve = t('sec.ve', { ve: sv.ve >= 10 ? Math.round(sv.ve) : fixed(sv.ve, 1) });
@@ -212,7 +213,7 @@ export function createSections(ctx) {
           el('div', { className: 'cv-props' }, ...row(t('pp.ui.paper'), paper), ...row(t('pp.ui.scale'), scale), ...row(t('pp.ui.vex'), vex)), info),
         el('div', { className: 'cv-dlg-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => dlg.close() }, t('pp.ui.cancel')), go)));
     close.onclick = () => dlg.close();
-    const build = () => sectionSheets(set, { paper: paper.value, scale: scales.find((x) => x.label === scale.value), vex: Number(vex.value), units: U0, title: P().state.name, name: a.name });
+    const build = () => sectionSheets(set, { paper: paper.value, scale: scales.find((x) => x.label === scale.value), vex: Number(vex.value), units: U0, title: P().state.name, name: a.name, boundsOf: (x) => boundaryMarks(P().state, x) });
     const update = () => { const r = build(); info.textContent = [t('xs.ui.info', { n: r.sheets.length, sections: set.sections.length, per: r.perPage }), ...r.notes].join(' '); };
     for (const x of [paper, scale, vex]) x.addEventListener('change', update);
     go.onclick = async () => {

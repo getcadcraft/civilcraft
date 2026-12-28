@@ -6,12 +6,15 @@
  * yes (or --yes), back the settings file up first, never touch another server's entry. `--dry-run` writes nothing.
  *
  *   cadcraft-mcp setup [--all | --client claude-desktop,cursor …] [--yes] [--dry-run] [--update] [--skills] [--no-auto-update] [--list]
+ *                      [--ask just-do-it|balanced|ask-me [--ask-over <n>] --root <folder>… [--allow read,edit,save,export]]
  *   cadcraft-mcp unsetup [--all | --client …] [--yes] [--dry-run] [--skills]
  *
  * MW.940: `--all` = every app found (also what happens without --client). `--update` rewrites the entry only in apps already
  * connected. The entry written here asks npx for the newest package (@latest), so the connection stays up to date by itself;
  * --no-auto-update writes the plain form. `--skills` also puts the author-a-model skill in the apps that read skills.
  * Beside each settings file it changes, setup keeps `<file>.cadcraft-setup.json` (the file as it was, the entry written), so
+ * MW.1376: the usual entry connects to CadCraft Studio, where how often the assistant asks is chosen in each app's Suggestions panel.
+ * `--ask` therefore writes a file-mode entry instead (the server on the --root folders, with the level); `--print` = `--dry-run`.
  * unsetup puts the file back byte for byte when nothing else has changed it since; otherwise only our entry is taken out.
  */
 import fs from 'node:fs';
@@ -22,6 +25,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CLIENTS, ENTRY, byId, detect, plan, apply, remove, card, entryIn, entryWithFile, withEntry, TEST_PROMPT } from './clients.mjs';
 import { connectFile } from './bridge.mjs';
+import { TOOL_GROUPS } from './core.mjs';
+import { askWord, askCount, NAMES } from './ask.mjs';
 
 /** FX.850: where a packaged (MSIX) Claude Desktop keeps its settings, best first. Studio's connect.rs `packaged_claude` is the same rule. */
 export function packagedClaude(local, appdata, join = path.join) {
@@ -51,7 +56,7 @@ export function nodeIo(env = process.env) {
     mkdirp: async (d) => fs.mkdirSync(d, { recursive: true }),
     unlink: async (p) => fs.rmSync(p, { force: true }),
     which: async (cmd) => { for (const dir of String(env.PATH || '').split(path.delimiter)) for (const x of exts) { const f = path.join(dir, cmd + x.toLowerCase()), g = path.join(dir, cmd + x); for (const q of [f, g]) { try { if (fs.statSync(q).isFile()) return q; } catch { /* next */ } } } return null; },
-    run: async (cmd, args) => { const r = spawnSync(cmd, args, { encoding: 'utf8', shell: process.platform === 'win32', windowsHide: true }); return { code: r.status === null ? 1 : r.status, out: (r.stdout || '') + (r.stderr || '') }; },
+    run: async (cmd, args) => { const q = process.platform === 'win32' ? args.map((a) => (/[\s&|<>^()]/.test(a) ? '"' + a.replace(/"/g, '') + '"' : a)) : args; const r = spawnSync(cmd, q, { encoding: 'utf8', shell: process.platform === 'win32', windowsHide: true }); return { code: r.status === null ? 1 : r.status, out: (r.stdout || '') + (r.stderr || '') }; },
   };
 }
 
@@ -136,11 +141,17 @@ async function skill(c, env, io, { undo, dry, out }) {
 
 export async function main(argv, { env = nodeEnv(), io = nodeIo(), out = (s) => process.stdout.write(s + '\n'), confirm = ask } = {}) {
   const undo = argv[0] === 'unsetup';
-  const o = { yes: false, dry: false, list: false, all: false, update: false, skills: false, latest: true, clients: [] };
+  const o = { yes: false, dry: false, list: false, all: false, update: false, skills: false, latest: true, clients: [], ask: null, askOver: null, roots: [], allow: null };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--yes' || a === '-y') o.yes = true;
-    else if (a === '--dry-run') o.dry = true;
+    else if (a === '--dry-run' || a === '--print') o.dry = true;
+    else if (!undo && /^--(ask|ask-over|root|allow)(=|$)/.test(a)) {
+      const [k, ...rest] = a.split('=');
+      const v = rest.length ? rest.join('=') : argv[++i];
+      if (v === undefined || v === '' || /^--/.test(v)) { out(k + ' needs a value.'); return 2; }
+      if (k === '--root') o.roots.push(path.resolve(v)); else o[k === '--ask' ? 'ask' : k === '--ask-over' ? 'askOver' : 'allow'] = v;
+    }
     else if (a === '--list') o.list = true;
     else if (a === '--all') o.all = true;
     else if (a === '--update' && !undo) o.update = true;
@@ -153,7 +164,21 @@ export async function main(argv, { env = nodeEnv(), io = nodeIo(), out = (s) => 
   if (o.all && o.clients.length) { out('Give --all or --client, not both.'); return 2; }
   for (const id of o.clients) if (!byId(id)) { out('Unknown client "' + id + '". Clients: ' + CLIENTS.map((c) => c.id).join(', ') + '.'); return 2; }
   const list = o.clients.length ? o.clients.map(byId) : CLIENTS;
-  const entry = o.latest ? LATEST_ENTRY : ENTRY;
+  let entry = o.latest ? LATEST_ENTRY : ENTRY;
+  if (o.ask !== null || o.askOver !== null || o.roots.length || o.allow !== null) {
+    let mode, over = null;
+    try {
+      if (o.ask === null) throw new Error('--root, --allow and --ask-over go with --ask (they write a file-mode entry).');
+      mode = askWord(o.ask);
+      if (o.askOver !== null) over = askCount(o.askOver);
+    } catch (e) { out(e.message); return 2; }
+    if (!o.roots.length) { out('--ask needs --root <folder>: it connects the AI app to your files in that folder, without a window. For the connection to CadCraft Studio, choose how often it asks in the app\'s Suggestions panel instead.'); return 2; }
+    const allow = o.allow || 'read';
+    const bad = allow.split(',').map((x) => x.trim()).filter((x) => x && x !== 'all' && !TOOL_GROUPS.includes(x));
+    if (bad.length) { out('Unknown permission "' + bad[0] + '". Groups: ' + TOOL_GROUPS.join(', ') + '.'); return 2; }
+    entry = { command: entry.command, args: [...entry.args.filter((x) => x !== 'connect'), ...o.roots.flatMap((r) => ['--root', r]), '--allow', allow, '--ask', NAMES[mode], ...(over === null ? [] : ['--ask-over', String(over)])] };
+    if (!allow.split(',').some((x) => x === 'edit' || x === 'all')) out('note: without --allow read,edit the assistant can only read, so there is nothing to ask about.');
+  }
   let code = 0, did = 0;
   const seen = [];
   for (const c of list) {

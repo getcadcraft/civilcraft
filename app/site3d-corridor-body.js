@@ -1,28 +1,57 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * site3d-corridor-body.js: 0.14 FX.1020 (suggestion 2613). The parts of a corridor's template as bodies in the 3D view: each stretch of the section that has
- * pavement courses (assembly Courses: surface, binder, base, sub-base ...) drawn as a stack of slabs at true thickness, each course in its own color, and the side
- * slope (the daylight stretch) as a thin slab tinted cut or fill, with the end faces of both at the first and last section (the end conditions). No DOM, no three.js:
- * the same shape as roadMesh (site3d-landscape.js), which draws the top surface of the same stretches. Off by default in the Show menu (key cbodies): a long
- * corridor makes tens of thousands of triangles.
+ * site3d-corridor-body.js: 0.14 FX.1020 (suggestion 2613), s-3212 follow-up. Every design part of a corridor as closed meshes in the 3D view (Show >
+ * Corridor components, on by default; the separate "Road surfaces" top sheet is gone): pavement courses at their thickness, template components,
+ * side slopes (tinted cut or fill), and any other stretch of the section (a plain lane or shoulder, a custom point code such as EP, an opening for
+ * another road, the pavement inside a curb return) as a slab SLAB_M thick. No stretch depends on its point code to be drawn: the code only picks its
+ * color. Each stretch is closed from one section to the next. At the corridor's first and last section a face closes the space down (or up) to the
+ * existing ground, so no hole shows where the clipped ground was cut away. No DOM, no three.js.
  *
- *   corridorBodyMesh(B, corridors, L, C, { k, roadTop })   → triangle count
- *     B = the scene's meshBuilder; corridors = site3d's input.corridors (sections with det points: x, y, z, code, layers); L(x, y, z) = project to local;
- *     C = colors; k = meters per project unit (the slope slab is 0.15 m); roadTop = the road surface is drawn too, so a course's own top is left out.
+ *   corridorBodyMesh(B, corridors, L, C, { k, compColor, groundAt })   → triangle count
+ *     B = the scene's meshBuilder (or clipBuilder, which also caps the closed shapes it cuts); corridors = site3d's input.corridors (sections with det
+ *     points: x, y, z, code, layers); L(x, y, z) = project to local; C = colors; k = meters per project unit; groundAt(x, y) → existing ground z | null.
  */
 
-export const COURSE_COLORS = { surface: '#34373b', binder: '#4a4d52', base: '#8f8b82', subbase: '#a79f8c', capping: '#b59f78', other: '#9a9a9a', cut: '#a07f58', fill: '#8aa05a' };
-export const MAX_BODY_TRIANGLES = 400000;
-const SLOPE_M = 0.15;   // the slab under a side slope, in meters
+import { triangulate } from './massing.js';
+import { inRing } from './site3d-clip.js';
+import { t } from './i18n.js';
+
+export const COURSE_COLORS = { surface: '#34373b', binder: '#4a4d52', base: '#8f8b82', subbase: '#a79f8c', capping: '#b59f78', other: '#9a9a9a', concrete: '#c4c0b6', wall: '#9c9488', topsoil: '#6b5236', gravel: '#a9abae', cut: '#a07f58', fill: '#8aa05a' };
+export const MAX_BODY_TRIANGLES = 1200000;
+export const SLAB_M = 0.15;   // the depth of a stretch that has no courses of its own (side slopes too), in meters
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const rgbOf = (hex) => { const v = parseInt(String(hex).replace('#', ''), 16) || 0; return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]; };
+
+/** Is this course, component or layer gravel (by its name or material)? Gravel is drawn gray, apart from topsoil's brown. */
+export function isGravel(p) {
+  const words = [t('tpl.mat.gravel'), t('tpl.mat.aggregate')].map((w) => String(w).toLowerCase());
+  return [p?.material, p?.name].some((v) => { const s = String(v || '').toLowerCase(); return /gravel|aggregate|crushed/.test(s) || words.includes(s); });
+}
+
+/** The color of a top stretch by its point code; any code not known here is pavement. */
+function partColor(code, C) {
+  if (/^SH/.test(code || '')) return C.shoulder;
+  if (/^(FL|TOC|BOC|BC)/.test(code || '')) return C.concrete;
+  if (/^STRIP/.test(code || '')) return C.strip;
+  if (/^WALK/.test(code || '')) return C.walk;
+  return C.asphalt;
+}
 
 function side(sec, s) {
   if (sec.det?.[s]) return sec.det[s].map((q, i) => ({ x: q.x, y: q.y, z: q.z, code: i ? q.code : 'CL', layers: q.layers, ...(q.open ? { open: true } : {}) }));
   const a = sec[s];
   return a ? [{ ...a[0], code: 'CL' }, { ...a[1], code: 'EOP' }, { ...a[2], code: 'SH' }, { ...a[3], code: 'DL' }] : [];
 }
+
+/** The section's own axis on one side: offset o runs from the centreline out. */
+function frame(sec, s) {
+  const det = sec.det?.[s];
+  if (!det || det.length < 2) return null;
+  const dx = det[1].x - det[0].x, dy = det[1].y - det[0].y, len = Math.hypot(dx, dy);
+  return len > 1e-9 ? { x: det[0].x, y: det[0].y, ux: dx / len, uy: dy / len } : null;
+}
+const offsetOf = (f, q) => (q.x - f.x) * f.ux + (q.y - f.y) * f.uy;
 
 /** One flat triangle; `up` turns it to face upward, else the winding is kept as given (walls, undersides). */
 function tri(B, a, b, c, col, up) {
@@ -38,45 +67,147 @@ function tri(B, a, b, c, col, up) {
 }
 const quad = (B, a, b, c, d, col, up) => tri(B, a, b, c, col, up) + tri(B, a, c, d, col, up);
 
-export function corridorBodyMesh(B, corridors, L, C, { k = 1, roadTop = true } = {}) {
+/** One closed solid (all six faces) between the stretch a0-a1 of one section and b0-b1 of the next, from depth d0 to d1 below its top. */
+function slab(B, L, a0, a1, b0, b1, d0, d1, col) {
+  const P = (q, d) => L(q.x, q.y, q.z - d);
+  B.body?.();
+  const n = quad(B, P(a0, d0), P(a1, d0), P(b1, d0), P(b0, d0), col, true) + quad(B, P(a0, d1), P(b0, d1), P(b1, d1), P(a1, d1), col, false)
+    + quad(B, P(a1, d0), P(a1, d1), P(b1, d1), P(b1, d0), col, null) + quad(B, P(a0, d0), P(b0, d0), P(b0, d1), P(a0, d1), col, null)
+    + quad(B, P(a0, d0), P(a0, d1), P(a1, d1), P(a1, d0), col, null) + quad(B, P(b0, d0), P(b1, d0), P(b1, d1), P(b0, d1), col, null);
+  B.done?.();
+  return n;
+}
+
+/** The lowest elevation the named components reach at offset o (their underside there), or null when none lies under it. */
+function underside(polys, o) {
+  let low = null;
+  for (const poly of polys) for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    if ((p.o - o) * (q.o - o) > 0) continue;
+    const z = Math.abs(q.o - p.o) < 1e-9 ? Math.min(p.z, q.z) : p.z + ((q.z - p.z) * (o - p.o)) / (q.o - p.o);
+    if (low === null || z < low) low = z;
+  }
+  return low;
+}
+
+/** At an end of the corridor: the face between the underside of the section and the existing ground. */
+function endFace(B, sec, s, L, C, th, groundAt) {
+  if (sec.tie) return 0;
+  const A = side(sec, s), f = frame(sec, s), polys = (sec.comps?.[s] || []).map((c) => c.poly);
+  let n = 0;
+  for (let j = 1; j < A.length; j++) {
+    const a = A[j - 1], b = A[j];
+    if (![a, b].every((q) => fin(q.z)) || Math.hypot(b.x - a.x, b.y - a.y) < 1e-6) continue;
+    const depth = b.code !== 'DL' && b.layers?.length ? b.layers.reduce((d, l) => d + (Number(l.t) || 0), 0) : th;
+    const pts = [0, 0.25, 0.5, 0.75, 1].map((u) => {
+      const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, z = a.z + (b.z - a.z) * u;
+      const low = f && b.code !== 'DL' && polys.length ? underside(polys, offsetOf(f, { x, y })) : null;
+      return { x, y, low: low !== null && low < z ? low : z - depth, g: groundAt(x, y) };
+    });
+    for (let m = 1; m < pts.length; m++) {
+      const p = pts[m - 1], q = pts[m];
+      if (!fin(p.g) || !fin(q.g)) continue;
+      const col = rgbOf(p.low + q.low > p.g + q.g ? C['cb:fill'] || COURSE_COLORS.fill : C['cb:cut'] || COURSE_COLORS.cut);
+      n += quad(B, L(p.x, p.y, p.low), L(p.x, p.y, p.g), L(q.x, q.y, q.g), L(q.x, q.y, q.low), col, null);
+    }
+  }
+  return n;
+}
+
+export function corridorBodyMesh(B, corridors, L, C, { k = 1, compColor = null, groundAt = null } = {}) {
   let n = 0;
   const color = (c) => rgbOf(C['cb:' + c] || COURSE_COLORS[c] || COURSE_COLORS.other);
+  const th = SLAB_M / k, eps = 0.02 / k;
   for (const c of corridors || []) {
     const secs = c.sections || [];
     if (secs.length < 2) continue;
     B.owner({ kind: 'alignment', id: c.id, name: c.name });
     for (let i = 0; i + 1 < secs.length && n < MAX_BODY_TRIANGLES; i++) for (const s of ['L', 'R']) {
+      // 0.10.1 #1977: where this road lies ON the road or pad it joins (both sections in the tie zone) that one is drawn, not this
       if (secs[i].tie && secs[i + 1].tie) continue;
       const A = side(secs[i], s), Bs = side(secs[i + 1], s);
       const byCode = new Map(Bs.map((q, j) => [q.code, j]));
-      const first = i === 0, last = i + 2 === secs.length;
-      const P = (q, d = 0) => L(q.x, q.y, q.z - d);
+      const f = frame(secs[i], s), comps = secs[i].comps?.[s] || [];
       for (let j = 1; j < A.length; j++) {
         const jb = byCode.get(A[j].code), jb0 = byCode.get(A[j - 1].code);
-        if (jb === undefined || jb0 === undefined || A[j].open) continue;
+        if (jb === undefined || jb0 === undefined) continue;
         const a0 = A[j - 1], a1 = A[j], b0 = Bs[jb0], b1 = Bs[jb];
         if (![a0, a1, b0, b1].every((q) => fin(q.z))) continue;
-        let courses = null;
-        if (a1.code === 'DL') {
-          const col = color(a1.z - a0.z > 0 ? 'cut' : 'fill'), th = SLOPE_M / k;
-          courses = [{ col, d0: 0, d1: th, top: true }];
-        } else if (a1.layers?.length) {
+        if (a1.open && b1.open) { n += slab(B, L, a0, a1, b0, b1, 0, th, rgbOf(C.asphalt)); continue; }   // an opening for another road's mouth is pavement
+        if (a1.code === 'DL') { n += slab(B, L, a0, a1, b0, b1, 0, th, color(a1.z - a0.z > 0 ? 'cut' : 'fill')); continue; }
+        if (a1.layers?.length) {
           let d = 0;
-          courses = a1.layers.map((ly, m) => { const d0 = d; d += Number(ly.t) || 0; return { col: color(ly.course || 'other'), d0, d1: d, top: m === 0 && !roadTop }; }).filter((x) => x.d1 > x.d0);
+          for (const ly of a1.layers) {
+            const d0 = d; d += Number(ly.t) || 0;
+            if (d > d0) n += slab(B, L, a0, a1, b0, b1, d0, d, isGravel(ly) ? color('gravel') : color(ly.course || 'other'));
+          }
+          if (d > 0) continue;
         }
-        if (!courses?.length) continue;
-        const next = A[j + 1], prior = A[j - 1], has = (q) => !!q && (q.code === 'DL' || !!q.layers?.length);
-        const outer = a1.code === 'DL' || !next?.layers?.length;                       // the edge where the body ends
-        const inner = j > 1 && !has(prior);   // its inner edge, when the stretch before it is bare
-        const bottom = courses[courses.length - 1].d1;
-        for (const cs of courses) {
-          if (cs.top) n += quad(B, P(a0), P(a1), P(b1), P(b0), cs.col, true);
-          if (cs === courses[courses.length - 1]) n += quad(B, P(a0, bottom), P(b0, bottom), P(b1, bottom), P(a1, bottom), cs.col, false);
-          if (outer) n += quad(B, P(a1, cs.d0), P(a1, cs.d1), P(b1, cs.d1), P(b1, cs.d0), cs.col, null);   // the outer edge, standing
-          if (inner) n += quad(B, P(a0, cs.d0), P(b0, cs.d0), P(b0, cs.d1), P(a0, cs.d1), cs.col, null);
-          if (first) n += quad(B, P(a0, cs.d0), P(a0, cs.d1), P(a1, cs.d1), P(a1, cs.d0), cs.col, null);     // the end condition at the first section
-          if (last) n += quad(B, P(b0, cs.d0), P(b1, cs.d0), P(b1, cs.d1), P(b0, cs.d1), cs.col, null);      // and at the last
+        // drawn by the template's own components where one lies under this stretch; a slab where none does
+        if (f && comps.length) {
+          const o = (offsetOf(f, a0) + offsetOf(f, a1)) / 2, z = (a0.z + a1.z) / 2 - eps;
+          if (comps.some((cp) => inRing(o, z, cp.poly.map((p) => [p.o, p.z])))) continue;
         }
+        const col = rgbOf(partColor(a1.code, C));
+        if (Math.hypot(a1.x - a0.x, a1.y - a0.y) < eps && Math.abs(a1.z - a0.z) > eps) n += quad(B, L(a0.x, a0.y, a0.z), L(a1.x, a1.y, a1.z), L(b1.x, b1.y, b1.z), L(b0.x, b0.y, b0.z), col, null);   // a curb face
+        else n += slab(B, L, a0, a1, b0, b1, 0, th, col);
+      }
+    }
+    // 0.12 SU.1937c: the pavement inside each curb return of a junction (corner polygon fans from junction-corner.js)
+    for (const fill of c.cornerFill || []) for (const [a, b, d] of fill.fan || []) {
+      const P = (q, dz = 0) => L(q.x, q.y, q.z - dz), col = rgbOf(C.asphalt);
+      B.body?.();
+      n += tri(B, P(a), P(b), P(d), col, true) + tri(B, P(a, th), P(d, th), P(b, th), col, false);
+      for (const [p, q] of [[a, b], [b, d], [d, a]]) n += quad(B, P(p), P(p, th), P(q, th), P(q), col, null);
+      B.done?.();
+    }
+    n += componentMesh(B, c, L, C, MAX_BODY_TRIANGLES - n, compColor);
+    if (groundAt) for (const s of ['L', 'R']) for (const sec of [secs[0], secs[secs.length - 1]]) n += endFace(B, sec, s, L, C, th, groundAt);
+  }
+  return n;
+}
+
+/**
+ * s-3212: the closed shapes a corridor template names (its components: sec.comps, offsets and elevations in the section) as closed solids from
+ * section to section. The offset runs out from the centreline along the side.
+ */
+function componentMesh(B, c, L, C, room, compColor) {
+  const secs = c.sections;
+  let n = 0;
+  const ring = (f, poly) => poly.map((p) => L(f.x + f.ux * p.o, f.y + f.uy * p.o, p.z));
+  const centre = (pts) => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
+  // a triangle wound so that it faces away from `from`
+  const out = (a, b, cc, col, from) => {
+    const u = [0, 1, 2].map((k) => b[k] - a[k]), v = [0, 1, 2].map((k) => cc[k] - a[k]);
+    const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
+    const away = nx * (a[0] - from[0]) + ny * (a[1] - from[1]) + nz * (a[2] - from[2]);
+    n += away < 0 ? tri(B, a, cc, b, col, null) : tri(B, a, b, cc, col, null);
+  };
+  // the end face: the polygon cut into triangles in its own plane (offset, elevation)
+  const cap = (pts, poly, col, from) => {
+    const idx = triangulate(poly.map((p) => ({ x: p.o, y: p.z })));
+    for (let i = 0; i < idx.length; i += 3) out(pts[idx[i]], pts[idx[i + 1]], pts[idx[i + 2]], col, from);
+  };
+  const stretch = (i, s) => {
+    const a = secs[i], b = secs[i + 1];
+    if (!a || !b || (a.tie && b.tie)) return null;
+    const A = a.comps?.[s] || [], Bc = b.compsBefore?.[s] || b.comps?.[s] || [];
+    return { fa: frame(a, s), fb: frame(b, s), A, B: new Map(Bc.map((x) => [x.key, x])) };
+  };
+  for (const s of ['L', 'R']) {
+    for (let i = 0; i + 1 < secs.length && n < room; i++) {
+      const st = stretch(i, s);
+      if (!st?.fa || !st.fb) continue;
+      for (const p of st.A) {
+        const q = st.B.get(p.key);
+        if (!q || q.poly.length !== p.poly.length) continue;
+        const col = rgbOf(compColor?.(p) || (isGravel(p) ? C['cb:gravel'] || COURSE_COLORS.gravel : null) || C['cb:' + p.kind] || COURSE_COLORS[p.kind] || COURSE_COLORS.other);
+        const P = ring(st.fa, p.poly), Q = ring(st.fb, q.poly), mid = centre([...P, ...Q]);
+        B.body?.();
+        for (let k = 0; k < P.length; k++) { const m = (k + 1) % P.length; out(P[k], P[m], Q[m], col, mid); out(P[k], Q[m], Q[k], col, mid); }
+        cap(P, p.poly, col, mid);   // closed from section to section
+        cap(Q, q.poly, col, mid);
+        B.done?.();
       }
     }
   }

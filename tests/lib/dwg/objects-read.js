@@ -796,6 +796,7 @@ DECODERS.LAYER = (r, h, rec, ctx) => {
     rec.frozen = !!r.B(); rec.on = !r.B(); rec.frozenNew = !!r.B(); rec.locked = !!r.B();
     rec.plot = true; rec.lineweight = -3;
   } else {
+    rec._flagsAt = r.pos;   // bit offset of the inline layer flags (for a same-length lock change)
     const v = r.BS();
     rec._values = v;
     // Spec gap: 20.4.54 calls bit 2 "on"; it is set when the layer is OFF (checked against the converter's DXF,
@@ -1152,7 +1153,7 @@ DECODERS.OLE2FRAME = (r, h, rec, ctx) => {
     for (let i = 0; i < bytes.length; i++) bytes[i] = r.RC();
     rec.data = bytes;
   } else r.pos += rec.dataLength * 8;
-  if (ctx.ver >= 15) r.RC();
+  if (ctx.ver >= 15) rec.lockAspect = r.RC();   // DXF 73: with 0 instead of the file's value AutoCAD plotted the table black
 };
 DECODERS.OLEFRAME = DECODERS.OLE2FRAME;
 
@@ -1305,7 +1306,13 @@ function xrecordValue(r, code, ctx) {
     case 'i8': return r.RC();
     case 'i16': return r.RS();
     case 'i32': return r.RLs();
-    case 'i64': return r.RLL();
+    case 'i64': {
+      // Signed high word, unsigned low word. Keep large values exact across JSON.
+      const lo = r.RL(), hi = r.RLs();
+      const value = (BigInt(hi) << 32n) | BigInt(lo);
+      const n = Number(value);
+      return Number.isSafeInteger(n) ? n : value.toString();
+    }
     case 'hnd': { const b = r.bytes(8); let v = 0; for (let i = 7; i >= 0; i--) v = v * 256 + b[i]; return v.toString(16).toUpperCase(); }
     case 'bin': { const n = r.RC(); return hexBytes(r.bytes(n)); }
     case 'bool': return r.RC();

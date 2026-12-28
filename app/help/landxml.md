@@ -46,7 +46,7 @@ The file holds:
 
 - **Units**: US survey feet or meters.
 - **CgPoints**: every point with its number as the name, its description and its group as the code.
-- **Surfaces**: the existing ground as a TIN, with its breaklines and outer boundary as source data; and, when pads or corridors grade, a second TIN surface named "Proposed".
+- **Surfaces**: the existing ground as a TIN, with its breaklines and outer boundary as source data (and, for a TIN that was read from a file with triangle sides marked as breaklines, the same marks on its faces); and, when pads or corridors grade, a second TIN surface named "Proposed".
 - **Alignments**: lines, arcs and clothoid spirals with their stations, each with a profile holding the existing ground sampled along it and every design profile (PVIs and parabolic curves) when it has at least two PVIs. An alignment with several profiles writes all of them by name, the active one first, and they open again by name.
 - **PipeNetworks**: structures with their rims, sumps and invert per pipe, and the pipes with diameter, length and slope.
 - **PlanFeatures**: every feature line as lines and arcs with the elevation at each end, and what it is used for.

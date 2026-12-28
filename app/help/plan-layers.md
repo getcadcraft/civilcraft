@@ -20,6 +20,7 @@ Everything on the plan belongs to a layer. The names follow the common civil lay
 | V-NODE | Survey points | Green (3) | {{ui:Points}} |
 | V-NODE-TEXT | Point labels: number, elevation, description | Green (3) | {{ui:Points}} and {{ui:Point labels}} |
 | V-NODE-LINE | Lines from line codes (groups that are not breaklines) | Green (3) | {{ui:Points}} |
+| V-GRID-COOR | The coordinate grid: lines or crosses, and their labels ([Put a coordinate grid on the plan](topic:coordinate-grid)) | Gray (8) | {{ui:Coordinate grid}} (labels also need {{ui:Text and labels}}) |
 | C-ROAD-CNTR | Alignment centerlines | Red (1) | Always |
 | C-ROAD-STAN | Station ticks and labels, PC and PT | Red (1) | Always |
 | C-ROAD-CORR | Corridor edges | Yellow (2) | Always |

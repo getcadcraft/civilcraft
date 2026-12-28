@@ -72,7 +72,7 @@ export function readParam(el, issues, spec) {
           p[c.local] = v; break;
         case 'length': case 'minLength': case 'maxLength': {
           const n = parseInteger(v);
-          if (n === null || n < 0) { issues.push({ code: 'length', spec, vars: { k: c.local, v }, text: c.local + '="' + v + '" is not a whole number' }); p.error = 'length'; } else p[c.local] = n;
+          if (n === null || n < 0) { issues.push({ code: 'length', spec, vars: { k: c.local, v }, text: c.local + '="' + v + '" is not a whole number' }); p.error = 'length'; (p.bad ||= []).push([c.local, v]); } else p[c.local] = n;
           break;
         }
         case 'annotation': break;

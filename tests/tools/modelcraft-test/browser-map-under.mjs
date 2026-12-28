@@ -65,6 +65,8 @@ async function newPage() {
     return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: tile(+m[1], +m[2], +m[3]) });
   });
   const page = await ctx.newPage();
+  page.asked = [];
+  page.on('request', (r) => page.asked.push(r.url()));
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
     const text = m.text() + ' ' + (m.location()?.url || '');
@@ -76,6 +78,7 @@ async function newPage() {
   await page.goto(BASE + '/lab/modelcraft?space=paper', { waitUntil: 'load', timeout: 90000 });
   await page.waitForFunction(() => window.modelcraft?.model, null, { timeout: 90000 });
   await page.waitForTimeout(800);
+  ok(!page.asked.some((u) => /\/modelcraft\/dev\/(map-under|map-under-mc|basemap|basemap-xml)\.js/.test(u)), 'a start does not load the map code (the add-on location sums are a small module of their own)');
   return { ctx, page };
 }
 const openCommand = async (page) => {

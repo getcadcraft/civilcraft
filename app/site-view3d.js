@@ -20,6 +20,7 @@
  * Colours come from the page tokens and follow the theme (data-space paper/model). File text reaches the page only
  * as text nodes (el()).
  */
+import { safe3d } from './safe3d.js';   // MW.1278: safe graphics
 import * as THREE from 'three';
 import { Camera, VIEWS, VIEW_LABELS } from './camera.js';
 import { invert } from './vec.js';
@@ -46,7 +47,7 @@ const SHOW_LABELS = [   // [what, language key]: looked up when the bar is built
   ['labels', 'v3d.show.labels'],   // 0.5 WL.22
   ['masses', 'ms.show'],   // 0.7 LC.1
   ['cbodies', 'v3d.show.cbodies'],   // 0.14 FX.1020
-  ['roads', 'v3d.show.roads'], ['plants', 'v3d.show.plants'], ['hardscape', 'v3d.show.hardscape'],   // 0.7.1 71.19
+  ['plants', 'v3d.show.plants'], ['hardscape', 'v3d.show.hardscape'],   // 0.7.1 71.19
   ['walls', 'v3d.show.walls'],   // 0.7.1 71.22
   ['templates', 'tpl.tb.tt'],   // 0.12 #2116: terrain templates
   ['track', 'v3d.show.track'],   // 0.7.1 71.26
@@ -64,7 +65,10 @@ export function readState() {
     if (v.color === 'bands' || v.color === 'single' || v.color === 'map' || v.color === 'cutfill' || v.color === 'volume') st.color = v.color;   // 0.8 SU.914: 'cutfill'   // 0.4 V3: 'map'
     if (typeof v.persp === 'boolean') st.persp = v.persp;
     if (typeof v.render === 'boolean') st.render = v.render;
-    if (v.show && typeof v.show === 'object') for (const k of Object.keys(SHOW_DEFAULTS)) if (typeof v.show[k] === 'boolean') st.show[k] = v.show[k];
+    if (v.show && typeof v.show === 'object') {
+      for (const k of Object.keys(SHOW_DEFAULTS)) if (typeof v.show[k] === 'boolean') st.show[k] = v.show[k];
+      if (v.show.roads === true) st.show.cbodies = true;   // s-3212: a choice saved while Road surfaces was its own item: the road stays shown
+    }
   } catch { /* private window or junk: defaults */ }
   return st;
 }
@@ -249,8 +253,9 @@ export function cutFillShader(mat, spec) {
 export class SiteView3D {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    safe3d.begin();   // MW.1278: safe graphics
+    this.renderer = safe3d.renderer({ canvas, antialias: true, preserveDrawingBuffer: true }, (p) => new THREE.WebGLRenderer(p));   // MW.1618
+    this.renderer.setPixelRatio(safe3d.safe().on ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.scene = new THREE.Scene();
     this.tcam = new THREE.Camera();
     this.tcam.matrixAutoUpdate = false;
@@ -295,7 +300,7 @@ export class SiteView3D {
     if (R && data.bbox) { const r = Math.max(1, this.radius()); this.scene.fog = new THREE.Fog(this.darkSky ? 0x4a5a70 : 0xdfe9ef, r * 2.2, r * 7); }
     this.renderer.toneMapping = R ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, R ? 2.5 : 2));
+    this.renderer.setPixelRatio(safe3d.safe().on ? 1 : Math.min(window.devicePixelRatio || 1, R ? 2.5 : 2));
     const both = data.meshes.some((m) => m.key === 'eg') && data.meshes.some((m) => m.key === 'fg');
     for (const m of data.meshes) {
       const g = new THREE.BufferGeometry();
@@ -392,7 +397,7 @@ export class SiteView3D {
       sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 0.1; sc.far = r * 4; sc.updateProjectionMatrix();
     }
     this.sun.target.updateMatrixWorld();
-    if (shade && !this.renderer.shadowMap.enabled) { this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.sun.shadow.mapSize.set(this.renderOn ? 4096 : 2048, this.renderOn ? 4096 : 2048); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.02 * r / 50; }
+    if (shade && !safe3d.safe().on && !this.renderer.shadowMap.enabled) { this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.sun.shadow.mapSize.set(this.renderOn ? 4096 : 2048, this.renderOn ? 4096 : 2048); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.02 * r / 50; }
     this.sun.castShadow = shade;
     for (const o of this.root.children) if (o.isMesh) { o.castShadow = shade; o.receiveShadow = shade; o.material.needsUpdate = true; }
     this.invalidate();
@@ -410,6 +415,7 @@ export class SiteView3D {
     tc.projectionMatrixInverse.copy(tc.projectionMatrix).invert();
     this.placeLabels();
     this.renderer.render(this.scene, tc);
+    safe3d.drawn();
     this.frames++;
     this.onRender?.();
   }
@@ -438,7 +444,8 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
   const usdMenu = el('details', { className: 'cv-menu cv3-menu', 'data-3d-usd-menu': '' },
     el('summary', { className: 'btn-line btn-xs-cc cv-toggle', title: t('usd.export.title') }, t('usd.export.button')),
     el('div', { className: 'cv-menu-list' }, ...['usda', 'usdc', 'usdz'].map((f) => el('button', { type: 'button', className: 'cv-toggle', 'data-3d-usd': f }, t('usd.dialog.format.' + f)))));
-  const bar = el('div', { className: 'cv3-bar', 'data-3d-bar': '' }, viewSel, persp, renderBtn, extents, exag, color, showMenu, el('span', { className: 'cv3-sep' }, t('v3d.export')), glb, obj, usdMenu);
+  const picture = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-3d-picture': '' }, t('input.cmd.export.render'));   // the Render dialog (render-civil.js)
+  const bar = el('div', { className: 'cv3-bar', 'data-3d-bar': '' }, viewSel, persp, renderBtn, extents, exag, color, showMenu, el('span', { className: 'cv3-sep' }, t('v3d.export')), glb, obj, usdMenu, picture);
   const canvas = el('canvas', { className: 'cv-canvas cv3-canvas', 'data-3d-canvas': '', tabindex: '0', 'aria-label': t('v3d.canvas') });   // 0.4 V5: more can be clicked now
   const stage = el('div', { className: 'cv3-stage' }, canvas);
   const tip = el('div', { className: 'cv3-tip', 'data-3d-tip': '', hidden: true });
@@ -455,7 +462,8 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
   const axes = mountAxisIcon(stage, { getView: cubeOpts.getView, corner: 'bottom-left', i18n: { t, has } });
   const setCorner = (c) => { cube.setVisible(c === 'cube'); axes.setVisible(c === 'axes'); };
   setCorner(corner);
-  view.onRender = () => { cube.update(); axes.update(); };
+  let saidEmpty = false;   // the "Nothing to show in 3D yet" line: taken back while an add-on draws a point cloud here (GH civilcraft#15)
+  view.onRender = () => { cube.update(); axes.update(); if (saidEmpty) note.hidden = !!view.scene.getObjectByName('pointcloud')?.children.length; };
   let data = null, theme = themeColors(), fitted = false, fittedAt = '', builtFor = null;
   const dv = mountDrive({ bar, stage, view, project, getData: () => data, rebuild: () => rebuild(), say });   // 0.4 V10 drive + sun
 
@@ -526,6 +534,7 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
     if (data.bbox && (!fitted || og !== fittedAt)) { view.standard(state.view); fitted = true; fittedAt = og; }
     dv.refresh();   // 0.4 V10: the driver's eye and the sun follow a new exaggeration
     const empty = !data.meshes.length && !data.lines.length && !data.points && !data.instances?.length;
+    saidEmpty = empty;
     note.hidden = !empty && !data.notes.length;
     note.replaceChildren(...(empty ? [t('v3d.empty')] : data.notes).map((t) => el('div', {}, t)));
   }
@@ -595,6 +604,14 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
       return download(r.data, fileName(format), format === 'usda' ? 'model/vnd.usda' : format === 'usdz' ? 'model/vnd.usdz+zip' : 'application/octet-stream');
     },
     pick(x, y) { return pickSite(data, view.cam, x, y); },
+    /** Render a picture: the shared Render dialog on this site, from this camera, at true scale. */
+    async openRender() {
+      rebuild();
+      if (!data) return null;
+      const { openSiteRender } = await import('./render-civil.js');
+      return openSiteRender({ project: project(), species: species?.() || null, show: state.show, exag: state.exag, origin: data.origin, say,
+        camera: () => view.cam.toJSON(), viewSize: () => ({ w: view.w, h: view.h }), parent: host.closest('[data-civilcraft]') || undefined });
+    },
   };
   /** 0.7.1 71.19: what the files get — the scene with the plants written out as meshes (the exporters know meshes only). */
   const fileScene = () => (data.instances?.length ? { ...data, meshes: [...data.meshes, ...expandInstances(data)] } : data);
@@ -627,6 +644,7 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
   color.addEventListener('change', () => { state.color = color.value; save(); rebuild(); });
   showMenu.addEventListener('change', (e) => { const k = e.target.getAttribute('data-3d-show'); if (!k) return; state.show[k] = e.target.checked; save(); rebuild(); showMenu.open = false; });   // 0.15 FX.1095: the menu closes after a choice, so it does not cover the model
   document.addEventListener('click', (e) => { if (showMenu.open && !showMenu.contains(e.target)) showMenu.open = false; });
+  picture.addEventListener('click', () => api.openRender().catch((err) => say(t('render.failed', { error: String(err.message || err) }))));
   glb.addEventListener('click', () => api.exportGLB());
   obj.addEventListener('click', () => api.exportOBJ());
   usdMenu.addEventListener('click', (e) => { const f = e.target.closest('[data-3d-usd]')?.getAttribute('data-3d-usd'); if (!f) return; usdMenu.open = false; api.exportUSD(f).catch((err) => say(t('usd.export.failed', { why: String(err.message || err) }))); });

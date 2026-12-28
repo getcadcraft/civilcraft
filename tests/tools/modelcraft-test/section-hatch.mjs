@@ -152,6 +152,10 @@ export async function run({ ok, close, section, APP }) {
   ok(rowsAcross.length === 13 && close(rowsAcross[10] - rowsAcross[0], 0.4, 1e-9), 'ten spacings of 40 mm across ten lines at scale 1 (0.400 m)');
   const rows2 = V.hatchSegments(K, [[[0, 0], [0.5, 0], [0.5, 0.5], [0, 0.5]]], 2, [{ angle: 0, spacing: 40, offset: 0, dash: null }]).map(([a]) => a[1]).sort((p, q) => p - q);
   ok(close(rows2[10] - rows2[0], 0.8, 1e-9) || rows2.length < 10, 'scale 2 doubles the spacing');
+
+  // 0.16 MW.1442: a model with no build-up of layers writes and cuts as before
+  const bare = new M.Model().toJSON();
+  ok(!('buildUps' in bare) && !JSON.stringify(bare).includes('"buildUp"'), 'no build-up: the file holds nothing new');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -39,7 +39,7 @@ export function openCodeList({ el, root, styles, say, onSaved }) {
     tbody.replaceChildren(...rows.map((r, i) => {
       const code = el('input', { type: 'text', className: 'cv-input', value: r.code, maxLength: 24, 'aria-label': t('es.codelist.code.of', { n: i + 1 }), style: 'width:7rem' });
       code.addEventListener('input', () => { r.code = code.value; });
-      const es = styleSelect(el, styles, ['Linear feature'], r.es, (v) => { r.es = v; }, { 'aria-label': t('es.field.of', { name: r.code || String(i + 1) }) });
+      const es = styleSelect(el, styles, ['Template feature'], r.es, (v) => { r.es = v; }, { 'aria-label': t('es.field.of', { name: r.code || String(i + 1) }) });
       const ex = el('select', { className: 'cv-select', 'aria-label': t('es.existing.of', { name: r.code || String(i + 1) }) }, el('option', { value: 'no' }, t('es.no')), el('option', { value: 'yes' }, t('es.yes')));
       ex.value = r.existing ? 'yes' : 'no';
       ex.addEventListener('change', () => { r.existing = ex.value === 'yes'; });

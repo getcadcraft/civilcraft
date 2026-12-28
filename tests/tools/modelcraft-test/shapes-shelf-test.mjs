@@ -15,6 +15,8 @@ const APP0 = path.join(ROOT, 'public_html/assets/apps/modelcraft/dev');
 export async function run({ ok, close, section, APP = APP0 }) {
   const S = await import(pathToFileURL(path.join(APP, 'shapes-shelf.js')));
   section('Shapes shelf recipes (0.14 MW.445)');
+  // 0.16 MW.1718: the stud pieces reach 0.2 mm below z = 0, so that a cut or union leaves no skin
+  const sunk = (id) => (['studHoles', 'studUnder', 'studsOnly'].includes(id) ? -0.0002 : 0);
   ok(S.SHAPES.length >= 64, `at least 64 recipes built (${S.SHAPES.length})`);
   ok(new Set(S.SHAPES.map((d) => d.id)).size === S.SHAPES.length, 'recipe ids are unique');
   ok(S.GROUPS.every((g) => S.SHAPES.some((d) => d.group === g)) && S.SHAPES.every((d) => S.GROUPS.includes(d.group)), 'every recipe is in a known group, every group has recipes');
@@ -25,7 +27,7 @@ export async function run({ ok, close, section, APP = APP0 }) {
     for (const [name, sz] of Object.entries(cases)) {
       const s = S.makeShape(d.id, sz), c = S.solidCheck(s);
       ok(c.errors.length === 0, `${d.id} ${name}: closed outward solid${c.errors.length ? ' ' + c.errors.join(',') : ''}`);
-      ok(Math.abs(c.bbox.min[2]) < 1e-9, `${d.id} ${name}: stands on the ground (z min ${c.bbox.min[2]})`);
+      ok(Math.abs(c.bbox.min[2] - sunk(d.id)) < 1e-9, `${d.id} ${name}: stands on the ground (z min ${c.bbox.min[2]})`);
     }
   }
   // known volumes
@@ -351,7 +353,7 @@ export async function run({ ok, close, section, APP = APP0 }) {
     for (let r = 0; r < 3; r++) {
       const sz = Object.fromEntries(S.shapeSizes(d.id).map((q) => [q.k, q.int ? Math.round(q.min + rnd() * (q.max - q.min)) : q.min + rnd() * Math.min(q.max - q.min, 5)]));
       const c = S.solidCheck(S.makeShape(d.id, sz));
-      if (c.errors.length || Math.abs(c.bbox.min[2]) > 1e-9) bad++;
+      if (c.errors.length || Math.abs(c.bbox.min[2] - sunk(d.id)) > 1e-9) bad++;
     }
     ok(bad === 0, `${d.id}: three random size sets are closed solids standing on the ground`);
   }
@@ -512,6 +514,78 @@ export async function run({ ok, close, section, APP = APP0 }) {
     ok(only.name && !only.logo && only.w === 0.09 && only.h === 0.05, 'a name alone on the plain plate size');
     only.name.delete();
   }
+  // ---- 0.16 MW.1570: the name tag as a cable label (millimetres in the checks, metres in the code) ----
+  section('Shapes shelf name tag cable label (0.16 MW.1570)');
+  {
+    const imp = (f) => import(pathToFileURL(path.join(APP, f)));
+    const NT = await imp('shapes-shelf-nametag.js'), SL = await imp('solids.js'), MD = await imp('model.js'), P = await imp('shapes-shelf-place.js'), PR = await imp('print3d.js'), PM = await imp('print-mc.js');
+    const M = await SL.manifold(() => import(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/manifold-3d/current/manifold.js')).href));
+    const cable = { diameter: 0.005, grip: 20 };
+    const q = NT.tagPieces(M, { name: 'USB-C', cable, ring: false });
+    ok(q.body && !q.plate && !q.ring && q.name, 'USB-C: one body for plate and clip, no ring');
+    const c = S.solidCheck(q.body);
+    ok(c.closed && !c.errors.length, 'plate and clip: one closed solid ' + c.errors.join());
+    ok(c.bbox.min[2] === 0, 'lowest point at z = 0');
+    close(q.top, c.bbox.max[2], 1e-9, 'letters stand on the top of the plate');
+    close(c.bbox.max[2] - q.lift, 0.003, 1e-9, 'the plate is 3 mm');
+    ok(Math.abs(c.bbox.max[0] - c.bbox.min[0] - q.w) < 1e-9 && Math.abs(c.bbox.max[1] - c.bbox.min[1] - q.h) < 1e-9, 'plate size as for the plain tag');
+    // as one triangle mesh: one shell
+    const model = new MD.Model();
+    model.change('p', (m) => { const d = m.newMeshDef(P.shapeMesh(q.body), 'Cable label'); m.place(m.context([]).def, d.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); });
+    const mesh = PR.meshFromTriangles(PM.printTriangles(model).tris), rep = PR.printCheck(mesh);
+    ok(rep.ok && rep.shells === 1, `print check: one shell, closed ${rep.problems.map((x) => x.kind).join()}`);
+    // section across the tag: bore and opening, read from the solid itself
+    const man = SL.toManifold(M, SL.defTris(model, model.context([]).def, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), [0, 0, 0], 'label');
+    const zc = q.section.center, loop = q.section.loop;
+    const inBore = loop.filter(([u, z]) => Math.abs(Math.hypot(u, z - zc) - 0.0026) < 1e-9);
+    ok(inBore.length > 40, `the bore is 5.2 mm across (${inBore.length} points on it)`);
+    close(Math.max(...inBore.map((p) => p[0])) - Math.min(...inBore.map((p) => p[0])), 0.0052, 1e-3, 'bore width 5.2 mm');
+    // the narrowest gap: points of the lips below the cable's middle
+    const lips = loop.filter(([u, z]) => z < zc && Math.abs(u) < 0.004);
+    const right = Math.min(...lips.filter((p) => p[0] > 0).map((p) => p[0])), left = Math.max(...lips.filter((p) => p[0] < 0).map((p) => p[0]));
+    close(right - left, 0.004, 0.005, `opening 4.0 mm (${((right - left) * 1000).toFixed(3)})`);
+    // a 5 mm rod along the tag: free in the bore, grips when pushed out through the opening
+    const rod = (z) => M.Manifold.cylinder(q.w * 1.2, 0.0025, 0.0025, 96, true).rotate([0, 90, 0]).translate([0, 0, z]);
+    const hit = (z) => { const r = rod(z), x = man.intersect(r); const v = x.isEmpty() ? 0 : x.volume(); const parts = x.isEmpty() ? 0 : x.decompose().length; r.delete(); x.delete(); return { v, parts }; };
+    ok(hit(zc).v === 0, 'a 5 mm cable in the bore overlaps nothing');
+    const lipZ = zc - (0.0026 + 0.0008) * Math.cos(Math.asin((0.002 + 0.0008) / 0.0034));
+    ok(hit(lipZ).v > 1e-10 && hit(lipZ).parts === 2, `pushed through the opening it overlaps both lips (${hit(lipZ).parts})`);
+    man.delete(); q.name.delete();
+    // the smallest and largest cable
+    for (const d of [0.002, 0.015]) {
+      const s = NT.tagPieces(M, { cable: { diameter: d, grip: 20 }, ring: false }), r = S.solidCheck(s.body);
+      ok(!r.errors.length && r.bbox.min[2] === 0 && !s.name, `cable ${d * 1000} mm: built without a name ${r.errors.join()}`);
+      close(s.section.mouth, d * 0.8, 1e-9, 'opening = cable less grip');
+    }
+    for (const grip of [5, 40]) ok(!S.solidCheck(NT.tagPieces(M, { cable: { diameter: 0.002, grip } }).body).errors.length, `grip ${grip} on 2 mm: closed`);
+    ok(NT.cableProblem(0.0019, 20) === 'small' && NT.cableProblem(0.016, 20) === 'big' && NT.cableProblem(0.002, 60) === 'mouth' && NT.cableProblem(0.005, 41) === 'grip', 'size, opening and grip are refused with codes');
+    ok(NT.cableProblem(0.015, 20, 0.0223) === 'narrow' && NT.cableProblem(0.015, 20, 0.05) === '' && NT.cableProblem(0.015, 20, 0.0224) === '', 'the plate must be 4 mm wider than the clip (22.4 mm for 15 mm)');
+    let code = ''; try { NT.tagPieces(M, { cable: { diameter: 0.016, grip: 20 } }); } catch (e) { code = e.message; }
+    ok(code === 'cable.big', 'a 16 mm cable is refused');
+    const tall = NT.tagPieces(M, { logo: { kind: 'svg', layers: [{ loops: [[[0, 0], [1, 0], [1, 8], [0, 8]]], rule: 'EvenOdd', cut: false }], tol: 0.001 }, logoHeight: 0.12, cable, ring: false });
+    ok(tall.h > tall.w && !S.solidCheck(tall.body).errors.length && S.solidCheck(tall.body).bbox.max[1] - S.solidCheck(tall.body).bbox.min[1] > 0.1, 'a tall plate: the clip runs along its long middle line');
+    tall.logo.delete();
+    // off: the pieces as before
+    const off = NT.tagPieces(M, { name: 'Bo' });
+    ok(off.body === null && off.lift === 0 && off.top === 0.003 && off.plate.sizes.corner > 0 && off.ring.at.join() === [-0.052, 0, 0].join(), 'Cable label off: plate and ring as before');
+    off.name.delete();
+    ok(NT.tagPieces(M, { cable, ring: true }).ring.at[2] > 0.006, 'with the cord ring it sits at plate height');
+    // printing without supports: the pose named in the help is standing on a short end
+    const poses = { end: (p) => [p[2], p[1], -p[0]], edge: (p) => [p[0], -p[2], p[1]], up: (p) => p };
+    const over = (turn) => PR.printCheck({ positions: Float64Array.from(mesh.positions, (v, i) => turn([mesh.positions[i - (i % 3)], mesh.positions[i - (i % 3) + 1], mesh.positions[i - (i % 3) + 2]])[i % 3]), indices: mesh.indices }, { faces: true });
+    ok(over(poses.end).overhangArea === 0 && over(poses.end).overhangFaces.length === 0, 'on a short end: nothing over 45 degrees');
+    ok(over(poses.edge).overhangArea > 0 && over(poses.up).overhangArea > 0, 'on a long edge or name up it would need support');
+    // and with the name on: the print check gives no overhang warning on the end pose
+    const full = new MD.Model(), T3 = await imp('text3d.js'), I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const w = NT.tagPieces(M, { name: 'USB-C', cable, ring: false });
+    full.change('p', (m) => { m.place(m.context([]).def, m.newMeshDef(P.shapeMesh(w.body), 'Cable label').id, I); m.place(m.context([]).def, T3.crossDef(M, m, w.name, { depth: 0.001, name: 'n' }).id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, w.top, 1]); });
+    w.name.delete();
+    const fm = PR.meshFromTriangles(PM.printTriangles(full).tris);
+    const fr = PR.printCheck({ positions: Float64Array.from(fm.positions, (v, i) => poses.end([fm.positions[i - (i % 3)], fm.positions[i - (i % 3) + 1], fm.positions[i - (i % 3) + 2]])[i % 3]), indices: fm.indices });
+    ok(!fr.warnings.some((x) => x.kind === 'overhang'), `with the name, on its end: no overhang warning (${fr.overhangArea})`);
+    const stl = PR.stlBinary(fm);
+    ok(stl.length > 84 && new DataView(stl.buffer, stl.byteOffset).getUint32(80, true) === fm.indices.length / 3, 'STL written');
+  }
   section('Head form (0.16 MW.998)');
   {
     const def = S.defaultSizes('headForm'), solid = (sz) => S.makeShape('headForm', { ...def, ...sz });
@@ -566,6 +640,261 @@ export async function run({ ok, close, section, APP = APP0 }) {
     ok(d.up(5, 5, 80) === 'none', 'a quick tap is not a drop');
     d = touchDrag({ holdMs: 100, slop: 30 }); d.down(0, 0, 0);
     ok(d.move(20, 0, 50) === 'wait' && d.move(21, 0, 120) === 'drag', 'holdMs and slop can be set');
+  }
+  // ---- 0.16 MW.1565: the curved arrow (millimetres worked out by hand, in metres here) ----
+  section('Shapes shelf curved arrow (0.16 MW.1565)');
+  {
+    const P = await import(pathToFileURL(path.join(APP, 'shapes-shelf-place.js')));
+    const base = { radius: 0.04, sweep: 120, shaft: 0.008, headw: 0.02, headl: 0.018, thickness: 0.003 };
+    const mm = (v) => +(v * 1000).toFixed(3), rad = (d) => (d * Math.PI) / 180;
+    // one head: x from the inner shaft end (36 cos 60 = 18) to the outer shaft at angle 0 (44); y from -44 sin 60 to the tip 40 sin 60
+    // both ends: x from the tips (40 cos 60 = 20) to 44; y to the tips, +-40 sin 60
+    for (const [heads, x0, x1, y0, y1] of [[0, 18, 44, -44 * Math.sin(rad(60)), 40 * Math.sin(rad(60))], [1, 20, 44, -40 * Math.sin(rad(60)), 40 * Math.sin(rad(60))]]) {
+      const n = heads ? 'both ends' : 'one end', sol = S.makeShape('curvedArrow', { ...base, heads }), c = S.solidCheck(sol);
+      const size = [0, 1, 2].map((i) => mm(c.bbox.max[i] - c.bbox.min[i]));
+      ok(c.errors.length === 0 && c.bbox.min[2] === 0, `curved arrow ${n}: closed solid on the ground`);
+      ok(Math.abs(size[0] - (x1 - x0)) < 0.002 && Math.abs(size[1] - (y1 - y0)) < 0.002 && size[2] === 3, `curved arrow ${n}: box ${size} mm, want ${x1 - x0} x ${(y1 - y0).toFixed(3)} x 3`);
+      // shaft: width x (arc - heads x head length); each head: head width x head length / 2
+      const h = heads ? 2 : 1, vol = 3 * (8 * (40 * rad(120) - h * 18) + (h * 20 * 18) / 2);
+      close(c.volume * 1e9, vol, 0.01, `curved arrow ${n}: volume in mm³`);
+      // the circle's centre is where the box puts it: the tips are 40 mm from it, at +-60 degrees
+      // (the first point of the outline is the outer shaft's start)
+      const a0 = -rad(60) + (heads ? 18 / 40 : 0), cx = sol.pts[0][0] - 0.044 * Math.cos(a0), cy = sol.pts[0][1] - 0.044 * Math.sin(a0);
+      ok(Math.abs(cx + (x0 + x1) / 2000) < 1e-7 && Math.abs(cy + (y0 + y1) / 2000) < 1e-7, `curved arrow ${n}: the box is centred on the shape`);
+      for (const sign of heads ? [1, -1] : [1]) {
+        const want = [cx + 0.04 * Math.cos(rad(60)), cy + sign * 0.04 * Math.sin(rad(60))];
+        const near = sol.pts.reduce((a, q) => { const d = Math.hypot(q[0] - want[0], q[1] - want[1]); return d < a.d ? { d, q } : a; }, { d: Infinity });
+        ok(near.d < 0.00006 && Math.abs(Math.hypot(near.q[0] - cx, near.q[1] - cy) - 0.04) < 0.00006, `curved arrow ${n}: a tip 40 mm from the centre`);
+      }
+      // no chord more than 0.05 mm off: the middle of every edge along an arc of the shaft
+      const bottom = sol.faces[0].map((i) => sol.pts[i]);
+      let worst = 0, arcs = 0;
+      bottom.forEach((a, i) => {
+        const b = bottom[(i + 1) % bottom.length];
+        for (const r of [0.044, 0.036]) {
+          if (Math.abs(Math.hypot(a[0] - cx, a[1] - cy) - r) < 2e-5 && Math.abs(Math.hypot(b[0] - cx, b[1] - cy) - r) < 2e-5) { arcs++; worst = Math.max(worst, r - Math.hypot((a[0] + b[0]) / 2 - cx, (a[1] + b[1]) / 2 - cy)); }
+        }
+      });
+      ok(arcs >= 16 && worst <= 0.00007, `curved arrow ${n}: ${arcs} shaft chords, at most ${mm(worst)} mm off`);
+    }
+    const round = S.makeShape('curvedArrow', { radius: 0.006, sweep: 340, shaft: 0.004, headw: 0.0118, headl: 0.008, thickness: 0.002, heads: 1 }), rc = S.solidCheck(round);
+    ok(rc.errors.length === 0, 'curved arrow 340 degrees, small radius: one closed body');
+    const near = (sg) => round.pts.filter((q) => Math.sign(q[1]) === sg);
+    let gap = Infinity;
+    const tips = (sg) => near(sg).filter((q) => q[0] > 0);
+    for (const a of tips(1)) for (const b of tips(-1)) gap = Math.min(gap, Math.hypot(a[0] - b[0], a[1] - b[1]));
+    ok(gap > 0.0001, `curved arrow 340 degrees: the ends do not touch (${mm(gap)} mm apart)`);
+    const cut = S.clampSizes('curvedArrow', { ...base, sweep: 30, headl: 0.5, headw: 0.001, shaft: 0.008, heads: 1 });
+    close(cut.headl, 0.9 * 0.04 * rad(30) / 2, 1e-9, 'curved arrow: two heads leave a tenth of the arc');
+    close(cut.headw, 0.0085, 1e-9, 'curved arrow: the head is at least a step wider than the shaft');
+    const wide = S.clampSizes('curvedArrow', { ...base, radius: 0.005, shaft: 0.05, headw: 0.05 });
+    ok(wide.headw / 2 < wide.radius && wide.shaft < wide.headw, `curved arrow: half the head stays inside the radius (${mm(wide.headw)}, shaft ${mm(wide.shaft)})`);
+    for (const sz of [cut, wide]) ok(S.solidCheck(S.makeShape('curvedArrow', sz)).errors.length === 0, 'curved arrow: closed after the limits');
+    ok(JSON.stringify(S.clampSizes('curvedArrow', cut)) === JSON.stringify(cut), 'curved arrow: the limits settle at once');
+    ok(P.handleSizes('curvedArrow').map((q) => q.k).join() === 'radius,thickness', 'curved arrow handles: radius and thickness');
+    const def = S.defaultSizes('curvedArrow'), hp = P.handlePoint('curvedArrow', def, 'radius'), box = S.solidCheck(S.makeShape('curvedArrow', def)).bbox;
+    ok(Math.abs(hp[0] - box.max[0]) < 1e-3 && hp[0] > 0, 'curved arrow: the radius handle is on the outer side');
+    close(P.sizeFromDrag('curvedArrow', 'radius', def, [0.2, 0, 0]), def.radius + 0.2, 1e-12, 'curved arrow: dragging out adds to the radius');
+    ok(S.SHAPES.findIndex((q) => q.id === 'curvedArrow') === S.SHAPES.findIndex((q) => q.id === 'arrow') + 1, 'curved arrow: beside the arrow');
+  }
+  // 0.16 MW.1717: the model house roof
+  {
+    section('House roof (0.16 MW.1717)');
+    const P = await import(pathToFileURL(path.join(APP, 'shapes-shelf-place.js')));
+    const T = Math.tan((35 * Math.PI) / 180);
+    const base = { ...S.defaultSizes('houseRoof'), walllength: 60, wallwidth: 40, overhang: 3, roofpitch: 35, eaves: 1, upperpitch: 20, seatdepth: 2, seatclear: 0.2 };
+    const solid = (sz) => { const s = S.makeShape('houseRoof', sz), c = S.solidCheck(s); return { s, c }; };
+    ok(S.SHAPES.length >= 76 && S.shapeSizes('houseRoof')[0].choices.join() === 'gable,hip,halfhip,gambrel,mansard,shed', 'house roof: a new shape, the six forms in their stored order');
+    ok(S.shapeSizes('roof').map((q) => q.k).join() === 'width,length,height', 'the old Roof piece keeps its sizes');
+    for (const [name, sz] of [['base', base], ['narrow', { ...base, walllength: 30 }], ['square', { ...base, walllength: 40 }], ['equal pitches', { ...base, upperpitch: 35 }], ['seat', { ...base, seat: 1 }], ['steep short', { ...base, roofpitch: 75, upperpitch: 5, walllength: 10, breakat: 0.1, hipped: 0.9 }], ['no overhang', { ...base, overhang: 0 }]]) {
+      for (let form = 0; form < 6; form++) {
+        const { c } = solid({ ...sz, form });
+        ok(c.errors.length === 0 && Math.abs(c.bbox.min[2]) < 1e-9, `house roof ${name}, form ${form}: closed solid on the ground ${c.errors.join()}`);
+      }
+    }
+    const g = solid(base), H = 23 * T;
+    close(g.c.bbox.max[0] - g.c.bbox.min[0], 66, 1e-12, 'gable: 66 over the eaves');
+    close(g.c.bbox.max[1] - g.c.bbox.min[1], 46, 1e-12, 'gable: 46 over the eaves');
+    close(g.c.bbox.max[2], H + 1, 1e-12, 'gable: ridge height tan 35 x 23 plus the edge');
+    close(S.houseRoofPlan(base).height, H + 1, 1e-12, 'the plan says the same ridge height');
+    close(g.c.volume, 66 * 46 * 1 + 66 * 23 * H, 1e-9, 'gable volume');
+    close(solid({ ...base, form: 1 }).c.volume, 66 * 46 + (H * 46 * (2 * 66 + 20)) / 6, 1e-9, 'hip volume');
+    close(solid({ ...base, form: 5 }).c.volume, 66 * 46 + (66 * 46 * 46 * T) / 2, 1e-9, 'shed volume');
+    // the number of slopes: faces less the underside and the four sides
+    const slopes = (form) => solid({ ...base, form }).s.faces.length - 5;
+    ok([0, 1, 2, 3, 4, 5].map(slopes).join() === '2,4,4,4,8,1', 'slopes: gable 2, hip 4, half-hip 4, gambrel 4, mansard 8, shed 1 (' + [0, 1, 2, 3, 4, 5].map(slopes) + ')');
+    ok(S.houseRoofPlan({ ...base, form: 1, walllength: 30 }).pyramid && !S.houseRoofPlan({ ...base, form: 1 }).pyramid, 'a hip too short for a ridge is a pyramid');
+    close(solid({ ...base, form: 1, walllength: 30 }).c.bbox.max[2], H + 1, 1e-12, 'the pyramid keeps the ridge height');
+    // the seat: a recess of the walls plus the clearance
+    const q = solid({ ...base, seat: 1 }), under = q.s.pts.filter((p) => Math.abs(p[2] - 2) < 1e-12);
+    ok(under.length === 4, 'seat: four corners at the seat depth');
+    close(Math.max(...under.map((p) => p[0])) * 2, 60.2, 1e-12, 'seat 60.2 long');
+    close(Math.max(...under.map((p) => p[1])) * 2, 40.2, 1e-12, 'seat 40.2 wide');
+    close(g.c.volume - q.c.volume, 60.2 * 40.2 * 2, 1e-9, 'seat volume taken out');
+    // refusals
+    ok(S.shapeProblem('houseRoof', base) === null && S.shapeProblem('houseRoof', { ...base, seat: 1 }) === null, 'good sizes are not refused');
+    ok(S.shapeProblem('houseRoof', { ...base, form: 3, upperpitch: 50 }) === 'upper' && S.shapeProblem('houseRoof', { ...base, form: 0, upperpitch: 50 }) === null, 'an upper pitch steeper than the lower is refused for gambrel and mansard only');
+    ok(S.shapeProblem('houseRoof', { ...base, seat: 1, seatdepth: 20 }) === 'deep', 'a seat through the slope is refused');
+    ok(S.shapeProblem('houseRoof', { ...base, seat: 1, overhang: 0 }) === 'rim', 'a seat with no rim is refused');
+    ok(S.clampSizes('houseRoof', { ...base, breakat: 2, hipped: 0 }).breakat === 0.9 && S.clampSizes('houseRoof', { ...base, hipped: 0 }).hipped === 0.1, 'break and hipped part stay within 0.1 to 0.9');
+    ok(S.clampSizes('houseRoof', { ...base, roofpitch: 80 }).roofpitch === 75 && S.shapeSizes('houseRoof').find((x) => x.k === 'roofpitch').angle, 'the pitch is an angle, 5 to 75');
+    // handles
+    ok(P.handleSizes('houseRoof').map((x) => x.k).join() === 'walllength,wallwidth,overhang,roofpitch', 'handles: length, width, overhang, pitch');
+    const hp = P.handlePoint('houseRoof', base, 'roofpitch');
+    ok(hp[0] === 0 && hp[1] === 0 && Math.abs(hp[2] - H - 1) < 1e-9, 'the pitch handle is at the ridge');
+    close(P.sizeFromDrag('houseRoof', 'roofpitch', base, [0, 0, 23 - H]), 45, 1e-9, 'dragging the ridge up to the half width gives 45 degrees');
+    for (let form = 0; form < 6; form++) {
+      const from = { ...base, form }, to = P.sizeFromDrag('houseRoof', 'roofpitch', from, [0, 0, 1.5]);
+      close(S.houseRoofPlan({ ...from, roofpitch: to }).rise - S.houseRoofPlan(from).rise, 1.5, 1e-9, `form ${form}: the ridge follows the handle`);
+    }
+    close(P.sizeFromDrag('houseRoof', 'overhang', base, [1, 0, 0]), 4, 1e-12, 'overhang handle moves one to one');
+    // the assistant tools
+    const A = await import(pathToFileURL(path.join(APP, 'shapes-shelf-agent.js')));
+    const MD = await import(pathToFileURL(path.join(APP, 'model.js')));
+    const m = new MD.Model(); m.units = 'mm';
+    const call = (fn, x) => m.change('Assistant: x', (mm) => fn(mm, x, 'mm'));
+    const got = call(A.addShape, { shape: 'houseRoof', fields: { form: 'gambrel', wallLength: 60, wallWidth: 40, overhang: 3, pitch: 35 }, at: [0, 0] });
+    ok(got.made.form === 'gambrel' && got.made.pitch === 35 && got.size[0] === '66 mm' && got.size[1] === '46 mm', 'shape_add: a gambrel roof ' + JSON.stringify(got.size));
+    const listed = A.shapeList('mm').find((x) => x.shape === 'houseRoof').fields.find((f) => f.field === 'pitch');
+    ok(listed.type === 'angle' && listed.unit === 'degrees' && listed.default === 35 && listed.min === 5 && listed.max === 75, 'shapes_list: the pitch in degrees');
+    const refused = (x, re) => { let msg = ''; try { call(A.resizeShape, x); } catch (e) { msg = e.message; } ok(re.test(msg), 'refused: ' + msg); };
+    refused({ id: got.id, fields: { pitch: 80 } }, /pitch goes from 5 to 75/);
+    refused({ id: got.id, fields: { upperPitch: 50 } }, /upper pitch cannot be steeper/);
+    refused({ id: got.id, fields: { seat: 'yes', seatDepth: 90 } }, /too deep/);
+    ok(call(A.resizeShape, { id: got.id, fields: { pitch: '50 deg', form: 'half-hip' } }).made.form === 'half-hip', 'shape_resize takes half-hip and degrees');
+  }
+
+  // 0.16 MW.1719: the egg as a shell and as two halves
+  {
+    section('Egg halves, joints, base, hole, crack (0.16 MW.1719)');
+    const E = await import(pathToFileURL(path.join(APP, 'shapes-shelf-egg.js')));
+    const A = await import(pathToFileURL(path.join(APP, 'shapes-shelf-agent.js')));
+    const def = S.defaultSizes('egg'), base = { ...def, radius: 0.021, height: 0.06 };
+    const old = [];
+    for (let i = 0; i < 25; i++) { const t = -Math.PI / 2 + (Math.PI * i) / 24, r = i === 0 || i === 24 ? 0 : 0.021 * Math.cos(t) * (1 - 0.22 * Math.sin(t)), z = (0.06 * (1 + Math.sin(t))) / 2; for (let k = 0; k < (r ? 48 : 1); k++) old.push(r ? [r * Math.cos((2 * Math.PI * k) / 48), r * Math.sin((2 * Math.PI * k) / 48), z] : [0, 0, z]); }
+    ok(JSON.stringify(S.makeShape('egg', base).pts) === JSON.stringify(old), 'egg: the default is the old mesh, point for point');
+    ok(JSON.stringify(S.makeShape('egg', { radius: 0.021, height: 0.06 }).pts) === JSON.stringify(old), 'egg: a saved recipe with only radius and height is the old egg');
+    const shells = (s) => { const up = s.pts.map((_, i) => i), f = (i) => (up[i] === i ? i : (up[i] = f(up[i]))); for (const x of s.faces) for (const v of x) up[f(v)] = f(x[0]); return new Set(s.faces.map((x) => f(x[0]))).size; };
+    // every combination at three sizes
+    let tried = 0; const broken = [];
+    for (const [radius, height] of [[0.021, 0.06], [0.35, 1], [0.012, 0.034]]) {
+      for (const make of [0, 1]) for (const hollow of make ? [0] : [0, 1]) for (const joint of make ? [0, 1, 2] : [0]) for (const edge of make ? [0, 1] : [0]) for (const bs of [0, 1]) for (const hole of [0, 1]) {
+        const p = { ...base, radius, height, make, hollow, joint, edge, base: bs, hole }, q = E.eggPlan(p);
+        if (q.problem) { if (!(q.problem.code === 'threadcrack' && joint === 2 && edge)) broken.push(JSON.stringify([p, q.problem])); continue; }
+        tried++;
+        const s = S.makeShape('egg', p), c = S.solidCheck(s), n = make ? 2 : hollow && !hole ? 2 : 1;
+        if (c.errors.length || shells(s) !== n || Math.abs(c.bbox.min[2]) > 1e-9) broken.push(JSON.stringify([p, c.errors, shells(s), c.bbox.min[2]]));
+      }
+    }
+    ok(!broken.length && tried === 3 * 28, `egg: every combination of make, joint, edge, base and hole at three sizes is closed, outward and on the ground (${tried}; ${broken.slice(0, 3).join(' ')})`);
+    // volumes against worked figures: the outline integrated finely
+    const R = 0.021, H = 0.06, w = 0.0016, rz = (z) => { const u = (2 * z) / H - 1; return R * Math.sqrt(Math.max(0, 1 - u * u)) * (1 - 0.22 * u); };
+    const outline = Array.from({ length: 3001 }, (_, i) => { const t = -Math.PI / 2 + (Math.PI * i) / 3000, z = (H * (1 + Math.sin(t))) / 2; return [rz(z), z]; });
+    let inside = 0; const N = 800;
+    for (let i = 0; i < N; i++) { const z = (H * (i + 0.5)) / N; let r = Infinity; for (const [a, b] of outline) { const d = z - b; if (Math.abs(d) <= w) r = Math.min(r, a - Math.sqrt(w * w - d * d)); } if (Number.isFinite(r) && r > 0) inside += (Math.PI * r * r * H) / N; }
+    const sides = (48 / (2 * Math.PI)) * Math.sin((2 * Math.PI) / 48), vol = (p) => S.solidCheck(S.makeShape('egg', p)).volume;
+    const outerV = vol(base);
+    close(vol({ ...base, hollow: 1 }), outerV - inside * sides, outerV * 0.004, 'egg: hollow, wall 1.6 mm: outer less inner');
+    ok(vol({ ...base, hole: 1 }) < outerV && vol({ ...base, hole: 1 }) > outerV - Math.PI * 0.0015 ** 2 * H * 1.2, 'egg: the string hole takes its cylinder from a solid egg');
+    const based = S.solidCheck(S.makeShape('egg', { ...base, base: 1 }));
+    close(Math.max(...S.makeShape('egg', { ...base, base: 1 }).pts.filter((q) => q[2] < 1e-9).map((q) => Math.hypot(q[0], q[1]))) / Math.max(...old.map((q) => Math.hypot(q[0], q[1]))), 0.4, 0.004, 'egg: flat base 0.4 of the widest');
+    ok(based.bbox.max[2] < H - 1e-4, 'egg: the flat base cuts the bottom off');
+    // the two halves, put back together: {lower, upper} triangles in the egg's own axes
+    const parts = (p) => {
+      const s = S.makeShape('egg', p), up = s.pts.map((_, i) => i), f = (i) => (up[i] === i ? i : (up[i] = f(up[i])));
+      for (const x of s.faces) for (const v of x) up[f(v)] = f(x[0]);
+      const q = E.eggPlan(p), dx = p.radius * 1.03 + Math.max(0.003, 0.2 * p.radius) / 2;
+      const zTop = p.base ? Math.max(...s.pts.filter((v) => v[0] > 0).map((v) => v[2])) : p.height;
+      const upperTop = p.base ? (() => { let a = p.height * 0.7, b = p.height; const want = Math.max(p.hole ? p.holed + 0.002 : 0, 0.003) / 2; for (let i = 0; i < 60; i++) { const m = (a + b) / 2, u = (2 * m) / p.height - 1; if (p.radius * Math.sqrt(1 - u * u) * (1 - 0.22 * u) > want) a = m; else b = m; } return a; })() : p.height;
+      const out = { lower: [], upper: [], q, zTop };
+      for (const x of s.faces) {
+        const isUp = s.pts[x[0]][0] > 0;
+        const v = x.map((i) => { const [a, b, c] = s.pts[i]; return isUp ? [a - dx, -b, upperTop - c] : [a + dx, b, c + (q.zBase || 0)]; });
+        for (let i = 1; i + 1 < v.length; i++) out[isUp ? 'upper' : 'lower'].push([v[0], v[i], v[i + 1]]);
+      }
+      return out;
+    };
+    // the section of triangles by the half plane at angle a, as segments in (r, z)
+    const cut = (tris, a) => {
+      const n = [-Math.sin(a), Math.cos(a)], u = [Math.cos(a), Math.sin(a)], segs = [];
+      for (const t of tris) {
+        const d = t.map((v) => v[0] * n[0] + v[1] * n[1]), hit = [];
+        for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if ((d[i] < 0) !== (d[j] < 0)) { const k = d[i] / (d[i] - d[j]), q = [0, 1, 2].map((m) => t[i][m] + (t[j][m] - t[i][m]) * k); hit.push([q[0] * u[0] + q[1] * u[1], q[2]]); } }
+        if (hit.length === 2 && hit[0][0] > 0 && hit[1][0] > 0) segs.push(hit);
+      }
+      return segs;
+    };
+    const dPS = (p, [a, b]) => { const x = b[0] - a[0], y = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(p[0] - a[0] - k * x, p[1] - a[1] - k * y); };
+    // the least distance between the two sections above height z
+    const gap = (g, a, z) => {
+      const clip = (segs) => segs.flatMap(([p, q]) => { if (p[1] < z && q[1] < z) return []; if (p[1] >= z && q[1] >= z) return [[p, q]]; const k = (z - p[1]) / (q[1] - p[1]), m = [p[0] + (q[0] - p[0]) * k, z]; return [p[1] < z ? [m, q] : [p, m]]; });
+      const L = clip(cut(g.lower, a)), U = clip(cut(g.upper, a));
+      let best = Infinity;
+      for (const s of L) for (const t of U) for (const p of s) best = Math.min(best, dPS(p, t));
+      for (const s of U) for (const t of L) for (const p of s) best = Math.min(best, dPS(p, t));
+      return best;
+    };
+    const angles = [0.011, 1.583, 3.155, 4.9];   // (270 degrees is one of the bead's slits)
+    for (const [joint, name, wall, clearance] of [[0, 'slip fit', 0.0016, 0.0002], [0, 'slip fit, thick wall', 0.003, 0.0004], [1, 'click bead', 0.0016, 0.0002], [2, 'thread', 0.0016, 0.0002], [2, 'thread, thick wall', 0.0025, 0.0003]]) {
+      const p = { ...base, make: 1, joint, wall, clearance }, g = parts(p);
+      const found = angles.map((a) => gap(g, a, g.q.split + 0.00005));
+      ok(found.every((d) => d > clearance * 0.96 && d < clearance * 1.04), `egg ${name}: collar and recess are ${(clearance * 1000).toFixed(2)} mm apart at four angles (${found.map((d) => (d * 1000).toFixed(3)).join(' ')})`);
+      const rim = (tris, pick) => pick(...cut(tris, 0.011).flat().filter((v) => Math.abs(v[0] - (g.q.ro + g.q.depth + g.q.bead + clearance + 0.0004)) < 0.0004 && Math.abs(v[1] - g.q.split) < 0.001).map((v) => v[1]));
+      const lowRim = Math.max(...g.lower.flat().filter((v) => Math.hypot(v[0], v[1]) > g.q.ro + g.q.depth + g.q.bead + clearance).map((v) => v[2])), upRim = Math.min(...g.upper.flat().map((v) => v[2]));
+      ok(Math.abs(lowRim - g.q.split) < 1e-9 && Math.abs(upRim - g.q.split) < 1e-9 && rim, `egg ${name}: the two rims meet at the split plane (${lowRim} ${upRim})`);
+    }
+    // the thread: a ridge at one and a half turns
+    {
+      const g = parts({ ...base, make: 1, joint: 2 }), { ro, depth, split, pitch, top } = g.q;
+      close(top - split, 1.5 * pitch, 1e-12, 'egg thread: the collar is one and a half pitches high');
+      let turns = 0;
+      for (let k = 0; k < 4; k++) { const segs = cut(g.lower, 0.011 + (k * Math.PI) / 2); turns += segs.flat().some((v) => v[1] > split && v[1] < top && v[0] > ro + depth * 0.98 && v[0] < ro + depth * 1.02) ? 1 : 0; }
+      ok(turns === 4, 'egg thread: a full-depth crest in each of four sections');
+      close(pitch, 0.0032, 1e-12, 'egg thread: pitch 2 x wall');
+    }
+    // the slits
+    {
+      const g = parts({ ...base, make: 1, joint: 1 }), h = g.q.split + 0.003;
+      let gaps = 0, was = false;
+      for (let i = 0; i < 960; i++) { const none = !cut(g.lower, (2 * Math.PI * (i + 0.37)) / 960).some(([a, b]) => Math.max(a[1], b[1]) > h); if (none && !was) gaps++; was = none; }
+      ok(gaps === 3, `egg click bead: three slits in the collar (${gaps})`);
+      const g2 = parts({ ...base, make: 1, joint: 1, wall: 0.0012 });
+      ok(Array.from({ length: 96 }, (_, i) => cut(g2.lower, (2 * Math.PI * (i + 0.5)) / 96)).every((s) => s.some(([a, b]) => Math.max(a[1], b[1]) > g2.q.split + 0.002)), 'egg click bead: no slits up to a 1.5 mm wall');
+    }
+    // the cracked edge: the same zigzag on both, the upper one the clearance higher
+    for (const joint of [0, 1]) {
+      const p = { ...base, make: 1, joint, edge: 1 }, g = parts(p), line = E.crackLine(12, 0.004);
+      let worst = 0; const seen = [];
+      for (const [a] of line) {
+        const out = (tris) => tris.flat().filter((v) => Math.abs(((Math.atan2(v[1], v[0]) - a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) < 1e-6 && Math.abs(Math.hypot(v[0], v[1]) - (() => { const u = (2 * v[2]) / H - 1; return R * Math.sqrt(1 - u * u) * (1 - 0.22 * u); })()) < 1e-9 && Math.abs(v[2] - g.q.split) < 0.0026);
+        const lo = Math.max(...out(g.lower).map((v) => v[2])), hi = Math.min(...out(g.upper).map((v) => v[2]));
+        worst = Math.max(worst, Math.abs(hi - lo - 0.0002)); seen.push(lo - g.q.split);
+      }
+      ok(line.length === 24 && worst < 1e-8, `egg cracked (joint ${joint}): the two edges are one zigzag, the clearance apart (${worst})`);
+      close(Math.max(...seen) - Math.min(...seen) > 0.003 ? 1 : 0, 1, 0, 'egg cracked: the teeth are about the typed depth');
+      ok(angles.every((a) => Math.abs(gap(g, a, g.q.zHi + 0.001) - 0.0002) < 0.00001), 'egg cracked: the collar, above the lowest teeth, is the clearance from its recess');
+    }
+    ok(JSON.stringify(S.makeShape('egg', { ...base, make: 1, edge: 1 })) === JSON.stringify(S.makeShape('egg', { ...base, make: 1, edge: 1 })), 'egg cracked: the same each time');
+    // refusals, each with the size that works
+    const why = (p) => S.shapeProblem('egg', p);
+    const bw = why({ ...base, hollow: 1, wall: 0.008 });
+    ok(bw.code === 'wall' && Math.abs(bw.size - 0.024) < 1e-12 && !why({ ...base, radius: bw.size, hollow: 1, wall: 0.008 }), 'egg refusal: a wall over a third of the radius, with the radius that works');
+    const small = why({ ...base, radius: 0.00525, height: 0.015, make: 1, joint: 2 });
+    ok(small.code === 'small' && small.size > 0.015 && !why({ ...base, radius: 0.00525 * (small.size / 0.015) * 1.001, height: small.size * 1.001, make: 1, joint: 2 }) && why({ ...base, radius: 0.00525 * (small.size / 0.015) * 0.99, height: small.size * 0.99, make: 1, joint: 2 }), `egg refusal: too small for the thread, smallest height ${(small.size * 1000).toFixed(2)} mm`);
+    const sp = why({ ...base, make: 1, split: 0.95 });
+    ok(sp.code === 'split' && !why({ ...base, make: 1, split: sp.high / 100 }) && !why({ ...base, make: 1, split: sp.low / 100 }), `egg refusal: split too high, ${sp.low} to ${sp.high} %`);
+    ok(why({ ...base, make: 1, joint: 2, edge: 1 }).code === 'threadcrack', 'egg refusal: a thread with a cracked edge');
+    ok(why({ ...base, hole: 1, holed: 0.012 }).code === 'hole', 'egg refusal: a hole wider than half the radius');
+    // the assistant
+    const list = A.shapeList('mm').find((x) => x.shape === 'egg').fields.map((f) => f.field);
+    ok(['make', 'hollow', 'wall', 'splitHeight', 'joint', 'clearance', 'edge', 'teeth', 'toothDepth', 'base', 'baseWidth', 'hole', 'holeDiameter'].every((k) => list.includes(k)), 'egg: the assistant lists the new fields');
+    const { Model } = await import(pathToFileURL(path.join(APP, 'model.js')));
+    const m = new Model(); let got = null;
+    m.change('shape', () => { got = A.addShape(m, { shape: 'egg', fields: { make: 'halves', joint: 'clickbead', radius: '21 mm', height: '60 mm' } }, 'mm'); });
+    ok(got.made.make === 'halves' && got.made.joint === 'clickbead', 'egg: shape_add makes the two halves with a bead');
+    let said = '';
+    try { m.change('shape', () => A.addShape(m, { shape: 'egg', fields: { make: 'halves', joint: 'thread', radius: '5.25 mm', height: '15 mm' } }, 'mm')); } catch (e) { said = e.message; }
+    ok(/height of at least \d/.test(said), 'egg: the assistant is told the smallest height: ' + said);
   }
 }
 

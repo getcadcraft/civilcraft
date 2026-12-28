@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { launch, labCookie } from '../gpu-remote/browser.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'https://getcadcraft.com';
@@ -20,16 +20,13 @@ const want = (k) => !ONLY || ONLY.includes(k);
 const OUT = path.resolve(arg('--out', path.join(REPO, 'tmp/sechatch/shots')));
 fs.mkdirSync(OUT, { recursive: true });
 
-const { chromium } = createRequire(path.join(REPO, 'tools/modelcraft-test/package.json'))('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ webgl: true });   // here: SwiftShader; on the workstation (tools/gpu-remote/run.sh --lab): its Chrome and GPU
 let pass = 0, fail = 0;
 const ok = (c, what) => { if (c) { pass++; console.log('  ok    ' + what); } else { fail++; console.log('  FAIL  ' + what); } };
 
 const STATE = arg('--state', '/tmp/claude-0/mc-selfilter-state.json');   // a saved staff session: signing in again on every run trips the sign-in limit
 async function signedInContext(opts) {
+  if (process.env.CC_LAB_COOKIE) { const c = await browser.newContext({ ...opts, acceptDownloads: true }); await c.addCookies(labCookie()); return c; }
   if (fs.existsSync(STATE)) {
     const c = await browser.newContext({ ...opts, acceptDownloads: true, storageState: STATE });
     const p = await c.newPage();
@@ -72,6 +69,173 @@ async function freshPage(ctx, errs, space = 'paper', box = true) {
 }
 const menuClick = async (page, sel) => { await page.evaluate(() => { const d = document.querySelector('details[data-view-menu]'); if (d) d.open = true; }); await page.click(sel); await page.waitForTimeout(200); };
 
+
+/** 0.16 MW.1442: a build-up of layers on a solid: three bands where a section cuts, through the real controls. */
+async function layerSteps(ctx) {
+  const errs = [];
+  await ctx.addInitScript(() => { delete window.showSaveFilePicker; });
+  const page = await freshPage(ctx, errs, 'paper', false);
+  await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelectorAll('.tour-toast, [data-hint]').forEach((n) => { n.hidden = true; n.style.display = 'none'; }); });
+  await page.evaluate(async () => {
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    window.__M = await import(Object.entries(map).find(([k]) => /\/modelcraft\/dev\/model\.js/.test(k))[1]);
+    window.__box = (x, name) => {
+      const M = window.__M, m = window.modelcraft.model, before = new Set(m.root.faces.keys());
+      m.change('solid', (mm) => { M.addPolygon(mm.root, [[x, 0, 0], [x + 2, 0, 0], [x + 2, 0.3, 0], [x, 0.3, 0]], [0, 0, 1]); M.pushPull(mm.root, [...mm.root.faces.keys()].at(-1), 2.5); });
+      const mine = [...m.root.faces.keys()].filter((f) => !before.has(f));
+      return m.change('group', (mm) => mm.makeGroup(mm.root, mine.map((f) => ({ t: 'f', id: f })), 'group', name));
+    };
+    window.__a = window.__box(0, 'Wall A');
+    const mc = window.modelcraft;
+    mc.model.change('sec', (mm) => { mm.addSection([0, 0, 1.25], [0, 0, 1], 'Cut'); }, []);
+    mc.cam.fit(mc.model.bbox(), [-0.01, -0.45, 1]); mc.afterHistory();
+  });
+  const wait = (ms = 700) => page.waitForTimeout(ms);
+  const select = async (id) => { await page.evaluate((i) => window.modelcraft.host.setSel([{ t: 'i', id: i }]), id); await wait(); };
+  const selectPlane = async () => { await page.evaluate(() => window.modelcraft.host.setSel([{ t: 's', id: window.modelcraft.model.activeSection }])); await wait(); };
+  const bands = () => page.evaluate(() => ({ bands: window.modelcraft.view.root.children.filter((o) => o.userData.band).map((o) => o.userData.band), lines: window.modelcraft.view.root.children.filter((o) => o.userData.bandLine).length, stencilCaps: window.modelcraft.view.root.children.filter((o) => o.userData.cap && !o.userData.band && !o.userData.bandLine && o.geometry.type === 'PlaneGeometry').length }));
+  const th = (b) => b.bands.map((x) => Math.round(x.thickness * 1000)).join(',');
+  const shot = (name) => page.screenshot({ path: path.join(OUT, name + '.png') });
+  const change = async (sel, value) => { await page.fill(sel, value); await page.dispatchEvent(sel, 'change'); await wait(900); };
+  await select(await page.evaluate(() => window.__a));
+  ok(await page.evaluate(() => !!document.querySelector('[data-build-up] [data-bu-choose]')), 'Entity info of a solid group shows Build-up');
+  await page.selectOption('[data-bu-choose]', 'new'); await wait(1200);
+  let b = await bands();
+  ok(b.bands.length === 3 && th(b) === '20,180,100' && b.lines === 1 && b.stencilCaps === 0, 'a new build-up: three bands of 20, 180 and 100 mm with lines between (' + th(b) + ', ' + b.lines + ' line mesh, ' + b.stencilCaps + ' plain caps)');
+  console.log('  kinds ' + b.bands.map((x) => x.material + '=' + x.kind).join(' '));
+  // pick the face it is measured from: the front face, seen from the front
+  await page.evaluate(() => { const mc = window.modelcraft; mc.cam.fit(mc.model.bbox(), [-0.15, -1, 0.35]); mc.afterHistory(); }); await wait();
+  await page.click('[data-bu-pick]'); await wait(300);
+  const at = await page.evaluate(() => {
+    const mc = window.modelcraft, v = mc.cam.viewProj(), r = mc.view.renderer.domElement.getBoundingClientRect(), p = [0.7, 0, 0.6];
+    const c = [0, 1, 2, 3].map((i) => v[i] * p[0] + v[4 + i] * p[1] + v[8 + i] * p[2] + v[12 + i]);
+    return { x: r.x + (c[0] / c[3] + 1) / 2 * r.width, y: r.y + (1 - c[1] / c[3]) / 2 * r.height };
+  });
+  await page.mouse.move(at.x, at.y); await wait(200); await page.mouse.down(); await page.mouse.up(); await wait(900);
+  const from = await page.evaluate(() => { const i = window.modelcraft.model.root.insts.get(window.__a); return i.buildUp && i.buildUp.from; });
+  ok(from && Math.abs(from.n[1] + 1) < 1e-6 && Math.abs(from.p[1]) < 1e-6, 'picked the front face by clicking it: ' + JSON.stringify(from));
+  await page.evaluate(() => { const mc = window.modelcraft; mc.cam.fit(mc.model.bbox(), [-0.01, -0.45, 1]); mc.afterHistory(); }); await wait();
+  await select(await page.evaluate(() => window.__a));
+  const info = await page.evaluate(() => ({ face: document.querySelector('[data-bu-face]')?.dataset.buFace, rows: [...document.querySelectorAll('[data-bu-volumes] li')].map((li) => li.textContent), vol: document.querySelector('[data-bu-volumes]')?.dataset.buVolumes, preview: document.querySelectorAll('[data-bu-preview] rect').length }));
+  ok(info.face === 'ok' && info.rows.length === 3 && info.vol === 'exact' && info.preview === 3, 'Entity info lists three layers with thickness and volume and a preview: ' + info.rows.join(' | '));
+  await shot('layers-1-three-bands');
+  await change('[data-bu-thick="0"]', '40mm');
+  b = await bands();
+  ok(th(b) === '40,160,100', 'plaster changed to 40: the band widens (' + th(b) + ')');
+  await shot('layers-2-plaster-40');
+  await page.check('[data-bu-flip]'); await wait(900);
+  b = await bands();
+  ok(th(b) === '100,160,40', 'Flip: the order reverses (' + th(b) + ')');
+  await page.uncheck('[data-bu-flip]'); await wait(900);
+  await selectPlane();
+  await page.selectOption('[data-sh-mode]', 'one'); await wait(900);
+  b = await bands();
+  ok(b.bands.length === 0 && b.stencilCaps === 1, 'One hatch: one fill, no bands (' + b.bands.length + ' bands, ' + b.stencilCaps + ' cap)');
+  await shot('layers-3-one-hatch');
+  await page.selectOption('[data-sh-mode]', 'material'); await wait(900);
+  ok((await bands()).bands.length === 3, 'back to By material: three bands again');
+  // a section style with Show layers off on this object
+  await page.click('[data-ss-add]'); await wait();
+  await page.uncheck('[data-ss-layers]'); await wait();
+  await select(await page.evaluate(() => window.__a));
+  await page.selectOption('[data-sec-style-choose]', '1'); await wait(900);
+  b = await bands();
+  ok(b.bands.length === 0 && b.stencilCaps === 1, 'a section style with Show layers off: one fill');
+  await page.selectOption('[data-sec-style-choose]', '0'); await wait(900);
+  ok((await bands()).bands.length === 3, 'no style: the layers show again');
+  // a second box with the same build-up follows an edit
+  await page.evaluate(() => { window.__b = window.__box(3, 'Wall B'); const mc = window.modelcraft; mc.cam.fit(mc.model.bbox(), [-0.01, -0.45, 1]); mc.afterHistory(); }); await wait();
+  await select(await page.evaluate(() => window.__b));
+  const name = await page.evaluate(() => window.modelcraft.model.buildUps[0].name);
+  await page.selectOption('[data-bu-choose]', 'n:' + name); await wait(900);
+  b = await bands();
+  ok(b.bands.length === 6 && b.lines === 2, 'the second box uses the same build-up (' + b.bands.length + ' bands)');
+  await change('[data-bu-thick="0"]', '25mm');
+  b = await bands();
+  ok(b.bands.filter((x) => Math.round(x.thickness * 1000) === 25).length === 2, 'an edit on one reaches both boxes');
+  await page.evaluate(() => { window.modelcraft.model.undo(); window.modelcraft.afterHistory(); }); await wait(900);
+  ok((await bands()).bands.filter((x) => Math.round(x.thickness * 1000) === 40).length === 2, 'one Undo takes the edit back on both');
+  await shot('layers-4-two-boxes');
+  // the SVG and PDF of the view
+  const download = async (kind) => {
+    await page.evaluate(() => document.querySelector('[data-export="view-svg"]').click());
+    await page.waitForSelector('[data-dialog="view-svg"]');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('[data-vs="' + kind + '"]')]);
+    const text = fs.readFileSync(await dl.path(), 'latin1');
+    fs.writeFileSync(path.join(OUT, 'layers-view.' + (kind === 'save' ? 'svg' : kind.slice(5))), text, 'latin1');
+    await page.click('[data-dialog="view-svg"] [data-key="cancel"]'); await wait(300);
+    return text;
+  };
+  const svg = await download('save');
+  const names = [...svg.matchAll(/data-band="([^"]*)"/g)].map((m) => m[1]);
+  ok(names.length === 6 && new Set(names).size === 3 && /data-between="1"/.test(svg), 'the SVG of the view has one region for each band, named by its material: ' + [...new Set(names)].join(', '));
+  const pdf = await download('save-pdf');
+  const widths = [...pdf.matchAll(/RG ([\d.]+) w/g)].map((m) => Number(m[1]));
+  ok(pdf.startsWith('%PDF') && widths.length >= 4, 'the PDF of the view has the hatch strokes and the lines between bands (' + widths.length + ' stroke sets)');
+  // a component: its copies follow the definition's build-up; then save and reopen
+  await select(await page.evaluate(() => window.__b));
+  await page.evaluate(() => {
+    const m = window.modelcraft.model;
+    m.change('comp', (mm) => {
+      const i = mm.root.insts.get(window.__b), d = mm.def(i.def);
+      d.kind = 'component'; d.buildUp = i.buildUp; delete i.buildUp;
+      const t = i.m.slice(); t[13] += 1;
+      mm.root.insts.set(mm.root.next, { def: i.def, m: t }); mm.root.next++;
+    }, null);
+    window.modelcraft.afterHistory();
+  });
+  await wait(900);
+  ok((await bands()).bands.length === 9, 'a copy of the component follows its definition\'s build-up');
+  const rt = await page.evaluate(() => { const mc = window.modelcraft, j = JSON.stringify(mc.model.toJSON()); mc.model.load(JSON.parse(j)); mc.afterHistory(); return { has: j.includes('"buildUps"'), n: mc.model.buildUps.length }; });
+  await wait(1200);
+  b = await bands();
+  ok(rt.has && rt.n === 1 && b.bands.length === 9, 'save and reopen keep the build-up and the bands');
+  // the section box cuts the layers too
+  await page.evaluate(() => { const mc = window.modelcraft; mc.model.change('box', (m) => { m.activeSection = null; m.sectionBox = { on: true, min: [-0.5, -0.5, -0.1], max: [5.5, 2.5, 1.2], turn: 0 }; }, []); mc.cam.fit(mc.model.bbox(), [-0.2, -0.6, 1]); mc.afterHistory(); });
+  await wait(1200);
+  b = await bands();
+  console.log('  section box: ' + b.bands.length + ' band meshes');
+  await shot('layers-5-section-box');
+  // a curved wall: a quarter round, 3 m outer radius, 300 thick, measured from the outer surface picked by a click
+  await page.evaluate(() => {
+    const M = window.__M, mc = window.modelcraft, m = mc.model, seg = 12, R = 3, r = 2.7, arc = [];
+    for (let i = 0; i <= seg; i++) { const t = (Math.PI / 2) * (i / seg); arc.push([R * Math.cos(t), R * Math.sin(t), 0]); }
+    for (let i = seg; i >= 0; i--) { const t = (Math.PI / 2) * (i / seg); arc.push([r * Math.cos(t), r * Math.sin(t), 0]); }
+    m.reset(); m.sectionHatch.mode = 'material';
+    m.change('solid', (mm) => { M.addPolygon(mm.root, arc, [0, 0, 1]); M.pushPull(mm.root, [...mm.root.faces.keys()].at(-1), 2.5); });
+    for (const e of m.root.edges.values()) {
+      const a = m.root.verts.get(e.a), b = m.root.verts.get(e.b), ra = Math.hypot(a[0], a[1]), x = Math.abs(a[0]) > 1e-6 && Math.abs(a[1]) > 1e-6;
+      if (Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9 && x && (Math.abs(ra - R) < 1e-6 || Math.abs(ra - r) < 1e-6)) e.soft = true;
+    }
+    window.__c = m.change('group', (mm) => mm.makeGroup(mm.root, [...mm.root.faces.keys()].map((f) => ({ t: 'f', id: f })), 'group', 'Curved wall'));
+    m.change('sec', (mm) => { mm.addSection([0, 0, 1.25], [0, 0, 1], 'Cut'); }, []);
+    mc.cam.fit(m.bbox(), [1, 1, 0.5]); mc.afterHistory();
+  });
+  await wait();
+  await select(await page.evaluate(() => window.__c));
+  await page.selectOption('[data-bu-choose]', 'new'); await wait(1500);
+  await page.click('[data-bu-pick]'); await wait(300);
+  const at2 = await page.evaluate(() => {
+    const mc = window.modelcraft, v = mc.cam.viewProj(), r = mc.view.renderer.domElement.getBoundingClientRect(), t = (Math.PI / 2) * (5.5 / 12), R = 3 * Math.cos(Math.PI / 48), p = [R * Math.cos(t), R * Math.sin(t), 0.6];
+    const c = [0, 1, 2, 3].map((i) => v[i] * p[0] + v[4 + i] * p[1] + v[8 + i] * p[2] + v[12 + i]);
+    return { x: r.x + (c[0] / c[3] + 1) / 2 * r.width, y: r.y + (1 - c[1] / c[3]) / 2 * r.height };
+  });
+  const before = await page.evaluate(() => JSON.stringify(window.modelcraft.model.root.insts.get(window.__c).buildUp.from));
+  await page.mouse.move(at2.x, at2.y); await wait(200); await page.mouse.down(); await page.mouse.up(); await wait(1500);
+  const after = await page.evaluate(() => JSON.stringify(window.modelcraft.model.root.insts.get(window.__c).buildUp.from));
+  const n2 = JSON.parse(after).n, a2 = (Math.PI / 2) * (5.5 / 12);
+  ok(after !== before && Math.abs(n2[0] - Math.cos(a2)) < 0.01 && Math.abs(n2[1] - Math.sin(a2)) < 0.01, 'picked a facet of the curved face by clicking it: ' + after);
+  const curved = await page.evaluate(() => ({ from: window.modelcraft.model.root.insts.get(window.__c).buildUp.from, face: document.querySelector('[data-bu-face]')?.textContent, vol: document.querySelector('[data-bu-volumes]')?.dataset.buVolumes, rows: [...document.querySelectorAll('[data-bu-volumes] li')].map((li) => li.textContent) }));
+  b = await bands();
+  ok(b.bands.length === 3 && th(b) === '20,180,100' && Math.abs(curved.from.n[2]) < 1e-9 && /curved/.test(curved.face) && curved.vol === 'about', 'a curved wall: three ring bands of 20, 180 and 100 mm from the outer surface, volumes read "about": ' + curved.rows.join(' | '));
+  await page.evaluate(() => { const mc = window.modelcraft; mc.host.setSel([]); mc.cam.fit(mc.model.bbox(), [-0.01, -0.01, 1]); mc.afterHistory(); }); await wait(1200);
+  await shot('layers-6-curved');
+  const drag = await page.evaluate(() => { const mc = window.modelcraft, m = mc.model, t0 = performance.now(); for (let i = 0; i < 10; i++) { m.change('move', (mm) => { mm.sections.get(mm.activeSection).p[2] = 1 + i * 0.05; }, []); mc.afterHistory(); mc.view.build?.(); } return (performance.now() - t0) / 10; });
+  console.log('  moving the plane through the curved wall: ' + Math.round(drag) + ' ms a step');
+  console.log('errors: ' + JSON.stringify(errs.slice(0, 5)));
+  ok(errs.length === 0, 'no page errors (layers)');
+  await page.close();
+}
 
 const MCOUNT = `(b64, box) => new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(box.x, box.y, box.w, box.h).data; const out = { paper: 0, ink: 0, dark: 0, n: box.w * box.h }; for (let i = 0; i < d.length; i += 4) { const r = d[i], gg = d[i + 1], b = d[i + 2], lum = 0.3 * r + 0.59 * gg + 0.11 * b; if (Math.abs(r - 75) < 12 && Math.abs(gg - 88) < 12 && Math.abs(b - 102) < 12) out.dark++; else if (lum < 170) out.ink++; else if (lum > 195 && r - b > 8) out.paper++; } res(out); }; im.src = 'data:image/png;base64,' + b64; })`;
 try {
@@ -167,6 +331,7 @@ try {
   console.log('errors: ' + JSON.stringify(errs.slice(0, 5)));
   ok(errs.length === 0, 'no page errors');
   await page.close();
+  await layerSteps(ctx);
 } finally { await browser.close(); }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

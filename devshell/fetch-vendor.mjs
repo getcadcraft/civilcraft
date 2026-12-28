@@ -41,7 +41,19 @@ export async function fetchVendor({ only = null, quiet = false, oracles = false 
         const [rel, size, hash] = queue[i++];
         const url = `${origin}/assets/vendor/${lib}/${v.version}/${rel.split('/').map(encodeURIComponent).join('/')}`;
         try {
-          const r = await fetch(url);
+          // A download that fails for a network reason or a 5xx is tried again (the origin is sometimes unreachable for a
+          // minute, as around a release); a wrong size or sha256 is never retried and never kept.
+          let r;
+          for (let attempt = 1; ; attempt++) {
+            try {
+              r = await fetch(url, { signal: AbortSignal.timeout(60000) });
+              if (r.status < 500) break;
+              throw new Error('HTTP ' + r.status);
+            } catch (e) {
+              if (attempt >= 4) throw e;
+              await new Promise((res) => setTimeout(res, 1500 * attempt * attempt));
+            }
+          }
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const buf = Buffer.from(await r.arrayBuffer());
           if (buf.length !== size || sha(buf) !== hash) throw new Error('checksum mismatch');
@@ -49,7 +61,7 @@ export async function fetchVendor({ only = null, quiet = false, oracles = false 
           fs.mkdirSync(path.dirname(f), { recursive: true });
           fs.writeFileSync(f + '.part', buf); fs.renameSync(f + '.part', f);
           fetched++;
-        } catch (e) { failed.push(`${lib}/${v.version}/${rel}: ${e.message}`); }
+        } catch (e) { failed.push(`${lib}/${v.version}/${rel}: ${e.message}${e.cause ? ` (${e.cause.code || e.cause.message || e.cause})` : ''}`); }
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));

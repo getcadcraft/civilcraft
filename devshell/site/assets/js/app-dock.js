@@ -473,6 +473,8 @@ export function dockManager(H) {
   }
   function palMenu(btn, name) {
     const items = palMoves(name).map(([text, bi, to]) => [text, bi, () => movePalette(name, to)]);
+    const w = lab() ? H.palettes()?.wins?.get(name === 'model' ? 'panel' : name) : null;   // UI.31: any palette in a window of its own, and back
+    if (w) items.push(w.isOpen() ? [W('shell.dock.pal.back', 'Put it back in the panel'), 'bi-box-arrow-in-down-left', () => w.back()] : [W('shell.dock.pal.window', 'Move to a new window'), 'bi-window-plus', () => w.open()]);
     if (!items.length) items.push([W('shell.dock.pal.none', 'It cannot move from here'), 'bi-dash-circle', () => {}]);
     return H.menu(btn, H.palettes()?.label(name) || name, items);
   }

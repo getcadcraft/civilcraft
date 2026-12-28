@@ -4,6 +4,8 @@
  * XF.8's exports), so they all name, nest and describe things the same way. DOM-free; builds an sdf.js Layer.
  *
  *   const b = new UsdBuilder({ app, appVersion, source, doc, metersPerUnit = 1, upAxis = 'Z', root = 'World', kind = 'assembly' })
+ *       Callers always hand over Z-up data. upAxis 'Y' turns it (a proper turn, never a mirror): points, normals, vectors,
+ *       matrices, lamps and cameras; the file needs no extra rotation prim. turnUpPoints / unturnUpPoints / … below.
  *   b.group(parent, name, opts) → path          Xform (opts: kind, displayName, matrix, visible, type, instanceable,
  *                                                references: [prim path], attrs: {name: [type, value, {custom, uniform}]})
  *   b.mesh(parent, name, geo, opts) → path       Mesh (geo: points flat, counts, indices, normals {values, interp},
@@ -75,6 +77,7 @@ export class UsdBuilder {
     L.setMeta('defaultPrim', V('token', root));
     L.setMeta('metersPerUnit', V('double', metersPerUnit));
     L.setMeta('upAxis', V('token', upAxis));
+    this.yUp = upAxis === 'Y';
     if (doc) L.setMeta('documentation', V('string', doc));
     const cad = new Map([['app', V('string', app)], ['convention', V('string', 'cadcraft-usd-1')]]);
     if (appVersion) cad.set('appVersion', V('string', appVersion));
@@ -105,12 +108,23 @@ export class UsdBuilder {
     return p;
   }
   attr(p, name, typeName, value, opts = {}) {
+    if (this.yUp && value && /^(point3|normal3|vector3)[fdh]\[\]$/.test(typeName)) value = turnUpPoints(value);
     return this.layer.addAttr(p, name, typeName, value === null || value === undefined ? null : valueOf(typeName, value), opts);
   }
   /** Transform ops: a 16-number matrix (column-major = USD's flat row-major) as one xformOp:transform. */
   setMatrix(p, m) {
     if (!m || isIdentity(m)) return;
+    if (this.yUp) m = turnUpMatrix(m);
     this.attr(p, 'xformOp:transform', 'matrix4d', Array.from(m));
+    this.attr(p, 'xformOpOrder', 'token[]', ['xformOp:transform'], { uniform: true });
+  }
+  /** A lamp's or camera's frame: turned into the stage's axes on the parent's side only. */
+  setPlacement(p, m) {
+    if (!this.yUp) return this.setMatrix(p, m);
+    if (isIdentity(m)) m = IDENTITY16;
+    const t = mulUp(TO_Y, m);
+    if (isIdentity(t)) return;
+    this.attr(p, 'xformOp:transform', 'matrix4d', t);
     this.attr(p, 'xformOpOrder', 'token[]', ['xformOp:transform'], { uniform: true });
   }
   group(parent, name, opts = {}) {
@@ -130,7 +144,7 @@ export class UsdBuilder {
 
   mesh(parent, name, geo, opts = {}) {
     const p = this.prim(parent, name, 'Mesh', { displayName: opts.displayName ?? name });
-    const pts = geo.points;
+    const pts = this.yUp ? turnUpPoints(geo.points) : geo.points;   // for the extent; attr() turns what it writes
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < pts.length; i += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], pts[i + c]); hi[c] = Math.max(hi[c], pts[i + c]); }
     if (!pts.length) { lo = [0, 0, 0]; hi = [0, 0, 0]; }
@@ -138,7 +152,7 @@ export class UsdBuilder {
     this.attr(p, 'faceVertexCounts', 'int[]', geo.counts);
     this.attr(p, 'faceVertexIndices', 'int[]', geo.indices);
     if (geo.holes && geo.holes.length) this.attr(p, 'holeIndices', 'int[]', geo.holes);
-    this.attr(p, 'points', 'point3f[]', pts);
+    this.attr(p, 'points', 'point3f[]', geo.points);
     if (geo.normals) this.attr(p, 'normals', 'normal3f[]', geo.normals.values, { meta: { interpolation: V('token', geo.normals.interp || 'faceVarying') } });
     for (const uv of geo.uvs || []) {
       const pn = 'primvars:' + uv.name;
@@ -236,7 +250,7 @@ export class UsdBuilder {
     const p = this.prim(parent, name, type, { displayName: L.name || name });
     // aim: a light looks down its −Z; build a frame whose −Z is `dir`
     const m = frameLookingAlong(L.p, L.dir || [0, 0, -1]);
-    this.setMatrix(p, m);
+    this.setPlacement(p, m);
     const rgb = hexToLinear(L.color || '#ffffff');
     this.attr(p, 'inputs:color', 'color3f', rgb);
     // photometric: lumens → intensity by the conversion in README.md (a sphere light emits intensity × area × π W/m² … as nits)
@@ -257,7 +271,7 @@ export class UsdBuilder {
   camera(parent, name, c, { up = [0, 0, 1] } = {}) {
     const p = this.prim(parent, name, 'Camera', { displayName: name });
     const m = frameLookingAlong(c.eye, sub(c.target, c.eye), up);
-    this.setMatrix(p, m);
+    this.setPlacement(p, m);
     const VA = 24;   // vertical aperture in "mm" (tenths of a scene unit, as the schema has it)
     if (c.persp === false) {
       this.attr(p, 'projection', 'token', 'orthographic');
@@ -278,6 +292,27 @@ export class UsdBuilder {
   /** A .usdz: this layer as the default (binary), then the files it names (textures). */
   usdz(files = []) { return writeUsdz([{ name: 'scene.usdc', bytes: writeUsdc(this.layer) }, ...files]); }
 }
+
+// ---- Y up: the turn is −90° about X, (x, y, z) Z up → (x, z, −y) Y up
+const IDENTITY16 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+const TO_Y = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1];   // column-major
+const TO_Z = [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1];
+function mulUp(a, b) {
+  const o = new Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3] + 0;
+  return o;
+}
+const swap3 = (p, sy, sz) => {
+  const out = p instanceof Float64Array || Array.isArray(p) ? new Float64Array(p.length) : new Float32Array(p.length);
+  for (let i = 0; i + 2 < p.length; i += 3) { out[i] = p[i]; out[i + 1] = sy * p[i + 2] + 0; out[i + 2] = sz * p[i + 1] + 0; }
+  return out;
+};
+/** Flat points or directions, Z up → Y up, and back. */
+export const turnUpPoints = (p) => swap3(p, 1, -1);
+export const unturnUpPoints = (p) => swap3(p, -1, 1);
+/** A placement of geometry that is itself turned: R·M·R⁻¹, and back. */
+export const turnUpMatrix = (m) => mulUp(TO_Y, mulUp(Array.from(m), TO_Z));
+export const unturnUpMatrix = (m) => mulUp(TO_Z, mulUp(Array.from(m), TO_Y));
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }

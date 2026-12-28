@@ -306,5 +306,76 @@ section('Longitudinal feature: an offset that changes along the line (Grading 3)
   ok(near(FG.planLength(F3([[0, 0, 0], [30, 40, 9]])), 50), 'plan length of a 3-4-5 line is 50');
 }
 
+section('A slope kept tied to its source line (feature-slope-tie.js)');
+{
+  // Flat ground at 100. Source (20,100)→(180,100) at 104, right side (south), 2:1 → daylight 8 out at y 92.
+  const TIE = await imp('feature-slope-tie.js');
+  const spec = (more = {}) => ({ source: 'f1', side: 1, from: 0, to: 'end', slope0: 2, slope1: 2, surface: 'eg', make: 'line', ...more });
+  const line = (id, pts, more = {}) => ({ id, name: id, pts: pts.map(([x, y, z]) => ({ x, y, z })), closed: false, use: 'off', daylight: false, cut: 2, fill: 3, ...more });
+  const p = flatGround(), get = (id) => p.state.features.find((q) => q.id === id), Y = (id) => get(id).pts[0].y;
+  const res = [];
+  const tie = TIE.createSlopeTie({ onResult: (r) => res.push(r) });
+  tie.watch(p);
+  p.change('src', (s) => { s.features.push(line('f1', [[20, 100, 104], [180, 100, 104]])); });
+  const first = FG.slopeToSurface(get('f1'), p.eg().surface, { side: 1, slope0: 2 });
+  p.change('slope', (s) => { s.features.push(line('f2', first.pts.map((q) => [q.x, q.y, q.z]), { slopeFrom: spec() })); });
+  ok(near(Y('f2'), 92, 1e-5) && !res.length, 'a new tied line is already up to date: nothing rewritten', [Y('f2'), res.length]);
+  const kept = FL.cleanFeature(JSON.parse(JSON.stringify(get('f2'))), 'ft');
+  ok(JSON.stringify(kept.slopeFrom) === JSON.stringify(spec()), 'the kept record survives save and reopen', kept.slopeFrom);
+  ok(!('slopeFrom' in FL.cleanFeature(line('f9', [[0, 0, 0], [1, 0, 0]]), 'ft')) && !('slopeFrom' in FL.cleanFeature(line('f9', [[0, 0, 0], [1, 0, 0]], { slopeFrom: spec({ source: '<x>' }) }), 'ft')), 'a line without it gets no key, and a bad record is dropped');
+  const before = JSON.stringify(p.state.features), n = p.undoStack.length;
+  // the source moves 3 south → the daylight line follows, in the same undo step
+  p.change('move', (s) => { for (const q of s.features[0].pts) q.y -= 3; });
+  ok(near(Y('f2'), 89, 1e-5) && p.undoStack.length === n + 1, 'moved 3 m: the daylight line moves with it, one step', [Y('f2'), p.undoStack.length - n]);
+  p.undo();
+  ok(JSON.stringify(p.state.features) === before, 'one undo puts both back');
+  p.redo();
+  ok(near(Y('f2'), 89, 1e-5), 'and redo moves both again');
+  p.undo();
+  // hinted change, as the page makes it: raise the levels by 1 → 5 above ground → 10 out
+  p.change('raise', (s) => { const x = s.features[0]; x.pts = x.pts.map((q) => ({ ...q, z: q.z + 1 })); }, { keys: p.keysOf('features', 'f1') });
+  ok(near(Y('f2'), 90, 1e-5), 'raised 1: 5 down at 2:1 = 10 out', Y('f2'));
+  p.undo();
+  ok(near(Y('f2'), 92, 1e-5) && get('f1').pts[0].z === 104, 'one undo after a hinted edit too');
+  p.change('slope', (s) => { const x = s.features.find((q) => q.id === 'f2'); x.slopeFrom = spec({ slope0: 3, slope1: 3 }); });
+  ok(near(Y('f2'), 88, 1e-5), 'slope changed to 3:1: 12 out', Y('f2'));
+  p.undo();
+  // the ground changes: a survey point of 101 near the toe (a points-only undo step)
+  const pts0 = p.points.length, z0 = JSON.stringify(get('f2').pts);
+  p.editPointTable('point', (ed) => { ed.add([{ n: '999', x: 100, y: 92, z: 101, d: 'G' }]); });
+  ok(p.points.length === pts0 + 1 && JSON.stringify(get('f2').pts) !== z0, 'a survey point near the toe: the line follows');
+  p.undo();
+  ok(p.points.length === pts0 && JSON.stringify(get('f2').pts) === z0, 'one undo takes the point away and puts the line back');
+  // a second tied line that follows the first result, listed before what it follows
+  p.change('chain', (s) => { s.features.unshift(line('f3', [[0, 0, 0], [1, 0, 0]], { slopeFrom: spec({ source: 'f2' }) })); });
+  p.change('move', (s) => { const x = s.features.find((q) => q.id === 'f1'); for (const q of x.pts) q.y -= 3; });
+  const again = FG.slopeToSurface(get('f2'), p.eg().surface, { side: 1, slope0: 2 });
+  ok(!again.problem ? near(Y('f3'), again.pts[0].y, 1e-6) : tie.problem('f3') === 'surface', 'a line tied to a tied line is worked out after it', [again.problem, tie.problem('f3')]);
+  p.undo(); p.undo();
+  // a hand edit by a tool that does not ask is put back
+  res.length = 0;
+  p.change('move', (s) => { for (const q of s.features[0].pts) q.y -= 1; });
+  p.change('hand', (s) => { const x = s.features.find((q) => q.id === 'f2'); for (const q of x.pts) q.y += 50; });
+  ok(near(Y('f2'), 91, 1e-5) && res.at(-1)?.restored.includes('f2'), 'a tied line moved by hand is worked out again, and said', [Y('f2'), res.at(-1)]);
+  p.undo(); p.undo();
+  // a graded slope to the proposed surface would follow itself; a tied line switched to 'eg' is left alone
+  ok(TIE.computeTied(p, line('f5', [[0, 0, 0], [1, 0, 0]], { closed: true, use: 'design', slopeFrom: spec({ surface: 'fg', make: 'area' }) })).problem === 'loop', 'loop refused: an area that feeds the proposed surface it slopes to');
+  ok(TIE.computeTied(p, { ...get('f2'), use: 'eg' }).problem === 'loop', 'loop refused: a result that is part of the existing ground');
+  // a graded (area) result follows too
+  p.change('area', (s) => { s.features.push(line('f6', [[0, 0, 0], [1, 0, 0], [1, 1, 0]], { closed: true, use: 'design', slopeFrom: spec({ make: 'area' }) })); });
+  ok(get('f6').closed && get('f6').pts.length >= 4 && Math.min(...get('f6').pts.map((q) => q.y)) === Math.min(...get('f2').pts.map((q) => q.y)), 'a tied slope outline is worked out as a closed line', get('f6').pts.length);
+  // the source deleted: the result stays
+  const stays = JSON.stringify(get('f2').pts);
+  p.change('delete', (s) => { s.features = s.features.filter((q) => q.id !== 'f1'); });
+  ok(JSON.stringify(get('f2').pts) === stays && tie.problem('f2') === 'gone', 'source deleted: the result stays, marked gone', tie.problem('f2'));
+  // untied, a file is left byte for byte
+  const q = flatGround(), t2 = TIE.createSlopeTie();
+  t2.watch(q);
+  q.change('plain', (s) => { s.features.push(line('f1', [[20, 100, 104], [180, 100, 104]]), line('f2', [[20, 92, 100], [180, 92, 100]])); });
+  const bytes = JSON.stringify(q.state);
+  const r0 = t2.sync(q);
+  ok(!r0.changed.length && JSON.stringify(q.state) === bytes, 'a file with no tie is left byte for byte');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

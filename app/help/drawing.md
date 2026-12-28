@@ -48,6 +48,9 @@ Arcs stay true arcs when you save and reopen, and in DXF and DWG export (written
 
 A drawn shape is a feature line marked as a construction element, so its Properties, grips, vertex table, Delete and Undo work as for any feature line. If construction elements were hidden (Show › Construction elements), drawing turns them on again so you can see what you drew. A sheet or an export leaves construction elements out unless you ask for them in the export dialog.
 
+### Section line
+**Section line** (Drawing tools, or type `SECTIONLINE`) draws a land survey section line: click the corners, then press Enter. It is a real line of the drawing with the **Section line** style (you can pick Section quarter line or Section sixteenth line in its Properties), so it prints and exports. For the lines where cross sections are cut, use [sample lines](topic:sections).
+
 ## Move, copy, rotate, offset
 
 Select a drawn shape first, or run the command and click the shape. A shape that was not drawn on this tab is refused.

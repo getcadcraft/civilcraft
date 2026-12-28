@@ -74,13 +74,19 @@ export function readR12(bytes, opts = {}) {
 
   const d = ctx.d;
   const entStart = d.getUint32(0x14, true), entEnd = d.getUint32(0x18, true);
-  const blkStart = d.getUint32(0x1C, true), blkEnd = d.getUint32(0x24, true);
+  const blkStart = d.getUint32(0x1C, true), blkEndAt = d.getUint32(0x24, true);
+  // Many real R12 files leave the block area's end (0x24) at 0. The long at 0x20 is the size of its records (low 30 bits; in the
+  // files that have both, start + size is 0x24, less the 32 bytes of padding in R12), so the end is worked out from that.
+  const blkSize = d.getUint32(0x20, true) & 0x3FFFFFFF;
+  const noEnd = blkEndAt === 0 && blkStart + blkSize <= bytes.length;
+  const blkEnd = noEnd ? blkStart + blkSize : blkEndAt;
+  if (blkEndAt === 0 && !noEnd) anomaly('no end of the block area');
   if (!(entStart >= 0x5E && entStart <= entEnd && entEnd <= bytes.length && blkStart >= entEnd && blkEnd <= bytes.length)) {
     throw new Error(msg('ccdwg.open.r12_header'));
   }
 
   // ---- table descriptors: the five in the first header, the rest in the copy at the end
-  const tables = readTableDescriptors(ctx, blkEnd, entStart, entEnd, blkStart);
+  const tables = readTableDescriptors(ctx, blkEnd, entStart, entEnd, blkStart, blkEndAt);
   const T = model.tables;
 
   // ---- LAYER, LTYPE, STYLE (names, then everything that refers to them)
@@ -172,7 +178,7 @@ export function readR12(bytes, opts = {}) {
   const ctxE = { ...ctx, layerNames, ltypeNames, styleNames, appNames, blocks, T, newHandle, model };
   // ---- entities
   const main = walkEntities(ctxE, entStart, entEnd);
-  const blk = walkEntities(ctxE, blkStart, v9 ? blkEnd - 0x20 : blkEnd);
+  const blk = walkEntities(ctxE, blkStart, v9 && !noEnd ? blkEnd - 0x20 : Math.max(blkStart, blkEnd));
   const out = assemble(ctxE, main, blk);
   model.blocks = out.blocks;
   T.blockRecords = out.records;
@@ -188,7 +194,7 @@ export function readR12(bytes, opts = {}) {
 
 // ---------------------------------------------------------------------------------------------- tables
 const TABLE_IDS = { 1: 'BLOCK', 2: 'LAYER', 3: 'STYLE', 5: 'LTYPE', 6: 'VIEW', 7: 'UCS', 8: 'VPORT', 9: 'APPID', 10: 'DIMSTYLE', 11: 'VX' };
-function readTableDescriptors(ctx, blkEnd, entStart, entEnd, blkStart) {
+function readTableDescriptors(ctx, blkEnd, entStart, entEnd, blkStart, blkEndAt = blkEnd) {
   const { b, d } = ctx;
   const out = {};
   // the first header: BLOCK, LAYER, STYLE, LTYPE, VIEW (10 bytes each: size, count, flags, address)
@@ -200,7 +206,7 @@ function readTableDescriptors(ctx, blkEnd, entStart, entEnd, blkStart) {
   // the copy at the end of the file: the same four longs, ten zero bytes, a count and (id, size, count, address) entries
   let q = -1;
   for (let p = blkEnd; p + 16 <= b.length; p++) {
-    if (d.getUint32(p, true) === entStart && d.getUint32(p + 4, true) === entEnd && d.getUint32(p + 8, true) === blkStart && d.getUint32(p + 12, true) === blkEnd) { q = p; break; }
+    if (d.getUint32(p, true) === entStart && d.getUint32(p + 4, true) === entEnd && d.getUint32(p + 8, true) === blkStart && [blkEndAt, blkEnd, blkEnd + 0x20].includes(d.getUint32(p + 12, true))) { q = p; break; }   // + 0x20: a worked-out end has not R12's padding in it
   }
   if (q >= 0) {
     const n = d.getUint16(q + 26, true);
@@ -393,7 +399,12 @@ function decodeBody(ctx, r, c, e, f, B) {
         if (B & 8) e.styleIdx = c.u8();
         if (B & 0x10) e.generation = c.u8();
         if (B & 0x80) { if (t === 7) e.extrusion = c.pt3(); else e.attFlags = c.u8(); }   // TEXT: 0x80 is an extrusion (24 bytes); ATTDEF / ATTRIB: a flags byte
-        if (B & 0x40) { e.justByte = c.u8(); e.align = c.pt2(); }
+        if (B & 0x40) {
+          // DXF 72 is 0 to 5. Real files also hold records with any other byte here and a meaningless point after it (never
+          // cleared memory): both are dropped, so the text stands at its insertion point.
+          const just = c.u8(), align = c.pt2();
+          if (just <= 5 && Math.abs(align.x) < 1e20 && Math.abs(align.y) < 1e20) { e.justByte = just; e.align = align; }
+        }
         if (B & 0x100 && t !== 7) e.extrusion = c.pt3();
         th(); ex();
         break;

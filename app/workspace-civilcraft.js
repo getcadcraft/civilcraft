@@ -37,27 +37,28 @@ const LAYOUT = {
   tinedit: { large: ['surface.edit-boundary'], small: ['surface.tin-tri', 'surface.tin-add', 'surface.tin-rm'] },   // 0.13.1 s-2582: the rest under the group's arrow
   terrains: { large: ['surface.terrains'], small: ['surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours'] },
   surfaceview: { large: ['surface.triangles'], small: [] },   // FX.845
+  styles: { large: ['surface.element-styles'], small: [] },   // s-3194: Home
   analyze: { large: ['surface.grades'], small: ['surface.measure', 'surface.eg-earthwork', 'surface.eg-progress'] },
   sitedesign: { large: ['design.pad'], small: ['surface.parking', 'surface.fences', 'surface.ramp'] },
   features: { large: ['surface.feature'], small: ['surface.feature-groups'] },
-  corridors: { large: ['surface.corridors'], small: ['surface.corridor-templates', 'surface.offset-alignment'] },
+  corridors: { large: ['surface.corridors'], small: ['surface.corridor-templates', 'surface.offset-alignment', 'surface.intersection-corridors', 'surface.curve-return'] },
   roadrail: { large: ['surface.geo-road'], small: ['surface.geo-rail', 'surface.eg-route'] },
   drainagegrp: { large: ['design.pipe'], small: ['surface.eg-rain', 'surface.eg-pond', 'surface.river'] },
   utilitiesgrp: { large: ['surface.utilities'], small: ['surface.util-run', 'surface.water'] },
   review: { large: ['surface.issues'], small: [] },
   // FX.801 (s-2347): the Geometry tab's groups (input-civilcraft.js GEOMETRY_RIBBON)
-  points: { large: ['surface.design-point'], small: ['surface.point-groups', 'surface.station-offset', 'surface.create-points', 'survey.inverse', 'survey.best-fit', 'surface.table-points', 'surface.table-parcels', 'surface.table-courses'] },   // 0.13.1 s-2578
+  points: { large: ['surface.design-point'], small: ['surface.point-groups', 'surface.station-offset', 'surface.create-points', 'survey.inverse', 'survey.best-fit', 'survey.transform-points', 'surface.table-points', 'surface.table-parcels', 'surface.table-courses', 'surface.coord-grid'] },   // 0.13.1 s-2578
   alignments: { large: ['design.alignment'], small: ['design.alignment-from-line', 'surface.parcel-row'] },
   profiles: { large: ['design.profile'], small: ['design.pvi-add'] },
   sections: { large: ['surface.sections'], small: ['surface.free-section', 'surface.section-lines', 'surface.sample-lines'] },
   exchange: { large: ['export.landxml'], small: ['gis.import', 'gis.export'] },
-  drawshapes: { large: ['cvdraw.line'], small: ['cvdraw.polyline', 'cvdraw.arc', 'cvdraw.tarc', 'cvdraw.circle', 'cvdraw.rect'] },   // 0.14 FX.958: the Drawing tab
+  drawshapes: { large: ['cvdraw.line'], small: ['cvdraw.polyline', 'cvdraw.arc', 'cvdraw.tarc', 'cvdraw.circle', 'cvdraw.rect', 'cvdraw.sectline'] },   // 0.14 FX.958: the Drawing tab
   modifyshapes: { large: ['cvdraw.move'], small: ['cvdraw.copy', 'cvdraw.rotate', 'cvdraw.offset', 'cvdraw.fillet'] },
   traceshapes: { large: ['cvdraw.to-feature'], small: ['cvdraw.to-pad', 'cvdraw.to-parcel'] },
   featurelines: { large: ['surface.fl-terrain'], small: ['surface.fl-group', 'surface.fl-offset', 'surface.fl-slope'] },   // FX.802 (s-2459): the rest under the group's arrow
   clipboard: { large: ['edit.paste'], small: ['edit.cut', 'edit.copy', 'edit.paste-in-place', 'edit.duplicate', 'edit.delete'] },
   selection: { large: ['view.select'], small: ['edit.select-all', 'edit.select-none'] },
-  export: { large: ['export.dxf'], small: ['export.dwg', 'export.ifc'] },   // FX.801: LandXML moved to Geometry
+  export: { large: ['export.dxf'], small: ['export.dwg', 'export.ifc', 'export.machine', 'export.render'] },   // FX.801: LandXML moved to Geometry
   measure: { large: ['surface.measure'], small: ['measure.two-point', 'measure.station', 'measure.labels', 'measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.label-bearing'] },   // 0.12 SU.2032
 };
 const SKIP = new Set(['surface.landscape', 'surface.powerlines']);   // the Workspace group switches workspaces on the ribbon
@@ -66,8 +67,8 @@ const TOOLBOX = [   // [label key, [ids]] — the drawing tools; workspaces foll
   ['input.grp.surface', ['surface.breakline', 'surface.boundary', 'surface.feature', 'surface.mass', 'surface.ground-contours', 'surface.river', 'surface.ramp', 'surface.sections', 'surface.free-section', 'surface.grades']],
   ['input.grp.design', ['design.alignment', 'design.alignment-from-line', 'design.pad', 'design.pipe', 'design.profile']],
   ['input.grp.view', ['view.select', 'view.fit', 'view.view3d', 'surface.measure', 'measure.two-point', 'measure.station']],   // + measure: 0.12 SU.2032
-  ['input.grp.measure', ['measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.label-bearing', 'survey.inverse', 'survey.best-fit', 'measure.labels']],   // 0.12 SU.2032
-  ['input.grp.drawing', ['cvdraw.line', 'cvdraw.polyline', 'cvdraw.arc', 'cvdraw.tarc', 'cvdraw.circle', 'cvdraw.rect', 'cvdraw.move', 'cvdraw.copy', 'cvdraw.rotate', 'cvdraw.offset', 'cvdraw.fillet', 'cvdraw.to-feature', 'cvdraw.to-pad', 'cvdraw.to-parcel']],   // 0.14 FX.958
+  ['input.grp.measure', ['measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.label-bearing', 'survey.inverse', 'survey.best-fit', 'survey.transform-points', 'measure.labels']],   // 0.12 SU.2032
+  ['input.grp.drawing', ['cvdraw.line', 'cvdraw.polyline', 'cvdraw.arc', 'cvdraw.tarc', 'cvdraw.circle', 'cvdraw.rect', 'cvdraw.sectline', 'cvdraw.move', 'cvdraw.copy', 'cvdraw.rotate', 'cvdraw.offset', 'cvdraw.fillet', 'cvdraw.to-feature', 'cvdraw.to-pad', 'cvdraw.to-parcel']],   // 0.14 FX.958
 ];
 // ORS4 menu (owner 2026-11-27): File, Edit, View and the workspace switcher come first. The drawing groups show where the classic toolbar shows
 // them: Surface in Civil and Power lines, Design in Civil; View and the measure tools everywhere; each workspace's own groups in it alone.
@@ -264,7 +265,7 @@ export function mountCivilWorkspace({ root }) {
     const hasEg = p.points.length >= 3 || !!st.surface?.tin, hasFg = (st.pads || []).length > 0;
     const als = (st.alignments || []).map((a) => [a.id, a.name]);
     const ls = root.querySelector('[data-cmd="ls-sheets"]'), pl = root.querySelector('[data-cmd="pl-sheets"]');
-    const tns = (st.terrains || []).map((x) => [x.id, x.name]), fgs = (st.featureGroups || []).map((x) => [x.id, x.name]);   // 0.13 FX.777: terrains, corridors and feature groups
+    const tns = (st.terrains || []).map((x) => [x.id, x.name]), fgs = (st.featureGroups || []).map((x) => [x.id, x.name, x.ix ? x.members.filter((m) => /^(oa|rt)/.test(m.id)).map((m) => [m.id, (/^rt/.test(m.id) ? st.curveReturns : st.offsetAlignments)?.find((q) => q.id === m.id)?.name || '?']) : null, c.sel?.id === x.id || !!x.ix && c.sel?.kind === 'offalign' && c.sel.id]);   // 0.13 FX.777: terrains, corridors and feature groups
     const cors = (c.corridors?.list?.() || p.corridorEntries().map((e) => ({ key: e.key, alignment: e.a.id, alignmentName: e.a.name, name: e.main ? e.a.name : (e.c.name || e.key), on: true }))).map((e) => [e.key, e.alignment, e.name, e.alignmentName, e.on, e.ref ? e.ref.file : '']);   // 0.13 FX.780: every corridor, under its alignment
     const ofs = (c.offsetAlignments?.list?.() || []).map((x) => [x.rec.id, x.rec.parent, x.rec.name, x.parent?.name || '', x.rec.on !== false]);   // 0.13 WB.11: offset alignments, under their parent
     const sig = JSON.stringify([shown, hasEg, hasFg, als, c.sel?.kind === 'alignment' || c.sel?.kind === 'offalign' ? c.sel.id : null, !!ls, why(pl), tns, fgs, cors, ofs, c.terrains?.current?.(), c.featureGroups?.current?.()]);
@@ -306,7 +307,9 @@ export function mountCivilWorkspace({ root }) {
     ], () => { if (!window.ccState?.select([{ kind: 'alignment', id: aid }])) c.select({ kind: 'alignment', id: aid }); }, c.sel?.kind === 'alignment' && c.sel.id === aid);
     const corridors = [...new Set([...cors.map((q) => q[1]), ...ofs.map((q) => q[1])])].map((aid) => { const mine = cors.filter((q) => q[1] === aid), a0 = mine[0] || [0, aid, 0, (ofs.find((q) => q[1] === aid) || [])[3]], mo = ofs.filter((q) => q[1] === aid); return el('li', { className: 'cv-ws-pb-sub', 'data-cv-pb-corridors-of': aid }, el('span', { className: 'cv-ws-pb-sublabel' }, a0[3] + (a0[5] ? ' (' + t('co.badge') + ')' : '')), el('ul', {}, [...mine.map(corridorLi), ...mo.map(offLi)])); });   // WB.11: the offset alignments are listed here too
     for (const li of alignments) { const id = li.firstChild.getAttribute('data-cv-pb-alignment'), mine = ofs.filter((q) => q[1] === id); if (mine.length) li.append(el('ul', { 'data-cv-pb-offsets-of': id }, mine.map(offLi))); }
-    const groups = fgs.map(([id, name]) => rich(name, 'data-cv-pb-group', id, () => c.featureGroups?.browserActions?.(id) || [], () => { c.featureGroups?.focus?.(id, { zoom: true }); }, c.featureGroups?.current?.() === id));
+    /** s-3311: an intersection corridor's offset alignments and curve returns, under it. */
+    const withKids = (kids, li) => { if (kids?.length) li.append(el('details', { className: 'cv-ws-pb-kids', 'data-cv-pb-kids': '' }, el('summary', {}, t('ix.pb.parts', { n: kids.length })), el('ul', {}, kids.map(([id, name]) => offLi([id, null, name, null, true]))))); return li; };
+    const groups = fgs.map(([id, name, kids]) => withKids(kids, rich(name, 'data-cv-pb-group', id, () => c.featureGroups?.browserActions?.(id) || [], () => { c.featureGroups?.focus?.(id, { zoom: true }); }, c.featureGroups?.current?.() === id)));
     browser.replaceChildren(group(t('cv.ws.pb.sitesurfaces'), surfaces, t('cv.ws.pb.surfaces.none')), group(t('cv.ws.pb.terrains'), terrains, t('cv.ws.pb.terrains.none')), group(t('cv.ws.pb.corridors'), corridors, t('cv.ws.pb.corridors.none'), cors.length + ofs.length), group(t('cv.ws.pb.groups'), groups, t('cv.ws.pb.groups.none')), group(t('cv.ws.pb.alignments'), alignments, t('cv.ws.pb.alignments.none')),
       group(t('cv.ws.pb.sheets'), sheets, t('cv.ws.pb.sheets.none')));
   }

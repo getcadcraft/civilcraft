@@ -43,7 +43,7 @@ Each reference becomes one survey point at its insertion point. Only references 
 
 ## Levels written as text, and the check
 
-Spot levels written as text (or in a block attribute that is not a survey point block) are not linework. The **Survey levels and check** section can take them as survey points, and lists what looks wrong with the drawing: units, coordinate system, distance from zero, flat contours, odd levels, doubled points. See [Check a survey drawing on import](topic:survey-check).
+Spot levels written as text (or in a block attribute that is not a survey point block) are not linework. The **Survey levels and check** section can take them as survey points, and lists what looks wrong with the drawing: units, coordinate system, distance from zero, flat contours, odd levels, doubled points. Its {{ui:Layers with levels}} list takes only the layers you tick, and {{ui:Keep as a surface of its own}} makes the levels a separate named surface. See [Check a survey drawing on import](topic:survey-check).
 
 ## How the drawing is read
 

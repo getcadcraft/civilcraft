@@ -145,5 +145,28 @@ section('untrusted settings and the project file');
   near(SW.sewerFlows(net2, 'm').pipes.get(net2.pipes.find((q) => q.name === 'EXMH2-HC018').id).Q * 1000, 286.8, 0.05, 'and reopened, the last pipe still carries 286.8 L/s');
 }
 
+section('a typed pipe slope and length (MW.1260)');
+{
+  const PI = await mod('pipes.js');
+  const S = (id, x, y = 0) => ({ id, name: id, x, y, rim: 110, sumpDepth: 0, dia: 48 });
+  const net = { name: 'n', type: 'storm', rules: { minSlope: 0.005, minCover: 2, minDrop: 0.1 }, structures: [S('a', 0), S('b', 100), S('c', 100, 80), S('d', 160)],
+    pipes: [{ id: 'p1', name: 'P1', from: 'a', to: 'b', dia: 12, invUp: 105, invDn: 103 }, { id: 'p2', name: 'P2', from: 'b', to: 'c', dia: 12, invUp: 102.8, invDn: 102 }] };
+  const s = PI.setPipeSlope(net, 'p1', 1);
+  near(s.net.pipes[0].invDn, 104, 1e-12, '1 %: the lower invert is upper − 1');
+  ok(s.net.pipes[0].invUp === 105 && s.net.structures[1].x === 100, 'upper invert and length unchanged');
+  const low = PI.setPipeSlope(net, 'p1', 0.1);
+  ok(PI.analyzeNetwork(low.net, null).problems.some((q) => q.id === 'p1'), 'under the least slope: taken and listed');
+  ok(PI.setPipeSlope({ ...net, pipes: [{ ...net.pipes[0], invUp: null }] }, 'p1', 1).problem === 'noinv', 'refused with no upper invert');
+  const l = PI.setPipeLength(net, 'p1', 140);
+  ok(!l.problem && l.net.structures[1].x === 140 && l.net.structures[1].y === 0, 'the lower structure moves along the pipe');
+  near(l.net.pipes[0].invDn, 105 - 0.02 * 140, 1e-9, 'the slope is kept');
+  near(PI.analyzeNetwork(l.net, null).pipes.get('p2').len, Math.hypot(40, 80), 1e-9, 'its other pipe follows');
+  ok(l.net.pipes[1].invUp === 102.8, 'other pipes keep their inverts');
+  ok(PI.setPipeLength(net, 'p1', 0).problem === 'length' && PI.setPipeLength(net, 'p1', -5).problem === 'length', 'not positive: refused');
+  const x = PI.setPipeLength(net, 'p1', 200);
+  ok(x.problem === 'crosses' && x.other.id === 'd', 'refused across another structure');
+  ok(net.structures[1].x === 100 && net.pipes[0].invDn === 103, 'the network given is never changed');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

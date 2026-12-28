@@ -29,6 +29,7 @@ export function restation(state, alignmentId, delta) {
     for (const nv of c.named || []) for (const r of nv.rows || []) { mv(r, 'sta0'); mv(r, 'sta1'); }
     for (const rate of c.pc?.rates || []) for (const r of rate.rows || []) mv(r, 'sta');
   }
+  for (const rate of a.superTable?.rates || []) for (const r of rate.rows || []) mv(r, 'sta');
   for (const o of state.offsetAlignments || []) {
     if (o.parent !== alignmentId) continue;
     mv(o, 'from'); mv(o, 'to');

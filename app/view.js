@@ -15,6 +15,7 @@
  * follows the zoom without rebuilding on every wheel step. Colours come from the page's theme tokens.
  */
 
+import { paintLargeFill, LARGE_FILL } from './fill-raster.js';
 import { isStyled, paintStyled } from './parcel-styles.js';
 import { markerShape } from './point-markers.js';   // 0.15: point groups' markers
 import { strokeCrosses } from './points-paint.js';   // PERF.81
@@ -125,7 +126,8 @@ export class PlanView {
     const under = [], over = [];   // 0.15 MW.840: fills and hatches under the linework, outlines in their style's color or weight over it
     const P = (layer) => { let p = byLayer.get(layer); if (!p) byLayer.set(layer, (p = new Path2D())); return p; };
     for (const it of sc.items) {
-      if (isStyled(it)) (it.kind === 'fill' || it.kind === 'segs' ? under : over).push(it);
+      if (it.kind === 'segs' && it.color === undefined) { const p = P(it.layer); for (const g of it.segs) { p.moveTo(g[0] - ox, g[1] - oy); p.lineTo(g[2] - ox, g[3] - oy); } }   // lines in their layer's color (the coordinate grid)
+      else if (isStyled(it)) (it.kind === 'fill' || it.kind === 'segs' ? under : over).push(it);
       else if (it.kind === 'poly') {
         const p = it.dashed ? (dashed.push({ layer: it.layer, pts: it.pts, closed: !!it.closed }), null) : P(it.layer);
         if (!p) continue;
@@ -231,7 +233,8 @@ export class PlanView {
     }
     // elevation bands under the linework
     const bands = this.src.bands?.();
-    if (bands?.length) {
+    if (bands?.length > LARGE_FILL && bands.large) paintLargeFill(ctx, this, bands, this.dark ? 0.55 : 0.6);   // a very large slope direction fill: fill-raster.js
+    else if (bands?.length) {
       this.worldTransform(ctx);
       const ox = this.origin.x, oy = this.origin.y;
       const byColor = new Map();

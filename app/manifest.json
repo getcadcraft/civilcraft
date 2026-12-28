@@ -18,7 +18,11 @@
     "@noble/hashes/": "/assets/vendor/noble-hashes/2.4.0/",
     "@noble/ciphers/": "/assets/vendor/noble-ciphers/2.4.0/",
     "pdfjs-dist": "/assets/vendor/pdfjs/6.3.289/build/pdf.min.mjs",
-    "web-e57/": "/assets/vendor/web-e57/1.2.0/"
+    "web-e57/": "/assets/vendor/web-e57/1.2.0/",
+    "three-gpu-pathtracer": "/assets/vendor/three-gpu-pathtracer/0.0.26/index.module.js",
+    "three-mesh-bvh": "/assets/vendor/three-mesh-bvh/0.9.15/index.module.js",
+    "three/examples/jsm/postprocessing/Pass.js": "/assets/vendor/three-gpu-pathtracer/0.0.26/three-addons/Pass.js",
+    "oidn-weights": "/assets/vendor/oidn-weights/2.3.0/rt_hdr_alb_nrm_small.tza"
   },
   "pdfWorker": "/assets/vendor/pdfjs/6.3.289/build/pdf.worker.min.mjs",
   "phone": { "hint": "[data-toolhint]" },
@@ -54,5 +58,6 @@
   },
   "hardware": true,
   "problems": true,
-  "engines": true
+  "engines": true,
+  "addons": "own"
 }

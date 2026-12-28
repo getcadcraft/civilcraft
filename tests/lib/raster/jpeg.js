@@ -41,7 +41,7 @@ function huff(counts, symbols) {   // canonical Huffman: lookup by (length, code
   return { maxcode, valptr, mincode, symbols };
 }
 
-export function readJpeg(bytes) {
+export function readJpeg(bytes, { rgb = false } = {}) {   // rgb: three components are stored as red, green, blue (JPEG inside a TIFF)
   const b = bytesOf(bytes);
   if (b.length > MAX_BYTES) refuse('too_big');
   if (!isJpeg(b)) refuse('not_jpeg');
@@ -86,7 +86,7 @@ export function readJpeg(bytes) {
       if (!frame) refuse('damaged');
       const ns = seg[0], scan = [];
       for (let c = 0; c < ns; c++) { const cc = frame.comps.find((x) => x.id === seg[1 + c * 2]); if (!cc) refuse('damaged'); cc.td = seg[2 + c * 2] >> 4; cc.ta = seg[2 + c * 2] & 15; scan.push(cc); }
-      return decodeScan(b, i + 2 + len, frame, scan, qt, dc, ac, ri, adobe);
+      return decodeScan(b, i + 2 + len, frame, scan, qt, dc, ac, ri, rgb ? 0 : adobe);
     }
     i += 2 + len;
   }

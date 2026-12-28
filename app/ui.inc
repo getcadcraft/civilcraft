@@ -38,6 +38,8 @@ $__tools = [
         ['dwg', 'file-earmark-ruled', Lang::t('ui.tb.dwgdxf'), Lang::t('ui.tb.dwgdxf.title')],   // 0.7.1 71.24 (owner): one DWG / DXF button, the dialog asks the format (DXF keeps its command: the dialog's [data-cmd="dxf"])
         ['pdf', 'printer', Lang::t('ui.tb.pdf'), Lang::t('ui.tb.pdf.title')],
         ['ifc', 'boxes', Lang::t('ui.tb.ifc'), Lang::t('ui.tb.ifc.title')],   // 0.7.1 71.24: the project as IFC 4.3 / 4 / 2x3, .ifc in (ifc-civil-ui.js)
+        ['machine', 'truck-flatbed', Lang::t('ui.tb.machine'), Lang::t('ui.tb.machine.title')],   // MW.1324
+        ['render', 'camera', Lang::t('ui.tb.render'), Lang::t('ui.tb.render.title')],   // Render a picture of the 3D site (render-civil.js)
     ],
     'Surface' => [   // i18n-ignore: the group's key (also its aria-label and data-group-menu); the visible name is ui.tb.group.*
         ['breakline', 'bezier2', Lang::t('ui.tb.breakline'), Lang::t('ui.tb.breakline.title')],
@@ -76,6 +78,7 @@ $__more = [
         ['gis-table', Lang::t('gist.tb'), Lang::t('gist.tb.title'), '', 'menuitem'],   // 0.9 SU.1080 round 2: attribute table (gis-table-ui.js)
         ['scan-start', Lang::t('scanin.cmd'), Lang::t('scanin.cmd.title'), '', 'menuitem'],   // Super 0.1: Start from a scan (scan-start-ui.js)
         ['feature', Lang::t('toolbar.feature'), Lang::t('toolbar.feature.title'), 'L', 'menuitemcheckbox'],
+        ['dw-sectline', Lang::t('dw.cmd.sectline'), Lang::t('dw.tip.sectline'), '', 'menuitemcheckbox'],   // s-3194: section lines (drawing-ui.js)
         ['dw-line', Lang::t('dw.cmd.line'), Lang::t('dw.tip.line'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-polyline', Lang::t('dw.cmd.polyline'), Lang::t('dw.tip.polyline'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-arc', Lang::t('dw.cmd.arc'), Lang::t('dw.tip.arc'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
@@ -106,12 +109,19 @@ $__more = [
         ['fl-offset', Lang::t('flt.cmd.fl-offset'), Lang::t('flt.tip.fl-offset'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
         ['fl-slope', Lang::t('flt.cmd.fl-slope'), Lang::t('flt.tip.fl-slope'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
         ['fl-long', Lang::t('flt.cmd.fl-long'), Lang::t('flt.tip.fl-long'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-drape', Lang::t('flt.cmd.fl-drape'), Lang::t('flt.tip.fl-drape'), '', 'menuitem'],   // 0.17 s-3311
+        ['fl-update', Lang::t('flt.cmd.fl-update'), Lang::t('flt.tip.fl-update'), '', 'menuitem'],
+        ['fl-quickft', Lang::t('flt.cmd.fl-quickft'), Lang::t('flt.tip.fl-quickft'), '', 'menuitem'],   // s-3311 (feature-quick-ui.js)
+        ['fl-boundary', Lang::t('flt.cmd.fl-boundary'), Lang::t('flt.tip.fl-boundary'), '', 'menuitem'],   // s-3311 (feature-quick-ui.js)
         ['fl-team', Lang::t('flt.cmd.fl-team'), Lang::t('flt.tip.fl-team'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-flatten', Lang::t('flt.cmd.fl-flatten'), Lang::t('flt.tip.fl-flatten'), '', 'menuitem'],
+        ['fl-elevpoint', Lang::t('flt.cmd.fl-elevpoint'), Lang::t('flt.tip.fl-elevpoint'), '', 'menuitem'],
         ['design-point', Lang::t('dp.tb'), Lang::t('dp.tb.title'), '', 'menuitemcheckbox'],   // 0.12 CV.7: the Design point tool (design-points-ui.js)
         ['parcel-row', Lang::t('pc.row.tb'), Lang::t('pc.row.tb.title'), '', 'menuitem'],   // MW.836: a right of way parcel along an alignment (parcels-ui.js)
         ['table-parcels', Lang::t('ptb.tb.parcels'), Lang::t('ptb.tb.parcels.title'), '', 'menuitem'],   // 0.15 MW.835: tables on the plan (plan-tables-ui.js)
         ['table-courses', Lang::t('ptb.tb.courses'), Lang::t('ptb.tb.courses.title'), '', 'menuitem'],
         ['table-points', Lang::t('ptb.tb.points'), Lang::t('ptb.tb.points.title'), '', 'menuitem'],
+        ['coord-grid', Lang::t('cg.tb'), Lang::t('cg.tb.title'), '', 'menuitem'],   // the Coordinate grid dialog (coord-grid-ui.js)
         ['point-groups', Lang::t('pg.tb'), Lang::t('pg.tb.title'), '', 'menuitem'],   // 0.12 CV.8: the Point groups dialog (point-groups-ui.js)
         ['element-styles', Lang::t('es.tb'), Lang::t('es.tb.title'), '', 'menuitem'],   // s-3037: element styles (element-styles-ui.js)
         ['sections', Lang::t('toolbar.sections'), Lang::t('toolbar.sections.title'), 'X', 'menuitemcheckbox'],
@@ -126,6 +136,7 @@ $__more = [
         ['feature-groups', Lang::t('fg.tb'), Lang::t('fg.tb.title'), '', 'menuitem'],   // 0.13 FX.777: feature groups (feature-groups-ui.js)
         ['corridors', Lang::t('co.tb'), Lang::t('co.tb.title'), '', 'menuitem'],   // 0.13 FX.780: corridors as objects (corridors-ui.js)
         ['surface-volume', Lang::t('sv.tb'), Lang::t('sv.tb.title'), '', 'menuitem'],   // MW.284: Volumes, Between two surfaces (surface-volume-ui.js)
+        ['offset-surface', Lang::t('xs.offset.tb'), Lang::t('xs.offset.tb.title'), '', 'menuitem'],   // MW.1222: a copy of a surface raised or lowered (surface-offset-ui.js)
         ['edit-boundary', Lang::t('sb.tb'), Lang::t('sb.tb.title'), '', 'menuitem'],
         ['remove-boundary', Lang::t('sb.cmd.rm'), Lang::t('sb.cmd.rm.title'), '', 'menuitem'],   // 0.15 FX.1072: take the boundary off the surface (surface-edit-ui.js)
         ['extract-boundary', Lang::t('sb.cmd.ex'), Lang::t('sb.cmd.ex.title'), '', 'menuitem'],   // 0.15 FX.1072: make a boundary from the surface's outer edge   // 0.13.1 s-2582: select the surface boundary: move, add and take out corners (surface-edit-ui.js)
@@ -138,6 +149,8 @@ $__more = [
         ['sf-reset', Lang::t('se.tb.reset'), Lang::t('se.tb.reset.title'), '', 'menuitem'],
         ['station-offset', Lang::t('ci.tb'), Lang::t('ci.tb.title'), '', 'menuitemcheckbox'],   // 0.13.1 s-2578: Station and offset input (station-offset-ui.js)
         ['offset-alignment', Lang::t('oa.tb'), Lang::t('oa.tb.title'), '', 'menuitem'],   // 0.13 WB.11: offset alignments (offset-alignment-ui.js)
+        ['intersection-corridors', Lang::t('ix.tb'), Lang::t('ix.tb.title'), '', 'menuitem'],   // s-3311: intersection corridors (intersection-ui.js)
+        ['curve-return', Lang::t('cret.tb'), Lang::t('cret.tb.title'), '', 'menuitem'],   // s-3311: a curve return between two lines
         ['alignment-from-line', Lang::t('alfl.tb'), Lang::t('alfl.tb.title'), '', 'menuitem'],   // MW.172: an alignment from a feature line or a layer's line (alignment-from-line-ui.js)
         ['surface-merge', Lang::t('mg.tb'), Lang::t('mg.tb.title'), '', 'menuitem'],   // 0.12 #2167: merge order and clip boundaries (merge-ui.js)
         ['water', Lang::t('wm.tb'), Lang::t('wm.tb.title'), '', 'menuitem'],   // 0.8 LC.16: water mains (water-ui.js)
@@ -177,6 +190,7 @@ $__more = [
         ['label-bearing', Lang::t('mt.cmd.label-bearing'), Lang::t('mt.cmd.label-bearing.title'), '', 'menuitem'],   // 0.15 s-2732: bearing / azimuth labels on lines (measure-tools-ui.js)
         ['inverse', Lang::t('sy.cmd.inverse'), Lang::t('sy.cmd.inverse.title'), '', 'menuitemcheckbox'],   // 0.15 s-2732: the inverse between two points (survey-tools-ui.js)
         ['best-fit', Lang::t('sy.cmd.best-fit'), Lang::t('sy.cmd.best-fit.title'), '', 'menuitemcheckbox'],   // 0.15 s-2732: best fit of points to a line or a curve (survey-tools-ui.js)
+        ['transform-points', Lang::t('xf.tb'), Lang::t('xf.tb.title'), '', 'menuitem'],   // s-3133: least-squares transformations (transform-fit-ui.js)
         ['labels', Lang::t('mt.cmd.labels'), Lang::t('mt.cmd.labels.title'), '', 'menuitem'],
     ],
 ];
@@ -329,6 +343,7 @@ $__more = [
         <div class="cv-es-check"><label><input type="checkbox" data-show="labels"> <?= Lang::e('ui.show.labels') ?></label><select class="cv-select" data-es-part="labels" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.labels') ?>"></select></div>
         <div class="cv-es-check"><label><input type="checkbox" data-show="triangles"> <?= Lang::e('ui.show.triangles') ?></label><select class="cv-select" data-es-part="triangles" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.triangles') ?>"></select></div>
         <label><input type="checkbox" data-show="bands"> <?= Lang::e('ui.show.bands') ?></label>
+        <label title="<?= Lang::e('ui.show.aspect.title') ?>"><input type="checkbox" data-show="aspect"> <?= Lang::e('ui.show.aspect') ?></label>
         <label title="<?= Lang::e('sx.su914.show.title') ?>"><input type="checkbox" data-show="cutfill"> <?= Lang::e('sx.su914.show') ?></label>
         <div class="cv-es-check"><label><input type="checkbox" data-show="slopes"> <?= Lang::e('ui.show.slopes') ?></label><select class="cv-select" data-es-part="slopes" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.slopes') ?>"></select></div>
         <div class="cv-es-check"><label><input type="checkbox" data-show="points"> <?= Lang::e('ui.show.points') ?></label><select class="cv-select" data-es-part="points" aria-label="<?= Lang::e('es.field') ?>: <?= Lang::e('ui.show.points') ?>"></select></div>
@@ -341,6 +356,7 @@ $__more = [
         <label title="<?= Lang::e('ui.show.construction.title') ?>"><input type="checkbox" data-show="construction"> <?= Lang::e('ui.show.construction') ?></label>
         <label title="<?= Lang::e('ui.show.text.title') ?>"><input type="checkbox" data-show="textLabels"> <?= Lang::e('ui.show.text') ?></label>
         <label title="<?= Lang::e('ui.show.dimensions.title') ?>"><input type="checkbox" data-show="dimensions"> <?= Lang::e('ui.show.dimensions') ?></label>
+        <label title="<?= Lang::e('cg.check.title') ?>"><input type="checkbox" data-cg-check> <?= Lang::e('cg.check') ?></label>
       </fieldset>
       <div class="cv-actions"><button type="button" class="btn-line btn-sm-cc" data-es-prefs="surface"><i class="bi bi-sliders" aria-hidden="true"></i> <?= Lang::e('es.prefs') ?></button></div>
       <div class="cv-legend" data-legend hidden></div>
@@ -499,7 +515,7 @@ $__more = [
       <div class="cv-dlg-body">
         <p class="cv-note"><?= Lang::e('ui.saveas.note') ?></p>
         <ul class="cv-saveas" style="list-style:none;margin:0;padding:0;display:grid;gap:.375rem">
-          <?php foreach ([['save', 'save', 'native'], ['save-older', 'clock-history', 'older'], ['landxml', 'filetype-xml', 'landxml'], ['dwg', 'file-earmark-ruled', 'dwg'], ['pdf', 'printer', 'pdf'], ['ifc', 'boxes', 'ifc']] as [$__c, $__i, $__k]) { ?>
+          <?php foreach ([['save', 'save', 'native'], ['save-older', 'clock-history', 'older'], ['landxml', 'filetype-xml', 'landxml'], ['dwg', 'file-earmark-ruled', 'dwg'], ['pdf', 'printer', 'pdf'], ['ifc', 'boxes', 'ifc'], ['machine', 'truck-flatbed', 'machine']] as [$__c, $__i, $__k]) { ?>
           <li><button type="button" class="btn-line btn-sm-cc" style="width:100%;text-align:left" data-cmd="<?= $__c ?>" data-saveas-opt><i class="bi bi-<?= $__i ?>" aria-hidden="true"></i> <strong><?= Lang::e('ui.saveas.' . $__k) ?></strong> <span class="cv-note"><?= Lang::e('ui.saveas.' . $__k . '.d') ?></span></button></li>
           <?php } ?>
         </ul>

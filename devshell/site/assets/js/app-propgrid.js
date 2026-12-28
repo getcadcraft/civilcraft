@@ -78,7 +78,7 @@
     }
     if (o.type === 'select') {
       o.options = (Array.isArray(r.options) ? r.options : []).slice(0, 500).map(function (x) {
-        return x && typeof x === 'object' ? { value: String(x.value), label: String(x.label != null ? x.label : x.value).slice(0, 200) } : { value: String(x), label: String(x) };
+        return x && typeof x === 'object' ? { value: String(x.value), label: String(x.label != null ? x.label : x.value).slice(0, 200), disabled: !!x.disabled, title: x.title ? String(x.title).slice(0, 400) : '' } : { value: String(x), label: String(x) };
       });
     }
     if (o.type === 'text') o.maxLength = r.maxLength > 0 ? Math.min(+r.maxLength, 4000) : 500;
@@ -168,7 +168,7 @@
       } else if (r.type === 'select') {
         var se = field('select'); se.className = 'pg-input pg-select'; se.disabled = ro;
         if (r.mixed) { var o0 = el('option', '', T('shell.propgrid.varies')); o0.value = ''; o0.disabled = true; se.appendChild(o0); }
-        r.options.forEach(function (x) { var o = el('option', '', x.label); o.value = x.value; se.appendChild(o); });
+        r.options.forEach(function (x) { var o = el('option', '', x.label); o.value = x.value; if (x.disabled) o.disabled = true; if (x.title) o.title = x.title; se.appendChild(o); });
         se.value = r.mixed ? '' : String(r.value);
         se.addEventListener('change', function () { emit(r, se.value); });
         wrap.appendChild(se); c.focusEl = se;
@@ -280,7 +280,7 @@
           b.setAttribute('aria-label', T('shell.propgrid.group', { category: k, n: by[k].length }));
           b.append(icon(open ? 'chevron-down' : 'chevron-right'), el('span', 'pg-cat-n', k), el('span', 'pg-cat-c', String(by[k].length)));
           var rs = el('div', 'pg-rows'); rs.id = rid; rs.setAttribute('role', 'group'); rs.setAttribute('aria-label', k); rs.hidden = !open;
-          b.addEventListener('click', function () { toggle(k, !(saved.collapsed[k] !== true)); });
+          b.addEventListener('click', function () { toggle(k, saved.collapsed[k] !== true); });   // collapse an open group, open a closed one (FX.1339)
           b.addEventListener('keydown', function (e) {
             var hs = [].slice.call(list.querySelectorAll('.pg-cat-b')), j = hs.indexOf(b);
             if (e.key === 'ArrowDown' && hs[j + 1]) hs[j + 1].focus();
@@ -289,9 +289,11 @@
             else if (e.key === 'ArrowLeft' && b.getAttribute('aria-expanded') === 'true') toggle(k, true, true);
             else if (e.key === 'Home') hs[0].focus();
             else if (e.key === 'End') hs[hs.length - 1].focus();
+            else if (e.key === 'Enter' || e.key === ' ') b.click();   // the apps take Enter and Space (repeat command, pan): the toolbar does the same
             else return;
             e.preventDefault(); e.stopPropagation();   // the apps pan with arrow keys
           });
+          b.addEventListener('keyup', function (e) { if (e.key === ' ') e.preventDefault(); });   // Firefox clicks a button on Space's keyup: never twice
           h.appendChild(b); sec.append(h, rs);
           by[k].forEach(function (r) { addRow(rs, r); });
           list.appendChild(sec);

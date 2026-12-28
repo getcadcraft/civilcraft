@@ -18,9 +18,9 @@ import { UsdBuilder, V } from './usd/index.js';
 const METERS_PER = { ft: 1200 / 3937, m: 1 };
 const GROUP_OF = (key) => (/^(eg|fg|tin|surface)/.test(key) ? 'Terrain' : /pipe|struct|network/.test(key) ? 'Drainage' : /pad|grad|daylight/.test(key) ? 'Grading' : /corridor/.test(key) ? 'Corridors' : 'Other');
 
-export function siteUsd(scene, { format = 'usda', name = 'site', crs = null } = {}) {
+export function siteUsd(scene, { format = 'usda', name = 'site', crs = null, up = 'z' } = {}) {
   const k = METERS_PER[scene.units] || 1, e = scene.exag || 1;
-  const b = new UsdBuilder({ app: 'CivilCraft', source: name, doc: name });
+  const b = new UsdBuilder({ app: 'CivilCraft', source: name, doc: name, upAxis: up === 'y' ? 'Y' : 'Z' });   // MW.1695
   const report = { meshes: 0, lines: 0, points: 0 };
   const o = scene.origin || { x: 0, y: 0, z: 0 };
   const site = b.group(b.root, 'Site_' + (name || 'site'), { kind: 'assembly', displayName: name || 'Site', matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, o.x * k, o.y * k, o.z * k, 1] });

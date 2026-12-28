@@ -29,12 +29,21 @@ import { fitScale, paperBy, PAPERS, scalesFor, sheetWindow, planSheet, toPdf } f
 import { writeDxf } from './dxf.js';
 import { toDxfEntities } from './scene.js';
 
+// MW.1278: a failure told to the person is also an error line in Help > Activity log
+const logged = (words) => { globalThis.ccAboutLog?.note(words, 'error'); return words; };
+
+
 export function mountFiles(ctx) {
   const { ui, view, gisLoad, buildScene, refresh, rebind, say, nativeUi, ifcUi, refocus, busy, confirmDiscard } = ctx;
 
   // Owner 2026-11-28: a file this app could not open leaves Recent files (host.recent.refused)
   const refuseHanded = async () => { try { const hf = ctx.openingFrom; if (hf) await ctx.fileHost.recent.refused(hf); } catch { /* the list stays */ } };   // openingFrom: the HostFile being opened (null for a file the page itself made)
+  /** MW.1481: the open or import is one line of Help > Activity log (name, kind, size, time). */
   async function openFile(f) {
+    const logged = globalThis.ccAboutLog?.openStep?.(f?.name, f?.size);
+    try { return await openProjectFile(f); } finally { logged?.end(); }
+  }
+  async function openProjectFile(f) {
     // 0.11 (the cap lifted): a project file streams into the point table in the Worker, never one string, so it may be as big as OPEN_JSON_MB;
     // every other file is still read whole (200 MB)
     const maxMb = /\.(civilcraft|json)$/i.test(f.name) ? OPEN_JSON_MB : 200;   // DC.130: a project is .civilcraft (or an older .json)
@@ -54,7 +63,7 @@ export function mountFiles(ctx) {
       let pre = null;
       performance.mark?.('cv-open:start');
       const onStage = (stage, q) => { if (stage === 'read' && q.of) busy(t('cv.open.reading', { file: f.name, pct: Math.min(100, Math.floor(100 * q.done / q.of)), n: q.points.toLocaleString('en-US') })); };   // 0.11: how far the read has got
-      try { pre = await parseProjectAsync(f, { max: MAX_POINTS, onStage }); } catch (err) { busy(null); say(t('cv.open.failed', { file: f.name, why: err.message })); await refuseHanded(); return; }
+      try { pre = await parseProjectAsync(f, { max: MAX_POINTS, onStage }); } catch (err) { busy(null); say(logged(t('cv.open.failed', { file: f.name, why: err.message }))); await refuseHanded(); return; }
       if (pre) { try { await openParsed(pre, f.name); } finally { busy(null); } return; }
     }
     // 0.11 PERF.33: a big LandXML file: its TIN lists (<Pnts>, <Faces>) are read in the Worker, the rest here (no Worker, or no plain list: as before)
@@ -64,7 +73,7 @@ export function mountFiles(ctx) {
       if (pre) { try { await openLandXml(pre.rest, f.name, pre.cut); } finally { busy(null); } return; }
     }
     // 0.10 PERF.20: a big text file (over 32 MB) is read in parts of 4 MB: LandXML and project files never as one string
-    try { await openText(f.size > ctx.TEXT_PARTS_FROM ? await decodePartsAsync(f) : await f.text(), f.name); } catch (err) { say(t('cad.ui.read.failed', { file: f.name, why: err.message })); await refuseHanded(); } finally { busy(null); }
+    try { await openText(f.size > ctx.TEXT_PARTS_FROM ? await decodePartsAsync(f) : await f.text(), f.name); } catch (err) { say(logged(t('cad.ui.read.failed', { file: f.name, why: err.message }))); await refuseHanded(); } finally { busy(null); }
   }
 
   async function openText(text, name, ownUnit = null) {
@@ -82,17 +91,17 @@ export function mountFiles(ctx) {
     performance.mark?.('cv-open:start');
     if (typeof text === 'string' && text.length >= PARSE_ASYNC_FROM) {   // 0.11 PERF.33: a big text (a kept copy, a host's file) is parsed in the Worker too
       let pre = null;
-      try { pre = await parseProjectAsync(text, { max: MAX_POINTS }); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; }
-      if (pre) { try { r = Project.fromJSON(pre.obj, { table: pre.table, total: pre.total }); primeFigures(r.project, pre); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; } return opened(r, name, from); }
+      try { pre = await parseProjectAsync(text, { max: MAX_POINTS }); } catch (err) { say(logged(t('cv.open.failed', { file: name, why: err.message }))); await refuseHanded(); return; }
+      if (pre) { try { r = Project.fromJSON(pre.obj, { table: pre.table, total: pre.total }); primeFigures(r.project, pre); } catch (err) { say(logged(t('cv.open.failed', { file: name, why: err.message }))); await refuseHanded(); return; } return opened(r, name, from); }
     }
-    try { r = Project.fromJSON(typeof text === 'string' ? JSON.parse(text) : parseJsonParts(text)); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; }
+    try { r = Project.fromJSON(typeof text === 'string' ? JSON.parse(text) : parseJsonParts(text)); } catch (err) { say(logged(t('cv.open.failed', { file: name, why: err.message }))); await refuseHanded(); return; }
     return opened(r, name, from);
   }
   /** 0.11 PERF.33: a project parsed in the open Worker (parseProjectAsync): the rest of the file is read by fromJSON as always. */
   async function openParsed(pre, name) {
     const from = ctx.openingFrom;
     let r;
-    try { r = Project.fromJSON(pre.obj, { table: pre.table, total: pre.total }); primeFigures(r.project, pre); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; }
+    try { r = Project.fromJSON(pre.obj, { table: pre.table, total: pre.total }); primeFigures(r.project, pre); } catch (err) { say(logged(t('cv.open.failed', { file: name, why: err.message }))); await refuseHanded(); return; }
     return opened(r, name, from);
   }
   async function opened(r, name, from) {
@@ -119,7 +128,7 @@ export function mountFiles(ctx) {
 
   async function openLandXml(text, name, cut = null) {
     let d;
-    try { d = readLandXml(text, cut ? { cut } : undefined); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; }
+    try { d = readLandXml(text, cut ? { cut } : undefined); } catch (err) { say(logged(t('cv.open.failed', { file: name, why: err.message }))); await refuseHanded(); return; }
     performance.mark?.('cv-open:parsed');
     if (!d.points.length && !d.surfaces.length && !d.alignments.length && !d.networks?.length && !d.features?.length) { say(t('cv.lx.empty', { file: name }) + (d.notes.length ? ' ' + d.notes.join(' ') : '')); await refuseHanded(); return; }
     if (!(await confirmDiscard())) return;
@@ -134,7 +143,7 @@ export function mountFiles(ctx) {
       p.state.surface.name = s0.name.slice(0, 120);
       p.state.surface.breaklines = s0.breaklines.map((b) => ({ name: b.name.slice(0, 120), pts: b.pts }));
       p.state.surface.boundary = s0.boundary;
-      if (s0.faces.length) p.state.surface.tin = { pts: s0.pts, faces: s0.faces };
+      if (s0.faces.length) p.state.surface.tin = { pts: s0.pts, faces: s0.faces, ...(s0.edges ? { edges: s0.edges } : {}) };
     }
     // civilcraft#6: the other surfaces stay in the project as extra TIN surfaces (saved with it, written back out on export)
     const rest = d.surfaces.slice(1).filter((x) => x.faces.length), flat = d.surfaces.slice(1).length - rest.length;
@@ -302,8 +311,8 @@ export function mountFiles(ctx) {
     const s = ctx.project.state, r = ctx.eg();
     if (!ctx.project.points.length && !r.surface && !s.alignments.length && !(s.features || []).some((f) => !f.construction)) { say(t('cv.export.none')); return; }
     const surfaces = [];
-    if (r.surface) surfaces.push({ name: s.surface.name || t('surface.eg'), desc: t('surface.eg'), surface: r.surface, breaklines: ctx.project.egBreaklines(), boundary: s.surface.boundary });
-    for (const x of ctx.project.extraForExport()) surfaces.push({ name: x.name, desc: t('xs.h'), surface: x.surface });   // civilcraft#6: the extra TIN surfaces
+    if (r.surface) surfaces.push({ name: s.surface.name || t('surface.eg'), desc: t('surface.eg'), surface: r.surface, breaklines: ctx.project.egBreaklines(), boundary: s.surface.boundary, marked: s.surface.tin });
+    for (const x of ctx.project.extraForExport()) surfaces.push({ name: x.name, desc: t('xs.h'), surface: x.surface, marked: x.marked });   // civilcraft#6: the extra TIN surfaces
     const g = ctx.graded();
     if (g.surface) surfaces.push({ name: t('cv.lx.proposed'), desc: t('cv.lx.proposed.desc', { n: s.pads.length }), surface: g.surface });
     const xml = writeLandXmlChunks({   // PERF.26 (perf-finish-11): chunks; .output() below is the same string up to 300 MB of text, a Blob past it
@@ -321,7 +330,7 @@ export function mountFiles(ctx) {
     say(t('cv.lx.exported', { list: list.join(', ') }));
   }
 
-  function extentsAll() {
+  function extentsAll({ tables: withTables = true } = {}) {
     const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     const g = (x, y) => { b.minX = Math.min(b.minX, x); b.maxX = Math.max(b.maxX, x); b.minY = Math.min(b.minY, y); b.maxY = Math.max(b.maxY, y); };
     const sf = ctx.eg().surface;
@@ -333,7 +342,7 @@ export function mountFiles(ctx) {
     for (const f of ctx.gisReg.extents) { const e = f(); if (e && Number.isFinite(e.minX)) { g(e.minX, e.minY); g(e.maxX, e.maxY); } }
     // 0.15 MW.835: tables are sized in mm on paper, so their size on the ground follows the scale that fits: a few rounds settle it.
     // A table larger than the sheet keeps only its corner (it would otherwise shrink the whole plan).
-    const tables = ctx.project.state.planTables || [];
+    const tables = withTables ? ctx.project.state.planTables || [] : [];
     if (tables.length) {
       for (const tb of tables) g(tb.x, tb.y);
       const paper = paperBy(ctx.units() === 'm' ? 'a3' : 'tabloid'), base = { ...b };
@@ -348,6 +357,15 @@ export function mountFiles(ctx) {
     }
     return Number.isFinite(b.minX) ? b : null;
   }
+  /** The extents of a plot or export: the drawing, with room for the coordinate grid's labels at the scale that then fits. */
+  function outputExtents() {
+    const base = extentsAll();
+    if (!base) return null;
+    const paper = paperBy(ctx.units() === 'm' ? 'a3' : 'tabloid');
+    let b = base;
+    for (let i = 0; i < 4; i++) b = ctx.gridPlotBox(base, fitScale(ctx.units(), b, paper).mmPerUnit);
+    return b;
+  }
   function fitAll() {
     const b = extentsAll();
     if (b) { view.origin = { x: Math.floor(b.minX), y: Math.floor(b.minY) }; view.invalidateScene(); }
@@ -355,7 +373,7 @@ export function mountFiles(ctx) {
   }
 
   function exportDxf() {
-    const ext = extentsAll();
+    const ext = outputExtents();
     if (!ext) { say(t('cv.export.none')); return; }
     const scale = fitScale(ctx.units(), ext, paperBy(ctx.units() === 'm' ? 'a3' : 'tabloid'));
     const sc = buildScene(scale.mmPerUnit, { output: true });
@@ -380,7 +398,7 @@ export function mountFiles(ctx) {
     sel.focus();
   }
   async function exportDwg(version = 'AC1015') {
-    const ext = extentsAll();
+    const ext = outputExtents();
     if (!ext) { say(t('cv.export.none')); return; }
     const scale = fitScale(ctx.units(), ext, paperBy(ctx.units() === 'm' ? 'a3' : 'tabloid'));
     const sc = buildScene(scale.mmPerUnit, { output: true });
@@ -423,7 +441,7 @@ export function mountFiles(ctx) {
    * The plan as a PDF sheet: what the Plot dialog's button does, with the choices given (paper key, scale label, the area in ground units, ink, the map under it).
    * Also the export set's entry (exportSet, below), which has no dialog: an unknown paper is the units' own, an unknown scale the largest that fits.
    */
-  async function plotNow({ paper, scale, area = extentsAll(), mono = false, map = false, titleBlock: tb = null } = {}) {   // tb: the project's title block for the sheet's own title strip (SC.7)
+  async function plotNow({ paper, scale, area = outputExtents(), mono = false, map = false, titleBlock: tb = null } = {}) {   // tb: the project's title block for the sheet's own title strip (SC.7)
     if (!area) { say(t('cv.plot.none')); return null; }
     const pk = PAPERS.some((p) => p.key === paper) ? paper : ctx.units() === 'm' ? 'a3' : 'tabloid';
     const s = scalesFor(ctx.units()).find((x) => x.label === scale) || fitScale(ctx.units(), area, paperBy(pk));
@@ -450,7 +468,7 @@ export function mountFiles(ctx) {
   }
 
   function plotDialog() {
-    const ext = extentsAll();
+    const ext = outputExtents();
     if (!ext) { say(t('cv.plot.none')); return; }
     const dlg = ui.plot, $d = (s) => dlg.querySelector(s);
     const paperSel = $d('[data-plot-paper]'), scaleSel = $d('[data-plot-scale]'), areaSel = $d('[data-plot-area]');

@@ -34,6 +34,17 @@
 .cct-ask-steps { gap: .15rem; font-size: .8125rem; color: var(--ink-2); }
 .cct-ask-step.is-bad { color: var(--layer-red); }
 .cct-ask-step.is-say { color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* MW.1402: the card a tool answered with, under its step */
+.cct-ask-card { display: flex; flex-direction: column; gap: .25rem; margin: .25rem 0 .25rem 1.25rem; padding: .375rem .5rem; border: var(--pen-1) solid var(--line); border-radius: .25rem; color: var(--ink); overflow-wrap: anywhere; }
+.cct-ask-card-from, .cct-ask-card-cut { color: var(--ink-2); font-size: .75rem; }
+.cct-ask-card dl { margin: 0; }
+.cct-ask-card dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .5rem; }
+.cct-ask-card dt, .cct-ask-card dd { margin: 0; }
+.cct-ask-card dt { color: var(--ink-2); font-weight: 400; }
+.cct-ask-card-scroll { overflow-x: auto; }
+.cct-ask-card table { border-collapse: collapse; }
+.cct-ask-card th, .cct-ask-card td { border: var(--pen-1) solid var(--grid); padding: .125rem .375rem; text-align: left; vertical-align: top; }
+.cct-ask-card img { max-width: 100%; height: auto; align-self: flex-start; }
 
 /* bk-r3-assistant-10: what went back to the assistant (BK.145), "Why did this happen?" (BK.147), the step card (BK.168) */
 .cct-ac-sent { flex-basis: 100%; font-size: .75rem; color: var(--ink-2); }

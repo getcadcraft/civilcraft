@@ -60,6 +60,10 @@ The parcel is then an ordinary parcel, with courses, labels and a legal descript
 
 Widths that change along the way, rounded corners where two roads meet, cutting the parcels the strip crosses, and takings or easements beside it are not part of this tool.
 
+**Widths that change.** Open **Widths that change along the alignment** and type a table for a side: one line for each place, a station and an offset. The offset changes evenly between lines and follows the alignment. Add the word `straight` after a line to run one straight line to it from the line before. Two lines at the same station make a step. A side with no table keeps its one width.
+
+**Leave the ends open** draws no lines across the road at the first and last station. **Make a parcel for each side** makes a left and a right parcel, bounded on the alignment side by the alignment (that side is not drawn). The panel shows the area of each side either way. Free-hand lines and arcs that are not tied to the alignment are not part of this tool: enter them as deed calls, or draw them on the Drawing tab.
+
 ## Curves
 
 In a parcel's **Properties**, each course has a **Radius**. Type one to make that course a curve through the same two corners (a radius smaller than half the distance between the corners cannot reach, so it is refused), and choose **Right** or **Left** in **Curves**: a curve to the right has its center to the right of the direction of travel, as in a deed. Clear the radius to make it straight again. Each change is one step: {{key:Mod+Z}} undoes it.

@@ -235,6 +235,8 @@ function build() {
       ui.back, ui.home, ui.close),
     el('div', { class: 'help-tools' }, ui.search),
     el('div', { class: 'help-about' }, document.querySelector('[data-newhere]') ? el('button', { type: 'button', class: 'help-link', 'data-newhere-open': '' }, el('i', { class: 'bi bi-signpost-split', 'aria-hidden': 'true' }), ' ' + T('shell.newhere.title')) : null, ' ', el('button', { type: 'button', class: 'help-link', 'data-about-open': '' }, el('i', { class: 'bi bi-info-circle', 'aria-hidden': 'true' }), ' ' + T('shell.about.title', { app: document.querySelector('[data-about]')?.dataset.name || '' })),
+      // MW.1278: the session's activity log (app-activity-log.js, where the page loaded it)
+      window.ccActivityLog ? el('button', { type: 'button', class: 'help-link', 'data-activity-log-open': '' }, el('i', { class: 'bi bi-card-list', 'aria-hidden': 'true' }), ' ' + window.ccActivityLog.label()) : null,
       // BK.124: Help opens the assistant (the Ask box; app-ai-ask.js shows the button once the app attached it and answers the click)
       ' ', el('button', { type: 'button', class: 'help-link', 'data-ask-open': '', hidden: !(window.ccAsk && window.ccAsk.state && window.ccAsk.state().attached) }, el('i', { class: 'bi bi-chat-dots', 'aria-hidden': 'true' }), ' ' + T('shell.assist.help'))),
     ui.ctxLine,
@@ -349,7 +351,7 @@ function render() {
 }
 
 function topicLink(t, extra) {
-  return el('a', { href: isAddon(t.scope) ? '#' : siteHref('/tutorials/' + t.scope + '/' + t.slug), class: 'help-topic-link', onclick: (e) => { e.preventDefault(); openTopic(t.scope, t.slug); } },
+  return el('a', { href: isAddon(t.scope) ? '#' : siteHref('/tutorials/' + t.scope + '/' + t.slug), class: 'help-topic-link', 'data-help-slug': t.slug, onclick: (e) => { e.preventDefault(); openTopic(t.scope, t.slug); } },
     el('span', { class: 'help-topic-title', text: t.title }),
     el('span', { class: 'help-topic-sum', text: extra || t.summary }));
 }

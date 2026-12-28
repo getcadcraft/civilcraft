@@ -3,10 +3,35 @@ title: Troubleshooting
 summary: Symptoms, causes and fixes for the problems people meet in CivilCraft, with the exact messages the app shows.
 section: trouble
 order: 10
-keywords: problems, errors, not working, fix, help, messages, troubleshoot, refused, missing, wrong, swapped, contours missing
+keywords: problems, errors, not working, fix, help, messages, troubleshoot, refused, missing, wrong, swapped, contours missing, safe graphics, flicker, drawn with, processor, no graphics card
 ---
 
 Messages appear in the status bar at the bottom right, in boxes in the left and right panels, and in the dialogs. They are quoted here as the app shows them.
+
+## When the 3D view does not start
+
+(In the lab build, 0.17.) A graphics driver can draw the 3D view black, flickering or not at all. CivilCraft then steps down, one step at a time. None of the steps changes your file.
+
+| Drawn with | What it leaves out |
+| --- | --- |
+| {{ui:Graphics card (full)}} | nothing |
+| {{ui:Safe graphics (plainest settings)}} | smoothed edges, shadows, sharp high-density drawing; the browser chooses the graphics card |
+| {{ui:Processor (no graphics card)}} | all of the above, and textures, the surroundings and visual effects |
+
+**By itself:**
+
+- If the 3D view did not finish starting last time (the tab froze or crashed), the next start is one step down. Closing or reloading the page in the ordinary way does not count.
+- If the browser refuses one way of drawing, the next one is tried at once, without a reload.
+- If the drawing is lost twice in one visit, the next start is one step down.
+- The step that drew the view is kept on this computer and used next time.
+
+While a step below the top is in use, a note on the 3D view names it, says why, and has {{ui:Try full graphics again}}. The activity log has the same line.
+
+**Choose it yourself:** {{ui:Settings}} › {{ui:3D graphics}} › {{ui:Drawn with}}. {{ui:For this computer}} uses the step kept here. A choice takes effect when the page is loaded again. For one visit, add `?graphics=webgl2`, `?graphics=safe` or `?graphics=cpu` to the address; `?graphics=auto` forgets what is kept. `?safe-graphics` still works and means safe graphics.
+
+**Drawn by the processor** needs no graphics card. It draws faces in their material's colour with one light from where you look, edges and lines, section cuts and see-through faces; picking, snapping and selecting work as usual, and pictures of the view can be saved. While you turn the view it is drawn coarser, and sharp again when you stop. It was tested with about 200,000 triangles; a much larger model turns more slowly. The render window, the live view, several views in one picture, the red and cyan view and the headset view need the graphics card and say so.
+
+In CivilCraft this is for the site 3D view.
 
 ## Opening files
 

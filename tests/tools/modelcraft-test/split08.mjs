@@ -255,6 +255,49 @@ export async function run({ ok, close, section, APP }) {
     ok(gb.ok && gb.pieces.every((p) => p.fits), 'on a 220 mm bed the 300 mm plate fits in 2 with the teeth reach counted');
   }
 
+  section('Split for printing: snap fins (MW.1228)');
+  {
+    const cube = boxTris(0, 0, 0, 60, 60, 60), cut = { planes: [{ n: [1, 0, 0], d: 30 }], connector: 'fins' };
+    const F = { ...S.SPLIT_DEFAULTS, connector: 'fins' }, z = S.finSizes(F);
+    ok(S.CONNECTORS.includes('fins') && z.L === 8 && z.t === 1.2 && z.w === 5 && z.h === 0.4 && !z.error && close(S.finStrain(F), 150 * 1.2 * 0.4 / (z.zc * z.zc), 1e-9) && S.finStrain(F) < 2, 'finSizes and finStrain: defaults 8 × 1.2 × 5, hold 0.4, the bump ' + z.zc + ' mm from the cut, strain ' + S.finStrain(F).toFixed(2) + ' %');
+    ok(S.finSizes({ ...F, finHold: 0.8 }).error === 'fins-touch' && S.finSizes({ ...F, finL: 2.5 }).error === 'fins-short', 'fins that would touch, and a fin too short for its bump, are named');
+    const one = await S.splitForPrint(MF, cube, { ...cut, perFace: 1, numbers: false });
+    const j = one.joints[0], c = j.connectors[0];
+    ok(one.ok && one.pieces.length === 2 && one.pieces.every((p) => p.check.ok && p.check.shells === 1) && j.connectors.length === 1 && c.kind === 'fins' && !one.notes.includes('finstrain'), 'a 60 mm cube, one pair: both halves closed, no self-crossing: ' + kinds(one));
+    const ay = [c.n[1] * c.dir[2] - c.n[2] * c.dir[1], c.n[2] * c.dir[0] - c.n[0] * c.dir[2], c.n[0] * c.dir[1] - c.n[1] * c.dir[0]];
+    const local = (p) => p.tris.flat().map((v) => { const q = v.map((x, k) => x - c.at[k]), d = (a) => q[0] * a[0] + q[1] * a[1] + q[2] * a[2]; return [d(c.dir), d(ay), d(c.n)]; });
+    const [A, B] = one.pieces;
+    const inPair = (v) => Math.abs(v[0]) < 6 && Math.abs(v[1]) < 4 && v[2] > 0.01 && v[2] < 9;
+    const fa = local(A).filter(inPair), sl = local(B).filter(inPair);
+    const top = (l) => Math.max(...l.map((v) => Math.abs(v[0])));
+    const zAt = (l) => { const m = top(l), at = l.filter((v) => Math.abs(v[0]) > m - 1e-4); return at.reduce((a, v) => a + v[2], 0) / at.length; };
+    const tip = Math.max(...fa.map((v) => v[2])), bumpZ = zAt(fa), dimZ = zAt(sl);
+    const faceX = F.finGap / 2 + F.finT, wall = faceX + F.clearance;
+    ok(close(tip, F.finL, 1e-3) && Math.abs(bumpZ - dimZ) <= F.clearance && close(tip - bumpZ, F.finL - z.zc, 0.05), 'the bump sits ' + bumpZ.toFixed(3) + ' mm from the cut and the dimple ' + dimZ.toFixed(3) + ' mm from the slot mouth; tip to bump ' + (tip - bumpZ).toFixed(3));
+    ok(close(top(fa) - faceX, F.finHold, 1e-3) && close(top(sl) - wall, F.finHold, 1e-3), 'bump height = hold ' + (top(fa) - faceX).toFixed(3) + '; the dimple is ' + (top(sl) - wall).toFixed(3) + ' deep');
+    const walls = sl.filter((v) => Math.abs(v[2] - (F.finL + F.clearance)) < 1e-3);
+    ok(walls.length && close(2 * top(walls), F.finGap + 2 * F.finT + 2 * F.clearance, 1e-3) && overlap(A.tris, B.tris) < 1e-3, 'the slot is ' + (2 * top(walls)).toFixed(3) + ' wide: the pair plus twice the clearance; the pushed-together halves do not overlap');
+    const two = await S.splitForPrint(MF, cube, cut);
+    ok(two.ok && two.joints[0].connectors.length === 2 && two.pieces.every((p) => p.check.ok && p.check.shells === 1) && two.joints[0].labels.length === 1 && overlap(two.pieces[0].tris, two.pieces[1].tris) < 1e-3 && close(S.finSizes(two.opts).zc, z.zc), 'two pairs a joint and the number "1-2": ' + kinds(two));
+    const ball = MF.Manifold.sphere(35, 64), bm = ball.getMesh(); ball.delete();
+    const bt = []; for (let i = 0; i < bm.triVerts.length; i += 3) bt.push({ p: [0, 1, 2].map((k) => { const n = bm.triVerts[i + k] * bm.numProp; return [bm.vertProperties[n], bm.vertProperties[n + 1], bm.vertProperties[n + 2]]; }) });
+    const sp = await S.splitForPrint(MF, bt, { planes: [{ n: [0, 0, 1], d: 0 }], connector: 'fins' });
+    ok(sp.ok && sp.joints[0].connectors.length >= 1 && sp.pieces.every((p) => p.check.ok && p.check.shells === 1) && overlap(sp.pieces[0].tris, sp.pieces[1].tris) < 1e-3, 'a 70 mm ball cut through the middle: ' + sp.joints[0].connectors.length + ' pairs, both halves closed: ' + kinds(sp));
+    const hard = await S.splitForPrint(MF, cube, { ...cut, finHold: 0.6 });
+    ok(hard.ok && hard.notes.includes('finstrain') && hard.pieces.every((p) => p.check.ok) && S.finStrain(hard.opts) > 2 && !(await S.splitForPrint(MF, cube, { ...cut, finHold: 0.6, finStrainMax: 4 })).notes.includes('finstrain'), 'hold 0.6 passes the 2 % limit (' + S.finStrain(hard.opts).toFixed(2) + ' %): the note, the split still runs; a limit of 4 takes it');
+    const tiny = await S.splitForPrint(MF, boxTris(0, 0, 0, 60, 7, 7), cut);
+    ok(tiny.joints[0].notes.includes('small') && tiny.joints[0].connectors.length === 0 && tiny.pieces.every((p) => p.check.ok && close(p.size[0], 30, 1e-3)), 'a 7 × 7 face: note "small", a flat cut');
+    const thin = await S.splitForPrint(MF, boxTris(0, 0, 0, 60, 60, 8), cut);
+    ok(thin.joints[0].connectors.length === 0 && thin.joints[0].notes.includes('small'), 'an 8 mm plate: the slot with its wall does not fit, so none');
+    const codes = [];
+    for (const o of [{ planes: [{ n: [1, 0.2, 0], d: 30 }] }, { finHold: 0.8 }]) try { await S.splitForPrint(MF, cube, { ...cut, ...o }); } catch (e) { codes.push(e.code); }
+    ok(codes.join() === 'fins-slant,fins-touch' && I18N.t('sx.split.err.fins-slant').includes('straight') && I18N.t('sx.split.err.fins-touch').includes('gap'), 'a slanted cut and fins that would touch are refused in words: ' + codes);
+    const byHand = await S.splitForPrint(MF, cube, { ...cut, place: { '1-2': [[30, 20, 40], [30, 1, 1]] } });
+    ok(byHand.joints[0].connectors.length === 1 && close(byHand.joints[0].connectors[0].at[1], 20, 1e-6) && byHand.joints[0].notes.includes('placed-misfit') && byHand.pieces.every((p) => p.check.ok), 'placed by hand: the spot that fits gets a pair, the one in the corner is reported');
+    const rows = S.sheetRows(two), files = S.splitFiles(two, { format: 'stl', name: 'm' });
+    ok(rows.some((r) => /2 pairs of snap fins, push straight together/.test(r)) && files.find((f) => f.name === 'assembly.txt').data.includes('until they click'), 'the assembly sheet: ' + rows.at(-1));
+  }
+
   section('Split for printing: other shapes (step 1)');
   {
     const cyl = await S.splitForPrint(MF, cylTris(30, 80), { planes: [{ n: [1, 0, 1], d: 30 }] });
@@ -329,7 +372,9 @@ export async function run({ ok, close, section, APP }) {
     ok(open.cuts([1]) && open.cuts([1, 3]) && !open.cuts([]) && !open.cuts([2]), 'inside an open group: that group only');
     ok(all.sig !== one.sig && one.sig !== face.sig && all.sig !== open.sig, 'each choice has its own signature (the view redraws)');
 
-    const T = await import(pathToFileURL(path.resolve(APP, '../../partcraft/dev/split-seethrough.js')));
+    const PCD = path.resolve(APP, '../../partcraft/dev');
+    if (!fs.existsSync(PCD)) { console.log('  note partcraft/dev is not here (a one-app clone): PartCraft\'s half is skipped'); return; }
+    const T = await import(pathToFileURL(path.join(PCD, 'split-seethrough.js')));
     const bodies = [{ id: 'f2@f5#1' }, { id: 'f2@f5#2' }, { id: 'f5:1' }, { id: 'f9' }];
     ok(T.splitCutIds('f5', null, bodies).join() === 'f2@f5#1,f2@f5#2', 'the bodies a Split cuts are its pieces; dowels stay solid');
     ok(T.splitCutIds('f6', 'f9', bodies).join() === 'f9' && T.splitCutIds('f6', null, bodies).join() === 'f2@f5#1,f2@f5#2,f5:1,f9', 'no pieces: the body it names, else all');

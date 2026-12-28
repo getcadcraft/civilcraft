@@ -90,13 +90,13 @@ try {
   console.log('\n3D');
   await page.evaluate(() => window.civilcraft.select(null));
   await page.click('[data-cmd="view3d"]');
-  await page.waitForFunction(() => window.civilcraft.view3d?.scene?.meshes.some((m) => m.key === 'road') && window.civilcraft.view3d.scene.meshes.some((m) => m.key === 'hardscape'), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.civilcraft.view3d?.scene?.meshes.some((m) => m.key === 'cbodies') && window.civilcraft.view3d.scene.meshes.some((m) => m.key === 'hardscape'), null, { timeout: 30000 });
   const sc = await page.evaluate(() => {
     const v = window.civilcraft.view3d, s = v.scene, hard = s.meshes.find((m) => m.key === 'hardscape'), ox = s.origin.x;
     let over = 0; for (let i = 0; i < hard.positions.length; i += 3) { const x = hard.positions[i] + ox; if (x > 95.501 && x < 104.499) over++; }
     return { meshes: s.meshes.map((m) => m.key), over, notes: s.notes };
   });
-  ok(sc.over === 0 && sc.meshes.includes('road'), 'the 3D scene has the roads and the paths, and no part of a path lies over the side road', sc);
+  ok(sc.over === 0 && sc.meshes.includes('cbodies'), 'the 3D scene has the roads and the paths, and no part of a path lies over the side road', sc);
   await page.waitForTimeout(800);
   await page.screenshot({ path: path.join(SHOTS, '03-3d.png') });
   // closer: look at the junction, the pad and the paths from the south-east and from the north-west

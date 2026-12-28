@@ -167,6 +167,18 @@ export function readDwg(bytes, opts = {}) {
   return model;
 }
 
+// ---------------------------------------------------------------- the header alone (0.16 MW.1310: the Documents file list)
+/** The header variables of a DWG without its objects; null for a file that is not one. An R12-family file has none here ({}). */
+export function readDwgHeader(bytes) {
+  if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
+  if (R12_VERSIONS[String.fromCharCode(...bytes.subarray(0, 6))]) return {};
+  try {
+    const c = readContainer(bytes);
+    const cp = codepageDecoder(c.codepageNum);
+    return readHeaderSection(c.sections['AcDb:Header'], { ver: c.ver, maint: c.maintenance, decode: cp.decode, notes: [] });
+  } catch { return null; }
+}
+
 // ---------------------------------------------------------------- ch. 9 header section
 function readHeaderSection(sec, ctx) {
   if (!sec) throw new Error(msg('ccdwg.err.no_header'));
@@ -256,7 +268,7 @@ function readClassesSection(sec, ctx) {
 }
 
 // ---------------------------------------------------------------- ch. 23 object map
-function readObjectMap(sec, ctx) {
+export function readObjectMap(sec, ctx) {
   if (!sec) throw new Error(msg('ccdwg.err.no_handles'));
   const map = new Map();
   let p = 0, bad = 0;
@@ -845,7 +857,7 @@ function buildModelParts(model, records, ctx, buildErrors) {
         plotType: p.plotType, scaleType: p.scaleType, scaleFactor: p.scaleFactor, plotScale: p.drawingUnits ? p.realWorldUnits / p.drawingUnits : undefined,
         realWorldUnits: p.realWorldUnits,
         drawingUnits: p.drawingUnits, origin: p.origin, pageSetupName: p.pageSetupName, printer: p.printer,
-        styleSheet: p.styleSheet, flags: p.flags, windowMin: p.windowMin, windowMax: p.windowMax,
+        styleSheet: p.styleSheet, flags: p.flags, windowMin: p.windowMin, windowMax: p.windowMax, imageOrigin: p.imageOrigin,
       },
       limits: { min: r.limMin, max: r.limMax }, insbase: r.insBase, extents: { min: r.extMin, max: r.extMax },
       ucs: { origin: r.ucsOrigin, xAxis: r.ucsXAxis, yAxis: r.ucsYAxis }, elevation: r.elevation,
@@ -881,7 +893,11 @@ function buildModelParts(model, records, ctx, buildErrors) {
         if (H2.defaultEntry) f.defaultEntry = hx(H2.defaultEntry);
         break;
       }
-      case 'XRECORD': f.objids = (H2.objids || []).map(hx); break;
+      case 'XRECORD':
+        f.objids = (H2.objids || []).map(hx);
+        // plain() omits decoder internals. Do not present a prefix as a complete record (data cut short at a code that cannot be sized).
+        if (r._xrecError) f.partial = f.incompleteData = true;   // xrec.js reads `partial`, dwg-keep.js `incompleteData`
+        break;
       case 'GROUP': f.entities = (H2.entities || []).map(hx); break;
       case 'LAYOUT': f.block = hx(H2.block); f.viewports = (H2.viewports || []).map(hx); break;
       case 'SORTENTSTABLE': f.ownerBlock = hx(H2.ownerBlock); f.entities = (H2.ents || []).map(hx); f.sortHandles = (r._sort || []).map(hx); break;

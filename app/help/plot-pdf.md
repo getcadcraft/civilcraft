@@ -42,6 +42,8 @@ Text uses the PDF's built-in Helvetica. Characters outside the Western European 
 - The profile view. Plotting profiles is not available yet.
 - More than one sheet (for an alignment, use [plan and profile sheets](topic:plan-profile-sheets)), viewports, a custom title block or portrait sheets.
 
+For a whole set of numbered sheets with a title block and an index, use the [site plan set](topic:site-plan-set) (the **Site plan set…** button in the Plot dialog).
+
 :::note
 The dialog says slope arrows are screen-only. In this build, slope arrows that are turned on under **Display** are plotted (and exported to DXF). Turn them off before plotting if you do not want them.
 :::

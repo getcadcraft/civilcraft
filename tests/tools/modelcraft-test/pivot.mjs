@@ -51,6 +51,14 @@ export async function run({ ok, APP }) {
   ok([[1, 2], [1, 2, 'x'], [1, 2, null], 'abc', {}, [1, 2, 3, 4]].every((v) => read(v) === undefined), 'reader drops anything that is not three finite numbers');
   const copy = M.copySel(model.root, [{ t: 'i', id: iid }]);
   ok(eq(model.root.insts.get(copy[0].id).pivot, [0.25, 0.5, 0.75]), 'a copy of the placement keeps it');
+  // the faint markers: the open group's own shown placements with a turning point set
+  const stub = (m, pivot, extra = {}) => ({ m, pivot, def: 1, ...extra });
+  const off = { hiddenTags: () => new Set(['Off']) };
+  const insts = new Map([[1, stub(V.translation([1, 0, 0]), [0, 1, 0])], [2, stub(V.ident())], [3, stub(V.ident(), [0, 0, 0], { hidden: true })], [4, stub(V.ident(), [0, 0, 0], { tag: 'Off' })]]);
+  const marks = P.ownPivots(off, { def: { insts }, m: V.translation([0, 0, 5]) });
+  ok(marks.length === 1 && marks[0].iid === 1 && eq(marks[0].at, [1, 1, 5]), 'ownPivots: only shown placements with a set point, in world coordinates');
+  const many = new Map(); for (let i = 0; i < 600; i++) many.set(i, stub(V.ident(), [0, 0, 0]));
+  ok(P.ownPivots(off, { def: { insts: many }, m: V.ident() }).length === 500, 'ownPivots: 500 at most');
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   let n = 0, bad = 0;

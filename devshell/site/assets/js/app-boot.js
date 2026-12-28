@@ -143,6 +143,8 @@
   function finish() {
     if (done) return; done = true; recordFrame();
     clearTimeout(timer); clearInterval(pump); steps.length = 0; if (ro) try { ro.disconnect(); } catch (e) {} if (mo) mo.disconnect(); if (po) try { po.disconnect(); } catch (e) {}
+    // MW.1481: Help > Activity log, "App ready" with the time from the start of the page to its last work
+    try { var L = window.ccAboutLog; if (L && L.step) L.step(L.word('shell.actlog.step.ready'), '', { since: performance.now() - Math.min(last, performance.now()) }).end(); } catch (e) {}
     splashOff(); chip.classList.add('is-done'); hideTimer = setTimeout(function () { chip.hidden = true; }, 160);
   }
   function check() {

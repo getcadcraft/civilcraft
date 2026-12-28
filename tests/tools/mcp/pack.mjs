@@ -13,7 +13,7 @@
  *          0.6 DF.25, session bim-draw) + lang/en.json
  *          cli/apps/civilcraft/ — project.js, points.js, civil-agent.js and their imports + lang/en.json + imports.json (0.7 AS.3);
  *          cli/vendor/{delaunator,robust-predicates,proj4}/<version>/ (ISC, Unlicense, MIT; LICENSE + SOURCE.txt each, as every vendor/ folder)
- *          cli/apps/partcraft/ — agents.js, part.js, kernel.js, params-part.js, cs-all.js and their imports + craftlib/ + lang/en.json
+ *          cli/apps/partcraft/ — agents.js, part.js, script.js, kernel.js, params-part.js, cs-all.js and their imports + craftlib/ + lang/en.json
  *          (0.7 AS.4); cli/vendor/manifold-3d/<version>/ (Apache-2.0: manifold.js + .wasm) — Lua and Python runtimes are not packed;
  *          + usd-partcraft.js and illustrate/ (0.7 AS.6 illustrate_export), cli/vendor/three/<version>/ (MIT: the interactive manual's viewer)
  *          cli/lib/ifc/ (cc-ifc) · cli/vendor/pdf-lib/<version>/ (MIT) · cli/vendor/liberation-sans/<version>/ (OFL-1.1)  — pdfjs-dist is an optional dependency (PDF markups).
@@ -79,13 +79,13 @@ pkg.files = ['mcp/', 'cli/', 'LICENSE', 'README.md', 'THIRD_PARTY.md', 'Containe
 pkg.keywords = ['mcp', 'model-context-protocol', 'cad', 'dwg', 'dxf', 'ifc', 'takeoff', 'cli'];
 mk(OUT);
 fs.writeFileSync(path.join(OUT, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
-for (const f of ['server.mjs', 'core.mjs', 'live-server.mjs', 'bridge.mjs', 'setup.mjs', 'clients.mjs', 'contract.mjs', 'openapi.mjs', 'packs.mjs', 'lib.mjs', 'lib.d.ts', 'serve.mjs', 'serve-worker.mjs']) cp(path.join(ROOT, 'tools/mcp', f), path.join(OUT, 'mcp', f));
+for (const f of ['server.mjs', 'core.mjs', 'live-server.mjs', 'bridge.mjs', 'setup.mjs', 'clients.mjs', 'contract.mjs', 'openapi.mjs', 'packs.mjs', 'lib.mjs', 'lib.d.ts', 'serve.mjs', 'serve-worker.mjs', 'ask.mjs', 'views.mjs']) cp(path.join(ROOT, 'tools/mcp', f), path.join(OUT, 'mcp', f));
 cp(path.join(ROOT, 'devkit/plugin/skills/author-a-model/SKILL.md'), path.join(OUT, 'mcp/plugin/skills/author-a-model/SKILL.md'));   // MW.940: `setup --skills`
 // AC.5 / AC.14: the skill packs and the firm-standards reader beside the server (server.mjs finds them next to itself)
 for (const f of ['skill-packs.js', 'ai-standards.js']) cp(path.join(ROOT, 'public_html/assets/scripts', f), path.join(OUT, 'mcp', f));
 // BK.145 / BK.57: the model-data-only filter and the knowledge-pack reader beside the server, and the knowledge pack of this package's release
 // (mcp/knowledge/<version>/, when tools/packs/build.mjs --knowledge <x.y> has built one): server.mjs serves it and says when versions differ.
-for (const f of ['ai-model-only.js', 'knowledge-pack.js']) cp(path.join(ROOT, 'public_html/assets/scripts', f), path.join(OUT, 'mcp', f));
+for (const f of ['ai-model-only.js', 'knowledge-pack.js', 'assist-perms.js', 'ai-suggest.js']) cp(path.join(ROOT, 'public_html/assets/scripts', f), path.join(OUT, 'mcp', f));
 {
   const kdir = path.join(ROOT, 'public_html/assets/packs/knowledge');
   const mm = pkg.version.split('.').slice(0, 2).join('.');
@@ -113,8 +113,9 @@ for (const f of ['ai-model-only.js', 'knowledge-pack.js']) cp(path.join(ROOT, 'p
 for (const f of ['Containerfile', 'README-CONTAINER.md']) cp(path.join(ROOT, 'tools/mcp/container', f), path.join(OUT, f));
 cp(path.join(ROOT, 'tools/cli/cadcraft.mjs'), path.join(OUT, 'cli/cadcraft.mjs'));
 for (const f of fs.readdirSync(path.join(ROOT, 'tools/cli/headless'))) if (f.endsWith('.mjs')) cp(path.join(ROOT, 'tools/cli/headless', f), path.join(OUT, 'cli/headless', f));
+for (const f of ['queue.mjs', 'queue-make.mjs', 'verify.mjs']) cp(path.join(ROOT, 'tools/cli', f), path.join(OUT, 'cli', f));   // 0.17 MW.1511
 for (const a of APPS) copyCode(path.join(ROOT, 'public_html/assets/apps', a, BUILD), path.join(OUT, 'cli/apps', a));
-copyClosure(path.join(ROOT, 'public_html/assets/apps/bimcraft', BUILD), path.join(OUT, 'cli/apps/bimcraft'), ['agents.js', 'ifc-edit.js', 'new-model.js', 'plan-export.js', 'usd-bimcraft.js', 'trust-agents.js', 'batch-run.js', 'ifc-pack.js', 'ifcxml-read.js', 'ifcxml-write.js', 'ifc/json.js', 'ifc-save-unit.js', 'ifc-save-rooms.js'], { staticOnly: ['render-tools.js'] });   // 0.11: plan-export.js (ifc_plan_plot, FIX-0101-PLAN-HEADLESS) and usd-bimcraft.js (usd_export on a model, FX.377) are loaded by name, so they are roots
+copyClosure(path.join(ROOT, 'public_html/assets/apps/bimcraft', BUILD), path.join(OUT, 'cli/apps/bimcraft'), ['agents.js', 'ifc-edit.js', 'new-model.js', 'plan-export.js', 'usd-bimcraft.js', 'trust-agents.js', 'batch-run.js', 'ifc-pack.js', 'ifcxml-read.js', 'ifcxml-write.js', 'ifcxml2x3-read.js', 'ifc/json.js', 'ifc-save-unit.js', 'ifc-save-rooms.js', 'bundle/read.js', 'views-bim.js', 'cost5d-ifc.js', 'gif-write.js', 'model-ops.js', 'model-rooms.js', 'model-columns.js', 'res-stair.js', 'model-write.js', 'family-export.js', 'family-ifc.js', 'family-ops.js', 'ifc-model.js', 'query.js', 'query-ui.js', 'ifc-props.js', 'load-bearing.js', 'ifc-util.js', 'expr.js', 'util.js', 'ids/ids.js', 'ids/check.js', 'ids-results-ui.js'], { staticOnly: ['render-tools.js'] });   // 0.11: plan-export.js (ifc_plan_plot, FIX-0101-PLAN-HEADLESS) and usd-bimcraft.js (usd_export on a model, FX.377) are loaded by name, so they are roots
 // SuperCad Studio (0.10 BK.59): the project tools (super-agents.js) and the project file reader they import
 copyClosure(path.join(ROOT, 'public_html/assets/apps/supercadcraft', BUILD), path.join(OUT, 'cli/apps/supercadcraft'), ['super-agents.js', 'super-project.js']);
 // CivilCraft (0.7 AS.3): its project and assistant tools, the libraries they import by name (as its import map maps them)
@@ -128,7 +129,9 @@ fs.writeFileSync(path.join(OUT, 'cli/apps/civilcraft/imports.json'), JSON.string
 const PARTC = path.join(ROOT, 'public_html/assets/apps/partcraft', BUILD);
 // 0.7 AS.6 (illustrate_export): the Illustrate writers and the interactive file's own modules; agents.js's other dynamic imports load
 // window-only code (the Illustrate workspace, the script worker client), so only the ones the headless tools use are listed here
-copyClosure(PARTC, path.join(OUT, 'cli/apps/partcraft'), ['agents.js', 'part.js', 'kernel.js', 'params-part.js', 'cs-all.js', 'cs-lib-io.js', 'usd-partcraft.js',
+copyClosure(PARTC, path.join(OUT, 'cli/apps/partcraft'), ['agents.js', 'part.js', 'script.js', 'kernel.js', 'params-part.js', 'cs-all.js', 'cs-lib-io.js', 'usd-partcraft.js',
+  // 0.17 MW.1511: what `cadcraft queue` loads by name (queue-make.mjs)
+  'export-on-save.js', 'bodies.js', 'export.js', 'export-mesh.js', 'drawing.js', 'drawing-files.js', 'asm-files.js', 'addon-features.js', 'drawing-model.js', 'drawing-dwg.js', 'drawing-dxf.js', 'step-exact.js', 'step-names.js', 'face-colors.js', 'step-face-names.js', 'part-pmi-out.js', 'export-threads.js', 'threemf-part.js', 'print-objects.js', 'emboss.js', 'step-asm-write.js',
   ...['all', 'lineart', 'pdf', 'svg', 'instructions', 'viewer-data', 'viewer-app', 'anim'].map((f) => 'illustrate/' + f + '.js')], { staticOnly: ['agents.js'] });
 for (const f of fs.readdirSync(path.join(PARTC, 'craftlib'))) if (/\.(craft|m|lua|json)$/.test(f)) cp(path.join(PARTC, 'craftlib', f), path.join(OUT, 'cli/apps/partcraft/craftlib', f));
 // ModelCraft (MW.938: `cadcraft render` / render_still): its model and file readers, scene adapter and reference path tracer
@@ -152,6 +155,7 @@ const oidnDir = vend('oidn-weights', ['rt_hdr_alb_nrm_small.tza']);   // Apache-
 const libDirs = {};
 for (const lib of CIVIL_LIBS) libDirs[lib] = vend(lib);   // robust-predicates' index.js imports its esm/ folder
 copyCode(path.join(ROOT, 'lib/ifc'), path.join(OUT, 'cli/lib/ifc'));
+copyCode(path.join(ROOT, 'lib/checksum'), path.join(OUT, 'cli/lib/checksum'));   // MW.1726: cadcraft verify and the headless saves
 const pl = vend('pdf-lib', ['pdf-lib.esm.js']);
 // the font CadCraft's plotted PDFs embed for text outside Windows-1252 (0.6.1; plot.js, headless/cad.mjs)
 const lf = vend('liberation-sans', ['LiberationSans-Regular.ttf']);
@@ -180,6 +184,18 @@ may touch. Node.js 20.19 or newer.
 - \`--root <folder>\` (repeat for more): the only folders it opens files in and writes to. Without one, no file is reachable.
 - \`--allow\`: read (default) · edit (run commands and scripts; each call one undo step) · save (write files) · export (PDF, SVG, conversions, CSV/XLSX, LandXML, STL/3MF/STEP, OpenUSD, PartCraft manuals).
 - \`--log activity.jsonl\`: every call as a JSON line. Environment: \`CADCRAFT_MCP_ROOTS\`, \`CADCRAFT_MCP_ALLOW\`.
+
+## A plan, a drawing or a 3D model shown in the chat
+
+\`plan_show\` (an IFC model) and \`drawing_show\` (a DWG or DXF) answer with a text summary and a picture. In a chat app that shows tool views
+(MCP Apps, \`io.modelcontextprotocol/ui\`) they also open a viewer: pan, zoom, levels, layers, measure, and "Ask about this". The two pages
+(\`ui://cadcraft/plan-viewer.html\`, \`ui://cadcraft/drawing-viewer.html\`) load nothing from anywhere. Read permission is enough. Tried with a
+test host of our own, not yet inside a chat product.
+
+\`model_show\` (an IFC model) answers with the levels, the element counts by kind, the size and a picture, and in such a chat app opens a 3D
+view (\`ui://cadcraft/model-viewer.html\`): turn, move and zoom, show and hide levels and kinds, cut with a level plane (nothing is drawn
+above it, and the cut has no caps), click an element and ask about it. It is drawn by our own small WebGL code, with no library. A large
+model sends its most detailed elements as boxes and says how many; if even boxes do not fit, only the summary and the picture come.
 
 ## Connect to CadCraft Studio (the apps' windows)
 

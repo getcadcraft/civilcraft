@@ -21,6 +21,7 @@
  *       An issue = { code, severity: 'warning'|'note', vars, layer?, count? }.
  *   toProblems(issues, { file }) → the shared Problems shape (docs/0.8-PROBLEMS-SPEC.md § 1), kind 'import', one row per kind of issue.
  *   fileKey(name) · rememberTag(storage, name, tag) · recallTag(storage, name)      the attribute choice, remembered per file
+ *   rememberLayers(storage, name, choice) · recallLayers(storage, name)             choice = { off: [layer names left out], own: boolean, name: string }
  */
 
 export const MAX_ENTITIES = 2e6;
@@ -249,4 +250,23 @@ export function rememberTag(storage, name, tag) {
 }
 export function recallTag(storage, name) {
   try { const v = storage.getItem(KEY + fileKey(name)); return v ? String(v).slice(0, 255) : undefined; } catch { return undefined; }
+}
+
+const LKEY = 'cc.survey.layers.';
+/** The unticked layers and the keep-as-surface choice for a file; nothing is kept while both are at their start values. */
+export function rememberLayers(storage, name, { off = [], own = false, name: surface = '' } = {}) {
+  try {
+    const k = LKEY + fileKey(name), o = [...off].slice(0, 500).map((x) => String(x).slice(0, 255));
+    if (o.length || own) storage.setItem(k, JSON.stringify({ off: o, own: !!own, name: String(surface).slice(0, 120) })); else storage.removeItem(k);
+  } catch { /* storage may be off */ }
+}
+export function recallLayers(storage, name) {
+  const out = { off: [], own: false, name: '' };
+  try {
+    const v = JSON.parse(storage.getItem(LKEY + fileKey(name)) || 'null');
+    if (Array.isArray(v?.off)) out.off = v.off.slice(0, 500).filter((x) => typeof x === 'string');
+    out.own = v?.own === true;
+    if (typeof v?.name === 'string') out.name = v.name.slice(0, 120);
+  } catch { /* storage may be off, or not ours */ }
+  return out;
 }

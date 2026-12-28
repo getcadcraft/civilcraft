@@ -166,7 +166,7 @@ try {
   console.log('\n3D');
   await page.evaluate(() => window.civilcraft.select(null));
   await page.click('[data-cmd="view3d"]');
-  await page.waitForFunction(() => window.civilcraft.view3d?.scene?.meshes.some((m) => m.key === 'road'), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.civilcraft.view3d?.scene?.meshes.some((m) => m.key === 'cbodies'), null, { timeout: 30000 });
   const fills = await page.evaluate(() => { const g = window.civilcraft.project.graded(); return g.items.reduce((n, x) => n + (x.cornerFill || []).reduce((m, f) => m + f.fan.length, 0), 0); });
   ok(fills > 40, 'the 3D scene carries the return pavement (' + fills + ' triangles)', fills);
   await page.waitForTimeout(800);

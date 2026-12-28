@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tool view test host</title>
+<style>body{margin:8px;font:13px system-ui,sans-serif}iframe{width:100%;height:480px;border:1px solid #888}pre{max-height:12em;overflow:auto}</style>
+</head>
+<body>
+<!-- A test tool (MW.1614), not a page of the site: the host side of MCP Apps, written from the specification. -->
+<iframe id="view" sandbox="allow-scripts" title="tool view"></iframe>
+<pre id="log"></pre>
+<script>
+  const q = new URLSearchParams(location.search), frame = document.getElementById('view');
+  window.received = [];     // ui/message requests
+  window.fromView = [];     // every method the view sent
+  window.toolResult = null;
+  const rpc = async (method, params) => (await fetch('/rpc', { method: 'POST', body: JSON.stringify({ method, params }) })).json();
+  const send = (m) => frame.contentWindow.postMessage(m, '*');
+  window.addEventListener('message', async (ev) => {
+    if (ev.source !== frame.contentWindow) return;
+    const m = ev.data;
+    if (!m || m.jsonrpc !== '2.0' || !m.method) return;
+    window.fromView.push(m.method);
+    const reply = (result) => send({ jsonrpc: '2.0', id: m.id, result });
+    if (m.method === 'ui/initialize') reply({ protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: { serverTools: {}, message: { text: {} } }, hostContext: { theme: q.get('theme') || 'light' } });
+    else if (m.method === 'ui/notifications/initialized') {
+      const tool = q.get('tool'), args = JSON.parse(q.get('args'));
+      const r = await rpc('tools/call', { name: tool, arguments: args });
+      window.toolResult = r.result;
+      send({ jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: args } });
+      send({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: r.result });
+    } else if (m.method === 'tools/call') { const r = await rpc('tools/call', m.params); send({ jsonrpc: '2.0', id: m.id, ...(r.error ? { error: r.error } : { result: r.result }) }); }
+    else if (m.method === 'ui/message') { window.received.push(m.params); document.getElementById('log').textContent += JSON.stringify(m.params) + '\n'; reply({}); }
+    else if (m.method === 'ui/notifications/size-changed') { window.size = m.params; if (m.params.height) frame.style.height = Math.min(640, m.params.height) + 'px'; }
+  });
+  frame.src = '/view?uri=' + encodeURIComponent(({ drawing_show: 'ui://cadcraft/drawing-viewer.html', model_show: 'ui://cadcraft/model-viewer.html' })[q.get('tool')] || 'ui://cadcraft/plan-viewer.html');
+</script>
+</body>
+</html>

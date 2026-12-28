@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-fx1020.mjs: 0.14 FX.1020 (corridor bodies in 3D) and FX.993's banner, in headless Chromium at /lab/civilcraft. The sample survey with a road whose lanes have
- * pavement courses: Show > Corridor bodies is off by default (no 'cbodies' mesh), on it draws course slabs, side slopes and end faces; the triangle count and the
+ * pavement courses: Show > Corridor components is on by default and draws course slabs, side slopes and end faces; the triangle count and the
  * build time are printed; the assistant-connected banner is on screen in PRO-cad1 (right panel aside).
  *   flock /var/lock/cmp-browser.lock nice -n 10 timeout 280 node tools/civilcraft-test/browser-fx1020.mjs      run as root
  */
@@ -52,15 +52,13 @@ try {
   });
   ok(ids.g.some(([k, n]) => k === 'corridor' && n === 0), 'the road with pavement courses builds into the graded surface', ids.g);
   await page.click('[data-cmd="view3d"]');
-  await page.waitForFunction(() => window.civilcraft.view3d?.scene?.meshes.some((m) => m.key === 'road'), null, { timeout: 30000 });
-  const off = await page.evaluate(() => { const v = window.civilcraft.view3d; return { meshes: v.scene.meshes.map((m) => m.key), item: !!document.querySelector('[data-3d-show="cbodies"]'), on: document.querySelector('[data-3d-show="cbodies"]')?.checked }; });
-  ok(!off.meshes.includes('cbodies') && off.item && off.on === false, 'Show > Corridor bodies is there and off by default: no body mesh', off);
+  await page.waitForFunction(() => window.civilcraft.view3d?.scene?.meshes.some((m) => m.key === 'cbodies'), null, { timeout: 30000 });
+  const start = await page.evaluate(() => { const v = window.civilcraft.view3d; return { meshes: v.scene.meshes.map((m) => m.key), item: !!document.querySelector('[data-3d-show="cbodies"]'), on: document.querySelector('[data-3d-show="cbodies"]')?.checked }; });
+  ok(start.meshes.includes('cbodies') && start.item && start.on === true, 'Show > Corridor components is there and on from the start', start);
   await page.evaluate(() => document.querySelector('[data-3d-show-menu]').open = true);
-  await page.click('[data-3d-show="cbodies"]');
-  await page.waitForFunction(() => window.civilcraft.view3d?.scene?.meshes.some((m) => m.key === 'cbodies'), null, { timeout: 60000 });
   const on = await page.evaluate(() => { const v = window.civilcraft.view3d; const m = v.scene.meshes.find((q) => q.key === 'cbodies'); const idx = m.indices || m.index; v.view.standard('iso'); return { tris: idx ? idx.length / 3 : (m.positions?.length || 0) / 9, name: m.name, notes: v.scene.notes }; });
   console.log('  note triangles', on.tris);
-  ok(on.tris > 200 && on.name === 'Corridor bodies', 'on: the corridor bodies are a mesh of course slabs, slopes and ends', on);
+  ok(on.tris > 200 && on.name === 'Corridor components', 'the corridor components are a mesh of course slabs, slopes and ends', on);
   await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(SHOTS, '01-bodies.png') });
   // top view to see side slopes, then a low iso close to the road start

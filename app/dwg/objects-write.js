@@ -501,7 +501,12 @@ function xrecordBytes(items, r2007) {
       case 'i8': case 'bool': o.RC(v | 0); break;
       case 'i16': o.RS(v | 0); break;
       case 'i32': o.RL(v | 0); break;
-      case 'i64': o.RLL(typeof v === 'bigint' ? v : BigInt(Math.trunc(+v || 0))); break;
+      case 'i64': {
+        // Never round a decimal integer from the reader through Number.
+        const exact = typeof v === 'bigint' || (typeof v === 'string' && /^[+-]?\d+$/.test(v.trim()));
+        o.RLL(exact ? BigInt(v) : BigInt(Math.trunc(+v || 0)));
+        break;
+      }
       case 'hnd': o.RLL(BigInt('0x' + (String(v || '0').replace(/^0x/i, '') || '0'))); break;
       case 'bin': { const hex = String(v || ''); const n = Math.min(255, hex.length >> 1); o.RC(n); for (let i = 0; i < n; i++) o.RC(parseInt(hex.substr(i * 2, 2), 16)); break; }
     }
@@ -538,7 +543,7 @@ ENC.LAYOUT = (w, r) => {
   w.BD(num(p.realWorldUnits, 1)); w.BD(num(p.drawingUnits, 1));
   w.TV(p.styleSheet || '');
   w.BS(p.scaleType ?? (r.tab ? 16 : 0)); w.BD(num(p.scale, 1));
-  w.BD2(0, 0);
+  w.BD2(num(p.imageOrigin?.x), num(p.imageOrigin?.y));   // where the paper sits on the layout (DXF 148/149)
   if (w.r2004) { w.BS(0); w.BS(2); w.BS(300); }   // shade plot mode, resolution level, custom dpi
   w.TV(r.name);
   w.BL(r.tab | 0); w.BS(r.flags ?? 1);
@@ -588,7 +593,7 @@ ENC.OLE2FRAME = (w, r) => {
   const d = r.data || new Uint8Array(0);
   w.BS(r.oleFlags | 0); w.BS(r.oleMode | 0); w.BL(d.length);
   for (let i = 0; i < d.length; i++) w.RC(d[i]);
-  w.RC(0);
+  w.RC(r.lockAspect & 0xFF);   // DXF 73, as it came from the file (with 0 AutoCAD plotted the picture inverted)
 };
 function corners(w, r) {
   entityCommon(w, r);

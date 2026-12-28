@@ -144,6 +144,13 @@ try {
   ok((await things()).length > n1, 'a recent entry drags in by touch (' + rec + ')');
   await shot('mw1091-5-all');
 
+  // the number pad on the value box (numpad.js)
+  await ev(() => { document.activeElement?.blur(); window.modelcraft.tools.set('rect'); });
+  const vcb = await centre('[data-vcb]');
+  await tp('touchStart', vcb.x, vcb.y); await tp('touchEnd', vcb.x, vcb.y);
+  await page.waitForSelector('.cc-numpad', { timeout: 5000 }).catch(() => {});
+  ok(await ev(() => !!document.querySelector('.cc-numpad') && document.querySelector('[data-vcb]').getAttribute('inputmode') === 'none'), 'a finger tap on the value box opens the number pad');
+
   await clear();
   await ev(() => { localStorage.removeItem('cc-mc-my-shapes'); localStorage.removeItem('cc-mc-recent-shapes'); });
 } catch (e) {

@@ -70,11 +70,12 @@ export function buildLines3D(ctx) {
 
   // corridor feature lines
   if (show.corridors) {
-    const seg = [];
+    const seg = [], segCode = [];   // segCode: each segment's line name, for its element style (element-scene.js styleLines3D)
     for (const c of input.corridors || []) for (const [name, pts] of Object.entries(c.lines || {})) {
       if (name === 'CL') continue;   // the alignment is drawn on the profile already
-      polySegs(seg, (pts || []).filter((p) => Number.isFinite(p.z)).map((p) => L(p.x, p.y, p.z)), false);
+      for (const run of c.runs ? pts : [pts || []]) polySegs(seg, run.filter((p) => Number.isFinite(p.z)).map((p) => L(p.x, p.y, p.z)), false);
+      while (segCode.length < seg.length / 6) segCode.push(name);
     }
-    if (seg.length) scene.lines.push({ key: 'corridors', name: t('s3.corridors'), color: C.corridor, positions: new Float32Array(seg) });
+    if (seg.length) scene.lines.push({ key: 'corridors', name: t('s3.corridors'), color: C.corridor, positions: new Float32Array(seg), segCode });
   }
 }

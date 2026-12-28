@@ -81,7 +81,7 @@ const { createEnv, headlessTools, checkInSteps } = await imp('tools/cli/headless
   const p4 = d2.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'loop_edit', arguments: { n: 500 } } }, sess);
   await sleep(30);
   await d2.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } }, sess);
-  ok((await p4) === null && log.length === 1 && log[0].outcome === 'error' && /cancelled/.test(log[0].message), 'a cooperating edit tool ends; the log says it was cancelled', log);
+  ok((await p4) === null && log.length === 1 && log[0].outcome === 'error' && /cancell?ed/.test(log[0].message), 'a cooperating edit tool ends; the log says it was cancelled', log);
   // unknown, finished and other sessions' ids
   ok((await d.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 999 } }, sess)) === null, 'a cancel for an unknown request is ignored');
   const p5 = call(20, 'loop_read', { n: 6 });
@@ -236,7 +236,39 @@ fs.copyFileSync(path.join(ROOT, 'fixtures/showcase/partcraft-four-bar.partcraft-
   await done;
   await srv.close();
   relay.close();
+  // MW.1397: a waited render far longer than the relay's wait ends with its picture, because its pass notes restart the wait.
+  // Stand-in clock: a relay that waits 300 ms, a "render" of 1.2 s noting its passes as render_still does (render-tools.js passNotes).
+  {
+    const { passNotes } = await imp('public_html/assets/apps/bimcraft/dev/render-tools.js');
+    const slow = async (a, ctx) => { const note = a.quiet ? () => {} : passNotes(ctx, 12, 60); for (let i = 1; i <= 12; i++) { await sleep(100); note(i / 12); } return { picture: true }; };
+    host.control.tool({ name: 'slow_render', group: 'read', title: 'Slow', description: 'A long render.', inputSchema: { type: 'object', properties: { quiet: { type: 'boolean' } }, additionalProperties: false }, run: slow });
+    await sleep(200);
+    const short = H.createControlRelay({ channel: hubCh, timeout: 300 });
+    await sleep(200);
+    const got = [];
+    const s = { id: 'hubslow', progress: (n) => got.push(n) };
+    const call = (id, args) => short.handle({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'cad_slow_render', arguments: args, _meta: { progressToken: 'r' + id } } }, s);
+    const a = await call(90, {});
+    ok(a && a.result && a.result.structuredContent && a.result.structuredContent.picture === true && got.length >= 3, 'MW.1397: a render four times the wait ends with its picture (pass notes restart the wait)', { a, notes: got.length });
+    const b = await call(91, { quiet: true });
+    ok(b && b.error && /did not answer/.test(b.error.message), 'MW.1397: without the notes the same call is given up on', b);
+    short.close();
+  }
   ch.close();
 }
+// MW.1721: cancel between the calls of a batch: it still says what was done; progress after each call
+{
+  const { createDispatcher: mk } = await import('../core.mjs');
+  const notes = [], sess = { id: 'bc' };
+  const d3 = mk({ allowed: () => ['read', 'edit'] });
+  let ran = 0;
+  d3.tool({ name: 'slow_edit', group: 'edit', title: 'S', description: 'Slow.', run: async () => { await new Promise((r) => setTimeout(r, 120)); ran++; if (ran === 3) d3.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 5 } }, sess); return { ran }; } });
+  d3.onNotify((n) => { if (n.method === 'notifications/progress') notes.push(n.params.progress); });
+  const a = await d3.handle({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'batch', arguments: { calls: Array.from({ length: 10 }, () => ({ name: 'slow_edit' })) }, _meta: { progressToken: 'p' } } }, sess);
+  const s = a && a.result && a.result.structuredContent;
+  ok(s && s.done === 3 && s.notRun === 7 && ran === 3, 'cancel after the third of ten: three done, seven not run', s || a);
+  ok(notes.join() === '1,2', 'a progress note after each call that ran (none once canceled)', notes);
+}
+
 console.log(`\nprogress-cancel: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -5,7 +5,7 @@
  * (the app's .js files are ES modules without a "type": "module", so Node must detect them).
  *
  *   npm test                       every tests/bin/test-*.mjs, Node only (no browser, no website)
- *   npm test -- --only test-x.mjs  one file;   -- --offline  never download;   -- --no-python;   -- --list
+ *   npm test -- --only test-x.mjs  one file, installing only the tool folders it uses;   -- --offline  never download;   -- --no-python;   -- --list
  *   npm test -- --oracles          also the copyleft reference readers some checks compare against (LibreDWG, web-ifc,
  *                                  occt-import-js; test-only black boxes, never part of the app — PROVENANCE.md)
  *
@@ -67,7 +67,12 @@ export function buildMirror() {
     if (d === 'vendor') continue;
     link(path.join(HERE, 'site/assets', d), path.join(MIRROR, 'public_html/assets', d));
   }
+  // The full repo keeps the shared scripts in assets/scripts; an app's repo ships them as assets/js. Tests written there name the first.
+  const js = path.join(HERE, 'site/assets/js');
+  if (fs.existsSync(js) && !fs.existsSync(path.join(HERE, 'site/assets/scripts'))) link(js, path.join(MIRROR, 'public_html/assets/scripts'));
   link(path.join(HERE, 'site/core'), path.join(MIRROR, 'public_html/core'));
+  // Some tests reach the shared files where the website keeps them now (assets/scripts, assets/styles/css).
+  for (const [from, at] of [['js', 'scripts'], ['css', 'styles/css']]) if (fs.existsSync(path.join(HERE, 'site/assets', from))) link(path.join(HERE, 'site/assets', from), path.join(MIRROR, 'public_html/assets', at));
   for (const f of fs.readdirSync(path.join(HERE, 'site'))) if (/^favicon/.test(f)) link(path.join(HERE, 'site', f), path.join(MIRROR, 'public_html', f));
   for (const [lib, v] of Object.entries(vend)) {
     const dir = path.join(HERE, 'vendor', lib, v.version);
@@ -81,11 +86,45 @@ export function buildMirror() {
   fs.mkdirSync(path.join(MIRROR, 'tmp'), { recursive: true });
 }
 
-function npmInstall() {
+/**
+ * The tool folders (tests/tools/<x>) these test files use, followed through relative imports and the paths they name: with --only, only
+ * their npm packages and Python environments are installed (GitHub detailcraft#24).
+ */
+export function toolsNeeded(tests, root = MIRROR) {
+  const need = new Set(), seen = new Set(), queue = tests.map((t) => path.join(root, 'bin', t));
+  const inTools = (abs) => { const r = path.relative(path.join(root, 'tools'), abs).split(path.sep); return r[0] && r[0] !== '..' ? r[0] : null; };
+  const follow = (abs) => {
+    const tool = inTools(abs);
+    if (tool) need.add(tool);
+    if (/\.(m?js|cjs|py|sh)$/.test(abs) && !abs.includes(`${path.sep}node_modules${path.sep}`)) queue.push(abs);
+  };
+  while (queue.length) {
+    const file = queue.shift();
+    if (seen.has(file) || !fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
+    seen.add(file);
+    const text = fs.readFileSync(file, 'utf8').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '');
+    for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(['"])(\.\.?\/[^'"\n]+)\1/g)) follow(path.resolve(path.dirname(file), m[2]));
+    // 'tools/x-test/read.py', `${ROOT}/tools/x-test/venv`, path.join(ROOT, 'tools', 'x-test', 'read.py')
+    const joined = text.replace(/(['"`])tools\1\s*,\s*(['"`])/g, '$2tools/').replace(/(tools\/[\w-]+)(['"`])\s*,\s*\2/g, '$1/');
+    for (const m of joined.matchAll(/\btools\/([a-z0-9-]+)((?:\/[\w.-]+)*)/g)) {
+      need.add(m[1]);
+      if (m[2]) follow(path.join(root, 'tools', m[1], m[2]));
+    }
+    for (const m of text.matchAll(/(['"`])(\.\.?\/[\w./-]+)\1/g)) {       // a neighbour: '../x-test', './worker.mjs'
+      const abs = path.resolve(path.dirname(file), m[2]);
+      if (inTools(abs) && fs.existsSync(abs)) follow(abs);
+    }
+    for (const m of text.matchAll(/(['"`])([\w-]+\.(?:m?js|py|sh))\1/g)) follow(path.join(path.dirname(file), m[2]));   // 'worker.mjs' beside it
+  }
+  return need;
+}
+
+function npmInstall(only) {
   const tools = path.join(MIRROR, 'tools');
   if (!fs.existsSync(tools)) return [];
   const out = [];
   for (const d of fs.readdirSync(tools)) {
+    if (only && !only.has(d)) continue;
     const dir = path.join(tools, d);
     if (!fs.existsSync(path.join(dir, 'package.json')) || fs.existsSync(path.join(dir, 'node_modules'))) continue;
     if (OFFLINE) { out.push(`${d}: npm packages not installed (--offline)`); continue; }
@@ -101,11 +140,12 @@ function npmInstall() {
 }
 
 /** tools/<x>/requirements.txt → tools/<x>/venv (python3 -m venv + pip install -r), once. --no-python skips. */
-function pythonVenvs() {
+function pythonVenvs(only) {
   const tools = path.join(MIRROR, 'tools');
   if (!fs.existsSync(tools) || args.includes('--no-python')) return [];
   const out = [];
   for (const d of fs.readdirSync(tools)) {
+    if (only && !only.has(d)) continue;
     const dir = path.join(tools, d), req = path.join(dir, 'requirements.txt');
     if (!fs.existsSync(req) || fs.existsSync(path.join(dir, 'venv/bin/python'))) continue;
     if (OFFLINE) { out.push(`${d}: Python packages not installed (--offline)`); continue; }
@@ -132,8 +172,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const f of v.failed) problems.push('library: ' + f);
   }
   buildMirror();
-  problems.push(...npmInstall());
-  problems.push(...pythonVenvs());
+  const needed = only ? toolsNeeded(run) : null;   // a plain `npm test` prepares everything
+  if (needed) console.log(`tool folders these tests use: ${[...needed].sort().join(', ') || 'none'}`);
+  problems.push(...npmInstall(needed));
+  problems.push(...pythonVenvs(needed));
 
   // Node 22+ warns on stderr for every app module without a "type" (detected as ES by its syntax, on purpose — see
   // pack.php's package.json); tests that check for "no errors logged" would count that warning.

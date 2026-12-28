@@ -19,6 +19,8 @@
  *   view    (state) => object   what is cut (default: the state itself): a state that keeps display settings or caches
  *                          outside its history returns the part that is history
  *   revive  (key, value, state) => value   after a chunk is parsed back into `state` (a cache the chunk does not hold)
+ *   blobs   ['mesh']         properties of an element that hold long strings (an opened mesh as base64): their text is written once and
+ *                            used again while the strings are the same ones, so a step costs nothing for a mesh it did not change
  *
  * join(split(x)) deep-equals JSON.parse(JSON.stringify(view(x))): the same values, the same key order.
  */
@@ -47,6 +49,57 @@ const eKey = (name, id) => 'e:' + name + ':' + id;
 const idProp = (spec, name) => (spec.arrays && spec.arrays[name]) || spec.autoArrays || null;
 const isByIdArray = (spec, name, v) => Array.isArray(v) && NAME_OK.test(name) && !!idProp(spec, name);
 
+// ---- long strings held by an element (spec.blobs) ----
+const BLOB_AT = 1e5;            // a string this long (or more) makes its object worth keeping
+const TEXTS = new WeakMap();    // the blob object → { rest, big, head, full }
+const MARK = '\u0001blob\u0001';
+
+/** The long strings of `o` and the JSON of everything else in it, or null when it holds none. */
+function blobShape(o) {
+  if (!o || typeof o !== 'object') return null;
+  const big = [], rest = [];
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    if (typeof v === 'string' && v.length >= BLOB_AT) { big.push(v); rest.push([k]); } else rest.push([k, v]);
+  }
+  return big.length ? { big, rest: JSON.stringify(rest) } : null;
+}
+const sameShape = (c, s) => !!c && c.rest === s.rest && c.big.length === s.big.length && c.big.every((v, i) => v === s.big[i]);
+const headOf = (el, prop) => JSON.stringify(el, function (k, v) { return this === el && k === prop ? MARK : v; });
+
+/** JSON.stringify(el), byte for byte; an element with a long blob gives the very string it gave last time while nothing in it changed. */
+function chunkText(el, spec) {
+  if (spec.blobs && el && typeof el === 'object') {
+    for (const prop of spec.blobs) {
+      const o = el[prop], shape = blobShape(o);
+      if (!shape) continue;
+      const head = headOf(el, prop), mark = JSON.stringify(MARK), at = head.indexOf(mark);
+      if (at < 0) break;
+      let c = TEXTS.get(o);
+      if (!sameShape(c, shape)) c = null;
+      if (c && c.head === head) return c.full;
+      // the blob's own text is cut out of the last string (no second copy is held) or written now
+      const text = c ? c.full.slice(c.at, c.at + c.len) : JSON.stringify(o);
+      const full = head.slice(0, at) + text + head.slice(at + mark.length);
+      TEXTS.set(o, { ...shape, head, full, at, len: text.length });
+      return full;
+    }
+  }
+  return JSON.stringify(el);
+}
+
+/** After an element was read back from `str`: keep that string for it, so it is not written (and held) a second time. */
+function keepText(el, str, spec) {
+  if (!spec.blobs || !el || typeof el !== 'object') return;
+  for (const prop of spec.blobs) {
+    const o = el[prop], shape = blobShape(o);
+    if (!shape) continue;
+    const head = headOf(el, prop), mark = JSON.stringify(MARK), at = head.indexOf(mark), len = str.length - head.length + mark.length;
+    if (at >= 0 && len > 0 && str.startsWith(head.slice(0, at)) && str.endsWith(head.slice(at + mark.length))) TEXTS.set(o, { ...shape, head, full: str, at, len });
+    return;
+  }
+}
+
 /** Calls fn(key, string) for every chunk of `state` (no list is built: a big state is cut in one pass). */
 export function eachChunk(state, spec, fn) {
   const src = spec.view ? spec.view(state) : state;
@@ -58,7 +111,7 @@ export function eachChunk(state, spec, fn) {
     if (!ids) { const s = JSON.stringify(v); if (s !== undefined) fn('k:' + name, s); continue; }
     fn('o:' + name, JSON.stringify(ids));
     const pre = 'e:' + name + ':';
-    for (let i = 0; i < v.length; i++) fn(pre + ids[i], JSON.stringify(v[i]));
+    for (let i = 0; i < v.length; i++) fn(pre + ids[i], chunkText(v[i], spec));
   }
 }
 
@@ -123,7 +176,7 @@ export function serializeKeys(state, spec, keys) {
     } else if (kind === 'e:') {
       const c = rest.indexOf(':'), name = rest.slice(0, c), id = rest.slice(c + 1);
       const m = src[name] !== undefined ? index(name) : null;
-      out.set(key, m && m.ids && m.has(id) ? JSON.stringify(m.get(id)) : null);
+      out.set(key, m && m.ids && m.has(id) ? chunkText(m.get(id), spec) : null);
     }
   }
   return out;
@@ -178,10 +231,10 @@ export function apply(state, spec, set, del, all) {
     const prop = idProp(spec, name);
     for (const e of cur) { const id = idOf(e, prop); if (id !== null) byId.set(id, e); }
     for (const id of m.del) byId.delete(id);
-    for (const [id, str] of m.set) byId.set(id, JSON.parse(str));
+    for (const [id, str] of m.set) { const e = JSON.parse(str); keepText(e, str, spec); byId.set(id, e); }
     target[name] = JSON.parse(o).map((id) => {
       let e = byId.get(id);
-      if (e === undefined) e = JSON.parse(all.get(eKey(name, id)));   // an element the state did not hold (a chunk set for it was not part of this change)
+      if (e === undefined) { const str = all.get(eKey(name, id)); e = JSON.parse(str); keepText(e, str, spec); }   // an element the state did not hold (a chunk set for it was not part of this change)
       return spec.revive ? spec.revive(eKey(name, id), e, state) : e;
     });
     touched.add(name);

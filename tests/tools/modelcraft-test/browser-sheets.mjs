@@ -34,8 +34,12 @@ try {
     await page.waitForFunction(() => window.modelcraft?.model && window.ccInput?.current(), null, { timeout: 90000 });
     await page.evaluate(() => window.ccInput.setStyle('modelcraft'));
   };
+  const asked = [];
+  page.on('request', (r) => asked.push(r.url()));
+  const has = (name) => asked.some((u) => u.includes('/modelcraft/dev/' + name));
   await ready();
   console.log(await machine(page));
+  ok(!['ws-sheets.js', 'sheetlist.js', 'sheet-views.js', 'io/sheet-pdf.js', 'report/pdf-font.js'].some(has), 'a start does not load the Sheets code (it comes when Sheets is opened)');
   const ev = (fn, a) => page.evaluate(fn, a);
   const shot = (n) => page.screenshot({ path: path.join(OUT, n + '.png') });
   const settled = async () => {

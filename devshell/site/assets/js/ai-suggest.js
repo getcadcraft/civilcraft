@@ -12,6 +12,8 @@
  *     step(label, fn)   the app's ONE undo step (host.control.step); one step per accept action, labelled "Assistant: <set title>"
  *     rev()             optional: a number that changes whenever the document does (the undo stack length); items recorded under an older
  *                       number are marked stale (the document moved on: accept still works, the person is told)
+ *     serial()          optional (MW.1546): identifies the model state (the newest change's serial), so an undo followed by another edit is
+ *                       seen too; used instead of rev() when both the item and the app have one
  *     ghost             optional adapter { show(items), clear(), focus(item) } that draws the pending items over the drawing or model
  *     log(entry)        optional: the activity log (ai-activity.js) — every record / accept / reject is one entry
  *   sug.suggest        pass as host.control.configure({ suggest: sug.suggest }): (tool, args, ctx) → { id }   (core.mjs § opts.suggest)
@@ -24,11 +26,23 @@
  *
  * A set: { id, client, app, title, createdAt, state: 'pending'|'accepted'|'rejected'|'partial'|'closed', items[] }
  * An item: { id, tool, title, args, would, summary, ghosts, state: 'pending'|'accepted'|'rejected'|'failed', error, result, undo,
- *            at, baseRev, stale }
+ *            at, baseRev, baseSerial, session, staleSince, told, stale }
  */
 
 export const FORMAT = 'cadcraft-suggestions';
 export const LIMITS = Object.freeze({ sets: 50, items: 200, args: 4000, title: 120, error: 300, client: 80, note: 500, diff: 50, value: 120 });
+/** MW.1546: the words an assistant gets when something it made has gone out of date. `kinds` = which of 'preview' and 'suggestion'. */
+export function staleHint(kinds) {
+  const p = kinds.includes('preview'), s = kinds.includes('suggestion');
+  return 'The model changed after ' + (p && s ? 'these previews and suggestions were' : p ? 'this preview was' : 'this suggestion was') + ' made. Make a fresh ' + (p && s ? 'one of each' : p ? 'preview' : 'suggestion') + ' from the model as it is now.'
+    + (p ? ' The person cannot apply an out-of-date preview.' : '') + (s ? ' The person can still accept a stale suggestion.' : '');
+}
+/** What a suggestion is about, to know when a later one replaces it: the tool and the elements it names, else all its arguments. */
+const targetOf = (tool, args) => {
+  const a = args && typeof args === 'object' ? args : {};
+  const ids = ['guid', 'guids', 'id', 'ids', 'handle', 'handles'].filter((k) => a[k] !== undefined).map((k) => a[k]);
+  try { return tool + ' ' + JSON.stringify(ids.length ? ids : a); } catch { return tool; }
+};
 const STATES = ['pending', 'accepted', 'rejected', 'failed'];
 const WOULD = 20000;   // a kept preview longer than this is kept as its counts and ids only
 
@@ -137,18 +151,27 @@ export function createSuggestions(o = {}) {
     for (const fn of listeners) { try { fn(why); } catch { /* a listener */ } }
   };
   const revNow = () => { try { return o.rev ? o.rev() : null; } catch { return null; } };
+  const serialNow = () => { try { return o.serial ? o.serial() ?? null : null; } catch { return null; } };
 
   const setState = (s) => {
     const n = s.items.length, p = s.items.filter((i) => i.state === 'pending').length, a = s.items.filter((i) => i.state === 'accepted').length, r = s.items.filter((i) => i.state === 'rejected').length, f = s.items.filter((i) => i.state === 'failed').length;
     s.state = p ? (a || r || f ? 'partial' : 'pending') : a && !r && !f ? 'accepted' : r && !a && !f ? 'rejected' : n ? 'closed' : 'closed';
     return s.state;
   };
-  const staleNow = (it) => { const r = revNow(); it.stale = it.state === 'pending' && r !== null && it.baseRev !== null && it.baseRev !== r; return it.stale; };
+  // MW.1546: by the change serial where the app gives one (an undo then another edit has the same stack length); else by rev, as before
+  const staleNow = (it) => {
+    const n = serialNow(), bySerial = n !== null && it.baseSerial !== null && it.baseSerial !== undefined;
+    const r = bySerial ? n : revNow(), base = bySerial ? it.baseSerial : it.baseRev;
+    it.stale = it.state === 'pending' && r !== null && base !== null && base !== r;
+    if (!it.stale) it.staleSince = null; else if (!it.staleSince) it.staleSince = now();
+    return it.stale;
+  };
   const pendingItems = () => sets.flatMap((s) => s.items.filter((i) => i.state === 'pending').map((i) => ({ ...i, set: s.id })));
   const find = (id) => sets.find((s) => s.id === id) || null;
 
   const api = {
     format: FORMAT,
+    hint: staleHint,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
     /** Group the next suggestions from `client` into one set (until end()). */
@@ -172,12 +195,14 @@ export function createSuggestions(o = {}) {
       const item = {
         id: uid('ci'), tool: String(tool && tool.name || tool), title: clean(tool && tool.title || tool && tool.name || tool, LIMITS.title),
         args: argText.length <= LIMITS.args ? clone(args) : { truncated: true, bytes: argText.length },
-        would: clone(ctx.would), summary: summarize(tool, ctx.would), state: 'pending', error: null, result: null, undo: null, at: t, baseRev: revNow(), stale: false,
+        would: clone(ctx.would), summary: summarize(tool, ctx.would), state: 'pending', error: null, result: null, undo: null, at: t, baseRev: revNow(), baseSerial: serialNow(), session: ctx.session && ctx.session.id !== undefined ? ctx.session.id : null, staleSince: null, told: false, stale: false,
       };
       item.ghosts = ghostsOf(item);
       const diff = diffOf(ctx.diff);
       if (diff.length) item.diff = diff;
       try { if (o.ghost && o.ghost.record) o.ghost.record(item, ctx); } catch { /* a drawing adapter's trouble */ }
+      // MW.1546: an older suggestion this one replaces (same assistant, same tool, same elements) is not announced as stale
+      if (item.session !== null) for (const x of sets) for (const i of x.items) if (i.session === item.session && targetOf(i.tool, i.args) === targetOf(item.tool, item.args)) i.told = true;
       s.items.push(item);
       s.updatedAt = t;
       if (!s.title) s.title = item.title;
@@ -192,6 +217,17 @@ export function createSuggestions(o = {}) {
     get(id) { const s = find(id); return s ? { ...s, items: s.items.map((i) => ({ ...i, stale: staleNow(i) })) } : null; },
     pending: pendingItems,
     counts() { const p = pendingItems(); return { sets: sets.filter((s) => s.state === 'pending' || s.state === 'partial').length, items: p.length, stale: p.filter((i) => staleNow(i)).length }; },
+    /** MW.1546: the waiting suggestions of one assistant session that went out of date and it has not been told of, once each. */
+    takeStale(session) {
+      if (session === undefined || session === null) return [];
+      const out = [];
+      for (const s of sets) for (const it of s.items) {
+        if (it.state !== 'pending' || it.told || it.session !== session || !staleNow(it)) continue;
+        it.told = true;
+        out.push({ kind: 'suggestion', id: it.id, title: it.title, since: new Date(it.staleSince).toISOString() });
+      }
+      return out;
+    },
     focus(itemId) { focusId = itemId || null; emit('focus'); },
 
     /**
@@ -278,7 +314,7 @@ export function createSuggestions(o = {}) {
         const kept = k.kept || snapshot.savedAt;
         const s = { id: idFor(k.id, 'cs'), client: k.client, app: k.app || o.app || null, title: k.title, createdAt: k.createdAt, updatedAt: -Infinity, state: 'pending', kept, items: [] };
         for (const i of k.items) {
-          const item = { id: idFor(i.id, 'ci'), tool: i.tool, title: i.title, args: clone(i.args), would: clone(i.would), summary: clone(i.summary), state: 'pending', error: null, result: null, undo: null, at: i.at, baseRev: null, stale: false, kept: true };
+          const item = { id: idFor(i.id, 'ci'), tool: i.tool, title: i.title, args: clone(i.args), would: clone(i.would), summary: clone(i.summary), state: 'pending', error: null, result: null, undo: null, at: i.at, baseRev: null, baseSerial: null, session: null, staleSince: null, told: false, stale: false, kept: true };
           item.ghosts = ghostsOf(item);
           if (i.diff) item.diff = clone(i.diff);
           s.items.push(item); n++;
@@ -304,13 +340,14 @@ export function registerTools(control, sug) {
   const T = (def) => { if (control && typeof control.tool === 'function') offs.push(control.tool(def)); };
   T({
     name: 'suggestions_list', group: 'read', title: 'List suggestions',
-    description: 'Lists the change sets this assistant suggested, with each item\'s tool, state and what it would add, change or remove. An item the person sent back has state rejected and their note saying why; sentBack lists those together. Returns sets, sentBack and counts. The person accepts, rejects or sends back in the app; an assistant cannot.',
+    description: 'Lists the change sets this assistant suggested, with each item\'s tool, state and what it would add, change or remove. An item the person sent back has state rejected and their note saying why; sentBack lists those together. Returns sets, sentBack and counts. An item with stale true was made before the model last changed: the person can still accept it, and you can make a fresh suggestion from the model as it is now (hint says so when counts.stale is above 0). The person accepts, rejects or sends back in the app; an assistant cannot.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 50, description: 'How many sets to return, newest first. Default 20.' }, offset: { type: 'integer', minimum: 0, maximum: 1000, description: 'How many sets to skip, newest first. Default 0.' } }, additionalProperties: false },
     run: async (a) => {
       const all = sug.list().reverse();
       const sets = all.slice(a.offset || 0, (a.offset || 0) + (a.limit || 20)).map((s) => ({ id: s.id, state: s.state, title: s.title, client: s.client, ...(s.kept ? { kept: new Date(s.kept).toISOString() } : {}), items: s.items.map((i) => ({ id: i.id, tool: i.tool, state: i.state, added: i.summary.added, changed: i.summary.changed, removed: i.summary.removed, stale: i.stale, error: i.error, ...(i.kept ? { kept: true } : {}), ...(i.note ? { note: i.note } : {}) })) }));
       const sentBack = all.flatMap((s) => s.items.filter((i) => i.note).map((i) => ({ set: s.id, item: i.id, tool: i.tool, title: i.title, args: i.args, note: i.note }))).slice(0, 50);
-      return { sets, total: all.length, returned: sets.length, sentBack, counts: sug.counts() };
+      const counts = sug.counts();
+      return { sets, total: all.length, returned: sets.length, sentBack, counts, ...(counts.stale ? { hint: staleHint(['suggestion']) } : {}) };
     },
     untrusted: true,   // client names and error sentences are data
   });

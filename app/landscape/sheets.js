@@ -48,7 +48,7 @@ const T = (sh, x, y, text, h = 2.2, align = 'left') => sh.chromeTexts.push({ col
 const L = (sh, pts, w = 0.18, color = ink, closed = false) => sh.chrome.push({ color, width: w, pts, closed });
 const A = (sh, x, y, r, a0 = 0, a1 = 2 * Math.PI, color = ink, w = 0.18) => sh.chrome.push({ color, width: w, arc: { x, y, r, a0, a1 } });
 
-function plantingLegend(sh, col, plants, units) {
+export function plantingLegend(sh, col, plants, units) {
   let y = col.y;
   T(sh, col.x0, y, t('ls.sh.legend.plants'), 3); y -= 6;
   T(sh, col.x0 + 12, y, t('ls.sch.name'), 1.8); T(sh, col.x1, y, t('ls.sch.qty'), 1.8, 'right'); y -= 2;
@@ -75,7 +75,7 @@ function plantingLegend(sh, col, plants, units) {
   T(sh, col.x0, y, t('ls.sch.total'), 2.2); T(sh, col.x1, y, plants.rows.reduce((a, r) => a + r.qty, 0), 2.2, 'right');
   void units;
 }
-function gradingLegend(sh, col, units) {
+export function gradingLegend(sh, col, units) {
   let y = col.y;
   T(sh, col.x0, y, t('ls.sh.legend.grading'), 3); y -= 7;
   const row = (draw, text) => { draw(col.x0, y + 1); T(sh, col.x0 + 14, y, text, 2); y -= 7; };

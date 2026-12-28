@@ -17,7 +17,7 @@
  *   }
  * Apps that load before this module wait for it: `window.ccAsk ? go() : addEventListener('cc-ask-ready', go, { once: true })`.
  */
-import { createAsk, registerTools as askTools, WAIT_SENTENCE } from './ai-ask.js';
+import { createAsk, registerTools as askTools, WAIT_SENTENCE, DEPTHS, depthOf } from './ai-ask.js';
 import { splitTool } from './ai-activity.js';
 import { T, h, readCfg, makePanel, palette, store } from './app-tools-ui.js';
 import { aiStyles } from './app-ai-ui.js';
@@ -29,21 +29,41 @@ import { mountAssist } from './app-ai-assist.js';   // bk-r3-assistant-10: model
 // so until then the box falls back to these when the language system has no entry. {x} = a value.
 const DEPTH_WORDS = {
   'shell.ask.depth': 'How carefully',
-  'shell.ask.depth.quick': 'Quick',
-  'shell.ask.depth.quick.title': 'Quick: a short run of steps, no extended reasoning, no picture check.',
-  'shell.ask.depth.thorough': 'Thorough',
-  'shell.ask.depth.thorough.title': 'Thorough: extended reasoning where your model has it. After a change, one picture of the view goes to your own model to check the result.',
+  'shell.ask.depth.auto': 'Auto',
+  'shell.ask.depth.auto.title': 'Auto: your model decides how much it thinks. Nothing about thinking is asked of it, and there is no picture check.',
+  'shell.ask.depth.auto.cost': 'Auto: no extra thinking is asked for, so a call costs what your model normally uses.',
+  'shell.ask.depth.low': 'Low',
+  'shell.ask.depth.low.title': 'Low: a short run of steps and a little thinking where your model has levels. No picture check.',
+  'shell.ask.depth.low.cost': 'Low: up to about 2,000 extra tokens a call for thinking, which your provider may charge. At most 6 tool steps.',
+  'shell.ask.depth.medium': 'Medium',
+  'shell.ask.depth.medium.title': 'Medium: more steps and a middle amount of thinking where your model has levels. No picture check.',
+  'shell.ask.depth.medium.cost': 'Medium: up to about 8,000 extra tokens a call for thinking, which your provider may charge. At most 10 tool steps.',
+  'shell.ask.depth.high': 'High',
+  'shell.ask.depth.high.title': 'High: the most thinking your model offers here, your full step limit and up to five minutes. After a change, one picture of the view goes to your own model to check the result.',
+  'shell.ask.depth.high.cost': 'High: up to about 24,000 extra tokens a call for thinking, which your provider may charge, and the check by sight after a change adds calls.',
   'shell.ask.verify.checked': 'Checked by sight: the result looks like what you asked.',
   'shell.ask.verify.corrected': 'Corrected and checked by sight.',
   'shell.ask.verify.unsettled': 'The check by sight did not settle: look at the drawing yourself.',
   'shell.ask.verify.skipped.suggest': 'Check by sight skipped: the changes are suggestions, so the view has not changed yet.',
   'shell.ask.verify.skipped.off': 'Check by sight skipped: this model is set not to read pictures.',
   'shell.ask.verify.skipped.refused': 'Check by sight skipped: the model did not take the picture.',
-  'shell.ask.verify.skipped.picture': 'Check by sight skipped: the view could not be pictured.',
+  'shell.ask.verify.skipped.unseen': 'The result was not checked by sight: no picture of the view could be taken.',
   'shell.ask.verify.stopped': 'The check by sight stopped: {message}',
 };
 const TD = (k, v) => { const w = T(k, v); return w && w !== k ? w : String(DEPTH_WORDS[k] || k).replace(/\{(\w+)\}/g, (m, n) => (v && v[n] !== undefined ? String(v[n]) : m)); };
 const DEPTH_KEY = 'cadcraft.ask.depth';
+/** The kept depth of this app. MW.1792: an earlier 'quick' or 'thorough' is rewritten once to 'low' or 'high'; nothing kept, or anything else, is Auto. */
+function storedDepth(app) {
+  const kept = store.get(DEPTH_KEY + '.' + app);
+  const d = depthOf(kept);
+  if (kept === 'quick' || kept === 'thorough') store.set(DEPTH_KEY + '.' + app, d);
+  return d;
+}
+// The state of a question for people who use a screen reader: the word that goes with each state (keys shell.ask.state.<word>) and its small mark.
+const STATE_WORD = { working: 'working', waiting: 'waiting', answered: 'answered', cancelled: 'stopped', failed: 'failed', no_route: 'failed' };
+const STATE_ICON = { working: 'hourglass-split', waiting: 'clock', answered: 'check-circle', stopped: 'stop-circle', failed: 'x-circle' };
+const SAID_ANSWER = 300;   // characters of an answer that are spoken; the whole answer is in the list
+const TOOL_GAP = 1000;     // ms: tool steps closer together than this are said as one sentence
 
 const cfg = readCfg('cc-ai-ask');
 if (cfg && cfg.app && !window.ccAsk) boot();
@@ -52,7 +72,7 @@ function boot() {
   aiStyles();
   let ask = null, control = null, off = () => {}, draft = '', toSettings = null, starters = [], offOwn = () => {}, selLine = null, selTools = null, offSel = () => {};
   const assist = mountAssist({ app: cfg.app, appName: cfg.appName });
-  let depth = store.get(DEPTH_KEY + '.' + cfg.app) === 'thorough' ? 'thorough' : 'quick';   // MW.1201: remembered per app, Quick to start
+  let depth = storedDepth(cfg.app);   // MW.1201, MW.1792: remembered per app, Auto to start
   let why = null;   // BK.147: the steps shown under "Why did this happen?" (null = not asked)
   assist.on(() => render());
   // AC.5: the tested prompt starters of this app's skill packs, as a gallery under the box (a click fills the box; the person edits and sends). Absent where the packs file is not reachable.
@@ -104,16 +124,81 @@ function boot() {
   const P = makePanel({ key: 'ask', icon: 'chat-dots', titleKey: 'shell.ask.title', buttonKey: 'shell.ask.button', hidden: true, onClose: () => dictate.stop(), onOpen: () => { render(); const t = P.body.querySelector('textarea'); if (t) t.focus(); } });
   P.btn.title = T('shell.ask.button.title');
 
+  // What a screen reader is told as a question changes. One live region, made once and outside P.body (which every redraw replaces).
+  const srLive = h('p', { class: 'visually-hidden', 'data-k': 'sr', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
+  P.panel.append(srLive);
+  const said = new Map(), saidSteps = new WeakSet(), alerting = new Set(), alerted = new Set();   // question id → state said; tool steps said; failures being / already raised as an alert
+  let heldSteps = [], toolTimer = 0, toolAt = 0;
+  const tell = (text) => { srLive.textContent = P.panel.hidden ? '' : text; };   // a closed box says nothing and keeps no old sentence
+  const toolSentence = (s) => T(s.ok ? 'shell.ask.sr.tool' : 'shell.ask.sr.tool_bad', { tool: toolWords(s.tool) });
+  function flushTools() {
+    toolTimer = 0;
+    if (!heldSteps.length) return;
+    const bad = heldSteps.filter((s) => !s.ok).pop();
+    const text = heldSteps.length === 1 ? toolSentence(heldSteps[0]) : T('shell.ask.sr.tools', { n: heldSteps.length }) + (bad ? ' ' + toolSentence(bad) : '');
+    heldSteps = []; toolAt = Date.now(); tell(text);
+  }
+  function dropTools() { clearTimeout(toolTimer); toolTimer = 0; heldSteps = []; }
+  function stateSentence(q) {
+    if (q.state === 'answered') {
+      const c = Array.from(String(q.answer || ''));
+      return T('shell.ask.sr.answered', { answer: c.slice(0, SAID_ANSWER).join('') + (c.length > SAID_ANSWER ? '…' : '') });
+    }
+    // failed / no_route: the reason is in the question's role="alert" line, so only the outcome is said here
+    if (q.state === 'cancelled' && q.stopNote) return q.stopNote;
+    return T('shell.ask.sr.' + (q.state === 'cancelled' ? 'stopped' : q.state));
+  }
+  /** Say what is new: the newest question's state and tool steps; an older one only says how it ended. Each thing once. */
+  function speak() {
+    if (!ask) return;
+    const qs = ask.questions();
+    qs.forEach((q, i) => {
+      const newest = i === qs.length - 1, open = q.state === 'working' || q.state === 'waiting';
+      const now = q.state + (q.stopNote ? '|note' : '');   // MW.1803: what Stop put back is said when it is known
+      const changed = said.get(q.id) !== now;
+      const steps = q.steps.filter((s) => s.kind === 'tool' && !saidSteps.has(s));
+      for (const s of steps) saidSteps.add(s);
+      said.set(q.id, now);
+      if (!newest && (open || !changed)) return;
+      if (changed) { if (newest && !open) dropTools(); tell(stateSentence(q)); }
+      if (newest && open && steps.length) {
+        heldSteps.push(...steps);
+        const wait = toolAt + TOOL_GAP - Date.now();
+        if (wait <= 0) flushTools(); else if (!toolTimer) toolTimer = setTimeout(flushTools, wait);
+      }
+    });
+  }
+  /** A failure is an alert the first time it is drawn; later redraws keep the line without the role, so it is not read out again. */
+  function alertRole(id) {
+    if (alerted.has(id)) return null;
+    // redraws before the screen is next painted keep the role (only the last one is ever exposed); after that it has been raised
+    if (!alerting.has(id)) { alerting.add(id); requestAnimationFrame(() => setTimeout(() => alerted.add(id))); }
+    return 'alert';
+  }
+
   const toolWords = (name) => { const s = splitTool(name); return (s.verb ? s.verb + ' ' : '') + s.area; };
+  /** MW.1402: the card a tool answered with (already checked by ai-card.js). Text only; the picture is a PNG or JPEG the check let through. */
+  function cardEl(c) {
+    const cells = (tag, list) => h('tr', {}, list.map((x) => h(tag, { text: x })));
+    return h('div', { class: 'cct-ask-card', 'data-k': 'card', role: 'group', 'aria-label': c.title },
+      h('strong', { class: 'cct-ask-card-title', 'data-k': 'card-title', text: c.title }),
+      h('small', { class: 'cct-ask-card-from', 'data-k': 'card-from', text: T('shell.ask.card.from', { name: c.from || cfg.appName || cfg.app }) }),
+      c.rows.length ? h('dl', { 'data-k': 'card-rows' }, c.rows.map((r) => h('div', {}, h('dt', { text: r[0] }), h('dd', { text: r[1] })))) : null,
+      c.table ? h('div', { class: 'cct-ask-card-scroll' }, h('table', { 'data-k': 'card-table' }, c.table.head.length ? h('thead', {}, cells('th', c.table.head)) : null, h('tbody', {}, c.table.body.map((l) => cells('td', l))))) : null,
+      c.picture ? h('img', { 'data-k': 'card-picture', src: 'data:' + c.picture.mime + ';base64,' + c.picture.data, alt: T('shell.ask.card.picture', { title: c.title }) }) : null,
+      c.cut ? h('small', { class: 'cct-ask-card-cut', 'data-k': 'card-cut', text: T('shell.ask.card.cut') }) : null);
+  }
   function stepEl(s) {
-    if (s.kind === 'tool') return h('li', { class: 'cct-ask-step ' + (s.ok ? 'is-ok' : 'is-bad') }, h('i', { class: 'bi bi-' + (s.ok ? 'wrench' : 'exclamation-triangle'), 'aria-hidden': 'true' }), ' ', T(s.ok ? 'shell.ask.step.tool' : 'shell.ask.step.tool.bad', { tool: toolWords(s.tool) }), s.text ? h('small', { class: 'cct-err', text: ' ' + s.text }) : null);
+    if (s.kind === 'tool') return h('li', { class: 'cct-ask-step ' + (s.ok ? 'is-ok' : 'is-bad') }, h('i', { class: 'bi bi-' + (s.ok ? 'wrench' : 'exclamation-triangle'), 'aria-hidden': 'true' }), ' ', T(s.ok ? 'shell.ask.step.tool' : 'shell.ask.step.tool.bad', { tool: toolWords(s.tool) }), s.text ? h('small', { class: 'cct-err', text: ' ' + s.text }) : null, s.card ? cardEl(s.card) : null);
     if (s.kind === 'say' || s.kind === 'reply') return h('li', { class: 'cct-ask-step is-say', text: s.text });
     return h('li', { class: 'cct-ask-step is-wait', text: s.kind === 'waiting' ? T('shell.ask.waiting', { who: s.text.replace(/^Waiting for | to pick it up\.$/g, '') }) : s.text });
   }
 
   function qEl(q) {
     const open = q.state === 'working' || q.state === 'waiting';
-    const kids = [h('p', { class: 'cct-ask-q' }, h('strong', { text: T('shell.ask.you') }), ' ', q.text)];
+    const word = STATE_WORD[q.state] || 'working';
+    const mark = h('span', { class: 'cct-ask-mark', 'data-k': 'mark' }, h('i', { class: 'bi bi-' + STATE_ICON[word], 'aria-hidden': 'true' }), h('span', { class: 'visually-hidden', text: T('shell.ask.state.' + word) }));
+    const kids = [h('p', { class: 'cct-ask-q' }, mark, ' ', h('strong', { text: T('shell.ask.you') }), ' ', q.text)];
     const steps = q.steps.filter((s) => !(q.state === 'answered' && s.kind === 'reply' && s.text === q.answer));
     if (steps.length) kids.push(h('ul', { class: 'cct-list cct-ask-steps' }, steps.map(stepEl)));
     if (q.state === 'waiting') kids.push(h('p', { class: 'cct-note', 'data-k': 'wait' }, T('shell.ask.wait.hint', { sentence: WAIT_SENTENCE }), ' ',
@@ -123,12 +208,12 @@ function boot() {
       text: q.verify.state === 'skipped' ? TD('shell.ask.verify.skipped.' + q.verify.why) : q.verify.state === 'stopped' ? TD('shell.ask.verify.stopped', { message: q.verify.message }) : TD('shell.ask.verify.' + q.verify.state) }));   // MW.1201
     if (q.state === 'answered' && q.check && q.check.figures && q.check.figures.length) kids.push(h('p', { class: 'cct-snip ' + (q.check.ok ? 'is-ok' : 'is-warn'), 'data-k': 'figures', role: q.check.ok ? null : 'note',
       text: q.check.ok ? T('shell.ask.figures.ok') : T('shell.ask.figures.bad', { figures: q.check.untraced.slice(0, 8).map((x) => x.text).join(', ') }) }));   // BK.141
-    if (q.state === 'failed' || q.state === 'no_route') kids.push(h('p', { class: 'cct-err', role: 'alert', text: q.error }));
+    if (q.state === 'failed' || q.state === 'no_route') kids.push(h('p', { class: 'cct-err', role: alertRole(q.id), text: q.error }));
     if (q.state === 'failed' && q.partial) kids.push(h('p', { class: 'cct-ask-a', 'data-k': 'partial' }, h('strong', { text: T('shell.ask.partial') + ' ' }), q.partial));
     if (q.state === 'failed' && q.raise && toSettings) kids.push(h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'raise', onclick: () => { try { toSettings(q.raise); } catch (e) { /* the app's own settings */ } } }, T('shell.ask.raise'))));
-    if (q.state === 'cancelled') kids.push(h('p', { class: 'cct-snip', text: T('shell.ask.cancelled') }));
+    if (q.state === 'cancelled') kids.push(h('p', { class: 'cct-snip', 'data-k': 'stopped', text: q.stopNote || T('shell.ask.cancelled') }));
     if (open) kids.push(h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'cancel', onclick: () => ask.cancel(q.id) }, T('shell.ask.cancel'))));
-    return h('li', { class: 'cct-ask-item is-' + q.state, 'data-q': q.id }, ...kids);
+    return h('li', { class: 'cct-ask-item is-' + q.state, 'data-q': q.id, 'data-state': q.state, 'aria-busy': open ? 'true' : null }, ...kids);
   }
 
   function render() {
@@ -156,6 +241,7 @@ function boot() {
     ta.addEventListener('focus', () => fillSel(withIt));
     const selBar = h('div', { class: 'cct-bar cct-seltools', 'data-k': 'seltools', hidden: true }); fillTools(selBar);   // 0.15 MW.604
     kids.push(h('div', { class: 'cct-f' }, ta), withIt, selBar, h('p', { 'data-k': 'mic-note', hidden: true }), h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'send', onclick: send }, T('shell.ask.send')), depthEl(), micEl(), qs.some((q) => !['working', 'waiting'].includes(q.state)) ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'clear', onclick: () => ask.clear() }, T('shell.ask.clear')) : null));
+    if (routes[0].ready) kids.push(h('p', { class: 'cct-snip', 'data-k': 'depth-cost', text: TD('shell.ask.depth.' + depth + '.cost') }));   // MW.1792: what the chosen level may cost
     // BK.147 "Why did this happen?" and BK.124 / BK.148 "Report a problem": both work with no assistant connected
     kids.push(h('div', { class: 'cct-bar cct-ask-more' },
       h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'why', title: T('shell.assist.why.title'), onclick: () => { why = assist.why(12); render(); } }, h('i', { class: 'bi bi-clock-history', 'aria-hidden': 'true' }), ' ', T('shell.assist.why')),
@@ -226,11 +312,11 @@ function boot() {
     render();
   }
 
-  /** MW.1201: Quick / Thorough beside the send button; two buttons with aria-pressed, the choice kept in this browser for this app. */
+  /** MW.1201, MW.1792: Auto / Low / Medium / High beside the send button; two buttons with aria-pressed, the choice kept in this browser for this app. */
   function depthEl() {
     const b = (d) => h('button', { type: 'button', class: 'cct-btn btn-xs-cc ' + (depth === d ? 'cct-primary' : 'btn-line'), 'data-k': 'depth-' + d, 'aria-pressed': depth === d ? 'true' : 'false', title: TD('shell.ask.depth.' + d + '.title'),
       onclick: () => { depth = d; store.set(DEPTH_KEY + '.' + cfg.app, d); render(); } }, TD('shell.ask.depth.' + d));
-    return h('span', { class: 'cct-depth', 'data-k': 'depth', role: 'group', 'aria-label': TD('shell.ask.depth') }, b('quick'), ' ', b('thorough'));
+    return h('span', { class: 'cct-depth', 'data-k': 'depth', role: 'group', 'aria-label': TD('shell.ask.depth') }, Object.keys(DEPTHS).flatMap((d) => [b(d), ' ']).slice(0, -1));
   }
 
   async function send() {
@@ -248,7 +334,8 @@ function boot() {
       offSel(); selLine = typeof a.selectionLine === 'function' ? a.selectionLine : null; selTools = typeof a.selectionTools === 'function' ? a.selectionTools : null; offSel = () => {};
       if ((selLine || selTools) && typeof a.onSelection === 'function') offSel = a.onSelection(() => { const el = P.body.querySelector('[data-k="selection"]'); if (el && !P.panel.hidden) fillSel(el); }) || offSel;
       ask = createAsk({ control, engine: a.engine || null, context: () => assist.context(), system: a.system, check: (text, q) => assist.check(text, q) });
-      off = ask.on(() => render());
+      said.clear(); dropTools();
+      off = ask.on(() => { render(); queueMicrotask(speak); });   // a microtask later: a queued question is "waiting" by then, not "working"
       // AC.11: the person's own model answers the box. Inside Studio the engine is Studio's, passed down to this page (the key stays in the hub);
       // in one app without Studio it is the "Your own AI key" add-on's. app-ai-ownkey.js reads whichever is registered; when it goes, the box drops the engine.
       offOwn();

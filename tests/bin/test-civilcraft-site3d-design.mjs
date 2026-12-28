@@ -64,6 +64,16 @@ for (let t = 0; t < d.clipped.tris.length; t += 3) {
 ok(underDesign === 0, 'no kept ground triangle has the design over it', underDesign);
 ok(d.clipped.X === eg.X && d.proposed.Z === fg.Z, 'the points and heights are the surfaces\' own (nothing was moved)');
 
+section('Outlines given: the two parts leave no holes');
+{
+  // a pad whose outline is wider than what it raises: inside it the design is level with the old ground for a band
+  const ring = [{ x: 25, y: 25 }, { x: 75, y: 25 }, { x: 75, y: 75 }, { x: 25, y: 75 }];
+  const r = DS.designSplit(eg, fg, { rings: [ring] });
+  let holes = 0;
+  for (let x = 0.37; x < 100; x += 1.3) for (let y = 0.41; y < 100; y += 1.3) if (!Number.isFinite(r.clipped.elevationAt(x, y, 1e-6)) && !Number.isFinite(r.proposed.elevationAt(x, y, 1e-6))) holes++;
+  ok(holes === 0, 'every place of the site is in the clipped ground or the proposed surface', holes);
+}
+
 section('No change');
 const same = DS.designSplit(eg, surfOf(grid(10, 10, () => 100)));
 ok(same.ok && same.proposed === null && same.nProposed === 0, 'no proposed surface where nothing is designed');

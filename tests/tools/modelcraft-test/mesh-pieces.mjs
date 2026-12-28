@@ -88,7 +88,7 @@ export async function run({ ok, section, APP }) {
   ok(two.u.takes(two.h.sel.map((x) => x.id), true) && await two.u.combine() && two.all().length === 1 && two.holes() === 'true' && two.asked() === 0, 'two ready-made hole cylinders: one hole, not asked');
   const hm = two.mm.def(two.all()[0].def).mesh;
   ok(hm && hm.paints.length === 0 && two.all()[0].color === B.HOLE_COLOR && hm.info().closed, 'the hole mesh is closed and gray by its mark, not by face paint');
-  ok(two.u.separate() && two.all().length === 2 && two.holes() === 'true,true' && two.out.at(-1).includes('separated_holes'), 'separate: two holes');
+  ok(two.u.separate() && two.all().length === 2 && two.holes() === 'true,true' && /separated_holes|Separated into 2 holes/.test(two.out.at(-1)), 'separate: two holes');
   const before = two.mm.undoStack.length;
   two.mm.undo();
   ok(two.all().length === 1 && two.holes() === 'true' && two.mm.undoStack.length === before - 1, 'undo: one hole again');
