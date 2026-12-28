@@ -3856,7 +3856,7 @@ export function createControlRelay({ channel, now = () => Date.now(), timeout = 
       const g = { read: [], edit: [], save: [], export: [], interface: [] }, checks = [], after = [], addons = new Map();
       for (const t of tools) {
         const pub = publicName(app, t.name), grp = groupOf(t), meta = (t._meta && t._meta['com.getcadcraft/tool']) || {};
-        const ad = /^(?:[a-z]+_)?addon_([a-z0-9][a-z0-9_-]*)_/.exec(t.name);
+        const ad = t.name.match(/^(?:[a-z]+_)?addon_([a-z0-9][a-z0-9_-]*)_/);
         if (ad) { const e = addons.get(ad[1]) || { id: ad[1], tools: [] }; e.tools.push({ name: pub, group: grp, does: t.description }); addons.set(ad[1], e); continue; }
         (g[grp] ||= []).push({ name: pub, does: t.description, title: t.title });
         if (isCheck(t, t.name)) checks.push(pub);
