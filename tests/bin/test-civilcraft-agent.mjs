@@ -68,10 +68,10 @@ const call = async (name, a) => { const r = await d.call(name, a); return { r, v
 
 section('the tools and their permissions');
 const names0 = d.list().map((t) => t.name);
-ok(names0.join() === 'alignment_station,parcels_list,points_list,profile_sample,site_describe,surface_elevation,surface_volume,topo_edits_list,topo_elevation,topo_volume,toposurface_describe', 'read tools (the dispatcher lists them in alphabetical order): site_describe, points_list, surface_elevation, alignment_station, parcels_list, surface_volume, profile_sample + ТЗ-001 read tools');
+ok(names0.join() === 'alignment_station,batch,parcels_list,points_list,profile_sample,site_describe,surface_elevation,surface_volume,topo_edits_list,topo_elevation,topo_volume,toposurface_describe', 'read tools (the dispatcher lists them in alphabetical order, including 0.17 batch): site_describe, points_list, surface_elevation, alignment_station, parcels_list, surface_volume, profile_sample + ТЗ-001 read tools');
 allowed = ['read', 'edit'];
 const names1 = d.list().map((t) => t.name);
-ok(names1.length === 25 && names1.includes('points_select') && names1.includes('points_add') && names1.includes('topo_point_elevation') && names1.includes('topo_point_move'), 'edit adds points_select (+ 0.7: points_add, + ТЗ-001: topo_* edits)');
+ok(names1.length === 26 && names1.includes('points_select') && names1.includes('points_add') && names1.includes('topo_point_elevation') && names1.includes('topo_point_move'), 'edit adds points_select (+ 0.7: points_add, + ТЗ-001: topo_* edits)');
 allowed = ['read'];
 let x = await call('points_select', { group: 'TREE' });
 ok(x.r.isError && /edit permission/.test(x.text) && picked.size === 0, 'points_select is refused without edit, nothing selected');
