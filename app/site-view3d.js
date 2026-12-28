@@ -34,7 +34,8 @@ import { el } from './ui-util.js';
 import { fixed } from './units.js';
 import { t, has } from './i18n.js';   // 0.4 V3 strings
 import { mountDrive } from './drive-ui.js';   // 0.4 V10
-import { action3d, wheelFactor } from './input-mouse.js';   // 0.5 IP.3: buttons and wheel from the menu style
+import { action3d, wheelFactor, revitAction } from './input-mouse.js';   // 0.5 IP.3 + ТЗ-007: Revit 3D bindings
+import { wheelZoomFactor } from './revit-core.js';
 import { lerp3 } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 const STORE = 'civilcraft.view3d';
@@ -422,7 +423,7 @@ export class SiteView3D {
 }
 
 /** The 3D stage inside `host` (the plan area): bar + canvas + tip. */
-export function mountSite3D(host, { project, onPick = () => false, say = () => {}, exag: exag0 = null, onExag = () => {}, corner = 'cube', drape: getDrape = null, selection = () => null, onPushPull = null, species = null, cutfill = null, cutfillExact = null, volumeExact = null, spots = null }) {   // 0.8 SU.914: cutfill(box, size) → canvas | null
+export function mountSite3D(host, { project, onPick = () => false, say = () => {}, exag: exag0 = null, onExag = () => {}, corner = 'cube', drape: getDrape = null, selection = () => null, onPushPull = null, species = null, cutfill = null, cutfillExact = null, volumeExact = null, spots = null, revit = null }) {   // 0.8 SU.914: cutfill(box, size) → canvas | null; ТЗ-007: revit controller
   const state = readState();
   if (EXAGGERATIONS.includes(exag0)) state.exag = exag0;
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ exag: state.exag, color: state.color, persp: state.persp, render: state.render, show: state.show })); } catch { /* storage blocked: this visit only */ } };
@@ -657,6 +658,13 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
   const pos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   let drag = null, pinch = null;
   const touches = new Map();
+  /** ТЗ-007: orbit about the explicit Centre point, else the selection's centre, else the model centre. */
+  function orbitPivot() {
+    if (revit?.state?.pivot) return revit.state.pivot;
+    const sl = selection();
+    const pts = sl && data?.selectionBounds?.[`${sl.kind}:${sl.id}`];
+    return pts ? view.cam.constructor.pivotOf(pts) : null;
+  }
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
     canvas.focus({ preventScroll: true });
@@ -670,6 +678,18 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
     cubeOpts.stop();
     dv.userMoved();   // 0.4 V10: looking round while driving pauses it
     canvas.setPointerCapture(e.pointerId);
+    // ТЗ-007: Revit 3D bindings — middle pans, Shift+middle orbits (about selection pivot),
+    // Ctrl+middle zooms; without a middle button Shift+right orbits and releasing Shift pans.
+    if (revit?.active() && e.pointerType !== 'touch') {
+      const act = revitAction('3d', e);
+      const make = (extra = {}) => ({ x: p.x, y: p.y, x0: p.x, y0: p.y, button: e.button,
+        pan: false, orbit: false, zoom: false, none: false, moved: true, revit: true, ...extra });
+      if (act === 'pan') { drag = make({ pan: true }); e.preventDefault(); return; }
+      if (act === 'orbit') { drag = make({ orbit: true, pivot: orbitPivot() }); e.preventDefault(); return; }
+      if (act === 'zoom') { drag = make({ zoom: true }); e.preventDefault(); return; }
+      if (e.button === 2) { drag = { ...make({ orbit: true, fallbackRight: true, moved: false, pivot: orbitPivot() }), pan: false }; return; }
+      if (e.button === 0) { drag = { ...make({ none: true, moved: false }), pan: false }; return; }
+    }
     // 0.5 IP.3: what this button does comes from the menu style (input-mouse.js; null = the view's own: left orbits, right pans);
     // Shift swaps orbit and pan; 'zoom' drags zoom; 'none' leaves the button alone (a click still picks)
     const act = e.pointerType === 'touch' ? null : action3d(e.button);
@@ -702,6 +722,7 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
       if (pinch) return;
     }
     if (!drag) return;
+    if (drag.fallbackRight && drag.button === 2) { drag.orbit = !!e.shiftKey; drag.pan = !e.shiftKey; }
     const dx = p.x - drag.x, dy = p.y - drag.y;
     drag.x = p.x; drag.y = p.y;
     if (!drag.moved && Math.hypot(p.x - drag.x0, p.y - drag.y0) < (e.pointerType === 'touch' ? 10 : 4)) return;   // a finger's tap wobbles
@@ -718,12 +739,13 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
       return;
     }
     if (drag.none) return;
-    if (drag.zoom) view.cam.zoomAt(Math.exp(dy * 0.01), drag.x0, drag.y0); else if (drag.pan) view.cam.pan(dx, dy); else view.cam.orbit(dx, dy);
+    if (drag.zoom) view.cam.zoomAt(Math.exp(dy * 0.01), drag.x0, drag.y0); else if (drag.pan) view.cam.pan(dx, dy); else view.cam.orbit(dx, dy, drag.pivot, revit?.active() ? { keepUpright: true } : undefined);
     view.invalidate();
   });
   const end = (e) => {
     if (e.pointerType === 'touch') { touches.delete(e.pointerId); if (pinch) { if (!touches.size) pinch = null; return; } }
     const d = drag; drag = null;
+    if (d?.revit && d.moved) revit?.record();
     if (d?.push) { if (d.moved) onPushPull(d.push.roof.id, d.push.last, true); return; }
     if (!d || d.moved || d.button !== 0 || e.type !== 'pointerup') return;
     const p = pos(e);
@@ -747,6 +769,13 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
     e.preventDefault();
     cubeOpts.stop();
     tip.hidden = true;
+    if (revit?.active()) {   // ТЗ-007: the wheel always zooms at the pointer in 3D too
+      revit.recordDebounced();
+      const p = pos(e);
+      view.cam.zoomAt(1 / wheelZoomFactor(e, wheelFactor()), p.x, p.y);   // Camera.zoomAt takes a distance multiplier
+      view.invalidate();
+      return;
+    }
     if (!e.ctrlKey && !wheelAlwaysZoom() && looksLikePad(e)) {   // 0.15 FX.1298: Settings › CivilCraft › Mouse: the wheel always zooms
       const k = e.deltaMode === 1 ? 16 : 1;
       if (e.shiftKey) view.cam.pan(-e.deltaX * k, -e.deltaY * k); else view.cam.orbit(-e.deltaX * k * 0.6, -e.deltaY * k * 0.6);
@@ -765,11 +794,13 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
     pan(dx, dy) { devMove(); view.cam.pan(dx, dy); view.invalidate(); },
     zoom(f, x, y) { devMove(); view.cam.zoomAt(1 / f, x, y); view.invalidate(); },
     orbit(dx, dy) { devMove(); view.cam.orbit(dx, dy); view.invalidate(); },
-    fit() { if (dv.driving) dv.end(); view.fit(); } });
+    fit() { if (dv.driving) dv.end(); view.fit(); },
+    record: () => revit?.record(), prev: () => revit?.prev(), next: () => revit?.next() });
   canvas.addEventListener('keydown', (e) => {
     if (dv.keydown(e)) { e.preventDefault(); e.stopPropagation(); return; }   // 0.4 V10
     const sl0 = onPushPull && data?.roofs?.length ? selection() : null, rf = sl0?.kind === 'mass' ? data.roofs.find((r) => r.id === sl0.id) : null;
     if (rf && (e.key === 'PageUp' || e.key === 'PageDown') && !e.ctrlKey && !e.altKey) { e.preventDefault(); onPushPull(rf.id, Math.max(1, rf.floors + (e.key === 'PageUp' ? 1 : -1)), true); return; }   // 0.7 LC.1: one floor
+    if (revit?.active()) return;   // ТЗ-007: arrow keys and +/- do not move the Revit camera
     const step = 40;
     const m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (m && !e.ctrlKey && !e.altKey) { e.preventDefault(); if (e.shiftKey) view.cam.pan(-m[0], -m[1]); else view.cam.orbit(m[0], m[1]); view.invalidate(); return; }

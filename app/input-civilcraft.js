@@ -18,6 +18,10 @@
  */
 
 import { setMouse } from './input-mouse.js';
+import { REVIT_TYPED_COMMANDS } from './revit-core.js';
+
+// ТЗ-007: Revit's two-letter navigation and snap overrides also work in the Drafting command line.
+const REVIT_TYPED = Object.fromEntries(Object.keys(REVIT_TYPED_COMMANDS).map((k) => [k, [k]]));
 
 const C = (id, group, icon, sel, more = {}) => ({ id, group, icon, sel, label: 'input.cmd.' + id, defKeys: [], ...more });
 const T = (grp, cmd) => `.cv-tools [data-tb-key="${grp}"] [data-cmd="${cmd}"]`;   // a toolbar button inside its group
@@ -305,7 +309,7 @@ export const STYLES = {
   civilcraft: {
     format: 'cadcraft-input', version: 1, id: 'civilcraft', name: 'input.style.civilcraft', builtin: true, layout: 'toolbar',
     keys: DEFAULT_KEYS,
-    mouse: { wheel: 1, zoomSpeed: 1, pan2d: ['middle', 'right'], orbit3d: null },   // null: the 3D site view keeps its own buttons
+    mouse: { wheel: 1, zoomSpeed: 1, pan2d: ['middle'], orbit3d: { left: 'none', middle: 'pan', right: 'none' } },   // ТЗ-007: Revit bindings
   },
   drafting: {
     format: 'cadcraft-input', version: 1, id: 'drafting', name: 'input.style.drafting', builtin: true, layout: 'ribbon', commandLine: true,
@@ -338,7 +342,7 @@ export const STYLES = {
       'cvdraw.line': ['LINE'], 'cvdraw.polyline': ['PLINE', 'PL', 'POLYLINE'], 'cvdraw.arc': ['ARC', 'ARC3P'], 'cvdraw.arcser': ['ARCSER', 'ARCRADIUS'], 'cvdraw.arccse': ['ARCCSE', 'ARCCENTER'], 'cvdraw.conic': ['CONICARC', 'CONIC'], 'cvdraw.tarc': ['TANGENTARC', 'TARC', 'ARCT'], 'cvdraw.fillet': ['ARCBETWEEN', 'FILLET'], 'cvdraw.circle': ['CIRCLE'], 'cvdraw.circled': ['CIRCLED', 'CIRCLEDIA'], 'cvdraw.circle2': ['CIRCLE2P', 'CIRCLE2'], 'cvdraw.circle3': ['CIRCLE3P', 'CIRCLE3'], 'cvdraw.rect': ['RECTANGLE', 'RECTANG', 'REC'], 'cvdraw.sectline': ['SECTIONLINE'],
       'cvdraw.move': ['MOVE'], 'cvdraw.copy': ['COPY', 'CO', 'CP'], 'cvdraw.rotate': ['ROTATE', 'RO'], 'cvdraw.offset': ['OFFSET'],
       'cvdraw.to-feature': ['TRACEFEATURE', 'LINETOFL'], 'cvdraw.to-pad': ['TRACEPAD', 'LINETOPAD'], 'cvdraw.to-parcel': ['TRACEPARCEL', 'LINETOPARCEL'],   // 0.14 FX.958
-      'surface.breakline': ['BREAKLINE', 'BL'], 'surface.boundary': ['BOUNDARY', 'BO'], 'view.select': ['SELECT'], 'view.fit': ['ZOOM', 'Z', 'ZE', 'FIT'],
+      'surface.breakline': ['BREAKLINE', 'BL'], 'surface.boundary': ['BOUNDARY', 'BO'], 'view.select': ['SELECT'], 'view.fit': ['ZOOM', 'Z', 'FIT'],
       'view.view3d': ['3D', '3DORBIT', 'ORBIT'], 'design.profile': ['PROFILE', 'PROFILEVIEW', 'PV'], 'design.pvi-add': ['PVI'], 'surface.sections': ['SECTIONS', 'SECTIONVIEW'],
       'surface.grades': ['GRADES', 'SLOPES'], 'surface.points': ['SURFACEPOINTS', 'ADDPOINTS'], 'surface.triangles': ['TRIANGLES', 'SHOWTIN'], 'surface.mass': ['MASS'], 'surface.river': ['RIVER'], 'surface.ground-contours': ['CONTOURSURF', 'TERRAINCONTOURS'], 'surface.corridor-templates': ['TEMPLATES', 'CORRIDORTEMPLATES'], 'surface.terrain-templates': ['TERRAINTEMPLATES'], 'surface.feature-groups': ['FEATUREGROUPS', 'FGROUPS', 'FEATUREGROUP'], 'surface.corridors': ['CORRIDORS', 'CORRIDOR'], 'surface.offset-alignment': ['OFFSETALIGNMENT', 'OFFSETAL', 'OFFSETALIGN'], 'surface.intersection-corridors': ['INTERSECTIONCORRIDOR', 'INTERSECTIONCORRIDORS'], 'surface.curve-return': ['CURBRETURN', 'CURVERETURN'], 'surface.ix-new': ['INTERSECTION', 'JUNCTION'], 'surface.ix-edit': ['INTERSECTIONEDIT'], 'surface.ix-rebuild': ['INTERSECTIONREBUILD'], 'surface.ix-explode': ['INTERSECTIONEXPLODE'], 'surface.sample-lines': ['SAMPLELINES', 'SAMPLELINE'], 'surface.terrains': ['TERRAINS', 'TERRAIN', 'SURFACES'],'surface.surface-merge': ['MERGE', 'CLIPBOUNDARY', 'SURFACEMERGE'], 'surface.free-section': ['FREESECTION'], 'surface.ramp': ['RAMP'], 'surface.landscape': ['LANDSCAPE'], 'surface.powerlines': ['POWERLINES'], 'edit.undo': ['U', 'UNDO'], 'edit.redo': ['REDO'], 'edit.copy': ['COPYCLIP'], 'edit.cut': ['CUTCLIP'], 'edit.paste': ['PASTECLIP'],
       'edit.paste-in-place': ['PASTEORIG'], 'edit.duplicate': ['DUPLICATE', 'DUP'], 'edit.delete': ['ERASE', 'E', 'DELETE'], 'edit.select-all': ['SELECTALL', 'AI_SELALL'],
@@ -349,6 +353,7 @@ export const STYLES = {
       'gis.import': ['MAPIMPORT', 'IMPORT', 'KML', 'IMPORTKML'], 'gis.export': ['MAPEXPORT', 'EXPORT'], 'gis.crs': ['MAPCSASSIGN', 'CRS', 'COORDINATES'], 'gis.basemap': ['MAP', 'BASEMAP', 'GEOMAP'], 'gis.analysis': ['GISANALYSIS', 'ANALYZE', 'BUFFER'], 'gis.table': ['ATTRIBUTES', 'ATTTABLE', 'TABLE'],
       'app.settings': ['OPTIONS', 'SETTINGS'], 'app.help': ['HELP'],
       'surface.measure': ['MEASURE', 'DIST'], 'measure.two-point': ['MEASURE3D', 'DIST3D'], 'measure.station': ['STAOFFSET', 'STATIONOFFSET'], 'measure.label-soe': ['LABELSTATION'], 'measure.label-point': ['LABELPOINT'], 'measure.label-slope': ['LABELSLOPE'], 'measure.labels': ['LABELS'], 'measure.label-bearing': ['BEARINGLABEL', 'LABELBEARING', 'LINELABEL', 'CURVELABEL', 'LABELCURVE'], 'survey.inverse': ['INVERSE', 'INV'], 'survey.best-fit': ['BESTFIT', 'FITLINE', 'FITCURVE'], 'survey.transform-points': ['TRANSFORM', 'HELMERT'],   // 0.12 SU.2032
+      ...REVIT_TYPED,
     },
     mouse: { wheel: 1, zoomSpeed: 1, pan2d: ['middle'], orbit3d: { left: 'none', middle: 'pan', right: 'none' } },
   },
