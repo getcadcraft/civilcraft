@@ -3365,7 +3365,13 @@ export function mountRecent(host, root) {
   try { if (store()?.getItem(viewKey) === 'list') view = 'list'; } catch { /* private window */ }
   const URLs = typeof URL !== 'undefined' && URL.createObjectURL ? URL : null;
   let urls = [], turn = 0;
-  const dropUrls = () => { urls.forEach((u) => URLs.revokeObjectURL(u)); urls = []; };
+  // ТЗ-004.03: opening a recent file re-renders the list. Revoking thumbnail blob URLs immediately
+  // makes the still-loading <img> elements fail with a bare "load failed" error event. Release each
+  // URL once its image has finished, and keep a delayed safety net for images that never settle.
+  const dropUrls = () => {
+    const old = urls; urls = [];
+    if (old.length) setTimeout(() => old.forEach((u) => { try { URLs.revokeObjectURL(u); } catch { /* already gone */ } }), 60000);
+  };
   let busy = false, listMsg = '';   // MW.1003: the line under the list ("Saved 3 files")
   // FX.646 (owner 2026-11-28): the entry being opened. Opening it records it as opened, which re-renders the list; while the
   // app is still reading the file that row keeps saying "Opening…" (not "Opened now") until the app's open has finished.
@@ -3538,7 +3544,14 @@ export function mountRecent(host, root) {
       let thumb = null;
       if (tiles) {
         thumb = el('span', { class: 'shell-recent-thumb' });
-        if (e.picture && URLs) { const u = URLs.createObjectURL(e.picture); urls.push(u); thumb.append(el('img', { src: u, alt: '' })); }
+        if (e.picture && URLs) {
+          const u = URLs.createObjectURL(e.picture); urls.push(u);
+          const img = el('img', { src: u, alt: '' });
+          const release = () => { const i = urls.indexOf(u); if (i >= 0) urls.splice(i, 1); try { URLs.revokeObjectURL(u); } catch { /* already gone */ } };
+          img.addEventListener('load', release, { once: true });
+          img.addEventListener('error', release, { once: true });
+          thumb.append(img);
+        }
       }
       const open = el('button', { type: 'button', class: 'shell-recent-open', 'data-recent-open': e.id, title: e.path || e.name, 'aria-busy': isOpening ? 'true' : null, 'data-recent-opening': isOpening || null },
         thumb,
