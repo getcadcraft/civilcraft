@@ -5,10 +5,11 @@
  * no model.edit permission, no second add-on API, no symlink. DOM-free in Node.
  *   node bin/test-civilcraft-demo-junction.mjs [--verbose]
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const fs = await import('node:fs');
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP = path.join(REPO, 'public_html/assets/apps/civilcraft', 'dev');
@@ -22,7 +23,6 @@ globalThis.window = {
   addEventListener(k, fn) { if (!listeners.has(k)) listeners.set(k, new Set()); listeners.get(k).add(fn); },
   removeEventListener(k, fn) { listeners.get(k)?.delete(fn); },
   dispatchEvent(ev) { for (const fn of [...(listeners.get(ev.type) || [])]) { try { fn(ev); } catch { /* listener */ } } return true; },
-  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
 };
 globalThis.document = { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, removeEventListener() {}, documentElement: { setAttribute() {}, getAttribute: () => null } };
 
