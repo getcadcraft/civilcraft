@@ -29,9 +29,10 @@ if (cfg && cfg.app && !window.ccLessons) boot();
 
 function boot() {
   const L = createLessons({ app: cfg.app, store });
-  const P = makePanel({ key: 'lessons', icon: 'mortarboard', titleKey: 'shell.lessons.title', hidden: true, onOpen: () => render() });
+  const P = makePanel({ key: 'lessons', icon: 'mortarboard', titleKey: 'shell.lessons.title', hidden: true, onOpen: () => render(), onClose: () => guide?.onHide?.() });
   P.btn.title = T('shell.lessons.button.title');
   let hintText = '', toast = '';
+  let guide = null, tab = 'lessons';   // MW.1651: the app's own guide tab, if it hands one
   let shower = null;   // MW.780 "Show me": the app's { has(current), find(current) }; without one there is no button
   const live = h('div', { class: 'cct-live', role: 'status', 'aria-live': 'polite' }); document.body.append(live);
 
@@ -50,6 +51,9 @@ function boot() {
     const cur = L.current(); const list = L.list(); const badges = L.badges();
     P.sum.textContent = list.length ? T('shell.lessons.sum', { done: list.filter((x) => x.finished).length, total: list.length }) : '';
     const kids = [];
+    const tabs = guide ? h('div', { class: 'tcl-tabs', role: 'tablist' }, [['lessons', guide.lessonsLabel], ['guide', guide.label]].map(([id, label]) => h('button', { type: 'button', role: 'tab', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'tab-' + id, 'aria-selected': String(tab === id), onclick: () => { tab = id; if (id === 'lessons') guide.onHide?.(); render(); P.body.querySelector('[data-k="tab-' + id + '"]')?.focus(); } }, label))) : null;
+    if (guide && tab === 'guide') { P.sum.textContent = ''; P.body.replaceChildren(tabs, guide.element); guide.onShow?.(); return; }
+    if (tabs) kids.push(tabs);
     kids.push(h('label', { class: 'cct-check cct-mentor' }, h('input', { type: 'checkbox', 'data-k': 'mentor', checked: L.mentor(), onchange: (e) => { L.mentor(e.target.checked); hintText = ''; } }), ' ' + T('shell.lessons.mentor'), h('small', { class: 'cct-note', text: ' ' + T('shell.lessons.mentor.what') })));
     if (toast) { kids.push(h('p', { class: 'cct-win', text: toast })); toast = ''; }
     if (cur) {
@@ -124,6 +128,8 @@ function boot() {
     register(def) { const r = L.register(def); P.show(L.list().length > 0); return r; },
     unregister(id) { const r = L.unregister(id); P.show(L.list().length > 0); return r; },
     probe: (n, f) => L.probe(n, f),
+    /** MW.1651: a second tab of the panel that the app fills: { label, lessonsLabel, element, onShow?, onHide? }. */
+    setGuide(g) { guide = g && g.element ? g : null; render(); },
     /** MW.780: the app says where each step is: { has(current) → boolean, find(current) → { el (or a list, first that can be shown) } | { point: { x, y } } | { say } (may be a promise) }. */
     setShowMe(provider) { shower = provider && typeof provider.has === 'function' && typeof provider.find === 'function' ? provider : null; render(); },
     emit: (e, d) => L.emit(e, d),

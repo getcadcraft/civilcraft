@@ -33,6 +33,24 @@ const add = { name: 'item_add', group: 'edit', rollbackPreview: true, title: 'Ad
 const plain = { name: 'thing_set', group: 'edit', title: 'Set a thing', description: 'An edit tool with no way to preview, for the listing test.', inputSchema: obj({ v: { type: 'integer', minimum: 0, maximum: 9, description: 'A value.' } }), run: async () => ({ ok: true }) };
 const text = (r) => (r.content && r.content[0] && r.content[0].text) || '';
 
+// ---- MW.1721: a window treats each call of a batch as if it came alone (busy, whose edit is running)
+{
+  const host = H.createHost({ app: 'cadcraft', window: { localStorage: mem() }, document: null, indexedDB: null, desktop: null });
+  const c = host.control;
+  let busy = null, actingSeen = [];
+  c.tool({ name: 'thing_list', group: 'read', title: 'L', description: 'Lists.', run: async () => { actingSeen.push(c.acting); return { ok: true }; } });
+  c.tool({ name: 'thing_add', group: 'edit', title: 'A', description: 'Adds.', run: async () => { actingSeen.push(c.acting); return { ok: true }; } });
+  c.configure({ enabled: true, groups: ['read', 'edit'], busy: () => busy });
+  const send = () => c.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'batch', arguments: { calls: [{ name: 'thing_list' }, { name: 'thing_add' }] } } }, 'w1');
+  let a = await send();
+  ok(a.result.structuredContent.done === 2 && actingSeen.join() === ',w1' && c.acting === null, 'acting is set for the edit inside a batch only', { actingSeen, r: a.result.structuredContent });
+  ok(c.log.length === 2, 'two activity lines', c.log.map((e) => e.tool));
+  busy = 'a command';
+  a = await send();
+  const s = a.result.structuredContent;
+  ok(s.results[0].ok && !s.results[1].ok && s.results[1].error.code === 'busy', 'the person is working: the edit inside a batch is refused, the read answers', s);
+}
+
 // ---- 1 + 2: apply and the project rule, on a real host.control
 {
   const win = { localStorage: mem() };

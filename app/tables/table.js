@@ -16,7 +16,9 @@
  *
  * A LAYOUT (a saved set-up, an assistant's request, or nothing at all):
  *   { columns: [col id…]?, groupBy: col id | null?, totals: 'source' | 'none' | 'grand' | 'groups'?, title: text?,
- *     headings: { case: 'asis' | 'upper' | 'title'?, columns: { col id: label }? }? }
+ *     headings: { case: 'asis' | 'upper' | 'title'?, columns: { col id: label }? }?,
+ *     filters: [{ column: col id, op: 'oneOf' | 'notOneOf', values: [text…] }…]? }   rows listed must pass every rule; the cell is
+ *     compared as shown (trimmed, case kept), a number column by number; no values = no rule; words.count(n) words a count line
  *   A field that is not there is not stated: the office standard fills it, else the table's own (no grouping, its own total).
  *
  * THE OFFICE STANDARD (BK.149; a plain record a host reads from wherever the office keeps its defaults):
@@ -44,7 +46,9 @@ export const SUMS = ['count', 'length', 'area', 'volume', 'money'];
 export const TOTALS = ['source', 'none', 'grand', 'groups'];
 export const CASES = ['asis', 'upper', 'title'];
 export const GROUPS = ['none', 'level', 'type', 'room'];
-export const LIMITS = { columns: 60, label: 80, title: 120, id: 120 };
+export const LIMITS = { columns: 60, label: 80, title: 120, id: 120, filters: 8, values: 200, value: 200 };
+export const FILTER_OPS = ['oneOf', 'notOneOf'];   // is one of · is not one of
+const NUMERIC = ['count', 'length', 'area', 'volume', 'money', 'number'];
 
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const tidy = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -55,6 +59,17 @@ export function cleanLayout(raw) {
   if (!plain(raw)) return out;
   if (Array.isArray(raw.columns)) { const c = [...new Set(raw.columns.map((x) => tidy(x, LIMITS.id)).filter(Boolean))].slice(0, LIMITS.columns); if (c.length) out.columns = c; }
   if (has(raw, 'groupBy')) { if (raw.groupBy === null || raw.groupBy === '') out.groupBy = null; else if (typeof raw.groupBy === 'string' && tidy(raw.groupBy, LIMITS.id)) out.groupBy = tidy(raw.groupBy, LIMITS.id); }
+  if (Array.isArray(raw.filters)) {
+    // a rule this build does not know, or one with no values, is left out: an empty list is no filter
+    const list = [];
+    for (const f of raw.filters.slice(0, LIMITS.filters)) {
+      const column = tidy(f?.column, LIMITS.id);
+      if (!column || !FILTER_OPS.includes(f?.op) || !Array.isArray(f.values)) continue;
+      const values = [...new Set(f.values.map((v) => tidy(v, LIMITS.value)))].slice(0, LIMITS.values);
+      if (values.length) list.push({ column, op: f.op, values });
+    }
+    if (list.length) out.filters = list;
+  }
   if (TOTALS.includes(raw.totals)) out.totals = raw.totals;
   if (typeof raw.title === 'string' && tidy(raw.title, LIMITS.title)) out.title = tidy(raw.title, LIMITS.title);
   if (plain(raw.headings)) {
@@ -97,6 +112,22 @@ export const fillTitle = (pattern, vars = {}) => String(pattern).replace(/\{(@?[
 const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 const uniq = (lists) => { const s = new Set(); for (const l of lists) for (const id of l || []) s.add(id); return [...s]; };
 
+/** A shown number as a number: digits with an optional sign, decimals and thousands commas, then an optional unit; null for anything else. */
+const numberOf = (s) => {
+  const m = /^([-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?:\s*([^\d\s][^\d]*))?$/.exec(s);
+  return m ? { n: Number(m[1].replace(/,/g, '')), unit: m[2] || '' } : null;
+};
+/** Does a cell pass one filter rule? Text is compared as shown (trimmed, case kept); a column of numbers compares numbers. */
+export function passes(cell, column, rule) {
+  const shown = tidy(cell, LIMITS.value), a = NUMERIC.includes(column.kind) ? numberOf(shown) : null;
+  const listed = rule.values.some((v) => {
+    if (v === shown) return true;
+    const b = a ? numberOf(v) : null;
+    return !!b && b.n === a.n && (!b.unit || b.unit === a.unit);
+  });
+  return rule.op === 'notOneOf' ? !listed : listed;
+}
+
 export function applyLayout(table, layout = {}, { fmt = {}, words = {}, vars = {} } = {}) {
   const L = cleanLayout(layout);
   const W = { total: 'Total', subtotal: 'Subtotal', none: '—', ...words };
@@ -121,7 +152,10 @@ export function applyLayout(table, layout = {}, { fmt = {}, words = {}, vars = {
     if (cells[0] === '') cells[0] = first;
     return { kind, cells, vals, ids: uniq(lines.map((l) => l.ids)), count: lines.length };
   };
-  const all = table.rows.map((_, i) => i);
+  // the filters first: groups, subtotals and totals are of the rows that are listed. A rule on a column the table no longer has is left alone.
+  const rules = (L.filters || []).filter((f) => byId.has(f.column));
+  const all = table.rows.map((_, i) => i).filter((i) => rules.every((f) => passes(table.rows[i][byId.get(f.column).i], byId.get(f.column), f)));
+  const cut = all.length < table.rows.length;
   const totals = L.totals || 'source';
   const lines = [];
   if (g) {
@@ -138,7 +172,13 @@ export function applyLayout(table, layout = {}, { fmt = {}, words = {}, vars = {
     }
   } else lines.push(...rowsOf(all));
   const body = lines.filter((l) => l.kind === 'row');
-  if (totals === 'source' && table.total) {
+  if (totals === 'source' && table.total && cut) {
+    // the source's own total is of every row: worked out again from the listed ones (a count line keeps its own words)
+    const s = sumLine('total', W.total, body);
+    const own = typeof W.count === 'function' ? W.count(body.length) : null;
+    if (own !== null) s.cells[0] = own; else if (s.cells[0] === W.total) s.cells[0] = W.total + ' (' + body.length + ')';
+    lines.push(s);
+  } else if (totals === 'source' && table.total) {
     const cells = show.map((c) => table.total[c.i] ?? '');
     if (cells[0] === '') cells[0] = (!L.columns && !g) ? '' : W.total;
     lines.push({ kind: 'total', cells, vals: show.map((c) => table.totalVals?.[c.i] ?? null), ids: uniq(body.map((l) => l.ids)), count: body.length });

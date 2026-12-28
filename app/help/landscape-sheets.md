@@ -18,3 +18,5 @@ Landscape › More › {{ui:Landscape sheets…}} makes one PDF with the sheets 
 Choose the **paper**, the **scale** (the one that fits is chosen for you) and **color** or **black only**. Each plan is the site plan with the other trades' layers left out, so what you see on screen is what prints.
 
 Sections along roads and alignments are in [Sections](topic:sections); the plan sheet of the whole site is File › PDF.
+
+These are also sheets of the [site plan set](topic:site-plan-set), with one title block and an index.

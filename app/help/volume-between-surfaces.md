@@ -3,10 +3,10 @@ title: Volume between two surfaces
 summary: Work out cut, fill and net between any two surfaces by triangle prisms or by grid cells, keep the difference as a volume surface colored by depth, and save the table as CSV.
 section: tasks
 order: 81
-keywords: volume between surfaces, surface to surface, cut and fill, two surfaces, triangle prisms, grid method, volume surface, depth map, shrink, swell, stockpile, survey comparison, csv
+keywords: crossing lines, intersection of two surfaces, where surfaces meet, terrain, volume between surfaces, surface to surface, cut and fill, two surfaces, triangle prisms, grid method, volume surface, depth map, shrink, swell, stockpile, survey comparison, csv
 ---
 
-Cut and fill do not have to be between the existing ground and the grading. {{ui:Volume between surfaces}} compares **any two surfaces of the project**: the existing ground, the proposed ground, and every other surface you hold, such as a survey of another date, a stockpile or the top of rock ([Extra surfaces](topic:build-surface)).
+Cut and fill do not have to be between the existing ground and the grading. {{ui:Volume between surfaces}} compares **any two surfaces of the project**: the existing ground, the proposed ground, each terrain, and every other surface you hold, such as a survey of another date, a stockpile or the top of rock ([Extra surfaces](topic:build-surface)).
 
 ## Work out a volume
 
@@ -16,6 +16,8 @@ Cut and fill do not have to be between the existing ground and the grading. {{ui
 4. Choose the method (below).
 
 The result gives **Cut**, **Fill** and **Net** (fill minus cut, with "fill" or "cut" after it), the **area of cut** and the **area of fill**, and the **largest depth of cut** and **largest height of fill**. Volumes are in cubic yards in a feet project and cubic meters in a meter project. Only the ground where both surfaces (and the outline) exist is counted; the result line says so when the surfaces overlap only in part.
+
+**Example: topsoil to be stripped.** Make a copy of the existing ground 0.30 lower with [Offset surface](topic:build-surface), then compare the existing ground (base) with it: the cut is the plan area times 0.30.
 
 ## The two methods
 
@@ -38,6 +40,23 @@ Type **Shrink** (the percent of the cut lost when it is compacted into fill) and
 - is **worked out again whenever either surface changes**, so the numbers and colors follow an edit to the ground, the grading or a survey.
 
 Only the definition (the two surfaces, the outline, the method, the factors) is saved, so old files and other builds are not affected. If one of its two surfaces is removed, the row says so and keeps the definition. **Open** brings a kept volume surface back into the panel; change what you need and choose **Update**.
+
+## Keep the lines where the surfaces cross
+
+The dashed line on the plan is where one surface passes through the other. {{ui:Keep crossing lines}}, beside {{ui:Keep as volume surface}}, adds it to the project as **feature lines** you can select, edit and export.
+
+- Each line is **3D**: every vertex lies on both surfaces and takes its elevation from them. A crossing that closes on itself becomes a closed line; an open one ends where the surfaces stop overlapping, or stop differing.
+- The lines are named **Crossing: base / compared**, numbered when there are several, and the first one is selected. The line under the buttons says how many were added and their total length, measured in plan.
+- One {{ui:Undo}} removes all the lines of one press.
+- The lines are a **snapshot**. They do not follow later edits, and pressing again **adds a fresh set**; it does not update or replace the earlier one. Delete the old lines yourself.
+- They change no surface: their use is set to none. Change that in the line's properties if you want one as a breakline.
+- In DXF and DWG they are 3D polylines with the elevations.
+- If one surface is wholly above the other, you are told that the surfaces do not cross and nothing is added. A very long crossing is split into parts of at most 10,000 vertices, and you are told.
+- It needs **Triangle prisms**; with **Grid cells** the button is off, because grid cells have no crossing line.
+- A crossing that runs **exactly along an edge shared by two triangles** of a surface is not found (the dashed line does not show it either), so that stretch is missing. Draw it as a feature line if you need it.
+- A side slope of the grading can leave a short end piece where it meets the ground: look at the ends and trim what you do not want.
+
+Terrains can be chosen as the base or compared surface too (a kept volume surface that uses a terrain is drawn on the plan, not colored in the 3D view).
 
 ## Save the table
 

@@ -139,7 +139,7 @@ body.ws-b-titlebar .ws-stage { height: auto; min-height: 0; min-width: 0; border
 .ws-notbuilt :is(.ws-icon, .ws-icon-bi) { opacity: .45; }
 /* the toolbar style (Settings › Global › Toolbar) applies to the ribbon too: icons only compacts it (two rows of small icons per group,
    the name in the tooltip), labels only hides the icons; "Show group names" off hides the group titles */
-body[data-shell-tb="icons"] .ws-ribbon .ws-tool > span { display: none; }
+body[data-shell-tb="icons"] .ws-ribbon .ws-tool:not(.tr-more-list .ws-tool) > span { display: none; }
 body.shell-tb-nogroups .ws-ribbon .ws-group-title { display: none; }
 body[data-shell-tb="labels"] .ws-ribbon .ws-tool > :is(.ws-icon, .ws-icon-bi) { display: none; }
 body[data-shell-tb="labels"] .ws-ribbon .ws-tool { min-height: 0; height: auto; min-width: 0; max-width: none; padding: .1875rem .5rem; flex-direction: row; justify-content: center; align-items: center; }   /* no icon, no icon space: the frame is its label's size, not the 4.7rem a big icon needs */
@@ -147,23 +147,35 @@ body[data-shell-tb="labels"] .ws-ribbon :is(.ws-group, .ws-group-tools) { height
 body[data-shell-tb="labels"] .ws-ribbon .ws-group-tools { align-items: flex-start; }
 body[data-shell-tb="labels"] .ws-ribbon .ws-stack .ws-tool { height: auto; min-height: 1.5625rem; justify-content: flex-start; }
 body[data-shell-tb="icons"] .ws-ribbon .ws-group { height: auto; padding: .125rem .3125rem 0; }
-body[data-shell-tb="icons"] .ws-ribbon .ws-group-tools { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 1.5rem); grid-auto-columns: 1.5rem; align-content: start; gap: .125rem; }
+body[data-shell-tb="icons"] .ws-ribbon .ws-group-tools { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 1.5rem); grid-auto-columns: max-content; align-content: start; gap: .125rem; }
 body[data-shell-tb="icons"].shell-tb-nogroups .ws-ribbon .ws-group { padding-bottom: .1875rem; }
 body[data-shell-tb="icons"] .ws-ribbon .ws-stack { display: contents; }
-body[data-shell-tb="icons"] .ws-ribbon .ws-tool { width: 1.5rem; min-width: 0; max-width: none; height: 1.5rem !important; padding: 0; display: grid; place-items: center; }
+body[data-shell-tb="icons"] .ws-ribbon .ws-tool:not(.tr-more-list .ws-tool) { width: 1.5rem; min-width: 0; max-width: none; height: 1.5rem !important; padding: 0; display: grid; place-items: center; }
 body[data-shell-tb="icons"] .ws-ribbon { padding-top: .125rem; }
-body[data-shell-tb="icons"] .ws-ribbon .ws-tool :is(.ws-icon, .ws-icon-bi) { width: 1.125rem; height: 1.125rem; font-size: 1rem; margin: 0; }
-body[data-shell-tb="icons"] .ws-ribbon .ws-group-title { font-size: .5625rem; line-height: .75rem; }
+body[data-shell-tb="icons"] .ws-ribbon .ws-tool:not(.tr-more-list .ws-tool) :is(.ws-icon, .ws-icon-bi) { width: 1.125rem; height: 1.125rem; font-size: 1rem; margin: 0; }
+body[data-shell-tb="icons"] .ws-ribbon .ws-group-title { font-size: .625rem; line-height: .75rem; color: var(--pro-muted, var(--ink-2)); }
 /* FX.1031: a ribbon wider than the window (lab, the person's Toolbar setting left on both) draws itself in the icons-only form, group names kept, so every tool is
    reachable without scrolling. app-workspace.js (fitRibbon) puts .ws-tight on it only when that form fits; nothing is moved or folded. Same rules as data-shell-tb="icons". */
-body .ws-ribbon.ws-tight .ws-tool > span { display: none; }
+body .ws-ribbon.ws-tight .ws-tool:not(.tr-more-list .ws-tool) > span { display: none; }
 body .ws-ribbon.ws-tight .ws-group { height: auto; padding: .125rem .3125rem 0; }
-body .ws-ribbon.ws-tight .ws-group-tools { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 1.5rem); grid-auto-columns: 1.5rem; align-content: start; gap: .125rem; }
+body .ws-ribbon.ws-tight .ws-group-tools { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 1.5rem); grid-auto-columns: max-content; align-content: start; gap: .125rem; }
 body .ws-ribbon.ws-tight .ws-stack { display: contents; }
-body .ws-ribbon.ws-tight .ws-tool { width: 1.5rem; min-width: 0; max-width: none; height: 1.5rem !important; padding: 0; display: grid; place-items: center; }
+/* FX.1167: the stacked-tool rules of a skin are more specific than the tight form; without the second selector their min-width made the 24 px buttons overlap */
+body .ws-ribbon.ws-tight .ws-tool:not(.tr-more-list .ws-tool), body.ws-on .ws-ribbon.ws-tight :is(.ws-stack .ws-tool, .ws-tool.ws-compact):not(.tr-more-list .ws-tool) { width: 1.5rem; min-width: 0; max-width: none; height: 1.5rem !important; padding: 0; display: grid; place-items: center; }
 body .ws-ribbon.ws-tight { padding-top: .125rem; }
-body .ws-ribbon.ws-tight .ws-tool :is(.ws-icon, .ws-icon-bi) { width: 1.125rem; height: 1.125rem; font-size: 1rem; margin: 0; }
-body .ws-ribbon.ws-tight .ws-group-title { font-size: .5625rem; line-height: .75rem; }
+body .ws-ribbon.ws-tight .ws-tool:not(.tr-more-list .ws-tool) :is(.ws-icon, .ws-icon-bi) { width: 1.125rem; height: 1.125rem; font-size: 1rem; margin: 0; }
+body .ws-ribbon.ws-tight .ws-group-title { font-size: .625rem; line-height: .75rem; color: var(--pro-muted, var(--ink-2)); }
+/* s-3265: in the two small rows a split keeps its tool at full size and takes a narrow caret beside it, so a click on the picture runs the tool */
+body[data-shell-tb="icons"] .ws-ribbon .ws-split > .tr-more > summary, body .ws-ribbon.ws-tight .ws-split > .tr-more > summary { min-width: .625rem; width: .625rem; }
+/* s-3271: between the full ribbon and the two rows of icons (app-workspace.js fitRibbon): the large tools keep their names, the small stacked ones show icons only (.ws-mid);
+   when that is still too wide, the two rows of icons give the main tools (.ws-named, as many as fit) a button over both rows with the name. Nothing changes its place or order. */
+body.ws-on .ws-ribbon.ws-mid .ws-stack .ws-tool > span { display: none !important; }
+body.ws-on .ws-ribbon.ws-mid .ws-stack .ws-tool { min-width: 0; width: 1.5rem; justify-content: center; padding-inline: 0; }
+body.ws-on .ws-ribbon.ws-tight .ws-group-tools > .ws-named { grid-row: 1 / -1; }
+body.ws-on .ws-ribbon.ws-tight .ws-group-tools > .ws-split.ws-named { display: flex; align-items: stretch; }
+body.ws-on .ws-ribbon.ws-tight .ws-group-tools > .ws-tool.ws-named, body.ws-on .ws-ribbon.ws-tight .ws-group-tools > .ws-named .ws-tool:not(.tr-more-list .ws-tool) {
+  width: auto; min-width: 2.75rem; max-width: 5.5rem; height: 3.125rem !important; padding: 2px 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: .75rem; white-space: normal; }
+body.ws-on .ws-ribbon.ws-tight .ws-group-tools > .ws-tool.ws-named > span, body.ws-on .ws-ribbon.ws-tight .ws-group-tools > .ws-named .ws-tool > span { display: block !important; font-size: .6875rem; text-align: center; }
 /* collapsed to its tabs; a tab click shows its tools over the drawing (.ws-peek) until a tool runs or a click lands elsewhere */
 .ws-collapsed > .ws-ribbon { display: none !important; }
 .ws-collapsed.ws-peek > .ws-ribbon { display: flex !important; position: absolute; left: 0; right: 0; top: var(--ws-peek-top, 3.75rem); z-index: 40; border-bottom: 1px solid var(--ws-line); }
@@ -205,6 +217,11 @@ body.shell-autohide.shell-reveal.ws-chrome-on .ws-top { transform: none; }
 .ws-panel-host { display: flex !important; flex-direction: column; overflow: hidden !important; padding: 0 !important; }
 .ws-panel-host > .ws-palettes, .ws-palettes { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: minmax(6.25rem, var(--ws-props, 50%)) 0.3125rem minmax(6.25rem, 1fr); background: var(--ws-panel-bg); overflow: hidden; }
 .ws-palettes.ws-one { grid-template-rows: minmax(0, 1fr); }
+/* 0.17 UI.31 (lab): a palette in a window of its own leaves its tab; a stack with none left gives its room to the other */
+.ws-palettes.ws-pal-solo { grid-template-rows: minmax(0, 1fr); }
+.ws-palettes > .ws-pal-empty, .ws-palettes.ws-pal-solo > .ws-hsplit, .ws-lower-tabs > [data-ws-lower][hidden] { display: none; }
+.ws-palette-popout .ws-popout-box { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
+.ws-palette-popout .ws-popout-box > .ws-palette-scroll { flex: 1; min-height: 0; overflow: auto; }
 .ws-palette { min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .ws-palette-heading { display: flex; align-items: center; justify-content: space-between; min-height: 1.625rem; padding: 0 0.4375rem; background: var(--ws-chrome); font-size: 0.75rem; font-weight: 600; border-bottom: 1px solid var(--ws-line); flex-shrink: 0; }
 .ws-palette-heading button { font-size: 0.625rem; padding: 1px 0.1875rem; font-weight: 400; }
@@ -751,7 +768,7 @@ body.ws-skin-pro main > aside > .shell-grip :is(.shell-grip-menu, .shell-grip-bt
 body.ws-skin-pro main > aside > .shell-grip :is(.shell-grip-menu, .shell-grip-btn):hover { background: var(--pro-hover); border-color: transparent; color: var(--pro-ink); }
 body.ws-skin-pro main > aside:not(.ws-panel-host) > :not(.shell-grip, .shell-float-size, .shell-dock-split, [role="separator"]) { zoom: .82; }   /* an app panel's own content is drawn at the site's reading size: brought to the chrome's (rem layouts kept in proportion, as .ws-model-slot) */
 .ws-skin-pro .ws-palettes { background: var(--pro-panel); }
-.ws-skin-pro .ws-palettes:not(.ws-railed, .ws-one) { grid-template-rows: minmax(6.25rem, var(--ws-props, 50%)) .25rem minmax(6.25rem, 1fr); }
+.ws-skin-pro .ws-palettes:not(.ws-railed, .ws-one, .ws-pal-solo) { grid-template-rows: minmax(6.25rem, var(--ws-props, 50%)) .25rem minmax(6.25rem, 1fr); }
 .ws-skin-pro .ws-model-slot { zoom: .82; }
 .ws-skin-pro .ws-palette-heading { min-height: 1.75rem; padding: 0 .375rem 0 .5rem; background: var(--pro-band); border-bottom: 1px solid var(--pro-line-2); font-size: .75rem; font-weight: 600; color: var(--pro-ink); }
 .ws-skin-pro .ws-palette-heading button { font-size: .6875rem; color: var(--pro-muted); }
@@ -824,6 +841,13 @@ body[data-shell-tb="icons"] :is(.ws-stage-left, .ws-stage-right) > .tbx-toolbox 
 /* -- the status bar: one 1.5rem line; the command line is a real field with room to type; an app with a command line of its own keeps that one -- */
 .ws-skin-pro .ws-statusbar { height: 1.5rem; min-height: 1.5rem; padding: 0 .5rem; gap: .75rem; background: var(--pro-bar); border-top: 1px solid var(--pro-line); font-size: .6875rem; color: var(--pro-muted); }
 .ws-skin-pro .ws-statusbar .ws-layout-label { order: 9; padding-left: .75rem; border-left: 1px solid var(--pro-line); color: var(--pro-muted); }
+/* 0.17: an app's status line that wraps (CadCraft's toggles, ModelCraft's controls) takes the height it needs */
+.ws-skin-pro .ws-statusbar:has(> .ws-status-slot > :is(.cc-status, .mc-status)) { height: auto; }
+/* … and at tablet and fold widths it gets a row of its own under the command line and the layout's name, not the sliver left beside them */
+@media (min-width: 761px) and (max-width: 1400px) {
+  .ws-statusbar:has(> .ws-status-slot > :is(.cc-status, .mc-status)) { flex-wrap: wrap; row-gap: .125rem; }
+  .ws-statusbar > .ws-status-slot:has(> :is(.cc-status, .mc-status)) { order: 10; flex: 1 0 100%; }
+}
 .ws-skin-pro .ws-statusbar button.ws-layout-label:is(:hover, :focus-visible) { color: inherit; }
 .ws-skin-pro .ws-status-slot { color: var(--pro-ink); }
 .ws-skin-pro .ws-status-slot > *, .ws-skin-pro .ws-status-slot > * :is(span, output, p, button, label, a) { font-size: .75rem !important; line-height: 1.25 !important; }
@@ -874,7 +898,7 @@ body.shell-lab.ws-skin-pro :is(.shell-grip-btn, .shell-grip-menu, .ws-tear) .ws-
    its menu is open). On a touch screen (no hover) the grip stays visible. */
 /* the same day, second pass: a white edge round the strip parts it from its neighbours and from the ribbon's foot; the name sits in the middle of the strip (the grip
    and the close are laid over its two ends, so they no longer stretch it or push the name off centre) */
-body.shell-lab.ws-skin-pro .ws-ribbon .ws-group-title { position: relative; box-sizing: border-box; height: 1.375rem; line-height: 1.125rem; margin-inline: -.375rem; padding: 0 1.375rem; background: color-mix(in srgb, var(--pro-ink) 3.2%, var(--pro-band)); border: .125rem solid var(--pro-strip-edge, var(--pro-panel)); color: color-mix(in srgb, var(--pro-muted) 48%, var(--pro-band)); }
+body.shell-lab.ws-skin-pro .ws-ribbon .ws-group-title { position: relative; box-sizing: border-box; height: 1.375rem; line-height: 1.125rem; margin-inline: -.375rem; padding: 0 1.375rem; background: color-mix(in srgb, var(--pro-ink) 3.2%, var(--pro-band)); border: .125rem solid var(--pro-strip-edge, var(--pro-panel)); color: var(--pro-muted); }   /* s-3271: was mixed half into the band, too faint to read */
 body.shell-lab.ws-skin-pro .ws-ribbon .ws-group-title > :is(.ws-group-grip, .ws-group-close) { position: absolute; float: none; top: 0; bottom: 0; margin: auto 0; height: 1rem; width: 1rem; }
 body.shell-lab.ws-skin-pro .ws-ribbon .ws-group-title > .ws-group-grip { inset-inline-start: .125rem; }
 body.shell-lab.ws-skin-pro .ws-ribbon .ws-group-title > .ws-group-close { inset-inline-end: .125rem; }

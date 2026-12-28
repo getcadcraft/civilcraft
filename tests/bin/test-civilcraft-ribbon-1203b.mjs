@@ -70,7 +70,7 @@ const steps = (p) => p.undoStack.length;
 section('The commands are in the interface');
 {
   const ids = FT.COMMAND_IDS;
-  ok(ids.length === 11, 'eleven Feature lines commands', ids);
+  ok(ids.length === 15, 'fifteen Feature lines commands', ids);
   ok(ids.every((c) => IN.COMMANDS.some((x) => x.id === 'surface.' + c)), 'each is in the command registry as surface.<name>');
   const tabsOf = (st) => st.tabs.filter((t) => !/landscape|powerlines/.test(t.label));
   const rib = IN.STYLES.ribbon, dra = IN.STYLES.drafting;
@@ -190,11 +190,11 @@ section('Run, then pick');
   ok(w.flt.picked().length === 0 && w.flt.active() === null, 'Esc cancels: nothing picked');
   const empty = world(); empty.p.change('x', (s) => { s.features = []; });
   empty.flt.command('fl-offset');
-  ok(said.includes(EN['flt.none']) && !empty.picks.length, 'no feature lines in the project: a plain message, no pick');
+  ok(said.includes(EN['flt.none.src']) && !empty.picks.length, 'nothing to offset in the project: a plain message, no pick');
   ok(w.flt.command('surface.nothing') === false && w.flt.command('terrains') === false, 'other commands are left alone');
   const row = w.flt.toolsRow(feat(w.p, 'f1'));
   const btns = []; wrap(row).walk((n) => { if ('data-fl-tool' in n.attrs) btns.push(n); });
-  ok(btns.length === 11 && btns.every((b) => b.attrs['data-bs-title'] && b.attrs['aria-label']), 'Properties: one compact row of eleven buttons, each with a tooltip and a name', btns.length);
+  ok(btns.length === 15 && btns.every((b) => b.attrs['data-bs-title'] && b.attrs['aria-label']), 'Properties: one compact row of fifteen buttons, each with a tooltip and a name', btns.length);
 }
 
 console.log(`\ntest-civilcraft-ribbon-1203b: ${pass} passed, ${fail} failed`);

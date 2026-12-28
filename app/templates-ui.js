@@ -28,8 +28,11 @@ import { styleSelect, putStyle } from './element-styles-ui.js';
 import { readCodeList, openCodeList } from './element-codelist.js';
 import { t, has } from './i18n.js';
 import { takeNumber } from './history/ids.js';   // 0.11 DC.27: the project's counter (session tags)
-import { fixed } from './units.js';
-import { TPL_KINDS, POINT_KINDS, COMP_KINDS, PARAM_KINDS, MAX_POINTS, MAX_COMPS, MAX_PARAMS, MAX_REGIONS, MAX_USES, MAX_NAMED, TPL_EXT,
+import { fixed, formatStation } from './units.js';
+import { buildAlignment } from './alignment.js';
+import { flatten as flattenLine } from './featureline.js';
+import { MAX_KEYS, MAX_RANGES, cleanRanges } from './feature-templates.js';
+import { TPL_KINDS, POINT_KINDS, kindOfStyle, PARAM_KINDS, MAX_POINTS, MAX_COMPS, MAX_PARAMS, MAX_REGIONS, MAX_USES, MAX_NAMED, TPL_EXT,
   cleanTemplate, templateProblems, bindingCheck, namedValueAt, evalTemplate, exampleTemplates, templatesFile, readTemplatesFile, endKind, paramValue } from './templates.js';
 import { targetSources } from './targets-ui.js';
 import { targetPickButton, lazyList } from './target-pick-ui.js';   // 0.13.2 #2598
@@ -131,8 +134,8 @@ export function createTemplates(ctx) {
       }
       return el('tr', { 'data-tpl-row': x.id },
         el('td', { className: 'cv-tpl-thumb' }, preview(x, { w: 120, h: 48 })),
-        el('td', {}, el('strong', {}, label(x.name)), x.check ? el('span', { className: 'cv-badge', 'data-tpl-check': '' }, ' ', t('tpl.check')) : '', el('div', { className: 'cv-note' }, kind)),
-        el('td', { style: 'white-space:nowrap' }, ...acts));
+        el('td', {}, el('strong', {}, label(x.name)), x.check ? el('span', { className: 'cv-badge', 'data-tpl-check': '' }, t('tpl.check')) : '', el('div', { className: 'cv-note' }, kind)),
+        el('td', { className: 'cv-tpl-acts' }, el('div', {}, ...acts)));
     };
     const table = (list, where, empty) => (list.length ? el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', ['data-tpl-list']: where }, el('tbody', {}, ...list.map((x) => row(x, where))))) : el('p', { className: 'cv-note', ['data-tpl-empty']: where }, empty));
     function draw() {
@@ -231,7 +234,10 @@ export function createTemplates(ctx) {
     const styles = stylesOf(P().state);
     const listId = did + '-codes';
     const styled = (o, types, what, attr, i) => {
-      const es = styleSelect(el, styles, types, o.es, (v) => putStyle(o, 'es', v), { 'aria-label': t('es.field.of', { name: what }), ['data-tpl-' + attr + 'es']: i });
+      // s-3194: a component has no kind box of its own; its style says the kind, and Default names the kind it keeps
+      const comp = attr === 'c';
+      const es = styleSelect(el, styles, types, o.es, (v) => { putStyle(o, 'es', v); if (comp) { const k = kindOfStyle(v); if (k) o.kind = k; draw(); } }, { 'aria-label': t('es.field.of', { name: what }), ['data-tpl-' + attr + 'es']: i });
+      if (comp && o.kind && o.kind !== 'other') es.options[0].textContent = t('es.default.kind', { kind: t('tpl.ck.' + o.kind) });
       const ex = el('select', { className: 'cv-select', 'aria-label': t('es.existing.of', { name: what }), ['data-tpl-' + attr + 'ex']: i }, el('option', { value: 'no' }, t('es.no')), el('option', { value: 'yes' }, t('es.yes')));
       ex.value = o.existing ? 'yes' : 'no';
       ex.addEventListener('change', () => putStyle(o, 'existing', ex.value === 'yes'));
@@ -263,7 +269,7 @@ export function createTemplates(ctx) {
           ...cells,
           el('td', {}, el('input', { type: 'checkbox', checked: p.top || p.kind === 'wall', disabled: p.kind === 'wall', 'aria-label': t('tpl.ed.pt.top', { code: p.code }), 'data-tpl-top': i, onchange: (e) => { p.top = e.target.checked; redraw(); } })),
           el('td', {}, canTarget ? sel(p.target || '', [['', t('tpl.tg.none')], ['width', t('tpl.tg.width')], ['elev', t('tpl.tg.elev')]].filter(([k]) => p.kind !== 'vertical' || k !== 'width'), (v) => { if (v) p.target = v; else delete p.target; }, { 'aria-label': t('tpl.ed.pt.target', { code: p.code }), 'data-tpl-target': i }) : ''),
-          ...styled(p, ['Linear feature'], p.code, 'pt', i),
+          ...styled(p, ['Template feature'], p.code, 'pt', i),
           el('td', { style: 'white-space:nowrap' },
             icon('bi-arrow-up', t('tpl.ed.up', { code: p.code }), () => { [d.points[i - 1], d.points[i]] = [d.points[i], d.points[i - 1]]; draw(); }, {}, i === 0),
             icon('bi-x', t('tpl.ed.pt.remove', { code: p.code }), () => { d.points.splice(i, 1); draw(); }, { 'tpl-ptremove': i })));
@@ -272,7 +278,6 @@ export function createTemplates(ctx) {
       const crow = d.components.map((c, i) => el('tr', { 'data-tpl-comp': i },
         el('td', {}, txt(c.name, (v) => { c.name = v; }, { 'aria-label': t('tpl.ed.c.name', { n: i + 1 }), style: 'width:7rem', 'data-tpl-cname': i })),
         el('td', {}, txt(c.material, (v) => { c.material = v; }, { 'aria-label': t('tpl.ed.c.material', { n: i + 1 }), style: 'width:7rem' })),
-        el('td', {}, sel(c.kind, COMP_KINDS.map((k) => [k, t('tpl.ck.' + k)]), (v) => { c.kind = v; }, { 'aria-label': t('tpl.ed.c.kind', { n: i + 1 }) })),
         el('td', {}, txt(c.pts.join(' '), (v) => { c.pts = v.trim().toUpperCase().split(/[\s,]+/).filter(Boolean); }, { 'aria-label': t('tpl.ed.c.pts', { n: i + 1 }), style: 'width:11rem', 'data-tpl-cpts': i })),
         ...styled(c, ['Template Component'], c.name || String(i + 1), 'c', i),
         el('td', {}, icon('bi-x', t('tpl.ed.c.remove', { n: i + 1 }), () => { d.components.splice(i, 1); draw(); }))));
@@ -290,7 +295,7 @@ export function createTemplates(ctx) {
           btn(t('es.codelist'), () => openCodeList({ el, root: root(), styles, say: ctx.say, onSaved: draw }), { 'tpl-codelist': '' })),
         ...pcUi.editorSection(d, draw, redraw),   // 0.13 WB.10
         el('h3', { className: 'cv-h3' }, t('tpl.ed.comps')), el('p', { className: 'cv-note' }, t('tpl.ed.comps.note')),
-        el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-tpl-comps': '' }, th(['tpl.ed.c.n', 'tpl.ed.c.m', 'tpl.ed.c.k', 'tpl.ed.c.p', 'es.field', 'es.existing', '']), el('tbody', {}, ...crow))),
+        el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-tpl-comps': '' }, th(['tpl.ed.c.n', 'tpl.ed.c.m', 'tpl.ed.c.p', 'es.field', 'es.existing', '']), el('tbody', {}, ...crow))),
         el('div', { className: 'cv-actions' }, btn(t('tpl.ed.c.add'), () => { d.components.push({ name: '', material: '', kind: 'other', pts: [] }); draw(); }, { 'tpl-cadd': '' }, { disabled: d.components.length >= MAX_COMPS })));
       redraw();
     }
@@ -539,6 +544,59 @@ export function createTemplates(ctx) {
       el('div', { className: 'cv-actions' }, b(t('tpl.zone.both'), ['top', 'slopes'], 'both'), b(t('tpl.zone.top'), ['top'], 'top'), b(t('tpl.zone.slopes'), ['slopes'], 'slopes'))];
   }
 
+  /** s-3311: how one feature template runs along its line: no end condition, the interval, key stations and point controls from station to station. */
+  const openAlong = new Set();
+  function alongBlock(f, x, edit) {
+    const unit = ctx.units();
+    let al = null;
+    const line = () => (al ||= /^(a|oa|rt)\d/.test(f.id) ? P().lineRef(f.id)?.al : buildAlignment({ pis: flattenLine(f).filter((q, i, a) => !i || Math.hypot(q.x - a[i - 1].x, q.y - a[i - 1].y) > 1e-9).map((q) => ({ x: q.x, y: q.y })), start: 0 }));
+    const first = () => Number((line()?.start ?? 0).toFixed(3)), last = () => Number((line()?.end ?? 0).toFixed(3));
+    const box = (value, label, key, onset) => stationBox(ctx, { value, label, what: label, alignment: line, data: { [key]: x.id }, width: '6.5rem', onCommit: (v) => { if (v === null) return false; onset(v); } });
+    const numIn = (value, label, data, onset) => { const n = ctx.numInput(value === undefined || value === null ? '' : String(value), (s) => { const v = s.trim() === '' ? null : Number(s); if (v !== null && (!Number.isFinite(v) || v < 0)) return false; onset(v); }, { label, width: '4.5rem', calc: true }); Object.assign(n.dataset, data); return n; };
+    const none = el('input', { type: 'checkbox', checked: x.noEnd === true, 'data-ft-noend': x.id });
+    // s-3311 (2026-12-26): a switch, so never held back for Apply (as the corridor's own "No end condition"); the other pending changes keep waiting
+    none.addEventListener('change', () => P().change(t('ft.undo'), (st) => { const z = (st.featureTemplates || []).find((q) => q.id === x.id); if (!z) return; const before = AD.snapBody(z); if (none.checked) z.noEnd = true; else delete z.noEnd; AD.rebase(z, before); }));
+    const every = numIn(x.every, t('ft.every', { u: unit }), { ftEvery: x.id }, (v) => edit(x.id, (z) => { if (v >= 0.05) z.every = v; else delete z.every; }));
+    // key stations
+    const keys = x.keys || [];
+    const addKey = box(null, t('ft.key.add'), 'ft-key-add', (v) => edit(x.id, (z) => { const k = [...new Set([...(z.keys || []), v])].sort((a, b) => a - b).slice(0, MAX_KEYS); z.keys = k; }));
+    const keyList = keys.map((k, i) => el('li', { 'data-ft-key': x.id }, formatStation(k, unit), ' ', icon('bi-x', t('ft.key.remove', { sta: formatStation(k, unit) }), () => edit(x.id, (z) => { z.keys.splice(i, 1); if (!z.keys.length) delete z.keys; }))));
+    // point controls
+    const tpl = (P().state.templates || []).find((y) => y.id === x.tpl), codes = (tpl?.points || []).filter((q) => ['slope', 'delta', 'vertical'].includes(q.kind)).map((q) => q.code);
+    const sources = [['', t('ft.pc.width')], ...[...(P().state.offsetAlignments || []), ...(P().state.curveReturns || []), ...(P().state.alignments || []), ...(P().state.features || []).slice(0, 500)].filter((o) => o.id !== f.id).map((o) => [o.id, o.name])];
+    const select = (value, options, label, data, onset) => { const s = el('select', { className: 'cv-select', 'aria-label': label }, ...options.map(([v, n]) => el('option', { value: v, selected: v === value }, n))); Object.assign(s.dataset, data); s.addEventListener('change', () => onset(s.value)); return s; };
+    const setRow = (i, fn) => edit(x.id, (z) => { const r = z.ctl?.[i]; if (r) fn(r); });
+    const rows = (x.ctl || []).map((r, i) => {
+      const at = { row: String(i) };
+      const src = select(r.src || '', sources, t('ft.pc.by'), { ftPcSrc: x.id, ...at }, (v) => setRow(i, (q) => { if (v) { q.src = v; delete q.off; delete q.off2; } else { delete q.src; delete q.z; q.off = 0; } }));
+      const z = el('input', { type: 'checkbox', checked: r.z === true, 'data-ft-pc-z': x.id }); z.addEventListener('change', () => setRow(i, (q) => { if (z.checked) q.z = true; else delete q.z; }));
+      return el('div', { className: 'cv-tpl-region', 'data-ft-pc': x.id + ':' + i },
+        el('div', { className: 'cv-row' }, select(r.code, [...new Set([r.code, ...codes])].map((c) => [c, c]), t('ft.pc.point'), { ftPcCode: x.id, ...at }, (v) => setRow(i, (q) => { q.code = v; })), src,
+          icon('bi-trash3', t('ft.pc.remove', { n: i + 1 }), () => edit(x.id, (q) => { q.ctl.splice(i, 1); if (!q.ctl.length) delete q.ctl; }), { 'ft-pc-remove': x.id })),
+        el('div', { className: 'cv-row' }, el('span', { className: 'cv-unit' }, t('ft.pc.from')), box(r.from, t('ft.pc.from'), 'ft-pc-from', (v) => setRow(i, (q) => { q.from = v; if (q.to < v) q.to = v; })),
+          el('span', { className: 'cv-unit' }, t('ft.pc.to')), box(r.to, t('ft.pc.to'), 'ft-pc-to', (v) => setRow(i, (q) => { q.to = v; if (q.from > v) q.from = v; }))),
+        r.src ? el('label', { className: 'cv-check' }, z, ' ', t('ft.pc.z'))
+          : el('div', { className: 'cv-row' }, el('span', { className: 'cv-unit' }, t('ft.pc.off', { u: unit })), numIn(r.off, t('ft.pc.off', { u: unit }), { ftPcOff: x.id, ...at }, (v) => setRow(i, (q) => { q.off = v ?? 0; })),
+            el('span', { className: 'cv-unit' }, t('ft.pc.off2', { u: unit })), numIn(r.off2, t('ft.pc.off2', { u: unit }), { ftPcOff2: x.id, ...at }, (v) => setRow(i, (q) => { if (v === null) delete q.off2; else q.off2 = v; }))));
+    });
+    const add = btn(t('ft.pc.add'), () => edit(x.id, (z) => {
+      const code = codes[0];
+      const made = cleanRanges([{ code, from: first(), to: last(), off: unit === 'm' ? 3.6 : 12 }]);
+      if (made.length && (z.ctl?.length || 0) < MAX_RANGES) z.ctl = [...(z.ctl || []), ...made];
+    }), { 'ft-pc-add': x.id }, { disabled: !codes.length });
+    const d = el('details', { className: 'cv-pc', 'data-ft-along': x.id, open: openAlong.has(x.id) },
+      el('summary', {}, t('ft.along')),
+      el('label', { className: 'cv-check' }, none, ' ', t('ft.noend')),
+      el('div', { className: 'cv-row' }, el('span', { className: 'cv-unit' }, t('ft.every', { u: unit })), every),
+      el('p', { className: 'cv-note' }, t('ft.every.note')),
+      el('div', { className: 'cv-row' }, el('span', { className: 'cv-unit' }, t('ft.key.add')), addKey),
+      keyList.length ? el('ul', { className: 'cv-plainlist' }, ...keyList) : '',
+      el('h4', { className: 'cv-h3' }, t('ft.pc.head')), el('p', { className: 'cv-note' }, t('ft.pc.note', { a: formatStation(first(), unit), b: formatStation(last(), unit) })),
+      ...rows, el('div', { className: 'cv-actions' }, add));
+    d.addEventListener('toggle', () => { if (d.open) openAlong.add(x.id); else openAlong.delete(x.id); });
+    return d;
+  }
+
   /** 0.13 FX.779: in a feature line's Properties: the feature templates on it (one template along the line, its own object), and Apply template. */
   function featureBlock(f) {
     if (!f?.pts || f.pts.length < 2) return [];
@@ -559,6 +617,7 @@ export function createTemplates(ctx) {
       out.push(el('div', { className: 'cv-tpl-region', 'data-ft': x.id },
         el('div', { className: 'cv-row' }, nm, icon('bi-trash3', t('ft.remove', { name: x.name }), () => P().change(t('ft.undo'), (st) => { st.featureTemplates = st.featureTemplates.filter((q) => q.id !== x.id); if (!st.featureTemplates.length) delete st.featureTemplates; for (const g of st.featureGroups || []) g.members = g.members.filter((m) => !(m.kind === 'template' && m.id === x.id)); }), { 'ft-remove': x.id })),
         el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('tpl.tt.l.tpl')), pick, el('span', { className: 'k' }, t('ft.l.side')), side),
+        alongBlock(f, x, edit),
         ...(it?.problems?.length ? [el('p', { className: 'cv-report is-error', 'data-ft-problem': x.id }, it.problems[0])] : [])));
     }
     const groups = P().state.featureGroups || [];
@@ -724,12 +783,41 @@ export function createTemplates(ctx) {
     return id;
   }
 
+  /** s-3311: a terrain template on an intersection corridor (or any feature group): the one there is, else a new one with its shape. */
+  function addForGroup(g) {
+    let id = (P().state.terrainTemplates || []).find((x) => x.clip?.kind === 'group' && x.clip.id === g.id)?.id;
+    if (!id) P().change(t('tpl.undo.tt'), (st) => {
+      const tid = (st.templates || []).find((y) => y.kind === 'terrain')?.id || exampleIn(st, 'parking'), n = st.seq || 1; st.seq = n + 1; id = 'tt' + n;
+      (st.terrainTemplates ||= []).push({ id, name: t('tpl.tt.named', { name: g.name }), tpl: tid, surface: 'fg', clip: { kind: 'group', id: g.id } });
+    });
+    ctx.showProject();
+    requestAnimationFrame(() => { const b = root().querySelector('[data-tt="' + id + '"]') || root().querySelector('[data-tt-block]'); b?.scrollIntoView?.({ block: 'center' }); b?.querySelector?.('select')?.focus?.(); });
+    return id;
+  }
+
+  /** s-3311: Properties at one terrain template (its dashed shape was clicked on the plan). */
+  function showTerrain(id) {
+    ctx.showProject();
+    requestAnimationFrame(() => { const b = root().querySelector('[data-tt="' + id + '"]') || root().querySelector('[data-tt-block]'); b?.scrollIntoView?.({ block: 'center' }); b?.querySelector?.('input, select')?.focus?.({ preventScroll: true }); });
+  }
+  /** The terrain template whose shape's line is within `tol` of w, or null. */
+  function pickTerrain(w, tol) {
+    for (const x of P().ttApplied()) {
+      const R = P().ttRegion(x);
+      for (const o of R ? regionOutlines(R) : []) for (let i = 0; i < o.pts.length; i++) {
+        const a = o.pts[i], b = o.pts[(i + 1) % o.pts.length], dx = b.x - a.x, dy = b.y - a.y, u = Math.max(0, Math.min(1, ((w.x - a.x) * dx + (w.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        if (Math.hypot(w.x - a.x - dx * u, w.y - a.y - dy * u) <= tol) return { kind: 'ttemplate', id: x.id, name: x.name };
+      }
+    }
+    return null;
+  }
+
   function command(c) {
     if (c === 'corridor-templates') { openManager(); return true; }
     if (c === 'terrain-templates') { ctx.showProject(); requestAnimationFrame(() => root().querySelector('[data-tt-block]')?.focus()); return true; }
     return false;
   }
-  return { command, addForTerrain, zoneBlock, featureBlock, corridorBlock, moreCorridors, terrainBlock, materialsBlock, sceneItems, library, openManager, openEditor, importText, label };
+  return { command, showTerrain, pickTerrain, addForGroup, exampleIn, addForTerrain, zoneBlock, featureBlock, corridorBlock, moreCorridors, terrainBlock, materialsBlock, sceneItems, library, openManager, openEditor, importText, label };
 }
 
 export { CORRIDOR_LINES };

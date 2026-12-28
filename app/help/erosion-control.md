@@ -84,3 +84,5 @@ You end up with a fence, a site entrance, three inlet protections, a seeded area
 ## What is not done
 
 No sizing of sediment basins or traps, no soil-loss estimates, no standard details and no rules of any authority: the plan and the counts are yours to check against what applies to your site. See [Not built yet](topic:not-built-yet).
+
+These are also sheets of the [site plan set](topic:site-plan-set), with one title block and an index.

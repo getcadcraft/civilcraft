@@ -169,8 +169,8 @@ section('The table as CSV');
   ok(get('Cut')[2] === 'cu ft' && get('Cut area')[2] === 'sq ft' && get('Largest depth of cut')[2] === 'ft', 'units in their own column');
   ok(near(Number(get('Shrink')[1]), 10) && near(Number(get('Loose cut after swell')[1]), r.loose, 5e-5), 'shrink and swell are in the table');
   ok(rows.every((x) => x.length === 3), 'every row has three cells');
-  ok(SV.parseCsv(SV.volumeCsv(r, { title: '=1+1', base: 'a', comp: 'b', outline: '', method: 'm', unitLen: 'ft', unitVol: 'v', unitArea: 'a' })).find((x) => x[0] === 'Title')[1] === '=1+1', 'a name that looks like a formula is read back as it was (quoted in the file)');
-  ok(/"=1\+1"/.test(SV.volumeCsv(r, { title: '=1+1', base: 'a', comp: 'b', outline: '', method: 'm', unitLen: 'ft', unitVol: 'v', unitArea: 'a' })), 'and is quoted in the file');
+  ok(SV.parseCsv(SV.volumeCsv(r, { title: '=1+1', base: 'a', comp: 'b', outline: '', method: 'm', unitLen: 'ft', unitVol: 'v', unitArea: 'a' })).find((x) => x[0] === 'Title')[1] === "'=1+1", 'a name that looks like a formula is read back with the guard in front (quoted in the file)');
+  ok(/'=1\+1/.test(SV.volumeCsv(r, { title: '=1+1', base: 'a', comp: 'b', outline: '', method: 'm', unitLen: 'ft', unitVol: 'v', unitArea: 'a' })), 'and carries the formula guard in the file');
 }
 
 section('In a project');

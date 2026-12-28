@@ -12,7 +12,7 @@
 import { t } from './i18n.js';
 import { fixed } from './units.js';
 import { targetPickButton } from './target-pick-ui.js';   // 0.13.2 #2598
-import { CONTROL_KINDS, MAX_RATES, MAX_RATE_ROWS } from './point-controls.js';
+import { CONTROL_KINDS, MAX_RATES, MAX_RATE_ROWS, ratesToCsv, ratesFromCsv } from './point-controls.js';
 
 export function createPointControlsUi({ el, ctx, btn, icon, label, P }) {
   const uShort = () => (ctx.units() === 'm' ? 'm' : 'ft');
@@ -34,7 +34,7 @@ export function createPointControlsUi({ el, ctx, btn, icon, label, P }) {
     const tag = side + ri + ':' + (isEnd ? 'E' : ui);
     const sname = t(side === 'L' ? 'as.left' : 'as.right');
     const U = (S) => (isEnd ? S.end : S.uses[ui]);
-    const rates = c.pc?.rates || [];
+    const rates = ratesOf(a, c);
     const set = (code, fn) => setSide(t('pc.undo.point'), (S) => {
       const x = U(S); if (!x) return;
       x.ctl ||= {}; x.ctl[code] ||= {};
@@ -79,11 +79,24 @@ export function createPointControlsUi({ el, ctx, btn, icon, label, P }) {
     return d;
   }
 
+  /** The corridor's super elevation rates: its own, or the alignment's shared table. */
+  function ratesOf(a, c) { return (c.pcShared ? a?.superTable?.rates : c.pc?.rates) || []; }
+  const alignmentOf = (alignments, key) => (alignments || []).find((a) => a.id === key || (a.corridors || []).some((x) => x.id === key));
+
   /** The super elevation table: one rate per marked point or lane; rows of station and cross slope (%, rise over run toward the right). */
   function superBlock(c, edit, key, sbox = null) {
     const out = [el('h3', { className: 'cv-h3', 'data-pc-super': key }, t('pc.sup.head')), el('p', { className: 'cv-note' }, t('pc.sup.note'))];
-    const rates = c.pc?.rates || [];
-    const setRate = (ri, fn) => edit(t('pc.undo.table'), (cc) => { const r = cc.pc?.rates?.[ri]; if (r) fn(r, cc); });
+    const al = alignmentOf(P().state.alignments, key), shared = c.pcShared === true;
+    const rates = ratesOf(al, c);
+    // one edit of the table shown: the corridor's own, or (shared) the alignment's, which every corridor using it follows
+    const editTable = (label, fn) => edit(label, (cc, st) => {
+      if (!shared) { fn(cc, cc); return; }
+      const x = alignmentOf(st.alignments, key); if (!x) return;
+      const box = { pc: x.superTable };
+      fn(box, cc);
+      if (box.pc?.rates?.length) x.superTable = box.pc; else delete x.superTable;
+    });
+    const setRate = (ri, fn) => editTable(t('pc.undo.table'), (cc) => { const r = cc.pc?.rates?.[ri]; if (r) fn(r, cc); });
     const prune = (cc) => { if (cc.pc && !cc.pc.rates.length) delete cc.pc; };
     rates.forEach((r, ri) => {
       const nm = el('input', { type: 'text', className: 'cv-input', value: r.name || '', maxLength: 60, placeholder: r.key, 'aria-label': t('pc.sup.name.of', { key: r.key }), 'data-pc-rname': r.key });
@@ -94,22 +107,58 @@ export function createPointControlsUi({ el, ctx, btn, icon, label, P }) {
       const vBox = (q, qi) => ctx.numInput(pct(q.v), (s) => { const v = Number(s) / 100; if (!Number.isFinite(v) || s.trim() === '' || Math.abs(v) > 1) return false; setRate(ri, (x) => { x.rows[qi].v = v; }); }, { label: t('pc.sup.v.of', { key: r.key, n: qi + 1 }), width: '5rem' });
       out.push(el('div', { className: 'cv-pc-rate', 'data-pc-rate-box': r.key },
         el('div', { className: 'cv-row' }, el('strong', {}, r.key), ' ', nm,
-          icon('bi-x', t('pc.sup.remove', { key: r.key }), () => edit(t('pc.undo.table'), (cc) => { cc.pc.rates.splice(ri, 1); prune(cc); }), { 'pc-rate-remove': r.key })),
+          icon('bi-x', t('pc.sup.remove', { key: r.key }), () => editTable(t('pc.undo.table'), (cc) => { cc.pc.rates.splice(ri, 1); prune(cc); }), { 'pc-rate-remove': r.key })),
         el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-pc-table': r.key },
           el('thead', {}, el('tr', {}, ...['pc.sup.c.sta', 'pc.sup.c.v', 'pc.sup.c.tr', ''].map((k) => el('th', { scope: 'col' }, k ? t(k) : '')))),
           el('tbody', {}, ...r.rows.map((q, qi) => el('tr', { 'data-pc-row': qi },
             el('td', {}, stBox(q, qi)), el('td', {}, vBox(q, qi)),
             el('td', {}, qi === 0 ? '' : sel(q.tr || 'linear', [['linear', t('pc.tr.linear')], ['curve', t('pc.tr.curve')], ['hold', t('pc.tr.hold')]], (v) => setRate(ri, (x) => { if (v === 'linear') delete x.rows[qi].tr; else x.rows[qi].tr = v; }), { 'aria-label': t('pc.sup.tr.of', { key: r.key, n: qi + 1 }), 'data-pc-tr': r.key + ':' + qi })),
-            el('td', {}, icon('bi-x', t('pc.sup.row.remove', { key: r.key, n: qi + 1 }), () => edit(t('pc.undo.table'), (cc) => { const X = cc.pc?.rates?.[ri]; if (!X) return; X.rows.splice(qi, 1); if (!X.rows.length) cc.pc.rates.splice(ri, 1); prune(cc); }), {}, false))))))),
+            el('td', {}, icon('bi-x', t('pc.sup.row.remove', { key: r.key, n: qi + 1 }), () => editTable(t('pc.undo.table'), (cc) => { const X = cc.pc?.rates?.[ri]; if (!X) return; X.rows.splice(qi, 1); if (!X.rows.length) cc.pc.rates.splice(ri, 1); prune(cc); }), {}, false))))))),
         el('div', { className: 'cv-actions' }, btn(t('pc.sup.row.add'), () => setRate(ri, (x) => { const l = x.rows[x.rows.length - 1]; x.rows.push({ sta: l.sta + 50, v: l.v }); }), { 'pc-row-add': r.key }, { disabled: r.rows.length >= MAX_RATE_ROWS }))));
     });
-    out.push(el('div', { className: 'cv-actions' }, btn(t('pc.sup.add'), () => edit(t('pc.undo.table'), (cc) => {
+    out.push(el('div', { className: 'cv-actions' }, btn(t('pc.sup.add'), () => editTable(t('pc.undo.table'), (cc, co) => {
       const keys = new Set((cc.pc?.rates || []).map((r) => r.key));
       let n = 1; while (keys.has('r' + n)) n++;
-      const at = Number.isFinite(cc.from) ? cc.from : cc.regions?.[0]?.from ?? 0;
+      const at = Number.isFinite(co.from) ? co.from : co.regions?.[0]?.from ?? 0;
       (cc.pc ||= { rates: [] }).rates.push({ key: 'r' + n, rows: [{ sta: at, v: 0.02 }] });
     }), { 'pc-rate-add': key }, { disabled: rates.length >= MAX_RATES })));
+    // s-3211: the table of another corridor on the same alignment (the same stationing) can be taken as it is: a copy, not a link
+    const others = sharedFrom(P().state.alignments || [], key);
+    if (others.length) {
+      const pick = el('select', { className: 'cv-select', 'aria-label': t('pc.sup.copy.of'), 'data-pc-copy-from': key }, ...others.map((o, i) => el('option', { value: String(i) }, o.name)));
+      out.push(el('div', { className: 'cv-actions' }, pick, btn(t('pc.sup.copy'), () => { const o = others[Number(pick.value)]; if (o) editTable(t('pc.undo.table'), (cc) => { cc.pc = { rates: JSON.parse(JSON.stringify(o.rates)) }; }); }, { 'pc-rate-copy': key })));
+    }
+    // the table kept with the alignment (every corridor that uses it follows), and the table as a file of its own
+    const useShared = chk('cv-pc-shared-' + key, shared, t('pc.sup.shared'), (on) => edit(t('pc.undo.table'), (cc, st) => {
+      const x = alignmentOf(st.alignments, key); if (!x) return;
+      if (on) { if (!x.superTable?.rates?.length && cc.pc?.rates?.length) x.superTable = JSON.parse(JSON.stringify(cc.pc)); cc.pcShared = true; delete cc.pc; }
+      else { if (x.superTable?.rates?.length) cc.pc = JSON.parse(JSON.stringify(x.superTable)); delete cc.pcShared; }
+    }), { 'data-pc-shared': key });
+    out.splice(2, 0, useShared);
+    const file = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true, 'data-pc-file': key });
+    file.addEventListener('change', async () => {
+      const f = file.files?.[0]; file.value = '';
+      if (!f) return;
+      const got = ratesFromCsv(await f.text());
+      if (!got) { ctx.say(t('pc.sup.file.none', { name: f.name })); return; }
+      editTable(t('pc.undo.table'), (cc) => { cc.pc = { rates: got }; });
+    });
+    const save = () => {
+      const url = URL.createObjectURL(new Blob([ratesToCsv(rates)], { type: 'text/csv' }));
+      const link = el('a', { href: url, download: (al?.name || 'alignment').replace(/[\\/:*?"<>|]+/g, '-') + '-superelevation.csv' });
+      link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    out.push(el('div', { className: 'cv-actions' }, btn(t('pc.sup.file.save'), save, { 'pc-rate-save': key }, { disabled: !rates.length }), btn(t('pc.sup.file.load'), () => file.click(), { 'pc-rate-load': key }), file));
     return out;
+  }
+  /** The other corridors on the corridor's alignment that have a super elevation table: [{ name, rates }]. */
+  function sharedFrom(alignments, key) {
+    for (const a of alignments) {
+      const all = [a.corridor ? { id: a.id, c: a.corridor } : null, ...(a.corridors || []).map((c) => ({ id: c.id, c }))].filter(Boolean);
+      if (!all.some((x) => x.id === key)) continue;
+      return all.filter((x) => x.id !== key).map((x) => ({ name: x.c.name || a.name, rates: ratesOf(a, x.c.pend || x.c) })).filter((x) => x.rates.length);
+    }
+    return [];
   }
 
   /** One line per control used (what it followed, how often, where it fell back). */

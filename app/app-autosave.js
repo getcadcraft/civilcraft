@@ -362,7 +362,7 @@ export class Autosave {
 
   /**
    * "Recover your work?" — the shell dialog listing orphans(); onRecover(rec with data) reopens one (throw to refuse:
-   * the row says it could not, and the copy stays). Recovered and discarded copies are removed. Resolves when the dialog
+   * the row says it could not, and the copy stays; return false when it is open but this copy must stay). Recovered and discarded copies are removed. Resolves when the dialog
    * closes: {recovered, discarded, kept}. No orphans → resolves at once without a dialog.
    * @param {{onRecover: Function, list?: object[], appName?: string}} o
    */
@@ -698,8 +698,8 @@ function recoverDialog(self, list, appName, onRecover, result, done) {
       try {
         const full = await self.load(rec);
         if (!full) { msg.textContent = T('shell.autosave.gone'); li.removeAttribute('data-autosave-row'); setTimeout(() => { li.remove(); maybeDone(); }, 1200); return; }
-        if (typeof onRecover === 'function') await onRecover(full);
-        await self.discard(rec);
+        const kept = typeof onRecover === 'function' && (await onRecover(full)) === false;   // false: the app has no new copy of it yet, so this one stays
+        if (!kept) await self.discard(rec);
         result.recovered++;
         li.remove();
         maybeDone();

@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { lightProbe } from '../render-test/light-probe.mjs';   // MW.1559
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'https://getcadcraft.com';
@@ -92,6 +93,7 @@ async function openDialog(page) {
 }
 /** Render with the dialog as it is; → {status, stats} once the picture is in. */
 async function render(page, { timeout = 600000 } = {}) {
+  await page.evaluate(() => { const s = document.querySelector('[data-render-status]'); if (s) s.textContent = ''; });   // the last run's "Done" must not count for this one
   await page.click('[data-render-go]');
   await page.waitForFunction(() => /^(Done|Stopped|Could not|The high-quality)/.test(document.querySelector('[data-render-status]')?.textContent || ''), null, { timeout });
   const status = await page.textContent('[data-render-status]');
@@ -112,17 +114,99 @@ async function render(page, { timeout = 600000 } = {}) {
 }
 const setSelect = (page, sel, value) => page.selectOption(sel, value);
 
+/** MW.1559, Warmth and Shadow softness (run alone with --warmth): the renderer's edge and colour numbers, the dialog's two
+ *  controls saved with the model, and the view's sun colour and shadow edge. */
+async function warmthCase(page, errs) {
+  console.log('\n== Warmth and Shadow softness');
+  const probe = (settings) => page.evaluate(lightProbe, { base: '/assets/apps/modelcraft/dev/render/', settings, quality: 'draft', size: 240 });
+  const soft = [];
+  for (const softness of [0, 50, 100]) soft.push(await probe({ softness }));
+  ok(soft[0].width < soft[1].width && soft[1].width < soft[2].width && soft[2].width >= 4 * soft[0].width, 'the render\'s shadow edge widens with softness, four times or more from 0 to 100', soft.map((r) => r.width.toFixed(1)).join(' < ') + ' dots');
+  const warm = [];
+  for (const warmth of [3000, 6500, 9000]) warm.push(await probe({ warmth }));
+  const means = warm.map((r) => r.mean);
+  ok(warm[0].rb > 1.3 && warm[2].rb < 0.9 && (Math.max(...means) - Math.min(...means)) / means[1] < 0.05, '3000 K is warm, 9000 K cool, the ground about as bright', warm.map((r) => r.rb.toFixed(3) + ' / ' + r.mean.toFixed(1)).join(', '));
+  // a plate held above the ground (a small block at the ground sets where the ground is), seen from above, sun shadows on
+  await page.evaluate(async () => {
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    const M = await import(Object.entries(map).find(([k]) => /\/modelcraft\/dev\/model\.js/.test(k))?.[1]);
+    const mc = window.modelcraft;
+    mc.model.change('plate', (mm) => {
+      for (const [pts, h] of [[M.rectPts([0, 0, 5], [1, 0, 0], [0, 1, 0], 4, 4), 0.2], [M.rectPts([11, 11, 0], [1, 0, 0], [0, 1, 0], 0.5, 0.5), 0.1]]) {
+        M.addPolygon(mm.root, pts);
+        const f = [...mm.root.faces.keys()].pop();
+        M.pushPull(mm.root, f, h);
+        mm.makeGroup(mm.root, M.connected(mm.root, [{ t: 'f', id: f }]), 'group', 'piece');
+      }
+    });
+    mc.view.style = { ...mc.view.style, shadows: true, edges: false };
+    mc.cam.fit(mc.model.bbox(), [0.001, -0.25, 1]);
+    mc.view.invalidate();
+  });
+  const view = async () => {
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      const v = window.modelcraft.view; v.draw();
+      const o = document.createElement('canvas'); o.width = v.gl.width; o.height = v.gl.height;
+      const g = o.getContext('2d'); g.drawImage(v.gl, 0, 0);
+      const d = g.getImageData(0, 0, o.width, o.height).data, lum = [];
+      for (let i = 0; i < d.length; i += 4) lum.push(Math.round(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]));
+      return { lum, softness: v.gl.dataset.sunSoftness, sun: v.sunLight.color.toArray(), radius: v.sunLight.shadow.radius, map: v.sunLight.shadow.mapSize.x };
+    });
+  };
+  const set = async (softness, warmth) => {
+    await openDialog(page);
+    for (const [k, val] of [['Softness', softness], ['Warmth', warmth]]) { await page.fill(`[data-render-${k.toLowerCase()}-num]`, String(val)); await page.dispatchEvent(`[data-render-${k.toLowerCase()}-num]`, 'change'); }
+    const got = await page.evaluate(() => [document.querySelector('[data-render-softness]').value, document.querySelector('[data-render-warmth]').value]);
+    await page.click('[data-render-close]');
+    return got;
+  };
+  await openDialog(page);
+  ok(await page.inputValue('[data-render-softness-num]') === '50' && await page.inputValue('[data-render-warmth-num]') === '6500', 'the dialog starts at 50 and 6500 K');
+  await page.click('[data-render-close]');
+  const usual = await view();
+  ok((await set(0, 6500)).join() === '0,6500', 'typed values move the sliders');
+  const hard = await view();
+  await set(100, 3000);
+  const wide = await view();
+  await page.screenshot({ path: path.join(OUT, 'mw1559-view-soft.png') });
+  // a dot of the shadow's edge is one that is neither the lit ground nor the full shadow: count those that change from the hard edge
+  const changed = (a, b) => a.lum.reduce((n, x, i) => n + (Math.abs(x - b.lum[i]) > 3 ? 1 : 0), 0);
+  await set(100, 6500);
+  const wideOnly = await view();
+  await page.screenshot({ path: path.join(OUT, 'mw1559-view-soft-6500.png') });
+  await set(0, 6500);
+  await page.screenshot({ path: path.join(OUT, 'mw1559-view-hard.png') });
+  ok(usual.radius === 1 && usual.map === 2048 && hard.radius === 0 && wide.radius === 6 && wide.map === 512, 'the view\'s shadow map follows: blur radius ' + [hard.radius, usual.radius, wide.radius].join(', '));
+  ok(changed(hard, wideOnly) > 150, 'the view\'s shadow edge visibly widens from 0 to 100', changed(hard, wideOnly) + ' dots changed; 0 to 50: ' + changed(hard, usual));
+  ok(usual.sun.join() === '1,1,1' && wide.sun[0] > 1.5 && wide.sun[2] < 0.4, 'the view\'s sun takes the warmth', wide.sun.map((x) => x.toFixed(2)).join(' '));
+  await set(80, 3000);
+  const saved = await page.evaluate(async () => { const v = window.modelcraft; await new Promise((r) => setTimeout(r, 200)); return v.fileText ? v.fileText() : v.modelText?.() ?? ''; });
+  if (saved) ok(/"warmth": ?3000/.test(saved) && /"softness": ?80/.test(saved), 'both are saved in the model file');
+  else console.log('  (no file text hook on the page)');
+  await openDialog(page);
+  ok(await page.inputValue('[data-render-softness-num]') === '80' && await page.inputValue('[data-render-warmth-num]') === '3000', 'opening the dialog again shows both as left');
+  await page.click('[data-render-go]');
+  await page.waitForFunction(() => /^(Done|Stopped|Could not)/.test(document.querySelector('[data-render-status]')?.textContent || ''), null, { timeout: 200000 });
+  ok(/^Done/.test(await page.textContent('[data-render-status]')), 'a render with them finishes', await page.textContent('[data-render-status]'));
+  await page.screenshot({ path: path.join(OUT, 'mw1559-dialog.png') });
+  const own = errs.filter((e) => !/status of 429/.test(e));   // the site's rate limit is not the app's error
+  ok(!own.length, 'no console errors', own.join(' | '));
+}
+
 const report = [];
-try {
+warmth: try {
   const ctx = await signedInContext({ viewport: { width: 1200, height: 800 }, locale: 'en-US' });
   const page = await ctx.newPage();
   const errs = [];
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', (e) => errs.push(e.message));
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(3000));   // the default 250 is full before the renderer is loaded
   await page.goto(BASE + '/lab/modelcraft?space=paper', { waitUntil: 'networkidle' });
   ok(await page.evaluate(() => !document.querySelector('[data-export="render"]').hidden), 'Export › Render a picture… is a normal menu item (no ?spike= flag)');
   const before = await page.evaluate(() => performance.getEntriesByType('resource').some((r) => /\/render\/render-(core|ui)\.js/.test(r.name)));
   ok(!before, 'the renderer is not loaded before it is used');
+  if (process.argv.includes('--warmth')) { await warmthCase(page, errs); break warmth; }
   await house(page);
   await page.waitForTimeout(300);
   const view = await page.evaluate(() => ({ w: window.modelcraft.ui?.gl?.clientWidth ?? document.querySelector('[data-gl], canvas').clientWidth, h: window.modelcraft.ui?.gl?.clientHeight ?? 0 }));
@@ -160,6 +244,7 @@ try {
   await page.fill('[data-render-exposure]', '2');
   await page.dispatchEvent('[data-render-exposure]', 'input');
   const rBright = await render(page);
+  if (!rBright.stats) console.log('    no picture after the brightness change; status: ' + rBright.status);
   ok(rBright.stats.mean > r1.stats.mean + 8, 'brightness +2 stops: a brighter picture', r1.stats.mean.toFixed(1) + ' → ' + rBright.stats.mean.toFixed(1));
   await page.fill('[data-render-exposure]', '0');
   await page.dispatchEvent('[data-render-exposure]', 'input');

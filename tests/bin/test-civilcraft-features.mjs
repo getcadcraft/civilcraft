@@ -169,5 +169,29 @@ section('the project file');
   ok(PJ.Project.fromJSON({ format: 'civilcraft-project', version: 1, units: 'ft' }).project.state.features.length === 0, 'an older file: no feature lines');
 }
 
+section('flatten and an elevation point at a station (MW.1260)');
+{
+  const FE = await mod('featureline-edit.js');
+  const zs = (f) => f.pts.map((p) => p.z), plan = (f) => FL.flatten(f, { tol: 1e-4 }).map((p) => [p.x, p.y]);
+  const f = F([[0, 0, 10], [100, 0, 14], [100, 50, 8], [200, 50, 12]]);
+  ok(zs(FE.flattenElevations(f, { to: 101.5 })).every((z) => z === 101.5), 'a typed height: every vertex');
+  ok(zs(FE.flattenElevations(f, { to: 'first' })).join() === '10,10,10,10' && zs(FE.flattenElevations(f, { to: 'lowest' })).join() === '8,8,8,8' && zs(FE.flattenElevations(f, { to: 'highest' })).join() === '14,14,14,14', 'first, lowest, highest');
+  ok(zs(FE.flattenElevations(f, { to: 'highest', from: 3, upTo: 2 })).join() === '10,14,12,12', 'a stretch picked either way round; lowest and highest of the stretch only');
+  ok(FE.flattenElevations(f, { to: NaN }) === f && FE.flattenElevations(FE.flattenElevations(f, { to: 5 }), { to: 5 }).pts.every((p) => p.z === 5), 'a bad height changes nothing');
+  const r = FE.addElevationPoint(f, 125);
+  ok(!r.problem && r.v === 2 && r.f.pts.length === 5 && r.f.pts[2].ep === true, 'a straight: a marked vertex');
+  near(r.f.pts[2].y, 25, 1e-9, 'at station 125 of the line'); near(r.f.pts[2].z, 11, 1e-9, 'at the height the line had there');
+  near(FL.stations(r.f).pop(), FL.stations(f).pop(), 1e-9, 'same plan length');
+  const e = FL.setElevation(r.f, 2, 20), sg = FL.segments(e);
+  ok(sg[1].grade > 0 && sg[2].grade < 0 && JSON.stringify(plan(e)) === JSON.stringify(plan(r.f)), 'a new height changes the grades either side and not the plan');
+  const c = { ...F([[0, 0, 0], [100, 0, 10]]), pts: [{ x: 0, y: 0, z: 0, b: Math.tan(Math.PI / 8) }, { x: 100, y: 0, z: 10 }] };
+  const L = FL.stations(c).pop(), q = FE.addElevationPoint(c, L / 4), A = FL.arcOf(c.pts[0], c.pts[1], c.pts[0].b);
+  near(Math.hypot(q.f.pts[1].x - A.cx, q.f.pts[1].y - A.cy), A.r, 1e-9, 'an arc: the point is on the same circle');
+  near(FL.stations(q.f)[1], L / 4, 1e-9, 'at the station along the true length'); near(q.f.pts[1].z, 2.5, 1e-9, 'height there');
+  near(FL.stations(q.f).pop(), L, 1e-9, 'the two arcs keep the length');
+  ok(FE.addElevationPoint(f, 100).problem === 'vertex' && FE.addElevationPoint(f, 0).problem === 'range' && FE.addElevationPoint(f, 1e6).problem === 'range', 'refused on a vertex or past an end');
+  ok(FL.cleanFeature(r.f).pts[2].ep === true && !FL.moveVertex(r.f, 2, 101, 25).pts[2].ep, 'the mark is kept in the project file and dropped when the point is moved in plan');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

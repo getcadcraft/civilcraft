@@ -154,6 +154,7 @@ function readR2004(b, version, ver) {
     return { version, ver, maintenance, codepageNum, notes, sections, objectsAbsolute: false, recovered: true };
   }
   const sd = dv(smData);
+  const layout = [];
   const count = sd.getUint32(0, true);
   let p = 0x14;
   for (let s = 0; s < count && p + 0x60 <= smData.length; s++) {
@@ -174,6 +175,8 @@ function readR2004(b, version, ver) {
       p += 16;
     }
     if (!name) continue;
+    const address = list.length ? locate(list[0].num, secId, list[0].start) : null;
+    layout.push({ name, compressed, maxSize, address, encrypted });
     if (encrypted === 1) { notes.push(msg('ccdwg.read.section_encrypted', { name })); continue; }
     try {
       sections[name] = readDataSection(b, (pg) => locate(pg.num, secId, pg.start), list, size, maxSize, compressed === 2, name, notes);
@@ -181,7 +184,7 @@ function readR2004(b, version, ver) {
       notes.push(msg('ccdwg.read.section_failed', { name, reason: e.message }));
     }
   }
-  return { version, ver, maintenance, codepageNum, notes, sections, objectsAbsolute: false, recovered: !pages };
+  return { version, ver, maintenance, codepageNum, notes, sections, objectsAbsolute: false, recovered: !pages, layout };
 }
 
 /** 0.6.1 recovery: every data page (4.6 masked header) and system page in the file, found by their headers. */

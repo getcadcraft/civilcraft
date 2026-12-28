@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const APPS = path.join(ROOT, 'public_html/assets/apps');
 // 0.14 MW.319: the Colors choice of a 3MF (print-colors-ui.js) is PartCraft's too
-const FILES = [['print3d.js', ['partcraft/dev', 'bimcraft/dev']], ['print-colors-ui.js', ['partcraft/dev']], ['filament-keep.js', ['partcraft/dev']]];
+const FILES = [['print3d.js', ['partcraft/dev', 'bimcraft/dev']], ['print-colors-ui.js', ['partcraft/dev']], ['filament-keep.js', ['partcraft/dev']], ['print-spools.js', ['partcraft/dev']]];
 const check = process.argv.includes('--check');
 let bad = 0;
 for (const [file, dirs] of FILES) for (const f of dirs.map((d) => path.join(APPS, d, file))) {

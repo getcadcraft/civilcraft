@@ -233,6 +233,7 @@ body.shell-hinting .shell-hint { opacity: 1; }
 
 /* ---- Help (assets/js/help-panel.js) and Save for offline (assets/js/app-offline.js) ---- */
 .app-bar-btn {
+  position: relative;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -262,20 +263,21 @@ body.shell-hinting .shell-hint { opacity: 1; }
 .offline-menu p { margin: 0 0 .5rem; color: var(--ink-2); }
 .offline-menu button { display: block; width: 100%; margin-top: .25rem; padding: .35rem .5rem; font: inherit; text-align: left; color: var(--ink); background: transparent; border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
 .offline-menu button:hover { border-color: var(--ink); }
-html.cc-bar-tight .app-bar-btn-label { display: none; }   /* LANG-35: set by app-phone.js barFit when the bar still overflows after folding */
-html.cc-bar-tight .app-bar-offline[data-state="saving"] .app-bar-btn-label { display: inline; }
+/* AX.1: a hidden label is hidden from sight only, so the button keeps its name once the tooltip has taken its title */
+html.cc-bar-tight .app-bar-btn-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* LANG-35: set by app-phone.js barFit when the bar still overflows after folding */
+html.cc-bar-tight .app-bar-offline[data-state="saving"] .app-bar-btn-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
 @media (max-width: 1100px) {
-  .app-bar-btn-label { display: none; }   /* icons only; the title says what they do */
-  .app-bar-offline[data-state="saving"] .app-bar-btn-label { display: inline; }
+  .app-bar-btn-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* icons only; the title says what they do */
+  .app-bar-offline[data-state="saving"] .app-bar-btn-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
 }
 /* Owner 2026-11-22: bar labels only on a large viewport (1600 px and up), icons everywhere else; Full screen follows the same rule
    (it kept its label while the rest were icons). Still icons when the labels would not fit (html.cc-bar-tight). body.shell-bar-next = the lab and
    release 0.10.1 on (app-shell.inc); older releases keep the 1100 px rule above. */
 @media (max-width: 1599.98px) {
-  body.shell-bar-next .app-bar-btn-label, body.shell-bar-next .app-bar-fs-label { display: none; }
-  body.shell-bar-next .app-bar-offline[data-state="saving"] .app-bar-btn-label { display: inline; }
+  body.shell-bar-next .app-bar-btn-label, body.shell-bar-next .app-bar-fs-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body.shell-bar-next .app-bar-offline[data-state="saving"] .app-bar-btn-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
 }
-html.cc-bar-tight body.shell-bar-next .app-bar-fs-label { display: none; }
+html.cc-bar-tight body.shell-bar-next .app-bar-fs-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- Settings (assets/js/app-settings.js, core/components/app-settings.inc) ---- */
 body.app-shell > main { position: relative; }   /* the panel resize handles are placed over it */
@@ -527,6 +529,8 @@ body.app-shell > main > aside.shell-pinned {
 body.app-shell > main > aside.shell-pinned[data-shell-dock="left"] { left: var(--shell-tab-gap, 0); transform: translateX(calc(-100% - var(--shell-tab-gap, 0px))); }
 body.app-shell > main > aside.shell-pinned[data-shell-dock="right"] { right: var(--shell-tab-gap, 0); transform: translateX(calc(100% + var(--shell-tab-gap, 0px))); }
 body.app-shell > main > aside.shell-pinned[data-shell-dock="bottom"] { transform: translateY(100%); }
+body.app-shell > main > .shell-tabgap[data-shell-dock="left"] { margin-left: var(--shell-tab-gap, 0); }
+body.app-shell > main > .shell-tabgap[data-shell-dock="right"] { margin-right: var(--shell-tab-gap, 0); }
 body.app-shell > main > aside.shell-pinned.is-open { visibility: visible; transform: none; }
 @media (prefers-reduced-motion: no-preference) {
   body.app-shell > main > aside.shell-pinned { transition: transform .16s ease-out, visibility 0s linear .16s; }
@@ -765,7 +769,7 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 .shell-recent[hidden] { display: none; }
 .shell-recent-h { margin: 0; font-size: var(--fs-base); font-weight: 700; color: var(--ink); }
 .shell-recent-list { list-style: none; margin: 0; padding: 0; border-top: var(--pen-1) solid var(--line); }
-.shell-recent-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: var(--pen-1) solid var(--line); }
+.shell-recent-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; border-bottom: var(--pen-1) solid var(--line); }
 .shell-recent-open { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "i n w" ". p p"; align-items: baseline; gap: 0 .5rem; padding: .45rem .25rem; font: inherit; text-align: start; color: var(--ink); background: transparent; border: 0; cursor: pointer; min-width: 0; }
 .shell-recent-open:hover .shell-recent-name, .shell-recent-open:focus-visible .shell-recent-name { text-decoration: underline; }
 .shell-recent-open .bi { grid-area: i; color: var(--layer); }
@@ -785,9 +789,37 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 @media (prefers-reduced-motion: reduce) { .shell-recent-spin { animation-duration: 2.4s; } }
 .shell-recent-msg { grid-column: 1 / -1; margin: 0 0 .4rem; font-size: var(--fs-sm); color: var(--ink-2); }
 .shell-recent-msg:empty { display: none; }
+/* MW.1610: the menu of a recent file and its rename box */
+.shell-recent-menu { position: fixed; z-index: 2147483000; display: grid; min-width: 13rem; max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow: auto; padding: .25rem; background: var(--sheet); color: var(--ink); border: var(--pen-1) solid var(--line); box-shadow: var(--card-shadow, 0 4px 14px rgba(0,0,0,.25)); font-size: var(--fs-sm); text-align: start; pointer-events: auto; }
+.shell-recent-menu button { display: flex; align-items: center; gap: .5rem; padding: .35rem .6rem; font: inherit; text-align: start; color: var(--ink); background: transparent; border: 0; cursor: pointer; }
+.shell-recent-menu button:hover, .shell-recent-menu button:focus { background: var(--sheet-2); outline: none; }
+.shell-recent-menu button:focus-visible { outline: var(--pen-1) solid var(--layer); outline-offset: -1px; }
+.shell-recent-menu button[aria-disabled="true"] { opacity: .5; cursor: default; }
+.shell-recent-menu-line { border-top: var(--pen-1) solid var(--line); margin: .25rem 0; }
+@media (pointer: coarse) { .shell-recent-menu button { min-height: 2.5rem; } .shell-recent-row[data-recent] { -webkit-touch-callout: none; user-select: none; } }
+.shell-recent-renamebox { grid-column: 1 / -1; display: grid; gap: .25rem; justify-items: start; padding: .25rem; min-width: 0; }
+.shell-recent-renamebox .shell-recent-rename { width: 100%; min-width: 0; }
+.shell-recent-renamebox .shell-recent-msg { margin: 0; }
+.shell-recent-row.is-renaming .shell-recent-open .shell-recent-name { visibility: hidden; }
+.shell-recent-row.is-renaming > .shell-x { display: none; }
 /* MW.670: the same list as tiles with a small picture of each file (host.js recentPicture); the switch sits on the heading's line */
 .shell-recent-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .shell-recent-views { display: inline-flex; gap: .25rem; }
+/* MW.1233: the Sort list beside the two view buttons; it wraps under the heading when the card is narrow */
+.shell-recent-head-sort { flex-wrap: wrap; }
+.shell-recent-sortbox { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; margin: 0; margin-inline-start: auto; font-size: var(--fs-sm); color: var(--ink-2); }
+.shell-recent-sort { width: auto; min-width: 0; max-width: 100%; font-size: var(--fs-sm); }
+/* MW.1663: Find in the heading, on its own line where the card has no room for it, so Sort and the view buttons stay put */
+.shell-recent-findbox { display: flex; flex: 1 1 14rem; align-items: center; gap: .35rem; min-width: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.shell-recent-findbox label { margin: 0; }
+.shell-recent-find { flex: 1 1 auto; width: 100%; min-width: 0; font-size: var(--fs-sm); }
+.shell-recent-find::-webkit-search-cancel-button { display: none; }   /* our own Clear button, with a spoken name */
+.shell-recent-find-clear[hidden] { display: none; }
+.shell-recent-found { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.shell-recent-found:not(:empty) { margin-bottom: .35rem; }
+.shell-recent-name mark { padding: 0; border-radius: 2px; background: #ffe27a; color: #1b1b1b; }
+@media (pointer: coarse) { .shell-recent-find { min-height: 2.5rem; } }
+@media (pointer: coarse) { .shell-recent-sort { min-height: 2.5rem; } }
 .shell-recent-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); gap: .5rem; padding-top: .5rem; border-top: var(--pen-1) solid var(--line); }
 .shell-recent-tiles .shell-recent-row { position: relative; margin: 0; grid-template-columns: minmax(0, 1fr); align-content: start; border: var(--pen-1) solid var(--line); }
 .shell-recent-tiles .shell-recent-open { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "n" "w" "p"; padding: .25rem .25rem .45rem; }
@@ -799,6 +831,12 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 .shell-recent-tiles .shell-recent-when, .shell-recent-tiles .shell-recent-where { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .shell-recent-tiles .shell-recent-rm { position: absolute; inset-block-start: .25rem; inset-inline-end: .25rem; background: var(--sheet); }
 .shell-recent-tiles .shell-recent-msg { padding: 0 .25rem; }
+/* MW.1558: Duplicate beside Remove; why a row cannot be duplicated, in words */
+.shell-recent-tiles .shell-recent-dup { position: absolute; inset-block-start: .25rem; inset-inline-start: .25rem; background: var(--sheet); }
+.shell-recent-dup[aria-disabled="true"] { opacity: .45; cursor: default; }
+.shell-recent-why { grid-column: 1 / -1; margin: 0 0 .25rem; padding: 0 .25rem; font-size: var(--fs-sm); color: var(--ink-2); }
+.shell-recent-open:disabled { cursor: default; }
+.shell-recent-open:disabled .shell-recent-name { text-decoration: none; }
 /* MW.670: the description line under a tile or row, the same height as the box that types it */
 .shell-recent-note, .shell-recent-note-input { grid-column: 1 / -1; width: 100%; min-width: 0; height: 1.75rem; margin: 0 0 .25rem; font: inherit; font-size: var(--fs-sm); text-align: start; }
 .shell-recent-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .25rem; color: var(--ink); background: transparent; border: 0; cursor: text; }
@@ -900,14 +938,28 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 /* AC.19: the light. A dot on the plug icon; the state is also in the title and the click menu (never colour alone). */
 .app-bar-assist { position: relative; padding-right: 15px; }
 .app-bar-assist-dot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; background: transparent; border: 1.5px solid var(--bs-secondary-color, #8a8f98); }
-/* Three answers (owner 2026-12-17): green = an assistant is connected; red = set up, not connected; grey outline = not set up. */
-.app-bar-assist[data-assist-state="connected"] .app-bar-assist-dot { border: 0; background: var(--layer-green, #2e9e5b); box-shadow: 0 0 0 1px var(--bs-body-bg, #fff); }
-.app-bar-assist:is([data-assist-state="listening"], [data-assist-state="waiting"], [data-assist-state="failed"]) .app-bar-assist-dot { border: 0; background: var(--layer-red, #d33b3b); box-shadow: 0 0 0 1px var(--bs-body-bg, #fff); }
+/* The dot is the connection (owner 2026-12-25): green = an assistant is connected; red = the connection is broken; gray = not connected. */
+/* One plain dot everywhere, as in Settings: no ring, and a fixed gray (the theme's secondary ink is near black on a dark title bar). */
+.app-bar-assist-dot { display: none; top: auto; bottom: 3px; right: 2px; border: 0; box-shadow: none; }   /* nothing connected: no dot; it sits lower right */
+:is(.app-bar-assist, .assist-stat-light):is([data-assist-state="connected"], [data-assist-state="failed"]) .app-bar-assist-dot { display: block; border: 1.5px solid #a9e6bf; }   /* light green ring */
+.ws-shell-btn .app-bar-assist-dot { width: 8px; height: 8px; }
+:is(.app-bar-assist, .assist-stat-light)[data-assist-state="connected"] .app-bar-assist-dot { background: #35b669; }
+:is(.app-bar-assist, .assist-stat-light)[data-assist-state="failed"] .app-bar-assist-dot { background: #f34444; border-color: #f7b6bd; }   /* broken: pink ring */
+/* The mark blinks while data is moving. A change of brightness, not motion, so it also runs when the system asks for reduced motion. */
+.is-talking .app-bar-assist-mark { animation: assist-talk .5s steps(2, jump-none) infinite; }
+@keyframes assist-talk { from { opacity: 1; } to { opacity: .2; } }
 .app-bar-assist-copy[hidden] { display: none; }
 /* FX.1343: in a layout's own title bar the mark takes that bar's ink (its gray did not show on the dark bar) */
 .app-bar-assist.ws-shell-btn[data-assist-state] .app-bar-assist-mark { color: inherit; }
 .app-bar-assist[data-assist-state="off"] { border-color: transparent; }
 .app-bar-assist:is([data-assist-state="off"], [data-assist-state="listening"], [data-assist-state="waiting"]) .app-bar-assist-mark { color: var(--bs-secondary-color, #8a8f98); }
+
+/* The same mark and dot beside the status sentence in Settings, Assistants (the dot's colors are the app bar's, by data-assist-state). */
+.assist-stat { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; margin: .4rem 0; }
+.assist-stat > p, .assist-stat > [data-assist-status] { margin: 0; flex: 1 1 14rem; }
+.assist-stat-light { position: relative; display: inline-flex; padding: 2px 6px 2px 0; }
+.assist-stat-light .app-bar-assist-mark { width: 1.25rem; height: 1.25rem; }
+.assist-stat-howto { white-space: nowrap; }
 
 /* ==== Phones and fold phones (assets/js/app-phone.js; 0.5 Track PH, session `phones`, owner 2026-10-15) ====
  * Every rule below hangs off a class only app-phone.js sets (html.cc-phone, cc-compact, cc-land, cc-tb-closed, cc-tb-bottom,
@@ -1689,25 +1741,27 @@ body.shell-lab .shell-addon-section-grip { order: -1; }
    touch keeps finger-sized ones; the title-bar close x a 1.25rem square. All in rem, so Settings › Interface size scales them with the bars
    and panels, times --shell-dlg-d = Layout density's factor (Compact .92, the panels' --shell-density-zoom). dialog[open] outweighs an app's
    two-class rules (e.g. BimCraft's .bc-dialog .bc-pv-h), so every dialog reads the same.
+   A floating panel drawn like a dialog (div.dlg-cc with the open attribute: CivilCraft's Terrains, corridors and the rest) reads the same;
+   :where keeps the rule's weight as it was.
    Only on body.shell-dlg-compact (lab builds, releases from 0.13: app-shell.inc), because this file is shared with the frozen releases. */
-body.shell-dlg-compact dialog[open] { --shell-dlg-d: 1; --shell-dlg-fs: calc(.75rem * var(--shell-dlg-d)); --shell-dlg-ctl: calc(1.5rem * var(--shell-dlg-d)); font-size: var(--shell-dlg-fs); line-height: 1.4; }
-@media (pointer: fine), (pointer: none) { html[data-cc-density="compact"]:not(.cc-phone) body.shell-dlg-compact dialog[open] { --shell-dlg-d: var(--shell-density-zoom, .92); } }
-body.shell-dlg-compact dialog[open] :is(p, li, dt, dd, td, th, label, summary, small, span, div, input, select, textarea, output, button, .btn-plot, .btn-line, .btn-sm-cc, a):not(:is(h1, h2, h3, h4, h5, h6, legend) *) { font-size: var(--shell-dlg-fs); }
-body.shell-dlg-compact dialog[open] :is(h1, h2) { font-size: calc(.875rem * var(--shell-dlg-d)); font-weight: 700; font-stretch: 112%; line-height: 1.3; }
-body.shell-dlg-compact dialog[open] :is(h3, h4, h5, h6, legend) { font-size: var(--shell-dlg-fs); font-weight: 700; line-height: 1.3; margin-top: .55rem; margin-bottom: .3rem; }
-body.shell-dlg-compact dialog[open] :is(h3, h4, h5, h6):first-child { margin-top: 0; }
-body.shell-dlg-compact dialog[open] :is(kbd, code, .bi) { font-size: inherit; }
-body.shell-dlg-compact dialog[open] :is(.btn-line, .btn-sm-cc):not(.btn-plot) { font-weight: 400; font-stretch: 100%; }
-body.shell-dlg-compact dialog[open] .btn-plot { font-weight: 600; font-stretch: 100%; }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) { --shell-dlg-d: 1; --shell-dlg-fs: calc(.75rem * var(--shell-dlg-d)); --shell-dlg-ctl: calc(1.5rem * var(--shell-dlg-d)); font-size: var(--shell-dlg-fs); line-height: 1.4; }
+@media (pointer: fine), (pointer: none) { html[data-cc-density="compact"]:not(.cc-phone) body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) { --shell-dlg-d: var(--shell-density-zoom, .92); } }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) :is(p, li, dt, dd, td, th, label, summary, small, span, div, input, select, textarea, output, button, .btn-plot, .btn-line, .btn-sm-cc, a):not(:is(h1, h2, h3, h4, h5, h6, legend) *) { font-size: var(--shell-dlg-fs); }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) :is(h1, h2) { font-size: calc(.875rem * var(--shell-dlg-d)); font-weight: 700; font-stretch: 112%; line-height: 1.3; }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) :is(h3, h4, h5, h6, legend) { font-size: var(--shell-dlg-fs); font-weight: 700; line-height: 1.3; margin-top: .55rem; margin-bottom: .3rem; }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) :is(h3, h4, h5, h6):first-child { margin-top: 0; }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) :is(kbd, code, .bi) { font-size: inherit; }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) :is(.btn-line, .btn-sm-cc):not(.btn-plot) { font-weight: 400; font-stretch: 100%; }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) .btn-plot { font-weight: 600; font-stretch: 100%; }
 /* 2026-12-04 (owner, BimCraft Family dialog): a button in a row beside a labelled field is never stretched to the field's height (the
    64 px "Make the size"): it keeps its own height and sits on the field's line */
-body.shell-dlg-compact dialog[open] :has(> label) > :is(.btn-plot, .btn-line, .btn-sm-cc) { align-self: flex-end; }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) :has(> label) > :is(.btn-plot, .btn-line, .btn-sm-cc) { align-self: flex-end; }
 @media (pointer: fine) {
-  body.shell-dlg-compact dialog[open] :is(.btn-plot, .btn-line, .btn-sm-cc) { min-height: var(--shell-dlg-ctl); padding: .15rem .6rem; line-height: 1.2; border-width: var(--pen-1, 1px); }
-  body.shell-dlg-compact dialog[open] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select) { min-height: var(--shell-dlg-ctl); padding-top: .1rem; padding-bottom: .1rem; }
+  body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) :is(.btn-plot, .btn-line, .btn-sm-cc) { min-height: var(--shell-dlg-ctl); padding: .15rem .6rem; line-height: 1.2; border-width: var(--pen-1, 1px); }
+  body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select) { min-height: var(--shell-dlg-ctl); padding-top: .1rem; padding-bottom: .1rem; }
 }
-body.shell-dlg-compact dialog[open] [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.25rem; height: 1.25rem; min-width: 1.25rem; min-height: 1.25rem; padding: 0; font-size: var(--shell-dlg-fs); line-height: 1; }
-@media (pointer: coarse) { body.shell-dlg-compact dialog[open] [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; } }
+body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.25rem; height: 1.25rem; min-width: 1.25rem; min-height: 1.25rem; padding: 0; font-size: var(--shell-dlg-fs); line-height: 1; }
+@media (pointer: coarse) { body.shell-dlg-compact :is(dialog[open], :where(div.dlg-cc[open])) [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; } }
 
 /* FX.1150: White Label, the company name beside the app name (assets/scripts/app-white-label.js). The logo mark and the app name stay; the company is added before the name and
    shortens with an ellipsis, never wider than a share of the bar, so nothing in the header is pushed off. */
@@ -1773,3 +1827,37 @@ html.cc-touch .cc-chrome-grip { width: 48px; height: 24px; }
 .shell-addons-other { list-style: none; padding: 0; border: 0; }
 .shell-addons-other > details > summary { font-size: var(--fs-sm, .85em); color: var(--ink-2); cursor: pointer; padding: .3rem 0; }
 .shell-addons-nested { margin: .3rem 0 0; padding: 0; list-style: none; }
+
+/* MW.1278: Help > Activity log (app-activity-log.js) */
+.al-list { list-style: none; margin: .5rem 0; padding: .25rem .5rem; max-height: min(55dvh, 30rem); overflow: auto; border: 1px solid var(--rule, #888); font-size: .8125rem; }
+.al-row { display: grid; grid-template-columns: max-content minmax(1.2rem, max-content) 1fr max-content; gap: .5rem; align-items: baseline; padding: .1rem 0; }
+.al-ms { font-family: ui-monospace, monospace; color: var(--muted, #666); text-align: right; white-space: nowrap; }   /* MW.1481: a step's time */
+.al-row.is-warn.is-step .al-ms { color: var(--warn, #a15c00); font-weight: 600; }
+.al-row time { font-family: ui-monospace, monospace; color: var(--muted, #666); }
+.al-row.is-warn .al-mark { color: var(--warn, #a15c00); }
+.al-row.is-error .al-mark { color: var(--danger, #b00020); }
+.al-msg { overflow-wrap: anywhere; user-select: text; }
+.al-word { font-weight: 600; }
+.al-hidden { position: absolute; opacity: 0; pointer-events: none; }
+.al-status { margin: 0; font-size: .75rem; min-height: 1em; }
+.al-dialog .about-foot { display: flex; gap: .5rem; }
+.al-session { display: flex; gap: .5rem; align-items: center; font-size: .8125rem; }
+.al-keep { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; justify-content: space-between; margin: .25rem 0; }
+.about-log-before { margin-left: 1.5rem; }
+
+/* MW.1278: safe graphics note on a 3D view (lib/safegfx) */
+.cc-safe-chip { position: absolute; left: .5rem; bottom: .5rem; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: calc(100% - 1rem); padding: .35rem .6rem; background: var(--paper, #fff); color: var(--ink, #111); border: 1px solid var(--rule, #888); border-radius: var(--radius, 2px); font-size: .8125rem; }
+
+/* Title bar (0.17 FX.1396): the installed web app with the Window Controls Overlay. html.cc-wco is set only by app-wco.js while the overlay is
+   visible, so nothing here applies in a tab or in other browsers. The top row is the drag region; everything that can be clicked is not. */
+html.cc-wco [data-cc-wco-bar], html.cc-wco.cc-wco-strip body.app-shell::before { -webkit-app-region: drag; app-region: drag; }
+html.cc-wco [data-cc-wco-bar] { user-select: none; }
+html.cc-bar-wrap .app-bar { flex-wrap: wrap; row-gap: .25rem; }   /* app-phone.js barFit: too full even folded */
+html.cc-bar-wrap .app-bar > .app-bar-name { flex: 0 0 auto; }
+html.cc-wco [data-cc-wco-bar] :is(a, button, input, select, textarea, label, summary, details, [tabindex], [contenteditable], [role=button], [role=menu], [role=menuitem], [role=tab], [role=combobox], [role=listbox], .dropdown-menu, .app-bar-ver, .app-bar-more, .app-bar-boot),
+html.cc-wco :is(dialog, .dropdown-menu, [role=menu], [role=listbox], .tooltip, .popover, .ws-file-menu, .ws-ctx-menu, .vw-panel, .help-panel) { -webkit-app-region: no-drag; app-region: no-drag; }
+html.cc-wco.cc-wco-strip body.app-shell { padding-top: var(--cc-wco-h); }
+html.cc-wco.cc-wco-strip body.app-shell::before { content: ''; position: fixed; inset: 0 0 auto 0; height: var(--cc-wco-h); background: var(--sheet-2); }
+
+/* Focus hints (app-settings.js focusHint): the panel a tool points at, in the app's color. */
+.cc-focus-hint { outline: 3px solid var(--layer, var(--action)) !important; outline-offset: -3px; }

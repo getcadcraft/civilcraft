@@ -12,7 +12,8 @@
 import { strokeOf } from './element-scene.js';
 import { fixed } from './units.js';
 import { LABEL_FONT, mix } from './view.js';
-import { segValues } from './sections.js';
+import { zAt, segValues } from './sections.js';
+import { BOUNDARY_TEXT } from './xs-bounds.js';
 import { measureSection } from './section-measure.js';
 
 const BAND_COLORS = ['#7a5a2e', '#9a9a9a', '#c2a35c', '#5a5a5a', '#a0704a', '#7f8c6b'];   // 0.12 #2116: terrain template layers, top down (as model-cut.js)
@@ -162,7 +163,8 @@ export class SectionView {
     for (const m of s.marks) {
       if (!Number.isFinite(m.z)) continue;
       const p = this.toScreen(m.o, m.z);
-      const dot = looks.mark?.(m.code)?.color || C.ochre;
+      // points that sit on each other share the dot: a styled one among them keeps its color, whichever is drawn last
+      const dot = looks.mark?.(m.code)?.color || s.marks.map((n) => (Math.abs(n.o - m.o) < 1e-6 && Math.abs(n.z - m.z) < 1e-6 ? looks.mark?.(n.code)?.color : null)).find(Boolean) || C.ochre;
       ctx.fillStyle = C.bg; ctx.strokeStyle = dot; ctx.lineWidth = 1.5;
       if (m.ctl) { ctx.fillStyle = dot; ctx.beginPath(); ctx.moveTo(p.x, p.y - 5.5); ctx.lineTo(p.x + 5.5, p.y); ctx.lineTo(p.x, p.y + 5.5); ctx.lineTo(p.x - 5.5, p.y); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // 0.13 WB.10: a diamond = a point under a control
       else { ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
@@ -172,6 +174,14 @@ export class SectionView {
       lastX = p.x;
       ctx.fillStyle = C.ink2; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.fillText(text, p.x, p.y - 6 - row * 13);
+    }
+    // s-3194: right of way and property lines: a mark on the existing ground with R/W or P/L above it
+    for (const b of d.bounds || []) {
+      const z = zAt(s.ground, b.o);
+      if (!Number.isFinite(z)) continue;
+      const p = this.toScreen(b.o, z);
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(p.x, p.y + 4); ctx.lineTo(p.x, p.y - 30); ctx.stroke();
+      ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(BOUNDARY_TEXT[b.kind], p.x, p.y - 32);
     }
     // header: station, areas, exaggeration
     ctx.font = '600 12px ' + LABEL_FONT; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillStyle = C.ink;

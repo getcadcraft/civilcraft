@@ -32,7 +32,7 @@ const tx = (k) => (k && window.ccShellT?.has?.(k) ? window.ccShellT(k) : String(
 const regCmd = (id) => reg()?.commands.find((c) => c.id === id) || null;
 const regBuilt = (c) => !!(c && c.sel && document.querySelector(c.sel));
 /** A registry command as the blocks show it: {label, icon, built}. */
-export function regTool(id) { const c = regCmd(id); return { label: c ? tx(c.label) : id, icon: c?.icon || 'bi-dot', built: regBuilt(c) }; }
+export function regTool(id) { const c = regCmd(id); return { label: c ? tx(c.label) : id, icon: c?.icon || 'bi-dot', built: !window.ccHost?.isHidden?.(id) && regBuilt(c) }; }   // MW.1813: the host's hidden tools
 const regWhy = (id) => { const I = reg(); return !I ? 'no-registry' : I.why ? I.why(id) : ''; };
 
 /** The labelled, editable controls inside `node` (a Properties pane), in order: [{label, control}] (at most `max`). */

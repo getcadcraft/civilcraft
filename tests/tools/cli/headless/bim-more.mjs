@@ -11,7 +11,9 @@
  *   ifc_usd_export   (as usd_export on an IFC handle, see tools.mjs) OpenUSD of the model, written by BimCraft's own USD writer
  *   withElements(session, args, err)   puts the GlobalIds an error is about on the error (error.elements)
  */
+import fs from 'node:fs';
 import path from 'node:path';
+import { writeFileAtomic } from './paths.mjs';
 import { checkSchema, ToolError } from '../../mcp/core.mjs';
 
 const GUID = /[0-9A-Za-z_$]{22}/g;
@@ -64,6 +66,9 @@ export function bimExtras({ T, all, env, get, keep, write, S, obj, BIM, bimEnv, 
       s.undoPrefix = env.undoPrefix;
       const tools = new Map(BIM.modelTools(bimEnv(s)).filter((t) => t.group === 'edit').map((t) => [t.name, t]));
       const start = ed.changes.length, keepUndone = ed.undone.slice(), results = [];
+      const E = await load('bimcraft', 'build-errors.js');   // MW.1628: one check before the steps and one after them
+      let errorsWas = null;
+      try { errorsWas = E.checkBuild(ed); } catch (e) { console.warn('build errors', e); }
       const undoAll = () => { let n = 0; while (ed.changes.length > start && n++ < 1000) { if (ed.undo() === null) break; } ed.undone.length = 0; ed.undone.push(...keepUndone); s.index(); };
       for (let i = 0; i < a.steps.length; i++) {
         const st = a.steps[i], tool = tools.get(st.tool);
@@ -74,7 +79,7 @@ export function bimExtras({ T, all, env, get, keep, write, S, obj, BIM, bimEnv, 
           const fields = [];
           const bad = checkSchema(tool.inputSchema, args, 'steps[' + i + '].args', [], fields);
           if (bad.length) throw new ToolError('invalid_argument', bad.slice(0, 3).join(' '), { fields });   // MW.684: the field by its path
-          results.push(await tool.run(args));
+          results.push(await tool.run(args, { batch: true }));
         } catch (e) {
           undoAll();
           const err = new Error('Step ' + (i + 1) + ' (' + st.tool + ') was refused: ' + e.message + ' Nothing was changed.');
@@ -100,13 +105,15 @@ export function bimExtras({ T, all, env, get, keep, write, S, obj, BIM, bimEnv, 
         undoSteps = 1;
       } else if (added.length === 1) added[0].label = label;
       s.index();
-      return { steps: a.steps.map((st, i) => ({ step: i + 1, tool: st.tool, result: results[i] })), undoSteps, undo: label };
+      let left = {};
+      if (errorsWas) { try { left = { errors: E.newErrors(errorsWas, E.checkBuild(ed)), errorsBefore: errorsWas.length }; } catch (e) { console.warn('build errors', e); } }
+      return { steps: a.steps.map((st, i) => ({ step: i + 1, tool: st.tool, result: results[i] })), undoSteps, undo: label, ...left };
     } });
 
   async function dry(a) {
     const { dryRunBatch } = await load('bimcraft', 'batch-run.js');
     const d = get(env, a.doc, 'ifc'), ed = await d.s.editor();
-    return dryRunBatch(ed, { steps: a.steps, makeTools: (copyEnv) => BIM.modelTools(copyEnv), groupOf, check: checkSchema, limit: a.limit });
+    return dryRunBatch(ed, { steps: a.steps, env: bimEnv(null), makeTools: (copyEnv) => BIM.modelTools(copyEnv), groupOf, check: checkSchema, limit: a.limit });
   }
 
   T({ name: 'ifc_describe', group: 'read', title: 'Describe the model with its walls', untrusted: true,
@@ -143,14 +150,45 @@ export function bimExtras({ T, all, env, get, keep, write, S, obj, BIM, bimEnv, 
       return { out, bytes: r.bytes.length, width: r.width, height: r.height, view: r.view, elements: m.elements, trianglesDrawn: r.triangles, notes: m.notes };
     } });
 
+  // MW.1377: frames and a film with no window (ifc-frames.mjs): the same options as `cadcraft bim --frames / --movie`
+  const num = (minimum, maximum) => ({ type: 'number', minimum, maximum });
+  const vec = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 };
+  T({ name: 'ifc_render_frames', group: 'export', title: 'Frames and a film of the model',
+    description: 'Frames (frame-0001.png … and frames.json) and/or one film file of an open IFC model, with no window or graphics card. One motion: turntable, camera_path, views (saved 3D views in the file) or walk (a saved walk); or a still view with build_up (by level, by the 4D schedule in the file, or in file order). Styles: shaded, edges, hidden, white. The film is a .gif, an animated .png or a Motion JPEG .avi; MP4 and WebM are not written. At most 600 frames a call: render a part of the time with from and to (seconds). A frame already there with the same settings is kept. Points are in metres, Z up.',
+    inputSchema: obj({ doc: S.doc, folder: S.path, movie: S.path, turntable: { type: 'boolean' }, turns: num(-100, 100), elevation: num(-89, 89), around: vec,
+      camera_path: { type: 'array', minItems: 1, maxItems: 2000, items: obj({ t: num(0, 86400), eye: vec, target: vec, up: vec, fov: num(5, 150) }, ['t', 'eye', 'target']) },
+      views: { type: 'string', maxLength: 2000 }, walk: { type: 'string', maxLength: 80 }, view: { type: 'string', enum: ['iso', 'top', 'front', 'back', 'left', 'right'] }, hold: num(0, 600), move: num(0, 600),
+      build_up: { type: 'string', enum: ['level', 'schedule', 'order'] }, fps: num(0.1, 120), seconds: num(0.01, 3600), width: { type: 'integer', minimum: 16, maximum: 4000 }, height: { type: 'integer', minimum: 16, maximum: 4000 },
+      style: { type: 'string', enum: ['shaded', 'edges', 'hidden', 'white'] }, from: num(0, 86400), to: num(0, 86400), every: { type: 'integer', minimum: 1, maximum: 100000 }, loop: { type: 'integer', minimum: 0, maximum: 65535 }, overwrite: S.overwrite }, ['doc']),
+    run: async (a) => {
+      const d = get(env, a.doc, 'ifc');
+      const { renderFrames } = await import('./ifc-frames.mjs');
+      let folder = null, movie = null, made = null;
+      if (a.folder !== undefined) {
+        const at = env.roots.lexical(env.roots.abs(a.folder));
+        folder = fs.existsSync(at) ? env.roots.folder(a.folder) : env.roots.write(a.folder);
+      }
+      if (a.movie !== undefined) movie = env.roots.write(a.movie, { overwrite: true });
+      const { doc, folder: _f, movie: _m, camera_path, build_up, ...rest } = a;
+      const r = await renderFrames(d.s, { ...rest, ...(camera_path ? { cameraPath: camera_path } : {}), ...(build_up ? { buildUp: build_up } : {}) }, {
+        folder, movie, maxFrames: 600,
+        check: (p) => {
+          if (folder && path.dirname(p) === folder && !made) { if (!fs.existsSync(folder)) fs.mkdirSync(folder); made = true; }
+          return env.roots.write(p, { overwrite: true });
+        },
+        write: (p, bytes) => { writeFileAtomic(p, bytes); env.mine.add(p); },
+      });
+      return { ...r, notes: r.notes };
+    } });
+
   /** OpenUSD of an IFC handle: BimCraft's own writer (usd-bimcraft.js) over the engine's meshes (ifc-mesh.mjs). */
-  const usd = async (d, { format, name }) => {
+  const usd = async (d, { format, name, up }) => {
     await d.s.editor();
     const { meshModel } = await import('./ifc-mesh.mjs');
     const { bimUsd } = await load('bimcraft', 'usd-bimcraft.js');
     const m = await meshModel(d.s);
     if (!m.elements) throw new Error('The model has no geometry the engine could mesh, so there is nothing to export.');
-    const r = await bimUsd(m.entries, { format, name });
+    const r = await bimUsd(m.entries, { format, name, up });
     return { bytes: typeof r.data === 'string' ? new TextEncoder().encode(r.data) : r.data, report: r.report, notes: m.notes };
   };
   void path;

@@ -16,7 +16,8 @@
  *   freeform: [{ id, name, mesh, at, base 'follow'|'cut', baseZ, cut, fill, ifc }]   (LD.7, freeform.js; absent until used)
  *   areas:   [planted area…]   (0.8 LA.5, planted.js; absent until used: lawn, bed, meadow, groundcover with a build-up, clipped around hardscape)
  *   stack:   [id…]   (0.8 LA.4: the ground modifiers' order, stack.js; absent = drawing order) · levels: [spot | grade arrow] (live labels)
- *   show:    'mature' | 'plant'  (symbols at mature size or at planting size)
+ *   show:    'mature' | 'plant' | 'young' | 'established'  ("Show planting at": the 3D view, pictures and exports)
+ *   planMature: false   plan symbols follow that stage too (absent: plans always show the mature spread)
  *   label:   the label template for single plants ('{name}', '{botanical}', '{size}', '{qty}', '{height}', '{spread}', '{container}', '{key}')
  *   labels:  bool
  * }
@@ -33,7 +34,7 @@
  *   pickPlanting(ls, index, units, x, y, tol) → { kind: 'plant'|'bed'|'hedge', id } | null
  */
 
-import { symbolPlan, sizeOf, spacingOf, displayName, mergeLists, symbolOf, cultivarOf, supplyOf, supplyLabel } from './plants.js';
+import { symbolPlan, sizeOf, spacingOf, displayName, mergeLists, symbolOf, cultivarOf, supplyOf, supplyLabel, STAGES, planStage } from './plants.js';
 import { t } from '../i18n.js';
 import { LABEL_STYLES, styleOf, styleLines, placeLabels, labelBox } from './plant-labels.js';   // 0.13 FX.721: label styles and placement
 import { cleanGrading } from './grade.js';
@@ -118,7 +119,8 @@ export function cleanLandscape(obj, units, cleanPalette = null) {
   if (['simple', 'forms', 'own'].includes(obj.plants3d)) s.plants3d = obj.plants3d;
   if (obj.assets && typeof obj.assets === 'object') s.assets = cleanAssets(obj.assets);
   if (Array.isArray(obj.worksheets)) s.worksheets = obj.worksheets.slice(0, 200).map((w) => cleanWorksheet(w, WS_SOURCES)).filter(Boolean);   // 0.8 LA.8
-  if (obj.show === 'plant') s.show = 'plant';
+  if (STAGES.includes(obj.show)) s.show = obj.show;
+  if (obj.planMature === false) s.planMature = false;
   if (typeof obj.label === 'string') s.label = str(obj.label, 200) || '{name}';
   if (obj.labels === false) s.labels = false;
   if (LABEL_STYLES.includes(obj.labelStyle) && obj.labelStyle !== 'text') s.labelStyle = obj.labelStyle;   // 0.13 FX.721: the project's default label style
@@ -279,24 +281,25 @@ const TYPE_ORDER = ['tree', 'hedge', 'shrub', 'climber', 'grass', 'perennial', '
 export function schedule(ls, index, units, lang = 'en', { fill = null } = {}) {
   // LA.6: one row per species + cultivar + supplied size (a placement without them counts as the species, as before)
   const by = new Map(), missing = new Set();
-  const add = (o, n, what) => {
+  const add = (o, n, what, spacing = 0) => {
     if (!n) return;
     if (!index.has(o.key)) { missing.add(o.key); return; }
     const sp = index.get(o.key), cv = cultivarOf(sp, o.cv) ? o.cv : '', sup = supplyOf(sp, cv, o.sup) ? o.sup : '';
     const id = o.key + '|' + cv + '|' + sup;
     let r = by.get(id);
-    if (!r) by.set(id, (r = { key: o.key, cv, sup, plants: 0, beds: 0, hedges: 0 }));
+    if (!r) by.set(id, (r = { key: o.key, cv, sup, plants: 0, beds: 0, hedges: 0, at: new Set() }));
     r[what] += n;
+    if (spacing > 0) r.at.add(Math.round(spacing * unitM(units) * 100) / 100);
   };
   const bf = fill || ((b) => bedFill(b, index, units));
   for (const p of ls.plants) add(p, 1, 'plants');
-  for (const b of ls.beds) { const f = bf(b); b.mix.forEach((m, i) => add(m, f.mixCounts ? f.mixCounts[i] : f.counts[m.key] || 0, 'beds')); }
-  for (const h of ls.hedges) add(h, hedgeFill(h, index, units).pts.length, 'hedges');
-  for (const a of ls.areas || []) { const f = areaFill(a, ls, index, units); a.mix.forEach((m, i) => add(m, f.mixCounts?.[i] || 0, 'beds')); }   // LA.5: planted areas count with the beds
+  for (const b of ls.beds) { const f = bf(b); b.mix.forEach((m, i) => add(m, f.mixCounts ? f.mixCounts[i] : f.counts[m.key] || 0, 'beds', f.spacing)); }
+  for (const h of ls.hedges) { const f = hedgeFill(h, index, units); add(h, f.pts.length, 'hedges', f.spacing); }
+  for (const a of ls.areas || []) { const f = areaFill(a, ls, index, units); a.mix.forEach((m, i) => add(m, f.mixCounts?.[i] || 0, 'beds', f.spacing)); }   // LA.5: planted areas count with the beds
   const rows = [...by.values()].map((r) => {
     const sp = index.get(r.key), cv = cultivarOf(sp, r.cv), sup = supplyOf(sp, r.cv, r.sup);
     return { key: r.key, cv: r.cv, sup: r.sup, botanical: sp.botanical, cultivar: cv?.name || '', name: displayName(sp, lang), type: sp.type, size: sup?.h != null ? { h: sup.h, s: sup.s ?? sizeOf(sp, 'plant').s } : sizeOf(sp, 'plant'),
-      container: sup ? supplyLabel(sup, supplyWords()) : sp.container || '', qty: r.plants + r.beds + r.hedges, plants: r.plants, beds: r.beds, hedges: r.hedges };
+      container: sup ? supplyLabel(sup, supplyWords()) : sp.container || '', spacing: [...r.at].sort((a, b) => a - b).join(', '), qty: r.plants + r.beds + r.hedges, plants: r.plants, beds: r.beds, hedges: r.hedges };
   }).sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || a.botanical.localeCompare(b.botanical) || a.cultivar.localeCompare(b.cultivar) || a.container.localeCompare(b.container));
   return { rows, total: rows.reduce((a, r) => a + r.qty, 0), missing: [...missing] };
 }
@@ -309,8 +312,8 @@ export function supplyWords() {
 
 export function scheduleRows(sch) {
   const cvCol = sch.rows.some((r) => r.cultivar);   // LA.6: the cultivar column only when a placement names one
-  const head = [t('ls.sch.botanical'), ...(cvCol ? [t('ls.sch.cultivar')] : []), t('ls.sch.name'), t('ls.sch.type'), t('ls.sch.height'), t('ls.sch.spread'), t('ls.sch.container'), t('ls.sch.qty')];
-  return [head, ...sch.rows.map((r) => [r.botanical, ...(cvCol ? [r.cultivar] : []), r.name, t('ls.type.' + r.type), r.size.h, r.size.s, r.container, r.qty])];
+  const head = [t('ls.sch.botanical'), ...(cvCol ? [t('ls.sch.cultivar')] : []), t('ls.sch.name'), t('ls.sch.type'), t('ls.sch.height'), t('ls.sch.spread'), t('ls.sch.container'), t('ls.sch.spacing'), t('ls.sch.count')];
+  return [head, ...sch.rows.map((r) => [r.botanical, ...(cvCol ? [r.cultivar] : []), r.name, t('ls.type.' + r.type), r.size.h, r.size.s, r.container, r.spacing, r.qty])];
 }
 export function scheduleCsv(sch) {
   const cell = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -334,7 +337,7 @@ export function labelText(template, sp, { qty = 1, which = 'mature', lang = 'en'
 const LAYER_OF = { tree: 'L-PLNT-TREE', hedge: 'L-PLNT-HDGE' };
 /** Plan items. Symbols are the plants.js symbols at the shown size, in project units; beds get their outline, hedges their line. */
 export function sceneItems(ls, index, units, { unitPerMm: upm = null, lang = 'en', which = null, level = null } = {}) {
-  const unitPerMm = upm ?? 1, items = [], um = unitM(units), sc = 1 / um, show = which || ls.show || 'mature';
+  const unitPerMm = upm ?? 1, items = [], um = unitM(units), sc = 1 / um, show = which || planStage(ls.show, ls.planMature !== false);
   // 0.8 LA.7: the detail level by scale (1 paper mm = unitPerMm project units), unless forced (a sheet's own) or set for the project
   const lv = LEVELS.includes(level) ? level : LEVELS.includes(ls.symbolLevel) ? ls.symbolLevel : upm == null ? 'detailed' : levelForScale(upm * (units === 'm' ? 1000 : 304.8), ls.symbolScale);   // no scale given: the detailed symbol
   const symCache = new Map();

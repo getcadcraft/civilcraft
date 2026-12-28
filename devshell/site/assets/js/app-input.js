@@ -99,6 +99,8 @@ export function normSeq(s) {
   if (typeof s !== 'string') return null;
   const t = s.trim();
   if (!t) return null;
+  const named = NAMED.find((n) => n.toLowerCase() === t.toLowerCase());
+  if (named) return named;   // MW.1412: Home, End and Tab are keys, not the letters that spell them
   const parts = /^[a-z]{2,4}$/i.test(t) ? t.toUpperCase().split('') : t.split(/\s+/);
   if (parts.length > 4) return null;
   const out = [];

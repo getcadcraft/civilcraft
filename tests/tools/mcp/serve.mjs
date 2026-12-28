@@ -64,7 +64,7 @@ function safeName(name) {
   return n && Buffer.byteLength(n) <= 200 ? n : null;
 }
 
-export async function startServer({ roots = [], allow = ['read'], token = randomToken(), port = DEFAULT_PORT, host = '127.0.0.1', cors = [], timeout = 120, maxBody = 200, maxStore = 1024, log = null, heartbeat = 15000 } = {}) {
+export async function startServer({ roots = [], allow = ['read'], token = randomToken(), port = DEFAULT_PORT, host = '127.0.0.1', cors = [], timeout = 120, maxBody = 200, maxStore = 1024, log = null, heartbeat = 15000, ask = null } = {}) {
   for (const g of allow) if (!TOOL_GROUPS.includes(g)) throw new Error('Unknown permission "' + g + '". Groups: ' + TOOL_GROUPS.join(', ') + '.');
   if (typeof token !== 'string' || token.length < 16) throw new Error('The token needs at least 16 characters.');
   const own = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cadcraft-serve-')));   // uploads and results
@@ -121,7 +121,7 @@ export async function startServer({ roots = [], allow = ['read'], token = random
   // ---- the tool thread: one call at a time, each with its own time limit ----
   let worker = null, ready = null, tools = [], known = [], seq = 0, current = null, waiting = 0, tail = Promise.resolve();
   function spawn() {
-    const w = new Worker(new URL('./serve-worker.mjs', import.meta.url), { workerData: { roots: [...roots, own], allow }, stdout: true });
+    const w = new Worker(new URL('./serve-worker.mjs', import.meta.url), { workerData: { roots: [...roots, own], allow, ask }, stdout: true });
     w.stdout.pipe(process.stderr, { end: false });
     worker = w;
     ready = new Promise((resolve, reject) => {
@@ -150,7 +150,7 @@ export async function startServer({ roots = [], allow = ['read'], token = random
       if (!worker) spawn();
       await ready;
       const w = worker, id = ++seq, t0 = Date.now();
-      let timer, outcome = { ok: false, code: 'failed' }, changed = null;
+      let timer, outcome = { ok: false, code: 'failed' }, changed = null, inside = [];
       if (call) emit('call.start', { call, tool: meta.tool || null, at: new Date(t0).toISOString() });
       try {
         const r = await new Promise((done, fail) => {
@@ -166,6 +166,7 @@ export async function startServer({ roots = [], allow = ['read'], token = random
         });
         outcome = r.error ? { ok: false, code: r.error.code } : { ok: true };
         if (!r.error && r.change) changed = r.change;
+        if (!r.error && r.changes) inside = r.changes;   // MW.1721: the calls inside a batch
         if (call && r.error && ['permission_needed', 'outside_folders'].includes(r.error.code)) say('warning', 'The call was refused (' + r.error.code + ').', call);
         return r;
       } catch (e) {
@@ -177,6 +178,7 @@ export async function startServer({ roots = [], allow = ['read'], token = random
         clearTimeout(timer); current = null;
         if (call) emit('call.end', { call, ok: outcome.ok, ...(outcome.ok ? {} : { code: outcome.code }), ms: Date.now() - t0 });
         if (call && changed) emit('change', { call, tool: meta.tool || changed.tool, group: changed.group, file: changed.file, ...(changed.root !== undefined ? { root: changed.root } : {}), kind: changed.kind, n: countChange(changed) });
+        if (call) for (const c of inside) emit('change', { call, tool: c.tool, group: c.group, file: c.file, ...(c.root !== undefined ? { root: c.root } : {}), kind: c.kind, n: countChange(c) });
       }
     });
     tail = turn.catch(() => {});

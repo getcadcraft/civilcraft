@@ -56,8 +56,11 @@ const undo = async () => { await page.locator('[data-over]').focus(); await page
 const redo = async () => { await page.locator('[data-over]').focus(); await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(500); if (!(await comps())[0]?.values.width || (await comps())[0].values.width === 40) { await page.keyboard.press('Control+y'); await page.waitForTimeout(500); } };
 const setNum = async (key, v) => { const f = page.locator('#mc-scad-' + key); await f.fill(String(v)); await f.press('Enter'); await f.blur().catch(() => {}); };
 
+const asked = [];
+page.on('request', (r) => asked.push(r.url()));
 try {
   await ready();
+  ok(!asked.some((u) => /\/modelcraft\/dev\/(component-scad-mc|io\/meshfmt\/read-scad)\.js/.test(u)), 'a start does not load the script reader or the script fields');
   // 1. import: one component, four fields, groups, the hidden one is not shown
   await importFiles(put('box.scad', MAIN));
   await waitComp(() => [...window.modelcraft.model.defs.values()].some((d) => d.made?.kind === 'scad'));

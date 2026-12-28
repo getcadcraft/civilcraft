@@ -15,6 +15,7 @@
  *      stacked bin, kept and old settings, STL and 3MF saved as ridge.stl / ridge.3mf, one undo
  *  14  finger scoops on any side (--scoops)   15  sloped holder outside a wall (--wedge; saves wedge.stl)
  *  16  a label plate's own text in Entity info (--text)
+ *  18  dividers where you want them (MW.1705, --dividers): pick, type with units, limit, drag, Equal, saved layout, Edit and Undo
  *   flock /var/lock/cadcraft-browser.lock node tools/modelcraft-test/browser-grid-bin.mjs [--out <dir>]
  *   tools/gpu-remote/run.sh --session <name> --lab -- tools/modelcraft-test/browser-grid-bin.mjs   (STL / 3MF are read back on the VPS only)
  */
@@ -116,7 +117,7 @@ const clearAll = () => page.evaluate(() => { const m = window.modelcraft.model; 
 const near = (a, b, e) => Math.abs(a - b) <= e;
 
 // ---- MW.1010: 14 scoops (--scoops), 15 sloped holder (--wedge), 16 a plate's own text (--text) ----
-const NEW = ['--scoops', '--wedge', '--text'];
+const NEW = ['--scoops', '--wedge', '--text', '--drawer', '--dividers'];
 const newOnly = process.argv.some((a) => NEW.includes(a));
 const wants = (f) => !newOnly || process.argv.includes(f);
 async function newParts() {
@@ -125,6 +126,181 @@ async function newParts() {
   const err = async () => (await page.textContent('[data-g-err]')) || '';
   const reset = () => page.evaluate(() => { localStorage.removeItem('mc.gridbin.v1'); });
   const tidy = () => page.evaluate(() => { document.querySelector('[data-hint-close]')?.click(); document.querySelectorAll('.mc-guide button[aria-label]').forEach((b) => b.click()); });
+  if (wants('--dividers')) {
+    console.log('== 18: dividers where you want them');
+    const ED = '[data-g-editor]', POS = '[data-g-pos]', WID = '[data-g-width]';
+    const { nx: _a, ny: _b, ...DRAWN } = BIN;
+    await page.evaluate(() => { localStorage.removeItem('mc.gridbin.v1'); localStorage.removeItem('mc.gridbin.layouts.v1'); window.modelcraft.model.units = 'mm'; });
+    const msg = async () => (await page.textContent('[data-g-divider-msg]')) || '';
+    const at = async (fx, fy) => {   // a place on the drawing, as shares of its inside
+      await page.locator(ED).scrollIntoViewIfNeeded();
+      return page.evaluate(([fx, fy]) => {
+        const e = document.querySelector('[data-g-editor]'), b = e.getBoundingClientRect();
+        return [b.left + e.clientLeft + ((4 + fx * (e.width - 8)) * e.clientWidth) / e.width, b.top + e.clientTop + ((4 + fy * (e.height - 8)) * e.clientHeight) / e.height];
+      }, [fx, fy]);
+    };
+    const tap = async (fx, fy) => { await page.mouse.click(...await at(fx, fy)); await page.waitForTimeout(400); };
+    const type = async (sel, v) => { await page.fill(sel, v); await page.press(sel, 'Enter'); await page.waitForTimeout(600); };
+    // x (or y) of the corners on the floor of placed solid 0, from the left (or front) inside wall
+    const faces = (k = 0) => page.evaluate((k) => {
+      const P = window.__gbTris[0].flat(), lo = Math.min(...P.map((p) => p[k])) + 1.2;
+      return [...new Set(P.filter((p) => Math.abs(p[2] - 7) < 1e-3).map((p) => +(p[k] - lo).toFixed(2)))].sort((a, b) => a - b);
+    }, k);
+    const has = (l, v) => l.some((x) => Math.abs(x - v) <= 0.05);
+    const tris = () => page.evaluate(() => JSON.stringify(window.__gbTris[0].map((t) => t.map((p) => p.map((v) => +v.toFixed(4))))));
+    const Wi = 42 * 3 - 0.5 - 2.4;
+    let m, fx;
+    if (!process.argv.includes('--rest')) {   // --rest: only the parts from equal sizes on (the whole section is slow on a loaded server)
+    await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 3, rows: 1 });
+    await make(); await measure(); const never = await tris(); await clearAll();
+
+    await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 3, rows: 1 });
+    await tap(1 / 3, 0.3);
+    ok(await page.textContent('[data-g-row="layout"]').then((x) => x.includes('Distance from the left wall')) && await page.inputValue(POS) !== '', '(a) the first divider picked: ' + await page.inputValue(POS));
+    await page.screenshot({ path: path.join(OUT, '80-picked.png') });
+    await type(POS, '30mm');
+    ok(await page.inputValue(POS) === '30 mm' && await page.inputValue(WID) === '29.4 mm', '(a) 30mm typed: the compartment before it reads ' + await page.inputValue(WID));
+    await make(); m = await measure(); fx = await faces();
+    ok(m.solids[0].bad === 0 && has(fx, 29.4) && has(fx, 30.6), '(a) in the mesh the first compartment is 29.4 wide (30 less half the 1.2 divider), closed');
+    await clearAll();
+
+    await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 3, rows: 1 });
+    await setAll({ layoutMode: 'drawn' });
+    await page.click('[data-g-equal]').catch(() => {});
+    await tap(0.3, 0.3); await page.focus(POS); await page.waitForTimeout(200);
+    await type(POS, '1.5in');
+    ok(await page.inputValue(POS) === '38.1 mm', '(b) 1.5in in a millimetre model: ' + await page.inputValue(POS));
+    await type(POS, '500');
+    ok(/Smallest compartment here is 2\.4 mm/.test(await msg()), '(d) a value past the limit stops there and the line names it: ' + await msg() + ' (' + await page.inputValue(POS) + ')');
+    // Tab goes on to the width and then to the next divider
+    await page.focus(POS); await page.press(POS, 'Tab'); await page.press(WID, 'Tab'); await page.waitForTimeout(300);
+    ok(await page.evaluate(() => document.activeElement.hasAttribute('data-g-pos')), 'Tab: from the width of the first to the distance of the next divider');
+    await page.click('[data-g-equal]'); await page.waitForTimeout(600);
+    await make(); await measure();
+    ok(await tris() === never, '(g) Equal: the same mesh as a bin never edited, vertex for vertex');
+    await clearAll();
+
+    // (c) drag the second divider
+    await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 3, rows: 1 });
+    const from = await at(2 / 3, 0.4), to = await at(0.8, 0.4);
+    await page.mouse.move(...from);
+    ok(await page.evaluate(() => document.querySelector('[data-g-editor]').style.cursor) === 'col-resize', '(c) the cursor changes over the line');
+    await page.mouse.down(); await page.mouse.move(...to, { steps: 8 });
+    const shown = await page.getAttribute(ED, 'data-g-length');
+    await page.screenshot({ path: path.join(OUT, '81-dragging.png') });
+    await page.mouse.up(); await page.waitForTimeout(800);
+    const d2 = parseFloat(shown);
+    ok(await page.inputValue(POS) === shown && Math.abs(d2 - Math.round(d2)) < 1e-9, '(c) beside the cursor ' + shown + ', a whole millimetre, and the box agrees');
+    // back near even spacing: it catches
+    await page.mouse.move(...await at(d2 / Wi, 0.4)); await page.mouse.down(); await page.mouse.move(...await at(2 / 3 + 0.004, 0.4), { steps: 8 });
+    const caught = await page.getAttribute(ED, 'data-g-length');
+    const even = await page.evaluate((w) => 2 * ((w - 2.4) / 3 + 1.2) - 0.6, Wi);
+    ok(Math.abs(parseFloat(caught) - even) <= 0.051, '(c) it catches at even spacing: ' + caught + ' (even is ' + even.toFixed(3) + ')');
+    await page.mouse.move(...await at(d2 / Wi, 0.4), { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(800);
+    const released = parseFloat(await page.inputValue(POS));
+    await make(); m = await measure(); fx = await faces();
+    ok(m.solids[0].bad === 0 && has(fx, released - 0.6) && has(fx, released + 0.6), '(c) the mesh after release has the divider at ' + released);
+    await clearAll();
+
+    // (e) scoops and label shelves follow
+    await page.evaluate(() => localStorage.removeItem('mc.gridbin.v1'));
+    await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 3, rows: 1, label: 'shelf', scoopFront: true });
+    await tap(1 / 3, 0.3); await type(POS, '20mm');
+    ok(!await page.textContent('[data-g-err]'), '(e) scoops and label shelves with a moved divider: no error');
+    await make(); m = await measure();
+    ok(m.solids[0].bad === 0 && m.solids[0].tris <= 100000, '(k) closed, ' + m.solids[0].tris + ' triangles');
+    await clearAll();
+    // (f) save, then use on another size
+    await page.evaluate(() => localStorage.removeItem('mc.gridbin.v1'));
+    await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 3, rows: 1, label: 'none' });
+    await tap(1 / 3, 0.3); await type(POS, '30mm');
+    await page.fill('[data-g-name]', 'Moved'); await page.press('[data-g-name]', 'Enter'); await page.waitForTimeout(300);
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('mc.gridbin.layouts.v1')).Moved);
+    await setAll({ u: 5 });
+    await setAll({ cols: 3, rows: 1 }); await page.selectOption('[data-g-saved]', 'Moved'); await page.waitForTimeout(600);
+    await tap(kept.xs[0], 0.3);
+    ok(Math.abs(kept.xs[0] - 30 / Wi) < 1e-4, '(f) the layout keeps a share: ' + kept.xs[0].toFixed(4));
+    const wide = await page.inputValue(POS);
+    ok(Math.abs(parseFloat(wide) - kept.xs[0] * (42 * 5 - 0.5 - 2.4)) <= 0.051, '(f) the saved layout on a 5 wide bin keeps the share: ' + wide);
+    // (i) 4 columns made 5, then 3
+    const lists = async () => { await page.fill('[data-g-name]', 'R'); await page.press('[data-g-name]', 'Enter'); await page.waitForTimeout(200); return page.evaluate(() => JSON.parse(localStorage.getItem('mc.gridbin.layouts.v1')).R); };
+    await setAll({ u: 3, cols: 4 }); await page.click('[data-g-equal]').catch(() => {}); await page.click('[data-g-even]'); await page.waitForTimeout(400);
+    await tap(0.25, 0.3); await type(POS, '10mm');
+    const rise = (l) => l.every((v, i) => v > (i ? l[i - 1] : 0) && v < 1);
+    await setAll({ cols: 5 }); const five = await lists(); await setAll({ cols: 3 }); const three = await lists();
+    ok(five.xs.length === 4 && three.xs.length === 2 && rise(five.xs) && rise(three.xs), '(i) 4 made 5 and 3: lists of ' + five.xs.length + ' and ' + three.xs.length + ', rising');
+    await cancel();
+
+    }
+    // equal sizes: the picture is there, moving a divider turns it into a drawing
+    await page.evaluate(() => localStorage.removeItem('mc.gridbin.v1'));
+    await open({ ...BIN, u: 3, v: 2, nx: 3, ny: 2, label: 'slotFront', labelText: 'M3' });
+    ok(await page.isVisible(ED) && await page.isHidden('[data-g-even]'), 'equal sizes 3 × 2: the picture shows, the drawing tools do not');
+    await tap(1 / 3, 0.3); await type(POS, '30mm');
+    ok(await page.inputValue('[data-g-field="layoutMode"]') === 'drawn' && /Drawn from above/.test(await msg()) && !await page.textContent('[data-g-err]'), 'a moved divider: now drawn from above, said in the window; label slots still fit');
+    await page.screenshot({ path: path.join(OUT, '82-equal-moved.png') });
+    await cancel();
+
+    // (j) Edit a placed bin, move a divider, Undo
+    await page.evaluate(() => localStorage.removeItem('mc.gridbin.v1'));
+    await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 3, rows: 1, label: 'none' });
+    await tap(1 / 3, 0.3); await type(POS, '30mm'); await make(); await measure();
+    const first = await tris(), u0 = await page.evaluate(() => window.modelcraft.model.undoStack.length);
+    await page.evaluate(() => { const mc = window.modelcraft; mc.host.setSel([...mc.model.root.insts.keys()].map((id) => ({ t: 'i', id }))); mc.afterHistory(); });
+    await page.waitForSelector('[data-grid-bin-edit]', { timeout: 20000 });
+    await page.screenshot({ path: path.join(OUT, '83-entity-info.png') });
+    await page.click('[data-grid-bin-edit]'); await page.waitForSelector(DLG + '[open]', { timeout: 60000 }); await page.waitForTimeout(1200);
+    ok(await page.inputValue('[data-g-field="cols"]') === '3' && (await page.textContent(DLG + ' h2')) === 'Edit bin', '(j) the window opens on the bin with its settings');
+    await tap(30 / Wi, 0.3);
+    ok(await page.inputValue(POS) === '30 mm', 'its divider is where it was: ' + await page.inputValue(POS));
+    await type(POS, '50mm'); await make(); m = await measure(); fx = await faces();
+    ok(m.n === 1 && m.solids[0].bad === 0 && has(fx, 49.4) && m.undo === u0 + 1, '(j) changed in place, one undo step, divider at 50 (' + (m.undo - u0) + ' step)');
+    await page.evaluate(() => { window.modelcraft.model.undo(); window.modelcraft.afterHistory(); }); await measure();
+    ok(await tris() === first, '(j) Undo: the bin is back');
+    await clearAll();
+
+    // (b) an inch model: a bare 25 is 25 inches, past the limit
+    await page.evaluate(() => { window.modelcraft.model.units = 'in'; localStorage.removeItem('mc.gridbin.v1'); });
+    await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 3, rows: 1, label: 'none', wall: '1.2mm', divider: '1.2mm', floor: '7mm' });
+    await tap(1 / 3, 0.3); await type(POS, '25');
+    ok(/Smallest compartment here is/.test(await msg()), '(b) a bare 25 in an inch model is refused by the limit: ' + await msg() + ' (' + await page.inputValue(POS) + ')');
+    await cancel();
+    await page.evaluate(() => { window.modelcraft.model.units = 'mm'; localStorage.removeItem('mc.gridbin.v1'); localStorage.removeItem('mc.gridbin.layouts.v1'); });
+  }
+  if (wants('--drawer')) {
+    console.log('== 17: a baseplate for a drawer');
+    await reset();
+    await open({ kind: 'plate', plateMode: 'plain', split: false });
+    await tidy();
+    await page.click('[data-g-row="drawer"] summary');
+    const note = async () => (await page.textContent('[data-g-drawer-note]')) || '';
+    await setAll({ drawerW: 370, drawerD: 290 });
+    ok((await note()).includes('8 × 6 whole units fit (336 × 252 mm). Left over: 34 mm in width, 38 mm in depth.'), 'the note: ' + await note());
+    await page.click('[data-g-fill]');
+    await page.waitForTimeout(900);
+    const vals = async () => Promise.all(['u', 'v', 'mL', 'mR', 'mF', 'mB'].map((k) => page.inputValue(`[data-g-field="${k}"]`)));
+    ok((await vals()).join() === '8,6,17 mm,17 mm,19 mm,19 mm', 'Fill the drawer: ' + (await vals()).join());
+    ok(await page.isVisible('[data-g-field="mL"]') && /370(\.0+)? mm × 290(\.0+)? mm/.test(await line()), 'margins by side shown, the plate is 370 × 290: ' + await line());
+    await page.screenshot({ path: path.join(OUT, '17-drawer.png') });
+    await setAll({ drawerSide: 'one' });
+    await page.click('[data-g-fill]'); await page.waitForTimeout(900);
+    ok((await vals()).join() === '8,6,0 mm,34 mm,0 mm,38 mm', 'all on one side: ' + (await vals()).join());
+    await make();
+    const m = await measure(), s = m.solids[0];
+    ok(m.n === 1 && s.bad === 0 && near(s.w, 370, 0.02) && near(s.dp, 290, 0.02), `placed: ${s.w.toFixed(2)} × ${s.dp.toFixed(2)}, closed`);
+    await clearAll();
+    await open({ kind: 'plate' });
+    await page.click('[data-g-row="drawer"] summary').catch(() => {});
+    if (!await page.isVisible('[data-g-field="drawerW"]')) await page.click('[data-g-row="drawer"] summary');
+    await setAll({ drawerW: 600, drawerD: 290 });
+    ok((await note()).includes('One plate takes at most 12 units: make a second plate for a drawer part of 96 mm in width.'), 'over the limit: ' + await note());
+    await setAll({ drawerW: 30 });
+    ok(/Not one unit fits/.test(await note()) && await page.isDisabled('[data-g-fill]'), 'too small, in words: ' + await note());
+    await setAll({ margin: 2 });
+    ok((await vals()).slice(2).join() === ',,,' && !await page.isVisible('[data-g-field="mL"]'), 'one margin typed again clears the four');
+    ok(!await err(), 'no error: ' + await err());
+    await cancel();
+  }
   if (wants('--scoops')) {
     console.log('== 14: finger scoops');
     await reset();
@@ -204,6 +380,59 @@ async function newParts() {
     ok(!await err() && await page.isVisible('[data-g-field="label"]') && await page.isVisible('[data-g-field="wedgeAngle"]'), 'open box: the holder is offered and made (' + await line() + ')');
     await setAll({ label: 'none', kind: 'bin' });
     await cancel();
+    // MW.1165: the slot open at one end, the plate slides in
+    console.log('== 15b: the plate slides in from one end');
+    await reset(); await clearAll();
+    await open({ ...Q, label: 'none' });
+    ok(!await page.isVisible('[data-g-field="wedgeOpen"]'), 'no holder: the list "Plate goes in" is hidden');
+    await setAll({ label: 'wedge', wedgeSide: 'front', wedgeAngle: 45, labelText: 'M3' });
+    ok(await page.isVisible('[data-g-field="wedgeOpen"]') && await page.inputValue('[data-g-field="wedgeOpen"]') === 'none' && /bowing/.test(await page.textContent('[data-g-row="wedgenote"]')), 'holder: the list shows, Bowed in to start, the old note');
+    const opts = await page.$$eval('[data-g-field="wedgeOpen"] option', (l) => l.map((o) => o.textContent));
+    ok(opts.join('|') === 'Bowed in|From the left|From the right', 'choices: ' + opts.join(', '));
+    await setAll({ wedgeOpen: 'right' });
+    const rn = await page.textContent('[data-g-row="wedgenote"]'), ln = await line(), pl0 = await page.textContent('dialog[data-dialog="gridbin"] .mc-dialog-text');
+    console.log('     ' + ln + ' | ' + rn);
+    ok(!await err() && /open at its right end/.test(rn) && /72\.2 mm free/.test(rn) && /open at its right end/.test(ln) && /72\.2/.test(pl0) && /11 mm/.test(pl0), 'From the right: note, size line and plate size say it');
+    await page.screenshot({ path: path.join(OUT, '65-side-dialog.png') });
+    await make(); m = await measure();
+    let sb = m.solids.find((q) => /bin/i.test(q.name)), sp = m.solids.filter((q) => /label/i.test(q.name));
+    ok(m.n === 2 && sp.length === 1 && m.solids.every((q) => q.bad === 0 && q.vol > 0) && near(sp[0].w, 72.2, 0.01) && near(sp[0].dp, 11, 0.01) && sp[0].lo[0] > sb.hi[0] + 5, `one closed bin and one plate ${sp[0].w.toFixed(2)} × ${sp[0].dp.toFixed(2)} beside it`);
+    // corners on the two end faces of the holder: the open one has the slot's outline in it, the closed one only the holder's
+    const ends = (i) => page.evaluate((i) => { const v = window.__gbTris[i].flat().filter((p) => p[1] < -21); const x = Math.max(...v.map((p) => p[0])); const at = (s2) => new Set(v.filter((p) => Math.abs(p[0] - s2 * x) < 1e-3).map((p) => p.map((c) => c.toFixed(3)).join())).size; return { right: at(1), left: at(-1) }; }, i);
+    let e2 = await ends(m.solids.indexOf(sb));
+    ok(e2.right > e2.left, 'the open end is on the right, seen from the front (corners on the end faces: right ' + e2.right + ', left ' + e2.left + ')');
+    await tidy(); await page.evaluate(() => { window.ccInput.run('camera.front'); window.ccInput.run('camera.extents'); }); await page.waitForTimeout(1200);
+    await page.screenshot({ path: path.join(OUT, '66-side-front.png') });
+    await page.evaluate(() => { const c = window.ccInput; c.run('camera.iso'); c.run('camera.extents'); }); await page.waitForTimeout(1200);
+    await page.screenshot({ path: path.join(OUT, '67-side-iso.png') });
+    await printCheck('side-open holder', false);
+    const u0 = m.undo;
+    await page.evaluate(() => { window.modelcraft.model.undo(); window.modelcraft.afterHistory(); });
+    ok(await page.evaluate(() => window.modelcraft.model.root.insts.size) === 0 && await page.evaluate(() => window.modelcraft.model.undoStack.length) === u0 - 1, 'one Undo removes the bin and the plate');
+    // the choice comes back after a reload
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.modelcraft?.model && window.ccInput?.current(), null, { timeout: 150000 });
+    await page.evaluate(() => { window.ccInput.setStyle('modelcraft'); window.modelcraft.model.units = 'mm'; });
+    await open();
+    ok(await page.inputValue('[data-g-field="wedgeOpen"]') === 'right' && await page.inputValue('[data-g-field="label"]') === 'wedge', 'after a reload: holder, From the right');
+    await setAll({ wedgeOpen: 'left' });
+    ok(/open at its left end/.test(await line()), 'From the left says so');
+    await make(); m = await measure(); e2 = await ends(m.solids.findIndex((q) => /bin/i.test(q.name)));
+    ok(m.solids.every((q) => q.bad === 0) && e2.left > e2.right, 'open end on the left (right ' + e2.right + ', left ' + e2.left + ')');
+    // the plate keeps its slot: its words can be changed and it stays the same size
+    await tidy();
+    const pid = await page.evaluate(() => { const mm = window.modelcraft.model; return [...mm.root.insts].find(([, i]) => mm.def(i.def).gridLabel)[0]; });
+    await page.evaluate((id) => { window.modelcraft.host.setSel([{ t: 'i', id }]); window.modelcraft.afterHistory(); }, pid);
+    await page.waitForSelector('#mc-gridlabel', { timeout: 30000 }); await page.fill('#mc-gridlabel', 'M4'); await page.press('#mc-gridlabel', 'Enter'); await page.waitForTimeout(1500);
+    m = await measure(); const p4 = m.solids.find((q) => /M4/.test(q.name));
+    ok(p4 && p4.bad === 0 && near(p4.w, 72.2, 0.01) && near(p4.dp, 11, 0.01), 'the plate made again as M4: ' + (p4 ? p4.w.toFixed(2) + ' × ' + p4.dp.toFixed(2) : 'not found'));
+    await clearAll();
+    for (const [side, open2] of [['back', 'right'], ['left', 'right'], ['right', 'left']]) {
+      await open({ ...Q, label: 'wedge', wedgeSide: side, wedgeOpen: open2 }); ok(!await err(), side + ' ' + open2 + ': ' + await line()); await make(); m = await measure();
+      ok(m.n === 2 && m.solids.every((q) => q.bad === 0 && q.vol > 0), side + ' ' + open2 + ': closed bin and plate', JSON.stringify(m.solids.map((q) => [q.name, q.kind, q.bad]))); await clearAll();
+    }
+    await open({ kind: 'open', u: 2, v: 1, openH: 35, label: 'wedge', wedgeSide: 'front', wedgeOpen: 'right' }); ok(!await err(), 'open box with a side-open holder: ' + await line()); await make(); m = await measure(); ok(m.solids.every((q) => q.bad === 0), 'open box: closed');
+    await clearAll(); await reset();
   }
   if (wants('--text')) {
     console.log('== 16: a plate\'s own text');
@@ -271,8 +500,8 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !/WebGL|GPU stall|GL_/i.test(m.text())) problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   page.on('response', (r) => { if (r.status() >= 400) console.log('     HTTP ' + r.status() + ' ' + r.url()); });
-  await page.goto(BASE + '/lab/modelcraft?space=model', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.modelcraft?.model && window.ccInput?.current(), null, { timeout: 60000 });
+  await page.goto(BASE + '/lab/modelcraft?space=model', { waitUntil: 'load', timeout: 150000 });
+  await page.waitForFunction(() => window.modelcraft?.model && window.ccInput?.current(), null, { timeout: 150000 });
   await page.evaluate(() => { window.ccInput.setStyle('modelcraft'); window.modelcraft.model.units = 'mm'; localStorage.removeItem('mc.gridbin.v1'); });
 
   if (!newOnly) {
@@ -456,7 +685,7 @@ try {
 
   }
 
-  if (!process.argv.includes('--ridge')) {
+  if (!process.argv.includes('--ridge') && !process.argv.includes('--first')) {   // --first: sections 0 to 10 only
   console.log('== 11: compartments drawn from above');
   const ED = '[data-g-editor]';
   const { nx: _nx, ny: _ny, ...DRAWN } = BIN;   // the across and along boxes are hidden in a drawn layout
@@ -563,7 +792,7 @@ try {
   await cancel();
   await page.evaluate(() => localStorage.setItem('mc.gridbin.v1', JSON.stringify({ kind: 'bin', u: 2, v: 1, n: 3, nx: 2, ny: 1, label: 'none' })));
   await open();
-  ok(await page.inputValue('[data-g-field="layoutMode"]') === 'even' && await page.inputValue('[data-g-field="nx"]') === '2' && await page.isHidden(ED), 'settings kept before this (nx and ny only) open as even compartments, 2 across');
+  ok(await page.inputValue('[data-g-field="layoutMode"]') === 'even' && await page.inputValue('[data-g-field="nx"]') === '2' && await page.isVisible(ED) && await page.isHidden('[data-g-even]'), 'settings kept before this (nx and ny only) open as even compartments, 2 across (the picture shows their divider)');
   await make(); m = await measure();
   ok(m.solids[0].bad === 0 && await floors(0, 7) === 2, 'and make the same two compartments');
   await clearAll();
@@ -729,7 +958,7 @@ try {
   await cancel();
   await page.evaluate(() => localStorage.removeItem('mc.gridbin.v1'));
   }
-  await newParts();
+  if (!process.argv.includes('--drawn') && !process.argv.includes('--first')) await newParts();   // --drawn: sections 11 on
 } catch (e) {
   fail++; console.log('  FAIL ' + (e.stack || e.message));
 } finally {

@@ -1210,8 +1210,10 @@
       }
     });
     panels.forEach(function (p) {   // a pinned side panel slides out beside its edge tabs, as AutoCAD's: the tabs stay in reach (and draggable)
-      var g = p.el.classList.contains('shell-pinned') && gaps[p.el.getAttribute('data-shell-dock')];
+      var pinned = p.el.classList.contains('shell-pinned'), docked = !pinned && !p.el.classList.contains('shell-hidden') && p.el.classList.contains('shell-docked');
+      var g = (pinned || docked) && gaps[p.el.getAttribute('data-shell-dock')];
       if (g) p.el.style.setProperty('--shell-tab-gap', g + 'rem'); else p.el.style.removeProperty('--shell-tab-gap');
+      p.el.classList.toggle('shell-tabgap', !!(g && docked));   // s-3267: a panel docked on that edge makes room for the tab, which covered its pin and close
     });
   }
   // A pinned panel slides back when the pointer and focus have left it.

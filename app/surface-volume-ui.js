@@ -3,7 +3,7 @@
  * surface-volume-ui.js — Volumes, Between two surfaces (MW.284). The numbers are surface-volume.js (bin/test-civilcraft-volume-1209.mjs); this is the panel and the plan.
  *
  *   createSurfaceVolume(ctx) → { command(c) → handled, open(id?), close(), overlay(c2d, toScreen, C), form(), result() }
- *   ctx = { root, el, project: () => Project, units: () => 'ft' | 'm', say, redraw, planEl, relayout, refocus, download(name, blob) }
+ *   ctx = { root, el, project: () => Project, units: () => 'ft' | 'm', say, redraw, planEl, relayout, refocus, download(name, blob), addLines(label, objs, done) → ids }
  *
  * Command `surface-volume` opens the floating panel `[data-sv-panel]`: a base surface and a comparison surface (the existing ground, the proposed ground and every
  * extra surface), an optional outline (the surface boundary, a parcel, a closed feature line), the method (triangle prisms or grid cells, with a cell size you type), shrink and
@@ -25,8 +25,9 @@ export function createSurfaceVolume(ctx) {
   const U = () => ctx.units();
   let dlg = null, fp = null, off = null, heard = null, editId = null, res = null, resBox = null;
   let form = null;
+  let crossed = null;   // MW.1224: what the last Keep crossing lines did: { text, ids }
   const words = () => ({ eg: t('sv.eg'), fg: t('sv.fg') });
-  const choices = () => P().volChoices(words());
+  const choices = () => P().volChoices(words(), { terrains: true });
   const nameOf = (key) => choices().find((c) => c.key === key)?.name || key;
   const outlines = () => P().volOutlines();
   const outName = (o) => (o.kind === 'boundary' ? t('sv.out.boundary') : o.name);
@@ -119,7 +120,30 @@ export function createSurfaceVolume(ctx) {
     const keepBtn = dlg?.querySelector('[data-sv-keep]'), csvBtn = dlg?.querySelector('[data-sv-csv]'), upd = dlg?.querySelector('[data-sv-update]');
     for (const b of [keepBtn, csvBtn, upd]) if (b) b.disabled = !res?.ok;
   }
-  function refreshResult() { compute(); renderResult(); ctx.redraw(); }
+  function refreshResult() { crossed = null; compute(); renderResult(); renderCross(); ctx.redraw(); }
+  // MW.1224: the lines where the two surfaces cross, kept as 3D feature lines (a snapshot), one undo step
+  function renderCross() {
+    const b = dlg?.querySelector('[data-sv-cross]'), box = dlg?.querySelector('[data-sv-crossbox]');
+    if (!b || !box) return;
+    const grid = form.method === 'grid';
+    b.disabled = grid || !res?.ok;
+    const have = new Set((P().state.features || []).map((f) => f.id));
+    if (crossed && !crossed.ids.every((id) => have.has(id))) crossed = null;
+    box.replaceChildren(...(grid ? [el('p', { className: 'cv-note', 'data-sv-crosswhy': '' }, t('sv.cross.grid'))] : crossed ? [el('p', { className: 'cv-note', 'data-sv-crossed': String(crossed.ids.length), role: 'status' }, crossed.text)] : []));
+  }
+  function keepCrossing() {
+    if (!res?.ok || form.method === 'grid') return;
+    const { rec } = recOf();
+    const lines = SV.crossingLines(res.zero, P().volSurfaceOf(rec.base), P().volSurfaceOf(rec.comp), U() === 'm' ? { tol: 3e-5, off: 3e-3 } : {});
+    if (!lines.length) { crossed = { text: t('sv.cross.none'), ids: [] }; ctx.say(crossed.text); renderCross(); return; }
+    const name = t('sv.cross.name', { a: nameOf(rec.base), b: nameOf(rec.comp) }).slice(0, 112);
+    let total = 0;
+    for (const l of lines) total += l.length;
+    const text = t('sv.cross.done', { n: lines.length, len: len(total) }) + (lines.split ? ' ' + t('sv.cross.split', { n: lines.split, max: (10000).toLocaleString('en-US') }) : '');
+    const ids = ctx.addLines(t('sv.cross.undo'), lines.map((l, i) => ({ name: lines.length > 1 ? name + ' ' + (i + 1) : name, pts: l.pts, closed: l.closed, use: 'off' })), text);
+    crossed = { text, ids };
+    renderCross();
+  }
   function keep() {
     if (!res?.ok) return;
     const { rec } = recOf();
@@ -163,8 +187,10 @@ export function createSurfaceVolume(ctx) {
       el('div', { className: 'cv-actions' },
         btn(t('sv.keep'), keep, { 'data-sv-keep': '', 'data-bs-toggle': 'tooltip', 'data-bs-title': t('sv.keep.title') }, 'bi-layers'),
         ...(editId ? [btn(t('sv.update'), update, { 'data-sv-update': '', 'data-bs-toggle': 'tooltip', 'data-bs-title': t('sv.update.title') }, 'bi-arrow-repeat')] : []),
-        btn(t('sv.csv'), saveCsv, { 'data-sv-csv': '', 'data-bs-toggle': 'tooltip', 'data-bs-title': t('sv.csv.tip') }, 'bi-filetype-csv')));
-    compute(); renderResult();
+        btn(t('sv.cross.btn'), keepCrossing, { 'data-sv-cross': '', 'data-bs-toggle': 'tooltip', 'data-bs-title': t('sv.cross.tip') }, 'bi-bezier2'),
+        btn(t('sv.csv'), saveCsv, { 'data-sv-csv': '', 'data-bs-toggle': 'tooltip', 'data-bs-title': t('sv.csv.tip') }, 'bi-filetype-csv')),
+      el('div', { 'data-sv-crossbox': '' }));
+    compute(); renderResult(); renderCross();
     window.bootstrap?.Tooltip && dlg.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((x) => { try { window.bootstrap.Tooltip.getOrCreateInstance(x, { container: dlg }); } catch { /* none */ } });
   }
   function open(id = null) {
@@ -174,11 +200,12 @@ export function createSurfaceVolume(ctx) {
       const r = p.volSurfaces().find((x) => x.id === id);
       if (r) { editId = id; form = { base: r.base, comp: r.comp, outline: r.outline || '', method: r.method, cell: r.cell ? String(r.cell) : '', shrink: r.shrink ? String(r.shrink) : '', swell: r.swell ? String(r.swell) : '', name: r.name, spots: !!r.spots }; }
     }
+    crossed = null;
     if (dlg) { render(); ctx.redraw(); return; }
     const hid = 'cv-sv-h';
     const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('sv.close'), 'data-sv-close': '', onclick: () => shut() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     const help = el('a', { className: 'btn-line btn-sm-cc', href: '#', 'data-sv-help': '', onclick: (e) => { e.preventDefault(); window.cadcraftHelp?.open('volume-between-surfaces'); } }, t('sv.help'));
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-sv-panel': '', 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-sv-panel': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('sv.title')), close), el('div', { className: 'cv-dlg-body', 'data-sv-body': '' }), el('div', { className: 'cv-dlg-foot' }, help)));
     dlg.addEventListener('keydown', (e) => { if (e.target.closest('button, summary, input, select, a')) e.stopPropagation(); });
     hear();
@@ -297,7 +324,7 @@ export function createSurfaceVolume(ctx) {
   function exact3d() {
     const p = P();
     let rec = null, out = null;
-    for (const r of p.volSurfaces()) { if (r.show === false) continue; const o = p.volCompare(r); if (o?.ok) { rec = r; out = o; } }
+    for (const r of p.volSurfaces()) { if (r.show === false || /^tn/.test(r.base) || /^tn/.test(r.comp)) continue; const o = p.volCompare(r); if (o?.ok) { rec = r; out = o; } }
     if (!rec) return null;
     const bd = SV.bands(out.maxCut, out.maxFill);
     const ol = rec.outline ? p.volOutlines().find((o) => o.key === rec.outline) : null;

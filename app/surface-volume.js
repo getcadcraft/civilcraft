@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+
+import { MAX_VERTICES } from './featureline.js';   // MW.1224
 /**
  * surface-volume.js — Volume between two surfaces (MW.284): cut, fill and net between ANY two surfaces, by two methods, kept as a volume surface.
  * The numbers are this file (bin/test-civilcraft-volume-1209.mjs); the panel is surface-volume-ui.js. No DOM, no strings.
@@ -13,6 +15,7 @@
  *   Method `grid` (grid of cells): square cells on a grid anchored at whole multiples of the cell size (the Earthwork block's own), both surfaces read at the
  *     centers; each cell is a prism of d × area. `cell` is typed or automatic (about 250,000 cells, a tidy value).
  *
+ *   crossingLines(zero, base, comp) → the zero pieces joined into 3D lines (MW.1224)
  *   compareSurfaces(base, comp, { method, cell, region: [[{x,y}…]…] | null, shrink, swell, keep }) →
  *     { ok, method, cut, fill, net, cutArea, fillArea, area, maxCut, maxFill, cell?, cells?, pieces: [{ xy: [x,y,x,y…], d: [..] }], zero: [[x1,y1,x2,y2]…], truncated, usable, haul, netAfterShrink, … }
  *     or { ok: false, why: 'empty' | 'outline' | 'nosurface' }. `shrink` (percent of the cut lost when it is compacted in fill) and `swell` (percent a cut grows when dug,
@@ -83,10 +86,11 @@ function splitZero(xy, d) {
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, fp = sign * d[i], fq = sign * d[j];
       if (fp >= 0) { px.push(xy[2 * i], xy[2 * i + 1]); pd.push(d[i]); }
+      if (sign > 0 && d[i] === 0) cross.push(xy[2 * i], xy[2 * i + 1]);   // MW.1224: a corner lying on the zero line is an end of its piece
       if ((fp > 0 && fq < 0) || (fp < 0 && fq > 0)) { const u = fp / (fp - fq), x = xy[2 * i] + (xy[2 * j] - xy[2 * i]) * u, y = xy[2 * i + 1] + (xy[2 * j + 1] - xy[2 * i + 1]) * u; px.push(x, y); pd.push(0); cross.push(x, y); }
     }
     res[sign > 0 ? 'pos' : 'neg'] = pd.length >= 3 ? { xy: px, d: pd } : null;
-    if (sign > 0 && cross.length === 4) res.seg = cross;
+    if (sign > 0 && cross.length === 4 && d.some((v) => v > 0) && d.some((v) => v < 0)) res.seg = cross;
   }
   return res;
 }
@@ -309,6 +313,84 @@ export function compareSurfaces(base, comp, { method = 'prism', cell = 0, region
   return r;
 }
 
+// ---------------------------------------------------------------------------------------------------------------- crossing lines (MW.1224)
+/** How far apart two surfaces must be, a little to each side of a piece, for the piece to be a crossing and not rounding where they are one surface. */
+const SAME = 1e-7;
+/**
+ * The zero pieces of a prism comparison (`zero`, project coordinates) joined into 3D lines → [{ pts: [{x,y,z}], closed, length (plan) }].
+ * z is the mean of both surfaces' elevations there (they agree: the difference is zero); a vertex where either surface has none is dropped.
+ * Ends closer than `tol` are one place. A line of more than `max` vertices is cut into parts that share their end vertex; the returned
+ * array's `split` says how many lines were cut. A crossing that runs exactly along a shared triangle edge has no piece, so gives no line.
+ */
+export function crossingLines(zero, base, comp, { tol = 1e-4, max = MAX_VERTICES, off = 1e-2 } = {}) {
+  const nodes = [], cells = new Map();
+  const nodeAt = (x, y) => {
+    const cx = Math.floor(x / tol), cy = Math.floor(y / tol);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of cells.get((cx + a) + ',' + (cy + b)) || []) if (Math.hypot(nodes[i].x - x, nodes[i].y - y) <= tol) return i;
+    const k = cx + ',' + cy;
+    (cells.get(k) || cells.set(k, []).get(k)).push(nodes.length);
+    nodes.push({ x, y, e: [] });
+    return nodes.length - 1;
+  };
+  const diff = (x, y) => { const a = base.elevationAt(x, y, 1e-6), b = comp.elevationAt(x, y, 1e-6); return a === null || b === null ? null : b - a; };
+  const crosses = (x1, y1, x2, y2) => {
+    const len = Math.hypot(x2 - x1, y2 - y1), h = Math.min(off, len / 4), nx = -(y2 - y1) / len * h, ny = (x2 - x1) / len * h;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, p = diff(mx + nx, my + ny), q = diff(mx - nx, my - ny);
+    const k = SAME * Math.min(1, h / off);
+    if (p === null || q === null) return Math.abs(p ?? q ?? 0) > k;
+    return (p > k && q < -k) || (p < -k && q > k);
+  };
+  const edges = [], seen = new Set();
+  for (const [x1, y1, x2, y2] of zero) {
+    if (!(Math.hypot(x2 - x1, y2 - y1) > tol) || !crosses(x1, y1, x2, y2)) continue;
+    const i = nodeAt(x1, y1), j = nodeAt(x2, y2);
+    const k = i < j ? i + ',' + j : j + ',' + i;
+    if (i === j || seen.has(k)) continue;
+    seen.add(k);
+    nodes[i].e.push(edges.length); nodes[j].e.push(edges.length);
+    edges.push([i, j]);
+  }
+  const used = new Uint8Array(edges.length), paths = [];
+  const walk = (start, first) => {
+    const path = [start];
+    let at = start, e = first;
+    while (e !== undefined) {
+      used[e] = 1;
+      at = edges[e][0] === at ? edges[e][1] : edges[e][0];
+      path.push(at);
+      e = nodes[at].e.length === 2 ? nodes[at].e.find((x) => !used[x]) : undefined;   // a line ends where three or four pieces meet
+    }
+    paths.push(path);
+  };
+  nodes.forEach((n, i) => { if (n.e.length !== 2) for (const e of n.e) if (!used[e]) walk(i, e); });
+  edges.forEach(([i], e) => { if (!used[e]) walk(i, e); });
+  const out = [];
+  out.split = 0;
+  for (const path of paths) {
+    let closed = path.length > 3 && path[0] === path[path.length - 1];
+    const pts = [];
+    for (const i of closed ? path.slice(0, -1) : path) {
+      const { x, y } = nodes[i], a = base.elevationAt(x, y, 1e-6), b = comp.elevationAt(x, y, 1e-6);
+      if (a !== null && b !== null) pts.push({ x, y, z: (a + b) / 2 });
+    }
+    if (closed && pts.length < 3) closed = false;
+    if (pts.length < 2) continue;
+    const parts = [];
+    if (pts.length > max) {
+      const all = closed ? [...pts, pts[0]] : pts;
+      for (let i = 0; i < all.length - 1; i += max - 1) parts.push({ pts: all.slice(i, i + max), closed: false });
+      out.split++;
+    } else parts.push({ pts, closed });
+    for (const part of parts) {
+      let length = 0;
+      const q = part.pts, n = part.closed ? q.length : q.length - 1;
+      for (let i = 0; i < n; i++) length += Math.hypot(q[(i + 1) % q.length].x - q[i].x, q[(i + 1) % q.length].y - q[i].y);
+      if (length > tol * 10) out.push({ ...part, length });
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------------------------- depth bands
 const niceStep = (v) => { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
 /** The bands a depth is colored by: a tidy step so that about four steps reach the largest depth on each side. edges ascending, e.g. [-3, -2, -1, 0, 1, 2]. */
@@ -324,7 +406,7 @@ export function bands(maxCut, maxFill) {
 export function bandOf(bd, d) { const k = Math.floor(d / bd.step + 1e-9); return Math.max(-bd.nc, Math.min(bd.nf - 1, k)); }
 
 // ---------------------------------------------------------------------------------------------------------------- the table as CSV
-const q = (v) => { const s = String(v); return /[",\n\r]/.test(s) || /^[=+\-@\t]/.test(s) && !/^[+-]?\d+(\.\d+)?$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 /** The row labels of the CSV, by key (English; the panel passes its own words from the language system). */
 // i18n-ignore: English fallback words; the panel passes its translated words (surface-volume-ui.js, sv.csv.*)
 export const CSV_WORDS = { item: 'Item', value: 'Value', unit: 'Unit', title: 'Title', base: 'Base surface', comp: 'Comparison surface', outline: 'Outline', method: 'Method', cell: 'Cell size', cells: 'Cells',
@@ -366,7 +448,7 @@ export function parseCsv(text) {
 
 // ---------------------------------------------------------------------------------------------------------------- the project's side
 const ID = /^vs\d{1,18}$/;
-const KEY = /^(eg|fg|sf\d{1,18})$/;
+const KEY = /^(eg|fg|(sf|tn)\d{1,18})$/;
 const OUT = /^(boundary|(pc|ft)[A-Za-z0-9_-]{1,24})$/;
 /** A volume surface from the file (untrusted) → a clean record | null. */
 export function cleanVolSurface(o) {
@@ -389,19 +471,22 @@ export function installSurfaceVolume(Project) {
   const cache = new WeakMap();   // base Surface → WeakMap(comp Surface → { key, res }): both surfaces are replaced when they change, so a result is never stale
   P.volSurfaces = function () { return this.state.volSurfaces || []; };
   /** [{ key: 'eg' | 'fg' | 'sf<n>', label (name), kind }]: every surface that can be compared (the proposed one only when something grades). */
-  P.volChoices = function (words = {}) {
+  P.volChoices = function (words = {}, { terrains = false } = {}) {
     // i18n-ignore: English fallback names; the panel passes its translated words (surface-volume-ui.js, sv.eg / sv.fg)
     const out = [{ key: 'eg', kind: 'ground', name: this.state.surface?.name || words.eg || 'Existing ground' }];
     let fg = null; try { fg = this.graded().surface; } catch { fg = null; }
     // i18n-ignore: English fallback name (see above)
     if (fg) out.push({ key: 'fg', kind: 'proposed', name: words.fg || 'Proposed ground' });
     for (const m of this.extraList()) out.push({ key: m.id, kind: 'extra', name: m.name });
+    // MW.1224: the terrains that have a surface of their own (asked for by the Volumes window only)
+    if (terrains) for (const tn of this.state.terrains || []) { let s = null; try { s = this.terrainBuilt(tn).surface; } catch { s = null; } if (s) out.push({ key: tn.id, kind: 'terrain', name: tn.name }); }
     return out;
   };
   P.volSurfaceOf = function (key) {
     if (key === 'eg') return this.eg().surface || null;
     if (key === 'fg') return this.graded().surface || null;
     if (/^sf\d+$/.test(key)) return this.extraBuilt(key).surface || null;
+    if (/^tn\d+$/.test(key)) { const tn = (this.state.terrains || []).find((x) => x.id === key); return tn ? this.terrainBuilt(tn).surface || null : null; }
     return null;
   };
   /** The outlines a comparison can stay inside: the surface's boundary, the parcels and the closed feature lines. */

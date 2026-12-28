@@ -62,6 +62,15 @@ export const COMP_KINDS = ['surface', 'binder', 'base', 'subbase', 'concrete', '
   // 0.15 FX.1299: more material kinds, so reports can quantify them (the name of a kind is its text in lang: tpl.ck.<kind>)
   'barrier_block', 'barrier_concrete', 'barrier_noisewall', 'cement_stabilized_soil', 'curb_asphalt', 'curb_concrete', 'embankment_borrow', 'embankment_fill', 'excavation', 'gutter_concrete', 'null_component', 'pavement_filling', 'pavement_milling', 'piles_sheet', 'removal_pavement', 'removal_base', 'removal_structure', 'removal_subbase', 'removal_topsoil', 'rock_cut', 'sidewalk_concrete', 'sidewalk_hma', 'slope_armor', 'slope_paving', 'slope_riprap', 'structural_backfill', 'structural_base', 'structural_excavation', 'structure_concrete', 'structure_steel', 'surface_course_concrete', 'surface_course_hma', 'unsuitable', 'wall_base', 'wall_block', 'wall_concrete', 'wall_coping', 'wall_footing',
   'other'];
+/* s-3194: a component's element style says what it is. The style names that are not a kind's own name. */
+const STYLE_KINDS = { surface_course: 'surface', binder_course: 'binder', base_type_a: 'base', base_type_b: 'base', base_type_c: 'base', subbase_type_a: 'subbase', subbase_type_b: 'subbase',
+  subbase_type_c: 'subbase', curb: 'concrete', cut: 'excavation', riprap: 'slope_riprap', structural_concrete: 'structure_concrete', structural_steel: 'structure_steel' };
+/** The material kind a component's element style stands for, or null (Default, a style of the person's own). */
+export function kindOfStyle(name) {
+  const key = String(name || '').trim().toLowerCase().replace(/\s+/g, '_');
+  if (COMP_KINDS.includes(key) && key !== 'other') return key;
+  return Object.hasOwn(STYLE_KINDS, key) ? STYLE_KINDS[key] : null;
+}
 export const PARAM_KINDS = ['len', 'slope', 'ratio'];
 export const TARGET_KINDS = ['', 'width', 'elev'];
 export const MAX_POINTS = 40, MAX_COMPS = 16, MAX_PARAMS = 16, MAX_TEMPLATES = 200, MAX_REGIONS = 50, MAX_USES = 8;

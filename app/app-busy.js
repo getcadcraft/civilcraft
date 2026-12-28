@@ -283,6 +283,21 @@ export function soundJob(opts) {
 }
 
 /** Run `work(job)` with the busy card shown while it runs. See the header. */
+/** MW.1481: a long job's start and end (or stop) in Help > Activity log; a job over in 100 ms is no long job. → (outcome, error) once. */
+function jobLog(title) {
+  const L = typeof window !== 'undefined' ? window.ccAboutLog : null;
+  if (!L || !L.step) return () => {};
+  const t0 = performance.now();
+  let started = false;
+  const start = () => { started = true; L.step(L.word('shell.actlog.step.job', { name: title }), '', { since: performance.now() }).end(); };
+  const timer = setTimeout(start, 100);
+  return (outcome, error) => {
+    clearTimeout(timer);
+    if (!started && performance.now() - t0 < 100 && outcome !== 'thrown') return;
+    const done = L.step(L.word(outcome === 'stopped' ? 'shell.actlog.step.job.stopped' : 'shell.actlog.step.job.done', { name: title }), '', { since: t0 });
+    if (outcome === 'thrown') done.fail(error); else done.end();
+  };
+}
 export function busy(opts, work) {
   const o = opts || {};
   if (typeof work !== 'function') throw new Error('busy: work must be a function');
@@ -426,6 +441,7 @@ export function busy(opts, work) {
   if (o.sound !== false && soundSettings().on) wakeAudio();
   const delay = Math.max(0, Number.isFinite(+o.delayMs) ? +o.delayMs : 300);
   const timer = delay === 0 ? (open(), null) : setTimeout(open, delay);
+  const logged = jobLog(title);   // MW.1481: Help > Activity log
   let p;
   try { p = Promise.resolve(work(job)); } catch (e) { p = Promise.reject(e); }
   const end = (outcome, why) => {
@@ -442,7 +458,7 @@ export function busy(opts, work) {
       if (kind) playTone(kind);
     } catch { /* the tone never changes what the job gives back */ }
   };
-  return p.then((v) => { end('done'); return v; }, (e) => { end('thrown', String((e && e.message) || e || '')); throw e; });
+  return p.then((v) => { logged(ctl.signal.aborted ? 'stopped' : 'done'); end('done'); return v; }, (e) => { logged(ctl.signal.aborted ? 'stopped' : 'thrown', e); end('thrown', String((e && e.message) || e || '')); throw e; });
 }
 
 /** Wait until the browser has drawn (so a card opened just now shows before work that holds the page). */

@@ -229,6 +229,7 @@
     dlg.className = 'shell-palette';
     dlg.setAttribute('aria-label', T('shell.palette.title'));
     dlg.setAttribute('data-palette', '');
+    dlg.setAttribute('aria-modal', 'true');
     input = document.createElement('input');
     input.type = 'search';
     input.className = 'shell-palette-input';
@@ -472,10 +473,16 @@
   function setExpanded(on) { document.querySelectorAll('.app-bar-palette[data-palette-open]').forEach(function (b) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); }); }
   function close() { if (dlg && dlg.open) dlg.close(); }
 
+  function styleOwnsCtrlK(t) {
+    var I = window.ccInput;
+    if (!I || !I.commands || !I.keysOf || document.querySelector('dialog[open]') || (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], dialog, [data-help-panel], [data-app-settings]'))) return false;
+    return I.commands.some(function (c) { return c.id !== 'app.palette' && I.keysOf(c.id).indexOf('Ctrl+K') >= 0; });
+  }
   // Ctrl+K / ⌘K, captured before the apps (their command lines take typing).
   window.addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K' || e.code === 'KeyK')) {
       if (dlg && dlg.open) return;   // the dialog's own handler closes it
+      if (styleOwnsCtrlK(e.target)) return;   // MW.1786: a key set gives Ctrl+K to a command of its own (the input engine runs it)
       e.preventDefault();
       e.stopPropagation();
       open();

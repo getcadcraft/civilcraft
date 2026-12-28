@@ -17,6 +17,17 @@ Many survey drawings give a spot level as a small text next to a cross, such as 
 3. For block attributes, choose **Block attribute that holds the level**. CivilCraft finds a tag called ELEV, Z, LEVEL, RL or similar by itself; pick another from the list if the drawing uses its own. The choice is remembered for that file name on this computer, so opening it again starts on the same tag. A tag you pick takes whole numbers as levels too.
 4. Click {{ui:Add}}. The points are numbered after the highest number in the project, each point is described with its layer (or its block), and the heights are converted to the project's units like the rest of the drawing. All of it is one step: {{key:Mod+Z}} takes the points away.
 
+## Choose the layers, or keep the levels apart
+
+Under the take box, {{ui:Layers with levels}} lists each drawing layer that holds levels, with how many it has. All start ticked. Only the ticked layers come in, and only they are checked, so design levels do not get mixed into the existing ground.
+
+Then choose what the levels become:
+
+- {{ui:Add to the survey points}} is the usual choice.
+- {{ui:Keep as a surface of its own}} triangulates the ticked levels into a separate named surface. The name box starts with the layer name when one layer is ticked. The ground and the survey points do not change. The surface is listed with the extra surfaces in the {{ui:Surface}} panel, shows in plan and 3D, can be compared with the ground in [Volume between surfaces](topic:volume-between-surfaces), is written to LandXML as a further surface, and {{key:Mod+Z}} takes it away. It needs at least three levels that are not all on one line.
+
+The ticks and the choice are remembered for that file name on this computer.
+
 The text sits at its own insertion point (or its alignment point when it has one). Text inside blocks is not read, and the drawing is never changed.
 
 ## The check

@@ -167,5 +167,19 @@ const { cleanPens, writePens, DEFAULT_PENS } = await imp('io/view-pens.js'), { h
   ok(pm.drawingPens.cut.w === DEFAULT_PENS.cut.w, 'one undo step takes the pens back');
   ok(hatchSegments('brick', [[[0, 0], [1, 0], [1, 1], [0, 1]]], 1).every(([a, b]) => [a, b].every(([u, v]) => u >= -1e-9 && u <= 1 + 1e-9 && v >= -1e-9 && v <= 1 + 1e-9)), 'hatch lines stay inside the cut');
 }
+// ---- 0.16 MW.1815: the time of a view, and the drawing unchanged by the pauses that let Stop through ----
+{
+  const { createHash } = await import('node:crypto'), { SIZES, benchModel, benchViews } = await import('./view-lines-models.mjs');
+  const bm = benchModel(M, await imp('mesh/primitives.js'), SIZES.small), v = benchViews(bm);
+  const seen = [];
+  const x = await viewSvg(bm, v.iso, { scale: 100, hidden: 'dashed', yieldMs: 0, onProgress: (f, step) => seen.push(step) });
+  const y = await viewSvg(bm, v.front, { scale: 100 });
+  const sha = (s) => createHash('sha256').update(s).digest('hex');
+  // the hashes are of the files the maker wrote before MW.1815
+  ok(sha(x.svg) === 'a3689a714f9fb3ff0ddd027d602f46831fd1539a690cdff450c973ecf63c0dea' && sha(y.svg) === 'ad797d60dc7380a5a09324d46d96605a40823f926eb4422e56fc1235e2d4a6dd', '10,000 faces: the SVG is byte for byte the one made before', sha(x.svg) + ' ' + sha(y.svg));
+  const st = x.info.steps;
+  ok(x.info.ms > 0 && ['collect', 'merge', 'order', 'edges', 'write'].every((k) => st[k] >= 0) && st.collect + st.merge + st.order + st.edges + st.write <= x.info.ms + 1, 'whole time and time of each step', JSON.stringify(x.info));
+  ok(['collect', 'merge', 'order', 'edges', 'write'].every((k) => seen.includes(k)), 'progress names every step', [...new Set(seen)].join());
+}
 console.log(`view-svg: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

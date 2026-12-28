@@ -11,14 +11,20 @@
  *   pack()       the one file of the report: a zip (picture.png, activity-log.txt, the open file, model-excerpt.txt) when more than the picture goes,
  *                else the picture as it is today. The log is built when its fold is opened or at Send, never stored or sent before.
  *   window.ccAboutFile = { name(), size(), bytes() }   set by an app that has an open document; bytes() is read only at Send.
- *   window.ccAboutLog = { note, scrub, ring, text, kind, kindLine, wants, pack, zip, crc32 }
+ *   window.ccAboutLog = { note, problem, lines, watch, report, scrub, ring, text, kind, kindLine, wants, pack, zip, crc32 }
+ *   (MW.1453: app-about-log-store.js adds the logs of the earlier sessions: sessions, linesOf, reportOf, keep, setKeep, clearKept.)
+ *   (MW.1481: step(name, detail) → { end, fail }, timed(name, fn): kind 'step' with ms; slower than SLOW_MS marked; touch(): the person just chose.)
+ *   (MW.1278: lines/watch/report feed the Activity log window, app-activity-log.js; each entry also carries a level and a clock time.)
  */
 (() => {
   const g = typeof window !== 'undefined' ? window : globalThis;
   const RING_MAX = 200;
+  const SLOW_MS = 2000, FOLD_MS = 1000;   // MW.1481: a step over SLOW_MS is marked; equal steps within FOLD_MS are one line
   const start = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
   const nowMs = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - start;
   const ring = [];
+  const watchers = new Set();
+  const levelOf = (k) => (k === 'error' || k === 'rejection' ? 'error' : k === 'warn' || k === 'warning' ? 'warn' : 'info');
 
   // ---------------------------------------------------------------- the scrubber
   const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
@@ -45,14 +51,89 @@
   const scrub = (text) => String(text == null ? '' : text).split(/\r?\n/).map(scrubLine).join('\n');
 
   // ---------------------------------------------------------------- the ring
-  function note(text, kind) {
+  let seq = 0;
+  function add(r) {
+    r.id = ++seq;
+    ring.push(r);
+    while (ring.length > RING_MAX) {   // MW.1481: plain steps go first, so steps never push an error out
+      let i = 0;
+      while (i < ring.length && !(ring[i].k === 'step' && ring[i].level === 'info')) i++;
+      ring.splice(i < ring.length ? i : 0, 1);
+    }
+    for (const f of watchers) f(r);
+  }
+  function note(text, kind, opts) {   // opts.quiet (MW.1453): a line that alone does not earn this session a place among the kept logs
     try {
       const msg = String(text == null ? '' : text).replace(/\s+/g, ' ').slice(0, 400);
       if (!msg) return;
-      ring.push({ t: Math.round(nowMs()), k: kind || 'note', msg });
-      if (ring.length > RING_MAX) ring.splice(0, ring.length - RING_MAX);
+      const k = kind || 'note';
+      // MW.1278: a level and a wall-clock time for the Activity log window; text() (the report's file) reads t, k and msg only
+      const r = { t: Math.round(nowMs()), k, msg, level: levelOf(k), at: Date.now() };
+      if (opts && opts.quiet) r.quiet = true;
+      add(r);
     } catch (_) { /* never throws */ }
   }
+  // ---------------------------------------------------------------- steps (MW.1481)
+  const clockMs = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0);
+  let inputAt = 0, slowTest = null;
+  const touch = () => { inputAt = clockMs(); };
+  if (typeof g.addEventListener === 'function') for (const n of ['pointerdown', 'pointerup', 'click', 'keydown', 'drop', 'change']) g.addEventListener(n, touch, true);
+  const DONE = { end() {}, fail() {} };
+  function put(name, detail, ms, bad) {
+    const key = String(name) + (detail ? ' (' + detail + ')' : '');
+    const now = nowMs(), top = ring[ring.length - 1];
+    const level = bad ? 'error' : ms > SLOW_MS ? 'warn' : 'info';
+    if (top && top.k === 'step' && top.base === key && now - top.last < FOLD_MS && level !== 'error') {
+      top.last = now;
+      if (ms < 1) return;   // a repeat too short to be worth a line
+      top.n += 1; top.ms += ms; top.msg = key.replace(/\s+/g, ' ').slice(0, 390) + ' ×' + top.n;
+      if (level === 'warn') top.level = level;
+      for (const f of watchers) f(top);
+      return;
+    }
+    const msg = key.replace(/\s+/g, ' ').slice(0, 400);
+    if (msg) add({ t: Math.round(now), k: 'step', msg, level, at: Date.now(), ms, n: 1, base: key, last: now });
+  }
+  /** Start a step. → { end(extra), fail(err) }. o.since: 'input' = count from the last thing the person did (time they spent choosing is left out), 'last' = from that thing even when it came before this call, or a performance.now() time. */
+  function step(name, detail, o) {
+    try {
+      const t0 = o && typeof o.since === 'number' ? o.since : clockMs();
+      let over = false;
+      const close = (extra, bad) => {
+        try {
+          if (over) return; over = true;
+          if (slowTest && String(name).includes(slowTest.match)) { const until = clockMs() + slowTest.ms; slowTest = null; while (clockMs() < until) { /* tests only */ } }
+          let from = t0;
+          if (o && o.since === 'input' && inputAt > from) from = inputAt;
+          if (o && o.since === 'last' && inputAt && clockMs() - inputAt < 60000) from = inputAt;   // the whole wait since the person asked
+          const d = [detail, extra].filter(Boolean).join(', ');
+          put(bad ? name + ': ' + bad : name, d, Math.max(0, clockMs() - from), !!bad);
+        } catch (_) { /* never throws */ }
+      };
+      return { end: (extra) => close(typeof extra === 'string' ? extra : '', ''), fail: (err) => close('', String((err && err.message) || err || 'failed').slice(0, 200)) };
+    } catch (_) { return DONE; }
+  }
+  /** The step of opening or importing a file: its name, kind and size; timed from the last thing the person did. */
+  function openStep(name, bytes) {
+    const ext = /\.([A-Za-z0-9]{1,12})$/.exec(String(name || '')), size = Number.isFinite(bytes) ? sizeWords(bytes) : '';
+    return step(T('shell.actlog.step.open', { name: String(name || '') }), [ext ? ext[1].toUpperCase() : '', size].filter(Boolean).join(', '), { since: 'input' });
+  }
+  /** Run fn (sync or async) as a step; its value or error passes through unchanged. */
+  function timed(name, fn, detail, o) {
+    const s = step(name, detail, o);
+    let r;
+    try { r = fn(); } catch (e) { s.fail(e); throw e; }
+    if (r && typeof r.then === 'function') return r.then((v) => { s.end(); return v; }, (e) => { s.fail(e); throw e; });
+    s.end();
+    return r;
+  }
+  const seconds = (ms) => (ms / 1000).toFixed(2) + ' s';
+  const slowNext = (match, ms) => { slowTest = { match: String(match), ms: Math.min(Number(ms) || 0, 5000) }; };   // the browser test's hook: make one step slow
+  /** A failure the app told the person about: kept as an error; returns the words so a caller can wrap what it shows. */
+  const problem = (text) => { note(text, 'error'); return text; };
+  /** The entries as the window shows them: newest last, the words scrubbed exactly as in the report. */
+  const lines = () => ring.map((r) => ({ id: r.id, t: r.t, at: r.at, level: r.level, kind: r.k, msg: scrubLine(r.msg), ...(r.k === 'step' ? { ms: r.ms } : {}) }));
+  const watch = (f) => { watchers.add(f); return () => watchers.delete(f); };
   const fnNames = (stack) => { try { const out = []; for (const m of String(stack || '').matchAll(/\bat\s+(?:async\s+)?([A-Za-z_$][\w$.<>]*)\s*\(/g)) { out.push(m[1]); if (out.length >= 5) break; } return out; } catch (_) { return []; } };
   if (typeof g.addEventListener === 'function') {
     g.addEventListener('error', (e) => {
@@ -96,6 +177,27 @@
     'shell.about.log.h.problems': 'Problems list',
     'shell.about.log.h.steps': 'Steps taken',
     'shell.about.log.h.start': 'Studio start log',
+    'shell.about.log.before': 'With the two sessions before',
+    'shell.about.log.h.earlier': 'Earlier session, started {when}',
+    'shell.actlog.step.ready': 'App ready',
+    'shell.actlog.step.render': 'Render',
+    'shell.actlog.step.nest': 'Nesting',
+    'shell.actlog.step.remove': 'Delete {what}',
+    'shell.actlog.step.paste': 'Paste {what}',
+    'shell.actlog.step.open': 'Open {name}',
+    'shell.actlog.step.save': 'Save {name}',
+    'shell.actlog.step.export': 'Export {name}',
+    'shell.actlog.step.rebuild': 'Rebuild',
+    'shell.actlog.step.redraw': 'Redraw',
+    'shell.actlog.step.undo': 'Undo {what}',
+    'shell.actlog.step.redo': 'Redo {what}',
+    'shell.actlog.step.cancelled': 'Cancelled: {name}',
+    'shell.actlog.step.job': '{name} started',
+    'shell.actlog.step.job.done': '{name} finished',
+    'shell.actlog.step.job.stopped': '{name} stopped',
+    'shell.actlog.step.addon': 'Add-on loaded: {name}',
+    'shell.actlog.step.objects': '{n} objects',
+    'shell.actlog.step.steps': '{n} steps',
   };
   const T = (k, v) => { let s = g.ccShellT ? g.ccShellT(k, v) : null; if (!s || s === k) s = EN[k] || k; return String(s).replace(/\{(\w+)\}/g, (m, n) => (v && n in v ? String(v[n]) : m)); };
 
@@ -132,7 +234,7 @@
   const kindLine = () => (kindBox ? T('shell.about.kind.line', { kind: T('shell.about.kind.' + kind()) }) : '');
   const sizeWords = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 
-  async function text(o = {}) {   // o: { facts: [lines], steps: bool }
+  async function text(o = {}) {   // o: { facts: [lines], steps: bool, earlier: bool (MW.1453: the kept sessions before, after this one) }
     const L = [];
     try {
       L.push('# ' + T('shell.about.log.h.facts'));
@@ -141,7 +243,7 @@
       L.push('');
       L.push('# ' + T('shell.about.log.h.noted'));
       if (!ring.length) L.push(T('shell.about.log.empty'));
-      for (const r of ring) L.push((r.t / 1000).toFixed(1).padStart(8) + '  ' + r.k + '  ' + r.msg);
+      for (const r of ring) L.push((r.t / 1000).toFixed(1).padStart(8) + '  ' + r.k + '  ' + r.msg + (r.k === 'step' ? '  ' + seconds(r.ms) : ''));
       try {
         const P = g.ccProblems;
         const csv = P && typeof P.csv === 'function' ? String(P.csv() || '') : '';
@@ -159,6 +261,15 @@
         const st = sl && typeof sl.text === 'function' ? await sl.text() : '';
         if (st && String(st).trim()) { L.push(''); L.push('# ' + T('shell.about.log.h.start')); L.push(String(st).trim()); }
       } catch (_) { /* not Studio */ }
+      if (o.earlier) {
+        try {
+          const api = g.ccAboutLog;
+          for (const s of api.sessions().filter((x) => !x.current)) {
+            L.push(''); L.push('# ' + T('shell.about.log.h.earlier', { when: new Date(s.start).toLocaleString() }));
+            for (const r of api.linesOf(s.id)) L.push((r.t / 1000).toFixed(1).padStart(8) + '  ' + r.kind + '  ' + r.msg + (r.ms != null ? '  ' + seconds(r.ms) : ''));
+          }
+        } catch (_) { /* no kept sessions */ }
+      }
     } catch (_) { /* a partial log is still a log */ }
     return scrub(L.join('\n')) + '\n';
   }
@@ -183,6 +294,18 @@
   };
   const stepsTicked = () => { const s = dlg && dlg.querySelector('[data-about-steps]'); return !!(s && s.checked && !s.closest('[hidden]')); };
   const logText = () => text({ facts: facts(), steps: stepsTicked() });
+  // MW.1453: under Attach the activity log, "With the two sessions before" (unticked; shown only when an earlier session is kept)
+  let beforeBox = null, beforeRow = null;
+  const earlierTicked = () => !!(beforeBox && !beforeRow.hidden && !beforeBox.disabled && beforeBox.checked);
+  const sentText = () => text({ facts: facts(), steps: stepsTicked(), earlier: earlierTicked() });   // what See what is sent shows and the zip holds
+  function syncBefore() {
+    if (!beforeBox) return;
+    let has = false; try { has = g.ccAboutLog.sessions().length > 1; } catch (_) { has = false; }
+    beforeRow.hidden = !has;
+    beforeRow.style.display = has ? '' : 'none';   // .about-check is a flex box, which would win over [hidden]
+    beforeBox.disabled = !logOn.checked;
+    if (!has) beforeBox.checked = false;
+  }
   const file = () => { const f = g.ccAboutFile; return f && typeof f.bytes === 'function' && typeof f.name === 'function' ? f : null; };
 
   function refresh() {
@@ -194,6 +317,7 @@
     if (!f || !name) { copyOn.checked = false; copyOn.disabled = true; info.textContent = T('shell.about.copy.none'); }
     else if (typeof sz === 'number' && sz > lim) { copyOn.checked = false; copyOn.disabled = true; info.textContent = T('shell.about.copy.big', { name, size: sizeWords(sz), max: maxMb() }); }
     else { copyOn.disabled = false; info.textContent = T('shell.about.copy.size', { name, size: typeof sz === 'number' ? '~' + sizeWords(sz) : '?' }).replace(' (?)', '') + ' ' + T('shell.about.copy.whole'); }
+    syncBefore();
     g.dispatchEvent(new CustomEvent('cc-about-pack-change'));
   }
   if (kindBox) {   // the words: the language system when it has them, else the English kept above
@@ -205,9 +329,15 @@
   }
   if (kindBox) {
     const view = dlg.querySelector('[data-about-log-view]'), see = dlg.querySelector('[data-about-log-see]');
-    const fill = async () => { if (see.open) view.textContent = await logText(); else view.textContent = ''; };
+    beforeRow = document.createElement('label'); beforeRow.className = 'about-check about-log-before'; beforeRow.setAttribute('data-about-log-before-row', ''); beforeRow.hidden = true;
+    beforeBox = document.createElement('input'); beforeBox.type = 'checkbox'; beforeBox.setAttribute('data-about-log-before', '');
+    const word = document.createElement('span'); word.textContent = T('shell.about.log.before');
+    beforeRow.append(beforeBox, word);
+    logOn.closest('label').after(beforeRow);
+    const fill = async () => { if (see.open) view.textContent = await sentText(); else view.textContent = ''; };
+    beforeBox.addEventListener('change', () => { if (see.open) fill(); });
     see.addEventListener('toggle', fill);
-    logOn.addEventListener('change', () => { if (see.open) fill(); g.dispatchEvent(new CustomEvent('cc-about-pack-change')); });
+    logOn.addEventListener('change', () => { syncBefore(); if (see.open) fill(); g.dispatchEvent(new CustomEvent('cc-about-pack-change')); });
     copyOn.addEventListener('change', () => g.dispatchEvent(new CustomEvent('cc-about-pack-change')));
     const steps = dlg.querySelector('[data-about-steps]'); if (steps) steps.addEventListener('change', () => { if (see.open) fill(); });
     new MutationObserver(() => { if (dlg.open) { refresh(); if (see.open) fill(); } else view.textContent = ''; }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
@@ -225,7 +355,7 @@
     const entries = [], lines = [];
     let skipped = '';
     if (picture) entries.push({ name: 'picture.png', bytes: await toBytes(picture) });
-    if (w.log) { entries.push({ name: 'activity-log.txt', bytes: enc(await logText()) }); lines.push(T('shell.about.log.attached')); }
+    if (w.log) { entries.push({ name: 'activity-log.txt', bytes: enc(await sentText()) }); lines.push(T('shell.about.log.attached')); }
     if (excerpt) entries.push({ name: 'model-excerpt.txt', bytes: await toBytes(excerpt) });
     if (w.copy) {
       const f = file();
@@ -240,6 +370,6 @@
     return { file: new File([blob], zname, { type: 'application/zip' }), lines, skipped, zipped: true };
   }
 
-  g.ccAboutLog = { note, scrub, ring: () => ring.slice(), text, kind, kindLine, wants, wantsZip, pack, zip, crc32, refresh, max: RING_MAX };
+  g.ccAboutLog = { step, openStep, timed, touch, slowNext, seconds, size: sizeWords, SLOW_MS, note, problem, lines, watch, report: logText, scrub, ring: () => ring.slice(), text, kind, kindLine, wants, wantsZip, pack, zip, crc32, refresh, max: RING_MAX, word: T };
   if (typeof module !== 'undefined' && module.exports) module.exports = g.ccAboutLog;
 })();

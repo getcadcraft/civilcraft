@@ -166,6 +166,7 @@ function boot() {
 
   let stroke = null, lastSample = null;
   function down(e) {
+    if (e.ccMade) return;   // MW.1707: a press the app made itself (the pen held still) is not a barrel press or a stroke
     gate.pen('down', now());
     if (e.buttons & 0x32 && (e.button === 2 || e.button === 5 || (e.buttons & 2) || (e.buttons & 32))) { if (e.button === 2 && barrelDouble(mem, now())) pencil('double-tap'); }
     stroke = { pts: [], plain: !(e.button === 2 || e.button === 5 || (e.buttons & 2) || (e.buttons & 32)), id: e.pointerId };
@@ -190,6 +191,7 @@ function boot() {
     if (on) send('cc-pen-hover', { ...lastSample, tiltX: num(e.tiltX), tiltY: num(e.tiltY), height: Number.isFinite(e.altitude) ? e.altitude : undefined });
   }
   function up(e) {
+    if (e.ccMade && e.type === 'pointerup') return;
     gate.pen('up', now());
     const s = sampleOf(e), st = stroke; stroke = null;
     send('cc-pen-stroke', { phase: 'up', samples: [s], pointerId: e.pointerId });

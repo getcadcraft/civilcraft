@@ -125,7 +125,7 @@ export function svgToPng(svg, { pxPerMm = 4, maxPixels = 40e6 } = {}) {
 }
 
 // ---- the 3D picture ----
-const PALETTE = [
+export const PALETTE = [
   [/wall|curtain/i, [0.86, 0.85, 0.8]], [/slab|floor|covering/i, [0.7, 0.7, 0.73]], [/door/i, [0.55, 0.38, 0.22]], [/window/i, [0.55, 0.75, 0.92]],
   [/roof/i, [0.72, 0.36, 0.3]], [/column|beam|member/i, [0.6, 0.6, 0.66]], [/stair|ramp|railing/i, [0.75, 0.68, 0.55]],
 ];
@@ -185,4 +185,101 @@ export function renderPng(triangles, { view = 'iso', width = 1200, height = 800 
     out[(y * width + x) * 3 + c] = Math.round(s / (ss * ss));
   }
   return { bytes: encodePng(out, width, height), width, height, triangles: drawn, view };
+}
+
+// ---- the free camera (MW.1377: frames and films, ifc-frames.mjs). renderPng above is left as it was: the same pictures. ----
+export const STYLES = ['shaded', 'edges', 'hidden', 'white'];
+const LIGHT = norm([-0.35, 0.85, 0.4]);
+const CREASE = Math.cos(22 * Math.PI / 180), INK = [34, 34, 38];
+
+/** A picture of triangles ([{ cls, color, tri }], scene metres, Y up) seen from camera { eye, target, up?, fov (vertical, degrees) }, in
+ *  perspective with a depth buffer of 1 / distance (straight across a flat face, so depth is right and lines can be found in it).
+ *  style: shaded · edges (shaded + outline and crease lines) · hidden (white faces, dark lines) · white (one light gray).
+ *  -> { rgb, covered } : width × height × 3 bytes, and the number of pixels the model covers. */
+export function renderView(list, camera, { width = 1280, height = 720, style = 'shaded', ss = 2 } = {}) {
+  if (!STYLES.includes(style)) throw new Error('Unknown style "' + style + '". Styles: ' + STYLES.join(', ') + '.');
+  const W = width * ss, H = height * ss, eye = camera.eye;
+  const fwd = norm([0, 1, 2].map((i) => camera.target[i] - eye[i]));
+  let upv = camera.up || [0, 1, 0];
+  if (Math.hypot(...cross(fwd, upv)) < 1e-6) upv = [0, 0, -1];   // looking straight down or up
+  const right = norm(cross(fwd, upv)), up = cross(right, fwd);
+  const f = (H / 2) / Math.tan((camera.fov || 45) * Math.PI / 360), cx = W / 2, cy = H / 2;
+  const px = new Uint8Array(W * H * 3).fill(255), iz = new Float64Array(W * H), nx = new Float32Array(W * H * 3);
+  const lines = style === 'edges' || style === 'hidden';
+  const NEAR = 0.05;
+  for (const t of list) {
+    const base = plain(t.color) ? (PALETTE.find(([re]) => re.test(t.cls))?.[1] || [0.78, 0.78, 0.8]) : t.color;
+    const v = t.tri;
+    for (let i = 0; i < v.length; i += 9) {
+      const e1 = [v[i + 3] - v[i], v[i + 4] - v[i + 1], v[i + 5] - v[i + 2]], e2 = [v[i + 6] - v[i], v[i + 7] - v[i + 1], v[i + 8] - v[i + 2]];
+      let nn = cross(e1, e2);
+      if (!(Math.hypot(...nn) > 1e-12)) continue;
+      nn = norm(nn);
+      if (dot(nn, [v[i] - eye[0], v[i + 1] - eye[1], v[i + 2] - eye[2]]) > 0) nn = nn.map((a) => -a);   // two-sided: the side seen
+      const lit = Math.max(0, dot(nn, LIGHT));
+      const rgb = style === 'hidden' ? [255, 255, 255]
+        : style === 'white' ? [0, 1, 2].map(() => Math.round(255 * (0.55 + 0.4 * lit)))
+          : [0, 1, 2].map((c) => Math.round(255 * Math.min(1, base[c] * (0.38 + 0.62 * lit))));
+      const cam = [0, 3, 6].map((k) => {
+        const q = [v[i + k] - eye[0], v[i + k + 1] - eye[1], v[i + k + 2] - eye[2]];
+        return [dot(q, right), dot(q, up), dot(q, fwd)];
+      });
+      const poly = [];   // cut at the near plane, so a camera inside a building works
+      for (let a = 0; a < 3; a++) {
+        const p = cam[a], q = cam[(a + 1) % 3];
+        if (p[2] >= NEAR) poly.push(p);
+        if ((p[2] >= NEAR) !== (q[2] >= NEAR)) { const k = (NEAR - p[2]) / (q[2] - p[2]); poly.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, NEAR]); }
+      }
+      if (poly.length < 3) continue;
+      const s = poly.map((p) => [cx + f * p[0] / p[2], cy - f * p[1] / p[2], 1 / p[2]]);
+      for (let j = 1; j + 1 < s.length; j++) {
+        const A = s[0], B = s[j], C = s[j + 1];
+        const ar = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]);
+        if (Math.abs(ar) < 1e-9) continue;
+        const x0 = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]))), x1 = Math.min(W - 1, Math.ceil(Math.max(A[0], B[0], C[0])));
+        const y0 = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))), y1 = Math.min(H - 1, Math.ceil(Math.max(A[1], B[1], C[1])));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const xc = x + 0.5, yc = y + 0.5;
+          const w0 = ((B[0] - xc) * (C[1] - yc) - (C[0] - xc) * (B[1] - yc)) / ar, w1 = ((C[0] - xc) * (A[1] - yc) - (A[0] - xc) * (C[1] - yc)) / ar, w2 = 1 - w0 - w1;
+          if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+          const d = w0 * A[2] + w1 * B[2] + w2 * C[2], o = y * W + x;
+          if (d <= iz[o]) continue;
+          iz[o] = d; px[o * 3] = rgb[0]; px[o * 3 + 1] = rgb[1]; px[o * 3 + 2] = rgb[2];
+          if (lines) { nx[o * 3] = nn[0]; nx[o * 3 + 1] = nn[1]; nx[o * 3 + 2] = nn[2]; }
+        }
+      }
+    }
+  }
+  let covered = 0;
+  for (let o = 0; o < W * H; o++) if (iz[o] > 0) covered++;
+  if (lines) {
+    // A line where the picture meets the background, where the facing direction turns sharply (a crease), or where depth jumps
+    // (on one flat face 1 / distance changes by equal steps, so a second difference near zero means the same face goes on).
+    const ink = new Uint8Array(W * H);
+    const test = (o, step, x, n) => {
+      const q = o + step, a = iz[o], b = iz[q];
+      if (!a && !b) return;
+      if (!a || !b) { ink[a ? o : q] = 1; return; }
+      if (nx[o * 3] * nx[q * 3] + nx[o * 3 + 1] * nx[q * 3 + 1] + nx[o * 3 + 2] * nx[q * 3 + 2] < CREASE) { ink[a > b ? o : q] = 1; return; }
+      const jump = Math.abs(a - b), before = x > 0 && iz[o - step] ? Math.abs(iz[o - step] - a) : jump, after = x + 2 < n && iz[q + step] ? Math.abs(b - iz[q + step]) : jump;
+      if (jump > 0.004 * Math.max(a, b) && jump > 4 * Math.min(before, after) + 1e-12) ink[a > b ? o : q] = 1;
+    };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const o = y * W + x;
+      if (x + 1 < W) test(o, 1, x, W);
+      if (y + 1 < H) test(o, W, y, H);
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const o = y * W + x;
+      if (!ink[o]) continue;
+      for (const q of [o, x + 1 < W ? o + 1 : o, y + 1 < H ? o + W : o]) { px[q * 3] = INK[0]; px[q * 3 + 1] = INK[1]; px[q * 3 + 2] = INK[2]; }
+    }
+  }
+  const out = new Uint8Array(width * height * 3), q = ss * ss;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) for (let c = 0; c < 3; c++) {
+    let sum = 0;
+    for (let j = 0; j < ss; j++) for (let i = 0; i < ss; i++) sum += px[((y * ss + j) * W + x * ss + i) * 3 + c];
+    out[(y * width + x) * 3 + c] = Math.round(sum / q);
+  }
+  return { rgb: out, covered: Math.round(covered / q) };
 }

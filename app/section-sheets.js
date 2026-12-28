@@ -17,11 +17,12 @@ import { t } from './i18n.js';
 import { MARGIN, TITLE_H, orient, paperBy } from './plot.js';
 import { formatStation, fixed, unitOf } from './units.js';
 import { zAt } from './sections.js';
+import { BOUNDARY_TEXT } from './xs-bounds.js';
 
 const INK = '#000000', EG = '#606060', FG = '#c00000', GRID = '#c4c4c4', CUT = '#f3c9a6', FILL = '#bfe3c4', MARK = '#8a6200';
 export const SHEET_VEXES = [10, 5, 2, 1];
 
-export function sectionSheets(set, { paper = 'tabloid', landscape = true, scale, vex = 5, units = 'ft', title = '', name = '', from = -Infinity, to = Infinity } = {}) {
+export function sectionSheets(set, { paper = 'tabloid', landscape = true, scale, vex = 5, units = 'ft', title = '', name = '', from = -Infinity, to = Infinity, boundsOf = null } = {}) {
   const secs = (set?.sections || []).filter((x) => x.sta >= from - 1e-9 && x.sta <= to + 1e-9);
   const notes = [];
   if (!secs.length) return { sheets: [], cell: null, perPage: 0, vex, notes: [t('xs.none')] };
@@ -83,6 +84,13 @@ export function sectionSheets(set, { paper = 'tabloid', landscape = true, scale,
       if (x.design !== x.ground) for (const run of x.design) strokes.push({ color: FG, width: 0.4, pts: run.map((q) => ({ x: X(q.o), y: Y(q.z) })) });
       for (const L of x.layers || []) strokes.push({ color: INK, width: 0.13, dash: [1, 0.5], pts: [{ x: X(L.a.o), y: Y(L.a.z) }, { x: X(L.b.o), y: Y(L.b.z) }] });   // 0.7.1 71.24: course bottoms
       for (const m of x.marks || []) if (Number.isFinite(m.z)) { const q = { x: X(m.o), y: Y(m.z) }; strokes.push({ color: MARK, width: 0.25, pts: [{ x: q.x - 0.6, y: q.y - 0.6 }, { x: q.x + 0.6, y: q.y + 0.6 }, { x: q.x - 0.6, y: q.y + 0.6 }, { x: q.x + 0.6, y: q.y - 0.6 }] }); }
+      for (const b of boundsOf?.(x) || []) {   // s-3194: right of way and property lines on the existing ground
+        const z = zAt(x.ground, b.o);
+        if (!Number.isFinite(z)) continue;
+        const q = { x: X(b.o), y: Y(z) };
+        strokes.push({ color: INK, width: 0.25, pts: [{ x: q.x, y: q.y - 1 }, { x: q.x, y: q.y + 5 }] });
+        texts.push({ color: INK, x: q.x, y: q.y + 5.5, h: 1.5, rot: 0, align: 'center', text: BOUNDARY_TEXT[b.kind] });
+      }
       texts.push({ color: INK, x: (cx0 + xr) / 2, y: cy0 - 7.5, h: 1.8, rot: 0, align: 'center', text: t('xs.cell', { sta: formatStation(x.sta, units), cut: fixed(x.cut, 2), fill: fixed(x.fill, 2), u: areaU }) });
     });
     const chrome = [], tt = [];

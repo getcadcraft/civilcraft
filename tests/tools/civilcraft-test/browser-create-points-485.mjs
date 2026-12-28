@@ -56,7 +56,7 @@ try {
 
   console.log('\nOpen');
   await E(() => window.civilcraft.command('create-points')); await page.waitForSelector('[data-cp-panel]');
-  ok(await page.locator('[data-cp-way] option').count() === 8, 'the panel opens with eight ways');
+  ok(await page.locator('[data-cp-way] option').count() === 10, 'the panel opens with ten ways');
   ok(await page.locator('[data-cp-accept]').isDisabled(), 'Accept is off while the boxes are empty: ' + await where());
   await shot('01-open.png');
 

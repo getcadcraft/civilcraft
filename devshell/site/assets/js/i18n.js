@@ -69,7 +69,10 @@ const groupOf = (key) => { const i = String(key).indexOf('.'); return i > 0 ? ke
 function lay(s, group, data) {
   s.loaded.add(group);
   if (!data || typeof data !== 'object') return;
-  for (const k of Object.keys(data)) if (!Object.prototype.hasOwnProperty.call(s.strings, k)) s.strings[k] = data[k];
+  for (const k of Object.keys(data)) {
+    if (s.under && s.under.has(k) && s.under.get(k) === undefined) s.under.set(k, data[k]);   // overlaid: this is what overlay(null) gives back
+    else if (!Object.prototype.hasOwnProperty.call(s.strings, k)) s.strings[k] = data[k];
+  }
 }
 
 /** Lay a file's keys in and mark every group that points at the same file as read (several small groups share one file). */
@@ -140,6 +143,20 @@ export function lazyStrings() {
     get(t, k) { if (typeof k === 'string') need(s, k); return t[k]; },
     has(t, k) { if (typeof k === 'string') need(s, k); return k in t; },
   });
+}
+
+/** A person's own words (checked by the caller) laid over the catalog; a deferred group read later does not put the built-in
+ * text back. Each call replaces the last one; overlay(null) takes them off. */
+export function overlay(map) {
+  const s = boot();
+  if (s.under) for (const [k, v] of s.under) { if (v === undefined) delete s.strings[k]; else s.strings[k] = v; }
+  s.under = null;
+  if (!map) return;
+  s.under = new Map();
+  for (const k of Object.keys(map)) {
+    s.under.set(k, Object.prototype.hasOwnProperty.call(s.strings, k) ? s.strings[k] : undefined);
+    s.strings[k] = map[k];
+  }
 }
 
 /** Keys asked for that no file has (since init). */

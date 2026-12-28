@@ -188,6 +188,13 @@ const e2 = createByok({ settings: store({ provider: 'anthropic', model: 'm', key
 ok(!(await e2.hasKey())); await e2.setKey('abc12345678'); ok(await e2.hasKey()); await e2.removeKey(); ok(!(await e2.hasKey()), 'set, has, remove');
 ok(typeof e2.getKey === 'undefined', 'the engine offers no way to read a key');
 
+sec('Depths (MW.1792): each provider family');
+for (const [family, set, field] of [['anthropic', { provider: 'anthropic', model: 'claude-opus-5-5' }, (b) => b.output_config?.effort], ['openai', { provider: 'openai', model: 'o3' }, (b) => b.reasoning_effort]]) {
+  for (const d of ['low', 'medium', 'high']) ok(field(buildRequest({ ...set, maxOutputTokens: 1000 }, { messages: [{ role: 'user', text: 'x' }], tools: [], reason: family === 'openai' ? 'effort' : 'adaptive', depth: d }).body) === d, family + ' ' + d);
+  ok(field(buildRequest({ ...set, maxOutputTokens: 1000 }, { messages: [{ role: 'user', text: 'x' }], tools: [], reason: family === 'openai' ? 'effort' : 'adaptive', depth: 'auto' }).body) === undefined, family + ' auto: no field');
+}
+ok(buildRequest({ provider: 'anthropic', model: 'claude-haiku-4-5', maxOutputTokens: 100 }, { messages: [{ role: 'user', text: 'x' }], tools: [], reason: 'budget', depth: 'low' }).body.thinking.budget_tokens >= 1024, 'the budget is never under the minimum');
+
 sec('A real local server (OpenAI-compatible, like Ollama or LM Studio)');
 const hits = [];
 const srv = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { b += c; }); rq.on('end', () => { hits.push({ url: rq.url, auth: rq.headers.authorization || null, body: JSON.parse(b) }); rs.writeHead(200, { 'content-type': 'application/json' }); rs.end(JSON.stringify({ choices: [{ message: { content: 'from local' }, finish_reason: 'stop' }], usage: { prompt_tokens: 3, completion_tokens: 2 } })); }); });

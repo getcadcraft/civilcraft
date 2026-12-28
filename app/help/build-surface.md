@@ -3,7 +3,7 @@ title: Build and refine the surface
 summary: How CivilCraft triangulates the existing ground, and how to shape it with breakline groups, drawn breaklines, an outer boundary and the longest outside edge.
 section: tasks
 order: 20
-keywords: tin, surface, triangulation, breakline, boundary, existing ground, eg, create surface, delaunay, triangles, max edge, outer boundary
+keywords: tin, surface, triangulation, breakline, boundary, existing ground, eg, create surface, delaunay, triangles, max edge, outer boundary, offset surface, lower surface, raise surface, strip topsoil, copy surface, OFFSETSURFACE
 ---
 
 CivilCraft has one existing ground surface per project. It is a TIN (triangulated irregular network) built from your points, and it rebuilds automatically every time an input changes. There is no "rebuild" command and no out-of-date surface.
@@ -117,6 +117,21 @@ What is waiting is saved in the file and is there when you open it again. **Appl
 ## A surface read from LandXML
 
 When you open LandXML, its first TIN surface is used as it is: the **Surface** heading says "Surface (from LandXML)" and **Longest outside edge** is grayed out. While that surface is in use, breakline groups, drawn breaklines and a new boundary do not change it. To build the surface from the file's points instead, click {{ui:Rebuild the surface from the points}}. {{key:Mod+Z}} brings the LandXML surface back.
+
+## Offset a surface
+
+{{ui:Offset surface}} makes a copy of a surface moved **vertically** (straight up or down) by a height you type, and keeps it with the project as a named extra surface. Use it for the ground after topsoil is stripped (0.30 lower), the underside of a pavement or a slab (the proposed ground, lowered by its thickness), or a fill to a set depth above a surface.
+
+1. Choose {{ui:Offset surface}} on the **Surfaces** tab (the **Analyze** group, under its arrow) or in **Surface > More**. In a menu style with a command line you can type OFFSETSURFACE.
+2. **Surface** is what is copied: the existing ground, the proposed ground, or one of the extra surfaces.
+3. **Height** is a length in the project's unit. A minus lowers (-0.30), a plus raises. 0 makes a plain copy.
+4. **Name** is filled in from the surface and the height; type over it if you like. A name already in use gets a number after it.
+5. **Stay inside** is optional: the surface boundary, a parcel or a closed feature line. The triangles are cut at the outline, so the copy covers exactly the inside.
+6. Press {{ui:Make}}. The copy appears under **Extra surfaces**, shown, and the status line says how many points and triangles it has.
+
+The offset is vertical: every point keeps its place on the plan and only its elevation changes. It is not measured square to a slope.
+
+The copy is of that moment. The existing ground is copied as it is shown, with its surface edits and boundary; the proposed ground with its pads and corridors as they stand. When the source changes afterwards, the copy does **not** change; make a new one. One Undo removes the copy. It can be used like any other extra surface: compared in [Volume between two surfaces](topic:volume-between-surfaces), shown in 3D, exported, or made the existing ground.
 
 ## Related
 

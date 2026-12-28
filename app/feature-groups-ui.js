@@ -26,7 +26,7 @@ import { membersOf } from './feature-groups.js';
 export function createFeatureGroups(ctx) {
   const { el } = ctx;
   const P = () => ctx.project();
-  const list = (s = P().state) => s.featureGroups || [];
+  const list = (s = P().state) => (s.featureGroups || []).filter((g) => !g.ix);   // s-3311: an intersection corridor has its own panel (intersection-ui.js)
   const feat = (id) => (P().state.features || []).find((f) => f.id === id) || null;
   const find = (id) => list().find((x) => x.id === id) || null;
   let fp = null, dlg = null, off = null, curId = null, popup = null, renaming = null, heard = null, flash = null, toPlan = false, shownSel = null;
@@ -218,7 +218,8 @@ export function createFeatureGroups(ctx) {
       lines.length > SHOW ? el('p', { className: 'cv-note' }, t('fg.g.more', { n: lines.length - SHOW })) : null,
       el('div', { className: 'cv-tn-group', 'data-fg-terrain': g.id }, el('div', { className: 'cv-tn-glabel' }, t('tn.ob.head')),
         P().terrainsOfObject('group', g.id).length ? el('p', { className: 'cv-note' }, t('fg.g.terrain.has', { name: P().terrainsOfObject('group', g.id)[0].name })) : null,
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fg-make-terrain': g.id, onclick: () => ctx.makeTerrain?.('group', g.id) }, el('i', { className: 'bi bi-layers', 'aria-hidden': 'true' }), ' ', t(P().terrainsOfObject('group', g.id).length ? 'fg.g.terrain.open' : 'tn.ob.make'))),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fg-make-terrain': g.id, onclick: () => ctx.makeTerrain?.('group', g.id) }, el('i', { className: 'bi bi-layers', 'aria-hidden': 'true' }), ' ', t(P().terrainsOfObject('group', g.id).length ? 'fg.g.terrain.open' : 'tn.ob.make')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fg-template': g.id, onclick: () => ctx.addTemplate?.(g) }, el('i', { className: 'bi bi-layers-half', 'aria-hidden': 'true' }), ' ', t((P().state.terrainTemplates || []).some((x) => x.clip?.kind === 'group' && x.clip.id === g.id) ? 'ix.template.open' : 'ix.template'))),
       el('div', { className: 'cv-tn-group' }, el('div', { className: 'cv-tn-glabel' }, t('fg.g.points', { n: m.points.length })), el('p', { className: 'cv-note', 'data-fg-points': g.id }, m.points.length ? t('fg.g.points.some', { n: B.counts.points, of: m.points.length }) : t('fg.g.points.none'))),
       el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fg-order': g.id, onclick: () => ctx.command?.('surface-merge') }, t('fg.order.btn'))),
       ...B.notes.map((n) => el('p', { className: 'cv-note', 'data-fg-note': '' }, n)));
@@ -250,7 +251,7 @@ export function createFeatureGroups(ctx) {
     const help = el('a', { className: 'btn-line btn-sm-cc', href: '#', 'data-fg-help': '', onclick: (e) => { e.preventDefault(); window.cadcraftHelp?.open('feature-groups'); } }, t('fg.help'));
     const undo = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fg-undo': '', onclick: () => { P().undo(); } }, t('fg.undo'));
     // a panel, not a <dialog>: the shell and the plan stop taking keys while any <dialog> is open, and this one stays open while you draw
-    dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-fg-explorer': '', 'data-popfit': 'off', open: '' },
+    dlg = el('div', { className: 'cv-dialog dlg-cc cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-fg-explorer': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('fg.title')), close), el('div', { className: 'cv-dlg-body', 'data-fg-body': '' }), el('div', { className: 'cv-dlg-foot' }, help, undo)));
     close.onclick = () => shut();
     dlg.addEventListener('pointerdown', (e) => { if (popup && !popup.contains(e.target)) closePopup(); }, true);

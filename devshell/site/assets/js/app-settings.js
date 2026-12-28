@@ -884,6 +884,23 @@
       paint(c, us);
       if (on && !silent && c.onOpen) c.onOpen(id);   // a linked panel follows (the toolbox shows the group of the section in focus, and the other way round)
     }
+    /** A section behind another tab of its palette stack: show that tab. */
+    function front(el) {
+      var slot = el.closest('.ws-palette-scroll[hidden]'); if (!slot) return;
+      var a = Array.prototype.filter.call(slot.attributes, function (x) { return /^data-ws-.+-scroll$/.test(x.name); })[0]; if (!a) return;
+      var name = a.name.slice(8, -7), box = slot.closest('.ws-palette, .ws-stack > section'), tab = box && box.querySelector('[data-ws-lower="' + name + '"]');
+      if (tab) tab.click();
+    }
+    /** Focus hints (Settings > Global, on unless turned off): the panel's border flashes twice in the app's color. Timers, not a CSS animation, so a
+     *  browser that asks for reduced motion still shows it. */
+    var hints = [];
+    function focusHint(el) {
+      try { if (localStorage.getItem('cc-focushints') === 'off') return; } catch (e) { /* private window: on */ }
+      var box = el.closest('.ws-palette, .ws-stack > section') || el.closest('section') || el;
+      hints.forEach(clearTimeout); hints = [];
+      document.querySelectorAll('.cc-focus-hint').forEach(function (x) { x.classList.remove('cc-focus-hint'); });
+      [[0, true], [350, false], [600, true], [950, false]].forEach(function (step) { hints.push(setTimeout(function () { box.classList.toggle('cc-focus-hint', step[1]); }, step[0])); });
+    }
     function register(o) {
       var c = { id: o.id, panel: o.panel, mode: o.mode || 'sections', unit: o.unit || 'section', heading: o.heading || 'h2', active: o.active, defaultId: o.defaultId, idAttr: o.idAttr, onOpen: o.onOpen };
       ctls.push(c);
@@ -913,7 +930,15 @@
         e.preventDefault(); if (own()) toggleOwn(c, h.getAttribute('data-af-id'), h.getAttribute('data-af') !== 'open'); else open(c, h.getAttribute('data-af-id'), h.getAttribute('data-af') !== 'open');
       });
       refresh(c);
-      var api = { refresh: function () { refresh(c); }, reveal: function (id, silent) { if (!enabled() || (c.active && !c.active())) return; c.settled = true; open(c, id, true, silent); var h = c.panel.querySelector('[data-af-id="' + id + '"]'); if (h && h.scrollIntoView) h.scrollIntoView({ block: c.mode === 'details' ? 'start' : 'nearest' }); }, setOnOpen: function (f) { c.onOpen = f; } };
+      var api = { refresh: function () { refresh(c); }, reveal: function (id, silent) {
+          if (c.active && !c.active()) return;
+          var fold = enabled();   // Auto-focus panel off: nothing folds, but the section a tool needs is still brought to the front
+          if (fold) { c.settled = true; open(c, id, true, silent); }
+          var h = c.panel.querySelector('[data-af-id="' + id + '"]') || c.panel.querySelector('section[data-af-id="' + id + '"]'); if (!h) return;
+          if (!silent) front(h);
+          if ((fold || !silent) && h.scrollIntoView) h.scrollIntoView({ block: c.mode === 'details' ? 'start' : 'nearest' });
+          if (!silent) focusHint(h);
+        }, setOnOpen: function (f) { c.onOpen = f; } };
       byId[c.id] = api;
       return api;
     }
@@ -1506,6 +1531,7 @@
     }
     if (form.elements.asDelay) { form.elements.asDelay.value = String(s.asDelay); form.elements.asMax.value = String(s.asMax); }
     form.elements.autofocus.checked = AF.enabled();
+    if (form.elements.focushints) { try { form.elements.focushints.checked = localStorage.getItem('cc-focushints') !== 'off'; } catch (e) { form.elements.focushints.checked = true; } }
     form.elements.screen.value = s.screen;
     var tbSet = form.querySelector('[data-tb-set]');
     tbSet.hidden = !tb;
@@ -1886,6 +1912,7 @@
     else if (t.name === 'startTips') { setHintOn(t.checked); hiddenRender(); }
     else if (t.name === 'viewcubeAt') { try { if (t.value === 'bottom') localStorage.setItem('cc-viewcube-at', 'bottom'); else localStorage.removeItem('cc-viewcube-at'); } catch (e) { /* this visit only */ } window.dispatchEvent(new Event('cc-viewcube-at')); }
     else if (t.name === 'autofocus') { try { localStorage.setItem('cc-autofocus', t.checked ? 'on' : 'off'); } catch (e) { /* this visit only */ } window.dispatchEvent(new Event('cc-autofocus-changed')); }
+    else if (t.name === 'focushints') { try { localStorage.setItem('cc-focushints', t.checked ? 'on' : 'off'); } catch (e) { /* this visit only */ } }
     else if (t.name === 'tips') { s.tips = t.checked; if (!s.tips) hideTip(); save(); }
     else if (t.name === 'whatcan') { s.whatcan = t.checked; save(); applyWhatcan(); }
     else if (t.name === 'handlesLayer') { s.handlesLayer = t.checked; save(); applyHandles(); }
@@ -2179,6 +2206,7 @@
     else if (e.key === 'cc-space') themeFollow();
     // the Global tab's settings that keep an entry of their own: tell this page the way a change made here does
     else if (e.key === 'cc-viewcube-at') { window.dispatchEvent(new Event('cc-viewcube-at')); if (dlg.open) syncForm(); }
+    else if (e.key === 'cc-focushints') { if (dlg.open) syncForm(); }
     else if (e.key === 'cc-autofocus') { window.dispatchEvent(new Event('cc-autofocus-changed')); if (dlg.open) syncForm(); }
     else if ((e.key === TOURS_KEY || e.key === HW_KEY) && dlg.open) syncForm();
   });

@@ -615,3 +615,109 @@ function closeCorners(L, gap) {
     }
   }
 }
+
+/* ---------- outlines: the outer outline of every piece of ink (0.16 MW.1532) ---------- */
+
+/** The outer boundary of one labelled piece along the pixel edges (pixel corners, y down), clockwise on screen: pixels that
+ *  touch only at a corner stay in one outline. */
+function crack(lab, w, h, id, sx, sy) {
+  const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && lab[y * w + x] === id;
+  const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];   // east, south, west, north
+  // for a heading: the pixel ahead on the right and ahead on the left of the corner reached
+  const RIGHT = [[0, 0], [-1, 0], [-1, -1], [0, -1]], LEFT = [[0, -1], [0, 0], [-1, 0], [-1, -1]];
+  const out = [[sx, sy]];
+  let x = sx, y = sy, d = 0;
+  for (let guard = 4 * w * h + 4; guard > 0; guard--) {
+    x += DX[d]; y += DY[d];
+    const l = at(x + LEFT[d][0], y + LEFT[d][1]), r = at(x + RIGHT[d][0], y + RIGHT[d][1]);
+    const nd = l ? (d + 3) % 4 : r ? d : (d + 1) % 4;
+    if (x === sx && y === sy && nd === 0) return out;
+    if (nd !== d) out.push([x, y]);
+    d = nd;
+  }
+  return out;
+}
+
+const segDist = (p, a, b) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = dx * dx + dy * dy;
+  const t = n ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+};
+
+/** Indices of the points kept by Douglas–Peucker on a closed outline. */
+function keepClosed(P, tol) {
+  const n = P.length;
+  let far = 0, best = -1;
+  for (let i = 1; i < n; i++) { const d = Math.hypot(P[i][0] - P[0][0], P[i][1] - P[0][1]); if (d > best) { best = d; far = i; } }
+  const keep = new Set([0, far]), stack = [[0, far], [far, n]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let m = -1, md = tol;
+    for (let i = a + 1; i < b; i++) { const d = segDist(P[i], P[a], P[b % n]); if (d > md) { md = d; m = i; } }
+    if (m >= 0) { keep.add(m); stack.push([a, m], [m, b]); }
+  }
+  return [...keep].sort((a, b) => a - b);
+}
+
+/**
+ * A closed outline (clockwise on screen, as crack makes it) with fewer points that still holds every point of the original:
+ * the outline is thinned (Douglas–Peucker, `tol` px), then each side is moved outward until no original point of its stretch
+ * is outside it. It can grow by about `tol`; it never cuts inward.
+ */
+export function simplifyOutward(P, tol) {
+  if (P.length < 4 || !(tol > 0)) return P.map((p) => p.slice());
+  const idx = keepClosed(P, tol), n = P.length;
+  if (idx.length < 3) return P.map((p) => p.slice());
+  const lines = idx.map((a, k) => {
+    const b = k + 1 < idx.length ? idx[k + 1] : idx[0] + n, p = P[a], q = P[b % n];
+    const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1, nx = dy / len, ny = -dx / len;   // outward
+    let push = 0;
+    for (let i = a; i <= b; i++) { const s = P[i % n], d = (s[0] - p[0]) * nx + (s[1] - p[1]) * ny; if (d > push) push = d; }
+    return { p: [p[0] + nx * push, p[1] + ny * push], q: [q[0] + nx * push, q[1] + ny * push], dx, dy, v: p };
+  });
+  const out = [];
+  for (let k = 0; k < lines.length; k++) {
+    const a = lines[(k + lines.length - 1) % lines.length], b = lines[k];
+    const den = a.dx * b.dy - a.dy * b.dx;
+    let m = null;
+    if (Math.abs(den) > 1e-9) {
+      const t = ((b.p[0] - a.p[0]) * b.dy - (b.p[1] - a.p[1]) * b.dx) / den;
+      m = [a.p[0] + a.dx * t, a.p[1] + a.dy * t];
+    }
+    if (m && Math.hypot(m[0] - b.v[0], m[1] - b.v[1]) <= 3 * tol + 2) out.push(m);
+    else out.push(a.q, b.p);
+  }
+  return out;
+}
+
+const inPoly = (p, P) => {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < (P[j][0] - P[i][0]) * (p[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+  return c;
+};
+
+/**
+ * The outer outline of every piece of ink of at least `minArea` pixels, holes filled (a piece lying inside another's outline is
+ * dropped). → [{points: [[x, y]…] (pixels, y down, closed, clockwise on screen), area (ink pixels), box: [x0, y0, x1, y1],
+ * edge (the piece touches the picture's border)}], largest first. `tol` (px) simplifies outward only (simplifyOutward).
+ */
+export function outlines(bm, { minArea = 50, tol = 0, max = 200 } = {}, ws = DEFAULT_WS) {
+  const { w, h } = bm, count = label(bm, ws), lab = ws.i32('lab', w * h), info = ws.i32('labInfo', 5);
+  const list = [];
+  for (let c = 0; c < count; c++) {
+    const area = info[c * 5], x0 = info[c * 5 + 1], y0 = info[c * 5 + 2], x1 = info[c * 5 + 3], y1 = info[c * 5 + 4];
+    if (area >= minArea) list.push({ id: c + 1, area, box: [x0, y0, x1 + 1, y1 + 1], edge: x0 <= 0 || y0 <= 0 || x1 >= w - 1 || y1 >= h - 1 });
+  }
+  list.sort((a, b) => (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) - (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]));
+  const out = [];
+  for (const q of list) {
+    if (out.length >= max) break;
+    let sx = q.box[0];
+    while (lab[q.box[1] * w + sx] !== q.id) sx++;
+    const raw = crack(lab, w, h, q.id, sx, q.box[1]);
+    const probe = [sx + 0.5, q.box[1] + 0.5];
+    if (out.some((o) => q.box[0] >= o.box[0] && q.box[2] <= o.box[2] && q.box[1] >= o.box[1] && q.box[3] <= o.box[3] && inPoly(probe, o.raw))) continue;
+    out.push({ raw, points: simplifyOutward(raw, tol), area: q.area, box: q.box, edge: q.edge });
+  }
+  return out.map(({ raw, ...o }) => o).sort((a, b) => b.area - a.area);
+}

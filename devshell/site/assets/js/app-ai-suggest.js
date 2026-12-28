@@ -12,6 +12,7 @@
  *        control   the app's host.control (configure, apply, tool, step) — the same call each app makes for the shell's other tools
  *        ghost     optional { show(items, {focus}), clear(), focus(item) }: draws pending items over the drawing or model
  *        rev()     optional: a number that changes whenever the document does (the undo stack length)
+ *        serial()  optional (MW.1546): identifies the model state, so an undo followed by another edit is seen as a change
  *        step      optional (label, fn): the app's ONE undo step (defaults to control.step)
  *        document  optional () → { docId, path, name, fresh? }: the open file, for the project key; fresh = never saved, nothing is kept for it
  *        perms     optional { get() → the stored record, set(record) }: the app's assistants record (cadcraft.assistants.<app>)
@@ -37,7 +38,7 @@ if (cfg && cfg.app && !window.ccSuggest) boot();
 
 function boot() {
   aiStyles();
-  let adapter = { control: null, ghost: null, rev: null, step: null, document: null, perms: null };
+  let adapter = { control: null, ghost: null, rev: null, serial: null, step: null, document: null, perms: null };
   let sug = null, offStore = () => {};
   let open = new Set();   // set ids shown expanded
   const P = makePanel({ key: 'suggest', icon: 'lightbulb', titleKey: 'shell.suggest.title', buttonKey: 'shell.suggest.button', hidden: true, onOpen: () => render() });
@@ -51,6 +52,7 @@ function boot() {
     sug = createSuggestions({
       app: cfg.app,
       rev: () => (adapter.rev ? adapter.rev() : null),
+      serial: () => (adapter.serial ? adapter.serial() : null),
       step: (label, fn) => stepOf(label, fn),
       log: say,
       ghost: adapter.ghost,
@@ -310,7 +312,7 @@ function boot() {
   const api = {
     attach(a = {}) {
       flush(); setKey.clear(); since.clear(); wrote.clear(); held = null;
-      offStore(); adapter = { control: a.control || null, ghost: a.ghost || null, rev: a.rev || null, step: a.step || null, document: a.document || null, perms: a.perms || null };
+      offStore(); adapter = { control: a.control || null, ghost: a.ghost || null, rev: a.rev || null, serial: a.serial || null, step: a.step || null, document: a.document || null, perms: a.perms || null };
       make();
       if (adapter.control && typeof adapter.control.configure === 'function') {
         adapter.control.configure({ suggest: sug.suggest });

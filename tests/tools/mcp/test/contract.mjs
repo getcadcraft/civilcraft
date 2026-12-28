@@ -7,7 +7,7 @@
  * results, a tool's own `preview` argument, hub names. host.js carries the same dispatcher (checked in bin/test-agents.mjs).
  *   node tools/mcp/test/contract.mjs
  */
-import { createDispatcher, ToolError, stackRollback, MCP_PROTOCOLS, MAX_RESULT_BYTES, UNTRUSTED_NOTE } from '../core.mjs';
+import { createDispatcher, ToolError, stackRollback, toolResult, MCP_PROTOCOLS, MAX_RESULT_BYTES, UNTRUSTED_NOTE } from '../core.mjs';
 import { publicName, localName, checkTool, APP_KEYS } from '../contract.mjs';
 
 let pass = 0, fail = 0;
@@ -102,6 +102,50 @@ d2.tool({ name: 'x_add', group: 'edit', title: 'X', description: 'Adds x to the 
 const un2 = (await d2.call('x_add', {})).structuredContent.error;
 ok(un2.code === 'unsupported', 'Suggest without a recorder is unsupported', un2);
 levels = ['read', 'edit', 'save', 'export'];
+
+// ---- MW.1721: the built-in batch
+{
+  const log = [], toy = { items: [], undoStack: [], redoStack: [], undo() { const x = this.undoStack.pop(); if (!x) return null; this.items.pop(); return x; } };
+  let lv = ['read', 'edit'];
+  const b = createDispatcher({ allowed: () => lv, log: (e) => log.push(e), rollback: stackRollback(() => toy) });
+  ok(b.list().length === 0, 'batch is not listed alone');
+  b.tool({ name: 'thing_list', group: 'read', title: 'L', description: 'Lists.', untrusted: true, run: async () => ({ items: toy.items.slice() }) });
+  b.tool({ name: 'thing_add', group: 'edit', title: 'A', description: 'Adds.', inputSchema: sch({ label: { type: 'string', maxLength: 9 } }, ['label']), run: async (a) => { toy.items.push(a.label); toy.undoStack.push(a.label); return { n: toy.items.length, undo: 'add ' + a.label }; } });
+  b.tool({ name: 'thing_shot', group: 'read', title: 'P', description: 'A picture.', inputSchema: sch({ kb: { type: 'integer', maximum: 3000 } }), run: async (a) => toolResult([{ type: 'image', data: 'A'.repeat((a.kb || 1) * 1024), mimeType: 'image/png' }, { type: 'text', text: 'a picture' }], { kb: a.kb || 1 }) });
+  b.tool({ name: 'thing_save', group: 'save', title: 'S', description: 'Saves.', run: async () => ({ saved: true }) });
+  const run = async (calls, extra = {}) => (await b.call('batch', { calls, ...extra })).structuredContent;
+  const def = b.list().find((t) => t.name === 'batch');
+  ok(def && def._meta['com.getcadcraft/tool'].group === 'read' && def.annotations.readOnlyHint === false, 'batch is listed, group read, not hinted read-only when edits are allowed', def && def.annotations);
+  ok(checkTool(b.get('batch')).errors.length === 0, 'batch passes the tool contract', checkTool(b.get('batch')));
+  let s = await run(Array.from({ length: 50 }, () => ({ name: 'thing_list' })));
+  ok(s.done === 50 && s.failed === 0 && s.results.every((x, i) => x.index === i && x.ok), '50 read calls: 50 results in order', s.done);
+  log.length = 0;
+  let res = await b.call('batch', { calls: [{ name: 'thing_list' }, { name: 'thing_add', arguments: { label: 'a' } }, { name: 'thing_add', arguments: { label: 5 } }, { name: 'nope' }, { name: 'thing_shot' }, { name: 'thing_add', arguments: { label: 'b' } }] });
+  s = res.structuredContent;
+  ok(s.done === 4 && s.failed === 2 && toy.items.join() === 'a,b' && toy.undoStack.length === 2, 'mixed batch: four ok, two errors, both edits held as two undo steps', s);
+  ok(s.results[2].error.fields[0].path === 'label' && /nope/.test(s.results[3].error.message), 'errors name the field and the unknown tool', s.results);
+  ok(log.length === 6 && !log.some((e) => e.tool === 'batch'), 'six activity lines, none for the batch itself', log.map((e) => e.tool));
+  ok(res.content.filter((c) => c.type === 'image').length === 1 && s.results[4].pictures === 1 && res.content.some((c) => c.text === UNTRUSTED_NOTE), 'the picture and the untrusted note come with the answer');
+  lv = ['read'];
+  s = await run([{ name: 'thing_add', arguments: { label: 'z' } }, { name: 'thing_list' }, { name: 'thing_add', arguments: { label: 'y' } }, { name: 'thing_save' }]);
+  ok(s.done === 1 && s.results[0].error.code === 'permission_needed' && s.results[2].error.code === 'permission_needed' && s.results[3].error.code === 'permission_needed' && toy.items.length === 2, 'Read only: each edit and the save refused one by one, the read answers', s);
+  ok(b.list().find((t) => t.name === 'batch').annotations.readOnlyHint === true, 'Read only: batch is hinted read-only');
+  lv = ['read', 'edit'];
+  res = await b.call('batch', { calls: Array.from({ length: 51 }, () => ({ name: 'thing_list' })) });
+  ok(res.isError && /at most 50/.test(res.content[0].text), '51 calls refused with the limit', res.content[0].text);
+  res = await b.call('batch', { calls: [] });
+  ok(res.isError && /at least 1/.test(res.content[0].text), '0 calls refused');
+  s = await run([{ name: 'batch', arguments: { calls: [{ name: 'thing_list' }] } }, { name: 'thing_list' }]);
+  ok(!s.results[0].ok && /another batch/.test(s.results[0].error.message) && s.results[1].ok, 'a batch inside a batch is refused, the rest go on', s);
+  s = await run([{ name: 'thing_list' }, { name: 'thing_add', arguments: {} }, { name: 'thing_add', arguments: { label: 'q' } }], { stopOnError: true });
+  ok(s.done === 1 && s.failed === 1 && s.notRun === 1 && s.results[2].notRun === true && !toy.items.includes('q'), 'stopOnError ends at the bad argument', s);
+  res = await b.call('batch', { calls: Array.from({ length: 15 }, () => ({ name: 'thing_shot' })) });
+  s = res.structuredContent;
+  ok(res.content.filter((c) => c.type === 'image').length === 12 && s.results[12].error.code === 'result_too_large' && s.results[12].ran === true && /alone/.test(s.results[12].error.message), 'at most 12 pictures; the rest ran and say to ask alone', s.results[12]);
+  res = await b.call('batch', { calls: [{ name: 'thing_shot', arguments: { kb: 2000 } }, { name: 'thing_shot', arguments: { kb: 2000 } }, { name: 'thing_add', arguments: { label: 'w' } }] });
+  s = res.structuredContent;
+  ok(s.results[0].ok && !s.results[1].ok && s.results[2].ok && toy.items.includes('w') && JSON.stringify(res).length < 4 * 1024 * 1024, 'the answer stays under 4 MB and later calls still run', s.results.map((x) => x.ok));
+}
 
 // ---- hub names + checker
 ok(publicName('cadcraft', 'command_run') === 'cad_command_run' && publicName('takeoffcraft', 'takeoff_quantities') === 'takeoff_quantities' && publicName('partcraft', 'mass_properties') === 'part_mass_properties', 'publicName');

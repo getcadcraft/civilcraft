@@ -30,6 +30,8 @@ The status bar now shows the pointer's latitude and longitude next to E and N. S
 The units must match: a project in feet takes systems in US survey feet or international feet, a project in meters takes systems in meters. When you pick a system in the other unit, an **empty** project offers **Change the project to meters and use this system** (or feet): one click sets the units and the system in one undo step. A project that already holds drawing data is not relabeled for you, because changing units only relabels numbers, it never converts them; the message says where to change them yourself (left panel, **Site**, **Units**). A step-by-step example is in [Bring a KML from a map program into a UTM project](topic:kml-into-a-utm-project). A feet project with a US survey foot system uses survey feet: the project's "ft" means the system's foot. Geographic systems (latitude and longitude, such as WGS 84 itself) cannot be a project's system: drawings need eastings and northings.
 :::
 
+To put the northings and eastings on the plan and on sheets, see [Put a coordinate grid on the plan](topic:coordinate-grid).
+
 ## Change or remove the system
 
 Open {{ui:Coordinates}} again, pick another system and choose {{ui:Apply}}. When the project has points or a design, CivilCraft asks **Are the coordinates in … already?**

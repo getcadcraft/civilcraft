@@ -21,6 +21,8 @@ import { pondDefaults, cleanPond, runPond, sizeOrifice, POND_KINDS } from './det
 import { progressGrid, cleanProgress } from './progress.js';
 import { catchmentArea } from './hydro.js';
 import { fixed, unitOf } from './units.js';
+import { groundTin } from './site-ground-place.js';   // the grid of heights a ground source answered, as the existing ground
+import { zFactor, projectZUnit } from './terrain.js';
 import { siteClimate } from './climate-mount.js';   // 0.9 EG.46 (climate-futures-09): flood level, wildfire and heat in a future climate
 
 export const EG_COMMANDS = ['eg-rain', 'eg-earthwork', 'eg-route', 'eg-site', 'eg-pond', 'eg-progress'];
@@ -156,6 +158,7 @@ export function createEg(ctx) {
   let siteInfo = [];     // [{ key, value }] single answers (ground elevation, soil at the point) from the sources you pressed
   let siteRuns = [];     // [{ id, name, licence, where, via, fetched, kinds }] where this visit's layers and answers came from, with the day (kept in the file with them)
   const todayStr = () => new Date().toISOString().slice(0, 10);
+  let groundNote = '';   // the line under the source buttons about the fetched ground: source, spacing, date, points
   const noteRun = (r) => { siteRuns = siteRuns.filter((x) => x.id !== r.id).concat({ ...r, fetched: todayStr() }); };
   function site() {
     const P = ctx.project(), S = saved('eg63', { lat: '', lon: '', radius: 150, address: '', url: '' });
@@ -232,6 +235,7 @@ export function createEg(ctx) {
       };
       // open-data sources (one add-on each, off until switched on): a service is asked only when its button is pressed
       const srcBox = el('div', { 'data-eg-st-fetch': '' });
+      const groundBox = el('p', { className: 'cv-note', 'data-eg-st-ground': '', 'aria-live': 'polite' }, groundNote);
       const drawSrc = () => {
         const list = siteSources();
         if (!list.length) { srcBox.replaceChildren(el('p', { className: 'cv-note' }, t('eg.st.nosrc'))); return; }
@@ -239,6 +243,7 @@ export function createEg(ctx) {
         if (list.some((x) => x.needs === 'address')) kids2.push(el('div', { className: 'cv-props' }, ...field(ctx, t('eg.st.address'), S, 'address', { kind: 'text', id: 'eg-st-addr' })));
         if (list.some((x) => x.needs === 'url')) kids2.push(el('div', { className: 'cv-props' }, ...field(ctx, t('eg.st.url'), S, 'url', { kind: 'text', id: 'eg-st-url' })));
         kids2.push(el('div', { className: 'cv-actions' }, ...list.map((x) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg-st-src': x.id, title: x.licence, onclick: () => pressSource(x) }, t('eg.st.ask', { name: x.name })))));
+        const maps = list.find((x) => x.classAt); if (maps) kids2.push(el('p', { className: 'cv-note', 'data-eg-st-hosts': '' }, t('eg.st.ch.flood.hosts', { name: maps.name, hosts: maps.hosts.join(', ') })));
         srcBox.replaceChildren(...kids2);
       };
       // 0.14 MW.585: roads and paths as layers (center lines by kind, flat surfaces), the center lines on the ground when there is one; the layer of a second press replaces the first
@@ -281,11 +286,64 @@ export function createEg(ctx) {
         const feats = layers.flatMap((l) => l.features), count = (k) => feats.filter((f) => f.p.AREA_KIND === k).length;
         return t('eg.st.areas.placed', { name, water: count('water'), green: count('green'), est: feats.filter((f) => f.p.ESTIMATED === 'yes').length });
       };
+      // The ground round the point from a grid of heights: the existing-ground surface, as Terrain from a DEM makes it (one undo step), in the coordinates the other layers of this site use
+      const areaText = (m2) => fixed(m2 * (M() ? 1 : 10.7639104167), 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' ' + (M() ? 'm²' : 'ft²');
+      const placeGround = async (res, x, cached) => {
+        const name = x.name, G = res.grid;
+        const none = 'eg.st.ground.' + (G.empty || 'usonly');   // each source's own country
+        if (!G.points) return t(none, { name });
+        const crs = await import('./crs.js');
+        let frame = null; try { frame = P.state.crs ? crs.frame(P.state.crs) : null; } catch { frame = null; }
+        const tin = groundTin(G, { origin: { lat: Number(S.lat), lon: Number(S.lon) }, units: U(), frame, zf: zFactor('m', projectZUnit(P)) });
+        if (!tin.faces.length) return t(none, { name });
+        const label = t('eg.st.ground.name'), had = P.points.length || P.state.surface.tin;
+        if (had && !(P.state.surface.tin && P.state.surface.name === label)) {   // a fetched ground is replaced without asking; anything else is asked about
+          const c = await ctx.ask({ title: t('tui.replace.title'), text: t('grid.replace.ask', { name }), buttons: [['cancel', t('cad.ui.cancel'), 'btn-line'], ['replace', t('tui.replace.btn'), 'btn-plot']] });
+          if (c !== 'replace') return t('eg.st.ground.left', { name });
+        }
+        P.setTin(t('grid.undo', { name }), { pts: tin.pts, faces: tin.faces, from: 'grid' }, (s) => { s.surface.name = label; });
+        ctx.refresh?.(); ctx.redraw?.();
+        if (!had) ctx.fit?.();
+        // Streets, water, green areas and kept outlines already on the drawing take the new ground
+        try {
+          const GL = await import('./gis-layers.js'), placed = GL.gisOf(P).layers;
+          for (const L of siteLayers) {
+            if (L.kind === 'roads' && placed.some((l) => l.source?.format === 'OpenStreetMap')) await placeRoads(L.layer, L.name);
+            if (L.kind === 'areas' && placed.some((l) => l.source?.format === 'OpenStreetMap')) await placeAreas(L.layer, L.name);
+          }
+          const { KEPT_FORMAT } = await import('./site-kept-place.js');
+          if (P.state.site && placed.some((l) => l.source?.format === KEPT_FORMAT)) await placeKept(P.state.site);
+        } catch (e) { console.warn('site layers not laid on the new ground', e); }
+        const d = fixed(G.spacing * (M() ? 1 : 3.28084), 1), unit = M() ? 'm' : 'ft';
+        groundNote = t('eg.st.ground.row', { licence: x.licence, d, unit, n: G.points, datum: G.datum, day: cached ? t('eg.st.ground.kept') : todayStr() });
+        groundBox.textContent = groundNote;
+        return t('eg.st.ground.done', { name, n: G.points, d, unit });
+      };
+      // MW.1515: the class of the Swiss flood maps at the site point and at the corners of the parcel fetched or added above (at most 24 distinct corners)
+      const askMaps = async (x) => {
+        const lat = Number(S.lat), lon = Number(S.lon);
+        if (S.lat === '' || S.lon === '' || !Number.isFinite(lat) || !Number.isFinite(lon)) { status.textContent = t('eg.st.needpt'); return; }
+        const corners = new Map();
+        const walk = (c) => { if (!Array.isArray(c)) { if (c && Number.isFinite(c.x)) corners.set(c.x.toFixed(5) + ',' + c.y.toFixed(5), { lon: c.x, lat: c.y }); return; } if (typeof c[0] === 'number') { corners.set(c[0].toFixed(5) + ',' + c[1].toFixed(5), { lon: c[0], lat: c[1] }); return; } c.forEach(walk); };
+        for (const L of siteLayers) if (L.kind === 'parcels') for (const f of L.layer.features) walk(f.g.c);
+        const pts = [...corners.values()], some = pts.length > 24 ? Array.from({ length: 24 }, (_, i) => pts[Math.floor((i * pts.length) / 24)]) : pts;
+        status.textContent = t('eg.st.asking', { name: x.name });
+        const all = await x.classAt([{ lat, lon }, ...some], { onProgress: (i, n) => { status.textContent = t('eg.st.ch.flood.progress', { name: x.name, i, n }); } });
+        const said = (a) => (a.state === 'mapped' ? a.label : t('eg.st.ch.flood.' + a.state));
+        const at = said(all[0]), inArea = all.slice(1).filter((a) => a.state === 'mapped').length, open = all.slice(1).filter((a) => a.state === 'unanswered').length;
+        const value = { at, n: inArea, total: some.length, open, day: all[0].asked };
+        siteInfo = siteInfo.filter((i) => i.src !== x.id);
+        if (all[0].state !== 'unanswered') { siteInfo.push({ src: x.id, key: 'chflood', value }); noteRun({ id: x.id, name: x.name, licence: x.licence, where: x.where, via: 'fetch', kinds: x.kinds }); }
+        status.textContent = floodWords(x.name, value);
+      };
+      const floodWords = (name, v) => t(name ? (v.total ? 'eg.st.ch.flood.done' : 'eg.st.ch.flood.point') : (v.total ? 'eg.st.ch.flood.row' : 'eg.st.ch.flood.rowpoint'), { name, at: v.at, n: v.n, total: v.total }) + (v.open ? ' ' + t('eg.st.ch.flood.open', { n: v.open }) : '');
       let geoRunId = '';
       let geoCredit = '';   // 0.11 FX.368: the credit of the geocoder that actually answered (it was always OpenStreetMap's, whatever answered)
       const pressSource = async (x) => {
         save('eg63', S);
+        if (x.covers && S.lat !== '' && S.lon !== '' && !x.covers(Number(S.lat), Number(S.lon))) { status.textContent = t('eg.st.why.chonly', { name: x.name }); return; }   // nothing is sent for a place a source does not cover
         status.textContent = t('eg.st.asking', { name: x.name });
+        if (x.classAt) { await askMaps(x); return; }   // MW.1515: the Swiss flood maps answer point by point (the site point and the parcel corners)
         const r = await runSource(x, { lat: Number(S.lat), lon: Number(S.lon), radius: Number(S.radius) || 150, address: S.address, url: S.url });
         if (!r.ok) { status.textContent = t('eg.st.why.' + r.why, { name: x.name, status: r.status ?? '' }); return; }
         const res = r.result, tail = r.cached ? ' ' + t('eg.st.cached') : '';
@@ -296,6 +354,18 @@ export function createEg(ctx) {
           const a = body.querySelector('#eg-st-lat'), o = body.querySelector('#eg-st-lon'); if (a) a.value = S.lat; if (o) o.value = S.lon;
           status.textContent = t('eg.st.found', { label: res.point.label }) + tail; return;
         }
+        if (res.grid) {
+          if (res.grid.points) {
+            siteInfo = siteInfo.filter((i) => i.src !== x.id).concat((res.info || []).map((i) => ({ ...i, src: x.id })));
+            noteRun({ id: x.id, name: x.name, licence: x.licence, where: x.where, via: 'fetch', kinds: x.kinds });
+          }
+          status.textContent = await placeGround(res, x, r.cached) + tail; return;
+        }
+        if (res.note === 'noparcel' || res.note === 'nobuildings') {   // an answer with nothing in it is said in words; what an earlier press added goes
+          siteLayers = siteLayers.filter((L) => L.name !== res.name);
+          siteInfo = siteInfo.filter((i) => i.src !== x.id);
+          drawList(); status.textContent = t('eg.st.ch.' + res.note, { name: x.name }) + tail; return;
+        }
         if (res.geojson) {
           const { readGeoJSON } = await import('./geojson.js');
           const layer = readGeoJSON(res.geojson, res.name).layers[0];
@@ -304,7 +374,11 @@ export function createEg(ctx) {
           noteRun({ id: x.id, name: x.name, licence: x.licence, where: x.where, via: 'fetch', kinds: x.kinds });
           if (res.kind === 'roads') { drawList(); status.textContent = await placeRoads(layer, res.name) + tail; return; }   // 0.14 MW.585: streets and paths go straight onto the drawing
           if (res.kind === 'areas') { drawList(); status.textContent = await placeAreas(layer, res.name) + tail; return; }   // 0.15 MW.799: so do water and green
-          drawList(); status.textContent = t('eg.st.got', { name: res.name, n: layer ? layer.features.length : 0 }) + tail; return;
+          if (res.info) siteInfo = siteInfo.filter((i) => i.src !== x.id).concat(res.info.map((i) => ({ ...i, src: x.id })));
+          let said = t('eg.st.got', { name: res.name, n: layer ? layer.features.length : 0 });
+          if (res.note === 'parcel') { const v = Object.fromEntries(res.info.map((i) => [i.key, i.value])); said = t('eg.st.ch.parcel', { name: x.name, number: v.chparcel, muni: v.chmuni, area: areaText(v.chparea) }); }
+          else if (res.note === 'capped') said += ' ' + t('eg.st.ch.capped');
+          drawList(); status.textContent = said + tail; return;
         }
         siteInfo = siteInfo.filter((i) => i.src !== x.id).concat((res.info || []).map((i) => ({ ...i, src: x.id })));
         noteRun({ id: x.id, name: x.name, licence: x.licence, where: x.where, via: 'fetch', kinds: x.kinds });
@@ -340,7 +414,7 @@ export function createEg(ctx) {
         status.textContent = '';
         // A "Not supplied" row says what a source switched on here could still give. With a source on, a kind none of them can give is not listed
         // (no soils or flood zones for a French address); with no source on (files only) every kind not brought is listed, as before.
-        const on = siteSources(), asks = new Set(on.flatMap((x) => x.kinds || []).map((k) => (k === 'soil' ? 'soils' : k))), answered = new Set(siteInfo.filter((i) => /^(no)?soil$/.test(i.key)).map(() => 'soils'));
+        const on = siteSources(), asks = new Set(on.flatMap((x) => x.kinds || []).map((k) => (k === 'soil' ? 'soils' : k))), answered = new Set(siteInfo.filter((i) => /^((no)?soil|chflood)$/.test(i.key)).map((i) => (i.key === 'chflood' ? 'flood' : 'soils')));
         const listed = (r) => r.key !== 'missing' || !on.length || (asks.has(r.kind) && !answered.has(r.kind));
         const rows = siteRows(res).filter(listed).concat(siteInfo.map((i) => ({ key: 'info-' + i.key, value: i.value }))), sq = M() ? ['m²', 1] : ['ft²', 10.7639104167];
         const words = rows.map((r) => {
@@ -349,12 +423,17 @@ export function createEg(ctx) {
             case 'use': return [t('eg.st.r.use'), r.value];
             case 'no-parcel': return [t('eg.st.r.parcel'), t('eg.st.r.noparcel')];
             case 'neighbours': return [t('eg.st.r.neigh'), String(r.n)];
-            case 'buildings': return [t('eg.st.r.bldg'), t('eg.st.r.bldgv', { n: r.n, h: fixed(r.tallest * (M() ? 1 : 3.28084), 0), u: M() ? 'm' : 'ft', d: fixed(r.nearest * (M() ? 1 : 3.28084), 0) })];
+            case 'buildings': return [t('eg.st.r.bldg'), t(r.tallest > 0 ? 'eg.st.r.bldgv' : 'eg.st.r.bldgv0', { n: r.n, h: fixed(r.tallest * (M() ? 1 : 3.28084), 0), u: M() ? 'm' : 'ft', d: fixed(r.nearest * (M() ? 1 : 3.28084), 0) })];
             case 'zoning': return [t('eg.st.r.zone'), r.code + (r.desc ? ' (' + r.desc + ')' : '') + ' — ' + fixed(r.share * 100, 0) + ' %'];
             case 'soil': return [t('eg.st.r.soil'), [r.symbol, r.name, r.mukey && 'MUKEY ' + r.mukey].filter(Boolean).join(' · ') + ' — ' + fixed(r.share * 100, 0) + ' %'];
             case 'flood': return [t('eg.st.r.flood'), (r.sfha ? t('eg.st.r.sfha', { pct: fixed(r.share * 100, 0) }) : t('eg.st.r.nosfha')) + (r.atPoint ? ' · ' + t('eg.st.r.atpt', { z: r.atPoint }) : '') + (r.bfe ? ' · ' + t('eg.st.r.bfe', { v: fixed(r.bfe, 1) }) : '')];
             case 'missing': return [t('eg.st.k.' + r.kind), t('eg.st.r.missing')];
             case 'info-elevation': return [t('eg.st.r.elev'), fixed(r.value * (M() ? 1 : 3.28084), 1) + ' ' + (M() ? 'm' : 'ft')];
+            case 'info-spacing': return [t('eg.st.r.ground'), t('eg.st.r.groundv', { d: fixed(r.value * (M() ? 1 : 3.28084), 1), unit: M() ? 'm' : 'ft' })];
+            case 'info-chparcel': return [t('eg.st.ch.r.number'), r.value];
+            case 'info-chmuni': return [t('eg.st.ch.r.muni'), r.value];
+            case 'info-chparea': return [t('eg.st.ch.r.area'), areaText(r.value)];
+            case 'info-chflood': return [t('eg.st.ch.r.flood'), floodWords('', r.value) + ' · ' + r.value.day];
             case 'info-noelev': return [t('eg.st.r.elev'), t('eg.st.r.nodata')];
             case 'info-soil': return [t('eg.st.r.soilpt'), [r.value.symbol, r.value.name, 'MUKEY ' + r.value.mukey].join(' · ')];
             case 'info-nosoil': return [t('eg.st.r.soilpt'), t('eg.st.r.nodata')];
@@ -380,7 +459,7 @@ export function createEg(ctx) {
         out.append(el('div', { 'data-eg-st-climate': '' }, climate.block({ lat, lon, flood: Number.isFinite(fl?.bfe) ? { level: fl.bfe, unit: 'ft', source: 'FEMA NFHL base flood elevation, feet NAVD 88' } : null })));   // i18n-ignore: source name
       };
       kids.push(el('div', { className: 'cv-actions' }, btn(t('eg.st.add'), 'file-earmark-plus', () => pick.click(), 'data-eg-st-add'), btn(t('eg.st.clear'), 'x-circle', () => { siteLayers = []; drawList(); }, 'data-eg-st-clear'),
-        el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg-st-run': '', onclick: run }, t('eg.st.run'))), list, srcBox, status, out, keptBox,
+        el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg-st-run': '', onclick: run }, t('eg.st.run'))), list, srcBox, groundBox, status, out, keptBox,
       el('details', { className: 'cv-note' }, el('summary', {}, t('eg.st.sources')), el('ul', { className: 'cv-plainlist', 'data-eg-st-sources': '' }, ...SOURCES.map((s) => el('li', {}, el('strong', {}, s.name), ' — ' + s.region + ' · ' + s.licence + ' · ' + s.formats.join(', ') + ' · ' + s.where + (s.checked ? '' : ' · ' + t('eg.st.unchecked')))))));
       body.replaceChildren(...kids);
     }, { wide: true });

@@ -142,5 +142,64 @@ section('Numbering and one undo step');
   ok(PC.addPoints(p, []).why === 'none', 'nothing to place');
 }
 
+section('On the earth: geodetic direct and inverse (MW.1161)');
+{
+  const G = PC.GRS80;
+  let worstM = 0, worstAz = 0, n = 0;
+  const azs = [37, 123.4, 200, 300, 0.5, 90, 271, 45, 180, 333];
+  const lens = [1, 10, 100, 1000, 10000, 50000, 200000, 500000, 1000000, 2000000];
+  for (const lat of [0, 35, 60, -45]) for (let i = 0; i < 10; i++) {
+    const d = PC.geodeticDirect(lat, 10, azs[i], lens[i], G), v = d.ok && PC.geodeticInverse(lat, 10, d.lat, d.lon, G);
+    if (!v || !v.ok) continue;
+    n++;
+    worstM = Math.max(worstM, Math.abs(v.meters - lens[i]));
+    // the azimuth of a 1 m line is only as good as the coordinates' own 64-bit rounding (about 1e-9 m), so its bound is scaled by the length
+    worstAz = Math.max(worstAz, (Math.abs(((v.azimuth - azs[i] + 540) % 360) - 180) * Math.min(1, lens[i] / 100000)));
+  }
+  ok(n === 40 && worstM < 1e-4, 'direct then inverse returns the distance within 0.1 mm (40 lines, 1 m to 2,000 km)', { n, worstM });
+  ok(worstAz < 1e-9, 'and the azimuth within 1e-9 degrees (bound scaled for lines under 100 km)', worstAz);
+  const S = { a: 6378137, f: 0 };
+  const q = PC.geodeticDirect(0, 20, 0, (S.a * Math.PI) / 2, S), qi = PC.geodeticInverse(0, 20, 90, 20, S);
+  ok(q.ok && near(q.lat, 90, 1e-9) && qi.ok && near(qi.meters, (S.a * Math.PI) / 2, 1e-6), 'sphere: a quarter circle north ends at the pole', { q, qi });
+  const e = PC.geodeticInverse(0, 0, 0, 1, G);
+  ok(e.ok && near(e.meters, (G.a * Math.PI) / 180, 1e-4) && near(e.azimuth, 90, 1e-9), 'one degree of longitude on the equator', e);
+  const m = PC.geodeticInverse(0, 0, 1, 0, G);
+  ok(m.ok && near(m.meters, 110574.3, 1), 'one degree of meridian from the equator is 110,574.3 m', m);
+  ok(PC.geodeticInverse(0, 0, 0, 179.9999, G).why === 'antipodal' && PC.geodeticInverse(5, 5, 5, 5, G).meters === 0, 'nearly opposite points are refused; the same place is 0');
+  ok(PC.geodeticDirect(95, 0, 0, 1).why === 'input' && PC.geodeticDirect(0, 179.999, 90, 1000, G).lon < -179, 'a bad latitude is refused; the longitude wraps');
+  const E = PC.ellipsoidOf;
+  ok(E('+proj=utm +zone=14 +datum=WGS84 +units=m').f === 1 / 298.257223563 && E('+proj=lcc +ellps=GRS80 +units=us-ft').a === 6378137
+    && near(E('+proj=tmerc +a=6378137 +rf=298.257222101').f, 1 / 298.257222101, 1e-15) && near(E('+proj=merc +a=6378137 +b=6378137').f, 0, 1e-15)
+    && E('+proj=longlat +datum=NAD27').a === 6378206.4 && E('+proj=tmerc +ellps=nosuch') === null && E('+proj=tmerc +units=m') === null && E('+proj=tmerc +a=6378137') === null, 'the ellipsoid is read from the definition, or not at all');
+}
+
+section('A slope from a point to the ground (MW.1161)');
+{
+  const R = PC.slopeRatio;
+  ok(R('2:1') === 0.5 && R('50%') === 0.5 && R('-50%') === -0.5 && R('1:2') === 2 && R(' 4 : 1 ') === 0.25 && R('abc') === null && R('5') === null && R('0:1') === null, 'slope text: run:rise and percent');
+  const flat = () => 0;
+  const a = PC.slopeToGround({ x: 0, y: 0, z: 10 }, 0, R('2:1'), 'down', flat, { max: 1000 });
+  ok(a.ok && near(a.run, 20, 2e-6) && near(a.x, 20, 2e-6) && near(a.z, 0) && near(a.rise, -10), '2:1 down from 10 onto flat ground runs 20', a);
+  const e = PC.slopeToGround({ x: 0, y: 0, z: 10 }, 0, 0.5, 'either', flat, { max: 1000 });
+  ok(e.ok && e.up === false && near(e.run, 20, 2e-6), 'Either goes down from above', e);
+  const plane = (x, y) => 100 + 0.02 * x + 0.01 * y, th = Math.PI / 6;
+  // from (10, 20) at z0: z0 - 0.5 r = 100 + 0.02 (10 + r cos) + 0.01 (20 + r sin)
+  const z0 = 130, hand = (z0 - plane(10, 20)) / (0.5 + 0.02 * Math.cos(th) + 0.01 * Math.sin(th));
+  const b = PC.slopeToGround({ x: 10, y: 20, z: z0 }, th, 0.5, 'down', plane, { max: 500 });
+  ok(b.ok && near(b.run, hand, 2e-6) && near(b.z, plane(b.x, b.y), 1e-9), 'a tilted plane matches the hand formula', { b, hand });
+  const u = PC.slopeToGround({ x: 0, y: 0, z: -5 }, 0, 0.5, 'either', flat, { max: 1000 });
+  ok(u.ok && u.up && near(u.run, 10, 2e-6) && near(u.rise, 5), 'Either goes up from below', u);
+  const box = (x) => (x <= 8 && x >= -1 ? 0 : null);
+  const edge = PC.slopeToGround({ x: 0, y: 0, z: 10 }, 0, 0.5, 'down', box, { max: 1000 });
+  ok(edge.why === 'edge' && near(edge.run, 8, 1e-3), 'the edge comes first: said, with how far', edge);
+  const atEdge = PC.slopeToGround({ x: 0, y: 0, z: 3.9 }, 0, 0.5, 'down', box, { max: 1000 });
+  ok(atEdge.ok && near(atEdge.run, 7.8, 2e-6), 'a meeting just inside the edge is found', atEdge);
+  ok(PC.slopeToGround({ x: 0, y: 0, z: 10 }, 0, 0.5, 'up', flat, { max: 100 }).why === 'edge', 'up from above flat ground never meets it');
+  ok(PC.slopeToGround({ x: 0, y: 0, z: null }, 0, 0.5, 'down', flat, { max: 9 }).why === 'noz'
+    && PC.slopeToGround({ x: 0, y: 0, z: 0.0009 }, 0, 0.5, 'down', flat, { max: 9 }).why === 'on'
+    && PC.slopeToGround({ x: 0, y: 0, z: 1 }, 0, 0, 'down', flat, { max: 9 }).why === 'flat'
+    && PC.slopeToGround({ x: 100, y: 0, z: 1 }, 0, 0.5, 'down', box, { max: 9 }).why === 'off', 'refusals: no elevation, on the ground, zero slope, off the surface');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

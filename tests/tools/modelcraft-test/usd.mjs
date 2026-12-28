@@ -197,6 +197,8 @@ export async function run({ ok, section, APP, ROOT, models }) {
     ok(back2.report.removed === 1 && back2.file.defs.find((d) => d.id === 'root').insts.length === 0, 'a placement deleted elsewhere is gone');
   }
 
+  await yUp({ ok, section, APP });
+
   section('USD: someone else\'s scene');
   {
     const yup = `#usda 1.0
@@ -268,4 +270,59 @@ function firstDiff(a, b) {
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
   return 'differs at ' + i + ': …' + a.slice(Math.max(0, i - 50), i + 70) + ' ≠ …' + b.slice(Math.max(0, i - 50), i + 70);
+}
+
+/** MW.1695: a model saved Y up (viewers on phones) opens again exactly, the paint on the same face. */
+export async function yUp({ ok, section, APP }) {
+  const M = await import(path.join(APP, 'model.js'));
+  const U = await import(path.join(APP, 'usd-modelcraft.js'));
+  const L = await import(path.join(APP, 'usd/index.js'));
+  section('USD: saved Y up (MW.1695)');
+  const m = new M.Model();
+  m.change('L', () => {
+    const root = m.defs.get('root');
+    M.addPolygon(root, [[0, 0, 0], [2, 0, 0], [2, 1, 0], [0.8, 1, 0], [0.8, 4, 0], [0, 4, 0]], [0, 0, 1]);   // an L, symmetric in neither axis
+    M.pushPull(root, [...root.faces.keys()][0], 1);
+    const faces = [...root.faces.values()];
+    faces[2].color = '#ff0000';
+    const sel = [...root.faces.keys()].map((id) => ({ t: 'f', id }));
+    m.makeGroup(root, sel, 'group', 'Bracket');
+  });
+  const file = m.toJSON();
+  const inner = (j) => JSON.stringify(j.defs);
+  for (const format of ['usda', 'usdc', 'usdz']) {
+    const r = U.saveUsd(file, m, { format, name: 'l.modelcraft', up: 'y' });
+    const bytes = typeof r.data === 'string' ? new TextEncoder().encode(r.data) : r.data;
+    const stage = L.openStage('l.' + format, { read: (n) => (n === 'l.' + format ? bytes : null) });
+    const back = U.openUsd(bytes, { name: 'l.' + format });
+    ok(stage.meta.upAxis === 'Y' && back.report.edited === 0 && back.report.moved === 0 && back.report.removed === 0 && inner(back.file) === inner(file), format + ': Y up in the file, opens again with nothing changed (paint on the same face)');
+  }
+  // the box of the file's own points: height along Y; read as a stranger's file it is Z up again, the same box, not mirrored
+  const r = U.saveUsd(file, m, { format: 'usda', name: 'l.modelcraft', up: 'y' });
+  const z = U.saveUsd(file, m, { format: 'usda', name: 'l.modelcraft' });
+  const pointsOf = (data, frame) => {
+    const stage = L.openStage('s.usda', { read: (n) => (n === 's.usda' ? new TextEncoder().encode(data) : null) });
+    const out = [];
+    const walk = (prim) => { if (prim.typeName === 'Mesh') { const g = L.meshOf(prim), W = L.worldMatrix(prim), F = frame ? L.stageFrame(stage) : L.IDENTITY, T = L.mul(F, W); for (let k = 0; k < g.points.length; k += 3) out.push([0, 1, 2].map((i) => T[i] * g.points[k] + T[4 + i] * g.points[k + 1] + T[8 + i] * g.points[k + 2] + T[12 + i])); } for (const c of prim.children) walk(c); };
+    for (const c of stage.root.children) walk(c);
+    return out;
+  };
+  const span = (pts, a) => Math.max(...pts.map((p) => p[a])) - Math.min(...pts.map((p) => p[a]));
+  const raw = pointsOf(r.data, false);
+  ok(Math.abs(span(raw, 1) - 1) < 1e-6 && Math.abs(span(raw, 2) - 4) < 1e-6 && Math.abs(span(raw, 0) - 2) < 1e-6, 'the model\'s Z (1) lies along the file\'s Y, its Y (4) along −Z');
+  const a = pointsOf(r.data, true), b = pointsOf(z.data, true);
+  ok(a.length === b.length && a.every((p, i) => p.every((v, k) => Math.abs(v - b[i][k]) < 1e-6)), 'turned back by the reader: the same points as the Z-up file (no mirror)');
+  // a definition another program moved, in a Y-up file: the moved point is read back Z up
+  const layer = L.readUsda(r.data);
+  const geo = [...layer.specs.keys()].find((q) => q.endsWith('/Geometry.points'));
+  const pts = layer.specs.get(geo).fields.get('default').v;
+  const want = [pts[0], -pts[2], pts[1] + 0.25];   // the first point, moved up: the file's Y is the model's Z
+  pts[1] += 0.25;
+  const back = U.openUsd(new TextEncoder().encode(L.writeUsda(layer)), { name: 'l.usda' });
+  const mesh = back.file.defs.find((d) => d.mesh);
+  const m2 = new M.Model(); m2.load(back.file);
+  const p3 = [...m2.defs.values()].find((d) => d.mesh).mesh.toArrays().p;
+  let found = false;
+  for (let i = 0; i < p3.length; i += 3) if (want.every((v, k) => Math.abs(p3[i + k] - v) < 1e-6)) found = true;
+  ok(back.report.edited === 1 && !!mesh && found, 'a point moved up in the Y-up file opens moved up in Z');
 }

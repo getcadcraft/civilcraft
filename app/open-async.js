@@ -110,7 +110,7 @@ function packBlocks(blocks) {
         tr.push(resolved.buffer);
       }
       const j = joinIds(b.faces);
-      out.push({ kind: 'Faces', hidden: b.hidden, n: b.faces.length, words: j === null ? b.faces : null, wordsJoined: j, resolved, against: resolved ? k - 1 : -1 });
+      out.push({ kind: 'Faces', hidden: b.hidden, flags: b.flags, n: b.faces.length, words: j === null ? b.faces : null, wordsJoined: j, resolved, against: resolved ? k - 1 : -1 });
     }
   });
   return { out, tr };
@@ -344,7 +344,7 @@ export async function readLandXmlListsAsync(file, { onStage = null } = {}) {
       blocks.push({ kind: 'Pnts', pts, ids: b.ids || (b.n ? b.idsJoined.split('\u0000') : []) });
     } else {
       let faces = b.words;
-      blocks.push({ kind: 'Faces', hidden: b.hidden, get faces() { return faces || (faces = b.n ? b.wordsJoined.split('\u0000') : []); }, resolved: b.resolved, against: b.against });
+      blocks.push({ kind: 'Faces', hidden: b.hidden, flags: b.flags || [], get faces() { return faces || (faces = b.n ? b.wordsJoined.split('\u0000') : []); }, resolved: b.resolved, against: b.against });
     }
   }
   return { rest: d.rest, cut: { rest: d.rest, blocks, tag: d.tag } };

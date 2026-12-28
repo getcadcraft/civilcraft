@@ -61,3 +61,7 @@ Check some numbers. At station 0 the line is 12 ft right and at elevation 100 - 
 - **Ask it** for a station, an elevation or a point, like any alignment: it is listed in the Project browser under its parent and in the Corridors group.
 - **Delete the parent** and CivilCraft asks first: the parent and all of its offset alignments go together, in one undo step. Cancel keeps everything.
 - It is saved in the project file. Older versions of CivilCraft open such a file and read the parent as before.
+
+## Stations, stroking and styles
+
+The buttons beside **From station** and **To station** take the station from a click on the plan. **Stroking interval** sets how often the line gives a point to surfaces and templates. The element styles **Pavement edge**, **Pavement crown** and **Pavement seam** say what the line is for construction.

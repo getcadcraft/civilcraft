@@ -80,9 +80,10 @@ export function sheetWindow(extents, { paper = 'tabloid', landscape = true, scal
   return { minX: cx - hw, maxX: cx + hw, minY: cy - hh, maxY: cy + hh };
 }
 
-export function planSheet(scene, { extents, paper = 'tabloid', landscape = true, scale, title = t('plot.title'), units = 'ft', notes = [], hidden = new Set(), images = [] }) {
+export function planSheet(scene, { extents, paper = 'tabloid', landscape = true, scale, title = t('plot.title'), units = 'ft', notes = [], hidden = new Set(), images = [], block = 0 }) {
   const P = orient(paperBy(paper), landscape);
-  const frame = { x0: MARGIN, y0: MARGIN + TITLE_H, x1: P.w - MARGIN, y1: P.h - MARGIN };
+  // MW.1682: block > 0 (the site plan set only) keeps a column of that width (mm) at the right for the caller's own title block: no title strip, no north arrow, no scale bar
+  const frame = block > 0 ? { x0: MARGIN, y0: MARGIN, x1: P.w - MARGIN - block, y1: P.h - MARGIN } : { x0: MARGIN, y0: MARGIN + TITLE_H, x1: P.w - MARGIN, y1: P.h - MARGIN };
   const s = scale.mmPerUnit;
   const cx = (extents.minX + extents.maxX) / 2, cy = (extents.minY + extents.maxY) / 2;
   const ox = (frame.x0 + frame.x1) / 2 - cx * s, oy = (frame.y0 + frame.y1) / 2 - cy * s;
@@ -102,6 +103,7 @@ export function planSheet(scene, { extents, paper = 'tabloid', landscape = true,
     else if (it.kind === 'text') texts.push({ color, ...tx(it), h: it.mm, rot: it.rot || 0, text: it.text, align: it.align, middle: it.middle });
   }
   strokes.push(...markers);   // over the linework
+  if (block > 0) return { w: P.w, h: P.h, name: title, clip: frame, fills, strokes, points, texts, chrome: [], chromeTexts: [], images: [], block: { x0: frame.x1, y0: MARGIN, x1: P.w - MARGIN, y1: P.h - MARGIN }, tx };
   // title strip and frame
   const ink = '#000000', chrome = [];
   chrome.push({ color: ink, width: 0.5, pts: [{ x: frame.x0, y: MARGIN }, { x: frame.x1, y: MARGIN }, { x: frame.x1, y: frame.y1 }, { x: frame.x0, y: frame.y1 }], closed: true });

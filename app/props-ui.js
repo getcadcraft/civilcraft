@@ -25,7 +25,7 @@ import { bearingBetween, setTangent, copyOf, translate, rotate } from './snap.js
 import { slopeInput, sidesBlock } from './sides-ui.js';
 import { polyArea, pointInPoly } from './tin.js';
 import { cleanSides } from './sides.js';
-import { autoInverts } from './pipes.js';
+import { autoInverts, setPipeSlope, setPipeLength } from './pipes.js';
 import { editPoint } from './point-edit.js';
 import * as AD from './apply-draft.js';   // 0.15 FX.1088: pads and corridors wait for Apply
 import { applyBar } from './apply-draft-ui.js';
@@ -314,6 +314,7 @@ export function mountProps(ctx) {
     const al = ctx.project.alignment(a), out = [];
     if (!al.ok) return out;
     out.push(...coFold(a, corridorProps(a)));   // 0.13.2 #2564: the offset assemblies section is a fold, closed until opened
+    if ((ctx.project.state.featureTemplates || []).some((x) => x.line === a.id)) { const lf = ctx.project.lineAsFeature(a.id); if (lf) out.push(...tpUi.featureBlock(lf)); }   // s-3311: feature templates made along this alignment (Quick feature template)
     if (!a.rail?.on) out.push(...tpUi.moreCorridors(a, eg().surface ? graded() : { items: ctx.project.standInCorridors() }));   // 0.9 SU.1110: more corridors on this alignment
     return out;
   }
@@ -592,7 +593,7 @@ export function mountProps(ctx) {
         ...row(t('dr.c.corners'), String(d.pts.length))));
     }
     // s-3037: element styles of the pad's top, daylight and wall lines (drawn at once: nothing to re-grade)
-    out.push(styleControls(el, ctx.project.state, d, [{ key: 'es', label: t('es.pad.top'), types: ['Pad top'] }, { key: 'esDay', label: t('es.pad.day'), types: ['Pad daylight'] }, { key: 'esWall', label: t('es.pad.wall'), types: ['Linear feature'] }],
+    out.push(styleControls(el, ctx.project.state, d, [{ key: 'es', label: t('es.pad.top'), types: ['Pad top'] }, { key: 'esDay', label: t('es.pad.day'), types: ['Pad daylight'] }, { key: 'esWall', label: t('es.pad.wall'), types: ['Pad wall'] }],
       (label, fn) => ctx.project.change(label, () => { const p = findPad(d.id); fn(p); if (p.pend) fn(p.pend); }, { keys: ctx.project.keysOf('pads', d.id) }), 'pad-es'));
     out.push(...applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: [d0], key: 'pad-' + d.id, missing: () => [],   // 0.15 FX.1088: one re-grade, one undo step, for everything waiting on this pad
       apply: () => { applyPad(ctx.project, d.id, t('ap.undo.pad')); say(t('ap.applied', { names: d.name })); },
@@ -689,16 +690,27 @@ export function mountProps(ctx) {
     const ppName = (v) => { ctx.project.change(t('cv.undo.pp.rename'), () => { findPipe(p.id).name = v.trim().slice(0, 60) || t('dr.r.pipe'); }, { keys: ['k:network'] }); };
     const ppDia = (v) => { const z = Number(v); if (!(z > 0)) return false; ctx.project.change(t('cv.undo.pp.size'), () => { findPipe(p.id).dia = z; }, { keys: ['k:network'] }); };
     const ppInv = (k, label) => (v) => { const z = Number(v); if (!Number.isFinite(z) || v === '') return false; ctx.project.change(label, () => { findPipe(p.id)[k] = z; }, { keys: ['k:network'] }); };
+    const lenIn = info ? fixed(info.len, 2).replace(/,/g, '') : '', slopeIn = info?.slope !== null && info?.slope !== undefined ? pct(info.slope) : '';
+    // a typed slope moves the lower invert; a typed length moves the lower structure (pipes.js). One undo step each
+    const ppRun = (label, r) => {
+      if (!r.net) { say(t('pipes.e.' + r.problem, { name: p.name, other: r.other?.name || '' })); return false; }
+      ctx.project.change(label, () => {
+        const q = findPipe(p.id), nq = r.net.pipes.find((x) => x.id === p.id), s = findStruct(p.to), ns = r.net.structures.find((x) => x.id === p.to);
+        q.invDn = nq.invDn; if (s && ns) { s.x = ns.x; s.y = ns.y; }
+      }, { keys: ['k:network'] });
+    };
+    const ppSlope = (v) => { const z = Number(String(v).replace('%', '').trim()); if (!Number.isFinite(z) || String(v).replace('%', '').trim() === '') return false; if (slopeIn && String(v).trim() === slopeIn) return true; return ppRun(t('cv.undo.pp.slope'), setPipeSlope(net(), p.id, z)); };
+    const ppLen = (v) => { const z = Number(v); if (String(v).trim() === '' || !Number.isFinite(z)) return false; if (String(v).trim() === lenIn) return true; return ppRun(t('cv.undo.pp.length'), setPipeLength(net(), p.id, z, units())); };
     const a = findStruct(p.from), b = findStruct(p.to);
-    const fromTo = (a?.name || '?') + ' → ' + (b?.name || '?'), lenT = info ? fixed(info.len, 2) + ' ' + U.short : '—';
-    const slopeT = info?.slope !== null && info?.slope !== undefined ? pct(info.slope) : '—', coverT = info?.cover !== null && info?.cover !== undefined ? fixed(info.cover, 2) + ' ' + U.short : '—';
+    const fromTo = (a?.name || '?') + ' → ' + (b?.name || '?');
+    const coverT = info?.cover !== null && info?.cover !== undefined ? fixed(info.cover, 2) + ' ' + U.short : '—';
     if (window.ccPropGrid) {
       const C = t('dr.r.pipe');
       out.push(propGrid('pipe', C, [gridRow('name', C, t('fl.props.name'), p.name, { maxLength: 60 }), roRow('fromto', C, t('cv.pp.fromto'), fromTo),
         gridRow('dia', C, t('cv.diameter') + ' (' + diaU().name + ')', p.dia),
         gridRow('invUp', C, t('cv.pp.up') + ' (' + U.short + ')', Number.isFinite(p.invUp) ? fixed(p.invUp, 2) : ''), gridRow('invDn', C, t('cv.pp.dn') + ' (' + U.short + ')', Number.isFinite(p.invDn) ? fixed(p.invDn, 2) : ''),
-        roRow('length', C, t('fl.props.length'), lenT), roRow('slope', C, t('cv.pp.slope'), slopeT), roRow('cover', C, t('cv.net.mincover'), coverT)],
-      { name: { fn: ppName }, dia: { fn: ppDia, calc: true }, invUp: { fn: ppInv('invUp', t('cv.pp.up')), calc: true }, invDn: { fn: ppInv('invDn', t('cv.pp.dn')), calc: true } }));
+        gridRow('length', C, t('fl.props.length') + ' (' + U.short + ')', lenIn), gridRow('slope', C, t('cv.pp.slope'), slopeIn), roRow('cover', C, t('cv.net.mincover'), coverT)],
+      { name: { fn: ppName }, dia: { fn: ppDia, calc: true }, invUp: { fn: ppInv('invUp', t('cv.pp.up')), calc: true }, invDn: { fn: ppInv('invDn', t('cv.pp.dn')), calc: true }, length: { fn: ppLen, calc: true }, slope: { fn: ppSlope } }));
     } else {
       const nm = el('input', { type: 'text', className: 'cv-input', id: 'cv-pp-name', value: p.name, maxLength: 60 });
       nm.addEventListener('change', () => ppName(nm.value));
@@ -709,10 +721,12 @@ export function mountProps(ctx) {
         ...row(t('cv.diameter'), el('div', { className: 'cv-row' }, numInput(p.dia, ppDia, { id: 'cv-pp-dia', min: 1 }), el('span', { className: 'cv-unit' }, diaU().name)), 'cv-pp-dia'),
         ...row(t('cv.pp.up'), el('div', { className: 'cv-row' }, inv('invUp', t('cv.pp.up'), 'cv-pp-up'), el('span', { className: 'cv-unit' }, U.short)), 'cv-pp-up'),
         ...row(t('cv.pp.dn'), el('div', { className: 'cv-row' }, inv('invDn', t('cv.pp.dn'), 'cv-pp-dn'), el('span', { className: 'cv-unit' }, U.short)), 'cv-pp-dn'),
-        ...row(t('fl.props.length'), lenT), ...row(t('cv.pp.slope'), slopeT), ...row(t('cv.net.mincover'), coverT)));
+        ...row(t('fl.props.length'), el('div', { className: 'cv-row' }, numInput(lenIn, ppLen, { id: 'cv-pp-len' }), el('span', { className: 'cv-unit' }, U.short)), 'cv-pp-len'),
+        ...row(t('cv.pp.slope'), numInput(slopeIn, ppSlope, { id: 'cv-pp-slope', calc: false }), 'cv-pp-slope'), ...row(t('cv.net.mincover'), coverT)));
     }
     const probs = (chk?.problems || []).filter((x) => x.id === p.id);
     out.push(probs.length ? el('div', { className: 'cv-report is-error' }, el('ul', {}, ...probs.map((x) => el('li', {}, x.msg)))) : el('p', { className: 'cv-note' }, t('cv.pp.ok')));
+    out.push(el('p', { className: 'cv-note', 'data-pp-edit-note': '' }, t('cv.pp.edit.note', { name: b?.name || '?' })));
     { const mat = drUi.rulesets.pipeMaterial(p, net(), (v) => ctx.project.change(t('rs.undo.mat'), () => { const q = findPipe(p.id); if (v) q.mat = v; else delete q.mat; }, { keys: ['k:network'] })); if (mat.length) out.push(el('div', { className: 'cv-props' }, ...mat)); }   // 0.11 SU.1937b
     out.push(...(net().type === 'sanitary' ? seUi.pipeRows(p) : drUi.pipeRows(p)));   // 0.4 V19/V20; 0.6 LC.16 S1
     out.push(el('div', { className: 'cv-actions' },

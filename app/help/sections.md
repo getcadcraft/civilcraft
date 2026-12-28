@@ -27,6 +27,8 @@ Open it with {{ui:Section view}} in the alignment's **Properties**, {{ui:Section
 - **Larger:** the arrows button in the bar makes the section view fill the drawing area ({{key:Esc}} or the button brings it back), and dragging the thin edge above it sets your own height (see [Design a vertical profile](topic:profile)).
 - **Zoom and pan:** the wheel zooms about the pointer, and dragging moves the view. {{ui:Fit}} (or {{key:F}}, or a double click) fits the whole section again.
 
+Where a parcel side, or a line with a right of way or property line style, crosses a sample line, the section shows a tick on the existing ground with **R/W** or **P/L** above it, in the view and on section sheets. A parcel made by **Right of way** shows R/W; other parcels show P/L, and easement parcels show nothing. To change it, select the parcel and set **In cross sections** in Properties. An existing ground surface is needed.
+
 ## Measure in a section
 
 1. Click {{ui:Measure}} in the section bar, or press {{key:M}}. The hint says "Click the first point, then the second."

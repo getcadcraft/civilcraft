@@ -119,8 +119,8 @@ try {
 
   // ---- one bending schedule over the whole structure ----
   await page.click('[data-tab="bending"]'); await settle();
-  const sched = await dc(() => ({ rows: window.detailcraft.schedule.rows.length, rc: window.detailcraft.schedule.rcRows.length, table: document.querySelectorAll('[data-report] tbody tr').length }));
-  ok(sched.rc > 5 && sched.table === sched.rows + 1, 'the Bending schedule tab lists every bar mark of the structure (' + sched.rows + ' + total)', JSON.stringify(sched));
+  const sched = await dc(() => ({ rows: window.detailcraft.schedule.rows.length, rc: window.detailcraft.schedule.rcRows.length, sizes: new Set(window.detailcraft.schedule.rows.map((r) => r.bar)).size, table: document.querySelectorAll('[data-report] tbody tr').length }));
+  ok(sched.rc > 5 && sched.table === sched.rows + sched.sizes + 1, 'the Bending schedule tab lists every bar mark of the structure (' + sched.rows + ' + ' + sched.sizes + ' size totals + total)', JSON.stringify(sched));
   const csv = fs.readFileSync(await download(() => dc(() => window.detailcraft.act('bending'))), 'utf8');
   ok(/\d+B1/.test(csv) && /\d+C1/.test(csv) && /\d+S1/.test(csv) && /\d+W1/.test(csv), 'the bending schedule CSV carries B, C, S and W marks');
 

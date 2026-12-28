@@ -67,7 +67,7 @@ try {
   // a profile to list
   await E((id) => window.civilcraft.project.change('pvis', (s) => { s.alignments.find((a) => a.id === id).pvis = [{ sta: 0, z: 12, L: 0 }, { sta: 127, z: 13, L: 0 }]; }), al?.id); await wait();
   if (al) { await select({ kind: 'alignment', id: al.id }); await pickExisting('al-es'); await pickFirst('[data-al-es-es]'); ok((await state('alignments'))[0].existing === true, 'alignment: existing element'); ok(await page.locator('[data-prof-es]').count() > 0, 'the profiles list has an element style per profile'); await shot('02-alignment'); }
-  if (pad) { await select({ kind: 'pad', id: pad.id }); await pickExisting('pad-es'); for (const k of ['es', 'esday', 'eswall']) ok(await page.locator('[data-pad-es-' + k + ']').count() === 1, 'pad: the ' + k + ' dropdown'); await pickFirst('[data-pad-es-esday]'); ok(!!(await state('pads'))[0].esDay, 'pad: the daylight line style is kept'); await shot('03-pad'); }
+  if (pad) { await select({ kind: 'pad', id: pad.id }); await pickExisting('pad-es'); for (const k of ['es', 'esday', 'eswall']) ok(await page.locator('[data-pad-es-' + k + ']').count() === 1, 'pad: the ' + k + ' dropdown'); await pickFirst('[data-pad-es-esday]'); ok(await page.locator('[data-pad-es-eswall]').evaluate((x) => [...x.options].map((o) => o.value).join()) === ',Wall', 'the pad wall line takes Pad wall styles');  ok(!!(await state('pads'))[0].esDay, 'pad: the daylight line style is kept'); await shot('03-pad'); }
   if (par) { await select({ kind: 'parcel', id: par.id }); ok(await page.locator('[data-pc-es-styles]').count() === 1, 'parcel Properties has the element style controls'); await pickExisting('pc-es'); await pickFirst('[data-pc-es-es]'); ok((await state('parcels'))[0].existing === true, 'parcel: existing element'); await shot('04-parcel'); }
 
   console.log('\n2. the surface display dropdowns and preferences');
@@ -87,6 +87,10 @@ try {
   console.log('\n3. the Element styles panel');
   await cmd('element-styles');
   ok(await page.locator('[data-es-panel]').count() === 1, 'the panel opens');
+  await page.locator('[data-es-cat]').selectOption('template'); await page.locator('[data-es-name]').selectOption('Curb top back'); await wait();
+  ok((await page.locator('[data-es-f-class]').inputValue()) === 'Civil-Site-TemplateFeature-CurbTopBack', 'the classification of a template feature');
+  await page.locator('[data-es-type]').selectOption('Template feature'); await shot('06b-class');
+  await page.locator('[data-es-cat]').selectOption('all');
   await page.selectOption('[data-es-cat]', 'linear'); await wait(200);
   await page.selectOption('[data-es-name]', 'Default'); await wait(200);
   await page.check('[data-es-own-color]'); await wait();
@@ -111,6 +115,15 @@ try {
   if (await newBtn.count()) {
     await newBtn.click(); await page.waitForSelector('[data-tpl-editor][open]');
     ok(await page.locator('[data-tpl-ptes]').count() >= 1 && await page.locator('[data-tpl-ptex]').first().inputValue() === 'no', 'template points: style and Existing (No)');
+    // s-3194: template feature styles on points, no Kind column on components, the style says the kind
+    const opts = (sel) => page.locator(sel).first().evaluate((x) => [...x.options].map((o) => o.value));
+    ok((await opts('[data-tpl-ptes]')).includes('Curb flowline') && !(await opts('[data-tpl-ptes]')).includes('Sidewalk ramp'), 'template points take Template feature styles');
+    if (!(await page.locator('[data-tpl-ces]').count())) { await page.locator('[data-tpl-cadd]').click(); await wait(); }
+    ok(!/\bKind\b/.test(await page.locator('[data-tpl-comps] thead').innerText()), 'the components table has no Kind column');
+    await page.locator('[data-tpl-ces]').first().selectOption('Base'); await wait();
+    await page.locator('[data-tpl-ces]').first().selectOption(''); await wait();
+    ok((await page.locator('[data-tpl-ces]').first().evaluate((x) => x.options[0].textContent)) === 'Default (Base)', 'a picked style sets the kind, and Default names it', await page.locator('[data-tpl-ces]').first().evaluate((x) => x.options[0].textContent));
+    await shot('08b-components');
     await page.locator('[data-tpl-codelist]').click(); await page.waitForSelector('[data-codelist-dialog][open]');
     await page.click('[data-codelist-add]'); await page.locator('[data-codelist-rows] input').fill('P1');
     await page.locator('[data-codelist-rows] select').last().selectOption('yes'); await page.click('[data-codelist-save]'); await wait();

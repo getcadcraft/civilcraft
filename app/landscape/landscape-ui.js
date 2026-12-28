@@ -17,7 +17,7 @@
  * simple round masses through the IFC/3D export, never a scatter.
  */
 
-import { readPlants, plantsFromCsv, plantsToCsv, search, displayName, sizeOf, TYPES, LIGHT, WATER, mergeLists, supplyLabel } from './plants.js';
+import { readPlants, plantsFromCsv, plantsToCsv, search, displayName, sizeOf, yearsOf, yearsRange, planStage, STAGES, STAGE_APPROX, TYPES, LIGHT, WATER, mergeLists, supplyLabel } from './plants.js';
 import { loadPlants, loadDefaultCollection } from './plants-live.js';   // 0.8 LD.1
 import { splitMenus } from '../split-menu.js';
 import { LABEL_STYLES } from './plant-labels.js';   // 0.13 FX.721
@@ -190,7 +190,7 @@ export function createLandscape(ctx) {
       menuItem('ls-freeform-open', t('ls.tb.freeform'), t('ls.tb.freeform.title')),
       menuItem('ls-sheets', t('ls.tb.sheets'), t('ls.tb.sheets.title')),
       menuItem('ls-ifc', t('ls.tb.ifc'), t('ls.tb.ifc.title')),
-      menuItem('ls-size', t('ls.tb.size'), t('ls.tb.size.title'), 'menuitemcheckbox'),
+      menuItem('ls-size', t('ls.tb.size'), t('ls.tb.size.title')),
       menuItem('ls-labels', t('ls.tb.labels'), t('ls.tb.labels.title'), 'menuitemcheckbox')));
   more.addEventListener('toggle', () => { if (more.open) updateTools(); });
   const lsGroup = el('div', { className: 'cv-tool-group', role: 'group', 'aria-label': 'Landscape', dataset: { lsGroup: '', tbKey: 'Landscape' }, hidden: true },   // i18n-ignore: the group's key
@@ -268,6 +268,7 @@ export function createLandscape(ctx) {
         [t('ls.pl.f.type'), t('ls.type.' + sp.type) + (sp.foliage ? ', ' + t('ls.fol.' + sp.foliage) : '')],
         [t('ls.pl.f.mature'), t('ls.pl.hs', { h: m.h, s: m.s })],
         [t('ls.pl.f.planting'), t('ls.pl.hs', { h: p.h, s: p.s }) + (sp.container ? ' · ' + sp.container : '')],   // i18n-ignore: a separator
+        ...['young', 'established'].map((k) => { const z = sizeOf(sp, k); return [t('ls.stage.' + k), sp.size.plant ? t('ls.stage.fact', { h: z.h, s: z.s, n: yearsOf(sp, k) }) : '']; }),
         [t('ls.pl.f.spacing'), sp.spacing != null ? sp.spacing + ' m' : ''],
         [t('ls.pl.f.zone'), sp.zone ? `${sp.zone.min}–${sp.zone.max}` : ''],
         [t('ls.pl.f.light'), sp.light.map((x) => t('ls.light.' + x)).join(', ')],
@@ -300,6 +301,11 @@ export function createLandscape(ctx) {
         d.addEventListener('change', () => edit(t('ls.undo.lblstyle'), (l) => { if (d.value === 'text') delete l.labelStyle; else l.labelStyle = d.value; }));
         return [el('label', { for: 'cv-ls-dstyle', title: t('ls.lbl.default.title') }, t('ls.lbl.default')), d];
       })()),
+      (() => {   // saved with the project; absent = yes
+        const c = el('input', { type: 'checkbox', checked: LS().planMature !== false, 'data-ls-planmature': '' });
+        c.addEventListener('change', () => { edit(t('ls.undo.planmature'), (l) => { if (c.checked) delete l.planMature; else l.planMature = false; }); ctx.refresh(); });
+        return el('label', { className: 'cv-check', title: t('ls.plan.mature.title') }, c, ' ', t('ls.plan.mature'));
+      })(),
       el('div', { className: 'cv-props' }, el('label', { for: 'cv-ls-q' }, t('ls.pl.search')), q,
         ...sel('cv-ls-type', t('ls.pl.f.type'), TYPES.map((x) => [x, t('ls.type.' + x)]), 'type'),
         ...sel('cv-ls-light', t('ls.pl.f.light'), LIGHT.map((x) => [x, t('ls.light.' + x)]), 'light'),
@@ -366,7 +372,6 @@ export function createLandscape(ctx) {
       const c = b.dataset.cmd, mi = b.getAttribute('role') === 'menuitemcheckbox';
       if (TOOLS.includes(c)) b.setAttribute('aria-pressed', String(ctx.tool() === c));
       if (c === 'landscape') b.setAttribute(mi ? 'aria-checked' : 'aria-pressed', String(on));
-      if (c === 'ls-size') b.setAttribute('aria-checked', String(LS().show === 'plant'));
       if (c === 'ls-labels') b.setAttribute('aria-checked', String(LS().labels !== false));
       if (c === 'ls-schedule' || c === 'ls-ifc' || c === 'ls-sheets') b.disabled = !hasPlanting();
     }
@@ -414,7 +419,7 @@ export function createLandscape(ctx) {
       case 'ls-ifc': exportIfc(); return true;
       case 'ls-sheets': sheetsDialog(); return true;
       case 'ls-freeform-open': if (!on) setActive(true); ff.command(c); return true;
-      case 'ls-size': P().change(t('ls.undo.size'), (s) => { if (!s.landscape) s.landscape = emptyLandscape(); s.landscape.show = s.landscape.show === 'plant' ? 'mature' : 'plant'; }); ctx.say(t(LS().show === 'plant' ? 'ls.size.plant' : 'ls.size.mature')); ctx.refresh(); return true;
+      case 'ls-size': stageDialog(); return true;
       case 'ls-labels': P().change(t('ls.undo.labels'), (s) => { if (!s.landscape) s.landscape = emptyLandscape(); s.landscape.labels = s.landscape.labels === false; }); ctx.refresh(); return true;
       default: return false;
     }
@@ -573,6 +578,31 @@ export function createLandscape(ctx) {
     return true;
   }
 
+  // ---- "Show planting at": one choice for the project (saved with it): the 3D view, pictures and exports ----
+  function stageDialog() {
+    const id = 'cv-ls-stage', cur = LS().show || 'mature', idx = index();
+    const used = [...new Set([...LS().plants, ...LS().hedges, ...[...LS().beds, ...(LS().areas || [])].flatMap((b) => b.mix)].map((x) => x.key))].map((k) => idx.get(k)).filter(Boolean);
+    const label = (k) => {
+      const r = STAGE_APPROX[k] ? yearsRange(used, k) : null;
+      return !STAGE_APPROX[k] ? t('ls.stage.' + k) : r ? t('ls.stage.approx', { stage: t('ls.stage.' + k), n: r.min === r.max ? r.min : r.min + '–' + r.max }) : t('ls.stage.estimate', { stage: t('ls.stage.' + k) });
+    };
+    const select = el('select', { className: 'select-cc', 'data-ls-stage': '', 'aria-labelledby': id + '-h' }, ...STAGES.map((k) => el('option', { value: k, selected: k === cur }, label(k))));
+    const dlg = el('dialog', { className: 'cv-dialog', 'aria-labelledby': id + '-h' },
+      el('div', { className: 'cv-dlg' },
+      el('div', { className: 'dlg-head-cc' }, el('h2', { className: 'cv-h', id: id + '-h' }, t('ls.tb.size'))),
+      el('div', { className: 'dlg-body-cc' }, select, el('p', { className: 'cv-note' }, t('ls.stage.note'))),
+      el('div', { className: 'dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-ls-stage-close': '', onclick: () => dlg.close() }, t('ls.close')))));
+    select.addEventListener('change', () => {
+      const v = select.value;
+      P().change(t('ls.undo.size'), (s) => { if (!s.landscape) s.landscape = emptyLandscape(); s.landscape.show = v; });
+      ctx.say(t('ls.stage.set', { stage: t('ls.stage.' + v) }));
+      ctx.refresh();
+    });
+    dlg.addEventListener('close', () => { dlg.remove(); ctx.refocus(); });
+    root.append(dlg);
+    dlg.showModal();
+  }
+
   // ---- the schedule and the IFC ----
   function scheduleDialog() {
     const sch = schedule(LS(), index(), U(), lang());
@@ -585,12 +615,12 @@ export function createLandscape(ctx) {
       el('p', { className: 'cv-note' }, t('ls.sch.lede', { n: sch.total, k: sch.rows.length })),
       el('div', { className: 'cv-ls-schwrap' }, el('table', { className: 'cv-groups', 'data-ls-sch-table': '' },
         el('thead', {}, el('tr', {}, ...rows[0].map((h) => el('th', { scope: 'col' }, h)))),
-        el('tbody', {}, ...rows.slice(1).map((r) => el('tr', {}, ...r.map((c, i) => el('td', { className: i >= 3 && i !== 5 ? 'num' : '' }, String(c)))))),
-        el('tfoot', {}, el('tr', {}, el('th', { scope: 'row', colSpan: 6 }, t('ls.sch.total')), el('td', { className: 'num' }, String(sch.total)))))),
+        el('tbody', {}, ...rows.slice(1).map((r) => el('tr', {}, ...r.map((c, i) => el('td', { className: i >= 3 && i !== r.length - 3 ? 'num' : '' }, String(c)))))),
+        el('tfoot', {}, el('tr', {}, el('th', { scope: 'row', colSpan: rows[0].length - 1 }, t('ls.sch.total')), el('td', { className: 'num' }, String(sch.total)))))),
       sch.missing.length ? el('p', { className: 'cv-report is-error' }, t('ls.sch.missing', { keys: sch.missing.join(', ') })) : ''),
       el('div', { className: 'cv-dlg-foot' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ls-sch-csv': '', onclick: () => { ctx.download(new TextEncoder().encode('﻿' + scheduleCsv(sch)), ctx.fileStem() + '-plant-schedule.csv', 'text/csv'); ctx.say(t('ls.sch.saved')); } }, t('ls.sch.csv')),   // i18n-ignore: a file name ending
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ls-sch-xlsx': '', onclick: async () => { const { writeXlsx } = await import('./xlsx.js'); const bytes = await writeXlsx([{ name: t('ls.sch.sheet'), cols: [28, 24, 12, 12, 12, 14, 10], rows: rows.map((r, i) => (i ? r : r.map((h) => ({ v: h, s: 'head' })))), freeze: 1 }], { title: t('ls.sch.head') }); ctx.download(bytes, ctx.fileStem() + '-plant-schedule.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); ctx.say(t('ls.sch.saved')); } }, t('ls.sch.xlsx')),   // i18n-ignore: a file name ending
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ls-sch-xlsx': '', onclick: async () => { const { writeXlsx } = await import('./xlsx.js'); const bytes = await writeXlsx([{ name: t('ls.sch.sheet'), cols: [28, 24, 12, 12, 12, 14, 12, 10], rows: rows.map((r, i) => (i ? r : r.map((h) => ({ v: h, s: 'head' })))), freeze: 1 }], { title: t('ls.sch.head') }); ctx.download(bytes, ctx.fileStem() + '-plant-schedule.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); ctx.say(t('ls.sch.saved')); } }, t('ls.sch.xlsx')),   // i18n-ignore: a file name ending
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ls-sch-qty': '', onclick: () => { ctx.download(new TextEncoder().encode(JSON.stringify(withHard(scheduleQuantities(sch, { project: P().state.name })), null, 2)), ctx.fileStem() + '-plants.quantities.json', 'application/json'); ctx.say(t('ls.sch.qty.saved')); } }, t('ls.sch.qty')),   // i18n-ignore: a file name ending
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-ls-sch-close': '', onclick: () => dlg.close() }, t('ls.close')))));
     dlg.addEventListener('close', () => { dlg.remove(); ctx.refocus(); });
@@ -684,7 +714,7 @@ export function createLandscape(ctx) {
     }
     c2d.save();
     if (tool === 'ls-plant' && cu && index().has(cur)) {   // the plant's spread under the pointer
-      const sp = index().get(cur), r = sizeOf(sp, LS().show || 'mature').s / 2 / um();
+      const sp = index().get(cur), r = sizeOf(sp, planStage(LS().show, LS().planMature !== false)).s / 2 / um();
       const a = toScreen(cu.x, cu.y), b = toScreen(cu.x + r, cu.y);
       c2d.strokeStyle = C.green || C.action; c2d.setLineDash([4, 3]); c2d.lineWidth = 1.5;
       c2d.beginPath(); c2d.arc(a.x, a.y, Math.max(2, Math.abs(b.x - a.x)), 0, 2 * Math.PI); c2d.stroke();
@@ -693,7 +723,7 @@ export function createLandscape(ctx) {
       const it = find(sel.kind.slice(3), sel.id);
       c2d.strokeStyle = C.action; c2d.lineWidth = 2.5; c2d.setLineDash([]);
       if (it && sel.kind === 'ls-plant') {
-        const sp = index().get(it.key), r = sp ? sizeOf(sp, LS().show || 'mature').s / 2 / um() : 1;
+        const sp = index().get(it.key), r = sp ? sizeOf(sp, planStage(LS().show, LS().planMature !== false)).s / 2 / um() : 1;
         const a = toScreen(it.x, it.y), b = toScreen(it.x + r, it.y);
         c2d.beginPath(); c2d.arc(a.x, a.y, Math.max(4, Math.abs(b.x - a.x)), 0, 2 * Math.PI); c2d.stroke();
       } else if (it) {

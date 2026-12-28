@@ -54,7 +54,10 @@ Click a structure or pipe with {{ui:Select}} to see it in the right panel.
 
 **Type**: choose one of the network's structure types (below), or none for a round structure of its own diameter.
 
-**Pipe**: **Name**, the structures it runs between, **Diameter**, **Upper invert**, **Lower invert**, then **Length**, **Slope** and **Least cover**.
+**Pipe**: **Name**, the structures it runs between, **Diameter**, **Upper invert**, **Lower invert**, **Length** and **Slope**, then **Least cover**.
+
+- Type a **Slope** in percent: the lower invert moves; the upper invert and the length stay. A slope flatter than the network's least slope is taken and listed as a problem. The pipe needs an upper invert first.
+- Type a **Length**: the lower (downstream) structure moves along the pipe's line and the pipe keeps its slope. Other pipes on that structure follow it in plan; their inverts stay as they were, so read the problem list. A length that would run into another structure is refused. The length is measured between structure centers in plan.
 
 Press {{key:Enter}} after each value.
 

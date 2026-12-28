@@ -39,6 +39,7 @@ import { defaultAssembly, ncOf, laneRunWidth, presetParts, courseQuantities } fr
 import { wallSolids, wallQuantities } from './sides.js';
 import { triangulate, measureMass } from './massing.js';
 import { courses, parcelArea } from './parcels.js';
+import { stylesOf, findStyle, classOf, ifcOf, nameNow, ownershipType } from './element-styles.js';   // s-3194: classification
 import { structGeom, typeOf } from './structs.js';
 import { DIA_UNIT } from './pipes.js';
 import { baseOf, RAIL_PROFILES } from './rail.js';   // 0.7.1 71.26 / B: the track
@@ -450,6 +451,18 @@ export function civilIfcModel(project, { species = null, lat = null, lon = null 
     }
     model.parcels.push({ id: r.id, name: r.name, pts, area: parcelArea(r.pts) });
   }
+
+  // s-3194: elements drawn with a style of their own carry that style's classification code and IFC class into the file
+  const styles = stylesOf(s), classes = [];
+  const classify = (tag, type, name) => {
+    if (!name) return;
+    const r = findStyle(styles, type, name);
+    if (r && r.name === nameNow(type, name) && r.name !== 'Default') classes.push({ tag, code: classOf(r), ifc: ifcOf(r), style: r.name });
+  };
+  for (const a of s.alignments) classify('al|' + a.id, 'Alignment line', a.es);
+  for (const p of s.pads) classify('pad|' + p.id, 'Pad top', p.es);
+  for (const r of s.parcels || []) classify('parcel|' + r.id, ownershipType(styles, r.es || ''), r.es);
+  if (classes.length) model.classes = classes;
 
   // the Landscape workspace (ifc-landscape.js elements) and the building masses (ifc-massing.js), in the same file
   const ls = s.landscape;

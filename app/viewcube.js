@@ -27,6 +27,9 @@
  *   });
  *   cube.update()  (call after every render; cheap when nothing moved) · cube.setNorth(rad) ·
  *   cube.setVisible(bool) · cube.setMenuValue(v) · cube.destroy() · cube.el
+ *   cube.setFigure({positions, indices} | null) → boolean: a figure of at most FIGURE_MAX triangles (world axes, Z up; centered and scaled here
+ *   to the cube's size) is drawn in place of the cube's faces; a click on it goes to the standard view nearest the normal of the side hit;
+ *   null brings the cube back; false (nothing changed) when the mesh is empty, broken or has too many triangles.
  *
  *   Free place (MW.381): a grip at the cube's top edge (shown on hover / keyboard focus) moves the cube anywhere in the view. It snaps
  *   (within 24 px) to the corners, the middle of each edge and to each edge, is stored as a fraction of the free travel plus the snapped
@@ -38,7 +41,7 @@
  *
  * Pure helpers (Node-run by bin/test-viewcube.mjs): TARGETS (26 keys: 'top', 'top-front', 'top-front-right', …),
  * VC_STRINGS, vcTranslator, targetVector, targetLabel, basis, project, pickTarget, viewForTarget, faceOn, stepView, turnView, orbitView,
- * heading, compassPoints, ringAt, letterAt, viewFromLetter, slerpView, nearestTarget, keyStep.
+ * heading, compassPoints, ringAt, letterAt, viewFromLetter, slerpView, nearestTarget, keyStep, FIGURE_MAX, figureBuild, figurePolys, figureHit.
  */
 
 // ------------------------------------------------------------------ vectors
@@ -406,6 +409,105 @@ export function animateView(from, to, apply, { ms = 420, done } = {}) {
 }
 export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// ------------------------------------------------------------------ a figure in place of the cube
+export const FIGURE_MAX = 600;
+const EPS = 1e-6;
+/** Split polygon P by plane (n, w) into its front and back parts (either may be null); a cut edge is never drawn as a line. */
+function splitPoly(P, side, dist) {
+  const f = { pts: [], line: [], n: P.n }, b = { pts: [], line: [], n: P.n };
+  const k = P.pts.length;
+  for (let i = 0; i < k; i++) {
+    const j = (i + 1) % k, a = P.pts[i], c = P.pts[j];
+    if (side[i] >= 0) { f.pts.push(a); f.line.push(side[i] === 0 && side[j] < 0 ? false : P.line[i]); }
+    if (side[i] <= 0) { b.pts.push(a); b.line.push(side[i] === 0 && side[j] > 0 ? false : P.line[i]); }
+    if (side[i] * side[j] < 0) {
+      const t = dist[i] / (dist[i] - dist[j]), m = add(a, mul(sub(c, a), t));
+      f.pts.push(m); f.line.push(side[i] > 0 ? false : P.line[i]);
+      b.pts.push(m); b.line.push(side[i] < 0 ? false : P.line[i]);
+    }
+  }
+  return [f.pts.length >= 3 ? f : null, b.pts.length >= 3 ? b : null];
+}
+const classify = (P, n, w) => {
+  const dist = P.pts.map((p) => dot(n, p) - w), side = dist.map((x) => (x > EPS ? 1 : x < -EPS ? -1 : 0));
+  return { dist, side, front: side.includes(1), back: side.includes(-1) };
+};
+/** A BSP tree over the polygons, so the far-to-near order is exact from every view (no sorting by middles). */
+function bsp(list) {
+  if (!list.length) return null;
+  const n8 = Math.min(8, list.length);
+  let best = list[0], score = Infinity;
+  for (let c = 0; c < n8 && score > 0; c++) {
+    const S = list[Math.floor((c * list.length) / n8)], w = dot(S.n, S.pts[0]);
+    let splits = 0;
+    for (const P of list) { const k = classify(P, S.n, w); if (k.front && k.back) splits++; }
+    if (splits < score) { score = splits; best = S; }
+  }
+  const n = best.n, w = dot(n, best.pts[0]), on = [], front = [], back = [];
+  for (const P of list) {
+    if (P === best) { on.push(P); continue; }
+    const k = classify(P, n, w);
+    if (k.front && k.back) { const [f, b] = splitPoly(P, k.side, k.dist); if (f) front.push(f); if (b) back.push(b); }
+    else if (k.front) front.push(P); else if (k.back) back.push(P); else on.push(P);
+  }
+  return { n, on, front: bsp(front), back: bsp(back) };
+}
+/** {positions: [x,y,z, …], indices: [i,j,k, …]} (world axes) → the figure's tree, centered, longest side = 2; null = refused. */
+export function figureBuild(mesh) {
+  const P = mesh?.positions, I = mesh?.indices;
+  if (!P?.length || !I?.length || I.length % 3 || I.length / 3 > FIGURE_MAX) return null;
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const i of I) for (let k = 0; k < 3; k++) {
+    const x = P[i * 3 + k];
+    if (!Number.isFinite(x)) return null;
+    lo[k] = Math.min(lo[k], x); hi[k] = Math.max(hi[k], x);
+  }
+  const size = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+  if (!(size > 0)) return null;
+  const at = (i) => [0, 1, 2].map((k) => ((P[i * 3 + k] - (lo[k] + hi[k]) / 2) * 2) / size);
+  const tris = [], edges = new Map();
+  const vkey = (p) => p.map((x) => Math.round(x * 1e5)).join(',');
+  const ekey = (a, b) => { const x = vkey(a), y = vkey(b); return x < y ? x + '|' + y : y + '|' + x; };
+  for (let t = 0; t < I.length; t += 3) {
+    const pts = [at(I[t]), at(I[t + 1]), at(I[t + 2])];
+    const c = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]));
+    if (len(c) < 1e-10) continue;
+    const T = { pts, n: norm(c), line: [true, true, true] };
+    tris.push(T);
+    for (let i = 0; i < 3; i++) { const k = ekey(pts[i], pts[(i + 1) % 3]); (edges.get(k) || edges.set(k, []).get(k)).push([T, i]); }
+  }
+  if (!tris.length) return null;
+  // an edge between two nearly coplanar triangles is not a line of the shape
+  for (const e of edges.values()) if (e.length === 2 && dot(e[0][0].n, e[1][0].n) > 0.866) for (const [T, i] of e) T.line[i] = false;
+  return bsp(tris);
+}
+/** The polygons that face the viewer, far to near. */
+export function figurePolys(tree, view, B = basis(view)) {
+  const out = [];
+  const walk = (node) => {
+    if (!node) return;
+    const front = -dot(node.n, B.d) > 0;
+    walk(front ? node.back : node.front);
+    for (const P of node.on) if (-dot(P.n, B.d) > 1e-6) out.push(P);
+    walk(front ? node.front : node.back);
+  };
+  walk(tree);
+  return out;
+}
+/** The face key ('top', 'front', …) of the standard view nearest the side of the figure under (x, y), or null. */
+export function figureHit(tree, view, x, y) {
+  const B = basis(view), list = figurePolys(tree, view, B);
+  for (let i = list.length - 1; i >= 0; i--) {
+    const q = list[i].pts.map((p) => project(view, p, B));
+    let inside = false;
+    for (let a = 0, b = q.length - 1; a < q.length; b = a++) {
+      if ((q[a][1] > y) !== (q[b][1] > y) && x < q[a][0] + ((y - q[a][1]) / (q[b][1] - q[a][1])) * (q[b][0] - q[a][0])) inside = !inside;
+    }
+    if (inside) return keyOf(snapTo(list[i].n, AXES6));
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ DOM
 const SVGNS = 'http://www.w3.org/2000/svg';
 const H = 32;            // cube half-size in SVG units (view box −100…100)
@@ -435,6 +537,10 @@ const CSS = `
 .cc-vc .vc-axis-edge.ax-y { stroke: var(--layer-green); }
 .cc-vc .vc-axis-edge.ax-z { stroke: var(--layer-blue); }
 .cc-vc .vc-label { fill: var(--ink-2); font-size: 25px; font-weight: 650; font-variant: small-caps; letter-spacing: .03em; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.cc-vc .vc-fig-poly { pointer-events: all; cursor: pointer; stroke-width: .6; stroke-linejoin: round; }
+.cc-vc .vc-fig-line { fill: none; stroke: color-mix(in srgb, var(--ink-2) 80%, transparent); stroke-width: 1; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.cc-vc .vc-fig-rim { fill: none; stroke: color-mix(in srgb, var(--ink-2) 80%, transparent); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.cc-vc.is-drag .vc-fig-poly { cursor: grabbing; }
 .cc-vc .vc-ring { fill: none; stroke: color-mix(in srgb, var(--line) 50%, transparent); stroke-width: 9; stroke-linecap: round; pointer-events: none; }
 .cc-vc .vc-ring.is-hot { stroke: color-mix(in srgb, var(--action) 55%, transparent); }
 .cc-vc .vc-ring-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: ew-resize; }
@@ -797,6 +903,36 @@ export function mountViewCube(host, opts = {}) {
   grip.addEventListener('keypress', (e) => e.stopPropagation());
   grip.addEventListener('blur', () => { if (moving?.kind === 'key') endMove(false); });
 
+  // ---- a figure in place of the faces (setFigure); its elements are made once and reused on every redraw ----
+  let figure = null, figSeq = 0, figEls = null;
+  const figEnsure = () => {
+    if (figEls) return;
+    const g = svgEl(doc, 'g', { class: 'vc-figure' }, cubeG);
+    figEls = { g, title: svgEl(doc, 'title', {}, g), rim: svgEl(doc, 'path', { class: 'vc-fig-rim' }, g), slots: [] };
+  };
+  const drawFigure = (B, want) => {
+    const list = figurePolys(figure, view, B);
+    const parts = want ? String(want).split('-') : [];
+    let rim = '';
+    list.forEach((P, i) => {
+      let slot = figEls.slots[i];
+      if (!slot) slot = figEls.slots[i] = { poly: svgEl(doc, 'polygon', { class: 'vc-fig-poly' }, figEls.g), line: svgEl(doc, 'path', { class: 'vc-fig-line' }, figEls.g) };
+      const q = P.pts.map((p) => { const s = project(view, p, B); return f2(s[0] * H) + ' ' + f2(s[1] * H); });
+      slot.poly.setAttribute('points', q.join(' '));
+      slot.poly.removeAttribute('display');
+      const shade = f2((1 + dot(P.n, B.d)) * 35);
+      let fill = `color-mix(in srgb, var(--ink) ${shade}%, color-mix(in srgb, var(--sheet-2) 82%, var(--ink) 18%))`;
+      if (parts.includes(keyOf(snapTo(P.n, AXES6)))) fill = `color-mix(in srgb, var(--action) 42%, ${fill})`;
+      slot.poly.style.fill = fill; slot.poly.style.stroke = fill;
+      let d = '';
+      for (let k = 0; k < q.length; k++) if (P.line[k]) d += 'M' + q[k] + 'L' + q[(k + 1) % q.length];
+      slot.line.setAttribute('d', d);
+      rim += 'M' + q.join('L') + 'Z';
+    });
+    for (let i = list.length; i < figEls.slots.length; i++) { figEls.slots[i].poly.setAttribute('display', 'none'); figEls.slots[i].line.setAttribute('d', ''); }
+    figEls.rim.setAttribute('d', rim);   // under the fills: only its outer half shows, as one outline round the figure
+  };
+
   // ---- state + drawing ----
   let view = null, oy = 0, last = '', hot = null, hotRing = false, hotLetter = null, hotStep = null, kb = null, focused = false;
   const getView = () => {
@@ -820,7 +956,7 @@ export function mountViewCube(host, opts = {}) {
   function draw(force = false) {
     view = getView();
     const B = basis(view);
-    const sig = [...B.d, ...B.u].map((x) => x.toFixed(5)).join(',') + '|' + north.toFixed(5) + '|' + hot + hotRing + hotLetter + hotStep + kb + focused;
+    const sig = [...B.d, ...B.u].map((x) => x.toFixed(5)).join(',') + '|' + north.toFixed(5) + '|' + hot + hotRing + hotLetter + hotStep + kb + focused + figSeq;
     if (!force && sig === last) return;
     last = sig;
     oy = layoutOffset(view);
@@ -828,7 +964,7 @@ export function mountViewCube(host, opts = {}) {
     for (const [name, F] of Object.entries(FACES)) {
       const fc = faces[name];
       const facing = -dot(F.n, B.d);
-      if (facing <= 0.015) { fc.g.setAttribute('display', 'none'); continue; }
+      if (figure || facing <= 0.015) { fc.g.setAttribute('display', 'none'); continue; }
       fc.g.removeAttribute('display');
       const s = H / 50;
       const a = project(view, F.a, B), b = project(view, F.b, B), c = project(view, F.n, B);
@@ -838,6 +974,7 @@ export function mountViewCube(host, opts = {}) {
       const want = focused && kb ? kb : hot;
       for (const cell of fc.cells) cell.classList.toggle('is-hot', !!want && cell.dataset.vcKey === want);
     }
+    if (figure) drawFigure(B, focused && kb ? kb : hot);
     ringBack.setAttribute('d', ringPath(B, false));
     ringFront.setAttribute('d', ringPath(B, true));
     ringHit.setAttribute('d', ringPath(B, false) + ringPath(B, true));
@@ -891,7 +1028,7 @@ export function mountViewCube(host, opts = {}) {
     if (stepEl && !stepsG.hasAttribute('hidden')) return { kind: 'step', step: stepEl.dataset.vcStep };
     const v = getView();
     const [x, y] = local(e, v);
-    const key = pickTarget(v, x, y);
+    const key = figure ? figureHit(figure, v, x, y) : pickTarget(v, x, y);
     if (key) return { kind: 'cube', key };
     const L = letterAt(v, x, y, north);
     if (L) return { kind: 'letter', letter: L };
@@ -905,6 +1042,7 @@ export function mountViewCube(host, opts = {}) {
     hotLetter = h?.kind === 'letter' ? h.letter : null;
     hotStep = h?.kind === 'step' ? h.step : null;
     root.dataset.vcHot = hot || hotLetter || hotStep || (hotRing ? 'ring' : '');
+    if (figEls) { const name = hot ? targetLabel(hot, labels, tr) : ''; if (figEls.title.textContent !== name) figEls.title.textContent = name; }
     draw();
   }
   let drag = null;
@@ -995,6 +1133,18 @@ export function mountViewCube(host, opts = {}) {
   return {
     el: root,
     update() { draw(); },
+    setFigure(mesh) {
+      if (mesh == null) {
+        if (!figure) return true;
+        figure = null; figEls.g.remove(); figEls = null; delete root.dataset.vcFigure;
+      } else {
+        const tree = figureBuild(mesh);
+        if (!tree) return false;
+        figure = tree; figEnsure(); root.dataset.vcFigure = '1';
+      }
+      figSeq++; hot = null; draw(true);
+      return true;
+    },
     setNorth(rad) { if (Number.isFinite(rad)) { north = rad; draw(true); } },
     setVisible(on) { root.hidden = !on; if (on) draw(true); },
     setMenuValue(v) { if (menuSel) menuSel.value = String(v); },

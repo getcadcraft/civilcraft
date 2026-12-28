@@ -8,10 +8,10 @@ no trained model, no network, nothing leaves the machine (the owner's condition 
 | File | What it holds |
 |---|---|
 | `util.js` | limits (`MAX_PIXELS` 100 M, `MAX_BYTES` 128 MB, `MAX_PAGES` 200, `MAX_TRACE_PIXELS` 64 M), `RasterError` (a `key` the apps print as `scan.err.<key>`), `Workspace` (typed arrays made once and reused) |
-| `tiff.js`, `ccitt.js` | our own TIFF 6.0 reader: uncompressed, PackBits, LZW (+ predictor), CCITT Group 4; 1–16 bits, grey / palette / RGB; strips; several pages. Tiled, BigTIFF, JPEG-in-TIFF, planar, Group 3 and deflate files are refused with a key |
+| `tiff.js`, `ccitt.js` | our own TIFF reader: uncompressed, PackBits, LZW (+ predictor), CCITT Group 4, baseline JPEG; 1–16 bits, grey / palette / RGB; strips or tiles; 64-bit offsets; separate planes; several pages and reduced copies; `openTiff` reads only the tiles a window touches. Old-style JPEG, Group 3, CMYK and deflate files are refused with a key |
 | `png.js`, `jpeg.js` | PNG read / write (all depths, no interlace), baseline JPEG read (progressive files go to the host's own decoder) |
 | `image.js` | grey, `flatten`, `threshold` (auto = flatten + Otsu, adaptive = Sauvola), `despeckle`, `findSkew` (from the sheet's long lines), `rotateGrey`, `crop`, `erasePolygon` / `eraseRect` |
-| `trace.js` | the trace: thinning, centre-line graph, lines and arcs to a tolerance, joins, squares, corners, text and hatching set aside |
+| `trace.js` | the trace: thinning, centre-line graph, lines and arcs to a tolerance, joins, squares, corners, text and hatching set aside; `outlines` (the outer outline of every piece of ink, holes filled, simplified outward only) |
 | `snap.js` | raster snapping: ends, middles, corners, crossings of the traced centre lines of the tile under the pointer |
 | `index.js` | `readScan(bytes, page)`, `sniffScan`, `scanPages`, and everything re-exported |
 

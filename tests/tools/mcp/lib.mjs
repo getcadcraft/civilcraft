@@ -8,6 +8,7 @@
  *   const model = await open('house.ifc');
  *   const walls = await model.call('ifc_query', { class: 'IfcWall' });
  *   await model.call('ifc_save', { path: 'out.ifc' });
+ *   // on an IFC model also by name: query(), props(), checkIds(), eval(), edit(), save()
  *   await model.close();
  *
  * call() and close() on the module itself are for tools that need no opened file (ifc_new, files_list).
@@ -71,6 +72,7 @@ function workspace(options, roots) {
   for (const g of allow) if (!TOOL_GROUPS.includes(g)) throw new CadCraftError('Unknown permission "' + g + '". Groups: ' + TOOL_GROUPS.join(', ') + '.', 'invalid_argument');
   let env;
   try { env = createEnv({ roots, undoPrefix: 'Assistant: ' }); } catch (e) { throw new CadCraftError(e.message, 'not_found'); }
+  env.mayExport = () => allow.includes('export');   // ids_check writing a report
   const d = dispatcher(env, allow);
   const w = {
     d, doc: null, closed: false,
@@ -118,6 +120,7 @@ export async function open(source, options = {}) {
     const info = await w.call(opener[1], { path: file });
     w.doc = info.doc;
     return {
+      ...(opener[2] === 'ifc' ? modelCalls(w.call) : {}),
       doc: w.doc, kind: opener[2], path: temp ? null : info.path || file, info,
       tools: () => (w.closed ? [] : w.d.list()),
       call: w.call,
@@ -127,6 +130,21 @@ export async function open(source, options = {}) {
     drop();
     throw e;
   }
+}
+
+/** MW.1666: the named calls of an IFC model's session, each one headless tool (lib.d.ts ModelSession). */
+function modelCalls(call) {
+  return {
+    query: (filter = {}) => call('ifc_query', filter),
+    props: (id) => call('ifc_properties', { id }),
+    checkIds(idsPathOrText, options = {}) {
+      const s = idsPathOrText instanceof URL ? fileURLToPath(idsPathOrText) : String(idsPathOrText);
+      return call('ids_check', { ...options, ...(s.trimStart().startsWith('<') ? { idsText: s } : { idsPath: s }) });
+    },
+    eval: (line, options = {}) => call('model_query', { ...options, query: line }),
+    edit: (steps, options = {}) => call('ifc_batch', { ...options, steps }),
+    save: (path, options = {}) => call('ifc_save', { ...options, ...(path === undefined ? {} : { path: path instanceof URL ? fileURLToPath(path) : path }) }),
+  };
 }
 
 let shared = null;

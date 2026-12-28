@@ -16,7 +16,7 @@ Pick one:
   version and checked):
 
   ```sh
-  git clone --branch v{{semver}} {{repo}}.git
+  git clone --branch {{slug}}-v{{semver}} {{repo}}.git
   cd {{slug}}
   node devshell/edition.mjs --version {{version}}     # → dist/{{folder}}/
   ```
@@ -77,6 +77,81 @@ To use it with no connection, click **Save for offline** in the app's top bar on
 it from that copy when the network is gone.
 
 {{threads}}
+
+## Setting up this copy for a class or a team: `host.json` (ModelCraft and PartCraft)
+
+ModelCraft and PartCraft read an optional file named `host.json` in this folder, beside `index.html`. It has one section
+for each app, named `modelcraft` or `partcraft`; write it with any text editor. Nothing is repacked: people get it the next
+time they load the app. A sample is in `host.sample.json`, which the app does not read until you rename it to `host.json`.
+
+**This is not a lock.** It is a setting of this copy of the app. Someone who can change what their browser loads, or who
+uses another copy of the app, is not held by it. The desktop Studio does not read it.
+
+1. **The class style** (ModelCraft): every window opens in the Beginner style, with no news, start offers or links out of
+   the app, whatever the address says.
+
+   ```json
+   { "modelcraft": { "class": "beginner" } }
+   ```
+
+2. **A profile**: the settings people start with. Set the app up the way you want it, export the settings
+   (ModelCraft: Settings › ModelCraft › Menus, keys and mouse › Export settings; PartCraft: Settings › PartCraft › Profiles,
+   save a profile and Export), and put the file beside `host.json`. Use a plain file name: letters, digits, spaces, `.`,
+   `-` or `_`, ending in `.json`.
+
+   ```json
+   { "partcraft": { "profile": "school.partcraft-settings.json" } }
+   ```
+
+   The profile fills what a person has not stored in this copy. The apps store their options together once any one is
+   changed, so someone who has used the copy before keeps their own values; add `"profileWins": true` to apply the
+   profile at every start.
+
+3. **A profile with fixed options**: the names listed in `fixed` cannot be changed in this copy. They are the names used
+   inside the profile file (`scroll`, `menuStyle`, `layout`, `planes`, `snap`, …). A fixed option takes the profile's value,
+   or the app's own default when the profile does not hold it. A name the app does not know is reported in Problems.
+
+   ```json
+   { "partcraft": { "profile": "school.partcraft-settings.json", "fixed": ["scroll", "menuStyle", "layout"] } }
+   ```
+
+4. **Hide tools**: the ids listed in `hide` leave the toolbars, ribbons, toolboxes and menus of this copy. A menu or group
+   with nothing left is not shown, and Settings says how many tools are hidden and lists them.
+
+   ```json
+   { "modelcraft": { "hide": ["draw.circle", "file.import-sketch"] } }
+   ```
+
+   The ids are command ids such as `draw.line` or `export.stl`. To see them, open the app, press F12 and type
+   `ccInput.commands.map(c => c.id)` in the console. An id that no tool has is reported in Problems and the rest holds.
+   A hidden tool's key and typed name still run it. To refuse those too, also put `hide:<id>` in `fixed`:
+   `"fixed": ["hide:draw.circle"]`.
+
+5. **A setup for each page or class**: `setups` holds named variants of the section. A name is up to 40 lower-case
+   letters, digits and `-`. A setup may give `class`, `profile`, `profileWins`, `fixed` and `hide`; each one it gives
+   replaces the section's value, and the rest come from the section.
+
+   ```json
+   { "partcraft": { "hide": ["view.section"],
+                    "setups": { "short": { "hide": ["view.section", "view.measure"] }, "full": { "hide": [] } } } }
+   ```
+
+   Link to `index.html?host=short` for one page or class and `index.html?host=full` for another. An address without
+   `?host=` uses the section's own values, and so does a name the file does not list (Problems says so). Each setup keeps
+   its own record in the browser.
+
+6. **A setup for each person**: the app has no accounts of its own here. Let your own server answer `host.json`
+   according to who is signed in to it (a script or a rewrite rule at that address, sent with `Cache-Control: no-store`).
+   The app asks the network first, so a change arrives on the next load. Offline, the saved copy uses the last
+   `host.json` it received on that browser, so on a shared computer it may be the previous person's.
+
+What a person had stored before is kept: while `host.json` holds values, the copy writes to a second record in the
+browser, and when you remove the file their earlier settings are back.
+
+The app waits at most 3 seconds for `host.json`. If your server is slower than that, the app starts as if there were no
+file and says so in Problems, so a class copy would then show the full app until it is reloaded.
+
+"Save for offline" keeps the last `host.json` and profile it saw.
 
 ## Why double-clicking index.html does not work
 

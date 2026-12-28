@@ -45,6 +45,7 @@ Not written: pads and corridors as objects (their result is the "Proposed" surfa
 | `CgPoints` / `CgPoint` (nested too) | name (or `oID`), "N E" or "N E Z", `desc` (or `code`) as the description |
 | `Surface` with `Definition surfType="TIN"` | `Pnts` and `Faces` as the existing ground (first surface only); invisible faces (`i="1"`) are left out |
 | `SourceData` / `Breaklines` | 3D breaklines, kept with the surface |
+| `Faces` / `F` `b` | which sides of a triangle lie on a breakline (1: corners 1-2, 2: corners 2-3, 4: corners 3-1, added together). Kept with the surface, saved in the project and written back on export. They are not joined into breakline lines and are not drawn, and a surface built again from points does not use them |
 | `SourceData` / `Boundaries` | the outer boundary |
 | `Alignment` / `CoordGeom` | `Line` and `Curve` elements; PIs rebuilt from each curve's `PI`, or from its `Center` and tangents; `staStart` |
 | `Profile` / `ProfAlign` | `PVI` and `ParaCurve` (with `length`); the first design profile with at least two PVIs |

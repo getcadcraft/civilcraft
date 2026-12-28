@@ -254,8 +254,9 @@ export function createFeatureExtras(ctx, { find, edit }) {
     p.change(label, (s) => {
       const i = s.features.findIndex((x) => x.id === id);
       if (i < 0) return;
-      s.features[i] = { ...parts[0], id };
-      parts.slice(1).forEach((q, k) => s.features.splice(i + 1 + k, 0, { ...q, id: ids[k], name: (f.name + ' (' + (k + 2) + ')').slice(0, 120) }));
+      const plain = ({ slopeFrom, ...q }) => q;   // 0.16: a trimmed, extended, broken, joined or reversed line is no longer tied to its slope source
+      s.features[i] = { ...plain(parts[0]), id };
+      parts.slice(1).forEach((q, k) => s.features.splice(i + 1 + k, 0, { ...plain(q), id: ids[k], name: (f.name + ' (' + (k + 2) + ')').slice(0, 120) }));
       if (drop) s.features = s.features.filter((x) => x.id !== drop);
       for (const tn of ctx.terrainsOf?.(s) || []) {
         const at = tn.features.indexOf(id);

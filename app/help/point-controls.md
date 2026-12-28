@@ -36,6 +36,10 @@ Under the regions, **Add a rate** makes one rate for each marked point or lane. 
 
 Progressive freeway supers need a different rate for each lane: give lane 1 its own rate from the centerline, then lane 2 its own rate from lane 1's edge point (Cross slope from: this template's starting point, on the second use of a pavement template). Example: left lane 1 at +2 % to -6 % over 200 ft; at the middle the cross slope is -2 % and a 12 ft lane's edge sits 12 x 0.02 = 0.24 ft above the crown.
 
+**Several corridors on one alignment.** When another corridor on the same alignment has a table, pick it under this table and press {{ui:Copy its table}}: this corridor's rates are replaced by a copy (one undo step). It is a copy, so a later change in one corridor does not reach the other. To start from a table kept in another project file, reference that file's alignment with its corridors (see **Corridors**): the referenced corridors come with their tables.
+
+**One table for the alignment.** Tick {{ui:Use the alignment's shared table (every corridor that uses it follows)}} to keep the table with the alignment instead of the corridor. The table you already have becomes the shared one; every corridor of the alignment with the box ticked reads it and follows each change at once (a change to it does not wait for Apply). Untick it and the corridor gets its own copy again. An alignment referenced from another file brings its shared table, and **Reload** refreshes it. {{ui:Save table to a file}} and {{ui:Load table from a file}} keep the table as a CSV file of its own (rate, name, station, slope in %, transition), for other drawings or a spreadsheet.
+
 If a point has both controls, the alignment control gives its position and the super table gives its height (the table wins where both set a height).
 
 ## See it

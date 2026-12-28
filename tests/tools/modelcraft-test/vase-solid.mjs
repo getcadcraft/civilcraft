@@ -300,6 +300,53 @@ export async function run({ ok, close, section, APP }) {
   const np = L.nightSolids({ ...nb, body: 'barrel', width: 90, footW: 70, mouthW: 60, footStraight: 15, mouthStraight: 20 }), npUp = np.shade.tris.map((t) => t.map((p) => [p[0], p[1], p[2] + 12]));
   ok(check(np.shade.tris).bad === 0 && check(np.base.tris).bad === 0 && printOk(np.shade.tris).ok && printOk(np.base.tris).ok && close(np.base.stats.gap, 0.3, 0.01) && V.volume(npUp) + V.volume(np.base.tris) - V.volume(union([npUp, np.base.tris])) < 0.05, 'night light with pieces: both closed and print ready, gap ' + np.base.stats.gap.toFixed(3) + ', no clash');
   ok(throws(() => L.shadeSolid({ ...lamp, footStraight: 80, mouthStraight: 60 }), 'straight'), 'shade: pieces too long refused');
+  // ---- the lamp base (MW.1371) ----
+  const lbo = { shape: 'round', height: 70, footW: 120, topW: 100, wall: 2.4, mount: 'cup', seat: L.SOCKETS.e27.seat, seatDepth: 25, cord: 8, exit: 'side', grip: 'bar', weight: 'round', weightD: 40, weightH: 15, clear: 0.3, cut, union };
+  const distTri = (p, [a, b, c]) => {   // point to triangle
+    const sb = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], dt = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+    const ab = sb(b, a), ac = sb(c, a), ap = sb(p, a), n = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]], nn = dt(n, n);
+    if (nn > 0) {
+      const v = dt([ap[1] * ac[2] - ap[2] * ac[1], ap[2] * ac[0] - ap[0] * ac[2], ap[0] * ac[1] - ap[1] * ac[0]], n) / nn, w = dt([ab[1] * ap[2] - ab[2] * ap[1], ab[2] * ap[0] - ab[0] * ap[2], ab[0] * ap[1] - ab[1] * ap[0]], n) / nn;
+      if (v >= 0 && w >= 0 && v + w <= 1) return Math.abs(dt(ap, n)) / Math.sqrt(nn);
+    }
+    return Math.min(V.segDist(p, a, b), V.segDist(p, b, c), V.segDist(p, c, a));
+  };
+  const wayClear = (r) => { let best = Infinity; const tris = [...r.base.tris, ...r.cover.tris]; for (let i = 0; i + 1 < r.path.length; i++) { const a = r.path[i], b = r.path[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2)); for (let k = i ? 0 : 1; k <= n; k++) { const p = [0, 1, 2].map((c) => a[c] + ((b[c] - a[c]) * k) / n); for (const t of tris) best = Math.min(best, distTri(p, t)); } } return best; };
+  const rOf = (tris, z) => tris.flat().filter((p) => Math.abs(p[2] - z) < 1e-4).map((p) => Math.hypot(p[0], p[1]));
+  const lb = L.baseSolids(lbo), all = (r) => [r.base, r.cover, r.bar].filter(Boolean);
+  for (const [name, o] of Object.entries({ 'round cup': {}, 'square with clamp slot': { shape: 'square', footW: 130, topW: 110, clamp: true, weight: 'rect', weightW: 40, weightL: 30 }, 'tube with collar': { mount: 'tube', collar: { hole: 40, thick: 3 } }, 'vase outline': { shape: 'vase', body: 'belly', width: 170, footW: 150, mouthW: 130, section: 'star', sectionOpt: { points: 8, depth: 0.15 }, twist: 40, pattern: 'ribs', patCount: 16, patDepth: 1.5 }, 'under, bar': { exit: 'under', height: 90, footW: 150, topW: 140 }, 'under, grommet': { exit: 'under', grip: 'grommet' }, 'side, grommet': { grip: 'grommet' } })) {
+    const r = L.baseSolids({ ...lbo, ...o });
+    ok(all(r).every((s) => { const c = check(s.tris), p = printOk(s.tris); return c.bad === 0 && c.vol > 0 && p.ok && Math.abs(Math.min(...s.tris.flat().map((q) => q[2]))) < 1e-6; }), 'lamp base, ' + name + ': ' + all(r).length + ' closed solids, flat on z = 0, print check ready');
+    const got = wayClear(r), min = r.stats.grip === 'bar' ? 3 : 3.98;
+    ok(got >= min - 0.01, 'lamp base, ' + name + ': the cable way is clear from the seat to outside (' + got.toFixed(3) + ' mm from the line' + (r.stats.grip === 'bar' ? ', the clamp squeezes' : '') + ')');
+  }
+  // placed as ModelCraft places it: a face group that is still closed when its faces are cut into triangles again
+  const MD = await imp('model.js');
+  for (const [name, o] of Object.entries({ 'round cup': {}, 'tube with collar': { mount: 'tube', collar: { hole: 40, thick: 3 } }, square: { shape: 'square', footW: 130, topW: 110 } })) {
+    const r = L.baseSolids({ ...lbo, ...o }), m = new MD.Model();
+    let made; m.change('x', (mm) => { made = PS.solidFromTris(mm, r.base.tris.map((t) => t.map((p) => p.map((v) => v / 1000))), 'base', { max: V.GROUP_MAX_TRIS }); });
+    const back = []; for (const f of made.def?.faces.values() || []) for (const t of MD.faceTris(made.def, f)) back.push(t.map((v) => made.def.verts.get(v).map((c) => c * 1000)));
+    ok(made.def && check(back).bad === 0, 'lamp base, ' + name + ': placed as a closed face group' + (made.def ? ' (' + made.def.faces.size + ' faces)' : ' — ' + made.why));
+  }
+  ok(!lb.bar === false && !L.baseSolids({ ...lbo, grip: 'grommet' }).bar, 'a clamp bar with the printed grip, none with a grommet');
+  ok(close(Math.max(...rOf(lb.base.tris, 45).filter((x) => x < 25)), 20, 1e-4) && close(lb.base.stats.height, 70, 1e-4), 'seat 40 across, its floor 25 under the top of the 70 high base');
+  const small = L.baseSolids({ ...lbo, seat: 28 });
+  const diff = lb.base.stats.volume, d2 = small.base.stats.volume, dWant = (poly(20) - poly(14)) * 25 / 1000;
+  ok(close(d2 - diff, dWant, 0.01) && close(small.cover.stats.volume, lb.cover.stats.volume, 1e-9), 'another holder diameter changes only the seat: ' + (d2 - diff).toFixed(3) + ' cm³ = ' + dWant.toFixed(3) + ', the cover the same');
+  const tb = L.baseSolids({ ...lbo, mount: 'tube' });
+  ok(close(Math.max(...rOf(tb.base.tris, 70).filter((x) => x < 10)), 5.25, 1e-4) && close(Math.max(...rOf(tb.base.tris, tb.stats.ceiling + 6).filter((x) => x < 15)), 18 / Math.sqrt(3), 1e-4), 'tube: a 10.5 hole through the top on the axis, a hexagon pocket 18 across flats and 6 deep under it');
+  const outer = lb.base.tris.flat().filter((p) => Math.abs(p[2]) < 1e-6).map((p) => Math.hypot(p[0], p[1]));
+  const inCav = Math.min(...outer.filter((x) => x > 50)), coverR = Math.max(...rOf(lb.cover.tris, 0));
+  ok(close((inCav - coverR), 0.3, 0.02), 'the cover fits the underside with the typed gap: ' + (inCav - coverR).toFixed(3));
+  const vo = { shape: 'vase', body: 'belly', width: 150, footW: 120, mouthW: 100, height: 70, wall: 2.4 };
+  const vb = L.baseSolids({ ...lbo, ...vo }), vv = V.vaseSolid({ ...vo, hollow: false, rows: 40, n: 96 });
+  ok(close(vb.base.stats.width, vv.stats.width, 0.05) && close(Math.max(...rOf(vb.base.tris, 0)), 60, 1e-3) && close(Math.max(...rOf(vb.base.tris, 70)), 50, 1e-3), 'from the vase outline: widest ' + vb.base.stats.width.toFixed(2) + ', 120 at the bottom and 100 at the top, the vase outline outside');
+  const bref = (o, code, what) => ok(throws(() => L.baseSolids({ ...lbo, ...o }), code), what);
+  bref({ height: 40 }, 'basetall', 'a base too low for the turns refused');
+  bref({ footW: 70, topW: 70 }, 'basenarrow', 'a base too narrow refused');
+  bref({ seat: 97 }, 'seatwide', 'a seat wider than the top refused');
+  bref({ weightD: 90 }, 'weight', 'a weight pocket that does not fit refused');
+  bref({ wall: 0.5 }, 'basewall', 'a base wall under 1.2 refused');
   // the vase itself is as it was (triangles and volume of the default belly)
   const dflt = V.vaseSolid({ ...base, n: 96, rows: 40 });
   ok(dflt.tris.length === res['belly round hollow'].tris.length, 'the vase is unchanged: ' + dflt.tris.length + ' triangles, ' + dflt.stats.volume.toFixed(3) + ' cm³');

@@ -38,7 +38,7 @@ The wheel's zoom direction and which buttons pan or orbit are in the app's own t
 
 ## Pen and finger taps
 
-- {{ui:Side button}} and {{ui:Eraser end}}: what the app does, or any command.
+- {{ui:Side (barrel) button}}, {{ui:Second barrel button}} (on pens with two; it reaches the browser as a middle, Back or Forward button) and {{ui:Eraser end}}: what the app does, {{ui:Nothing}}, or any command, run once for each press.
 - {{ui:Two-finger tap}} and {{ui:Three-finger tap}} (they start as Undo and Redo): any command, or {{ui:Nothing}}.
 
 Palm rejection and what your fingers do once you use a pen stay under {{ui:Pen and touch}}.

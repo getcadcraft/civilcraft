@@ -116,7 +116,7 @@ export function applyElementStyles(scene, styles, { mmPerUnit = 1 } = {}) {
 export function codeStyles(templates) {
   const out = {};
   let any = false;
-  for (const tpl of templates || []) for (const p of tpl.points || []) if (p.es || p.existing) { out[p.code] = { type: 'Linear feature', name: p.es || '', existing: !!p.existing }; any = true; }
+  for (const tpl of templates || []) for (const p of tpl.points || []) if (p.es || p.existing) { out[p.code] = { type: 'Template feature', name: p.es || '', existing: !!p.existing }; any = true; }
   return any ? out : null;
 }
 /** A corridor line's key ('FL2_L.3') → its point's style (a repeated point 'FL2' takes 'FL' when it has none of its own). */
@@ -147,8 +147,14 @@ export const strokeOf = (look, color, width, dash) => [look?.color || color, loo
 /** The profile view's looks: the existing ground, the active and the other profiles, the feature lines that cross. */
 export function profileLooks(state, styles, a) {
   const of = (type, name, existing) => lookOf(styles, type, name, existing, 'profile');
+  // s-3194: a profile drawn in a "Profile <color>" line style takes the same color style on its VPI, VPC and VPT points and
+  // labels, so two profiles read apart on one grid (null = the profile's line is not one of those)
+  const annot = (es) => (/^Profile [A-Z]/.test(es || '') ? Object.fromEntries(['VPI', 'VPC', 'VPT'].flatMap((p) => [   // i18n-ignore: stored names
+    [p.toLowerCase() + 'Data', of('Profile ' + p + ' data', es, !!a?.existing)], [p.toLowerCase() + 'Point', of('Profile ' + p + ' point', es, !!a?.existing)]])) : null);
   return {
-    eg: of('Surface profile display', state.display?.es?.surface, true),
+    activeAnnot: annot(a?.profEs),
+    annot: Object.fromEntries((a?.profiles || []).map((p) => [p.id, annot(p.es)])),
+    eg: of('Surface profile and section display', state.display?.es?.surface, true),
     active: of('Profile line', a?.profEs, !!a?.existing),
     profiles: Object.fromEntries((a?.profiles || []).map((p) => [p.id, of('Profile line', p.es, !!a.existing)])),
     features: Object.fromEntries((state.features || []).map((f) => [f.id, of('Linear feature', f.es, !!f.existing)])),
@@ -163,7 +169,7 @@ export function sectionLooks(state, styles) {
   for (const tpl of state.templates || []) for (const c of tpl.components || []) if (c.es || c.existing) { const l = of('Template Component', c.es, !!c.existing); if (l) comps[c.name] = l; }
   const codes = codeStyles(state.templates);
   return {
-    ground: of('Surface cross section display', name, true), design: of('Surface cross section display', name, false), comps,
+    ground: of('Surface profile and section display', name, true), design: of('Surface profile and section display', name, false), comps,
     mark: (code) => { const st = lineStyle(codes, code); return st ? of(st.type, st.name, st.existing) : null; },
   };
 }
@@ -182,8 +188,36 @@ export function styleLines3D(lines, state, styles) {
   };
   const SURFACE = { major: ['Surface contour major', 'contours'], minor: ['Surface contour minor', 'contours'], tin: ['Surface triangles', 'triangles'], edge: ['Surface boundary', 'edge'] };
   const es = state.display?.es || {};
+  const terrains = byId(state.terrains), codes = codeStyles(state.templates);
   const out = [];
+  // Points that sit on each other give lines on each other (a curb's flowline and a shoulder of no width): the styled one is the one seen.
+  const along = (p, k) => Array.from({ length: 6 }, (_, i) => Math.round(p[k * 6 + i] * 1e3)).join(',');
+  const styledAt = new Set();
+  if (codes) for (const l of lines) for (let k = 0; l.segCode && k < l.segCode.length; k++) {
+    const st = lineStyle(codes, l.segCode[k]);
+    if (st && color(st.type, st.name, st.existing)) styledAt.add(along(l.positions, k));
+  }
   for (const l of lines) {
+    const tm = /^tn:(.+)-(major|minor|tin|edge)$/.exec(l.key);   // a terrain shown on its own: its own item styles
+    if (tm) {
+      const [, part] = SURFACE[tm[2]], tn = terrains.get(tm[1]), c = tn && color('Terrain' + SURFACE[tm[2]][0].slice('Surface'.length), tn.es?.[part] || tn.es?.surface, !!tn.existing);
+      out.push(c ? { ...l, color: c } : l);
+      continue;
+    }
+    if (l.segCode) {   // corridor lines: each by its template point's Template feature style
+      const { segCode, ...line } = l;
+      const parts = new Map();
+      if (codes) for (let k = 0; k < segCode.length; k++) {
+        const st = lineStyle(codes, segCode[k]), own = st && color(st.type, st.name, st.existing), c = own || line.color;
+        if (!own && styledAt.has(along(line.positions, k))) continue;
+        let p = parts.get(c);
+        if (!p) parts.set(c, (p = []));
+        for (let i = 0; i < 6; i++) p.push(line.positions[k * 6 + i]);
+      }
+      if (!codes || (!styledAt.size && parts.size === 1 && parts.has(line.color))) out.push(line);
+      else for (const [c, pos] of parts) out.push({ ...line, color: c, positions: new Float32Array(pos) });
+      continue;
+    }
     const m = /^(eg|fg)-(major|minor|tin|edge)$/.exec(l.key);
     if (m) {
       const [type, part] = SURFACE[m[2]], c = color(type, es[part] || es.surface, m[1] === 'eg');
@@ -204,4 +238,23 @@ export function styleLines3D(lines, state, styles) {
     for (const [c, p] of parts) out.push({ ...l, color: c, positions: new Float32Array(p.pos), segOwner: new Uint32Array(p.own) });
   }
   return out;
+}
+
+/** The 3D view's solids with their element styles' colors: a template component (a corridor's component solid) and a pad's
+ *  retaining walls (the Pad wall style). Each gives a color, or null to keep the solid's own. */
+export function bodyLooks3D(state, styles) {
+  const look = (type, name, existing) => lookOf(styles, type, name, existing, 'view3d');
+  const templates = new Map((state.templates || []).map((t) => [t.id, t])), pads = new Map((state.pads || []).map((p) => [p.id, p]));
+  return {
+    component: (cp) => {
+      const c = templates.get(cp.tpl)?.components?.find((x) => x.name === cp.name);
+      if (!c || (!c.es && !c.existing)) return null;
+      const l = look('Template Component', c.es, !!c.existing), v = viewOf(styles, 'Template Component', c.es, !!c.existing, 'view3d');
+      return v.fillColor || l?.color || null;
+    },
+    wall: (owner) => {
+      const p = owner?.kind === 'pad' ? pads.get(owner.id) : null;
+      return p ? look('Pad wall', p.esWall, !!p.existing)?.color || null : null;
+    },
+  };
 }

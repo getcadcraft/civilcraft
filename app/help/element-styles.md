@@ -10,6 +10,10 @@ An **element style** says how an element is drawn: layer, color, line type, line
 
 A drawing where nothing is changed or picked looks as it did before.
 
+Every style also has a **Classification**: what kind of element it stands for, for example Civil-Site-TemplateFeature-CurbTopBack. You can change it in the Element styles panel, and it is a column of the exported CSV.
+
+Under **IFC class** pick what the element is in an IFC file, from a list of IFC 4.3 class names (for example IfcEarthworksCut.TOPSOILREMOVAL or IfcVirtualElement.BOUNDARY). When you export IFC, an alignment, pad or parcel that has a style of its own (not Default) carries that style's classification text and IFC class as a classification reference. The element's own entity type in the file does not change, and classifications are not read back on import. You cannot load a company classification standard as a list to pick from; type its codes in **Classification**, or bring them in with the CSV.
+
 ## Give an element a style
 Select the element, or open its panel, and use **Element style** and **Existing element**:
 
@@ -18,12 +22,21 @@ Select the element, or open its panel, and use **Element style** and **Existing 
 - Terrain: in the Terrains panel, under what the terrain shows on its own, with a dropdown for each item and its own contour interval.
 - Surface display: **Element style** under Surface, and a dropdown beside each shown item. With the existing ground shown, the Existing side is used.
 - Description keys: a style and an Existing answer for each key. A new key starts as existing.
-- Template points and components: a style and an Existing answer for each, in the template editor.
+- Template points and components: a style and an Existing answer for each, in the template editor. Points take **Template features** styles; **Linear features** styles are for the feature lines of a site. A component's style says what kind of material it is.
+- Pad wall line: a **Pad wall** style.
+
+A curve return has its own list, **Curve returns** under Alignment: **Default**, **Curve Return** colors, **Pavement crown**, **Pavement seam** and **Pavement edge**. A curve return made earlier keeps its look.
+
+Alignment, offset alignment and profile styles are named by color (Alignment Blue, Profile Red). A drawing made earlier keeps the styles it uses, such as Alignment A, though the lists no longer offer them.
 
 **Default** is the standard's default style for that kind of element.
 
+Pad top styles are **Top**, **Top gravel**, **Top pavement** and **Top concrete**; pad daylight styles are **Daylight** and **Daylight dashed**. A drawing made with the older names keeps its look under the new names.
+
+**Two profiles on one grid.** A profile whose line style is a color (Profile Green, Profile Red) takes the same color on its VPI, VPC and VPT points and labels, from the Profile VPI, VPC and VPT styles of that color, on their own layers (C-PROF-GREN-DATA, C-PROF-RED~-PNTS and so on). This is in the profile view; plan and profile sheets do not use these styles yet. A DXF export writes the ~ in a layer name as _ (DWG keeps it).
+
 ## Edit the styles
-Choose **Surface > Element styles**. Pick a category, an element type and a style, then **Design** or **Existing** and the view: Plan, Profile, Cross section or 3D. A setting left as "As drawn" changes nothing.
+Choose **Element styles** on the **Home** tab (ribbon and drafting screens), or **Surface > Element styles** on the toolbar screen. Pick a category, an element type and a style, then **Design** or **Existing** and the view: Plan, Profile, Cross section or 3D. A setting left as "As drawn" changes nothing.
 
 - **Add** and **Copy** make a new style. Type its name in the box first.
 - **Delete** removes a style. Elements that used it take the Default style. Default cannot be deleted.

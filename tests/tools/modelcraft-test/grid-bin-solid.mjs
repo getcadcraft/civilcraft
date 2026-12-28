@@ -313,6 +313,17 @@ export async function run({ ok, close, section, APP }) {
   ok(throws(() => plate({ u: 2, v: 2, holes: 'magnet' }), 'holes'), 'holes without a floor refused');
   ok(throws(() => plate({ u: 2, v: 2, floor: 2.5, holes: 'magnet' }), 'holes'), 'a magnet hole leaving under 0.6 refused');
   ok(throws(() => plate({ u: 2, v: 2, margin: -1 }), 'margin'), 'a negative margin refused');
+  // a plate for a measured drawer
+  const d1 = B.drawerFit(370, 290);
+  ok(d1.nx === 8 && d1.ny === 6 && close(d1.leftX, 34) && close(d1.leftY, 38) && d1.plates === 1 && d1.restX === 0, 'a 370 x 290 drawer: 8 x 6 units, 34 and 38 left over, one plate');
+  const m1 = B.drawerMargins(d1), m2 = B.drawerMargins(d1, 'one');
+  ok(m1.l === 17 && m1.r === 17 && m1.f === 19 && m1.b === 19 && m2.l === 0 && m2.r === 34 && m2.f === 0 && m2.b === 38, 'left over shared on each side, or all right and back');
+  for (const m of [m1, m2]) { const p = plate({ u: 8, v: 6, margin: m }); ok(close(p[0].stats.width, 370, 0.01) && close(p[0].stats.depth, 290, 0.01) && check(p[0].tris).bad === 0, 'the filled plate is 370 x 290, closed'); }
+  const d2 = B.drawerFit(600, 100);
+  ok(d2.nx === 12 && d2.wholeX === 14 && close(d2.restX, 96) && d2.plates === 2 && B.drawerMargins(d2).l === 0 && B.drawerMargins(d2).f === 8, '600 wide: 12 units on one plate, 96 mm for a second plate, no margin on that axis');
+  const d3 = B.drawerFit(41, 300);
+  ok(d3.nx === 0 && d3.ny === 7 && B.drawerFit(0, NaN).nx === 0 && B.drawerFit(42, 42).nx === 1, 'under one unit: nothing fits; 42 is one');
+  ok(throws(() => plate({ u: 2, v: 2, margin: 43 }), 'margin'), 'a margin over one unit refused');
   ok(throws(() => B.baseplateSolids({ u: 2, v: 2 }), 'cut'), 'plate without the solid library: said in words');
   ok(throws(() => plate({ u: 13, v: 2 }), 'units'), 'a plate of 13 units refused');
   const bigp = plate({ u: 10, v: 10, floor: 3.4, holes: 'magnet', bed: { w: 220, d: 220 }, tabs: true });
@@ -417,7 +428,91 @@ export async function run({ ok, close, section, APP }) {
     const mk = (lines) => B.labelSolid({ cut, join, slot: fw.slot, lines, style: 'raised', height: 6, weight: 0.14, font });
     const a = mk(['M3']), b = mk(['M4 x 12']);
     ok(check(a.tris).bad === 0 && check(b.tris).bad === 0 && close(a.stats.width, fw.slot.w, 1e-4) && close(b.stats.width, fw.slot.w, 1e-4) && close(b.stats.depth, 12, 1e-4), 'a holder plate made again with new text: closed, the same size');
+    // MW.1165: the slot open at one end, the plate slides in
+    {
+      const hh = (o) => createHash('sha256').update(JSON.stringify(bin(o).tris.map((t2) => t2.map((p) => p.map((v) => Math.round(v * 1e5)))))).digest('hex').slice(0, 16);
+      for (const [side, h] of Object.entries({ front: '6f7f569471d6cb34', back: '06f5c90d1dcd8d4b', left: '3c7408cda122fb8e', right: 'f33dc31d0affd1d9' })) ok(hh({ ...Q, label: 'wedge-' + side }) === h && hh({ ...Q, label: 'wedge-' + side, wedgeOpen: 'none' }) === h, side + ': bowed in (none or missing) gives the same triangles as before (' + h + ')');
+      const shared = (a1, a2) => B.volume(a1) + B.volume(a2) - B.volume(join([a1, a2]));
+      // which way along the wall the open end points, seen from outside: written out for the four walls
+      const ENDS = { front: { right: [0, 1], left: [0, -1] }, back: { right: [0, -1], left: [0, 1] }, left: { right: [1, -1], left: [1, 1] }, right: { right: [1, 1], left: [1, -1] } };
+      const Qs = { ...Q };
+      for (const [side, ends] of Object.entries(ENDS)) for (const [open, [axis, end]] of Object.entries(ends)) for (const angle of side === 'front' && open === 'right' ? [45, 30, 60] : [45]) {
+        const name = side + ' ' + open + ' ' + angle;
+        const r = bin({ ...Qs, label: 'wedge-' + side, wedgeAngle: angle, wedgeOpen: open }), w = r.stats.wedge, sl = w.slot;
+        const shut = bin({ ...Qs, label: 'wedge-' + side, wedgeAngle: angle });
+        ok(check(r.tris).bad === 0 && w.open === open && sl.open === open && close(sl.d, 11, 1e-9) && close(sl.w, w.w - G.slotRail - sl.gap, 1e-9) && close(w.out, shut.stats.wedge.out, 1e-9) && close(r.stats.width, shut.stats.width, 1e-6) && close(r.stats.depth, shut.stats.depth, 1e-6), name + ': one closed skin, the holder the same size, plate ' + sl.w.toFixed(1) + ' x ' + sl.d);
+        ok(flattest(r) <= Math.SQRT1_2 + 1e-4, name + ': no face flatter than 45 degrees but the rail faces (' + flattest(r).toFixed(4) + ')');
+        const low = side === 'front' || side === 'left', face = Math.abs((low ? plain.stats.lo : plain.stats.hi)[axis === 0 ? 1 : 0]);
+        const th = angle * Math.PI / 180, zt = w.z0 + shut.stats.wedge.out * 0 + (28 - G.ridgeRim - w.z0), deep = G.slotLip + sl.t + sl.gap, rise = Math.min(G.sideBump, sl.gap);
+        const blank = B.labelSolid({ cut, join, slot: sl, lines: [], style: 'raised', height: 6, weight: 0.14, font }).tris;
+        // the plate in the holder: a along the wall, u down the sloped face, n out of it; slide = how far it is pulled out
+        const placed = (slide, du = 0, dn = 0) => {
+          const t2 = blank.map((tr) => tr.map((p) => {
+            const a = p[0] + end * ((G.slotRail + sl.gap) / 2 + slide), u = G.sideTop + sl.d - p[1] + du, n = -deep + rise + p[2] + dn;
+            const sOut = G.wedgeTop + u * Math.sin(th) + n * Math.cos(th), z = zt - u * Math.cos(th) + n * Math.sin(th), o = (low ? -1 : 1) * (face + sOut);
+            return axis === 0 ? [a, o, z] : [o, a, z];
+          }));
+          return B.volume(t2) < 0 ? t2.map(([p, q, s2]) => [p, s2, q]) : t2;
+        };
+        let worst = 0;
+        for (let k = 0; k < 12; k++) worst = Math.max(worst, Math.abs(shared(r.tris, placed(k * (sl.w + 1) / 11))));
+        ok(worst < 0.01, name + ': the plate slides in from the open end without sharing any volume, 12 steps (' + worst.toFixed(4) + ' mm³)');
+        const held = [shared(r.tris, placed(0, 0, 0.5)), shared(r.tris, placed(0, -0.5)), shared(r.tris, placed(0, 0.5)), shared(r.tris, placed(-0.5))];
+        ok(held.every((v) => v > 0.3), name + ': seated it meets a rail pulled out or slid up or down, and the closed end (' + held.map((v) => v.toFixed(1)).join(', ') + ' mm³)');
+        if (angle === 45 && open === 'right') {
+          const up = r.tris.map((tr) => tr.map((p) => [p[0], p[1], p[2] + 28 + G.stackSeat]));
+          ok(Math.abs(shared(r.tris, up)) < 0.01, name + ': two such bins stack with no shared volume');
+        }
+      }
+      ok(wy({ u: 2, v: 1, n: 2, label: 'wedge-front', wedgeOpen: 'right' })?.why === 'low' && wy({ ...Q, label: 'wedge-front', wedgeOpen: 'left', ridge: { front: 5 } })?.why === 'ridge', 'side open: too low and a ridge on the same wall are refused');
+      ok(!wy({ u: 1, v: 1, n: 4, label: 'wedge-front', wedgeOpen: 'right' }) && check(bin({ kind: 'open', u: 1, v: 1, height: 35, label: 'wedge-left', wedgeOpen: 'left' }).tris).bad === 0, 'side open on a 1 x 1 bin and on an open box: made');
+      const pl = B.labelSolid({ cut, join, slot: bin({ ...Q, label: 'wedge-front', wedgeOpen: 'right' }).stats.wedge.slot, lines: ['M3', 'x 12'], style: 'raised', height: 6, weight: 0.14, font });
+      ok(check(pl.tris).bad === 0 && pl.stats.room[1] <= 11 - 2.4 + 1e-9, 'side plate with two lines: letters stay clear of the upper and lower rails (' + pl.stats.room[1].toFixed(1) + ' mm high)');
+    }
   }
+  }
+  // dividers where you want them (MW.1705)
+  {
+    const u3 = { u: 3, v: 2, n: 3 }, W = 42 * 3 - 2 * fit.clearance, D = 42 * 2 - 2 * fit.clearance, Wi = W - 2 * G.wall, Di = D - 2 * G.wall, div = G.divider, min = 2 * G.wall;
+    const xl = -W / 2 + G.wall, yf = -D / 2 + G.wall;
+    const faces = (tris, k) => [...new Set(tris.flat().filter((p) => Math.abs(p[2] - G.floor) < 1e-6).map((p) => +p[k].toFixed(3)))];
+    const has = (list, v) => list.some((x) => Math.abs(x - v) < 0.05);
+    const three = B.evenLayout(3, 1);
+    const even = bin({ ...u3, layout: three });
+    const moved = B.moveDivider(three, 'x', 0, 30, Wi, div, min);
+    const m = bin({ ...u3, layout: moved.layout });
+    const fx = faces(m.tris, 0);
+    ok(moved.pos === 30 && !moved.limit && has(fx, xl + 30 - div / 2) && has(fx, xl + 30 + div / 2) && check(m.tris).bad === 0, 'first divider at 30 mm: the first compartment is ' + (30 - div / 2) + ' mm inside, the next starts ' + (30 + div / 2) + ' from the left wall');
+    ok(JSON.stringify(bin({ ...u3, layout: B.equalDividers(moved.layout) }).tris) === JSON.stringify(even.tris) && JSON.stringify(three) === JSON.stringify({ cols: 3, rows: 1, cells: [[0, 1, 2]] }), 'Equal gives the mesh of a bin never edited, vertex for vertex');
+    const far = B.moveDivider(three, 'x', 0, 635, Wi, div, min), near0 = B.moveDivider(three, 'x', 0, -5, Wi, div, min);
+    const c2 = B.dividerCentres(undefined, 3, Wi, div)[1];
+    ok(far.limit === 'high' && close(far.pos, c2 - div - min, 1e-5) && near0.limit === 'low' && close(near0.pos, min + div / 2, 1e-5), 'a place past the limit stops at the limit, both ways');
+    ok([far, near0].every((r) => check(bin({ ...u3, layout: r.layout }).tris).bad === 0 && B.cellSpans(r.layout.xs, 3, Wi, div).every(([a, b]) => b - a >= min - 1e-9)), 'at the limits the bin builds, closed, no cell under twice the wall, no dividers crossed');
+    ok(throws(() => B.layoutRects({ ...three, xs: [0.5] }), 'shape') && throws(() => B.layoutRects({ ...three, xs: [0.6, 0.4] }), 'shape'), 'a list of the wrong length or not rising is refused');
+    // rows: ys from the back; joined cells span a moved line
+    const grid = B.joinCells(B.evenLayout(3, 2), [0, 0], [1, 0]);
+    let g = B.moveDivider(grid, 'x', 0, 20, Wi, div, min).layout;
+    g = B.moveDivider(g, 'y', 0, 55, Di, div, min).layout;
+    const gm = bin({ ...u3, layout: g }), gx = faces(gm.tris, 0), gy = faces(gm.tris, 1);
+    ok(check(gm.tris).bad === 0 && has(gy, yf + Di - 55 + div / 2) && has(gy, yf + Di - 55 - div / 2) && has(gx, xl + 20 - div / 2), 'a moved row line stands where asked, measured from the back');
+    ok(B.lineHidden(grid, 'x', 0) === false && B.lineHidden(B.joinCells(B.evenLayout(2, 2), [0, 0], [1, 1]), 'x', 0) === true, 'a line with every pair joined across it is known to have no wall');
+    ok(B.joinCells(g, [0, 1], [1, 1]).xs.length === 2 && B.splitCell(g, [0, 0]).ys.length === 1, 'joining and splitting keep the divider places');
+    // shares: another size of bin
+    const big = bin({ u: 5, v: 1, n: 3, layout: moved.layout }), Wb = 42 * 5 - 2 * fit.clearance - 2 * G.wall;
+    ok(has(faces(big.tris, 0), -(Wb + 2 * G.wall) / 2 + G.wall + moved.layout.xs[0] * Wb - div / 2), 'the same shares on a wider bin');
+    // more and fewer columns
+    const four = B.moveDivider(B.evenLayout(4, 1), 'x', 0, 10, Wi, div, min).layout;
+    const five = B.resizeLayout(four, 5, 1), thr = B.resizeLayout(four, 3, 1), back = B.resizeLayout(five, 3, 1);
+    const rising = (l) => l.every((v, i) => v > (i ? l[i - 1] : 0) && v < 1);
+    ok(five.xs.length === 4 && thr.xs.length === 2 && back.xs.length === 2 && [five.xs, thr.xs, back.xs].every(rising), 'resize: lists of the right length, rising');
+    ok(five.xs[0] === four.xs[0] && thr.xs[1] === four.xs[1], 'resize keeps the places it can');
+    ok(!('xs' in B.resizeLayout(three, 5, 1)) && !('ys' in B.resizeLayout(three, 5, 3)), 'an even layout stays without lists after a resize');
+    // slots, scoops, label shelves follow the compartments
+    const sl = bin({ ...u3, layout: moved.layout, label: 'slot-front' }), sp = sl.stats.slot, cs = B.cellSpans(moved.layout.xs, 3, Wi, div);
+    ok(check(sl.tris).bad === 0 && sp.at.length === 3 && sp.at.every(([x], i) => x - sp.sizes[i][0] / 2 > xl + cs[i][0] && x + sp.sizes[i][0] / 2 < xl + cs[i][1] && close(x, xl + (cs[i][0] + cs[i][1]) / 2, 1e-9)) && sp.sizes[0][0] < sp.sizes[1][0], 'label slots sit inside their own compartments after a move');
+    const sc = bin({ ...u3, layout: moved.layout, label: 'shelf', scoops: { front: true, left: true } });
+    ok(check(sc.tris).bad === 0 && sc.stats.triangles <= B.MAX_TRIS, 'scoops and label shelves with a moved divider: closed');
+    ok(check(bin({ kind: 'open', u: 3, v: 2, height: 30, layout: moved.layout }).tris).bad === 0, 'an open box with a moved divider: closed');
   }
 }
 const close = (a, b, e = 1e-6) => Math.abs(a - b) <= e;

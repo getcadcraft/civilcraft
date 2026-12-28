@@ -47,7 +47,7 @@ export function mountPointer(ctx) {
     if (ST.tool === 'select' && !ST.pickJob && !ST.mounts.job) {   // 0.9 WB.15 (0.12 SW.4: nor a job that drives the plan): a waiting Pick button takes the click, even on a grip
       // 0.15 MW.835: the selected table drags from anywhere inside it
       if (ST.sel?.kind === 'ptable' && !e.shiftKey && e.button === 0 && ctx.ptUi.hit(w)?.id === ST.sel.id) { ST.drag = { kind: 'ptable', id: ST.sel.id, s, last: s, moved: false }; ctx.ptUi.drag.start(ST.sel.id, w); return; }
-      const g = gripAt(s);
+      const g = e.altKey ? null : gripAt(s);   // s-3311: Alt+click takes the object under the selected one, not its grip
       if (g) { ST.drag = { kind: 'grip', g, s, last: s, moved: false, orig: JSON.stringify(g.list[g.i]) }; return; }
       // 0.4 V2: the one selected survey point is a grip too — drag it to move it (one undo step on release)
       if (ST.picked.size === 1 && !e.shiftKey && !ST.ptMode && e.button === 0) {

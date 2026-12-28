@@ -17,7 +17,14 @@
 import { apply, sub, norm, len, add, scale, dot } from './geo-math.js';
 import { isSegmented, segmentedCurve } from './geo-align.js';
 
-export const CIRCLE_SEGMENTS = 36;
+export let CIRCLE_SEGMENTS = 36;
+
+/** Run `fn` with circles drawn in n segments (geometry.js trueVolume measures with finer ones, then puts this back). */
+export function withCircleSegments(n, fn) {
+  const was = CIRCLE_SEGMENTS;
+  CIRCLE_SEGMENTS = n;
+  try { return fn(); } finally { CIRCLE_SEGMENTS = was; }
+}
 
 export function arcSegments(sweep, radius = 1) {
   const n = Math.ceil(Math.abs(sweep) / (2 * Math.PI) * CIRCLE_SEGMENTS);

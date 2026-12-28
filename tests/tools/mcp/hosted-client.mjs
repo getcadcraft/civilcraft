@@ -23,6 +23,8 @@ import os from 'node:os';
 const META_V = 'io.modelcontextprotocol/protocolVersion', META_C = 'io.modelcontextprotocol/clientCapabilities', META_I = 'io.modelcontextprotocol/clientInfo';
 export const HOSTED_LEVELS = ['read', 'suggest', 'edit', 'save', 'export'];
 export const RESULT_MAX = 64 * 1024, PREVIEW_MAX = 700 * 1024;
+// MW.1721: a batch through the relay has to fit the relay's one-result limit and be done before the relay stops waiting (55 s)
+export const BATCH_RESULT_MAX = RESULT_MAX - 2048, BATCH_TIME_MAX = 45000, BATCH_META = 'com.getcadcraft/batch';
 const GROUP_NEEDS = { read: ['read'], edit: ['edit', 'suggest'], save: ['save'], export: ['export'] };
 const ascii = (v) => (/^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(v) && !/^=\?base64\?.*\?=$/.test(v) ? v : '=?base64?' + Buffer.from(v, 'utf8').toString('base64') + '?=');
 
@@ -175,6 +177,16 @@ export function createHostedClient({
     if (group === undefined && now() - groupsAt > 5000) { await refreshGroups(); group = groups.get(name); }
     callsLog.push({ at: now(), tool: name, group: group || null, client: clientName });
     if (callsLog.length > 100) callsLog.shift();
+    // MW.1721: the meta a batch carries is Studio's to write, never the AI's
+    let out = msg;
+    if (msg.params && msg.params._meta && msg.params._meta[BATCH_META] !== undefined) { const { [BATCH_META]: _x, ...meta } = msg.params._meta; out = { ...msg, params: { ...msg.params, _meta: meta } }; }
+    if (name === 'batch' && group === 'read') {
+      if (!groupAllowed(group, reach)) return err(msg, 'permission_needed', `${name} needs the ${group} permission, which the hosted connector does not have.`, [`Ask the person to allow ${group} for the hosted connector in CadCraft Studio › Connect your AI.`]);
+      const items = msg.params.arguments && Array.isArray(msg.params.arguments.calls) ? msg.params.arguments.calls : [];
+      const refuse = items.length >= 1 && items.length <= 50 ? await checkBatch(items, { s, c, clientName, reach }) : {};   // any other length is refused whole by the dispatcher
+      out = { ...out, params: { ...out.params, _meta: { ...(out.params._meta || {}), [BATCH_META]: { refuse, maxBytes: BATCH_RESULT_MAX, maxMs: BATCH_TIME_MAX } } } };
+      return finish(out, clientName, msg, scrub, strip, RESULT_MAX);
+    }
     if (!group) return err(msg, 'not_found', `There is no tool called ${name} that the hosted connector may use.`, ['Call tools/list to see the tool names.']);       // fail closed
     if (!groupAllowed(group, reach)) {
       return err(msg, 'permission_needed', `${name} needs the ${group} permission, which the hosted connector does not have.`, [`Ask the person to allow ${group} for the hosted connector in CadCraft Studio › Connect your AI.`]);
@@ -187,7 +199,38 @@ export function createHostedClient({
       s.yes.add(group);
     }
     s.calls++;
-    const r = await hubPost(msg, clientName);
+    return finish(out, clientName, msg, scrub, strip, msg.params && msg.params.arguments && msg.params.arguments.preview === true ? PREVIEW_MAX : RESULT_MAX);
+  }
+
+  /** MW.1721: every call inside a batch passes the same gate as a call on its own, and is counted; → { index: error } for those that may not run. */
+  async function checkBatch(items, { s, c, clientName, reach }) {
+    const refuse = {};
+    let refreshed = false;
+    const no = (i, code, message, next = []) => { refuse[i] = { code, message, next }; };
+    const asked = new Set();
+    for (let i = 0; i < items.length; i++) {
+      const name = String(items[i] && items[i].name || '');
+      if (name === 'batch') continue;   // the dispatcher refuses a batch inside a batch
+      let group = groups.get(name);
+      if (group === undefined && !refreshed && now() - groupsAt > 5000) { refreshed = true; await refreshGroups(); group = groups.get(name); }
+      callsLog.push({ at: now(), tool: name.slice(0, 120), group: group || null, client: clientName });
+      if (callsLog.length > 100) callsLog.shift();
+      if (!group) { no(i, 'not_found', `There is no tool called ${name.slice(0, 120)} that the hosted connector may use.`, ['Call tools/list to see the tool names.']); continue; }
+      if (!groupAllowed(group, reach)) { no(i, 'permission_needed', `${name} needs the ${group} permission, which the hosted connector does not have.`, [`Ask the person to allow ${group} for the hosted connector in CadCraft Studio › Connect your AI.`]); continue; }
+      if (s.calls >= (c.perSessionCalls || 2000)) { no(i, 'busy', 'This AI has used all the calls allowed for one session.', ['Ask the person to start a new session in CadCraft Studio.']); continue; }
+      if ((group === 'save' || group === 'export') && c.askForSaveExport !== false && !s.yes.has(group)) {
+        let yes = false;
+        if (!asked.has(group)) { asked.add(group); try { yes = (await confirm({ level: group, client: clientName, tool: name })) === true; } catch { yes = false; } }
+        if (!yes) { no(i, 'needs_person', `The person did not allow ${group} for this AI.`, ['Ask the person to say yes in CadCraft Studio when it asks.']); continue; }
+        s.yes.add(group);
+      }
+      s.calls++;
+    }
+    return refuse;
+  }
+
+  async function finish(out, clientName, msg, scrub, strip, max) {
+    const r = await hubPost(out, clientName);
     if (r.down) return err(msg, 'not_open', 'CadCraft Studio\'s local connection is not running.', ['Open CadCraft Studio.'], 'after_change');
     if (r.bad || !r.json) return err(msg, 'failed', 'Studio answered with something that is not JSON.');
     let a = r.json;
@@ -195,7 +238,6 @@ export function createHostedClient({
     if (a.error) a = { ...a, error: scrub.deep(a.error) };
     a = strip({ ...a, id: msg.id });
     const size = Buffer.byteLength(JSON.stringify(a));
-    const max = msg.params && msg.params.arguments && msg.params.arguments.preview === true ? PREVIEW_MAX : RESULT_MAX;
     if (size > max) return err(msg, 'result_too_large', `The result was larger than ${Math.round(max / 1024)} KB, which is the most the hosted connector carries.`, ['Ask for less: use limit and offset, or a narrower filter.']);
     return a;
   }

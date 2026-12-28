@@ -79,6 +79,7 @@ export async function runPerf010Tests({ ok, section }) {
   section('PERF.38: the file text and the exports from the worker pool are the same as on the page');
   {
     const { prettyJson, fileText, exportFile } = await imp('file-text.js');
+    const { stampJson, check } = await imp('checksum/checksum.js');   // MW.1726: the file text carries its checksum
     const { createPool } = await imp('compute/pool.js');
     const { nodeMakeWorker } = await import(path.resolve(HERE, '../compute-test/node-pool.mjs'));
     const pool = createPool({ workerUrl: pathToFileURL(path.join(APP, 'compute/pool-worker.js')).href, size: 1, makeWorker: nodeMakeWorker });
@@ -114,12 +115,13 @@ export async function runPerf010Tests({ ok, section }) {
     const lang = I18N.catalog(), date = new Date('2026-11-14T12:00:00Z');
     try {
       for (const [label, g] of models) {
-        const page = prettyJson(g.toJSON());
+        const page = stampJson(prettyJson(g.toJSON()));
+        ok(check(page).state === 'match', `${label}: the file text verifies`);
         const mine = await pool.run(JOB, 'fileText', { j: g.toJSON(false, { raw: true }) });
         ok(mine === page, `${label}: the file text from the pool = the page's (${page.length.toLocaleString('en-US')} characters)`);
         ok(fileText({ j: g.toJSON(false, { raw: true }) }) === page, `${label}: fileText in this thread = the page's too`);
         const reopened = new M.Model(); reopened.load(JSON.parse(page));
-        ok(prettyJson(reopened.toJSON()) === page, `${label}: the text reopens to the same model`);
+        ok(stampJson(prettyJson(reopened.toJSON())) === page, `${label}: the text reopens to the same model`);
         const job = (kind) => { const j = g.toJSON(false, { raw: true, shown: kind === 'dae' }); j.images = [...g.images].map(([id, im]) => ({ id, ...im })); return pool.run(JOB, 'exportFile', { j, kind, name: label, lang, date }); };
         const glb = await job('glb'), glbPage = exportGltf(g).bytes;
         ok(glb.bytes.length === glbPage.length && glb.bytes.every((b, i) => b === glbPage[i]), `${label}: glTF from the pool = the page's, byte for byte (${glbPage.length.toLocaleString('en-US')} bytes)`);

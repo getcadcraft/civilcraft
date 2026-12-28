@@ -48,6 +48,7 @@
   function app() { var I = window.ccI18n; return I && typeof I.has === 'function' && typeof I.t === 'function' ? I : null; }
   window.ccShellT = function (key, vars) {
     var c = catalog(), v = c.strings[key];
+    if (window.ccWords && Object.prototype.hasOwnProperty.call(window.ccWords, key)) v = window.ccWords[key];   // MW.1225: a person's own words (CadCraft support folder)
     vars = vars || {};
     if ((v === undefined || v === null) && app() && app().has(key)) return app().t(key, vars);
     if (v === undefined || v === null) return key;
@@ -133,8 +134,8 @@
     tab.addEventListener('click', function (e) {
       if (mode !== 'autohide') return;
       reveal(true);
-      if (e.detail === 0) {   // keyboard: into the app bar, where the focus keeps the bars shown
-        var first = document.querySelector('.app-bar button:not([hidden]), .app-bar summary, .app-bar a');
+      if (e.detail === 0) {   // keyboard: into the bars, where the focus keeps them shown
+        var first = firstInBars();
         if (first) first.focus();
       } else hideSoon();
     });
@@ -164,6 +165,18 @@
     var strip = main && main.querySelector('.ws-region > .ws-toolbar-strip');
     if (strip && !strip.hidden && out.indexOf(strip) === -1) out.push(strip);
     return out;
+  }
+
+  /** The first control a person can see in the bars: a workspace layout can hide the app bar and keep its own (.ws-top). */
+  function firstInBars() {
+    var found = null;
+    bars().some(function (b) {
+      found = Array.prototype.find.call(b.querySelectorAll('button:not([disabled]), summary, a[href]'), function (x) {
+        return x.tabIndex >= 0 && x.getClientRects().length > 0 && getComputedStyle(x).visibility !== 'hidden';
+      });
+      return !!found;
+    });
+    return found;
   }
 
   /** Stack the bars at the top (fixed) and remember how tall they are together. */
@@ -600,9 +613,9 @@
     return d.getAttribute('data-dialog') || d.id || (h && h.id) || d.getAttribute('aria-labelledby') || ((h && h.textContent) || 'dialog').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40);
   }
   function clamp(d, x, y) {
-    var w = d.ownerDocument.defaultView, r = d.getBoundingClientRect();
+    var w = d.ownerDocument.defaultView;
     var vw = w.innerWidth, vh = w.innerHeight, keep = 64;
-    return { x: Math.round(Math.min(Math.max(x, keep - r.width), vw - keep)), y: Math.round(Math.min(Math.max(y, 0), vh - 40)) };
+    return { x: Math.round(Math.min(Math.max(x, keep - d.offsetWidth), vw - keep)), y: Math.round(Math.min(Math.max(y, 0), vh - 40)) };
   }
   function put(d, x, y) {
     var c = clamp(d, x, y), s = d.style;
@@ -625,9 +638,11 @@
     if (!d.open || small.matches || d.classList.contains('shell-dw-dialog')) return;
     restore(d);
     if (!d.style.left) return;   // centred by its stylesheet: already on screen
-    var w = d.ownerDocument.defaultView, r = d.getBoundingClientRect();
-    d.style.left = Math.round(Math.max(0, Math.min(r.left, w.innerWidth - r.width))) + 'px';
-    d.style.top = Math.round(Math.max(0, Math.min(r.top, w.innerHeight - r.height))) + 'px';
+    // the layout box, never getBoundingClientRect (s-3263): a dialog still growing in from its button reports the small, shifted box of that motion,
+    // and Settings was then placed by it, almost wholly off the right edge
+    var w = d.ownerDocument.defaultView;
+    d.style.left = Math.round(Math.max(0, Math.min(parseFloat(d.style.left), w.innerWidth - d.offsetWidth))) + 'px';
+    d.style.top = Math.round(Math.max(0, Math.min(parseFloat(d.style.top), w.innerHeight - d.offsetHeight))) + 'px';
   }
   window.addEventListener('resize', function () { [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { if (set.has(d)) fit(d); }); });
   var sized = typeof ResizeObserver === 'function' ? new ResizeObserver(function (list) { list.forEach(function (e) { fit(e.target); }); }) : null;   // opening, and content filled in after it
@@ -857,6 +872,34 @@
       dlg.showModal(); yes.focus();
     });
   };
+})();
+
+/* AX.1: Tab stays inside a modal dialog (Settings, Find and the rest); the browser lets it walk out to its own bar otherwise. */
+(function () {
+  'use strict';
+  function stops(dlg) {
+    var all = Array.prototype.filter.call(dlg.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]'), function (n) {
+      return n.tabIndex >= 0 && !n.disabled && !n.closest('[inert]') && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
+    });
+    // a radio group is one stop: its checked button, else its first
+    return all.filter(function (n) {
+      if (n.type !== 'radio' || !n.name) return true;
+      var group = all.filter(function (m) { return m.type === 'radio' && m.name === n.name; });
+      return n === (group.filter(function (m) { return m.checked; })[0] || group[0]);
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
+    var dlg = e.target && e.target.closest ? e.target.closest('dialog') : null;
+    if (!dlg || !dlg.matches(':modal') || e.target.matches('textarea, [contenteditable="true"]')) return;
+    var list = stops(dlg);
+    if (!list.length) { e.preventDefault(); return; }
+    var at = e.target, first = list[0], last = list[list.length - 1], to = null;
+    if (at.type === 'radio') at = list.filter(function (n) { return n.name === at.name && n.type === 'radio'; })[0] || at;
+    if (e.shiftKey && (at === first || at === dlg)) to = last;
+    else if (!e.shiftKey && at === last) to = first;
+    if (to) { e.preventDefault(); to.focus(); }
+  }, true);
 })();
 
 /* Owner 2026-12-14 ("full screen, bug reporting, help, settings (far right)"): on the app bar, Report a problem, Help, Settings and Full screen

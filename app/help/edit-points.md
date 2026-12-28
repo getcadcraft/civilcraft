@@ -57,7 +57,7 @@ Every point is drawn as a small cross until a group gives it a marker. Open a gr
 
 ## A point table on the plan
 
-**Add a point table** (under **Points** in the left panel, or **Surface**, **More**) lists points with their number, northing, easting, elevation and description. Choose all points, a point group or the selected points, and after how many rows the table goes on in a new block of columns to the right (40 to start with). Click where the top left corner goes.
+**Add a point table** (under **Points** in the left panel, or **Surface**, **More**) lists points with their number, northing, easting, elevation and description. Choose all points, a point group, the selected points, point numbers you type (such as `1-8, 12`) or the corners of the selected line, parcel or pad (select it first; they are numbered from 1), and after how many rows the table goes on in a new block of columns to the right (40 to start with). Click where the top left corner goes.
 
 A table holds at most 2,000 rows; a line under it says how many points are not shown. It follows the points and the group as you edit them. A table of **selected points** keeps the points you had selected when you placed it, found by their numbers: one you renumber afterwards leaves the table. Click a table to select it, drag it to move it, and change the text height, the rows per block or the columns in the right panel. {{key:Delete}} removes it, and each change is one undo step. Switching off **Text and labels** hides it. The tables are saved in the project file and go into the PDF plot and the DWG and DXF exports on the layer `V-NODE-TABL`. A table much larger than the sheet is cut off at the edge of a plot.
 

@@ -9,7 +9,7 @@
  *     text    a string or the parts of a big file (textin.js; an array of strings)
  *     rest    the file as parts (strings) with the body of every list it read cut out: `<Pnts>…</Pnts>` becomes `<Pnts ccfast="<tag>:<k>"></Pnts>`
  *             (the same for Faces), so the tree reader still sees every element, in its place, and asks for block k
- *     blocks  [{ kind: 'Pnts', ids: [id | undefined], pts: [{x,y,z}] } | { kind: 'Faces', hidden, faces: [a, b, c, …] (id strings) }]
+ *     blocks  [{ kind: 'Pnts', ids: [id | undefined], pts: [{x,y,z}] } | { kind: 'Faces', hidden, faces: [a, b, c, …] (id strings), flags: [face, b, …] }]
  *     tag     a fresh random word: an attribute in the file itself cannot pass for a cut
  *
  * Only what the tree reader would read the same way is taken: a list written exactly as `<Pnts>` / `<Faces>` (no attributes, no prefix)
@@ -83,7 +83,7 @@ export function cutLists(text) {
     i = lt; flushTo(i);
     const open = kind.length + 2;   // '<Pnts>' / '<Faces>': s now starts with it
     const k = blocks.length, el = ELEM[kind === 'Pnts' ? 'P' : 'F'], end = END[kind];
-    const b = kind === 'Pnts' ? { kind, ids: [], pts: [] } : { kind, hidden: 0, faces: [] };
+    const b = kind === 'Pnts' ? { kind, ids: [], pts: [] } : { kind, hidden: 0, faces: [], flags: [] };
     let j = open, ok = false, plain = true;
     for (;;) {
       end.lastIndex = j;
@@ -102,6 +102,7 @@ export function cutLists(text) {
           if (a && a.i === '1') { b.hidden++; continue; }
           const w = body.split(/\s+/);
           if (w.length < 3) continue;
+          if (a && a.b !== undefined) b.flags.push(b.faces.length / 3, Number(a.b));   // the face's breakline edge mask
           b.faces.push(w[0], w[1], w[2]);
         }
         continue;

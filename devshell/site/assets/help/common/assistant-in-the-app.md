@@ -16,6 +16,10 @@ The apps contain no AI. The Ask box sends a question to the assistant you connec
 
 With a question goes a short note of where you are: the file's name, how much is selected, the screen layout, the tool in use and the project stage. It never holds text from the file.
 
+## With a screen reader
+
+While the Ask box is open, your screen reader says what happens to your question: that it is being worked on, each step the assistant takes (several quick ones are counted together), that it waits to be picked up, that it was stopped or failed, and, when the answer comes, its first 300 characters. The reason for a failure is read once, as an alert. Each question in the list starts with a word for its state: Working, Waiting, Answered, Stopped or Failed. Read the list for the whole answer.
+
 ## Why did this happen?
 
 1. In the Ask box choose {{ui:Why did this happen?}}.

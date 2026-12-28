@@ -67,7 +67,7 @@ let r = await rpc('claude-desktop', 'tools/call', { name: 'studio_apps_list', ar
 const first = r.body.result.structuredContent.apps;
 ok(first.find((a) => a.app === 'cadcraft').tools > 0 && first.find((a) => a.app === 'markupcraft').tools > 0 && first.find((a) => a.app === 'bimcraft').tools === 0, 'studio_apps_list counts tools before any tools/list (an app that takes no assistants: 0)', first.map((a) => a.app + ':' + a.tools).join(' '));
 r = await rpc('claude-desktop', 'tools/list');
-const want = ['cad_item_add', 'cad_objects_list', 'markup_markups_list', 'markup_objects_list', 'studio_apps_list', 'studio_capabilities', 'studio_windows_list', 'cad_takeoff_quantities', 'studio_apps_open', 'changes_watch', 'changes_since'].sort();
+const want = ['cad_item_add', 'cad_objects_list', 'markup_markups_list', 'markup_objects_list', 'studio_apps_list', 'studio_capabilities', 'studio_windows_list', 'cad_takeoff_quantities', 'studio_apps_open', 'changes_watch', 'changes_since', 'batch'].sort();   // MW.1721: the hub's one batch; the windows' own are not listed
 ok(r.status === 200 && r.body.result.resultType === 'complete' && JSON.stringify(names(r)) === JSON.stringify(want), 'one list: every enabled app\'s tools, app-prefixed (takeoff_ not doubled), sorted; the app that takes no assistants is absent', names(r));
 ok(!names(r).includes('bim_walls_list') && names(r).includes('studio_apps_open'), 'studio_apps_open is offered when Studio can open apps (openApp given)', names(r));
 const t1 = JSON.stringify(names(await rpc('cursor', 'tools/list'))), t2 = JSON.stringify(names(await rpc('claude-desktop', 'tools/list')));
@@ -163,6 +163,20 @@ relay.close();
   const call = await r2.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'markup_hello_first', arguments: {} } }, { id: 'fx898' });
   ok(call.result && call.result.structuredContent.from === 'app-markupcraft-1', 'a call goes to the window that is there', call);
   r2.close(); first.close(); hubCh.close();
+}
+
+// MW.1721: one batch through the hub spans apps, each call checked by its own window
+{
+  const ch2 = openChannel({ app: 'studio', id: 'studio-hub-b', storage: null });
+  const w1 = makeWindow('cadcraft', 'cadcraft-b', [{ name: 'objects_list', group: 'read', title: 'L', description: 'Objects.', untrusted: true, run: async () => ({ objects: ['x'] }) }, add('b')], ['read', 'edit'], 'b.dwg');
+  const w2 = makeWindow('markupcraft', 'markupcraft-b', [{ name: 'markups_list', group: 'read', title: 'M', description: 'Markups.', run: async () => ({ markups: [] }) }, add('m')], ['read'], 'b.pdf');
+  const r2 = H.createControlRelay({ channel: ch2 });
+  await new Promise((r) => setTimeout(r, 200));
+  const before = doc.items.length;
+  const a = await r2.handle({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'batch', arguments: { calls: [{ name: 'cad_objects_list', arguments: { window: 'cadcraft:b.dwg' } }, { name: 'markup_markups_list' }, { name: 'cad_item_add', arguments: { label: 'h', window: 'cadcraft-b' } }, { name: 'markup_item_add', arguments: { label: 'n' } }, { name: 'zzz' }] } } }, { id: 'hb' });
+  const s = a && a.result && a.result.structuredContent;
+  ok(s && s.done === 3 && s.failed === 2 && doc.items.length === before + 1 && s.results[3].error.code === 'not_found' && /zzz/.test(s.results[4].error.message), 'batch through the hub: two apps, a tool a window does not allow is not there (as alone), unknown named', s || a);
+  w1.ch.close(); w2.ch.close(); r2.close(); ch2.close();
 }
 
 console.log(`\nhub: ${pass} passed, ${fail} failed`);

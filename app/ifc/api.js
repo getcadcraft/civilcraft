@@ -244,7 +244,10 @@ export class IfcAPI {
     let prim = v.value;
     if (prim && typeof prim === 'object' && !Array.isArray(prim) && 'value' in prim) prim = prim.value;
     const asRaw = (x, base) => {
+      if (x instanceof Handle || (x && x.type === REF && !('name' in x))) return { ref: x.value };
+      if (x && typeof x === 'object' && 'ref' in x) return { ref: x.ref };   // a line in a named set, IFCPROPERTYSETDEFINITIONSET((#4,#9)): written back as read, not as the text of the object
       if (Array.isArray(x)) return x.map((y) => asRaw(y, base));
+      if (x && typeof x === 'object' && 'bin' in x) return x;   // IfcBinary: written back as read, not as the text of the object
       if (base === 'b' || base === 'l' || v.type === ENUM) {
         if (x === true || x === 'T' || x === '.T.') return { enum: 'T' };
         if (x === false || x === 'F' || x === '.F.') return { enum: 'F' };
@@ -538,6 +541,7 @@ function typedApi(name, value, schema) {
   const base = code.replace(/^\[+/, '');
   const unwrap = (x) => {
     if (Array.isArray(x)) return x.map(unwrap);
+    if (x instanceof Handle || (x && x.type === REF && !('name' in x))) return { ref: x.value };   // as step.js reads it; its bare number would no longer say it is a line
     if (x && typeof x === 'object') { if ('enum' in x) return base === 'b' || base === 'l' ? (x.enum === 'T' ? true : x.enum === 'F' ? false : undefined) : x.enum; if ('value' in x) return unwrap(x.value); }
     if (base === 'b' || base === 'l') return x === true || x === 'T' ? true : x === false || x === 'F' ? false : x;
     if ((base === 'r' || base === 'n' || base === 'i') && typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x))) return Number(x);

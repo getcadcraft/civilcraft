@@ -30,6 +30,8 @@ A **railway** (an alignment with Railway on) goes into IFC 4.3 as an IfcRailway:
 
 Every file also carries parcels (footprints), the Landscape workspace's plants and hardscape, and building masses (each an IfcBuilding with its storeys), all in one site. Property sets carry what you designed: stations, the assembly, cut and fill slopes, lane width and count, inverts, rims, wall heights; quantities (lengths, areas, volumes) are IfcElementQuantity sets.
 
+Alignments, pads and parcels drawn with an element style of their own also carry that style's classification ([Element styles](topic:element-styles)).
+
 ## Units and coordinates
 
 The file is in the project's length unit (meters, or US survey feet); areas and volumes are in square and cubic meters. With a coordinate system (GIS › Coordinates) the file is placed on the map: its origin's easting and northing, and a ground (local) system's rotation and scale, are in the map conversion. Without one the file records its local origin in a property set and is not placed on a map.

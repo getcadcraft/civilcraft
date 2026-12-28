@@ -54,6 +54,7 @@ export function mountOverlay(mc) {
     mc.fcUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel, ST.tool);   // MW.377: the fence whose points are being edited
     mc.dpUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, LABEL_FONT, v.viewBounds());   // 0.12 CV.7: design points, diamonds with their number, elevation and description
     mc.flUi.overlay(ctx, (x, y) => v.toScreen(x, y), { ...C, action: HC('C-GRAD-FEAT') }, ST.sel, LABEL_FONT);   // 0.4 V14: the selected feature line, its elevations and grades
+    mc.ixUi?.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // s-3311: a selected offset alignment or curve return, and its grip
     const a = mc.selAl();
     if (a) {
       const al = ST.project.alignment(a);

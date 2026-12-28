@@ -5,7 +5,7 @@
  * app's IFC against it, the Problems list and the report summary. BimCraft, CivilCraft and DetailCraft each wrap it in their
  * own dialog and Problems source (`<app>.ids`, kind check, live: re-run after every change).
  *
- *   const s = idsSession({ t, setKey: 'ids', ifc: () => IfcFile | null | Promise, severity })
+ *   const s = idsSession({ t, setKey: 'ids', ifc: () => IfcFile | null | Promise, severity, check })   check: passed to checkIds (keepPassed)
  *   s.use(record)          record = { name, hash, text } as the project saved it (null = none); reads it, keeps the error
  *   s.load(text, name) → record   a new IDS (throws IdsError when it is not one); the app saves the record in the project
  *   s.clear()
@@ -22,7 +22,7 @@ import { cleanIdsRecord } from './record.js';
 
 export { cleanIdsRecord };
 
-export function idsSession({ t = (k) => k, setKey = 'ids', ifc = () => null, severity = 'warning' } = {}) {
+export function idsSession({ t = (k) => k, setKey = 'ids', ifc = () => null, severity = 'warning', check = {} } = {}) {
   const st = { record: null, ids: null, error: '', result: null, ifcError: '', changed: false };
   const s = {
     state: st,
@@ -45,7 +45,7 @@ export function idsSession({ t = (k) => k, setKey = 'ids', ifc = () => null, sev
       let file = null;
       try { file = await ifc(); } catch (e) { st.ifcError = String(e.message || e); }
       if (!file) { st.result = null; return []; }
-      st.result = checkIds(st.ids, file);
+      st.result = checkIds(st.ids, file, check);
       return idsProblems(st.result, { t, setKey, severity });
     },
     summary() { return st.result && st.record ? idsSummary(st.result, { file: st.record.name, text: st.record.text }) : null; },

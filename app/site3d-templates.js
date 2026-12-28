@@ -16,6 +16,10 @@
 
 import { buildSurface, pointInPoly, polyArea } from './tin.js';
 import { regionHas } from './terrain-regions.js';   // 0.13 FX.779
+import { isGravel, COURSE_COLORS } from './site3d-corridor-body.js';   // s-3212: gravel gray, topsoil brown
+
+/** A layer's color in 3D by what it is made of; anything else keeps the sections' color for its place from the top. */
+export const layerColor = (Ly, i) => (isGravel(Ly) ? COURSE_COLORS.gravel : Ly?.kind === 'topsoil' ? COURSE_COLORS.topsoil : TPL_COLORS[i % TPL_COLORS.length]);
 
 export const TPL_COLORS = ['#7a5a2e', '#9a9a9a', '#c2a35c', '#5a5a5a', '#a0704a', '#7f8c6b'];   // top down, as the sections (model-cut.js)
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -81,12 +85,12 @@ export function templateMesh(B, list, L, label = null) {
     if (!d) continue;
     const topMax = Math.max(0, ...T.layers.map((x) => x.top));
     B.owner(T.owner);
-    const colTop = rgb(TPL_COLORS[0]);
+    const topColor = layerColor(T.layers[0], 0), colTop = rgb(topColor);
     const vi = d.pts.map((p) => B.vert(L(p.x, p.y, p.z + topMax), [0, 0, 1], colTop));
     for (let k = 0; k < d.tris.length; k += 3) B.tri(vi[d.tris[k]], vi[d.tris[k + 1]], vi[d.tris[k + 2]]);
     // the edge band: one strip per layer, bottom to top, facing out
     T.layers.forEach((Ly, li) => {
-      const col = rgb(TPL_COLORS[li % TPL_COLORS.length]);
+      const col = rgb(layerColor(Ly, li));
       for (const run of d.ring) for (let i = 1; i < run.length; i++) {
         const a = run[i - 1], b = run[i], ex = b.x - a.x, ey = b.y - a.y, el = Math.hypot(ex, ey);
         if (!(el > 0)) continue;
@@ -95,7 +99,7 @@ export function templateMesh(B, list, L, label = null) {
         B.tri(v0, v1, v2); B.tri(v0, v2, v3);
       }
     });
-    if (label) { const c = T.shape.reduce((s, p) => ({ x: s.x + p.x / T.shape.length, y: s.y + p.y / T.shape.length }), { x: 0, y: 0 }), z = T.surf.elevationAt(c.x, c.y, 1e-6); if (fin(z)) label('feature', T.name, c.x, c.y, z + topMax, TPL_COLORS[0]); }
+    if (label) { const c = T.shape.reduce((s, p) => ({ x: s.x + p.x / T.shape.length, y: s.y + p.y / T.shape.length }), { x: 0, y: 0 }), z = T.surf.elevationAt(c.x, c.y, 1e-6); if (fin(z)) label('feature', T.name, c.x, c.y, z + topMax, topColor); }
     n++;
   }
   return n;

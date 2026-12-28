@@ -52,6 +52,64 @@ export interface Session {
   close(): Promise<void>;
 }
 
+export interface IdsOptions {
+  onlyFailing?: boolean;
+  limit?: number;
+  offset?: number;
+  /** Also write BimCraft's report to a file. */
+  report?: { format: 'html' | 'xlsx'; path: string; overwrite?: boolean };
+}
+
+export interface IdsResult {
+  model: string;
+  schema: string;
+  specifications: number;
+  passed: number;
+  failed: number;
+  failingObjects: number;
+  specs: Array<{ index: number; name: string; status: 'pass' | 'fail'; applicable: number; passed: number; failed: number; [key: string]: unknown }>;
+  failures: Array<{ spec: string; guid: string | null; class: string | null; name: string | null; failed: Array<{ requirement: string; found: string[]; [key: string]: unknown }> }>;
+  next: number | null;
+  report?: { format: string; bytes: number; path: string };
+  [key: string]: unknown;
+}
+
+export interface TableResult {
+  query: string;
+  columns: string[];
+  column_kinds: string[];
+  rows: Array<Array<string | number>>;
+  total: number;
+  returned: number;
+  truncated: boolean;
+  [key: string]: unknown;
+}
+
+export interface QueryFilter {
+  class?: string;
+  storey?: string;
+  name?: string;
+  property?: { set?: string; name: string; equals?: string | number | boolean; contains?: string };
+  offset?: number;
+  limit?: number;
+}
+
+/** What open() returns for an IFC model: call() and these named calls. */
+export interface ModelSession extends Session {
+  /** Find elements (the ifc_query tool). */
+  query(filter?: QueryFilter): Promise<{ total: number; offset: number; elements: Array<Record<string, any>> }>;
+  /** Attributes and property sets of one element, by its line id from query(). */
+  props(id: number): Promise<Record<string, any>>;
+  /** Check against an IDS: a file path, or the IDS text. */
+  checkIds(idsPathOrText: string | URL, options?: IdsOptions): Promise<IdsResult>;
+  /** One query line or plain sum, as a table. */
+  eval(line: string, options?: { limit?: number }): Promise<TableResult>;
+  /** Edit tool calls as one batch: [{ tool: 'walls_add', args: {…} }]. */
+  edit(steps: Array<{ tool: string; args?: Record<string, unknown> }>, options?: { label?: string; dry_run?: boolean }): Promise<Record<string, any>>;
+  /** Write the model; without a path its own file (opened from a file). */
+  save(path?: string | URL, options?: { overwrite?: boolean; unit?: 'mm' | 'cm' | 'm' | 'in' | 'ft' }): Promise<Record<string, any>>;
+}
+
 export interface ConvertOptions {
   /** Drawing version: '2000' to '2018'. */
   version?: string;
@@ -75,7 +133,8 @@ export interface ConvertResult {
 }
 
 export const version: string;
-export function open(source: string | URL | Uint8Array | ArrayBuffer, options?: OpenOptions): Promise<Session>;
+/** An IFC source gives a ModelSession; other files a Session (check `kind`). */
+export function open(source: string | URL | Uint8Array | ArrayBuffer, options?: OpenOptions): Promise<ModelSession>;
 export function tools(): ToolDefinition[];
 /** Run a tool that needs no file opened by open() (ifc_new, files_list). Handles last until close(). Folder: the current one. */
 export function call<T = any>(name: string, args?: Record<string, unknown>): Promise<T>;

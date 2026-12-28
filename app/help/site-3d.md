@@ -60,14 +60,14 @@ Click {{ui:Show}} on the bar and tick or clear:
 | Existing ground | The surface built from the survey points (or read from LandXML) |
 | Graded surface | The existing ground with the corridors and pads graded in (only when there are some) |
 | Proposed surface | The whole proposed surface drawn alone: the triangles of the graded surface that differ from the existing ground (off until chosen) |
-| Existing ground clipped | The existing ground with holes where the proposed surface lies, so cut areas are not hidden by the ground (off until chosen). With Surface color > Map layers the image is draped on it too |
+| Existing ground clipped | The existing ground with holes where the pads, corridors and other design objects lie: the ground is cut along their outlines, so cut areas are not hidden by it (off until chosen). It follows every change to the ground or the design. With Existing ground off it draws its own contours. With Surface color > Map layers the image is draped on it too |
 | Triangle edges | Every TIN edge, as lines |
 | Contours | Minor and major contours of each surface shown, at the plan's interval |
 | Surface edge | The outer edge of each surface shown, at its elevations |
 | Breaklines | Every breakline, at its elevations |
 | Alignments and stations | Each alignment on its design profile (on the ground where there is no profile), with ticks every 50 ft or 20 m |
 | Corridor feature lines | Edge of pavement, shoulder and daylight on both sides |
-| Road surfaces | The road each corridor builds, from its assembly: lanes, shoulders, gutters, curbs, strips and sidewalks, each in its own color, on the graded surface |
+| Corridor components (courses, slopes, ends) | Every design part of each corridor as closed shapes: the pavement courses at their thickness, every component a template names (colored by its material kind; gravel is gray), the side slopes, and faces where the corridor ends. A part with no courses or component of its own (a plain lane or shoulder, a point with a code of your own) is a slab 0.15 m (about 6 in) thick |
 | Plants | Every plant, and the plants in beds and hedges, as simple forms sized from the plant list: a tree is a trunk and a round crown (a cone for a conifer, a tuft on a tall trunk for a palm), shrubs, hedge plants, perennials and groundcovers are domes, grasses tufts, climbers thin columns. They stand on the graded surface (or the existing ground) at the size the plan shows: mature, or at planting |
 | Hardscape | Paving and paths with their falls, walls, curbs, steps, and ramps that climb in runs with level landings between them |
 | Pads and daylight | Each pad outline at its elevation and its daylight line |
@@ -75,6 +75,10 @@ Click {{ui:Show}} on the bar and tick or clear:
 | Survey points | A dot at each point with an elevation (off at first) |
 | GIS layers | The GIS layers shown on the plan, in their colors: lines and outlines with their own elevations at those elevations, others laid on the existing ground (they follow it exactly); points as small crosses. Shapes without elevations off the surface are left out, and the view says how many |
 | Labels | Names and values that always face you: each alignment's name at its start and its stations every 100 ft (or 100 m), the elevation of each major contour, pads, feature lines and structures by name, and with **Survey points** ticked each point's number and elevation |
+
+**Clip boundaries.** A corridor cut by a clip boundary is cut the same way here: its components and feature lines stop at the boundary, and the cut shapes are closed there.
+
+**Design review.** Tick **Corridor components** and **Existing ground clipped**, and clear **Existing ground** and **Graded surface**: the view shows the design shapes in the existing ground. Point codes only choose the color of a slab; every part is drawn whatever its points are called.
 
 Labels stay the same size and upright however you turn or zoom, and a hill in front of a label hides it. Where they would crowd, the most important show and the rest wait until you zoom in: alignments first, then structures, pads, feature lines, stations, contours and points, nearer ones first. They are on the screen only; exports and plots leave them out.
 

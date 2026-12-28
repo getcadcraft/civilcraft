@@ -108,7 +108,9 @@ export function holds(mode, askOver, summary) {
   if (mode !== 'balanced') return false;
   if (!summary || typeof summary !== 'object') return true;
   const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-  const limit = askOverValue(askOver) ?? ASK_OVER_DEFAULT;
+  // MW.1376: the command line's limit goes up to 100000; the panel's own choice arrives already cut to 1000 (askMode)
+  const given = Number(askOver);
+  const limit = Number.isFinite(given) && given >= 1 ? Math.floor(given) : ASK_OVER_DEFAULT;
   return n(summary.removed) > 0 || n(summary.added) + n(summary.changed) + n(summary.removed) > limit;
 }
 

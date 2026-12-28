@@ -23,6 +23,9 @@ export async function openLab({ tag, units = 'mm', settings = null, viewport = {
   let pass = 0, fail = 0;
   const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } return !!c; };
   if (!launcher && process.env.CC_GPU_REMOTE === '1') launcher = await import('../gpu-remote/browser.mjs');   // run by tools/gpu-remote/run.sh: the workstation's Chrome, no local playwright there
+  // ip=<the server holding this lab> on the command line: the workstation's Chrome goes there when the public name points elsewhere
+  const ip = process.argv.find((x) => x.startsWith('ip='))?.slice(3);
+  if (ip && process.env.CC_GPU_REMOTE === '1') { const G = launcher; launcher = { launch: () => G.launch({ args: ['--host-resolver-rules=MAP getcadcraft.com ' + ip, '--ignore-certificate-errors'] }), labCookie: G.labCookie }; }
   let browser, cookies, adminPhp = path.join(REPO, 'tools/cadcraft-test/admin.php'), BASE_ = BASE;
   if (launcher) {   // gpu-remote: the workstation's Chrome and the lab cookie run.sh minted
     browser = await launcher.launch({}); cookies = launcher.labCookie();

@@ -14,7 +14,8 @@ export async function run({ ok, section, APP }) {
 
   // a picture 4 × 2: top row 0, 255, 0, 255; bottom row 51 everywhere
   const img = { w: 4, h: 2, data: Uint8Array.from([0, 255, 0, 255, 51, 51, 51, 51]) };
-  for (const pat of R.PATTERNS) {
+  const PROC = R.PATTERNS.filter((x) => x !== 'material');   // MW.1787: From the material has no formula of its own (below)
+  for (const pat of PROC) {
     const [pu, pv0] = R.PERIOD[pat], pv = pat === 'picture' ? img.h / img.w : pv0;
     let inside = true, tiles = true, same = true, lo = 1, hi = 0;
     for (let k = 0; k < 4000; k++) {
@@ -43,7 +44,7 @@ export async function run({ ok, section, APP }) {
   const box = PR.makePrimitive('cube', { size: 0.04 }), fine = subdivide(box, 5, { flat: true });
   ok(fine.faceCount === 6144 && Math.abs(fine.info().volume - 0.04 ** 3) < 1e-15 && fine.info().closed, 'subdivision keeping the shape: 6,144 faces, the same box, closed');
   // every pattern on the box, both signs, both lays: closed, repeatable, within the depth, out or in
-  for (const pat of R.PATTERNS) for (const lay of ['box', 'uv']) {
+  for (const pat of PROC) for (const lay of ['box', 'uv']) {
     const p = { pattern: pat, size: 0.008, depth: 0.0005, lay }, ref = pat === 'picture' ? { image: img } : null;
     const a = run1(fine, p, ref).mesh, b = run1(fine, p, ref).mesh, c = run1(fine, { ...p, depth: -0.0005 }, ref).mesh;
     const va = a.info(), vc = c.info(), moved = maxMove(fine, a);
@@ -170,8 +171,9 @@ export async function run({ ok, section, APP }) {
     const P0 = { pattern: 'knurl', size: 0.002, depth: 0.0005 };
     const go = (p, data) => MD.evaluate(knob, MD.cleanMods([{ type: 'relief', params: { ...P0, ...p } }]), { refs: new Map(data ? [[0, { mask: data }]] : []) });
     const full = go({}).mesh;
+    // two known hashes, one per math library: 622056189 on x86-64 Linux with Node 22, the same for 0.15, 0.16 and this build
     { let h = 0x811c9dc5; const u = new Uint8Array(full.P.buffer, full.P.byteOffset, full.nv * 24); for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u[i], 16777619) >>> 0;
-      ok(knob.faceCount === 12288 && full.nv === 12290 && h === 2446388072, 'mask: with none, the same vertex positions as before this build (' + h + ')'); }
+      ok(knob.faceCount === 12288 && full.nv === 12290 && [2446388072, 622056189].includes(h), 'mask: with none, the same vertex positions as before this build (' + h + ')'); }
     const moved = (m, v) => Math.hypot(m.P[v * 3] - knob.P[v * 3], m.P[v * 3 + 1] - knob.P[v * 3 + 1], m.P[v * 3 + 2] - knob.P[v * 3 + 2]);
     const want = (m, f) => { let bad = 0, n = 0; for (let v = 0; v < m.nv; v++) { const z = knob.P[v * 3 + 2], w = f(z); n += moved(m, v) > 1e-9; if (Math.abs(moved(m, v) - moved(full, v) * w) > 1e-12) bad++; } return { bad, n }; };
     const ins = go({ mask: 'd9' }, up), a = want(ins.mesh, (z) => (z >= mid - 1e-12 ? 1 : 0));
@@ -232,11 +234,233 @@ export async function run({ ok, section, APP }) {
     ok(into.faceCount === fine.faceCount && into.info().closed, 'pattern part on with the depth in: no part, the pattern is cut in as before');
     const old = MD.MODS.relief.clean({ pattern: 'bricks', size: 0.01 });
     ok(old.part === false && old.partColor === '#8a5a2b', 'a file from before: the new settings take their defaults'); }
+  // MW.1699: roof tiles, and the lay Down the slope
+  { const { Mesh } = await I('mesh.js'), COURSE = 1.4, size = 0.02, depth = 0.003;
+    ok(R.PATTERNS.includes('rooftiles') && R.PERIOD.rooftiles[0] === 1 && R.PERIOD.rooftiles[1] === COURSE, 'roof tiles: listed, a course 1.4 tile widths long');
+    const h = (u, v, sharp = 0) => R.height('rooftiles', u, v, { sharp });
+    ok([0.5, 1].every((sh) => Array.from({ length: 400 }, (_, k) => h(k * 0.0137, k * 0.0311, sh) === h(k * 0.0137, k * 0.0311)).every(Boolean)), 'roof tiles: Sharpness 0, 0.5 and 1 give the same S and lap');
+    // v is up: going down (v falling) the height rises to the lap edge, then steps down onto the course below
+    const top = h(0.82, -COURSE * 0.959), low = h(0.82, -COURSE * 1.001), pan = h(0.32, -0.001), crest = h(0.82, -0.001);
+    ok(top - low > 0.23 && Math.abs((top - low) / (crest - pan) - 1 / 3) < 0.02, `roof tiles: the lap step (${(top - low).toFixed(3)}) is a third of the roll's height (${(crest - pan).toFixed(3)})`);
+    ok([0.1, 0.4, 0.7].every((v) => h(0.82, -v * COURSE - 0.02) > h(0.82, -v * COURSE)), 'roof tiles: within a course the height rises toward the eave');
+    { let a = 0; for (let k = 0; k < 2000; k++) { const u = k / 2000; if (h(u, -0.3) < h(0.32, -0.3) + 0.5 * 0.75) a++; } ok(a / 2000 > 0.55, `roof tiles: a wide pan and a narrower roll (${(a / 20).toFixed(0)}% of the width below half the roll)`); }
+
+    // a slab on a slope: pitch in degrees, its top face running `len` up from the eave, `w` wide; turned by `turn` about z
+    const slab = (deg, len, w, t, turn = 0) => {
+      const a = (deg * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a), zr = len * sn, yr = len * c;
+      const rot = ([x, y, z]) => { const q = (turn * Math.PI) / 180; return [x * Math.cos(q) - y * Math.sin(q), x * Math.sin(q) + y * Math.cos(q), z]; };
+      const nn = [0, -sn * t, c * t], top = [[-w / 2, -yr, 0], [w / 2, -yr, 0], [w / 2, 0, zr], [-w / 2, 0, zr]];
+      const pts = [...top.map((p) => [p[0] - nn[0], p[1] - nn[1], p[2] - nn[2]]), ...top].map(rot);
+      return { pts, faces: [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]] };
+    };
+    const join = (parts) => { const pts = [], faces = []; for (const p of parts) { const b = pts.length; pts.push(...p.pts); faces.push(...p.faces.map((f) => f.map((i) => i + b))); } const m = Mesh.fromLists(pts, faces); for (let i = 0; i < m.nh; i++) m.hFl[i] |= 8; return m; };
+    const gable = (deg) => join([slab(deg, 0.12, 0.1, 0.004), slab(deg, 0.12, 0.1, 0.004, 180)]);
+    const go = (mesh, p) => MD.evaluate(mesh, MD.cleanMods([{ type: 'relief', params: { pattern: 'rooftiles', size, depth, lay: 'slope', ...p } }]));
+    // sample the shown height (moved along the normal / depth) on the top face of a slope, along the slope, at level position x
+    const profile = (fine, out, turn, deg, x, len = 0.12, D = depth) => {
+      const q = (turn * Math.PI) / 180, a = (deg * Math.PI) / 180, nrm = [Math.sin(q) * Math.sin(a), -Math.cos(q) * Math.sin(a), Math.cos(a)], dn = [Math.sin(q) * Math.cos(a), -Math.cos(q) * Math.cos(a), -Math.sin(a)], ax = [Math.cos(q), Math.sin(q), 0];
+      const pts = [];
+      // one column of vertices: the one nearest x
+      let col = Infinity; for (let v = 0; v < fine.nv; v++) { const u = fine.P[v * 3] * ax[0] + fine.P[v * 3 + 1] * ax[1]; if (Math.abs(u - x) < Math.abs(col - x)) col = u; }
+      for (let v = 0; v < fine.nv; v++) {
+        const p = [fine.P[v * 3], fine.P[v * 3 + 1], fine.P[v * 3 + 2]], u = p[0] * ax[0] + p[1] * ax[1], along = p[0] * dn[0] + p[1] * dn[1] + p[2] * dn[2];
+        const onTop = p[0] * nrm[0] + p[1] * nrm[1] + p[2] * nrm[2], eaveZ = p[2];
+        const own = p[0] * -ax[1] + p[1] * ax[0];   // how far up its own slab's side of the ridge (the other slab meets it on the ridge line)
+        if (Math.abs(u - col) > 1e-9 || Math.abs(onTop - onTopOf(deg, len)) > 1e-9 || eaveZ < -1e-9 || own > -0.0045) continue;   // (the other slab's end face, 4 mm thick, lies in this plane at 45°)
+        const moved = (out.P[v * 3] - p[0]) * nrm[0] + (out.P[v * 3 + 1] - p[1]) * nrm[1] + (out.P[v * 3 + 2] - p[2]) * nrm[2];
+        pts.push([along, moved / D]);
+      }
+      return pts.sort((m, n) => m[0] - n[0]);
+    };
+    // the top plane of a slab goes through (0, −len·cos, 0): its distance along the normal
+    const onTopOf = (deg, len) => len * Math.cos((deg * Math.PI) / 180) * Math.sin((deg * Math.PI) / 180);
+    // the lap edges: where the height falls sharply going downhill → [position, width of the fall]
+    const steps = (pr) => {
+      const out = [];
+      for (let i = 1; i < pr.length; i++) if (pr[i][1] < pr[i - 1][1] - 1e-4) {
+        let j = i; while (j + 1 < pr.length && pr[j + 1][1] < pr[j][1] - 1e-4) j++;
+        if (pr[i - 1][1] - pr[j][1] > 0.15) out.push([pr[i - 1][0], pr[j][0] - pr[i - 1][0]]);
+        i = j;
+      }
+      return out;
+    };
+    for (const deg of [30, 45, 15]) {
+      const fine = subdivide(gable(deg), 8, { flat: true }), res = go(fine, {}), out = res.mesh, lens = [];
+      let good = true, lapW = 0, whole = true;
+      for (const turn of [0, 180]) {
+        const pr = profile(fine, out, turn, deg, 0.0062), st = steps(pr), eave = pr[pr.length - 1];
+        // rising toward the eave within a course
+        let up = 0, down = 0; for (let i = 1; i < pr.length; i++) { const d = pr[i][1] - pr[i - 1][1]; if (d > 1e-4) up++; else if (d < -1e-4) down++; }
+        for (let i = 1; i < st.length; i++) lens.push(st[i][0] - st[i - 1][0]);
+        for (const s of st) lapW = Math.max(lapW, s[1]);
+        // the lowest course is whole: the eave is a lap edge (full height), and the last step is one course above it
+        if (!(st.length >= 3 && up > 3 * down && Math.abs(eave[0] - st[st.length - 1][0] - COURSE * size) < 0.0015)) good = false;
+        const full = pr.reduce((m, p) => Math.max(m, p[1]), 0); if (!(eave[1] > full - 0.06)) whole = false;
+      }
+      const lo = Math.min(...lens), hi = Math.max(...lens), mean = lens.reduce((a, b) => a + b, 0) / lens.length;
+      ok(good && Math.abs(mean / (COURSE * size) - 1) < 0.02 && hi / lo < 1.06, `gable ${deg}°: laps step downhill on both slopes, course ${(mean * 1000).toFixed(2)} mm along the slope (${(lo * 1000).toFixed(2)}…${(hi * 1000).toFixed(2)})`);
+      ok(whole, `gable ${deg}°: a lap edge sits on each eave (the lowest course is a whole tile)`);
+      ok(lapW > 0 && lapW <= (COURSE * size) / 5, `gable ${deg}°: the step is ${(lapW * 1000).toFixed(2)} mm, under a fifth of the course`);
+      if (deg === 30) {
+        // rolls in line: the crest's x at several places up the slope
+        const xs = [];
+        for (const along of [0.25, 0.5, 0.75]) {
+          let best = null;
+          const a = (deg * Math.PI) / 180;
+          for (let v = 0; v < fine.nv; v++) {
+            const x = fine.P[v * 3], y = fine.P[v * 3 + 1], z = fine.P[v * 3 + 2];
+            if (y > 0 || Math.abs(-y * Math.sin(a) + z * Math.cos(a) - onTopOf(deg, 0.12)) > 1e-9 || Math.abs(z - 0.12 * Math.sin(a) * along) > 0.0005 || x < 0 || x > size) continue;
+            const moved = Math.hypot(out.P[v * 3] - x, out.P[v * 3 + 1] - y, out.P[v * 3 + 2] - z);
+            if (!best || moved > best[1]) best = [x, moved];
+          }
+          xs.push(best?.[0]);
+        }
+        ok(xs.every((x) => x !== undefined) && Math.max(...xs) - Math.min(...xs) <= size / 10, `gable: a roll's crest keeps its place from ridge to eave (${xs.map((x) => (x * 1000).toFixed(2))} mm)`);
+      }
+    }
+    { const base = subdivide(gable(30), 6, { flat: true });
+      for (const lay of ['box', 'uv', 'slope', 'ball']) for (const d of [depth, -depth]) { const r = go(base, { lay, depth: d }); if (!(r.mesh.info().closed && r.mesh.faceCount === base.faceCount)) ok(false, `roof tiles ${lay} ${d}: closed`); }
+      ok(true, 'roof tiles: closed with From three sides, UVs, ball and Down the slope, out and in');
+      // the default size (5 mm) on a plain roof slab 40 x 30 mm: the levels the button asks for, and the step they give
+      const one = join([slab(30, 0.03, 0.04, 0.002)]), L = R.levelsFor(R.edgeLengths(one).longest, 'rooftiles', 0.005, 24), fine = subdivide(one, L, { flat: true }), res = go(fine, { size: 0.005, depth: 0.0005 });
+      const st = steps(profile(fine, res.mesh, 0, 30, 0.0012, 0.03, 0.0005)), lapW = Math.max(...st.map((x) => x[1]));
+      ok(go(one, { size: 0.005 }).info[0].coarse === true && res.info[0].coarse === false && st.length >= 3 && lapW <= (COURSE * 0.005) / 5 && res.mesh.info().closed && res.mesh.faceCount * 2 < 320000,
+        `roof tiles 5 mm on a 40 x 30 mm slab: ${L} levels, then not coarse; step ${(lapW * 1000).toFixed(2)} mm of a ${COURSE * 5} mm course, ${res.mesh.faceCount * 2} triangles`); }
+    // a hip roof: a square pyramid, each face laps downhill from its own eave
+    { const s = 0.06, zt = 0.04, m = Mesh.fromLists([[-s, -s, 0], [s, -s, 0], [s, s, 0], [-s, s, 0], [0, 0, zt]], [[0, 3, 2, 1], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]]);
+      for (let i = 0; i < m.nh; i++) m.hFl[i] |= 8;
+      const fine = subdivide(m, 7, { flat: true }), out = go(fine, { size: 0.012 }).mesh, len = Math.hypot(s, zt), sl = [];
+      for (const q of [0, 90, 180, 270]) {
+        const a = (q * Math.PI) / 180, outw = [Math.sin(a), -Math.cos(a)], nrm = [(outw[0] * zt) / len, (outw[1] * zt) / len, s / len], dn = [(outw[0] * s) / len, (outw[1] * s) / len, -zt / len], pr = [];
+        for (let v = 0; v < fine.nv; v++) {
+          const p = [fine.P[v * 3], fine.P[v * 3 + 1], fine.P[v * 3 + 2]];
+          const lat = p[0] * Math.cos(a) + p[1] * Math.sin(a), up = p[2];
+          if (Math.abs(lat) > 0.0004 || Math.abs(p[0] * nrm[0] + p[1] * nrm[1] + p[2] * nrm[2] - (s * zt) / len) > 1e-9 || up < 1e-9 || up > zt * 0.95) continue;
+          pr.push([p[0] * dn[0] + p[1] * dn[1] + p[2] * dn[2], ((out.P[v * 3] - p[0]) * nrm[0] + (out.P[v * 3 + 1] - p[1]) * nrm[1] + (out.P[v * 3 + 2] - p[2]) * nrm[2]) / 0.003]);
+        }
+        pr.sort((x, y) => x[0] - y[0]);
+        let up = 0, down = 0; for (let i = 1; i < pr.length; i++) { const d = pr[i][1] - pr[i - 1][1]; if (d > 1e-4) up++; else if (d < -1e-4) down++; }
+        const st = steps(pr);
+        for (let i = 1; i < st.length; i++) sl.push(st[i][0] - st[i - 1][0]);
+        if (!(up > 3 * down && st.length >= 2)) sl.push(NaN);
+      }
+      ok(out.info().closed && sl.length >= 4 && sl.every((x) => Math.abs(x / (COURSE * 0.012) - 1) < 0.05), `hip roof: all four slopes lap downhill, courses ${sl.map((x) => (x * 1000).toFixed(1)).join(', ')} mm`); }
+    // other patterns: the other lays give what they gave; Down the slope works with them too
+    { const base = subdivide(gable(30), 5, { flat: true });
+      const hash = (m) => { let h = 0x811c9dc5; const u = new Uint8Array(m.P.buffer, m.P.byteOffset, m.nv * 24); for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u[i], 16777619) >>> 0; return h; };
+      for (const pat of ['bricks', 'woodgrain', 'knurl']) { const a = go(base, { pattern: pat }).mesh; ok(a.info().closed && maxMove(base, a) > 0.001 && hash(a) !== hash(go(base, { pattern: pat, lay: 'box' }).mesh), `${pat} Down the slope: shaped and closed`); }
+      const lvl = subdivide(PR.makePrimitive('cube', { size: 0.04 }), 4, { flat: true }), a = go(lvl, { pattern: 'bricks' }).mesh;
+      ok(a.info().closed && maxMove(lvl, a) > 0.001, 'Down the slope on a box: level faces take the plan view, walls run down'); }
+    ok(MD.cleanMods([{ type: 'relief', params: { pattern: 'rooftiles', lay: 'slope' } }])[0].params.lay === 'slope' && MD.cleanMods([{ type: 'relief', params: { pattern: 'rooftiles', lay: 'slope' } }])[0].params.pattern === 'rooftiles', 'roof tiles and the lay survive the clean rule of a file');
+    { const model = new M.Model(), p = { pattern: 'rooftiles', size, depth, lay: 'slope' };
+      const d = model.change('add', (mm) => { const x = mm.newMeshDef(subdivide(gable(30), 4, { flat: true }), 'Roof'); mm.place(mm.root, x.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); return x; });
+      model.change('relief', (mm) => { mm.def(d.id).mods = MD.cleanMods([{ type: 'relief', params: p }]); }, [d.id]);
+      M.setMeshHooks({ clean: MD.cleanMods });
+      const back = new M.Model(); back.load(JSON.parse(JSON.stringify(model.toJSON())));
+      const bd = [...back.defs.values()].find((x) => x.mods?.length);
+      ok(bd.mods[0].params.pattern === 'rooftiles' && bd.mods[0].params.lay === 'slope', 'roof tiles: saved and opened the same'); } }
   // the worker's job: the same result with the pixels passed as data
   { const job = await I('mesh/mod-job.js'), arr = fine.toArrays(), m1 = mod({ pattern: 'picture', image: 'tabc', size: 0.04 });
     const out = job.evaluate({ mesh: arr, mods: [m1], refs: [[0, structuredClone({ image: img })]] });
     const here = MD.evaluate(fine, [m1], { refs: new Map([[0, { image: img }]]) }).mesh.toArrays();
     ok(out.mesh.p.length === here.p.length && out.mesh.p.every((x, i) => x === here.p[i]) && out.info[0].coarse === false, 'in the worker: the same positions'); }
+
+  // MW.1381: a person's own start for new Reliefs, kept in the browser store
+  { const D = await I('mesh/mod-defaults.js'), held = new Map(), was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const fake = { getItem: (k) => held.get(k) ?? null, setItem: (k, v) => { held.set(k, String(v)); }, removeItem: (k) => { held.delete(k); } };
+    const use = (value) => Object.defineProperty(globalThis, 'localStorage', { value, configurable: true, writable: true });
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), std = structuredClone(MD.MODS.relief.defaults);
+    try {
+      use(fake);
+      ok(D.savedDefaults('relief') === null && same(D.startMod('relief'), MD.newMod('relief')), 'no default saved: the standard start');
+      const mine = { ...std, pattern: 'honeycomb', size: 0.003, depth: -0.0008, angle: 30, sharp: 0.5, lay: 'ball', seed: 9, part: true, partColor: '#112233', image: 'tabc', mask: 'd7', maskSide: 'outside', maskFade: 0.003 };
+      ok(D.saveDefaults('relief', mine) === true, 'saving says it did');
+      const kept = JSON.parse(held.get(D.DEFAULTS_KEY)).relief;
+      ok(['image', 'mask', 'maskSide', 'maskFade'].every((k) => !(k in kept)), 'the picture and the mask settings are not written');
+      const a = D.startMod('relief'), b = D.startMod('relief');
+      ok(same(a.params, { ...mine, image: '', mask: '', maskSide: 'inside', maskFade: 0 }) && a.params !== b.params, 'a new Relief starts from the saved settings, each with its own copy');
+      ok(same(MD.newMod('relief').params, std) && same(MD.MODS.relief.defaults, std), 'newMod and the standard are unchanged');
+      held.set(D.DEFAULTS_KEY, JSON.stringify({ relief: { pattern: 'plaid', size: '3', depth: 5000, sharp: 2, angle: null, lay: 'spiral', seed: 1.5, part: 'yes', partColor: 'red', extra: 1, image: 'tabc', mask: 'd7' } }));
+      ok(same(D.savedDefaults('relief'), std), 'a bad pattern, text for a number, numbers out of range, unknown keys, picture and mask: the standard value for each');
+      held.set(D.DEFAULTS_KEY, '{broken');
+      ok(D.savedDefaults('relief') === null && same(D.startMod('relief').params, std), 'a broken entry reads as none');
+      D.saveDefaults('relief', mine);
+      ok(D.clearDefaults('relief') === true && D.savedDefaults('relief') === null && !held.has(D.DEFAULTS_KEY), 'reset: nothing saved any more');
+      ok(D.saveDefaults('scale', {}) === false && D.savedDefaults('toString') === null, 'only a type that has a default is kept');
+      use({ getItem: () => null, setItem: () => { throw new Error('full'); }, removeItem: () => { throw new Error('full'); } });
+      ok(D.saveDefaults('relief', mine) === false, 'a store that cannot be written: saving says it did not');
+    } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage; } }
+
+  // ---- MW.1787: From the material ----
+  section('relief From the material (MW.1787)');
+  { const RM = await I('mesh/relief-material.js'), MAT = await I('render/materials.js'), { makeTexture } = await I('render/textures.js');
+    // rows run bottom-up, as the material's textures: an asymmetric field
+    const f2 = { data: Float32Array.from([0, 0, 1, 1]), w: 2, h: 2 };   // row 0 (v = 0…0.5) low, row 1 high
+    ok(RM.sampleField(f2, 0.25, 0.25) === 0 && RM.sampleField(f2, 0.25, 0.75) === 1, 'the height field: its first row is at v = 0 (no flip of the drawn material)');
+    const nz = RM.normalise(Float32Array.from([0.55, 0.7, 0.625]));
+    ok(nz[0] === 0 && Math.abs(nz[1] - 1) < 1e-6 && Math.abs(nz[2] - 0.5) < 1e-6 && RM.normalise(Float32Array.from([0.4, 0.4])) === null, 'a narrow span is stretched to 0…1; a flat one is no height');
+    const oak = RM.heightField('mat:wood-oak'), t = makeTexture(MAT.material('wood-oak').tex, 512);
+    ok(oak && oak.w === t.w && oak.h === t.h && oak.tile[0] === 2.4 && oak.tile[1] === 0.84 && oak.data.every((x) => x >= 0 && x <= 1), 'oak: the texture\'s height, its tile');
+    ok(!RM.heightField('mat:metal-steel') && !RM.heightField('#ff0000') && !RM.heightField('img:abc|1,0,0,0,0,1,0,0') && !RM.heightField('mat:nothing'), 'no height: a plain finish, a color, a picture, an unknown material');
+    // a model: a 100 mm block with no UVs, placed with brick paint, material scale 0.1
+    const model = new M.Model(), mesh = PR.makePrimitive('cube', { size: 0.1 });
+    mesh.removeAttr('uv');
+    const d = model.newMeshDef(subdivide(mesh, 6, { flat: true }), 'Block');
+    d.texScale = 0.1;
+    const iid = model.place(model.root, d.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const inst = model.root.insts.get(iid);
+    inst.color = 'mat:brick-red';
+    const P = { pattern: 'material', depth: 0.0006, material: 'mat:wood-oak' };
+    const go = (data = RM.materialData(model, d, P.material)) => MD.evaluate(d.mesh, [mod(P)], { refs: new Map([[0, { material: data }]]) });
+    ok(RM.materialData(model, d, P.material).paint === 'mat:brick-red', 'one placement: its paint, not the one kept with the modifier');
+    const r = go(), out = r.mesh;
+    ok(out.info().closed && r.info[0].material.found && maxMove(d.mesh, out) > 0.0005 && maxMove(d.mesh, out) <= 0.0006 + 1e-12, 'brick: closed, raised by at most the depth');
+    ok(Math.abs(r.info[0].material.detail - 0.06) < 1e-12, 'the detail is the smaller side of the drawn tile (0.6 m × 0.1)');
+    // top face: each point stands as high as the brick texture is where the view draws it
+    const F = RM.heightField('mat:brick-red'), uv = out.attrArray('uv');
+    let worst = 0, n = 0, joint = 0, brick = 0;
+    const up = [0, 0, 0];
+    for (let h = 0; h < out.nh; h++) {
+      if (out.heDead(h)) continue;
+      const v = out.hV[h], z0 = d.mesh.P[v * 3 + 2];
+      if (Math.abs(z0 - 0.1) > 1e-9 || Math.abs(d.mesh.P[v * 3]) > 0.045 || Math.abs(d.mesh.P[v * 3 + 1]) > 0.045) continue;
+      const q = MAT.planarUV([d.mesh.P[v * 3], d.mesh.P[v * 3 + 1], z0], [0, 0, 1]), U = q[0] / 0.9 / 0.1, V = q[1] / 0.6 / 0.1, want = 0.0006 * RM.sampleField(F, U, V), got = out.P[v * 3 + 2] - z0;
+      worst = Math.max(worst, Math.abs(got - want), Math.abs(uv[h * 2] - q[0] / 0.9) * 0.001, Math.abs(uv[h * 2 + 1] - q[1] / 0.6) * 0.001); n++;
+      if (got < 0.0002) joint++; else if (got > 0.00045) brick++;
+    }
+    ok(n > 100 && worst < 1e-7 && joint > 0 && brick > joint, `top face: height and written UVs follow the drawn brick (${n} corners, ${joint} in joints)`);
+    // the cache key: the placement's paint, the Material scale, the material
+    const sig = () => RM.signature(model, d, P.material);
+    const a = sig(); inst.color = 'mat:wood-oak'; const b = sig(); d.texScale = 0.2; const c = sig();
+    ok(a !== b && b !== c, 'the key changes with the placement\'s paint and the Material scale');
+    const key = () => new ME.ModEval(model).keyOf(Object.assign(d, { mods: [mod(P)] }));
+    const k1 = key(); inst.color = 'mat:brick-red'; const k2 = key(); d.texScale = 0.1; const k3 = key(); d.mods = [];
+    ok(k1 !== k2 && k2 !== k3, 'ModEval\'s key changes too');
+    // two placements painted differently: the one kept with the modifier
+    const i2 = model.place(model.root, d.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.3, 0, 0, 1]);
+    model.root.insts.get(i2).color = 'mat:wood-oak';
+    ok(RM.materialData(model, d, 'mat:wood-oak').paint === 'mat:wood-oak' && RM.materialData(model, d, 'mat:brick-red').paint === 'mat:brick-red', 'placements that differ: the paint kept with the modifier');
+    model.root.insts.delete(i2);
+    // no height: nothing happens
+    inst.color = '#3366cc';
+    const none = go();
+    ok(maxMove(d.mesh, none.mesh) === 0 && none.info[0].material.found === false && !none.mesh.hasAttr('uv') && !none.info[0].coarse, 'a plain color: nothing is raised and it says so');
+    // a face painted with its own material takes its own
+    const two = d.mesh.clone(), oakId = two.paintIndex('mat:wood-oak'), nn = [0, 0, 0];
+    ok([...two.fMat.slice(0, two.nf)].every((x) => x === -1), 'a new mesh has no paint on any face, so painting one face paints only it');
+    for (let f = 0; f < two.nf; f++) if (!two.faceDead(f) && two.faceNormal(f, nn)[2] > 0.9) two.setFaceMat(f, oakId);
+    const def2 = { mesh: two, texScale: 0.1 }, data2 = { paint: '#3366cc', scale: 0.1, fields: new Map([['mat:wood-oak', RM.heightField('mat:wood-oak')]]) };
+    const o2 = MD.evaluate(two, [mod(P)], { refs: new Map([[0, { material: data2 }]]) }).mesh;
+    let topMoved = 0, sideMoved = 0;
+    for (let v = 0; v < two.nv; v++) { const x = two.P[v * 3], y = two.P[v * 3 + 1], z = two.P[v * 3 + 2], m = Math.hypot(o2.P[v * 3] - x, o2.P[v * 3 + 1] - y, o2.P[v * 3 + 2] - z);
+      if (Math.abs(z - 0.1) < 1e-9 && Math.abs(x) < 0.04 && Math.abs(y) < 0.04) topMoved = Math.max(topMoved, m); if (z > 0.01 && z < 0.09) sideMoved = Math.max(sideMoved, m); }
+    ok(def2 && topMoved > 0.0003 && sideMoved === 0, 'one face painted oak on a plain block: that face takes oak, the sides stay flat');
+    // Material scale of a mesh goes through the file
+    { const m2 = new M.Model(), g = m2.newMeshDef(PR.makePrimitive('cube', { size: 0.1 }), 'B'); g.texScale = 0.1; m2.place(m2.root, g.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      const x = new M.Model(); x.load(JSON.parse(JSON.stringify(m2.toJSON())));
+      ok([...x.defs.values()].some((q) => q.mesh && q.texScale === 0.1), 'a mesh keeps its Material scale through the file'); }
+    ok(MD.MODS.relief.clean({ pattern: 'material', material: 'mat:wood-oak' }).material === 'mat:wood-oak' && MD.MODS.relief.clean({ material: 'javascript:1' }).material === '', 'the kept paint is cleaned');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

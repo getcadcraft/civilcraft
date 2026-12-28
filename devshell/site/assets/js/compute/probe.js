@@ -40,7 +40,7 @@ export const TIER_DEFAULTS = Object.freeze({
 const GiB = 1024 ** 3;
 const SOFTWARE_RE = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|microsoft basic|mesa offscreen/i;
 // integrated and phone GPUs: never gpu-high (Intel Arc discrete reports an "xe-hpg" architecture and is left alone)
-const LOW_RE = /\b(adreno|mali|powervr|videocore|tegra|img |uhd graphics|hd graphics|iris|radeon\(tm\) graphics|vega \d+ graphics|gen-?\d+|xe-lp|xe-lpg|intel\(r\) graphics)\b/i;
+export const LOW_RE = /\b(adreno|mali|powervr|videocore|tegra|img |uhd graphics|hd graphics|iris|radeon\(tm\) graphics|vega \d+ graphics|gen-?\d+|xe-lp|xe-lpg|intel\(r\) graphics)\b/i;
 
 // WebAssembly feature checks: two tiny modules validated (never run). SIMD: (func (result v128) i32.const 0 i8x16.splat
 // i8x16.popcnt). Threads: a shared memory + atomic.notify. The bytes follow the WebAssembly core spec's binary format.

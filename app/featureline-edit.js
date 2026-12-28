@@ -13,6 +13,8 @@
  *       straight on, an arc round its own circle) until it meets `boundary`; the elevation carries on at the end's grade
  *   joinFeatures(f, g, tol = 1e-3) → { f, gap, dz, problem }   two open lines made one: the nearest pair of ends is
  *       joined (g reversed when needed); ends within `tol` become one vertex, else a straight segment bridges the gap
+ *   flattenElevations(f, { to, from, upTo }) → f'    a stretch of vertices at one height
+ *   addElevationPoint(f, station) → { f, v, problem }   a marked height-only vertex on the line
  *   problem: null | 'none' (the lines do not cross / nothing to meet) | 'closed' | 'same' | 'short'
  */
 
@@ -225,6 +227,36 @@ export function joinFeatures(f, g, tol = 1e-3) {
   if (gap <= tol) { if (b[0].b) end.b = b[0].b; b.shift(); }
   if (a.length + b.length < 2) return { f: null, problem: 'short' };
   return { f: { ...f, pts: [...a, ...b], closed: false }, gap, dz, problem: null };
+}
+
+// ---- whole-line elevations and a typed elevation point ----
+/** The vertices from `from` to `upTo` (indexes; all of them when left out) set to one height: `to` = a number, 'first'
+ *  (the height of the first vertex of the stretch), 'lowest' or 'highest' (of the stretch). Plan shape unchanged.
+ *  The same line when nothing changes. */
+export function flattenElevations(f, { to, from = 0, upTo = f.pts.length - 1 } = {}) {
+  const n = f.pts.length;
+  if (!Number.isInteger(from) || !Number.isInteger(upTo)) return f;
+  const i = Math.max(0, Math.min(from, upTo)), j = Math.min(n - 1, Math.max(from, upTo));
+  const zs = f.pts.slice(i, j + 1).map((p) => p.z);
+  if (!zs.length) return f;
+  const z = to === 'first' ? zs[0] : to === 'lowest' ? Math.min(...zs) : to === 'highest' ? Math.max(...zs) : to;
+  if (typeof z !== 'number' || !Number.isFinite(z) || Math.abs(z) >= 1e6 || zs.every((v) => v === z)) return f;
+  return { ...f, pts: f.pts.map((p, k) => (k >= i && k <= j ? { ...p, z } : p)) };
+}
+
+/** An elevation point at `station` (plan distance along the line, arcs by their true length): a vertex on the line, at
+ *  the height the line has there, marked `ep`. → { f, v (its index), problem: null | 'range' | 'vertex' | 'full' } */
+export function addElevationPoint(f, station) {
+  const st = stations(f), L = st[st.length - 1];
+  if (!(station > LEN) || !(station < L - LEN)) return { f: null, v: -1, problem: 'range' };
+  if (st.some((s) => Math.abs(s - station) <= LEN)) return { f: null, v: -1, problem: 'vertex' };
+  const sg = segments(f);
+  let i = 0;
+  while (i < sg.length - 1 && station > st[i + 1]) i++;
+  const g = insertVertex(f, i, (station - st[i]) / sg[i].len);
+  if (g === f) return { f: null, v: -1, problem: 'full' };
+  g.pts[i + 1] = { ...g.pts[i + 1], ep: true };
+  return { f: g, v: i + 1, problem: null };
 }
 
 export { arcOf, pointOnSeg };

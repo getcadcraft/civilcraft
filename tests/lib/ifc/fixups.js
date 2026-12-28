@@ -20,6 +20,8 @@
 import { IfcFile } from './model.js';
 import { formatValue, formatString, DERIVED } from './step.js';
 import { upgradeToIfc43 } from './upgrade.js';
+import { GeoCtx } from './geo-ctx.js';
+import { PLACES_PSET, parseRecords, findRecord, hashOf, compose, invert } from './places.js';
 
 // ---------------------------------------------------------------------------------------------------------------- the file as lines
 
@@ -106,8 +108,8 @@ export class Doc {
     return c;
   }
   headerText() {
-    if (!this.order.length) return decode1(this.bytes);
-    return decode1(this.bytes.subarray(0, this.ix.starts[0] - this.rawLead(this.order[0])));
+    const head = !this.order.length ? decode1(this.bytes) : decode1(this.bytes.subarray(0, this.ix.starts[0] - this.rawLead(this.order[0])));
+    return head.replace(/^\/\* CadCraft-Checksum: sha256 [0-9a-f]{64} \*\/\r?\n/m, '');   // MW.1726: the old file's checksum is not this file's
   }
   rawLead(id) { const i = this.m.rec(id); let s = this.ix.starts[i] - 1; while (s > 0 && this.bytes[s] !== 35) s--; return this.ix.starts[i] - s; }
   /** The new file: header, every live line, footer. `header` replaces the header text. */
@@ -577,6 +579,89 @@ Doc.prototype.saveMapped = function saveMapped(map) {
   return out;
 };
 
+/** The kept places of a model file (places.js): the records of its project's property set CadCraft_Places. */
+export function placeRecords(bytes, name = '') {
+  const doc = new Doc(bytes, name);
+  const props = {};
+  for (const id of doc.ofType('IFCPROPERTYSET')) {
+    if (doc.attr(id, 'Name') !== PLACES_PSET) continue;
+    for (const p of refList(doc.attr(id, 'HasProperties'))) {
+      if (!doc.has(p) || doc.type(p) !== 'IFCPROPERTYSINGLEVALUE') continue;
+      const n = doc.attr(p, 'Name'), v = doc.attr(p, 'NominalValue');
+      const text = v && typeof v === 'object' && 'typed' in v ? v.value : v;
+      if (typeof n === 'string' && typeof text === 'string') props[n] = text;
+    }
+  }
+  return parseRecords(props);
+}
+
+/** Where a file's own map conversion puts it, in meters: { x, y, z, turn, scale, system } or null. */
+function mapPlace(doc) {
+  let g = null;
+  try { g = new GeoCtx(doc.m).georef(); } catch (e) { g = null; }
+  if (!g || !g.matrix) return null;
+  const fileM = lengthUnit(doc)?.scale ?? 1;
+  let mapM = fileM;   // IFC: a projected CRS without MapUnit uses the project's length unit
+  const crs = doc.ofType('IFCPROJECTEDCRS')[0];
+  if (crs !== undefined) {
+    const u = doc.attr(crs, 'MapUnit');
+    if (u && u.ref !== undefined && doc.type(u.ref) === 'IFCSIUNIT') mapM = PREFIX[enumName(doc.params(u.ref)[2])] ?? 1;
+  }
+  const M = g.matrix;
+  return { x: M[12] * mapM, y: M[13] * mapM, z: M[14] * mapM, turn: Math.atan2(M[1], M[0]) * 180 / Math.PI,
+    scale: Math.hypot(M[0], M[1]) * mapM / fileM, system: String(g.crs?.name ?? '').replace(/\s+/g, '').toUpperCase() };
+}
+
+/** The place of every input of a merge (meters, relative to the first file's own coordinates for --by-map, else as recorded): [place | null]. */
+function mergePlaces(files, docs, inp) {
+  const lines = [];
+  const places = docs.map(() => null);
+  const records = Array.isArray(inp.records) ? inp.records : [];
+  if (inp.byMap) {
+    const a = mapPlace(docs[0]);
+    if (!a) return { refused: { code: 'fixup.merge.nomap', file: files[0].name } };
+    for (let k = 1; k < docs.length; k++) {
+      const b = mapPlace(docs[k]);
+      if (!b) return { refused: { code: 'fixup.merge.nomap', file: files[k].name } };
+      if (a.system && b.system && a.system !== b.system) return { refused: { code: 'fixup.merge.mapsystem', file: files[k].name } };
+      if (Math.abs(b.scale / a.scale - 1) > 1e-6) return { refused: { code: 'fixup.merge.mapscale', file: files[k].name } };
+      const rel = compose(invert(a), b);
+      places[k] = { ...rel, x: rel.x / a.scale, y: rel.y / a.scale, z: rel.z / a.scale };
+    }
+  }
+  for (let k = 0; k < docs.length; k++) {
+    const hit = findRecord(records, { name: files[k].name, size: files[k].bytes.length, hash: hashOf(files[k].bytes) });
+    if (!hit) continue;
+    places[k] = hit.record;
+    if (hit.changed) lines.push({ code: 'fixup.merge.placed.changed', file: files[k].name });
+  }
+  for (const name of inp.typed || []) {   // typed places: each must name one of the files being merged
+    if (!files.some((f) => f.name.toLowerCase() === String(name).toLowerCase())) return { refused: { code: 'fixup.merge.place.unknown', file: name } };
+  }
+  const n = (v) => Math.round(v * 1e6) / 1e6;
+  for (let k = 0; k < docs.length; k++) {
+    const p = places[k];
+    if (p && !(p.x || p.y || p.z || p.turn)) places[k] = null;
+    else if (p) lines.push({ code: 'fixup.merge.placed', file: files[k].name, x: n(p.x), y: n(p.y), z: n(p.z), turn: n(p.turn) });
+  }
+  return { places, lines };
+}
+
+/** Move everything a file places: every local placement that stands on its own is hung under one new placement (no coordinate is rewritten). */
+function placeFile(doc, place, unitM) {
+  const roots = doc.ofType('IFCLOCALPLACEMENT').filter((id) => !doc.attr(id, 'PlacementRelTo'));
+  if (!roots.length) return 0;
+  const c = Math.cos(place.turn * Math.PI / 180), s = Math.sin(place.turn * Math.PI / 180);
+  const clean = (v) => (Math.abs(v) < 1e-15 ? 0 : v);
+  const at = doc.add('IFCCARTESIANPOINT', { Coordinates: [rnd(place.x / unitM), rnd(place.y / unitM), rnd(place.z / unitM)] });
+  const up = doc.add('IFCDIRECTION', { DirectionRatios: [0, 0, 1] });
+  const along = doc.add('IFCDIRECTION', { DirectionRatios: [clean(c), clean(s), 0] });
+  const axis = doc.add('IFCAXIS2PLACEMENT3D', { Location: R(at), Axis: R(up), RefDirection: R(along) });
+  const top = doc.add('IFCLOCALPLACEMENT', { RelativePlacement: R(axis) });
+  for (const id of roots) { const p = doc.params(id).slice(); p[0] = R(top); doc.set(id, p); }
+  return roots.length;
+}
+
 function prepMerge(files, inp, opts) {
   if (files.length < 2) return { doc: null, plan: refuse('fixup.merge.needtwo') };
   const docs = files.map((f) => new Doc(f.bytes, f.name));
@@ -589,6 +674,9 @@ function prepMerge(files, inp, opts) {
   if (!same && units.some((u) => !u)) return { doc: docs[0], plan: refuse('fixup.merge.nounit') };
   const plan = { ok: true, refused: null, counts: { files: docs.length, elements: docs.map(elementCount).reduce((a, b) => a + b, 0) }, examples: [], lines: [{ code: 'fixup.merge.count', files: docs.length, elements: docs.map(elementCount).reduce((a, b) => a + b, 0) }] };
   if (!same) plan.lines.push({ code: 'fixup.merge.convert' });
+  const placed = mergePlaces(files, docs, inp);
+  if (placed.refused) { const { code, ...p } = placed.refused; return { doc: docs[0], plan: refuse(code, p) }; }
+  plan.lines.push(...placed.lines);
   // products that share a GlobalId across the files stay two (they are reported); types, property sets and relations that are the same are joined
   const seenP = new Map();
   let dup = 0;
@@ -603,6 +691,8 @@ function prepMerge(files, inp, opts) {
   const emit = () => {
     const base = docs[0];
     if (!same) for (let k = 1; k < docs.length; k++) scaleLengths(docs[k], units[k].scale / units[0].scale, opts);
+    const unitM = units[0] ? units[0].scale : 1;
+    for (let k = 0; k < docs.length; k++) if (placed.places[k]) placeFile(docs[k], placed.places[k], unitM);
     const project = base.ofType('IFCPROJECT')[0];
     const header = base.headerText();
     const outLines = [];
