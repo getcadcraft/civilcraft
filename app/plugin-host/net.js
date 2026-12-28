@@ -40,7 +40,7 @@ export function createNetHost({
     if (!origins.has(origin)) throw coded('origin', 'origin is not in the host allowlist: ' + origin);
     const t = now();
     while (hits.length && t - hits[0] >= limits.windowMs) hits.shift();
-    if (hits.length >= limits.maxRequests) throw coded('rate', 'network rate limit exceeded');
+    if (limits.maxRequests > 0 && hits.length >= limits.maxRequests) throw coded('rate', 'network rate limit exceeded');
     hits.push(t);
     return origin;
   };

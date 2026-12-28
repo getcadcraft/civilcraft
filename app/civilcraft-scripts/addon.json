@@ -1,6 +1,6 @@
 {
   "id": "civilcraft-scripts",
-  "version": "1.0.0",
+  "version": "1.0.37",
   "name": "CivilCraft Scripts",
   "abi": 1,
   "module": "plugin.mjs",
@@ -8,7 +8,6 @@
     "scripts",
     "storage",
     "net",
-    "process",
     "ui.panel",
     "report.markdown",
     "update",

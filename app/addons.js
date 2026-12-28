@@ -1107,7 +1107,19 @@ export class AddonLoader {
   }
 
   async discover() {
-    const add = (e) => { if (!this.entries.has(e.id)) this.entries.set(e.id, e); };
+    const add = (e) => {
+      const had = this.entries.get(e.id);
+      // ABI 1 plugins: bundled copies ship with CivilCraft updates and are discovered first.
+      // A strictly newer installed/local/shared copy of the same plugin supersedes the bundled
+      // one, so a CivilCraft update cannot shadow the user's plugin with an older bundled build.
+      if (had && had.state === 'ready' && e.state === 'ready'
+        && had.manifest && e.manifest && had.manifest.plugin && e.manifest.plugin
+        && newerVersion(e.manifest.version, had.manifest.version)) {
+        this.entries.set(e.id, e);
+        return;
+      }
+      if (!had) this.entries.set(e.id, e);
+    };
     const installedCandidates = [];
     // Bundled / edition folder.
     const index = await this.fetchJson(this.base + 'index.json');

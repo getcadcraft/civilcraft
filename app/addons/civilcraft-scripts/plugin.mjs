@@ -8,7 +8,7 @@
  * never sees the network, clock, filesystem or project modules directly.
  */
 
-import { SCRIPT_CATALOG } from './core-embedded.mjs';
+import { SCRIPT_CATALOG, SCRIPT_ERROR_MAP } from './core-embedded.mjs';
 import { LICENSE_SITE, LICENSE_PUBLIC_KEYS } from './license-keys.mjs';
 
 let embedded = null;
@@ -25,7 +25,7 @@ async function loadEmbedded() {
 
 const MANIFEST = Object.freeze({
   id: 'civilcraft-scripts',
-  version: '1.0.34',
+  version: '1.0.37',
   name: 'CivilCraft Scripts',
 });
 const API_ORIGIN = 'https://civilcraft-scripts-api.dronov-dmitry-bim.workers.dev';
@@ -290,6 +290,26 @@ function coreSend(value) {
   return coreSendRaw(JSON.stringify(value));
 }
 
+/** Source line of a command() call, for precise error reports without shipping .py sources. */
+function commandLine(scriptId, name, args) {
+  const calls = SCRIPT_ERROR_MAP?.[scriptId] || [];
+  const keys = args && typeof args === 'object' ? Object.keys(args).sort().join(',') : '';
+  const hit = calls.find((c) => c.cmd === name && c.keys.join(',') === keys)
+    || calls.find((c) => c.cmd === name);
+  return hit ? hit.line : 0;
+}
+
+/** Same line lookup for debug-folder scripts whose source is read on demand. */
+function sourceCommandLines(text) {
+  const out = [];
+  const lines = String(text || '').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const m = /\bcommand\s*\(\s*['"]([a-z_]+)['"]/.exec(lines[i]);
+    if (m) out.push({ line: i + 1, cmd: m[1] });
+  }
+  return out;
+}
+
 /** Runs a compiled script in the Rust WASM VM, driving async host commands. */
 async function runCore(scriptId, vars) {
   await loadCore();
@@ -298,26 +318,32 @@ async function runCore(scriptId, vars) {
   let step = coreCall('start_run', id.ptr, id.len, vs.ptr, vs.len);
   coreInstance.dealloc(id.ptr, id.len);
   coreInstance.dealloc(vs.ptr, vs.len);
-  let commands = 0;
+  let commands = 0, commandError = null, lastLine = 0;
   while (step && step.status === 'command') {
     if (++commands > 64) {
       coreInstance.abort_run();
-      throw new Error('VM command limit exceeded');
+      throw Object.assign(new Error('VM command limit exceeded'), { line: lastLine });
     }
     const req = step.args && typeof step.args === 'object' ? step.args : {};
     const name = String(req.name || Object.keys(req)[0] || '');
+    const args = req.args !== undefined ? req.args : req[name];
+    lastLine = commandLine(scriptId, name, args);
     let answer;
-    try { answer = await command(name, req.args !== undefined ? req.args : req[name]); }
-    catch (e) { answer = { ok: false, error: String(e?.message || e) }; }
+    try { answer = await command(name, args); }
+    catch (e) { answer = { ok: false, error: String(e?.message || e?.code || e) }; }
+    if (answer && answer.ok === false) {
+      commandError = { line: lastLine, command: name, error: String(answer.error || 'unknown error') };
+    }
     const resp = coreSend(answer);
     step = coreCall('resume_run', resp.ptr, resp.len);
     coreInstance.dealloc(resp.ptr, resp.len);
   }
   if (!step || step.status !== 'done') {
     coreInstance.abort_run();
-    throw new Error(step?.message || 'WASM VM failed');
+    throw Object.assign(new Error(step?.message || 'WASM VM failed'),
+      { line: step?.line || lastLine, commandError });
   }
-  return { ok: true, output: step.output || '' };
+  return { ok: true, output: step.output || '', commandError };
 }
 
 /** Read-only inspection of the open CivilCraft project through api.model.read(). */
@@ -449,15 +475,46 @@ async function buildTopoGrid(args = {}) {
       '&longitude=' + part.map((c) => c.lon.toFixed(7)).join(',');
     try {
       const res = await apiRef.net.request(url);
-      if (!res || !res.ok) return { ok: false, error: 'elevation HTTP ' + (res && res.status || 0) };
+      if (!res || !res.ok) {
+        const status = res && res.status || 0;
+        return { ok: false, error: 'elevation HTTP ' + status + (status === 429
+          ? ' (Open-Meteo rate limit: too many requests; wait a minute and retry)'
+          : (res && res.statusText ? ' ' + res.statusText : '')) };
+      }
       const data = await res.json();
       const vals = data && data.elevation;
       if (!Array.isArray(vals) || vals.length !== part.length) return { ok: false, error: 'elevation response mismatch' };
       for (const z of vals) elev.push(Number(z));
-    } catch (e) { return { ok: false, error: 'elevation request: ' + String(e?.code || e?.message || e) }; }
+    } catch (e) {
+      const code = e && e.code ? String(e.code) : '';
+      const msg = e && e.message ? String(e.message) : String(e || 'unknown');
+      const hint = code === 'rate'
+        ? ' — too many network requests in one minute; wait ~60 s and retry, or use a smaller grid'
+        : '';
+      return { ok: false, error: 'elevation request: ' + msg + (code && !msg.includes(code) ? ' (' + code + ')' : '') + hint };
+    }
+  }
+  // Smooth the elevation grid before loading: a weighted 3x3 low-pass filter (borders clamped).
+  // Raw DEM cells are integer metres, so linear TIN interpolation alone shows steps.
+  const smooth = Math.max(0, Math.min(4, Math.round(Number(args.smooth ?? pendingSmooth) || 0)));
+  let zgrid = elev.slice();
+  const W = [[1, 2, 1], [2, 4, 2], [1, 2, 1]];
+  for (let pass = 0; pass < smooth; pass++) {
+    const next = new Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      let sum = 0, wsum = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const ii = Math.max(0, Math.min(n - 1, i + dx)), jj = Math.max(0, Math.min(n - 1, j + dy));
+        const w = W[dy + 1][dx + 1];
+        sum += zgrid[jj * n + ii] * w;
+        wsum += w;
+      }
+      next[j * n + i] = sum / wsum;
+    }
+    zgrid = next;
   }
   const r3 = (v) => Math.round(v * 1000) / 1000;
-  const points = coords.map((c, i) => ({ n: c.n, x: r3(c.x), y: r3(c.y), z: r3(elev[i]), d: c.d }));
+  const points = coords.map((c, i) => ({ n: c.n, x: r3(c.x), y: r3(c.y), z: r3(zgrid[i]), d: c.d }));
   const zs = points.map((p) => p.z).filter((z) => Number.isFinite(z));
   const csv = 'id,x,y,z,desc\n' + points.map((p) => [p.n, p.x, p.y, p.z, p.d].join(',')).join('\n') + '\n';
   let csvPath = '';
@@ -468,7 +525,7 @@ async function buildTopoGrid(args = {}) {
     }
   } catch { /* report display and grid still succeeded */ }
   return {
-    ok: true, lat, lon, side, grid, step, count: points.length,
+    ok: true, lat, lon, side, grid, smooth, step, count: points.length,
     min_z: zs.length ? Math.min(...zs) : 0, max_z: zs.length ? Math.max(...zs) : 0,
     points, sample: points.slice(0, 12), csvPath, source: 'Open-Meteo Elevation API',
   };
@@ -544,7 +601,7 @@ async function command(name, args = {}) {
       }
       let picked = null;
       try { picked = await model.pickFootprint({ existing: true }); }
-      catch (e) { return { ok: false, error: 'contour pick: ' + String(e?.message || e) }; }
+      catch (e) { return { ok: false, error: 'contour pick: ' + String(e?.message || e?.code || e) }; }
       if (!picked || !Array.isArray(picked.points) || picked.points.length < 3) {
         return { ok: false, error: 'no closed contour selected (click a drawn line, Esc cancels)' };
       }
@@ -599,7 +656,7 @@ async function command(name, args = {}) {
         return { ok: false, error: 'invalid IFC 4.3 file' };
       }
       return { ok: true, building, source: 'ifc', ifcText: text, ifcStatus: 'loaded' };
-    } catch (e) { return { ok: false, error: 'IFC read: ' + String(e?.message || e) }; }
+    } catch (e) { return { ok: false, error: 'IFC read: ' + String(e?.message || e?.code || e) }; }
   }
   if (name === 'apply_building') {
     const model = modelHost();
@@ -624,7 +681,7 @@ async function command(name, args = {}) {
     }
     let res;
     try { res = await model.setBuildingSite(spec, {}); }
-    catch (e) { return { ok: false, error: 'setBuildingSite: ' + String(e?.message || e) }; }
+    catch (e) { return { ok: false, error: 'setBuildingSite: ' + String(e?.message || e?.code || e) }; }
     if (res && res.ok) {
       try {
         if (apiRef.reports && typeof apiRef.reports.save === 'function') {
@@ -808,6 +865,7 @@ function collectItems() {
 }
 
 let debugVm = null;
+let pendingSmooth = 0;   // smoothing passes chosen in the form, consumed by topo_grid
 
 /** Debug VM is shipped only as a base64 data URL inside core-embedded.mjs, never as a plain file. */
 async function loadDebugVm() {
@@ -830,7 +888,8 @@ async function executeScript({ name, file, source, params = {}, checkOnly = fals
   const access = await ensureAccess();
   if (!access.ok) throw new Error(access.error);
   const item = cachedItems.find((x) => x.id === name || x.file === file || x.file === name);
-  if (item && item.id === '__empty') throw new Error('No .py files in the debug folder');
+  if (!item) throw new Error('unknown script: ' + String(name || file || ''));
+  if (item.id === '__empty') throw new Error('No .py files in the debug folder');
   if (!checkOnly) {
     const usage = getUsage();
     if (!access.pro && usage.used >= FREE_RUNS_PER_MONTH) {
@@ -841,20 +900,35 @@ async function executeScript({ name, file, source, params = {}, checkOnly = fals
     saveUsage(usage);
   }
   const merged = { ...params, licenseKey: access.key || '', checkOnly: !!checkOnly };
+  pendingSmooth = Math.max(0, Math.min(4, Math.round(Number(merged.smooth) || 0)));
   const started = hostClock();
   let res;
   if (!item || !item.embedded || typeof source === 'string') {
     const vm = await loadDebugVm();
     const text = typeof source === 'string' && source.length ? source : await sourceOf(item);
-    res = await vm.runScript(text, { vars: merged, command });
+    const cmdLines = sourceCommandLines(text);
+    let debugCmdErr = null;
+    const tracked = async (name, args) => {
+      const answer = await command(name, args);
+      if (answer && answer.ok === false) {
+        const hit = cmdLines.find((c) => c.cmd === name) || cmdLines[0];
+        debugCmdErr = { line: hit ? hit.line : 0, command: String(name),
+          error: String(answer.error || 'unknown error') };
+      }
+      return answer;
+    };
+    res = await vm.runScript(text, { vars: merged, command: tracked });
+    if (debugCmdErr && res.ok) res.commandError = debugCmdErr;
   } else {
-    res = await runCore(item.id, merged);
+    try { res = await runCore(item.id, merged); }
+    catch (e) {
+      res = { ok: false, output: '',
+        error: { type: 'VmError', message: String(e?.message || e), line: e?.line || 0 },
+        commandError: e?.commandError || null };
+    }
   }
   const finished = hostClock();
   const title = (item ? item.title : 'Script') + (checkOnly ? ' — Check' : ' — Report');
-  if (!res.ok) {
-    throw new Error(res.error.type + ': ' + res.error.message + (res.error.line ? ' (line ' + res.error.line + ')' : ''));
-  }
   // Single central place for every script report (embedded and debug): number and name at the top.
   const srcFile = item ? String(item.file || '') : '';
   const noMatch = /^(\d+)/.exec(item && String(item.id || '')) || /^(\d+)/.exec(srcFile);
@@ -863,10 +937,23 @@ async function executeScript({ name, file, source, params = {}, checkOnly = fals
     .replace(/^(?:Debug:\s*)?\d+[.\s_-]*/, '')
     .trim() || 'Script';
   const fileNote = srcFile && !String(item.title || '').includes(srcFile) ? ' (`' + srcFile + '`)' : '';
-  const header = '**Script:** ' + (scriptNo ? scriptNo + ' · ' : '') + scriptTitle + fileNote + '\n\n' + (checkOnly
+  const smoothNote = item && item.id === '02'
+    ? 'Smoothing: ' + pendingSmooth + (pendingSmooth === 1 ? ' pass' : ' passes') + ' of 3x3 weighted average (borders clamped)\n\n'
+    : '';
+  const header = '**Script:** ' + (scriptNo ? scriptNo + ' · ' : '') + scriptTitle + fileNote + '\n\n' + smoothNote + (checkOnly
     ? '# Check: ' + (item ? item.file : 'script') + '\n\nSubset syntax and limits validated; preview only, no project changes.\n\n'
     : '');
-  const report = header + res.output + timingTable(started, finished);
+  const err = res.ok ? res.commandError : {
+    line: res.error.line || res.commandError?.line || 0,
+    command: res.commandError?.command || '',
+    error: res.error.type + ': ' + res.error.message,
+  };
+  const errorSection = err
+    ? '## Error\n\n' + (err.line ? '**Line ' + err.line + '** of `' + srcFile + '`' : 'Source line not available')
+      + (err.command ? ' — command `' + err.command + '`' : '') + '\n\n```\n'
+      + String(err.error || 'unknown error') + '\n```\n\nThe script stopped at this step; no further changes were made.\n\n'
+    : '';
+  const report = header + (res.output || '') + (err ? '\n\n' : '') + errorSection + timingTable(started, finished);
   const scriptFile = item ? (item.file || item.id) : 'script';
   if (apiRef.report && typeof apiRef.report.show === 'function') {
     closeModalDialogs();
@@ -877,6 +964,10 @@ async function executeScript({ name, file, source, params = {}, checkOnly = fals
     try {
       await apiRef.reports.save({ title, text: report, script: scriptFile });
     } catch { /* report display already succeeded; storage is best-effort */ }
+  }
+  if (!res.ok) {
+    throw new Error((res.error.line ? 'line ' + res.error.line + ': ' : '')
+      + res.error.type + ': ' + res.error.message);
   }
   return { ok: true, title, report, fuelUsed: res.fuelUsed };
 }
