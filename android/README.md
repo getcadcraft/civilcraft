@@ -1,3 +1,3 @@
 # CivilCraft for Android
 
-CivilCraft comes inside CadCraft Studio for Android: the signed APK is on the [download page](https://getcadcraft.com/download#studio) and in the [Studio 0.16 release](https://github.com/getcadcraft/studio/releases/tag/studio-v0.16.0). It is not in Google Play yet.
+CivilCraft comes inside CadCraft Studio for Android: the signed APK is on the [download page](https://getcadcraft.com/download#studio) and in the [Studio 0.17 release](https://github.com/getcadcraft/studio/releases/tag/studio-v0.17.0). It is not in Google Play yet.
