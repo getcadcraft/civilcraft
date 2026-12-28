@@ -32,8 +32,9 @@ export function mountKeys(ctx) {
         if (ST.tool && ST.tool !== 'select' && ST.draft?.length) {
           if (revit.cycleDrawingSnap(dir, s, ST.draft[ST.draft.length - 1], ST.snapHit, ST.shiftDown)) { e.preventDefault(); return; }
         } else if (ST.tool === 'select') {
-          // Keep the candidate list stable across Tab presses at the same pointer position, so the
-          // second Tab reaches the connected chain (Revit: Tab 1 = nearest line, Tab 2 = chain).
+          // Keep the candidate list stable across Tab presses at the same pointer position.
+          // ТЗ-004.03: Tab over a line in a connected chain highlights the whole chain immediately
+          // (or the partial chain from an already selected first element); click selects all of it.
           let list = ST.tabPick && Math.hypot(s.x - ST.tabPick.s.x, s.y - ST.tabPick.s.y) <= 8 ? ST.tabPick.candidates : null;
           if (!list) {
             list = pickCandidates(s);
@@ -41,13 +42,13 @@ export function mountKeys(ctx) {
               const ch = ctx.buildChain(revitEdges(), ST.revitSelected, list[0].id);
               const chain = ch.partial?.length > 1 ? { key: 'chain:partial', ids: ch.partial, name: 'Chain (part)' }
                 : ch.full?.length > 1 ? { key: 'chain:full', ids: ch.full, name: 'Chain (' + ch.full.length + ')' } : null;
-              if (chain) list.splice(1, 0, { kind: 'chain', dist: list[0].dist || 0, ...chain });
+              if (chain) list.unshift({ kind: 'chain', keys: chain.ids.map((id) => 'feature:' + id), dist: 0, ...chain });
             }
           }
           const step = cycleTab(ST.tabPick, list, dir);
-          ST.tabPick = step.candidate ? { ...step.state, s, candidates: list } : null;
+          ST.tabPick = step.candidate ? { ...step.state, candidate: step.candidate, s, candidates: list } : null;
           ST.revitHover = step.candidate || null;
-          if (step.candidate) { e.preventDefault(); say(step.candidate.name || step.candidate.label || step.candidate.kind); view.invalidate(); return; }
+          if (step.candidate) { e.preventDefault(); view.invalidate(); return; }
         }
       }
       if (e.key === 'F8' || e.code === 'F8' || (e.shiftKey && !e.ctrlKey && !e.altKey && layoutKey(e) === 'w')) { e.preventDefault(); revit.run('toggleWheel'); return; }

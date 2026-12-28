@@ -189,9 +189,10 @@ export function mountOverlay(mc) {
       if (ST.revitHover.closed) ctx.closePath();
       ctx.stroke(); ctx.restore();
     }
-    if (Array.isArray(ST.revitSelected) && ST.revitSelected.length > 1) {
-      ctx.save(); ctx.strokeStyle = C.action; ctx.lineWidth = 3; ctx.setLineDash([]);
-      for (const key of ST.revitSelected) {
+    const drawKeys = (keys, width, color = C.action) => {
+      if (!Array.isArray(keys) || !keys.length) return;
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash([]);
+      for (const key of keys) {
         const sep = String(key).indexOf(':'), kind = String(key).slice(0, sep), id = String(key).slice(sep + 1);
         let pts = null, closed = false;
         if (kind === 'feature') { const f = ST.project.state.features.find((q) => String(q.id) === id); pts = f && flattenFl(f); }
@@ -203,7 +204,9 @@ export function mountOverlay(mc) {
         }
       }
       ctx.restore();
-    }
+    };
+    if (Array.isArray(ST.revitSelected) && ST.revitSelected.length) drawKeys(ST.revitSelected, 3, C.green);   // selection = green
+    if (ST.revitHover?.kind === 'chain') drawKeys(ST.revitHover.keys, 4, C.action);   // pre-highlight = blue
     if (ST.snapHit) {   // 0.9 WB.10: where the pointer will land
       const q = S(ST.snapHit);
       ctx.strokeStyle = C.orange; ctx.lineWidth = 2;

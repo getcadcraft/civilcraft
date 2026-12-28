@@ -91,6 +91,12 @@ export function mountRevit(ctx) {
     const w = view.toWorld(s.x, s.y), tol = 10 / Math.max(view.zoom, 1e-6);
     const opt = { from, raw, anchors: anchors(), shift: !!shift, auto: state.snapOverride !== 'off',
       tol, snapOff: state.snapOverride === 'off', override: state.snapOverride };
+    // ТЗ-004.03: without Shift, an existing line's endpoint/vertex wins so a new line starts there.
+    const END_KINDS = new Set(['vertex', 'end', 'corner', 'pi', 'curveend', 'point']);
+    if (!shift && raw && END_KINDS.has(raw.kind) && state.snapOverride !== 'off') {
+      ST.revitGuide = null; ST.snapLabel = raw.label || raw.kind;
+      return raw;
+    }
     let snap = revitSnap(w, opt);
     // Tab cycles through the competing snap / alignment candidates at this pointer position.
     if (state.snapIndex >= 0 && state.snapCandidates.length) {

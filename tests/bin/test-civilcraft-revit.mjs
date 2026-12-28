@@ -7,10 +7,27 @@
  * DOM-free modules only (revit-core.js, revit-draw.js, revit-select.js, camera.js,
  * input-mouse.js, input-civilcraft.js), so the checks run in Node without a browser.
  */
+import fs from 'node:fs';
 import path from 'node:path';
+import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../app');
+const BIN = path.dirname(fileURLToPath(import.meta.url));
+const MIRROR_APP = path.resolve(BIN, '../public_html/assets/apps/civilcraft/dev');
+const IS_MIRROR = fs.existsSync(path.join(MIRROR_APP, 'revit-core.js'));
+const APP = IS_MIRROR ? MIRROR_APP : path.resolve(BIN, '../../app');
+const REPO = IS_MIRROR ? path.resolve(BIN, '..') : path.resolve(BIN, '../..');
+const manifestPath = path.join(APP, 'manifest.json');
+if (fs.existsSync(manifestPath)) {
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  registerHooks({
+    resolve(spec, ctx, next) {
+      const m = manifest.imports?.[spec];
+      if (m) return { url: pathToFileURL(path.join(REPO, 'public_html', m)).href, shortCircuit: true };
+      return next(spec, ctx);
+    },
+  });
+}
 const imp = (f) => import(pathToFileURL(path.join(APP, f)).href);
 
 const C = await imp('revit-core.js');
@@ -21,6 +38,8 @@ const M = await imp('input-mouse.js');
 const I = await imp('input-civilcraft.js');
 const { mountRevit } = await imp('revit-ui.js');
 const { mountPointer } = await imp('pointer-ui.js');
+const { mountKeys } = await imp('keys-ui.js');
+const { createDrawing } = await imp('drawing-ui.js');
 const { REVIT_ORIENT_VIEWS } = await imp('viewcube.js');
 
 let pass = 0, fail = 0;
@@ -251,6 +270,200 @@ console.log('revit_middle_pan_and_draw_click_pointer_handlers');
   fire(winHandlers, 'pointerup', ev(1, 230, 190));
   ok(panCalls === 1 && ST.drag === null && records === 1, 'held middle button pans once via window pointermove and records view history');
   globalThis.window = prevWin;
+}
+
+console.log('revit_line_one_click_chain_and_ctrl_add_selection');
+{
+  // One click finishes the previous line and starts the next from that same endpoint.
+  const draft = [], state = { features: [], parcels: [], pads: [] };
+  let seq = 0;
+  const dw = createDrawing({
+    root: { append() {} }, el: {},
+    project: () => ({ state, change(l, fn) { fn(state); }, nextId: (p) => p + (++seq) }),
+    units: () => 'm', say() {}, setTool() {}, tool: () => 'dw-line',
+    draft: () => draft, setDraft: (a) => { draft.length = 0; draft.push(...a); },
+    toScreen: (p) => ({ x: p.x, y: p.y }), selection: () => null, select() {},
+    armPick() {}, endPick() {}, pickLine() {}, ground: () => null,
+    addParcel() {}, redraw() {}, planEl: () => null, relayout() {}, refocus() {},
+  });
+  dw.click('dw-line', { x: 0, y: 0 });
+  dw.click('dw-line', { x: 10, y: 0 });
+  ok(state.features.length === 1 && draft.length === 1 && draft[0].x === 10 && draft[0].y === 0,
+    'one click finishes the line and starts the next from its endpoint');
+  dw.click('dw-line', { x: 10, y: 8 });
+  ok(state.features.length === 2 && draft.length === 1 && draft[0].y === 8, 'each following click adds one connected line');
+
+  // Ctrl+click accumulates selection; Tab chain highlights and selects all its edges.
+  const { mountPick } = await imp('pick-ui.js');
+  state.alignments = [];
+  const ST = { tool: 'select', draft: [], drag: null, pickJob: null, mounts: { job: null }, picked: new Set(),
+    sel: null, selPvi: -1, revitSelected: [], revitChain: null, revitLastSel: null, tabPick: null,
+    project: { state, alignment: () => ({ ok: false }), pointTable: { blocks: [], count: 0 } } };
+  const distToSeg = (p, a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  };
+  const pickFeature = (w, tol) => {
+    let best = null, bd = tol;
+    for (const f of state.features) {
+      const P = f.pts || [];
+      for (let i = 1; i < P.length; i++) {
+        const d = distToSeg(w, P[i - 1], P[i]);
+        if (d <= bd) { bd = d; best = { kind: 'feature', id: f.id, name: f.name, geom: P }; }
+      }
+    }
+    return best;
+  };
+  const emptyLayer = () => ({ overlay() {}, pick: () => null, find: () => null, gradeLayer() {} });
+  let invalidates = 0;
+  const view = { invalidate() { invalidates++; }, toScreen: (p) => ({ x: p.x, y: p.y }), toWorld: (x, y) => ({ x, y }),
+    viewBounds: () => ({ minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }), zoom: 1, w: 1000, h: 800 };
+  const pick = mountPick({
+    ST, ui: { over: {}, profPanel: { hidden: true }, profAl: {} }, SNAP_TOOLS: () => false, snapsTool: () => false, view,
+    refresh() {}, commitPaste() {}, measureText: () => '', finishDraft() {}, say() {}, is3D: () => false,
+    revit: { active: () => true },
+    ptUi: { boxes: () => [], hit: () => null, drag: { cancel() {}, start() {}, end() {}, move() {} } },
+    drUi: emptyLayer(), pcUi: emptyLayer(), ptUi2: null, sfUi: emptyLayer(), msUi: emptyLayer(),
+    gisReg: { overlay: [], pick: [] }, swUi: emptyLayer(), lsUi: emptyLayer(), plUi: emptyLayer(),
+    wmUi: emptyLayer(), rvUi: emptyLayer(), fcUi: emptyLayer(), dpUi: emptyLayer(), mdUi: null,
+    dwUi: { ownsTool: () => false }, flUi: { ...emptyLayer(), pick: pickFeature },
+    net: () => ({ structures: [], pipes: [] }), findStruct: () => null,
+    cb: null,
+    click() {}, boxSelect() {}, lassoTrack() {}, lassoPick() {}, nearestPoint: () => null, gripAt: () => null, snapHere: () => null,
+  });
+  const f1 = state.features[0], f2 = state.features[1];
+  pick.selectRevit({ x: 5, y: 0 }, { x: 5, y: 0 }, {});
+  ok(ST.revitSelected.length === 1, 'plain click selects one element');
+  pick.selectRevit({ x: 10, y: 4 }, { x: 10, y: 4 }, { ctrl: true });
+  ok(ST.revitSelected.length === 2, 'Ctrl+click adds the next element to the selection');
+  const chain = S.buildChain([
+    { id: f1.id, a: { x: 0, y: 0 }, b: { x: 10, y: 0 } },
+    { id: f2.id, a: { x: 10, y: 0 }, b: { x: 10, y: 8 } },
+  ], [], f1.id);
+  ok(S.cycleTab(null, [{ kind: 'chain', ids: chain.full }], 1).candidate.kind === 'chain', 'cycleTab starts at the chain candidate');
+
+  // Exercise the real Tab key handler: ST.tabPick must keep the highlighted candidate so click selects it.
+  const keyHandlers = [];
+  const prevWin = globalThis.window, prevDoc = globalThis.document;
+  globalThis.window = { addEventListener: (t, fn) => { if (t === 'keydown') keyHandlers.push(fn); }, removeEventListener() {} };
+  globalThis.document = { addEventListener() {} };
+  ST.cursorScreen = { x: 5, y: 0 };
+  mountKeys({
+    ST, ui: {}, view, root: { querySelector: () => null }, say() {}, refresh() {},
+    revit: { active: () => true }, buildChain: S.buildChain,
+    pickCandidates: pick.pickCandidates, revitEdges: pick.revitEdges,
+  });
+  keyHandlers[0]({ key: 'Tab', preventDefault() {} });
+  ok(ST.tabPick?.candidate?.kind === 'chain' && ST.revitHover?.kind === 'chain',
+    'Tab stores the highlighted chain candidate for the following click');
+  pick.selectRevit(ST.cursorScreen, { x: 5, y: 0 }, {});
+  ok(ST.revitChain.length === 2 && ST.revitSelected.length === 2, 'click after Tab selects all lines of the chain');
+  ST.revitSelected = ['feature:other']; ST.revitChain = null;
+  keyHandlers[0]({ key: 'Tab', preventDefault() {} });
+  ok(ST.tabPick?.candidate?.kind === 'chain', 'Tab highlights the chain again');
+  pick.selectRevit(ST.cursorScreen, { x: 5, y: 0 }, { ctrl: true });
+  ok(ST.revitSelected.length === 3 && ST.revitSelected.includes('feature:other'),
+    'Ctrl+click on a highlighted chain adds all its elements to the selection');
+  globalThis.window = prevWin; globalThis.document = prevDoc;
+
+  // Box selection (window and crossing) must actually select the lines, not just draw the rectangle.
+  pick.elementBoxPick({ x: -1, y: -1 }, { x: 11, y: 9 });
+  ok(ST.revitSelected.length === 2, 'window box selects both connected lines');
+  ST.revitSelected = ['feature:other'];
+  pick.elementBoxPick({ x: 11, y: 9 }, { x: -1, y: -1 }, undefined, { ctrl: true });
+  ok(ST.revitSelected.length === 3 && ST.revitSelected.includes('feature:other'),
+    'Ctrl+crossing box adds both lines to the selection');
+}
+
+console.log('revit_selection_move_drag_all_selected_one_undo');
+{
+  const handlers = new Map(), winHandlers = new Map();
+  const target = {
+    addEventListener(t, fn) { (handlers.get(t) || handlers.set(t, []).get(t)).push(fn); },
+    focus() {}, setPointerCapture() {},
+    getBoundingClientRect() { return { left: 0, top: 0, width: 1200, height: 900 }; },
+    classList: { add() {}, remove() {} },
+  };
+  const prevWin = globalThis.window;
+  globalThis.window = { addEventListener(t, fn) { (winHandlers.get(t) || winHandlers.set(t, []).get(t)).push(fn); }, removeEventListener() {} };
+  const fire = (map, t, e) => { for (const fn of map.get(t) || []) fn(e); };
+  const state = {
+    features: [
+      { id: 'f1', name: 'Line 1', pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
+      { id: 'f2', name: 'Line 2', pts: [{ x: 10, y: 0 }, { x: 10, y: 8 }] },
+      { id: 'f3', name: 'Line 3', pts: [{ x: 0, y: 20 }, { x: 5, y: 20 }] },
+    ],
+    alignments: [], pads: [], parcels: [],
+  };
+  const changes = [], said = [];
+  const project = { state, cache: { clear() {} }, change(label, fn) { changes.push(label); fn(state); } };
+  const ST = {
+    tool: 'select', draft: [], drag: null, pickJob: null, mounts: { job: null }, cursorScreen: { x: 5, y: 0 }, cursor: { x: 0, y: 0 }, snapHit: null,
+    picked: new Set(), sel: null, selPvi: -1, revitSelected: ['feature:f1', 'feature:f2'], project, pinch: null, ptMode: null, snapPt: null, hoverPt: null,
+  };
+  const view = {
+    w: 1200, h: 900, zoom: 1, invalidate() {}, invalidateScene() {}, panBy() {},
+    toWorld: (x, y) => ({ x, y }), toScreen: (p) => ({ x: p.x, y: p.y }), viewBounds: () => ({ minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }),
+  };
+  let selectCalls = 0;
+  const ctx = {
+    ST, ui: { over: target }, view, say: (m) => said.push(m), refresh() {}, finishDraft() {}, syncDraftBar() {},
+    pointers: new Map(), LONG_MS: 500, slack: () => 4, gripR: () => 6, local: (e) => ({ x: e.clientX, y: e.clientY }), updateStatus() {},
+    nearestPoint: () => null, gripAt: () => null, snapHere: () => ({ x: 100, y: 100 }),
+    lassoTrack() {}, boxSelect() {}, lassoPick() {}, click() {},
+    revit: { active: () => true, record() {}, recordDebounced() {}, run() {}, state: {}, drawingCursor: (s, from, raw) => raw || { x: s.x, y: s.y, kind: 'free' }, cycleDrawingSnap() { return false; } },
+    pickCandidates: (s) => (Math.abs(s.y) < 2 ? [{ kind: 'feature', id: 'f1', dist: 0 }] : []),
+    elementBoxPick: () => false, selectRevit() { selectCalls++; },
+    ptUi: { boxes: () => [], hit: () => null, drag: { cancel() {}, start() {}, end() {}, move() {} } },
+    settings: {}, rightEnter: false,
+  };
+  mountPointer(ctx);
+  const ev = (button, x, y) => ({ button, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y, altKey: false, shiftKey: false, ctrlKey: false, preventDefault() {}, stopPropagation() {} });
+  fire(handlers, 'pointerdown', ev(0, 5, 0));
+  fire(handlers, 'pointermove', ev(0, 15, 4));
+  ok(state.features[0].pts[0].x === 10 && state.features[0].pts[0].y === 4 && state.features[1].pts[1].x === 20, 'drag preview shifts both selected lines');
+  fire(handlers, 'pointerup', ev(0, 15, 4));
+  ok(state.features[0].pts[0].x === 10 && state.features[0].pts[1].x === 20 && state.features[1].pts[0].y === 4 && state.features[1].pts[1].y === 12,
+    'drag moves every selected line by the same vector');
+  ok(state.features[2].pts[0].x === 0 && state.features[2].pts[0].y === 20, 'unselected line does not move');
+  ok(changes.length === 1 && ST.revitSelected.length === 2 && !said.some((m) => /Selected \d+ elements|Nothing selected/.test(m)),
+    'whole drag is one undo step, keeps the selection and has no duplicate selection message');
+  ST.revitSelected = ['feature:f1', 'feature:f2']; selectCalls = 0; changes.length = 0;
+  const x0 = state.features[0].pts[0].x;
+  fire(handlers, 'pointerdown', ev(0, 20, 0));
+  fire(handlers, 'pointerup', ev(0, 20, 0));
+  ok(selectCalls === 1 && changes.length === 0 && state.features[0].pts[0].x === x0, 'click on a selected element without drag still selects it');
+  globalThis.window = prevWin;
+}
+
+console.log('revit_selection_move_command_whole_selection');
+{
+  const state = {
+    features: [
+      { id: 'f1', name: 'Line 1', shape: 'line', construction: true, pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }], closed: false },
+      { id: 'f2', name: 'Line 2', shape: 'line', construction: true, pts: [{ x: 10, y: 0 }, { x: 10, y: 8 }], closed: false },
+      { id: 'f3', name: 'Line 3', shape: 'line', construction: true, pts: [{ x: 0, y: 30 }, { x: 5, y: 30 }], closed: false },
+    ],
+    alignments: [], pads: [], parcels: [],
+  };
+  let seq = 10;
+  const changes = [], said = [], picks = [];
+  const project = { state, change(label, fn) { changes.push(label); fn(state); }, nextId: (p) => p + (++seq) };
+  const dw = createDrawing({
+    root: { append() {} }, el: {}, project: () => project, units: () => 'm', say: (m) => said.push(m), setTool() {}, tool: () => 'select',
+    draft: () => [], setDraft() {}, toScreen: (p) => ({ x: p.x, y: p.y }), selection: () => null,
+    revitSelection: () => ['feature:f1', 'feature:f2', 'feature:f3'], select() {},
+    armPick(label, cb) { picks.push(cb); }, endPick() {}, pickLine() {}, ground: () => null,
+    addParcel() {}, redraw() {}, planEl: () => null, relayout() {}, refocus() {},
+  });
+  dw.command('dw-move');
+  picks.shift()({ x: 0, y: 0 });
+  picks.shift()({ x: 5, y: 2 });
+  ok(state.features[0].pts[0].x === 5 && state.features[0].pts[1].x === 15 && state.features[1].pts[0].y === 2 && state.features[2].pts[0].x === 5,
+    'Move command shifts all selected shapes by the base-to-target vector');
+  ok(changes.length === 1 && !said.some((m) => /Selected \d+ elements|Nothing selected/.test(m)),
+    'Move command is one undo step and leaves selection text to the left status label');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

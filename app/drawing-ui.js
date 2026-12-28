@@ -80,7 +80,13 @@ export function createDrawing(ctx) {
     }
     draft.push(Number.isFinite(typedZ) ? { x: w.x, y: w.y, z: typedZ } : { x: w.x, y: w.y });   // 0.15 FX.1073: Civil input's typed elevation stays with the place
     const need = NEED[kind];
-    if (need && draft.length >= need) { const pts = draft.slice(); ctx.setDraft([]); if (!finish(tool, pts)) ctx.setDraft(pts.slice(0, need - 1)); return true; }
+    if (need && draft.length >= need) {
+      const pts = draft.slice(); ctx.setDraft([]);
+      if (!finish(tool, pts)) { ctx.setDraft(pts.slice(0, need - 1)); return true; }
+      // ТЗ-004.03: one click finishes the line and starts the next one from the same endpoint.
+      if (kind === 'line') { ctx.setDraft([pts[need - 1]]); ctx.say(t('dw.click.line', { n: 1 })); }
+      return true;
+    }
     ctx.say(t('dw.click.' + kind, { n: draft.length }));
     if (kind === 'circle' && draft.length === 1) { syncBar(); crIn?.focus?.(); }   // 0.15 FX.1075: the radius can be typed now
     return true;
@@ -101,8 +107,10 @@ export function createDrawing(ctx) {
     c2d.save();
     c2d.strokeStyle = C.action; c2d.lineWidth = 2; c2d.setLineDash([6, 4]);
     if (job?.step === 'to' && cursor && job.base) {
-      const f = find(job.id);
-      if (f) path(flatten(moveShape(f, cursor.x - job.base.x, cursor.y - job.base.y)));
+      for (const id of (job.ids || [job.id])) {
+        const f = find(id);
+        if (f) path(flatten(moveShape(f, cursor.x - job.base.x, cursor.y - job.base.y)));
+      }
     } else if (ctx.tool() === TARC && draft.length) {
       lastCursor = cursor;
       const typed = tarcBuild(null, true), r = typed?.pts ? typed : cursor ? tangentArcTo(draft[0], draft[0].dir, cursor) : null;
@@ -127,11 +135,20 @@ export function createDrawing(ctx) {
 
   // ------------------------------------------------------------------ run commands
   const need = (c) => ({ 'dw-move': 'move', 'dw-copy': 'copy', 'dw-rotate': 'rotate', 'dw-offset': 'offset', 'dw-tofeature': 'tofeature', 'dw-topad': 'topad', 'dw-toparcel': 'toparcel' })[c];
+  /** Drawn shapes in the multi-element Revit selection (ТЗ-004.03: move/copy acts on the whole selection). */
+  function selectedDrawnIds() {
+    const keys = ctx.revitSelection?.() || [];
+    const ids = keys.filter((k) => String(k).startsWith('feature:')).map((k) => String(k).slice(8)).filter((id) => isDrawn(find(id)));
+    return [...new Set(ids)];
+  }
   function start(c) {
     closePanel(); cancelJob();
     if (!drawnShapes(P().state).length) { ctx.say(t('dw.none')); return true; }
+    const ids = selectedDrawnIds();
+    if ((c === 'dw-move' || c === 'dw-copy') && ids.length > 1) { job = { c, ids, step: 'base' }; armPoint(); return true; }
     const s = ctx.selection?.();
     if (s?.kind === 'feature' && isDrawn(find(s.id))) return run(c, s.id);
+    if (ids.length === 1) return run(c, ids[0]);
     job = { c, step: 'pick' };
     armShape();
     return true;
@@ -159,15 +176,34 @@ export function createDrawing(ctx) {
       if (!job) return;
       const at = { x: pt.x, y: pt.y };
       if (job.step === 'base') { job.base = at; job.step = 'to'; armPoint(); ctx.redraw?.(); return; }
-      applyMove(job.c === 'dw-copy', job.id, at.x - job.base.x, at.y - job.base.y);
+      applyMove(job.c === 'dw-copy', job.ids || job.id, at.x - job.base.x, at.y - job.base.y);
       if (copying) { armPoint(); return; }   // copies go on until Enter or Esc
       job = null;
     }, { enter: copying ? () => { if (job) { ctx.endPick?.(); job = null; ctx.redraw?.(); } } : null, cancel: () => { job = null; ctx.redraw?.(); } });
   }
   function applyMove(copy, id, dx, dy) {
+    if (Array.isArray(id)) return applyMoveMany(copy, id, dx, dy);
     const f = find(id);
     if (!f || (!dx && !dy)) { ctx.say(t('dw.same')); return null; }
     return commit(copy, f, moveShape(f, dx, dy), copy ? 'dw.undo.copy' : 'dw.undo.move', copy ? 'dw.copied' : 'dw.moved', { dx: fixed(dx, 3), dy: fixed(dy, 3) });
+  }
+  /** Move (or copy) every selected drawn shape in one undo step. */
+  function applyMoveMany(copy, ids, dx, dy) {
+    const src = ids.map(find).filter(Boolean);
+    if (!src.length || (!dx && !dy)) { ctx.say(t('dw.same')); return []; }
+    const p = P(), many = src.length > 1;
+    const made = copy ? src.map(() => p.nextId('f')) : src.map((f) => f.id);
+    p.change(t(copy ? (many ? 'dw.undo.copy.many' : 'dw.undo.copy') : (many ? 'dw.undo.move.many' : 'dw.undo.move'), { name: many ? src.length : src[0].name, n: src.length }), (s) => {
+      for (let i = 0; i < src.length; i++) {
+        const f = src[i], g = moveShape(f, dx, dy);
+        if (copy) s.features.push({ ...g, id: made[i], name: t('dw.copy.name', { name: f.name }).slice(0, 120) });
+        else { const j = s.features.findIndex((x) => x.id === f.id); if (j >= 0) s.features[j] = { ...g, id: f.id, name: f.name }; }
+      }
+    });
+    ctx.select({ kind: 'feature', id: made[0] });
+    ctx.say(t(copy ? (many ? 'dw.copied.many' : 'dw.copied') : (many ? 'dw.moved.many' : 'dw.moved'), { name: many ? src.length : src[0].name, n: src.length, dx: fixed(dx, 3), dy: fixed(dy, 3) }));
+    ctx.redraw?.();
+    return made;
   }
   /** Replace the shape (or add the new one) in one undo step; the result is selected. */
   function commit(copy, f, g, undoKey, sayKey, vars = {}) {

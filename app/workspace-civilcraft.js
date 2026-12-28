@@ -356,9 +356,16 @@ export function mountCivilWorkspace({ root }) {
     state() {
       const c = C(); if (!c) return { document: null, name: '', selection: [] };
       const tool = c.tool || 'select', b = tool === 'select' ? null : root.querySelector('.cv-tools [data-cmd="' + tool + '"]');
+      // ТЗ-004.03: the left status label (and contextual ribbon tab) follow the whole Revit element selection.
+      const rv = Array.isArray(c.revitSelected) ? c.revitSelected.map((k) => {
+        const s = String(k), i = s.indexOf(':');
+        return i < 0 ? { kind: s } : { kind: s.slice(0, i), id: s.slice(i + 1) };
+      }) : [];
+      const selection = rv.length ? rv : c.sel ? [c.sel] : c.picked;
+      const kinds = rv.length ? [...new Set(rv.map((x) => x.kind))] : c.sel ? [c.sel.kind] : c.picked.length ? ['point'] : [];
       return { document: c.project, name: c.project.state.name || t('cv.ws.untitled'), dirty: !!c.project.dirty, busy: !(root.querySelector('[data-busy]')?.hidden ?? true),
-        selection: c.sel ? [c.sel] : c.picked, tool, toolLabel: tool === 'select' ? '' : textOf(b), other: false,   // '' = the engine's own word for "the tool"
-        kinds: c.sel ? [c.sel.kind] : c.picked.length ? ['point'] : [], mode: is3D() ? '3d' : 'plan' };   // 0.11 UI.25: into ccState
+        selection, tool, toolLabel: tool === 'select' ? '' : textOf(b), other: false,   // '' = the engine's own word for "the tool"
+        kinds, mode: is3D() ? '3d' : 'plan' };   // 0.11 UI.25: into ccState
     },
     // 0.11 UI.25: ccState.select / reveal / highlight. Refs: { kind: 'alignment' | 'pad', id } (one object, as a click picks it) or survey points
     // ({ kind: 'point', id: <number> }, any number of them). Anything else is not taken (false): a Problems line then uses CivilCraft's own adapter.

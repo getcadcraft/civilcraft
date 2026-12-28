@@ -7,7 +7,7 @@
 import { t } from './i18n.js';
 import { num } from './ui-util.js';
 import { panButton, wheelFactor, wheelAlwaysZoom, revitAction } from './input-mouse.js';
-import { boxMode } from './revit-select.js';
+import { boxMode, selectionObjects, translateSelection } from './revit-select.js';
 import { wheelZoomFactor } from './revit-core.js';
 import { fixed } from './units.js';
 import { movePoint } from './point-edit.js';
@@ -17,6 +17,19 @@ import { roadHover } from './gis-road-hover.js';   // 0.14 MW.585: a street's na
 export function mountPointer(ctx) {
   const { ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say, revit, pickCandidates, elementBoxPick, selectRevit } = ctx;
   const hover = roadHover({ host: ui.over, project: () => ST.project, view });
+  /** Revit: dragging any element of the selection starts a whole-selection move. */
+  const moveKeysAt = (s) => {
+    if (!Array.isArray(ST.revitSelected) || !ST.revitSelected.length) return null;
+    const hit = pickCandidates(s).find((c) => c && c.kind !== 'chain' && c.kind !== 'point' && ST.revitSelected.includes(`${c.kind}:${c.id ?? c.n}`));
+    return hit ? ST.revitSelected.slice() : null;
+  };
+  const setPreviewMove = (d) => {
+    for (let i = 0; i < d.items.length; i++) {
+      const { kind, obj } = d.items[i], list = kind === 'alignment' ? obj.pis : kind === 'structure' ? [obj] : obj.pts, o = d.orig[i];
+      if (!Array.isArray(list)) continue;
+      for (let j = 0; j < list.length && j < o.length; j++) { list[j].x = o[j].x + d.dx; list[j].y = o[j].y + d.dy; }
+    }
+  };
 
   ui.over.addEventListener('pointerdown', (e) => {
     ui.over.focus({ preventScroll: true });
@@ -51,15 +64,17 @@ export function mountPointer(ctx) {
       if (act === 'zoom') { e.preventDefault(); ST.drag = { kind: 'revitZoom', s, last: s, moved: true }; return; }
       if (e.button === 1) { if (e.detail >= 2) revit.run('zoomFit'); return; }
       if (e.button === 2) {
-        if (ST.tool === 'select' && pickCandidates(s)[0]) selectRevit(s, w, {});   // right-click on a highlighted element selects it
+        if (ST.tool === 'select' && pickCandidates(s)[0]) selectRevit(s, w, { ctrl: e.ctrlKey, shift: e.shiftKey });   // right-click on a highlighted element selects it
         return;
       }
       if (e.button === 0) {
         if (revit.state.region?.armed) { ST.drag = { kind: 'region', s, last: s, moved: false }; return; }
         if (ST.tool === 'select' && !ST.pickJob && !ST.mounts.job) {
           if (ST.sel?.kind === 'ptable' && !e.shiftKey && ctx.ptUi.hit(w)?.id === ST.sel.id) { ST.drag = { kind: 'ptable', id: ST.sel.id, s, last: s, moved: false }; ctx.ptUi.drag.start(ST.sel.id, w); return; }
-          const g = gripAt(s);
+          const mk = !e.ctrlKey && !e.shiftKey ? moveKeysAt(s) : null;
+          const g = mk && mk.length > 1 ? null : gripAt(s);
           if (g) { ST.drag = { kind: 'grip', g, s, last: s, moved: false, orig: JSON.stringify(g.list[g.i]) }; return; }
+          if (mk?.length) { ST.drag = { kind: 'revitMove', s, last: s, moved: false, keys: mk, dx: 0, dy: 0 }; return; }
           ST.drag = { kind: 'revitBox', s, last: s, moved: false, ctrl: e.ctrlKey, shift: e.shiftKey }; return;
         }
         // ТЗ-004.03: keep 'maybe' so pointerup still dispatches the drawing click;
@@ -106,6 +121,21 @@ export function mountPointer(ctx) {
       if (d?.kind === 'revitBox') {
         if (!d.moved && Math.hypot(s.x - d.s.x, s.y - d.s.y) > slack(e)) d.moved = true;
         if (d.moved) { d.last = s; ST.revitBox = { s: d.s, e: s, mode: boxMode(d.s, s) }; view.invalidate(); return; }
+      }
+      if (d?.kind === 'revitMove') {
+        if (!d.moved && Math.hypot(s.x - d.s.x, s.y - d.s.y) > slack(e)) {
+          d.moved = true;
+          d.items = selectionObjects(ST.project.state, d.keys);
+          d.orig = d.items.map(({ kind, obj }) => {
+            const list = kind === 'alignment' ? (obj.pis || []) : kind === 'structure' ? [obj] : (obj.pts || []);
+            return list.map((p) => ({ x: p.x, y: p.y }));
+          });
+        }
+        if (d.moved) {
+          const a = view.toWorld(d.s.x, d.s.y), b = view.toWorld(s.x, s.y);
+          d.dx = b.x - a.x; d.dy = b.y - a.y; d.last = s;
+          setPreviewMove(d); view.invalidateScene(); ST.project.cache.clear(); view.invalidate(); return;
+        }
       }
       const drawing = ST.tool && ST.tool !== 'select' && (ST.draft?.length || ST.pickJob || ST.mounts?.job);
       if (drawing && !e.altKey && snapsTool(ST.tool)) {
@@ -169,6 +199,29 @@ export function mountPointer(ctx) {
         ST.revitBox = null;
         if (d.moved) elementBoxPick(d.s, local(e), undefined, { ctrl: d.ctrl, shift: d.shift });
         else selectRevit(local(e), view.toWorld(local(e).x, local(e).y), { ctrl: d.ctrl, shift: d.shift });
+        view.invalidate(); return;
+      }
+      if (d.kind === 'revitMove') {
+        const end = local(e), cancelled = e.type === 'pointercancel';
+        if (!d.moved) {
+          if (!cancelled) selectRevit(end, view.toWorld(end.x, end.y), {});
+          view.invalidate(); return;
+        }
+        const dx = d.dx, dy = d.dy;
+        if (d.items) {
+          for (let i = 0; i < d.items.length; i++) {   // restore the base geometry, then one undo step applies the shift
+            const { kind, obj } = d.items[i], list = kind === 'alignment' ? obj.pis : kind === 'structure' ? [obj] : obj.pts, o = d.orig[i];
+            if (!Array.isArray(list)) continue;
+            for (let j = 0; j < list.length && j < o.length; j++) { list[j].x = o[j].x; list[j].y = o[j].y; }
+          }
+          view.invalidateScene();
+        }
+        if (!cancelled && (dx || dy)) {
+          const first = selectionObjects(ST.project.state, d.keys)[0]?.obj;
+          const nm = d.keys.length === 1 && first?.name ? first.name : String(d.keys.length);
+          ST.project.change(t('cv.undo.tx.move', { name: nm }), (st) => { translateSelection(st, d.keys, dx, dy); });
+          refresh();
+        }
         view.invalidate(); return;
       }
       if (d.kind === 'revitZoom' || (d.kind === 'pan' && d.revit)) { if (d.moved) revit.record(); return; }

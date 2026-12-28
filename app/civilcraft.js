@@ -595,7 +595,7 @@ function init(root) {
     redraw: () => view.invalidate(), planEl: () => $('[data-plan]'), relayout: () => view.resize(), refocus });
   // 0.14 FX.958 (suggestion #2578): the Drawing tab: line, polyline, arc, circle, rectangle; move, copy, rotate, offset; trace as feature line, pad, parcel (drawing-ui.js)
   const dwUi = createDrawing({ root, el, project: () => ST.project, units, say, setTool: (tl) => setTool(tl), tool: () => ST.tool, draft: () => ST.draft, setDraft: (a) => { ST.draft = a; }, toScreen: (x, y) => view.toScreen(x, y),
-    selection: () => ST.sel, select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); },
+    selection: () => ST.sel, revitSelection: () => (Array.isArray(ST.revitSelected) ? ST.revitSelected.slice() : []), select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); },
     armPick: (label, cb, extra) => armPick(label, cb, extra), endPick: () => endPick(), pickLine: (w) => flUi.pick(w, 12 / view.zoom), ground: groundHere, addParcel: (...x) => pcUi.addParcel(...x),
     redraw: () => { view.invalidateScene(); view.invalidate(); }, planEl: () => $('[data-plan]'), relayout: () => view.resize(), refocus });
   $('[data-plan]')?.append(dwUi.bar());   // 0.15 FX.1075: the circle's radius box (shown while the Circle tool is on)
@@ -664,6 +664,9 @@ function init(root) {
   const PICK_LISTS = { alignment: (st) => st.alignments, pad: (st) => st.pads, parcel: (st) => st.parcels, ptable: (st) => st.planTables, feature: (st) => st.features, swept: (st) => st.swept,
     structure: (st) => st.network && st.network.structures, pipe: (st) => st.network && st.network.pipes };
   function pickIds() {
+    // ТЗ-004.03: Revit element selection (Tab chain, box, Ctrl+click) lives in ST.revitSelected;
+    // announce all of it so the shell's selection counter and contextual tabs see the real set.
+    if (revit?.active() && Array.isArray(ST.revitSelected) && ST.revitSelected.length) return ST.revitSelected.slice(0, 2000);
     if (ST.sel && ST.sel.kind === 'gis') return ['gis:' + ST.sel.layer + ':' + ST.sel.i];
     if (ST.sel && ST.sel.id != null) return [ST.sel.kind + ':' + ST.sel.id];
     return [...ST.picked].slice(0, 2000).map((n) => 'point:' + n);
@@ -723,7 +726,7 @@ function init(root) {
     get mounts() { return mounts; },   // 0.12 SW.4: the plan's mounts for add-ons (overlay, cursor, drive)
     get project() { return ST.project; }, view, pview, structs: stUi, swept: swUi, setTool, command, openText, select: (s) => { ST.sel = s; ST.selPvi = -1; refresh(); },
     lotNames: (n) => pcUi.newNames(n),   // MW.846: the next free lot numbers (the Land records add-on names its cut lots)
-    get tool() { return ST.tool; }, get sel() { return ST.sel; }, get selPvi() { return ST.selPvi; }, get picked() { return [...ST.picked]; },
+    get tool() { return ST.tool; }, get sel() { return ST.sel; }, get selPvi() { return ST.selPvi; }, get picked() { return [...ST.picked]; }, get revitSelected() { return Array.isArray(ST.revitSelected) ? ST.revitSelected.slice() : []; },
     pick: (nums) => { ST.picked = new Set(nums.map(String)); ST.sel = null; ST.selPvi = -1; refresh(); }, clip: () => ST.clip || storedClip(), get settings() { return settings; }, toScreen: (x, y) => { const r = ui.over.getBoundingClientRect(), s = view.toScreen(x, y); return { x: r.left + s.x, y: r.top + s.y }; },
     profToScreen: (sta, z) => { const r = ui.prof.getBoundingClientRect(), s = pview.toScreen(sta, z); return { x: r.left + s.x, y: r.top + s.y }; },
     get view3d() { return view3d; }, show3D, get planCube() { return planCube; },

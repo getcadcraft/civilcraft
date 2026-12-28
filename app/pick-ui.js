@@ -377,9 +377,13 @@ export function mountPick(ctx) {
     let hit = ST.tabPick?.candidate || pickCandidates(s)[0] || null;
     ST.tabPick = null; ST.revitHover = null;
     if (hit?.kind === 'chain') {
+      const keys = Array.isArray(hit.keys) ? hit.keys : (hit.ids || []).map((id) => 'feature:' + id);
+      const mode = selectionMode(d);
       ST.revitChain = hit.ids; ST.sel = { kind: 'chain', ids: hit.ids, name: hit.name };
-      ST.picked.clear(); ST.revitSelected = [];
-      view.invalidate(); say(hit.name || `Chain: ${hit.ids.length}`); refresh(); return;
+      ST.picked.clear();
+      if (mode === 'add' || mode === 'remove') ST.revitSelected = mergeSelection(ST.revitSelected, keys, mode);
+      else ST.revitSelected = [...keys];
+      say(''); view.invalidate(); refresh(); return;
     }
     if (hit?.kind === 'point') {
       if (d.shift) ST.picked.delete(hit.n); else ST.picked.add(hit.n);
@@ -400,6 +404,8 @@ export function mountPick(ctx) {
     }
     ST.revitLastSel = { sel: ST.sel, chain: ST.revitChain, list: ST.revitSelected || [] };
     ST.picked.clear(); cleanSel();
+    ST.revitSelected = key ? [key] : [];
+    ST.revitChain = null;
     ST.sel = hit ? { kind: hit.kind, id: hit.id, name: hit.name } : null;
     ST.selPvi = -1;
     if (hit?.kind === 'alignment' && !ui.profPanel.hidden) ui.profAl.dataset.want = hit.id;
@@ -444,7 +450,7 @@ export function mountPick(ctx) {
       const last = found[found.length - 1], sep = last.indexOf(':');
       ST.sel = { kind: last.slice(0, sep), id: last.slice(sep + 1) };
     } else if (selMode === 'remove' && ST.sel && found.includes(`${ST.sel.kind}:${ST.sel.id}`)) ST.sel = null;
-    say(found.length ? `${selMode === 'remove' ? 'Deselected' : 'Selected'} ${found.length} element${found.length === 1 ? '' : 's'}` : 'Nothing selected');
+    say('');   // selection count lives in the shell's left status label, not in the right-hand message
     view.invalidate(); refresh();
     return true;
   }

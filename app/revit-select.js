@@ -56,6 +56,40 @@ export function inBox(bb, rect, mode) {
   return bb.minX >= x0 && bb.maxX <= x1 && bb.minY >= y0 && bb.maxY <= y1;
 }
 
+/** Objects of a Revit element selection that can be translated in place (features, pads, parcels, alignments, structures). */
+export function selectionObjects(state, keys) {
+  const out = [];
+  if (!state || !Array.isArray(keys)) return out;
+  const findById = (list, id) => (Array.isArray(list) ? list.find((o) => o && String(o.id) === String(id)) : null);
+  for (const key of keys) {
+    const s = String(key), i = s.indexOf(':');
+    if (i < 0) continue;
+    const kind = s.slice(0, i), id = s.slice(i + 1);
+    let obj = null;
+    if (kind === 'feature') obj = findById(state.features, id);
+    else if (kind === 'pad') obj = findById(state.pads, id);
+    else if (kind === 'parcel') obj = findById(state.parcels, id);
+    else if (kind === 'alignment') obj = findById(state.alignments, id);
+    else if (kind === 'structure') obj = findById(state.network?.structures, id);
+    if (obj) out.push({ key: s, kind, obj });
+  }
+  return out;
+}
+
+/** Translate every selected element by (dx, dy) in world units. Returns the number of moved objects. */
+export function translateSelection(state, keys, dx, dy) {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return 0;
+  let n = 0;
+  for (const { kind, obj } of selectionObjects(state, keys)) {
+    const list = kind === 'alignment' ? obj.pis : kind === 'structure' ? [obj] : obj.pts;
+    if (!Array.isArray(list)) continue;
+    let moved = 0;
+    for (const p of list) if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) { p.x += dx; p.y += dy; moved++; }
+    if (moved) n++;
+  }
+  return n;
+}
+
 /**
  * Connected chains of line-like elements sharing endpoints (within `eps`).
  * With a first element already selected, returns the partial chain between it and the hovered

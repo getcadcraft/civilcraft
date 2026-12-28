@@ -14464,5 +14464,9 @@
   "xref.kind.ground": "ground",
   "xref.kind.extra": "surface",
   "xref.kind.finish": "finish grade",
-  "xref.sources.none": "{file}: choose this file as well to compare it."
+  "xref.sources.none": "{file}: choose this file as well to compare it.",
+  "dw.undo.move.many": "Move {n} elements",
+  "dw.undo.copy.many": "Copy {n} elements",
+  "dw.moved.many": "{n} elements moved by {dx}, {dy}.",
+  "dw.copied.many": "{n} copies made, moved by {dx}, {dy}."
 }
