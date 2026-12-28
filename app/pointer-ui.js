@@ -79,7 +79,7 @@ export function mountPointer(ctx) {
         }
         // ТЗ-004.03: keep 'maybe' so pointerup still dispatches the drawing click;
         // the maybe -> pan conversion is blocked for Revit mode in pointermove.
-        ST.drag = { kind: 'maybe', s, last: s, moved: false, w, shift: false, alt: e.altKey, path: [s], revit: true }; return;
+        ST.drag = { kind: 'maybe', s, last: s, moved: false, w, shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, path: [s], revit: true }; return;
       }
     }
     if (e.button === 2 && ctx.settings.rightEnter && !ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: false, rightEnter: true }; return; }   // 0.15 FX.1298: Settings › CivilCraft › Mouse: a right click is Enter; a right drag still pans (it starts panning once it moves)

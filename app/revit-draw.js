@@ -246,14 +246,15 @@ export function revitSnap(world, opts = {}) {
   if (Array.isArray(virtualSets)) {
     const lines = virtualSets.flat();
     const crosses = virtualCrossings(virtualSets, world, tol).filter((p) => snapOverrideAllows(override, p.kind));
-    const projected = projectVirtual(world, lines, shift ? tol * 3 : tol).filter((p) => snapOverrideAllows(override, p.kind));
+    const projected = projectVirtual(world, lines, shift ? tol * 5 : tol).filter((p) => snapOverrideAllows(override, p.kind));
     if (shift && from) {
       // Strict construction: Shift always fixes the point exactly on a virtual H/V/extension line,
-      // even when the cursor is slightly off it (never a free or offset point).
+      // never a free or offset point. Active virtual lines from hovered points win over the H/V
+      // line through `from` while the cursor is within the Shift capture radius.
       const cands = [];
       for (const p of crosses) cands.push({ ...result(p), dist: p.dist, rank: 0 });
       for (const p of projected) cands.push({ ...result(p), dist: p.dist, rank: p.kind === 'extension' ? 1 : 2 });
-      cands.push({ ...orthoResult(), dist: orthoPt ? dist(world, orthoPt) : Infinity, rank: 3 });
+      if (!cands.length) return orthoResult();
       cands.sort((a, b) => (a.dist - b.dist) || (a.rank - b.rank));
       const { dist: _d, rank: _r, ...best } = cands[0];
       return best;

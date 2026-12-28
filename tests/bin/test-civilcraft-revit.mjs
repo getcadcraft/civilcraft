@@ -249,14 +249,14 @@ console.log('revit_middle_pan_and_draw_click_pointer_handlers');
   const prevWin = globalThis.window;
   globalThis.window = { addEventListener(t, fn) { (winHandlers.get(t) || winHandlers.set(t, []).get(t)).push(fn); }, removeEventListener(t, fn) { const l = winHandlers.get(t); if (l) winHandlers.set(t, l.filter((x) => x !== fn)); } };
   const fire = (map, t, e) => { for (const fn of map.get(t) || []) fn(e); };
-  let panCalls = 0, clickCalls = 0, records = 0;
+  let panCalls = 0, clickCalls = 0, records = 0, lastClickShift = false;
   const ST = { tool: 'feature', draft: [], drag: null, pickJob: null, mounts: { job: null }, cursorScreen: { x: 100, y: 100 }, cursor: { x: 0, y: 0 }, snapHit: null, picked: new Set(), sel: null, selPvi: -1, project: { state: { features: [], alignments: [], pads: [], parcels: [] }, pointTable: { blocks: [] } }, pinch: null };
   const view = { w: 1200, h: 900, zoom: 1, panBy() { panCalls++; }, invalidate() {}, toWorld: (x, y) => ({ x, y }), viewBounds: () => ({ minX: 0, maxX: 0, minY: 0, maxY: 0 }) };
   const ctx = {
     ST, ui: { over: target }, view, say() {}, refresh() {}, finishDraft() {}, syncDraftBar() {},
     pointers: new Map(), LONG_MS: 500, slack: () => 4, gripR: () => 6, local: (e) => ({ x: e.clientX, y: e.clientY }),
     updateStatus() {}, nearestPoint: () => null, gripAt: () => null, snapHere: () => ({ x: 100, y: 100 }),
-    lassoTrack() {}, boxSelect() {}, lassoPick() {}, click() { clickCalls++; },
+    lassoTrack() {}, boxSelect() {}, lassoPick() {}, click(w, s, d) { clickCalls++; lastClickShift = !!d?.shift; },
     revit: { active: () => true, record() { records++; }, recordDebounced() {}, run() {}, state: {}, drawingCursor: (s, from, raw) => raw || { x: s.x, y: s.y, kind: 'free' }, cycleDrawingSnap() { return false; } },
     pickCandidates: () => [], elementBoxPick: () => false, selectRevit() {},
     settings: {}, rightEnter: false,
@@ -266,6 +266,9 @@ console.log('revit_middle_pan_and_draw_click_pointer_handlers');
   fire(handlers, 'pointerdown', ev(0, 100, 100));
   fire(handlers, 'pointerup', ev(0, 100, 100));
   ok(clickCalls === 1 && panCalls === 0, 'left click with a drawing tool starts the line without panning');
+  fire(handlers, 'pointerdown', { ...ev(0, 100, 100), shiftKey: true });
+  fire(handlers, 'pointerup', { ...ev(0, 100, 100), shiftKey: true });
+  ok(clickCalls === 2 && lastClickShift === true, 'Shift held on pointerdown is passed to the drawing click');
   fire(handlers, 'pointerdown', ev(1, 100, 100));
   fire(winHandlers, 'pointermove', ev(-1, 230, 190));   // WebKitGTK middle autoscroll reports button=-1 on window
   fire(winHandlers, 'pointerup', ev(1, 230, 190));
@@ -549,6 +552,8 @@ console.log('revit_draw_virtual_intersection_and_extension_snaps');
   ok(near(strictShift.y, 0) && strictShift.kind !== 'free', 'Shift fixes the point exactly on the virtual line, with no offset');
   const shiftExt = D.revitSnap({ x: 17.8, y: 0.2 }, { from: { x: 10, y: 0 }, raw: null, virtualSets: [vlines], shift: true, tol: 0.5 });
   ok(shiftExt.kind === 'extension' && near(shiftExt.y, 0), 'Shift also snaps to the virtual continuation line');
+  const shiftFar = D.revitSnap({ x: 18, y: 1.2 }, { from: { x: 10, y: 0 }, raw: null, virtualSets: [vlines], shift: true, tol: 0.5 });
+  ok(near(shiftFar.y, 0) && shiftFar.kind !== 'free', 'Shift click away from the virtual line still lands exactly on it');
 
   // Integration: only the last 2 hovered existing-line points produce virtual guides.
   const ST = { project: { state: {
