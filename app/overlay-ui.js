@@ -163,6 +163,20 @@ export function mountOverlay(mc) {
       ctx.strokeStyle = C.orange; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, 11, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = C.orange; ctx.fillRect(q.x - 5.5, q.y - 5.5, 11, 11);
     }
+    // ТЗ-004.03: virtual H/V/extension lines from the last hovered existing-line points
+    if (Array.isArray(ST.revitGuides) && ST.revitGuides.length) {
+      ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = C.action; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const q of ST.revitGuides) {
+        const p = q.from && S(q.from), d = q.dir;
+        if (!p || !d) continue;
+        const L = Math.hypot(d.x, d.y);
+        if (L < 1e-9) continue;
+        const ux = d.x / L, uy = d.y / L, k = Math.max(v.w, v.h) * 2;
+        ctx.moveTo(p.x - ux * k, p.y - uy * k); ctx.lineTo(p.x + ux * k, p.y + uy * k);
+      }
+      ctx.stroke(); ctx.restore();
+    }
     // ТЗ-007: Revit alignment / ortho guides, pre-highlight and window/crossing box
     if (ST.revitGuide) {
       const g = ST.revitGuide, a = g.from && S(g.from), b = g.to && S(g.to);

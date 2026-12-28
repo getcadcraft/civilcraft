@@ -537,7 +537,20 @@ console.log('revit_draw_virtual_intersection_and_extension_snaps');
   const off = D.revitSnap({ x: 18, y: 0.3 }, { anchors, segs, tol: 0.5, snapOff: true });
   ok(off.kind === 'free', 'SO disables virtual intersections and extensions');
 
-  // Integration: the Revit drawing controller draws both crossing lines and Tab-cycles the candidates.
+  // Virtual lines from one hovered point: H, V and the continuation of its own line.
+  const lseg = [{ a: { x: 0, y: 0 }, b: { x: 10, y: 0 }, kind: 'feature' }];
+  const vlines = D.anchorVirtualLines({ x: 10, y: 0 }, lseg);
+  ok(vlines.length === 3 && vlines.filter((l) => l.kind === 'extension').length === 1
+    && near(vlines[2].dir.x, 1) && near(vlines[2].dir.y, 0), 'a hovered point yields H/V lines and its own line extension');
+  const sets = [vlines, D.anchorVirtualLines({ x: 18, y: 8 }, [{ a: { x: 18, y: 0 }, b: { x: 18, y: 20 }, kind: 'feature' }])];
+  const vcross = D.virtualCrossings(sets, { x: 18.1, y: 0.1 }, 0.5);
+  ok(vcross.length >= 1 && near(vcross[0].x, 18) && near(vcross[0].y, 0), 'crossings are built from virtual lines of two hovered points');
+  const strictShift = D.revitSnap({ x: 18.4, y: 0.9 }, { from: { x: 10, y: 0 }, raw: null, virtualSets: [vlines], shift: true, tol: 0.5 });
+  ok(near(strictShift.y, 0) && strictShift.kind !== 'free', 'Shift fixes the point exactly on the virtual line, with no offset');
+  const shiftExt = D.revitSnap({ x: 17.8, y: 0.2 }, { from: { x: 10, y: 0 }, raw: null, virtualSets: [vlines], shift: true, tol: 0.5 });
+  ok(shiftExt.kind === 'extension' && near(shiftExt.y, 0), 'Shift also snaps to the virtual continuation line');
+
+  // Integration: only the last 2 hovered existing-line points produce virtual guides.
   const ST = { project: { state: {
     alignments: [], pads: [], parcels: [], masses: [],
     features: [{ pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }] }, { pts: [{ x: 60, y: 20 }, { x: 60, y: 60 }] }],
@@ -546,14 +559,23 @@ console.log('revit_draw_virtual_intersection_and_extension_snaps');
   const view = { zoom: 1, w: 1000, h: 800, viewBounds: () => ({ minX: -100, maxX: 100, minY: -100, maxY: 100 }),
     toWorld: (x, y) => ({ x, y }), toScreen: (p) => ({ x: p.x, y: p.y }), invalidate() {}, state: () => ({}), set() {} };
   const rv = mountRevit({ ST, view, say() {}, fitAll() {}, is3D: () => false, getView3D: () => null });
-  const hitCross = rv.drawingCursor({ x: 60.2, y: 0.3 }, null, null, false);
+  ok(ST.revitGuides === undefined, 'no virtual guides before hovering an existing-line point');
+  const from = { x: 10, y: 0 };
+  rv.drawingCursor({ x: 10, y: 0 }, from, { x: 10, y: 0, kind: 'vertex' }, false);
+  ok(ST.revitGuides.length === 3, 'hovering the first point builds exactly its H/V and extension lines');
+  rv.drawingCursor({ x: 60, y: 20 }, from, { x: 60, y: 20, kind: 'vertex' }, false);
+  ok(ST.revitGuides.length === 6, 'hovering a second point adds its H/V and extension lines');
+  const hitCross = rv.drawingCursor({ x: 60.2, y: 0.3 }, from, null, false);
   ok(hitCross.kind === 'cross' && near(hitCross.x, 60) && near(hitCross.y, 0)
     && ST.revitGuide?.extra?.axis === 'v', 'drawingCursor snaps to the crossing virtual lines and draws both');
-  const hitExt = rv.drawingCursor({ x: 18, y: 0.3 }, null, null, false);
-  ok(hitExt.kind === 'extension' && near(hitExt.x, 18) && ST.revitGuide?.axis === 'ext', 'drawingCursor snaps to the virtual extension');
-  ok(rv.cycleDrawingSnap(1, { x: 60.2, y: 0.3 }, null, null, false)
+  const shifted = rv.drawingCursor({ x: 60.6, y: 0.8 }, from, null, true);
+  ok(shifted.kind !== 'free' && (near(shifted.x, 60) || near(shifted.y, 0)),
+    'clicking slightly off the virtual line with Shift still lands exactly on it');
+  ok(rv.cycleDrawingSnap(1, { x: 60.2, y: 0.3 }, from, null, false)
     && rv.state.snapCandidates.some((c) => c.kind === 'cross') && rv.state.snapCandidates.some((c) => c.kind === 'extension'),
-    'Tab cycles virtual intersection and extension snaps');
+    'Tab cycles virtual intersection and extension snaps from the hovered points');
+  rv.cancel();
+  ok(!ST.revitGuides && rv.state.hoverSets.length === 0, 'Esc clears the hovered virtual guides');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

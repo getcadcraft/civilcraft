@@ -123,6 +123,73 @@ export function extensionGuides(to, segs, tol = 0) {
   return out;
 }
 
+/**
+ * Virtual H/V and extension lines through one hovered point of an existing line
+ * (ТЗ-004.03 §5.6 п. 8): a line is a continuation only when the hovered point belongs to it.
+ * Returns [{ kind:'align'|'extension', axis:'h'|'v'|'ext', from, dir, anchor, label }].
+ */
+export function anchorVirtualLines(anchor, segs = [], eps = 1e-4) {
+  if (!anchor || !finite(anchor.x) || !finite(anchor.y)) return [];
+  const p = { x: anchor.x, y: anchor.y };
+  const lines = [
+    { kind: 'align', axis: 'h', from: p, dir: { x: 1, y: 0 }, anchor: p, label: 'Horizontal' },
+    { kind: 'align', axis: 'v', from: p, dir: { x: 0, y: 1 }, anchor: p, label: 'Vertical' },
+  ];
+  for (const s of segs) {
+    const a = s?.a, b = s?.b;
+    if (!a || !b || !finite(a.x) || !finite(a.y) || !finite(b.x) || !finite(b.y)) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+    if (!(L2 > 1e-12)) continue;
+    const lam = ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2;
+    const q = { x: a.x + lam * dx, y: a.y + lam * dy };
+    if (dist(p, q) > eps) continue;
+    const L = Math.sqrt(L2), dir = { x: dx / L, y: dy / L };
+    if (!lines.some((l) => l.kind === 'extension' && Math.abs(l.dir.x * dir.y - l.dir.y * dir.x) < 1e-6)) {
+      lines.push({ kind: 'extension', axis: 'ext', from: p, dir, anchor: p, label: 'Extension' });
+    }
+  }
+  return lines;
+}
+
+/** Snap points projected onto active virtual lines (H, V, continuation) within `tol`. */
+export function projectVirtual(world, lines, tol = 0) {
+  if (!world || !(tol > 0) || !Array.isArray(lines)) return [];
+  const out = [];
+  for (const l of lines) {
+    if (!l?.from || !l?.dir) continue;
+    const t = (world.x - l.from.x) * l.dir.x + (world.y - l.from.y) * l.dir.y;
+    const p = { x: l.from.x + t * l.dir.x, y: l.from.y + t * l.dir.y }, d = dist(world, p);
+    if (d <= tol) out.push({ x: p.x, y: p.y, kind: l.kind === 'extension' ? 'extension' : 'align', label: l.label || 'Alignment', dist: d,
+      guide: { from: l.from, to: p, axis: l.axis, dir: l.dir } });
+  }
+  out.sort((a, b) => a.dist - b.dist);
+  return out;
+}
+
+/** Intersections of virtual lines from different hovered anchors, near `world` (within `tol`). */
+export function virtualCrossings(sets, world, tol = 0) {
+  if (!world || !(tol > 0) || !Array.isArray(sets)) return [];
+  const out = [];
+  for (let i = 0; i < sets.length; i++) for (let j = i + 1; j < sets.length; j++) {
+    for (const l1 of sets[i] || []) for (const l2 of sets[j] || []) {
+      if (!l1?.from || !l1?.dir || !l2?.from || !l2?.dir) continue;
+      const den = l1.dir.x * l2.dir.y - l1.dir.y * l2.dir.x;
+      if (Math.abs(den) < 1e-9) continue;
+      const ex = l2.from.x - l1.from.x, ey = l2.from.y - l1.from.y;
+      const t = (ex * l2.dir.y - ey * l2.dir.x) / den;
+      const p = { x: l1.from.x + t * l1.dir.x, y: l1.from.y + t * l1.dir.y }, d = dist(world, p);
+      if (d > tol) continue;
+      out.push({ x: p.x, y: p.y, kind: 'cross', label: 'Intersection', dist: d,
+        guide: { from: l1.from, to: p, axis: l1.axis, dir: l1.dir,
+          extra: { from: l2.from, to: p, axis: l2.axis, dir: l2.dir } } });
+    }
+  }
+  out.sort((a, b) => a.dist - b.dist);
+  const uniq = [];
+  for (const p of out) if (!uniq.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1e-6)) uniq.push(p);
+  return uniq;
+}
+
 const OVERRIDE_KINDS = {
   endpoint: ['point', 'vertex', 'corner', 'pi', 'curveend', 'structure', 'end'],
   midpoint: ['mid'],
@@ -161,21 +228,50 @@ export function cycleSnapCandidates(list, dir = 1, index = -1) {
  * Returns { x, y, kind, label, axis, guide } where `guide` is the dashed line to paint, if any.
  */
 export function revitSnap(world, opts = {}) {
-  const { from = null, raw = null, anchors = [], segs = [], shift = false, auto = false, tol = 0,
+  const { from = null, raw = null, anchors = [], segs = [], virtualSets = null, shift = false, auto = false, tol = 0,
     snapOff = false, override = null, stepDeg = 0 } = opts;
   if (!world) return null;
   const ortho = !!(shift || auto);
   const orthoPt = from ? (stepDeg && shift ? constrainAngle(from, world, stepDeg) : constrainOrtho(from, world, { shift, auto, tol })) : null;
-  if (snapOff || override === 'off') {
-    return orthoPt ? { x: orthoPt.x, y: orthoPt.y, kind: 'ortho', axis: orthoPt.axis || null, guide: null } : { x: world.x, y: world.y, kind: 'free', axis: null, guide: null };
-  }
+  const labelOf = (h) => h.label || (h.kind === 'align' ? 'Alignment' : h.kind || 'Snap');
+  const result = (p, axis = null) => ({ x: p.x, y: p.y, kind: p.kind, label: labelOf(p), axis: p.axis || axis, guide: p.guide || null });
+  const orthoResult = () => orthoPt
+    ? { x: orthoPt.x, y: orthoPt.y, kind: 'ortho', label: 'Horizontal / Vertical', axis: orthoPt.axis || null,
+      guide: from ? { from, to: orthoPt, axis: orthoPt.axis } : null }
+    : { x: world.x, y: world.y, kind: 'free', axis: null, guide: null };
+  if (snapOff || override === 'off') return orthoResult();
   const snap = raw && snapOverrideAllows(override, raw.kind) ? raw : null;
+
+  // ТЗ-004.03 §5.6 п. 8: virtual lines come only from the hovered existing-line points (virtualSets).
+  if (Array.isArray(virtualSets)) {
+    const lines = virtualSets.flat();
+    const crosses = virtualCrossings(virtualSets, world, tol).filter((p) => snapOverrideAllows(override, p.kind));
+    const projected = projectVirtual(world, lines, shift ? tol * 3 : tol).filter((p) => snapOverrideAllows(override, p.kind));
+    if (shift && from) {
+      // Strict construction: Shift always fixes the point exactly on a virtual H/V/extension line,
+      // even when the cursor is slightly off it (never a free or offset point).
+      const cands = [];
+      for (const p of crosses) cands.push({ ...result(p), dist: p.dist, rank: 0 });
+      for (const p of projected) cands.push({ ...result(p), dist: p.dist, rank: p.kind === 'extension' ? 1 : 2 });
+      cands.push({ ...orthoResult(), dist: orthoPt ? dist(world, orthoPt) : Infinity, rank: 3 });
+      cands.sort((a, b) => (a.dist - b.dist) || (a.rank - b.rank));
+      const { dist: _d, rank: _r, ...best } = cands[0];
+      return best;
+    }
+    const dSnap = snap ? dist(world, snap) : Infinity;
+    const cross = crosses[0], proj = projected[0];
+    const dCross = cross ? cross.dist : Infinity, dProj = proj ? proj.dist : Infinity;
+    const dOrtho = orthoPt ? dist(world, orthoPt) : Infinity;
+    if (snap && dSnap <= dCross && dSnap <= dProj && dSnap <= dOrtho) return result(snap);
+    if (cross && dCross <= dProj + tol * 0.75 && dCross <= dOrtho + tol * 0.75 && (!snap || dCross < dSnap)) return result(cross);
+    if (proj && dProj <= dOrtho + tol * 0.35 && (!snap || dProj < dSnap)) return result(proj);
+    return orthoResult();
+  }
+
   const guides = alignmentGuides(world, from, anchors, tol, ortho);
   const guide = guides[0] || null;
   const crosses = virtualIntersections(world, anchors, tol).filter((p) => snapOverrideAllows(override, p.kind));
   const exts = extensionGuides(world, segs, tol).filter((p) => snapOverrideAllows(override, p.kind));
-  const result = (p, axis = null) => ({ x: p.x, y: p.y, kind: p.kind, label: labelOf(p), axis: p.axis || axis, guide: p.guide || null });
-  const labelOf = (h) => h.label || (h.kind === 'align' ? 'Alignment' : h.kind || 'Snap');
 
   // With Shift held, the segment direction is authoritative: keep an existing snap only when it
   // already lies on the constrained axis, otherwise take the exact alignment ∩ ortho intersection.

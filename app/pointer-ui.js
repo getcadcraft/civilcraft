@@ -150,7 +150,7 @@ export function mountPointer(ctx) {
           const cands = pickCandidates(s);
           if (ST.tabPick && Math.hypot(s.x - ST.tabPick.s.x, s.y - ST.tabPick.s.y) > 8) ST.tabPick = null;
           ST.revitHover = ST.tabPick?.candidate || cands[0] || null;
-        } else ST.revitHover = null;
+        } else { ST.revitHover = null; ST.revitGuides = null; }
         ST.snapHit = !e.altKey && (ST.pickJob || (d?.kind === 'grip' && d.moved) || (d?.kind === 'point' && d.moved) || ST.mounts.job || snapsTool(ST.tool))
           ? snapHere(s, d?.kind === 'grip' ? d.g.list[d.g.i] : null, d?.kind === 'point' ? d.pt.n : null, d?.kind === 'grip' ? (d.g.list[d.g.i - 1] || d.g.list[d.g.i + 1] || null) : null) : null;
         if (ST.snapHit) ST.cursor = { x: ST.snapHit.x, y: ST.snapHit.y };

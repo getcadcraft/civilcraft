@@ -5,14 +5,15 @@
  * state and the Navigation Bar + SteeringWheels widgets. Never writes to project.state.
  */
 import { RevitNavHistory, wheelZoomFactor, REVIT_NAV_COMMANDS, REVIT_TYPED_COMMANDS, REVIT_WHEEL_SECTORS } from './revit-core.js';
-import { revitSnap, alignmentGuides, virtualIntersections, extensionGuides, cycleSnapCandidates } from './revit-draw.js';
+import { revitSnap, anchorVirtualLines, projectVirtual, virtualCrossings, cycleSnapCandidates } from './revit-draw.js';
 import { snapTargets, snapSegments, alignmentSnaps } from './snap.js';
 import { revitNav } from './input-mouse.js';
 
 export function mountRevit(ctx) {
   const { ST, view, say, fitAll, is3D, getView3D } = ctx;
   const hist = new RevitNavHistory(50);
-  const state = { snapOverride: null, snapIndex: -1, snapCandidates: [], region: null, wheelOpen: false, pivot: null };
+  const state = { snapOverride: null, snapIndex: -1, snapCandidates: [], region: null, wheelOpen: false, pivot: null,
+    hoverSets: [], lastFrom: null };
   const active = () => revitNav();
   const cam = () => getView3D?.()?.cam || null;
 
@@ -93,17 +94,40 @@ export function mountRevit(ctx) {
       tol, snapOff: state.snapOverride === 'off', override: state.snapOverride };
   }
 
+  const keyOf = (p) => `${p.x.toFixed(5)}:${p.y.toFixed(5)}`;
+  const HOVER_KINDS = new Set(['vertex', 'end', 'corner', 'pi', 'curveend', 'mid', 'near', 'perp', 'cross']);
+  /** Track the last 2 distinct hovered points of existing lines (ТЗ-004.03 §5.6 п. 8). */
+  function trackHover(raw, from, segs) {
+    const fromKey = from ? keyOf(from) : '';
+    if (fromKey !== state.lastFrom) {
+      state.hoverSets = []; state.lastFrom = fromKey; state.snapIndex = -1; state.snapCandidates = [];
+    }
+    if (raw && HOVER_KINDS.has(raw.kind) && state.snapOverride !== 'off' && finite(raw.x) && finite(raw.y)) {
+      const key = keyOf(raw), last = state.hoverSets[state.hoverSets.length - 1];
+      if (!last || last.key !== key) {
+        const lines = anchorVirtualLines(raw, segs);
+        if (lines.length > 2) {   // the point belongs to a real line: H, V and its extension
+          state.hoverSets = (last ? [last] : []).concat([{ key, point: { x: raw.x, y: raw.y }, lines }]).slice(-2);
+        }
+      }
+    }
+    const sets = state.hoverSets.map((h) => h.lines);
+    ST.revitGuides = sets.flat().map((l) => ({ from: l.from, dir: l.dir, axis: 'ext' }));
+    return sets;
+  }
+
   /** Resolve the cursor for a drawing tool, applying Shift-ortho, auto-ortho and virtual guides. */
   function drawingCursor(s, from, raw, shift) {
     if (!active()) return null;
     const opt = drawingOptions(s, from, raw, shift);
+    const virtualSets = trackHover(raw, from, opt.segs);
     // ТЗ-004.03: without Shift, an existing line's endpoint/vertex wins so a new line starts there.
     const END_KINDS = new Set(['vertex', 'end', 'corner', 'pi', 'curveend', 'point']);
     if (!shift && raw && END_KINDS.has(raw.kind) && state.snapOverride !== 'off') {
       ST.revitGuide = null; ST.snapLabel = raw.label || raw.kind;
       return raw;
     }
-    let snap = revitSnap(opt.w, opt);
+    let snap = revitSnap(opt.w, { ...opt, virtualSets });
     // Tab cycles through the competing snap / alignment candidates at this pointer position.
     if (state.snapIndex >= 0 && state.snapCandidates.length) {
       const pick = state.snapCandidates[state.snapIndex % state.snapCandidates.length];
@@ -116,14 +140,12 @@ export function mountRevit(ctx) {
 
   function cycleDrawingSnap(dir = 1, s, from, raw, shift) {
     if (!active()) return false;
-    const { w, anchors, segs, tol } = drawingOptions(s, from, raw, shift);
+    const { w, tol, segs } = drawingOptions(s, from, raw, shift);
+    const virtualSets = trackHover(raw, from, segs);
     const list = [];
     if (raw) list.push({ x: raw.x, y: raw.y, kind: raw.kind, label: raw.label || raw.kind, guide: null });
-    for (const p of virtualIntersections(w, anchors, tol)) list.push({ x: p.x, y: p.y, kind: p.kind, label: p.label, guide: p.guide });
-    for (const p of extensionGuides(w, segs, tol)) list.push({ x: p.x, y: p.y, kind: p.kind, label: p.label, guide: p.guide });
-    for (const g of alignmentGuides(w, from, anchors, tol, !!shift)) {
-      list.push({ x: g.x, y: g.y, kind: 'align', label: 'Alignment', axis: g.axis, guide: { from: g.anchor, to: { x: g.x, y: g.y }, axis: g.axis } });
-    }
+    for (const p of virtualCrossings(virtualSets, w, tol)) list.push({ x: p.x, y: p.y, kind: p.kind, label: p.label, guide: p.guide });
+    for (const p of projectVirtual(w, virtualSets.flat(), tol)) list.push({ x: p.x, y: p.y, kind: p.kind, label: p.label, guide: p.guide });
     const step = cycleSnapCandidates(list, dir, state.snapIndex);
     state.snapCandidates = list; state.snapIndex = step.index;
     say(step.candidate ? `Snap: ${step.candidate.label}` : 'No snap');
@@ -131,7 +153,11 @@ export function mountRevit(ctx) {
     return true;
   }
 
-  function cancel() { state.region = null; state.snapIndex = -1; state.snapCandidates = []; state.snapOverride = null; ST.revitGuide = null; ST.snapLabel = null; }
+  function cancel() {
+    state.region = null; state.snapIndex = -1; state.snapCandidates = []; state.snapOverride = null;
+    state.hoverSets = []; state.lastFrom = null;
+    ST.revitGuide = null; ST.revitGuides = null; ST.snapLabel = null;
+  }
 
   // ---- Navigation Bar + SteeringWheels (ТЗ-007 §3.4 / §3.5) ----
   let navBar = null, wheelEl = null;
