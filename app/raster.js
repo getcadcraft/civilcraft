@@ -17,6 +17,9 @@
  *   await readGeoImage(file) → { width, height, rgba, affine (gt), bbox [minX, minY, maxX, maxY], crs, code, notes }
  *     an RGB(A) GeoTIFF for builder C's map layers (≤ 16 M pixels; larger images are read at a reduced size, said in notes)
  *
+ * GeoTIFF cells and pixels are decoded in a Worker (raster-decode.js offPage → raster-worker.js), on the page when there is
+ * none; headers are read on the page. readWindow, sampleStats and readGeoImage take `makeWorker` for tests.
+ *
  * GeoKeys: ProjectedCSTypeGeoKey / GeographicTypeGeoKey → the EPSG catalog (crs.js), ProjLinearUnitsGeoKey, vertical
  * units (VerticalUnitsGeoKey, or GDAL's band unit type), GTRasterTypeGeoKey (1 area, 2 point). GDAL_NODATA, GDAL_METADATA
  * scale/offset/unit type.
@@ -26,6 +29,7 @@ import { crsFromGeoKeys, unitFromName, LIMITS } from './terrain.js';
 import { crsFromPrj } from './crs.js';
 import { readUsgsDem } from './dem-read.js';   // 0.14 CVT.3: the classic USGS DEM (.dem)
 import { t } from "./i18n.js";
+import { decoders, offPage, cleanValue, tagArr } from './raster-decode.js';
 
 let GT = null;
 const geotiff = () => (GT ||= import('geotiff'));
@@ -46,9 +50,6 @@ async function openTiff(file) {
 
 function tagNum(fd, name, def = null) {
   try { if (!fd.hasTag(name)) return def; const v = fd.getValue(name); return v == null ? def : typeof v === 'number' ? v : v.length ? v[0] : def; } catch { return def; }
-}
-function tagArr(fd, name) {
-  try { return fd.hasTag(name) ? Array.from(fd.getValue(name) || []) : null; } catch { return null; }
 }
 function tagStr(fd, name) {
   try { if (!fd.hasTag(name)) return null; const v = fd.getValue(name); return typeof v === 'string' ? v.replace(/\u0000+$/, '') : null; } catch { return null; }
@@ -204,61 +205,30 @@ export async function openRaster(files) {
 const aborted = (signal) => { if (signal?.aborted) throw Object.assign(new Error('Cancelled.'), { name: 'AbortError' }); };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-export async function readWindow(src, { c0 = 0, r0 = 0, c1 = src.width, r1 = src.height, step = 1, signal = null, progress = null } = {}) {
+/** A GeoTIFF decode: in raster-worker.js, else here on the image already open. */
+async function decode(op, src, meta, opts) {
+  return (await offPage(op, src.file, meta, opts)) || decoders[op](src.image, meta, opts);
+}
+
+export async function readWindow(src, { c0 = 0, r0 = 0, c1 = src.width, r1 = src.height, step = 1, signal = null, progress = null, makeWorker = null } = {}) {
   c0 = Math.max(0, Math.floor(c0)); r0 = Math.max(0, Math.floor(r0)); c1 = Math.min(src.width, Math.ceil(c1)); r1 = Math.min(src.height, Math.ceil(r1));
   step = Math.max(1, Math.floor(step));
   if (!(c1 > c0 && r1 > r0)) throw new Error(t('raster.no_overlap'));
   if ((c1 - c0) * (r1 - r0) > LIMITS.readCells) throw new Error(t('raster.area_big', { cells: fmtBig((c1 - c0) * (r1 - r0)), max: fmtBig(LIMITS.readCells) }));
   const nx = Math.ceil((c1 - c0) / step), ny = Math.ceil((r1 - r0) / step);
-  const z = new Float64Array(nx * ny);
-  const grid = { c0, r0, step, nx, ny, z };
+  const grid = { c0, r0, step, nx, ny, z: src.kind === 'geotiff' ? null : new Float64Array(nx * ny) };
   if (src.kind === 'dem') {
     const { z: zz, width: W } = src.dem;
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) z[j * nx + i] = zz[(r0 + j * step) * W + c0 + i * step];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) grid.z[j * nx + i] = zz[(r0 + j * step) * W + c0 + i * step];
   } else if (src.kind === 'asc') await readAsc(src, grid, c1, r1, signal, progress);
   else {
-    try { await readTiff(src, grid, c1, r1, signal, progress); } catch (e) {
+    const { nodata, dtype, scale, offset, tileHeight } = src;
+    try { grid.z = (await decode('window', src, { c0, r0, c1, r1, step, nx, ny, tileHeight, nodata, dtype, scale, offset }, { signal, progress, makeWorker })).z; } catch (e) {
       if (e?.name === 'AbortError' || signal?.aborted) throw Object.assign(new Error('Cancelled.'), { name: 'AbortError' });
       throw new Error(t('raster.read_failed', { reason: String(e?.message || e).slice(0, 80) }));
     }
   }
   return grid;
-}
-
-function cleanValue(src, v) {
-  if (src.nodata != null && (v === src.nodata || (Number.isNaN(src.nodata) && Number.isNaN(v)))) return NaN;
-  if (!Number.isFinite(v)) return NaN;
-  // float32 files often store nodata as the float32 rounding of a double (−3.4028235e38): compare at float32 too
-  if (src.nodata != null && src.dtype === 'float32' && Math.fround(src.nodata) === v) return NaN;
-  return v * src.scale + src.offset;
-}
-
-async function readTiff(src, grid, c1, r1, signal, progress) {
-  const { c0, r0, step, nx, ny, z } = grid, width = c1 - c0;
-  const put = (row, data, rowInData) => {
-    const j = (row - r0) / step, base = rowInData * width;
-    for (let i = 0; i < nx; i++) z[j * nx + i] = cleanValue(src, data[base + i * step]);
-  };
-  // rows in bands of ≤ ~4 M cells; when the step skips whole bands of the file's blocks, read only the rows needed
-  const bandRows = Math.max(1, Math.min(r1 - r0, Math.floor(4e6 / width)));
-  if (step >= Math.max(8, src.tileHeight || 1)) {
-    for (let j = 0; j < ny; j++) {
-      aborted(signal);
-      const row = r0 + j * step;
-      const [data] = await src.image.readRasters({ window: [c0, row, c1, row + 1], samples: [0], signal: signal || undefined });
-      put(row, data, 0);
-      if (progress && j % 16 === 0) { progress(j / ny); await tick(); }
-    }
-  } else {
-    for (let rs = r0; rs < r1; rs += bandRows) {
-      aborted(signal);
-      const re = Math.min(r1, rs + bandRows);
-      const [data] = await src.image.readRasters({ window: [c0, rs, c1, re], samples: [0], signal: signal || undefined });
-      for (let row = rs; row < re; row++) if ((row - r0) % step === 0) put(row, data, row - rs);
-      if (progress) { progress((re - r0) / (r1 - r0)); await tick(); }
-    }
-  }
-  aborted(signal);
 }
 
 /** Streams the text after the header: values row by row from the top; stops after the last row needed. */
@@ -299,13 +269,13 @@ async function readAsc(src, grid, c1, r1, signal, progress) {
   if (k < need) throw new Error(t('raster.asc.short', { read: fmtBig(k), total: fmtBig(W * src.height) }));
 }
 
-export async function sampleStats(src, { signal } = {}) {
+export async function sampleStats(src, { signal, makeWorker = null } = {}) {
   if (src.stats) return src.stats;
   let min = Infinity, max = -Infinity, sampled = true;
   if (src.kind === 'geotiff') {
     const w = Math.min(256, src.width), h = Math.min(256, src.height);
-    const [data] = await src.image.readRasters({ samples: [0], width: w, height: h, resampleMethod: 'nearest', signal: signal || undefined });
-    for (let i = 0; i < data.length; i++) { const v = cleanValue(src, data[i]); if (v < min) min = v; if (v > max) max = v; }
+    const { nodata, dtype, scale, offset } = src;
+    ({ min, max } = await decode('sample', src, { w, h, nodata, dtype, scale, offset }, { signal, makeWorker }));
     sampled = w < src.width || h < src.height;
   } else {
     if (src.size > 20e6) return null;
@@ -320,7 +290,7 @@ export async function sampleStats(src, { signal } = {}) {
 // ---------------------------------------------------------------- images (builder C's map layers)
 const MAX_IMAGE_PX = 16 * 1024 * 1024;
 
-export async function readGeoImage(file) {
+export async function readGeoImage(file, { makeWorker = null } = {}) {
   if (file.size > LIMITS.fileBytes) throw new Error(t('raster.too_big', { name: file.name, mb: (file.size / 1048576).toFixed(0), max: String(LIMITS.fileBytes / 1048576) }));
   const src = await openGeoTiff(file);
   const notes = [...src.notes.filter((n) => n !== t('raster.bands_n', { n: src.bands }))];
@@ -330,14 +300,7 @@ export async function readGeoImage(file) {
     w = Math.max(1, Math.floor(w * k)); h = Math.max(1, Math.floor(h * k));
     notes.push(t('raster.image_reduced', { w: src.width, h: src.height, rw: w, rh: h }));
   }
-  const rgb = await src.image.readRGB({ width: w, height: h, enableAlpha: true, interleave: true, resampleMethod: 'bilinear' });
-  const n = w * h, rgba = new Uint8ClampedArray(n * 4), ch = rgb.length / n;
-  const bits = Math.max(...(tagArr(src.image.fileDirectory, 'BitsPerSample') || [8]));
-  const k8 = bits > 8 ? 255 / (2 ** bits - 1) : 1;
-  for (let i = 0; i < n; i++) {
-    rgba[4 * i] = rgb[ch * i] * k8; rgba[4 * i + 1] = rgb[ch * i + 1] * k8; rgba[4 * i + 2] = rgb[ch * i + 2] * k8;
-    rgba[4 * i + 3] = ch >= 4 ? rgb[ch * i + 3] * k8 : 255;
-  }
+  const { rgba } = await decode('image', src, { width: w, height: h }, { makeWorker });
   // the affine for the image as read (cells scaled when it was reduced)
   const sx = src.width / w, sy = src.height / h, g = src.gt;
   const affine = [g[0], g[1] * sx, g[2] * sy, g[3], g[4] * sx, g[5] * sy];

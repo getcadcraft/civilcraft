@@ -33,7 +33,7 @@ export function createGraphicsUi(ctx, { edit, LS, index }) {
       let sym;
       if (/\.svg$/i.test(file.name)) sym = symbolFromSvg(await file.text());
       else {
-        const model = /\.dwg$/i.test(file.name) ? (await import('../dwg/read.js')).readDwg(new Uint8Array(await file.arrayBuffer())) : (await import('../dxf-model.js')).readDxfModel(await file.text());
+        const model = /\.dwg$/i.test(file.name) ? (await import('../dwg/read.js')).readDwg(new Uint8Array(await file.arrayBuffer())) : await (await import('../dxf-read.js')).readDxfAsync(file);
         const blocks = (model?.blocks || []).filter((b) => !String(b.name).startsWith('*') && (b.entities || []).length);
         if (!blocks.length) throw new Error('no-block');
         const name = blocks.length === 1 ? blocks[0].name : await chooseBlock(blocks.map((b) => b.name));
