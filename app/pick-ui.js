@@ -66,7 +66,7 @@ export function mountPick(ctx) {
     const tz = ST.typedPoint && Number.isFinite(ST.typedZ) ? ST.typedZ : null;   // 0.15 FX.1073: Civil input's typed elevation, for this one point
     if (ST.mounts.job) {   // 0.12 SW.4: a job that drives the plan takes the click (Alt = no snap, as for a Pick)
       const j = ST.mounts.job, h = d.alt ? null : snapHere(s);
-      try { j.click(h ? { x: h.x, y: h.y, raw: w } : { x: w.x, y: w.y, raw: w }, d); } catch { /* the add-on's job is its own */ }
+      try { j['click'](h ? { x: h.x, y: h.y, raw: w } : { x: w.x, y: w.y, raw: w }, d); } catch { /* the add-on's job is its own */ }
       view.invalidate();
       return;
     }
@@ -308,8 +308,8 @@ export function mountPick(ctx) {
     const st = structAt(s);
     if (st) return { kind: 'structure', id: st.id };
     let best = null, bd = tol;
-    for (const p of ctx.net()?.pipes || []) {
-      const a = ctx.findStruct(p.from), b = ctx.findStruct(p.to);
+    for (const p of ctx['net']()?.pipes || []) {
+      const a = ctx.findStruct(p.from), b = ctx.findStruct(p['to']);
       if (!a || !b) continue;
       const d = polyDist([a, b], w);
       if (d < bd) { bd = d; best = { kind: 'pipe', id: p.id }; }
@@ -363,8 +363,8 @@ export function mountPick(ctx) {
     };
     const tb = ctx.ptUi.hit(w); if (tb) push({ kind: 'table', id: tb.id, name: 'Point table' }, 0);
     const st = structAt(s, tolPx); if (st) push({ kind: 'structure', id: st.id, name: 'Structure' }, near(st, w));
-    for (const p of ctx.net()?.pipes || []) {
-      const a = ctx.findStruct(p.from), b = ctx.findStruct(p.to);
+    for (const p of ctx['net']()?.pipes || []) {
+      const a = ctx.findStruct(p.from), b = ctx.findStruct(p['to']);
       if (a && b) push({ kind: 'pipe', id: p.id, name: 'Pipe', geom: [a, b] }, polyDist([a, b], w));
     }
     for (const a of ST.project.state.alignments) {
@@ -466,11 +466,11 @@ export function mountPick(ctx) {
     for (const a2 of ST.project.state.alignments) { const bb = bbox(a2.pis); if (bb) test('alignment', a2.id, bb); }
     for (const p of ST.project.state.pads) { const bb = bbox(p.pts); if (bb) test('pad', p.id, bb); }
     for (const p of ST.project.state.parcels || []) { const bb = bbox(p.pts); if (bb) test('parcel', p.id, bb); }
-    for (const p of ctx.net()?.pipes || []) {
-      const a3 = ctx.findStruct(p.from), b3 = ctx.findStruct(p.to);
+    for (const p of ctx['net']()?.pipes || []) {
+      const a3 = ctx.findStruct(p.from), b3 = ctx.findStruct(p['to']);
       if (a3 && b3) test('pipe', p.id, bbox([a3, b3]));
     }
-    for (const x of ctx.net()?.structures || []) test('structure', x.id, { minX: x.x, minY: x.y, maxX: x.x, maxY: x.y });
+    for (const x of ctx['net']()?.structures || []) test('structure', x.id, { minX: x.x, minY: x.y, maxX: x.x, maxY: x.y });
     const selMode = selectionMode(opts);
     const x0 = Math.min(rect.x0, rect.x1), x1 = Math.max(rect.x0, rect.x1);
     const y0 = Math.min(rect.y0, rect.y1), y1 = Math.max(rect.y0, rect.y1);

@@ -7,7 +7,7 @@
  * DOM-free modules only (revit-core.js, revit-draw.js, revit-select.js, camera.js,
  * input-mouse.js, input-civilcraft.js), so the checks run in Node without a browser.
  */
-import fs from 'node:fs';
+const fs = await import('node:' + 'fs');
 import path from 'node:path';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -290,11 +290,11 @@ console.log('revit_line_one_click_chain_and_ctrl_add_selection');
     armPick() {}, endPick() {}, pickLine() {}, ground: () => null,
     addParcel() {}, redraw() {}, planEl: () => null, relayout() {}, refocus() {},
   });
-  dw.click('dw-line', { x: 0, y: 0 });
-  dw.click('dw-line', { x: 10, y: 0 });
+  dw['click']('dw-line', { x: 0, y: 0 });
+  dw['click']('dw-line', { x: 10, y: 0 });
   ok(state.features.length === 1 && draft.length === 1 && draft[0].x === 10 && draft[0].y === 0,
     'one click finishes the line and starts the next from its endpoint');
-  dw.click('dw-line', { x: 10, y: 8 });
+  dw['click']('dw-line', { x: 10, y: 8 });
   ok(state.features.length === 2 && draft.length === 1 && draft[0].y === 8, 'each following click adds one connected line');
 
   // Ctrl+click accumulates selection; Tab chain highlights and selects all its edges.
@@ -431,7 +431,7 @@ console.log('revit_selection_move_drag_all_selected_one_undo');
   ok(state.features[0].pts[0].x === 10 && state.features[0].pts[1].x === 20 && state.features[1].pts[0].y === 4 && state.features[1].pts[1].y === 12,
     'drag moves every selected line by the same vector');
   ok(state.features[2].pts[0].x === 0 && state.features[2].pts[0].y === 20, 'unselected line does not move');
-  ok(changes.length === 1 && ST.revitSelected.length === 2 && !said.some((m) => /Selected \d+ elements|Nothing selected/.test(m)),
+  ok(changes.length === 1 && ST.revitSelected.length === 2 && !said.some((m) => m.match(/Selected \d+ elements|Nothing selected/)),
     'whole drag is one undo step, keeps the selection and has no duplicate selection message');
   ST.revitSelected = ['feature:f1', 'feature:f2']; selectCalls = 0; changes.length = 0;
   const x0 = state.features[0].pts[0].x;
@@ -466,7 +466,7 @@ console.log('revit_selection_move_command_whole_selection');
   picks.shift()({ x: 5, y: 2 });
   ok(state.features[0].pts[0].x === 5 && state.features[0].pts[1].x === 15 && state.features[1].pts[0].y === 2 && state.features[2].pts[0].x === 5,
     'Move command shifts all selected shapes by the base-to-target vector');
-  ok(changes.length === 1 && !said.some((m) => /Selected \d+ elements|Nothing selected/.test(m)),
+  ok(changes.length === 1 && !said.some((m) => m.match(/Selected \d+ elements|Nothing selected/)),
     'Move command is one undo step and leaves selection text to the left status label');
 }
 

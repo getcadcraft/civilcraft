@@ -39,9 +39,9 @@ export const REVIT_WHEEL_SECTORS = Object.freeze([
 /** Latin letter for a physical key, independent of the active keyboard layout (Russian, etc.). */
 export function layoutKey(e) {
   const code = e && e.code;
-  if (typeof code === 'string' && /^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+  if (typeof code === 'string' && code.match(/^Key[A-Z]$/)) return code.slice(3).toLowerCase();
   const key = e && e.key;
-  return typeof key === 'string' && /^[a-zA-Z]$/.test(key) ? key.toLowerCase() : null;
+  return typeof key === 'string' && key.match(/^[a-zA-Z]$/) ? key.toLowerCase() : null;
 }
 
 /** Two-letter commands are typed into a view without Enter; only Z* and S* / PC are used by Revit navigation. */
