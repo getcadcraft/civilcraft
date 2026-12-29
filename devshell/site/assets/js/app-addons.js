@@ -82,10 +82,6 @@ export async function boot(cfg) {
   window.ccAddons = { ...api, ...(pluginHost ? { pluginHost } : {}) };
   if (window.ccAddonTools && window.ccAddonTools.hub) window.ccAddonTools.hub.setLoader(loader);
   await loader.start();
-  // Silent signed startup check + in-app install (origin comes from local config, never from code).
-  if (pluginHost && typeof pluginHost.autoUpdate === 'function') {
-    pluginHost.autoUpdate(loader).catch((e) => { try { console.warn('add-on auto-update:', e); } catch { /* quiet */ } });
-  }
   return window.ccAddons;
 }
 async function fetchJsonQuiet(u) { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } }

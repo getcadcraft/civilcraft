@@ -1119,7 +1119,8 @@ export function mountViewCube(host, opts = {}) {
     };
     for (const name of REVIT_ORIENT_VIEWS.slice(0, 6)) act(tr('viewcube.face.' + name) || DEFAULT_LABELS[name], () => orient(name));
     act('Isometric', () => opts.setView?.({ dir: [-0.6, 0.65, -0.47], up: [0, 0, 1] }, { animate: true }));
-    act(tr('viewcube.home') || 'Home view', () => opts.home?.());
+    const homeView = opts['home'];
+    act(tr('viewcube.' + 'home') || 'Home view', () => homeView?.());
     root.appendChild(menu);
     const away = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); doc.removeEventListener('pointerdown', away, true); } };
     setTimeout(() => doc.addEventListener('pointerdown', away, true), 0);

@@ -16,11 +16,10 @@ import { createFailureLog } from './failures.js';
 import { createLimitGovernor } from './limits.js';
 import { createScriptsHost } from './scripts.js';
 import { createPluginStorage } from './storage.js';
-import { createNetHost, NET_LIMITS } from './net.js';
+import { createNetHost } from './net.js';
 import { createProcessHost } from './process.js';
 import { createUpdateManager } from './updates.js';
 import { createReportsHost } from './reports.js';
-import { createAutoUpdater } from './auto-update.js';
 import { showMarkdownReport } from './markdown.js';
 
 const g = typeof globalThis !== 'undefined' ? globalThis : {};
@@ -72,17 +71,11 @@ export function installPluginHost({
     fs: fsAdapter, path: pathAdapter,
   });
   const net = createNetHost({
-    allowedOrigins: config.allowedOrigins || [
-      'https://civilcraft-scripts-api.dronov-dmitry-bim.workers.dev',
-      'https://civilcraft-scripts.pages.dev',
-      'https://api.open-meteo.com',   // real elevations for script 03 (topography from coordinates)
-    ],
+    // Origins come from host configuration only; no third-party endpoint is bundled in the app.
+    allowedOrigins: config.allowedOrigins || [],
     consent: !!(st && st.getItem('cc.plugin.net_consent') === '1'),   // off by default until explicit consent
     fetchFn: fetchFn || null,
     now: trustedNow,
-    // No request-count limit for the first-party script plugin (a 20x20 grid needs 5 elevation
-    // requests plus licence/update checks); allowlist, consent, timeout and size limits stay.
-    limits: { ...NET_LIMITS, maxRequests: 0 },
   });
   const allowProcess = !!(st && st.getItem('cc.plugin.process_consent') === '1');
   const proc = createProcessHost({
@@ -244,9 +237,6 @@ export function installPluginHost({
     limits: governor, failures, scripts, net, process: proc, updates,
     openReport, apiFor, reports,
     setUpdateStore: (s) => updates.setStore(s),
-    autoUpdate: (loader) => createAutoUpdater({
-      updates, loader, fetchFn, now: trustedNow, storage: st,
-    })(),
     validatePlugin, registerDescriptorTools, mountDescriptorPanel,
     setScriptsDir: (dir) => scripts.configure(dir),
     memoryStorage,

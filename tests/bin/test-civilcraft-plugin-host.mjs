@@ -449,7 +449,7 @@ test('host_panel_and_window_from_describe', async () => {
     assert.equal(ph.binding.abi, 1);
     assert.equal(typeof ph.reports.saveAs, 'function', 'host exposes report storage');
     assert.equal(typeof ph.setUpdateStore, 'function', 'host can bind the signed update store');
-    assert.equal(typeof ph.autoUpdate, 'function', 'host exposes signed auto-update');
+    assert.equal(ph.autoUpdate, undefined, 'host has no silent self-update');
   } finally { globalThis.window = prev; globalThis.document = prevDoc; }
 });
 

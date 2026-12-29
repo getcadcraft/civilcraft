@@ -1047,41 +1047,12 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
   const why = { major: t('addons.account.why.major', 'a new major version'), permissions: t('addons.account.why.permissions', 'it asks for more permissions'), pin: t('addons.account.why.pin', 'you pinned another version'), channel: t('addons.account.why.channel', 'it is a lab version') };
   const reasonText = { 'no-package': t('addons.account.r.nopackage', 'the library has no download for it yet'), hash: t('addons.account.r.hash', 'a file did not match its checksum'), offline: t('addons.account.r.offline', 'you are offline'), write: t('addons.account.r.write', 'this device could not store it') };
   const nameOf = (id) => { const it = acc.items.find((x) => x.id === id); return (it && it.name) || id; };
-  let updates = null, localUpdates = null, sizes = {}, note = null, msg = '';
+  let updates = null, sizes = {}, note = null, msg = '';
   const sizeText = (id) => (sizes[id] && sizes[id].bytes ? ' · ' + t('addons.account.upsize', '{size} to download', { size: downloadSize(sizes[id].bytes) }) : '');
   const say = (m) => { msg = m; if (note) note.textContent = m; };
   // Owner 2026-12-13 (a Revit reader fix packaged as 0.1.7 did not reach an open lab): the button asks the site first. checkUpdates() alone compares
   // with the list of the last sync, up to SYNC_EVERY_MS old, so a version published since then was never found. Offline or signed out: the kept list.
-  const checkLocalPluginUpdates = async () => {
-    const out = [];
-    if (!loader || typeof loader.list !== 'function') return out;
-    for (const a of loader.list().filter((x) => x.manifest && x.manifest.plugin)) {
-      const from = String(a.version || a.manifest.version || '');
-      const feed = a.manifest.update && a.manifest.update.url ? a.manifest.update.url : 'https://civilcraft-scripts.pages.dev/latest.json';
-      try {
-        const r = await fetch(feed, { cache: 'no-store', credentials: 'omit' });
-        if (!r.ok) continue;
-        const f = await r.json();
-        const to = String(f.version || '');
-        const parts = (s) => String(s || '').split('.').map((n) => parseInt(n, 10) || 0);
-        const x = parts(to), y = parts(from);
-        let newer = false;
-        for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) { newer = (x[i] || 0) > (y[i] || 0); break; }
-        if (newer) out.push({ id: a.id, name: a.manifest.name || a.id, from, to,
-          cmd: 'curl -fsSL https://civilcraft-scripts.pages.dev/install.sh | bash' });
-      } catch { /* feed unavailable: leave the local plugin out of the update list */ }
-    }
-    return out;
-  };
-  const checkUpdates = async () => {
-    say(t('addons.account.checking', 'Checking…'));
-    try { await acc.sync(); } catch { /* the kept list */ }
-    const [lib, local] = await Promise.all([acc.checkUpdates(), checkLocalPluginUpdates()]);
-    updates = lib;
-    localUpdates = local;
-    try { sizes = await acc.updateSizes([...updates.auto, ...updates.confirm].map((u) => u.id)); } catch { sizes = {}; }
-    say(''); draw();
-  };
+  const checkUpdates = async () => { say(t('addons.account.checking', 'Checking…')); try { await acc.sync(); } catch { /* the kept list */ } updates = await acc.checkUpdates(); try { sizes = await acc.updateSizes([...updates.auto, ...updates.confirm].map((u) => u.id)); } catch { sizes = {}; } say(''); draw(); };
   // what the account can do with one add-on: the newer version on offer, keep a version, stable or lab versions, Remove. For the loader's row (a = its entry) or a loose one.
   const refreshRows = () => { try { if (loader && typeof loader.changed === 'function') loader.changed(); } catch { /* the rows stay as they were */ } };
   const itemControls = (it, a, split = false) => {
@@ -1183,18 +1154,9 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
     const up = mk('div', null, 'mb-2');
     up.appendChild(mk('strong', t('addons.account.updates', 'Updates'), 'd-block'));
     if (!updates) up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn-line btn-sm-cc', checkUpdates));
-    else if (!updates.auto.length && !updates.confirm.length && !(localUpdates && localUpdates.length)) { up.appendChild(mk('p', t('addons.account.uptodate', 'Everything is up to date.'), 'small mb-1')); up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn-line btn-sm-cc', checkUpdates)); }
+    else if (!updates.auto.length && !updates.confirm.length) { up.appendChild(mk('p', t('addons.account.uptodate', 'Everything is up to date.'), 'small mb-1')); up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn-line btn-sm-cc', checkUpdates)); }
     else {
       const ul2 = mk('ul', null, 'list-unstyled small mb-1');
-      if (localUpdates) for (const u of localUpdates) {
-        const li = mk('li', u.name + ': ' + u.from + ' to ' + u.to + ' — run ');
-        li.appendChild(mk('code', u.cmd));
-        li.appendChild(doc.createTextNode(' '));
-        li.appendChild(btn('Copy', 'btn-line btn-sm-cc', async () => {
-          try { await navigator.clipboard.writeText(u.cmd); say('Copied'); } catch { say('Select the command to copy'); }
-        }));
-        ul2.appendChild(li);
-      }
       for (const u of updates.auto) ul2.appendChild(mk('li', t('addons.account.upauto', '{name}: {from} to {to}', { name: nameOf(u.id), from: u.from, to: u.to }) + sizeText(u.id)));
       for (const u of updates.confirm) ul2.appendChild(mk('li', t('addons.account.upask', '{name}: {from} to {to}. Needs your yes because {why}.', { name: nameOf(u.id), from: u.from, to: u.to, why: why[u.why] || u.why }) + (u.added && u.added.length ? ' (' + u.added.join(', ') + ')' : '') + sizeText(u.id)));
       up.appendChild(ul2);
@@ -1207,33 +1169,6 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
       }));
       up.appendChild(doc.createTextNode(' '));
       up.appendChild(btn(t('addons.account.rollback', 'Roll back'), 'btn-line btn-sm-cc', async () => { const r = await acc.rollBack(all); say(r.back.length ? t('addons.account.rolledback', 'Back to {list}.', { list: r.back.join(', ') }) : t('addons.account.nothingback', 'Nothing to roll back.')); }));
-    }
-    // Local ABI 1 script plugins are not Library packages: show their version, one-command
-    // update and hot reload next to the Library "Updates" block.
-    if (loader && typeof loader.list === 'function') {
-      for (const a of loader.list().filter((x) => x.manifest && x.manifest.plugin)) {
-        const box = mk('div', null, 'mb-2');
-        box.appendChild(mk('strong', (a.manifest.name || a.id) + ' v' + (a.version || a.manifest.version || ''), 'd-block'));
-        const line = mk('p', null, 'small mb-1');
-        const cmd = 'curl -fsSL https://civilcraft-scripts.pages.dev/install.sh | bash';
-        line.appendChild(doc.createTextNode('Update: '));
-        line.appendChild(mk('code', cmd));
-        line.appendChild(doc.createTextNode(' '));
-        line.appendChild(btn('Copy', 'btn-line btn-sm-cc', async () => {
-          try { await navigator.clipboard.writeText(cmd); say('Copied'); } catch { say('Select the command to copy'); }
-        }));
-        line.appendChild(doc.createTextNode(' '));
-        line.appendChild(btn('Reload plugin', 'btn-line btn-sm-cc', async () => {
-          try {
-            const r = window.ccAddons && typeof window.ccAddons.reload === 'function'
-              ? await window.ccAddons.reload(a.id)
-              : await loader.reloadAddon(a.id);
-            say(r && r.ok ? 'Reloaded ' + a.id + ' v' + (r.version || '') : 'Reload failed');
-          } catch (e) { say('Reload failed: ' + (e && e.message || e)); }
-        }));
-        box.appendChild(line);
-        el.appendChild(box);
-      }
     }
     el.appendChild(up);
     note = mk('p', msg, 'small');
