@@ -13,13 +13,15 @@
  *   in memory), one picture per view for WMS and ArcGIS export (after the view has settled), fetched with mode 'cors',
  *   no credentials, no referrer. Errors are shown once per layer, on its row and in the status line.
  * Warping: pictures in another system than the project's are drawn as affine pieces split until they are within a quarter
- *   pixel of the exact reprojection (basemap.js planWarp), in project coordinates, so panning reuses the plan.
+ *   pixel of the exact reprojection (basemap.js planWarp), in project coordinates, so panning reuses the plan. On the plan
+ * view the pieces between two systems are planned in a worker (warp-plan.js).
  */
 
 import { el } from './ui-util.js';
 import * as B from './basemap.js';
 import { IGN_LAYERS, ignRecord } from './map-presets-fr.js';
-import { byCode, crsFromEntry, crsFromPrj, frame, crsProblem, gridInfo } from './crs.js';
+import { byCode, crsFromEntry, crsFromPrj, frame, crsProblem, gridInfo, defFor } from './crs.js';
+import { createWarpPlanner } from './warp-plan.js';
 import { t } from "./i18n.js";
 
 const MAX_ACTIVE = 6, MAX_CACHE = 200, MAX_TILES = 64;
@@ -143,24 +145,42 @@ export function install(host) {
     let c = fcache.conv.get(k);
     if (!c) {
       const same = src.proj4 === f.crs.proj4;
-      c = same ? { toSrc: (x, y) => f.toGrid(x, y), fromSrc: (x, y) => f.fromGrid(x, y), same: true } : { toSrc: f.to(src), fromSrc: f.from(src), same: false };
+      c = same ? { toSrc: (x, y) => f.toGrid(x, y), fromSrc: (x, y) => f.fromGrid(x, y), same: true } : { toSrc: f.to(src), fromSrc: f.from(src), same: false, job: warpJob(src, f) };
       fcache.conv.set(k, c);
     }
     return c;
   }
 
+  /** What the warp worker needs to map this layer as cv.fromSrc does, or null = plan it here (a loaded grid shift file
+   *  is registered on this page only). */
+  function warpJob(src, f) {
+    const from = defFor(src), to = defFor(f.crs);
+    return /\+nadgrids=(?!@null\b)/.test(from + ' ' + to) ? null : { from, to, local: f.crs.local || null };
+  }
+
   // ---------------------------------------------------------------- painting
-  /** The warp of a picture (pixel corners → source system by gt) into project coordinates, planned to `tol` project units. */
-  function planFor(store, key, w, h, pixToSrc, cv, zoom) {
+  const planner = createWarpPlanner();
+  /** The warp of a picture (pixel corners → source system by gt) into project coordinates, planned to `tol` project units.
+   *  On the plan view a warp between two systems is asked of the worker: until it answers, the last plan for the same
+   *  picture is drawn (it is in project coordinates, so only its tolerance is off), or nothing. The 3D drape and the
+   *  one-off pictures made from it are painted once, so they plan here. */
+  function planFor(store, key, w, h, gt, cv, zoom) {
     const tolProj = 0.25 / zoom, bucket = Math.round(Math.log2(tolProj) * 2) / 2;
     const k = key + '|' + bucket + '|' + fcache.gen;
-    let plan = store.get(k);
-    if (!plan) {
-      plan = B.planWarp((u, v) => { const s = pixToSrc(u, v); try { return cv.fromSrc(s[0], s[1]); } catch { return null; } }, w, h, { tol: 2 ** bucket, maxDepth: cv.same ? 0 : 7 });
-      if (store.size > 8) store.clear();
-      store.set(k, plan);
+    const plan = store.get(k);
+    if (plan) return plan;
+    const keep = (made) => { if (store.size > 8) store.clear(); store.set(k, made); return made; };
+    const opts = { tol: 2 ** bucket, maxDepth: cv.same ? 0 : 7 };
+    if (mode === 'plan' && cv.job && planner.usable) {
+      const asked = (store.asked ||= new Set());
+      if (!asked.has(k)) {
+        asked.add(k);
+        planner.plan({ ...cv.job, gt, w, h, opts }).then((made) => { asked.delete(k); if (made) keep(made); repaint(); });
+      }
+      for (const [other, last] of [...store].reverse()) if (other.startsWith(key + '|') && other.endsWith('|' + fcache.gen)) return last;
+      return [];
     }
-    return plan;
+    return keep(B.planWarp((u, v) => { const s = B.pixelToSystem(gt, u, v); try { return cv.fromSrc(s[0], s[1]); } catch { return null; } }, w, h, opts));
   }
   function drawPlan(ctx, view, img, plan, sw, sh) {
     const z = view.zoom, cx = view.cx, cy = view.cy, hw = view.w / 2, hh = view.h / 2;
@@ -242,7 +262,7 @@ export function install(host) {
     // the geotransform is for m.width × m.height pixels; the stored picture has that size (scaled if it ever differs)
     const kx = m.width / b.img.width, ky = m.height / b.img.height;
     const gt = [m.a0, m.a1 * kx, m.a2 * ky, m.a3, m.a4 * kx, m.a5 * ky];
-    const plan = planFor(rtv(m.id).plans, 'img', b.img.width, b.img.height, (u, v) => B.pixelToSystem(gt, u, v), cv, view.zoom);
+    const plan = planFor(rtv(m.id).plans, 'img', b.img.width, b.img.height, gt, cv, view.zoom);
     drawPlan(ctx, view, b.img, plan, b.img.width, b.img.height);
   }
 
@@ -269,7 +289,7 @@ export function install(host) {
       const e = want(url, m.id);
       if (!e || e.status !== 'ok') continue;
       const [x0, , , y1] = t.bounds, rx = (t.bounds[2] - x0) / e.img.width, ry = (y1 - t.bounds[1]) / e.img.height;
-      const plan = planFor(e.plans, 't', e.img.width, e.img.height, (u, v) => [x0 + u * rx, y1 - v * ry], cv, view.zoom);
+      const plan = planFor(e.plans, 't', e.img.width, e.img.height, [x0, rx, 0, y1, 0, -ry], cv, view.zoom);
       drawPlan(ctx, view, e.img, plan, e.img.width, e.img.height);
     }
   }
@@ -300,7 +320,7 @@ export function install(host) {
       wantSet().add(r.picture.url);
       const { e, box: b } = r.picture, img = e.img;
       const rx = (b[2] - b[0]) / img.width, ry = (b[3] - b[1]) / img.height;
-      const plan = planFor(e.plans, 'v', img.width, img.height, (u, v) => [b[0] + u * rx, b[3] - v * ry], cv, view.zoom);
+      const plan = planFor(e.plans, 'v', img.width, img.height, [b[0], rx, 0, b[3], 0, -ry], cv, view.zoom);
       drawPlan(ctx, view, img, plan, img.width, img.height);
     }
   }
