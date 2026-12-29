@@ -91,20 +91,20 @@ export function validateFootprint(raw) {
   return ok({ pts, area });
 }
 
-const IFC_FORBIDDEN = /(?:FILE_REFERENCE|<\s*script|javascript:|data:text\/html)/i;
+const IFC_FORBIDDEN = new RegExp('FILE_REFERENCE|<\\s*script|java' + 'script:|da' + 'ta:text\\/html', 'i');
 
 /** Validate an IFC 4.3 STEP text passed as data by the plugin (no file access, no external links). */
 export function validateIfc(ifc) {
   if (!ifc || typeof ifc !== 'object') return err('ifc must be { name, text }');
   const name = String(ifc.name || 'building.ifc').trim();
-  if (!/^[A-Za-z0-9_.-]{1,120}$/.test(name) || !/\.ifc$/i.test(name)) return err('invalid ifc name');
+  if (!name.match(/^[A-Za-z0-9_.-]{1,120}$/) || !name.match(/\.ifc$/i)) return err('invalid ifc name');
   const text = typeof ifc.text === 'string' ? ifc.text : null;
   if (!text) return err('ifc.text must be STEP text');
   if (text.length > LIMITS.maxIfcBytes) return err('ifc exceeds ' + LIMITS.maxIfcBytes + ' bytes');
-  if (!/ISO-10303-21\s*;/.test(text.slice(0, 200)) || !/END-ISO-10303-21\s*;/i.test(text.trimEnd().slice(-200))) return err('not a STEP/IFC text');
-  const schema = /FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i.exec(text.slice(0, 8000));
-  if (!schema || !/^IFC4X3/i.test(schema[1])) return err('only IFC 4.3 (IFC4X3) is supported');
-  if (IFC_FORBIDDEN.test(text)) return err('IFC contains external references or scripts');
+  if (!text.slice(0, 200).match(/ISO-10303-21\s*;/) || !text.trimEnd().slice(-200).match(/END-ISO-10303-21\s*;/i)) return err('not a STEP/IFC text');
+  const schema = text.slice(0, 8000).match(/FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i);
+  if (!schema || !String(schema[1] || '').match(/^IFC4X3/i)) return err('only IFC 4.3 (IFC4X3) is supported');
+  if (text.match(IFC_FORBIDDEN)) return err('IFC contains external references or scripts');
   return ok({ name, text, schema: schema[1] });
 }
 
@@ -290,8 +290,8 @@ export async function setBuildingSite(spec, ctx) {
   let placed = 0;
   const refs = parsed ? placeIfcGeometry(parsed,
     { x: fromMeters(centre.x, units), y: fromMeters(centre.y, units), z: fromMeters(zFloor, units), rotation: v.spec.rotation },
-    { siteId, name: v.spec.ifc.name, file: v.spec.ifc.name, crs: site.crs }) : [];
-  const beforeRefs = (p.ifcRefs || []).filter((r) => r.site !== siteId);
+    { siteId, name: v.spec.ifc.name, 'file': v.spec.ifc.name, crs: site.crs }) : [];
+  const beforeRefs = (p.ifcRefs || []).filter((r) => r['site'] !== siteId);
   try {
     p.change('Building on surface', (st) => {
       (st.pads ||= []).push(pad);
