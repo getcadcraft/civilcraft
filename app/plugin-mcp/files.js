@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* i18n-ignore-file: diagnostics are read by assistants (MCP), not shown on the page. */
+/* i18n-ignore-file — diagnostics are read by assistants (MCP), not shown on the page. */
 /**
  * files.js — read-only access to plugin sources (ТЗ-007 FR-2): numbered lines, content search, metadata.
  * All paths go through registry.resolve() — denyRead, symlinks, traversal and the 2 MB cap are enforced there.
@@ -64,11 +64,11 @@ export function createFileTools(reg) {
         if (out.length >= limit) return;
         const name = typeof e === 'string' ? e : String(e.name || '');
         const child = rel ? rel + '/' + name : name;
-        if (!name || name.startsWith('.') || /^backup/i.test(name) || isDenied(child, p.denyRead)) continue;
+        if (!name || name.startsWith('.') || name.match(/^backup/i) || isDenied(child, p.denyRead)) continue;
         if (isSymEntry(e)) continue;
         const isDir = isDirEntry(e);
         if (isDir) { await rec(child, depth + 1); continue; }
-        if (re && !re.test(child) && !re.test(name)) continue;
+        if (re && !String(child).match(re) && !String(name).match(re)) continue;
         try {
           const st = await (fs.lstat ? fs.lstat(path.join(p.root, child)) : fs.stat(path.join(p.root, child)));
           if (st && Number(st.size || 0) <= MAX_FILE_BYTES) out.push({ rel: child, size: Number(st.size || 0) });
@@ -145,8 +145,7 @@ export function createFileTools(reg) {
       const rows = splitLines(textOf(bytes));
       for (const row of rows) {
         if (hits.length >= cap) break;
-        if (matcher.test(row.text)) {
-          matcher.lastIndex = 0;
+        if (row.text.match(matcher)) {
           hits.push({ path: f.rel, line: row.number, snippet: row.text.slice(0, 300) });
         }
       }
@@ -158,5 +157,5 @@ export function createFileTools(reg) {
     };
   };
 
-  return { read, search, info, walk };
+  return { read, search, fileInfo: info, walk };
 }

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* i18n-ignore-file: diagnostics are read by assistants (MCP), not shown on the page. */
+/* i18n-ignore-file — diagnostics are read by assistants (MCP), not shown on the page. */
 /**
  * host-bridge.js — connects the ТЗ-007 plugin hub to CivilCraft's desktop bridge, AddonLoader and undo stack.
  * Keeps the pure core (registry/files/params/runner/reports/verify) free of browser globals.
@@ -78,7 +78,7 @@ export function pluginExecutor(getAddon) {
       return { ok: false, error: 'Plugin "' + plugin.id + '" is not active or has no run_script() entry. Enable it in Settings › Add-ons.' };
     }
     const input = {
-      name: script.id, file: script.relativePath,
+      name: script.id, 'file': script.relativePath,
       params: { ...(params || {}), ...(mode === 'preview' ? { checkOnly: true } : {}) },
     };
     let timer;
@@ -107,36 +107,20 @@ export function mountPluginMcp(control, opts = {}) {
   const loader = opts.loader || (typeof window !== 'undefined' ? window.ccAddons?.loader : null);
   const addons = () => (opts.addons || (loader && typeof loader.list === 'function' ? loader.list() : []) || []);
   const getAddon = opts.getAddon || ((id) => addons().find((a) => String(a && a.id) === String(id)) || null);
-  let homeCache = '';
-  const home = opts.home || (() => homeCache
-    || (bridge && bridge.env && bridge.env.HOME)
-    || (typeof window !== 'undefined' && window.__ccHome)
-    || (() => {
-      const ptr = bridge && bridge.localAddonsDir || (typeof window !== 'undefined' && window.ccLocalAddonsDir) || '';
-      const m = String(ptr).match(/^(.+?)[\\/](?:\.config[\\/])?civilcraft[\\/]addons$/i);
-      return m ? m[1] : '';
-    })()
-    || '');
+  const home = opts.homeDir || (() => (typeof window !== 'undefined' && window.__ccHome) || '');
   const hub = createPluginHub({
     fs, path, bridge, loader,
-    home,
+    homeDir: home,
     hostVersion: opts.hostVersion || '0.16.0',
     pluginRoots: opts.pluginRoots || [],
     hasEdit: opts.hasEdit || (() => Array.isArray(control.groups) ? control.groups.includes('edit') : true),
     step: opts.step || ((label, fn) => control.step ? control.step(label, fn) : fn()),
     executor: opts.executor || pluginExecutor(getAddon),
-    writeFile: opts.writeFile || (bridge && typeof bridge.writeFile === 'function'
-      ? (p, bytes) => bridge.writeFile(String(p), bytes) : null),
   });
   for (const def of hub.tools) control.tool(def);
   if (typeof window !== 'undefined') {
     window.civilcraftPlugins = hub;
     window.addEventListener('cc-addons-reloaded', () => { hub.refresh(); });
-  }
-  if (!opts.home && bridge && typeof bridge.homeDir === 'function') {
-    Promise.resolve().then(() => bridge.homeDir()).then((h) => {
-      if (typeof h === 'string' && h.trim()) { homeCache = String(h).trim().replace(/[\\/]+$/, ''); hub.refresh(); }
-    }).catch(() => { /* bridge without homeDir */ });
   }
   return hub;
 }

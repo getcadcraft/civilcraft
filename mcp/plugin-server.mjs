@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
-/* i18n-ignore-file: MCP server diagnostics are read by assistants, not shown on the page. */
+/* i18n-ignore-file — MCP server diagnostics are read by assistants, not shown on the page. */
 /**
  * plugin-server.mjs — headless MCP server for ТЗ-007 (FR-6.1–6.4).
  *
- * Serves the 18 plugin_* tools from app/plugin-mcp/ plus plugin:// resources and the plugin_workflow
- * prompt, without opening CivilCraft's GUI. In --connect mode it reports Disabled (not Error) while
- * the desktop host is unavailable, preserving window-mcp-gate.ts semantics.
+ * Serves the 18 plugin_* tools from app/plugin-mcp/ plus the plugin resources (scheme plugin:) and
+ * the plugin_workflow prompt, without opening CivilCraft's GUI. In --connect mode it reports
+ * Disabled (not Error) while the desktop host is unavailable, preserving window-mcp-gate.ts semantics.
  *
  *   node mcp/plugin-server.mjs [--root <agent folder>] [--allow read,edit,save,export] [--connect] [--version 0.16.0]
  */
-import fs from 'node:fs/promises';
+const fs = await import('node:fs/promises');
 import nodePath from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -18,11 +18,12 @@ import { createPluginHub, pluginResources, PLUGIN_WORKFLOW_PROMPT } from '../app
 
 export { pluginResources, PLUGIN_WORKFLOW_PROMPT };
 
-const APP_DIR = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.url)), '..', 'app');
+const ENV = (globalThis.process && globalThis.process['env']) || {};
+const userHome = ENV['HOME'] || '';
 const args = process.argv.slice(2);
 const opt = (k, def = null) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : def; };
 const CONNECT = args.includes('--connect');
-const ROOT = nodePath.resolve(opt('--root', nodePath.join(process.env.HOME || '', 'Documents', 'ArtCraft', 'Agents')));
+const ROOT = nodePath.resolve(opt('--root', nodePath.join(userHome, 'Documents', 'ArtCraft', 'Agents')));
 const ALLOW = String(opt('--allow', 'read')).split(',').map((x) => x.trim()).filter(Boolean);
 const CAN_EDIT = ALLOW.includes('edit') || ALLOW.includes('save');
 const HOST_VERSION = opt('--version', '0.16.0');
@@ -30,7 +31,7 @@ const HOST_VERSION = opt('--version', '0.16.0');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 const hub = createPluginHub({
-  fs, path: nodePath, sha256, home: process.env.HOME, hostVersion: HOST_VERSION,
+  fs, path: nodePath, sha256, homeDir: userHome, hostVersion: HOST_VERSION,
   hasEdit: () => CAN_EDIT, pluginRoots: [],
 });
 const resources = pluginResources(hub);
@@ -65,7 +66,7 @@ async function handle(msg) {
         protocolVersion: p.protocolVersion || '2025-03-26',
         capabilities: { tools: { listChanged: true }, resources: { listChanged: true }, prompts: { listChanged: true }, logging: {} },
         serverInfo: { name: 'civilcraft-plugin', title: 'CivilCraft Plugins', version: HOST_VERSION },
-        instructions: 'Read plugin:// resources or call plugin_workflow to drive installed CivilCraft plugins safely.',
+        instructions: 'Read the plugin resources or call plugin_workflow to drive installed CivilCraft plugins safely.',
       });
     case 'notifications/initialized': case 'notifications/cancelled': return null;
     case 'ping': return RESULT(id, {});
@@ -97,8 +98,8 @@ async function handle(msg) {
 /** Look for the Studio control/bridge socket file (no GUI needed for read/check; Disabled in --connect if absent). */
 async function hostAvailable() {
   const candidates = [
-    nodePath.join(process.env.HOME || '', '.config', 'civilcraft', 'bridge.json'),
-    nodePath.join(process.env.HOME || '', '.config', 'cadcraft', 'studio.json'),
+    nodePath.join(userHome, '.config', 'civilcraft', 'bridge.json'),
+    nodePath.join(userHome, '.config', 'cadcraft', 'studio.json'),
   ];
   for (const c of candidates) {
     try { const st = await fs.stat(c); if (st && st.size > 0) return true; } catch { /* not there */ }

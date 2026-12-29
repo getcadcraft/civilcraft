@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* i18n-ignore-file: check results are read by assistants (MCP), not shown on the page. */
+/* i18n-ignore-file — check results are read by assistants (MCP), not shown on the page. */
 /**
  * verify.js — script verification against fixtures, control numbers and tolerances (ТЗ-007 FR-5).
  * Missing fixture or missing params schema is WARNING, never PASS (FR-5.5).
@@ -137,7 +137,7 @@ export function createVerifyTools(reg, { runner, paramTools } = {}) {
       const isDir = await (files.lstat ? files.lstat(base).then((x) => x && (x.isDirectory ? x.isDirectory() : false)).catch(() => false) : Promise.resolve(false));
       const dir = isDir ? clean : path.dirname(clean);
       const inFile = isDir ? null : path.basename(clean);
-      const paramsTxt = await readFixture(reg, p.root, dir + '/input.json') || await readFixture(reg, p.root, dir + '/params.json') || (inFile && /\.(json)$/i.test(inFile) ? await readFixture(reg, p.root, clean) : null);
+      const paramsTxt = await readFixture(reg, p.root, dir + '/input.json') || await readFixture(reg, p.root, dir + '/params.json') || (inFile && String(inFile).match(/\.json$/i) ? await readFixture(reg, p.root, clean) : null);
       const expTxt = await readFixture(reg, p.root, dir + '/expected.json') || await readFixture(reg, p.root, dir + '/expected.csv') || await readFixture(reg, p.root, dir + '/expected.md');
       if (paramsTxt || expTxt) {
         fixtureDir = dir;
@@ -159,7 +159,7 @@ export function createVerifyTools(reg, { runner, paramTools } = {}) {
         if (!res.ok) { add('fixture_run', 'FAIL', res.message); raise('FAIL', res.message); }
         else {
           const text = res.structured && res.structured.reportText || res.stdout || (res.artifacts || []).join('\n');
-          const actual = numbersFromText(text, /\.csv$/i.test(text) ? 'csv' : 'text');
+          const actual = numbersFromText(text, String(text).match(/\.csv$/i) ? 'csv' : 'text');
           const cmp = compareNumbers(actual, expected, s.tolerance || {});
           deviation = cmp.maxDeviation;
           add('control_numbers', cmp.passed ? 'PASS' : 'FAIL',

@@ -3,10 +3,9 @@
   "name": "CivilCraft Scripts",
   "version": "1.0.37",
   "abi": 1,
-  "origin": "https://civilcraft-scripts.pages.dev",
   "reportsDir": "~/Documents/civilcraft-scripts-report",
   "allowedReadRoots": ["<plugin root>"],
-  "denyRead": ["update-key.pem", "*.pem", "*.key", ".env", "billing-secrets.sh", "backups/*"],
+  "denyRead": ["update-key.pem", "*.pem", "*.key", ".env", "*billing-secrets*", "backups/*"],
   "undoPolicy": "per-run",
   "scripts": [
     {

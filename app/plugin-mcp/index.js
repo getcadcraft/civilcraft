@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* i18n-ignore-file: every word here is an MCP tool definition or a diagnostic read by an assistant. */
+/* i18n-ignore-file — every word here is an MCP tool definition or a diagnostic read by an assistant. */
 /**
  * index.js — ТЗ-007 plugin access through MCP: registry, read-only file access, parameter schemas,
  * execution with preview/undo, reports and verification. All tools are pure and DOM-free; mount them
@@ -113,7 +113,7 @@ export function pluginTools(hub) {
 
     read('plugin_file_info', 'Plugin file info',
       'Size, modification time, line count, sha256, type and encoding of a file inside a plugin.',
-      { ...P, path: STR }, ['plugin', 'path'], async (a) => hub.files.info(a.plugin, a.path)),
+      { ...P, path: STR }, ['plugin', 'path'], async (a) => hub.files.fileInfo(a.plugin, a.path)),
 
     read('plugin_script_schema', 'Script parameter schema',
       'JSON Schema of a script: fields, types, required, defaults, units, enums and descriptions.',

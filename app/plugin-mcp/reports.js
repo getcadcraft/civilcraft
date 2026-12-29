@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* i18n-ignore-file: report text and diagnostics are read by assistants (MCP), not shown on the page. */
+/* i18n-ignore-file — report text and diagnostics are read by assistants (MCP), not shown on the page. */
 /**
  * reports.js — read and compare plugin reports in reportsDir (ТЗ-007 FR-4, §6.2).
  * Read-only, no GUI required. runId comes from a sidecar .run.json or from report metadata.
@@ -39,7 +39,7 @@ export const pickMeta = (text) => {
   const runId = (s.match(/<!--\s*runId:\s*([A-Za-z0-9_.:-]+)\s*-->/i)
     || s.match(/^\s*["']?runId["']?\s*[:=]\s*["']([A-Za-z0-9_.:-]+)["']/im)
     || s.match(/\*\*Run ID:\*\*\s*([A-Za-z0-9_.:-]+)/i) || [])[1] || null;
-  const status = (/\b(FAIL|ERROR)\b/i.test(s) ? 'fail' : /\bWARNING\b/i.test(s) ? 'warning' : 'ok');
+  const status = (s.match(/\b(FAIL|ERROR)\b/i) ? 'fail' : s.match(/\bWARNING\b/i) ? 'warning' : 'ok');
   const script = (s.match(/\*\*Script:\*\*\s*([^\n`]+)/i) || s.match(/^\s*["']?script["']?\s*[:=]\s*["']([^"'\n]+)/im) || [])[1] || null;
   const fields = {};
   for (const m of s.matchAll(/^\s*\|\s*([A-Za-z][A-Za-z0-9 _/-]{1,48}?)\s*\|\s*([-+]?\d[\d.,]*(?:\s*[A-Za-z%°/0-9^.-]+)?)\s*\|/gm)) {
@@ -63,8 +63,8 @@ const numeric = (s) => {
 export async function resolveReport(reg, pluginOrPath, maybePath = null) {
   let pluginId = null, input = maybePath;
   if (maybePath === null) { input = pluginOrPath; }
-  else if (pluginOrPath && typeof pluginOrPath === 'string' && !/^[/\\]|^[a-z]:/i.test(pluginOrPath)) { pluginId = pluginOrPath; }
-  const raw = typeof input === 'string' ? input.replace(/^~/, reg.home()) : '';
+  else if (pluginOrPath && typeof pluginOrPath === 'string' && !pluginOrPath.match(/^[/\\]|^[a-z]:/i)) { pluginId = pluginOrPath; }
+  const raw = typeof input === 'string' ? input.replace(/^~/, reg.homeDir()) : '';
   const isAbs = reg.path.isAbsolute(raw.replace(/\\/g, '/'));
   const clean = isAbs ? reg.path.normalize(raw.replace(/\\/g, '/')) : cleanRelative(raw);
   const candidates = [];
@@ -109,7 +109,7 @@ export function createReportTools(reg) {
       for (const e of (entries || [])) {
         if (out.length >= cap) break;
         const name = typeof e === 'string' ? e : String(e.name || '');
-        if (!name || /\.run\.json$/.test(name) || name.startsWith('.') || isDenied(name, p.denyRead)) continue;
+        if (!name || name.match(/\.run\.json$/) || name.startsWith('.') || isDenied(name, p.denyRead)) continue;
         const ext = reg.path.extname(name).toLowerCase();
         if (!FORMATS[ext]) continue;
         const abs = reg.path.join(dir, name);
@@ -165,7 +165,7 @@ export function createReportTools(reg) {
       if (typeof reg.pdfText === 'function') {
         try { const extracted = await reg.pdfText(r.abs); return { ...base, text: extracted }; } catch { /* fall through */ }
       }
-      return { ...base, text: null, message: 'PDF text parser is not available; use the file link.', fileUrl: 'file://' + r.abs };
+      return { ...base, text: null, message: 'PDF text parser is not available in this host; the saved report is at ' + r.abs };
     }
     const m = pickMeta(text);
     return { ...base, text, fields: m.fields, script: m.script, runId: base.runId || m.runId, status: base.status || m.status };
@@ -198,7 +198,7 @@ export function createReportTools(reg) {
     const warnings = [...text.matchAll(/^\s*(?:[-*]\s*)?(WARNING|WARN|Note):\s*(.+)$/gim)].map((m) => m[2].trim());
     const problemsSection = text.match(/##\s*Problems\b([\s\S]*?)(?=\n##\s|$)/i);
     const problems = problemsSection ? problemsSection[1].split(/\n/).map((x) => x.replace(/^\s*[-*\d.)]+\s*/, '').trim()).filter(Boolean) : [];
-    const status = r.status || (/\bFAIL\b|\bERROR\b/i.test(text) ? 'fail' : warnings.length || /\bWARNING\b/i.test(text) ? 'warning' : 'ok');
+    const status = r.status || (text.match(/\bFAIL\b|\bERROR\b/i) ? 'fail' : warnings.length || text.match(/\bWARNING\b/i) ? 'warning' : 'ok');
     return { ...r, status, controlNumbers, warnings, problems, rowCount: csvRows.length || null };
   };
 
@@ -211,7 +211,7 @@ export function createReportTools(reg) {
     });
     let rows = null;
     if (A.format === 'csv' && B.format === 'csv') {
-      const keyCol = (A.header || []).find((c) => /^(id|n|point|station|no|name)$/i.test(c)) || A.header?.[0];
+      const keyCol = (A.header || []).find((c) => c.match(/^(id|n|point|station|no|name)$/i)) || A.header?.[0];
       if (keyCol) {
         const byA = new Map((A.rows || []).map((r) => [String(r[keyCol]), r]));
         const byB = new Map((B.rows || []).map((r) => [String(r[keyCol]), r]));

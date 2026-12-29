@@ -1,45 +1,24 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* i18n-ignore-file: diagnostics and audit entries are read by assistants (MCP), not shown on the page. */
+/* i18n-ignore-file — diagnostics and audit entries are read by assistants (MCP), not shown on the page. */
 /**
  * runner.js — run registered plugin scripts through the host (ТЗ-007 FR-3.4–3.10).
  *
  * preview executes nothing mutating and returns a plan; run wraps the whole execution in ONE undo step,
- * enforces timeoutSec and the edit policy (confirmEdit when --allow lacks edit), tags the generated report
- * with runId and records runHistory. Executing the script itself is delegated to an injected executor
- * (the loaded ABI 1 plugin in CivilCraft, or a sandboxed child process in headless/Node).
+ * enforces timeoutSec and the edit policy (confirmEdit when --allow lacks edit), passes runId to the
+ * executor (which puts it in the report metadata) and records runHistory. Executing the script itself
+ * is delegated to an injected executor (the loaded ABI 1 plugin in CivilCraft, or a child process in
+ * headless/Node).
  */
 import { findScript } from './params.js';
-import { textOf } from './registry.js';
 
 export const newRunId = (now = () => Date.now()) => 'run-' + now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 
 export function createRunner(reg, opts = {}) {
-  const { fs, path } = reg;
+  const { path } = reg;
   const executor = opts.executor || null;
   const hasEdit = opts.hasEdit || (() => true);
   const step = opts.step || null;       // (label, fn) => Promise<result>
   const rollback = opts.rollback || null; // (token) => Promise<void>
-  const writeFile = opts.writeFile || (fs && typeof fs.writeFile === 'function' ? (p, bytes) => fs.writeFile(p, bytes) : null);
-
-  /** Write the runId sidecar next to a report, only inside the plugin's reportsDir. */
-  const tagReport = async (p, reportPath, runId, status, durationMs, scriptId) => {
-    if (!reportPath || !writeFile) return false;
-    try {
-      const dir = reg.expand(p.reportsDir);
-      const abs = path.isAbsolute(reportPath) ? reportPath : path.join(dir, reportPath);
-      const rel = path.relative(dir, abs);
-      if (!rel || rel === '..' || String(rel).startsWith('..' + path.sep) || path.isAbsolute(rel)) return false;
-      const meta = { runId, plugin: p.id, script: scriptId, status, durationMs,
-        pluginVersion: p.version, hostVersion: reg.hostVersion, at: new Date().toISOString() };
-      await writeFile(abs + '.run.json', new TextEncoder().encode(JSON.stringify(meta, null, 2)));
-      try {
-        const raw = await fs.readFile(abs);
-        const text = textOf(raw);
-        if (!/<!--\s*runId:/i.test(text)) await writeFile(abs, new TextEncoder().encode('<!-- runId: ' + runId + ' -->\n' + text));
-      } catch { /* report text may not exist yet */ }
-      return true;
-    } catch { return false; }
-  };
 
   const run = async (plugin, scriptRef, params = {}, { mode = 'preview', timeoutSec = 120, confirmEdit = false } = {}, ctx = {}) => {
     const t0 = Date.now();
@@ -77,7 +56,7 @@ export function createRunner(reg, opts = {}) {
     }
 
     const reports = Array.isArray(s.reports) ? s.reports : [];
-    const primaryReport = reports.find((r) => /\.md$/i.test(r)) || (reports[0] ? reports[0] : s.id + '.md');
+    const primaryReport = reports.find((r) => String(r).match(/\.md$/i)) || (reports[0] ? reports[0] : s.id + '.md');
     const plan = [
       { step: 'validate', detail: 'Check parameters' + (s.id ? ' for ' + s.id : '') },
       { step: 'inputs', detail: 'Use allowed input files inside ~/Documents/ArtCraft/Agents' },
@@ -121,9 +100,6 @@ export function createRunner(reg, opts = {}) {
       const stderr = String(res.stderr || '');
       const artifacts = [...new Set([...reports.map((r) => path.isAbsolute(r) ? r : path.join(reg.expand(p.reportsDir), r)), ...(res.artifacts || [])])];
       const reportPath = res.reportPath || (primaryReport ? path.join(reg.expand(p.reportsDir), primaryReport) : null);
-      if (mode === 'run' && reportPath) {
-        await tagReport(p, reportPath, runId, 'ok', Date.now() - t0, s.id);
-      }
       const out = {
         ok: true, applied: mode === 'run', preview: mode === 'preview',
         stdout, stderr, artifacts, reportPath,

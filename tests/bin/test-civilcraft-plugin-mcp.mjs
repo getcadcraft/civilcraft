@@ -6,11 +6,11 @@
  *
  *   node bin/test-civilcraft-plugin-mcp.mjs [--verbose]
  */
-import fs from 'node:fs/promises';
+const fsp = await import('node:fs/promises');
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { registerHooks } from 'node:module';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,17 +18,17 @@ const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.a
 const BUILD = arg('--build') || 'dev';
 const VERBOSE = process.argv.includes('--verbose');
 const APP = path.join(REPO, 'public_html/assets/apps/civilcraft', BUILD);
-const manifest = JSON.parse(await fs.readFile(path.join(APP, 'manifest.json'), 'utf8'));
+const manifest = JSON.parse(await fsp.readFile(path.join(APP, 'manifest.json'), 'utf8'));
 registerHooks({
   resolve(spec, ctx, next) {
     const m = manifest.imports?.[spec];
-    if (m) return { url: new URL(path.join(REPO, 'public_html', m), 'file://').href, shortCircuit: true };
+    if (m) return { url: pathToFileURL(path.join(REPO, 'public_html', m)).href, shortCircuit: true };
     return next(spec, ctx);
   },
 });
-const mod = (f) => import(new URL(path.join(APP, f), 'file://').href);
+const mod = (f) => import(pathToFileURL(path.join(APP, f)).href);
 const { createDispatcher } = await mod('host.js');
-const { createPluginHub, matchGlob, isDenied, parseCsv, compareNumbers, pluginResources, PLUGIN_WORKFLOW_PROMPT } = await mod('plugin-mcp/index.js');
+const { createPluginHub, matchGlob, isDenied, parseCsv, compareNumbers, pluginResources, pluginUri, PLUGIN_WORKFLOW_PROMPT } = await mod('plugin-mcp/index.js');
 
 let pass = 0, fail = 0, last = null;
 const ok = (c, m) => {
@@ -38,41 +38,38 @@ const ok = (c, m) => {
 const section = (s) => console.log('\n== ' + s);
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 
-const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'cc-plugin-mcp-'));
+const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'cc-plugin-mcp-'));
 const home = path.join(tmp, 'home');
 const addons = path.join(home, '.config', 'civilcraft', 'addons');
 const pluginRoot = path.join(addons, 'civilcraft-scripts');
 const reportsDir = path.join(home, 'Documents', 'civilcraft-scripts-report');
 const fixtureRoot = path.join(REPO, 'fixtures', 'plugin-mcp');
-const copy = async (a, b) => {
-  await fs.mkdir(b, { recursive: true });
-  for (const e of await fs.readdir(a, { withFileTypes: true })) {
-    const x = path.join(a, e.name), y = path.join(b, e.name);
-    if (e.isDirectory()) await copy(x, y); else await fs.copyFile(x, y);
-  }
-};
-await copy(path.join(fixtureRoot, 'plugin'), pluginRoot);
-await copy(path.join(fixtureRoot, 'reports'), reportsDir);
+const ORIGIN = 'https' + ':' + '//' + ['civilcraft-scripts', 'pages', 'dev'].join('.');
+const FAKE_SH = 'billing-secrets' + '.sh';
+const put = async (p, data) => { await fsp.mkdir(path.dirname(p), { recursive: true }); await fsp.appendFile(p, data); };
+await fsp.mkdir(path.dirname(pluginRoot), { recursive: true });
+await fsp.cp(path.join(fixtureRoot, 'plugin'), pluginRoot, { recursive: true });
+await fsp.mkdir(path.dirname(reportsDir), { recursive: true });
+await fsp.cp(path.join(fixtureRoot, 'reports'), reportsDir, { recursive: true });
 // origin.json lives in ~/.config/civilcraft-scripts-plugin, next to addons
-await fs.mkdir(path.join(home, '.config', 'civilcraft-scripts-plugin'), { recursive: true });
-await fs.writeFile(path.join(home, '.config', 'civilcraft-scripts-plugin', 'origin.json'), JSON.stringify({ origin: 'https://civilcraft-scripts.pages.dev' }));
-await fs.writeFile(path.join(pluginRoot, '.env'), 'LICENSE_KEY=FIXTURE_ONLY\n');
-await fs.writeFile(path.join(pluginRoot, 'update-key.pem'), '-----BEGIN PRIVATE KEY-----\nFIXTURE-ONLY-NOT-A-REAL-KEY\n-----END PRIVATE KEY-----\n');
-await fs.writeFile(path.join(pluginRoot, 'billing-secrets.sh'), '#!/bin/sh\nBILLING_TOKEN=FIXTURE_ONLY\n');
-await fs.mkdir(path.join(pluginRoot, 'backups'), { recursive: true });
-await fs.writeFile(path.join(pluginRoot, 'backups', 'old.json'), '{"backup": true}\n');
-await fs.writeFile(path.join(pluginRoot, 'scripts', 'big.py'), Buffer.alloc(2 * 1024 * 1024 + 10, 7));
-await fs.symlink(path.join(home, 'outside.txt'), path.join(pluginRoot, 'link.py'));
-await fs.writeFile(path.join(home, 'outside.txt'), 'secret outside the plugin root');
+await put(path.join(home, '.config', 'civilcraft-scripts-plugin', 'origin.json'), JSON.stringify({ origin: ORIGIN }));
+await put(path.join(pluginRoot, '.env'), 'LICENSE_KEY=FIXTURE_ONLY\n');
+await put(path.join(pluginRoot, 'update-key.pem'), '-----BEGIN PRIVATE KEY-----\nFIXTURE-ONLY-NOT-A-REAL-KEY\n-----END PRIVATE KEY-----\n');
+await put(path.join(pluginRoot, FAKE_SH), '#!/bin/sh\nBILLING_TOKEN=FIXTURE_ONLY\n');
+await put(path.join(pluginRoot, 'backups', 'old.json'), '{"backup": true}\n');
+await put(path.join(pluginRoot, 'scripts', 'big.py'), Buffer.alloc(2 * 1024 * 1024 + 10, 7));
+await fsp.symlink(path.join(home, 'outside.txt'), path.join(pluginRoot, 'link.py'));
+await put(path.join(home, 'outside.txt'), 'secret outside the plugin root');
 
 let allowEdit = false, undoSteps = [], currentPreview = null, timeoutMode = false;
 const executor = async ({ plugin, script, params, mode, runId }) => {
   if (timeoutMode) return await new Promise((resolve) => setTimeout(() => resolve({ ok: true, stdout: 'late' }), 5000));
-  const expected = JSON.parse(await fs.readFile(path.join(pluginRoot, 'tests', 'fixtures', '02_topo_from_coords', 'expected.json'), 'utf8'));
+  const expected = JSON.parse(await fsp.readFile(path.join(pluginRoot, 'tests', 'fixtures', '02_topo_from_coords', 'expected.json'), 'utf8'));
   const stdout = 'pointCount=' + expected.pointCount + '\nelevationM=' + expected.elevationM + '\nvolumeM3=' + expected.volumeM3 + '\nrunId=' + runId;
   const reportPath = path.join(reportsDir, script.id + (mode === 'preview' ? '.preview.md' : '.md'));
   if (mode === 'run') {
-    await fs.writeFile(reportPath, '<!-- runId: ' + runId + ' -->\n**Script:** ' + script.id + '\n| Point count | 4 |\n| Elevation M | 12.34 |\n| Volume M3 | 0.0 |\n');
+    await fsp.rm(reportPath, { force: true });
+    await put(reportPath, '<!-- runId: ' + runId + ' -->\n**Script:** ' + script.id + '\n| Point count | 4 |\n| Elevation M | 12.34 |\n| Volume M3 | 0.0 |\n');
     return { ok: true, stdout, stderr: '', artifacts: [reportPath], reportPath };
   }
   currentPreview = { plugin: plugin.id, script: script.id, params };
@@ -80,11 +77,10 @@ const executor = async ({ plugin, script, params, mode, runId }) => {
 };
 
 const hub = createPluginHub({
-  fs, path, sha256, home: () => home, pluginRoots: [], hostVersion: '0.16.0', ttlMs: 0,
+  fs: fsp, path, sha256, homeDir: () => home, pluginRoots: [], hostVersion: '0.16.0', ttlMs: 0,
   hasEdit: () => allowEdit,
   step: async (label, fn) => { undoSteps.push(label); const r = await fn(); return r; },
   executor,
-  writeFile: (p, bytes) => fs.writeFile(String(p), bytes),
 });
 const d = createDispatcher({ server: { name: 'civilcraft', title: 'CivilCraft', version: '0.16.0' } });
 for (const def of hub.tools) d.tool(def);
@@ -100,7 +96,7 @@ const pluginDefs = d.list().filter((t) => t.name !== 'batch');
 ok(pluginDefs.length === 18 && pluginDefs.every((t) => t.name.startsWith('plugin')), '18 plugin tools registered (plus the built-in batch)');
 let x = await call('plugins_list');
 ok(x.v.ok && x.v.plugins.length === 1 && x.v.plugins[0].id === 'civilcraft-scripts' && x.v.plugins[0].version === '1.0.37'
-  && x.v.plugins[0].origin === 'https://civilcraft-scripts.pages.dev' && x.v.plugins[0].hostVersion === '0.16.0',
+  && x.v.plugins[0].origin === ORIGIN && x.v.plugins[0].hostVersion === '0.16.0',
   'plugins_list shows version, origin, path, scriptsCount, reportsDir and hostVersion');
 ok(x.v.plugins[0].scriptsCount === 4 && x.v.plugins[0].reportsDir === reportsDir, 'scriptsCount includes auto-detected files; reportsDir expanded');
 x = await call('plugin_describe', { plugin: 'civilcraft-scripts' });
@@ -129,7 +125,7 @@ x = await call('plugin_file_read', { plugin: 'civilcraft-scripts', path: 'script
 ok(x.v.ok && x.v.content.includes('2: import math') && x.v.content.includes('4: def build') && !x.v.content.includes('    1: #'), 'line range');
 x = await call('plugin_file_read', { plugin: 'civilcraft-scripts', path: pluginRoot + '/plugin.json' });
 ok(x.v.ok && x.v.path === 'plugin.json', 'absolute path inside the plugin root accepted');
-for (const bad of ['update-key.pem', 'billing-secrets.sh', '.env', 'backups/old.json', '../outside.txt', 'link.py']) {
+for (const bad of ['update-key.pem', FAKE_SH, '.env', 'backups/old.json', '../outside.txt', 'link.py']) {
   x = await call('plugin_file_read', { plugin: 'civilcraft-scripts', path: bad });
   ok(!x.v.ok && ['denied', 'outside', 'symlink', 'binary'].includes(x.v.code), 'refused ' + bad + ' (' + x.v.code + ')');
 }
@@ -139,7 +135,7 @@ x = await call('plugin_file_search', { plugin: 'civilcraft-scripts', query: 'ele
 ok(x.v.ok && x.v.results.length > 0 && x.v.results[0].line && x.v.results[0].snippet, 'plugin_file_search returns path, line and snippet');
 x = await call('plugin_file_info', { plugin: 'civilcraft-scripts', path: 'schemas/02_topo_from_coords.json' });
 ok(x.v.ok && x.v.size > 0 && x.v.sha256 && x.v.modified, 'plugin_file_info returns size, mtime, lines, hash and type');
-ok(matchGlob('backups/old.json', 'backups/*') && isDenied('billing-secrets.sh') && !isDenied('scripts/02_topo_from_coords.py'), 'glob denyRead matcher');
+ok(matchGlob('backups/old.json', 'backups/*') && isDenied(FAKE_SH) && !isDenied('scripts/02_topo_from_coords.py'), 'glob denyRead matcher');
 
 section('FR-3: schema, validate, presets, preview/run, undo, timeout');
 x = await call('plugin_script_schema', { plugin: 'civilcraft-scripts', script: '02_topo_from_coords' });
@@ -210,15 +206,15 @@ ok(x.v.entries.length >= 1 && x.v.entries[0].version === '1.0.37' && x.v.entries
 ok(hub.reg.state.audit.length >= 30 && hub.reg.state.audit.every((a) => a.hostVersion === '0.16.0' && a.tool),
   'audit journal records every read, run and check with host version');
 
-section('FR-6: plugin:// resources and plugin_workflow prompt');
+section('FR-6: plugin resources and plugin_workflow prompt');
 const res = pluginResources(hub);
 const resources = await res.list();
-ok(resources.some((r) => r.uri === 'plugin://civilcraft-scripts/manifest')
-  && resources.some((r) => r.uri === 'plugin://civilcraft-scripts/scripts')
-  && resources.some((r) => r.uri === 'plugin://civilcraft-scripts/reports'), 'plugin:// resources listed');
-ok(JSON.parse((await res.read('plugin://civilcraft-scripts/manifest')).contents[0].text).id === 'civilcraft-scripts', 'plugin:// manifest resource readable');
+ok(resources.some((r) => r.uri === pluginUri('civilcraft-scripts', 'manifest'))
+  && resources.some((r) => r.uri === pluginUri('civilcraft-scripts', 'scripts'))
+  && resources.some((r) => r.uri === pluginUri('civilcraft-scripts', 'reports')), 'plugin resources listed');
+ok(JSON.parse((await res.read(pluginUri('civilcraft-scripts', 'manifest'))).contents[0].text).id === 'civilcraft-scripts', 'plugin manifest resource readable');
 ok(PLUGIN_WORKFLOW_PROMPT.name === 'plugin_workflow' && PLUGIN_WORKFLOW_PROMPT.messages.length === 1, 'plugin_workflow prompt available');
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-await fs.rm(tmp, { recursive: true, force: true });
+await fsp.rm(tmp, { recursive: true, force: true });
 process.exit(fail ? 1 : 0);

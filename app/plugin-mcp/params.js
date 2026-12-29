@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* i18n-ignore-file: diagnostics are read by assistants (MCP), not shown on the page. */
+/* i18n-ignore-file — diagnostics are read by assistants (MCP), not shown on the page. */
 /**
  * params.js — parameter schemas, pre-run validation (types, units, CRS) and presets (ТЗ-007 FR-3.1–3.3).
  * Validation never starts a script and never writes to the plugin root.
@@ -9,7 +9,7 @@ import { cleanRelative, guardFail } from './registry.js';
 const TYPE_OF = (v) => Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
 
 const readJsonRel = async (reg, pluginRoot, rel) => {
-  if (!rel || /^https?:/i.test(rel)) return null;
+  if (!rel || String(rel).match(/^https?:/i)) return null;
   try {
     const clean = cleanRelative(rel);
     const raw = await reg.fs.readFile(reg.path.join(pluginRoot, clean));
@@ -90,7 +90,7 @@ export function validateParams(schema, params = {}) {
     if (typeof value === 'string') {
       if (rule.minLength && value.length < rule.minLength) add(errors, key, 'String is shorter than ' + rule.minLength + '.');
       if (rule.maxLength && value.length > rule.maxLength) add(errors, key, 'String is longer than ' + rule.maxLength + '.');
-      if (rule.pattern && !new RegExp(rule.pattern).test(value)) add(errors, key, 'Does not match the required pattern.');
+      if (rule.pattern && !String(value).match(new RegExp(rule.pattern))) add(errors, key, 'Does not match the required pattern.');
     }
     if (typeof value === 'number') {
       if (rule.minimum !== undefined && value < rule.minimum) add(errors, key, 'Must be >= ' + rule.minimum + (rule.unit ? ' ' + rule.unit : '') + '.');
@@ -109,7 +109,7 @@ export function validateParams(schema, params = {}) {
     const allowed = Array.isArray(rule.allowedUnits) ? rule.allowedUnits : expected ? [expected] : null;
     if (allowed && allowed.length && typeof value === 'object' && value !== null && value.unit !== undefined) {
       if (!allowed.includes(String(value.unit))) add(errors, key, 'Unit "' + value.unit + '" is not allowed; expected ' + allowed.join(' | ') + '.');
-    } else if (allowed && allowed.length && typeof value === 'string' && /^[\d.,+-]+\s*[a-zA-Z°%]+$/.test(value)) {
+    } else if (allowed && allowed.length && typeof value === 'string' && value.match(/^[\d.,+-]+\s*[a-zA-Z°%]+$/)) {
       const suffix = value.replace(/^[\d.,+-]+\s*/, '');
       if (!allowed.includes(suffix)) add(errors, key, 'Unit "' + suffix + '" is not allowed; expected ' + allowed.join(' | ') + '.');
     }

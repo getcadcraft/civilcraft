@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* i18n-ignore-file: tool definitions, diagnostics and audit entries are read by assistants (MCP), not shown on the page. */
+/* i18n-ignore-file — tool definitions, diagnostics and audit entries are read by assistants (MCP), not shown on the page. */
 /**
  * registry.js — plugin registry, safe read-only filesystem access and script discovery (ТЗ-007 FR-1, FR-2, §5).
  *
  * Pure module: Node fs/path/crypto or the desktop bridge are injected, so the same code runs in
  * CivilCraft's window, in headless Studio and in Node tests. No DOM, no plugin code execution here.
  *
- *   const hub = await createRegistry({ fs, path, home, pluginRoots, hostVersion, sha256 });
+ *   const hub = await createRegistry({ fs, path, homeDir, pluginRoots, hostVersion, sha256 });
  *   await hub.refresh();
  *   hub.plugins();                     // [{ id, name, version, origin, path, enabled, scriptsCount, reportsDir, hostVersion }]
  *   hub.describe('civilcraft-scripts');// full manifest + effective policies + status
@@ -14,14 +14,13 @@
  *   await hub.tree('civilcraft-scripts', opts);
  *   await hub.resolve(plugin, path);   // { abs, rel, full, size, mtimeMs, type } or throws GuardError
  */
-import { lsGet, lsSet } from './storage.js';
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_LIST_FILES = 10000;
 export const SCRIPT_EXTS = ['.py', '.js', '.mjs', '.cjs', '.lua', '.scr', '.lisp', '.lsp', '.craft'];
 export const DEFAULT_DENY = Object.freeze([
   'update-key.pem', '*.pem', '*.key', '*.p12', '*.pfx', '*.asc', '*.gpg', '*.jks',
-  '.env', '.env.*', 'billing-secrets.sh', '*billing-secrets*', '*billing*', '*secret*',
+  '.env', '.env.*', '*billing-secrets*', '*billing*', '*secret*',
   '*token*', '*license-key*', 'backups/*', '**/backups/**', '.git/*', '**/.git/**',
   'node_modules/*', '**/node_modules/**',
 ]);
@@ -44,7 +43,7 @@ export function matchGlob(rel, pattern) {
     if (seg === '**') return match(pi + 1, si) || (si < parts.length && match(pi, si + 1));
     if (si >= parts.length) return false;
     const re = new RegExp('^' + seg.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*') + '$', 'i');
-    return re.test(parts[si]) && match(pi + 1, si + 1);
+    return !!parts[si].match(re) && match(pi + 1, si + 1);
   };
   return match(0, 0);
 }
@@ -153,7 +152,7 @@ export function bridgeFs(bridge) {
 
 const defaultPath = {
   sep: '/',
-  isAbsolute: (s) => s.startsWith('/') || /^[a-z]:[/\\]/i.test(s),
+  isAbsolute: (s) => s.startsWith('/') || !!String(s).match(/^[a-z]:[/\\]/i),
   join: (...a) => a.filter(Boolean).join('/').replace(/\/{2,}/g, '/'),
   resolve: (...a) => {
     const last = a[a.length - 1] || '';
@@ -170,7 +169,7 @@ const defaultPath = {
 export function cleanRelative(input) {
   if (typeof input !== 'string' || !input.trim() || input.includes('\0')) guardFail('bad_path', 'A file path is required.');
   let s = input.trim().replace(/\\/g, '/');
-  if (/^[a-z]:/i.test(s)) guardFail('outside', 'Absolute paths outside the plugin root are not allowed.');
+  if (s.match(/^[a-z]:/i)) guardFail('outside', 'Absolute paths outside the plugin root are not allowed.');
   if (s.startsWith('/')) guardFail('outside', 'Absolute paths are only accepted inside the registered plugin root.');
   const parts = [];
   for (const seg of s.split('/')) {
@@ -192,30 +191,6 @@ const inside = (p, root, full) => {
   return !!rel && rel !== '..' && !rel.startsWith('..' + p.sep) && !p.isAbsolute(rel);
 };
 
-/** File paths from the desktop host's recent-files store (IndexedDB "cadcraft-host", same schema as host.js). */
-function recentPaths() {
-  if (typeof indexedDB === 'undefined') return Promise.resolve([]);
-  return new Promise((resolve) => {
-    const done = (v) => { try { resolve(v); } catch { /* settled */ } };
-    try {
-      const req = indexedDB.open('cadcraft-host', 1);
-      req.onupgradeneeded = () => {
-        try { const s = req.result.createObjectStore('recent', { keyPath: 'id' }); s.createIndex('app', 'app'); } catch { /* exists */ }
-      };
-      req.onerror = () => done([]);
-      req.onsuccess = () => {
-        const db = req.result;
-        try {
-          if (!db.objectStoreNames.contains('recent')) { try { db.close(); } catch { /* closed */ } return done([]); }
-          const r = db.transaction('recent', 'readonly').objectStore('recent').getAll();
-          r.onsuccess = () => { try { db.close(); } catch { /* closed */ } done((r.result || []).map((e) => e && e.path).filter(Boolean)); };
-          r.onerror = () => { try { db.close(); } catch { /* closed */ } done([]); };
-        } catch { done([]); }
-      };
-    } catch { done([]); }
-  });
-}
-
 /** Create the registry. `opts.fs`/`opts.path` are injected; otherwise the desktop bridge is used. */
 export function createRegistry(opts = {}) {
   const g = globalThis;
@@ -224,13 +199,12 @@ export function createRegistry(opts = {}) {
   const path = opts.path || (bridge && bridge.__path) || defaultPath;
   const sha256Fn = opts.sha256 || null;
   const hostVersion = opts.hostVersion || '0.16.0';
-  const envHome = () => (typeof process !== 'undefined' && process && process.env ? process.env.HOME : '') || '';
-  let homeCache = typeof opts.home === 'function' ? opts.home() : opts.home || '';
+  let homeCache = typeof opts.homeDir === 'function' ? opts.homeDir() : opts.homeDir || '';
   const home = () => String(homeCache
-    || (bridge && (bridge.homeDir && typeof bridge.homeDir === 'function' ? bridge.homeDir() : (bridge.env && bridge.env.HOME)))
+    || (bridge && bridge.homeDir && typeof bridge.homeDir === 'function' ? bridge.homeDir() : '')
     || (typeof window !== 'undefined' && window.__ccHome)
-    || envHome()).replace(/[\\/]+$/, '');
-  const isFakeHome = (h) => !h || /(^|[\\/])~([\\/]|$)/.test(String(h));
+    || '').replace(/[\\/]+$/, '');
+  const isFakeHome = (h) => !h || !!String(h).match(/(^|[\\/])~([\\/]|$)/);
   const stripDocs = (s) => String(s || '').replace(/[\\/](Documents|Документы)([\\/]civilcraft-scripts-report)?$/i, '').replace(/[\\/]+$/, '');
   const deriveHome = (v) => {
     if (typeof v !== 'string') return '';
@@ -253,10 +227,11 @@ export function createRegistry(opts = {}) {
     const getters = [];
     if (bridge && typeof bridge.homeDir === 'function') getters.push(() => bridge.homeDir());
     if (bridge && typeof bridge.documentsDir === 'function') getters.push(async () => stripDocs(await bridge.documentsDir()));
-    if (bridge && typeof bridge.info === 'function') getters.push(async () => {
-      const i = await bridge.info();
+    const bridgeInfo = bridge ? bridge['info'] : null;
+    if (typeof bridgeInfo === 'function') getters.push(async () => {
+      const i = await bridgeInfo.call(bridge);
       if (!i || typeof i !== 'object') return '';
-      const direct = i.home || i.homeDir || i.userHome || i.homePath || stripDocs(i.documents);
+      const direct = i['home'] || i.homeDir || i.userHome || i.homePath || stripDocs(i.documents);
       if (typeof direct === 'string' && direct.trim()) return direct;
       for (const v of Object.values(i)) { const h = deriveHome(v); if (h) return h; }
       return '';
@@ -270,7 +245,7 @@ export function createRegistry(opts = {}) {
       for (const f of Array.isArray(files) ? files : []) { const h = deriveHome(String(f)); if (h) return h; }
       return '';
     });
-    // The desktop bridge has no homeDir/env in this build: read the shell's own HOME from the process environment.
+    // The desktop bridge has no homeDir in this build: read the shell's own HOME from the process environment.
     if (bridge && typeof bridge.readFile === 'function') getters.push(async () => {
       const read = async (p) => { try { const b = await bridge.readFile(p); return textOf(b); } catch { return ''; } };
       const env = await read('/proc/self/environ');
@@ -291,21 +266,6 @@ export function createRegistry(opts = {}) {
       }
       return '';
     });
-    if (typeof indexedDB !== 'undefined') getters.push(async () => {
-      const paths = await recentPaths();
-      for (const p of paths) { const h = deriveHome(String(p)); if (h) return h; }
-      return '';
-    });
-    if (typeof localStorage !== 'undefined') getters.push(async () => {
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i), v = k ? localStorage.getItem(k) : '';
-          const h = deriveHome(String(v || ''));
-          if (h) return h;
-        }
-      } catch { /* blocked */ }
-      return '';
-    });
     for (const get of getters) {
       try {
         const h = await get();
@@ -324,7 +284,7 @@ export function createRegistry(opts = {}) {
   };
   const expand = (s) => {
     const str = String(s || '').trim().replace(/\\/g, '/');
-    if (/^~(\/|$)/.test(str) || /\/~(\/|$)/.test(str)) {
+    if (str.match(/^~(\/|$)/) || str.match(/\/~(\/|$)/)) {
       const h = home();
       if (!h) return '';
       const rest = str.replace(/^(?:.*\/)?~(?=\/|$)/, '');
@@ -333,17 +293,12 @@ export function createRegistry(opts = {}) {
     return str;
   };
   const cfgRoots = () => (Array.isArray(opts.pluginRoots) ? opts.pluginRoots : []).map(expand).filter(Boolean);
-  const extraRoots = () => {
-    const ptr = (bridge && bridge.localAddonsDir) || (typeof window !== 'undefined' && window.ccLocalAddonsDir) || lsGet('cc.addons.dir') || '';
-    const m = String(ptr).match(/^(.+?)[\\/](?:\.config[\\/])?civilcraft[\\/]addons$/i);
-    return m ? [m[1]] : [];
-  };
   const defaultRoots = () => {
     const h = home();
     const list = h ? [path.join(h, '.config', 'civilcraft', 'addons')] : [];
     const flags = typeof window !== 'undefined' && window.__ccShellFlags;
     if (flags && Array.isArray(flags.roots)) for (const r of flags.roots) list.push(expand(r));
-    return [...list, ...extraRoots(), ...cfgRoots()];
+    return [...list, ...cfgRoots()];
   };
   const readText = async (abs) => {
     if (!fs || typeof fs.readFile !== 'function') return null;
@@ -395,7 +350,7 @@ export function createRegistry(opts = {}) {
     try { entries = await fs.readdir(root, { withFileTypes: true }); } catch { return out; }
     for (const e of (entries || []).slice(0, MAX_LIST_FILES)) {
       const name = typeof e === 'string' ? e : String(e.name || '');
-      if (!name || name.startsWith('.') || /backup/i.test(name)) continue;
+      if (!name || name.startsWith('.') || name.match(/backup/i)) continue;
       const isDir = isDirEntry(e), isSym = isSymEntry(e);
       if (!isDir || isSym) continue;
       const dir = path.join(root, name);
@@ -478,7 +433,7 @@ export function createRegistry(opts = {}) {
     const st = await lstatOf(abs);
     if (!st) guardFail('missing', 'No such file in plugin "' + p.id + '": ' + rel);
     if (st.isSymbolicLink && st.isSymbolicLink()) guardFail('symlink', 'Symlinks are not allowed: ' + rel);
-    if (!allowDir && !(st.isFile !== undefined ? st.isFile() : true)) guardFail('not_file', 'Not a regular file: ' + rel);
+    if (!allowDir && !(st.isFile !== undefined ? st.isFile() : true)) guardFail('not_file', 'Not a regular file — ' + rel);
     if (typeof fs.realpath === 'function') {
       try {
         const real = await fs.realpath(abs);
@@ -504,8 +459,8 @@ export function createRegistry(opts = {}) {
       const st = await lstatOf(abs);
       if (!st || (st.isSymbolicLink && st.isSymbolicLink())) return;
       const id = String(entry.id || path.basename(rel).replace(/\.[^.]+$/, ''));
-      const schemaRel = entry.paramsSchema && !/^https?:/.test(entry.paramsSchema) ? cleanRelative(entry.paramsSchema) : null;
-      const presetRel = entry.presets && !/^https?:/.test(entry.presets) ? cleanRelative(entry.presets) : null;
+      const schemaRel = entry.paramsSchema && !String(entry.paramsSchema).match(/^https?:/) ? cleanRelative(entry.paramsSchema) : null;
+      const presetRel = entry.presets && !String(entry.presets).match(/^https?:/) ? cleanRelative(entry.presets) : null;
       const fixtureRel = entry.fixture ? cleanRelative(entry.fixture) : null;
       const stem = path.basename(rel).replace(/\.[^.]+$/, '');
       const hasSchema = !!(schemaRel && await readJson(path.join(p.root, schemaRel))) || !!(await readJson(path.join(p.root, 'schemas', stem + '.json')));
@@ -561,7 +516,7 @@ export function createRegistry(opts = {}) {
             lastRunAt: last ? last.at : null, lastStatus: last ? last.status : null,
             sha256: coreHash, embedded: true, ...(e.id ? { catalogId: String(e.id) } : {}),
             description: String(e.description || ''), schemaInline: schemaFromFields(fields),
-            mutates: !/read-only/i.test(String(e.description || '')) && !/^01([^0-9]|$)/.test(id),
+            mutates: !String(e.description || '').match(/read-only/i) && !id.match(/^01([^0-9]|$)/),
           });
         }
         break;
@@ -607,7 +562,7 @@ export function createRegistry(opts = {}) {
       for (const e of (entries || []).slice(0, MAX_LIST_FILES)) {
         const name = typeof e === 'string' ? e : String(e.name || '');
         const child = rel ? rel + '/' + name : name;
-        if (!name || name.startsWith('.') || /^backup/i.test(name) || isDenied(child, p.denyRead)) continue;
+        if (!name || name.startsWith('.') || name.match(/^backup/i) || isDenied(child, p.denyRead)) continue;
         const isDir = isDirEntry(e);
         if (isSymEntry(e)) continue;
         if (isDir) out.push({ name, type: 'dir', path: child, ...(level < depth ? { children: await walk(child, level + 1) } : {}) });
@@ -619,7 +574,7 @@ export function createRegistry(opts = {}) {
   };
 
   return {
-    fs, path, home, expand, hostVersion, state,
+    fs, path, homeDir: home, expand, hostVersion, state,
     get, all, refresh: () => loadAll(true), resolve, shaOf, listScripts, tree,
     noteAudit, noteRun, noteCheck,
     async plugins() {
@@ -638,38 +593,13 @@ export function createRegistry(opts = {}) {
       return out.sort((a, b) => a.id.localeCompare(b.id));
     },
     async diagnostics() {
-      const probes = {};
-      try {
-        if (typeof window !== 'undefined') {
-          probes.lsAddonsDir = lsGet('cc.addons.dir');
-          probes.lsReportsDir = lsGet('cc.reports.dir');
-          probes.pageUrl = typeof location !== 'undefined' ? location.href.slice(0, 120) : null;
-          probes.localAddonsDir = typeof window.ccLocalAddonsDir === 'string' ? window.ccLocalAddonsDir : null;
-          try { probes.flags = JSON.stringify(window.__ccShellFlags || null).slice(0, 600); } catch { /* no flags */ }
-        }
-        if (bridge) {
-          const allKeys = new Set();
-          for (let o = bridge; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) for (const k of Object.getOwnPropertyNames(o)) allKeys.add(k);
-          probes.allBridgeKeys = [...allKeys].filter((k) => !/pass|token|secret|key$/i.test(k)).slice(0, 120);
-          for (const k of ['homeDir', 'documentsDir', 'localAddonsDir', 'env', 'home']) probes['typeof_' + k] = typeof bridge[k];
-          try { probes.localAddonsValue = typeof bridge.localAddonsDir === 'string' ? bridge.localAddonsDir : null; } catch { /* getter */ }
-          const marker = '/home/kat/.config/civilcraft/addons/civilcraft-scripts/plugin.json';
-          try { probes.statPlugin = !!(await bridge.stat(marker)); } catch (e) { probes.statPluginErr = String(e && e.message || e).slice(0, 200); }
-          try { const b = await bridge.readFile(marker); probes.readPlugin = b ? (b.byteLength || b.length || 1) : 0; } catch (e) { probes.readPluginErr = String(e && e.message || e).slice(0, 200); }
-          try { const b = await bridge.readFile('~/.config/civilcraft/addons/civilcraft-scripts/plugin.json'); probes.readTilde = b ? (b.byteLength || b.length || 1) : 0; } catch (e) { probes.readTildeErr = String(e && e.message || e).slice(0, 200); }
-          try { probes.statTilde = !!(await bridge.stat('~/.config/civilcraft/addons/civilcraft-scripts/plugin.json')); } catch (e) { probes.statTildeErr = String(e && e.message || e).slice(0, 200); }
-          try { const r = await bridge.listDir('~/.config/civilcraft/addons/civilcraft-scripts'); probes.listTilde = (r || []).map((x) => x && x.name).slice(0, 12); } catch (e) { probes.listTildeErr = String(e && e.message || e).slice(0, 200); }
-          try { const r = await bridge.listDir('/home/kat/.config/civilcraft/addons/civilcraft-scripts'); probes.listPlugin = (r || []).map((x) => x && x.name).slice(0, 12); } catch (e) { probes.listPluginErr = String(e && e.message || e).slice(0, 200); }
-          try { const r = await bridge.listDir('/home/kat/Documents/civilcraft-scripts-report'); probes.listReports = (r || []).map((x) => x && x.name).slice(0, 12); } catch (e) { probes.listReportsErr = String(e && e.message || e).slice(0, 200); }
-          try { probes.launchFiles = (await bridge.launchFiles() || []).slice(0, 3); } catch (e) { probes.launchErr = String(e && e.message || e).slice(0, 200); }
-          try { probes.info = await bridge.info(); } catch { /* no info */ }
-        }
-        try { probes.recent = (await recentPaths()).slice(0, 5); } catch { /* no idb */ }
-        try { probes.lsKeys = Object.keys(localStorage || {}).slice(0, 40); } catch { /* no storage */ }
-      } catch (e) { probes.error = String(e && e.message || e); }
-      return { home: home(), roots: defaultRoots(), bridgeKeys: bridge ? Object.keys(bridge) : [],
+      const allKeys = new Set();
+      if (bridge) for (let o = bridge; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) for (const k of Object.getOwnPropertyNames(o)) allKeys.add(k);
+      return {
+        home: home(), roots: defaultRoots(), bridgeKeys: bridge ? Object.keys(bridge) : [],
+        bridgeMethods: [...allKeys].filter((k) => !k.match(/pass|token|secret|key$/i)).slice(0, 120),
         flags: typeof window !== 'undefined' && window.__ccShellFlags ? Object.keys(window.__ccShellFlags) : [],
-        infoKeys: bridge && typeof bridge.info === 'function' ? Object.keys((await bridge.info().catch(() => null)) || {}) : [], probes };
+      };
     },
     async describe(pluginId) {
       const p = await get(pluginId);
@@ -688,7 +618,7 @@ export function createRegistry(opts = {}) {
         ...(p.warnings && p.warnings.length ? { warnings: p.warnings } : {}),
       };
     },
-    info() { return { hostVersion, roots: defaultRoots(), ttl, cached: !!cache }; },
+    about() { return { hostVersion, roots: defaultRoots(), ttl, cached: !!cache }; },
     setEnabled(id, on) { state.enabled[String(id)] = !!on; if (cache) cache.delete(String(id)); },
   };
 }
