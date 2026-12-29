@@ -196,7 +196,7 @@ export function createReportTools(reg) {
       }
     }
     const warnings = [...text.matchAll(/^\s*(?:[-*]\s*)?(WARNING|WARN|Note):\s*(.+)$/gim)].map((m) => m[2].trim());
-    const problemsSection = /##\s*Problems\b([\s\S]*?)(?=\n##\s|$)/i.exec(text);
+    const problemsSection = text.match(/##\s*Problems\b([\s\S]*?)(?=\n##\s|$)/i);
     const problems = problemsSection ? problemsSection[1].split(/\n/).map((x) => x.replace(/^\s*[-*\d.)]+\s*/, '').trim()).filter(Boolean) : [];
     const status = r.status || (/\bFAIL\b|\bERROR\b/i.test(text) ? 'fail' : warnings.length || /\bWARNING\b/i.test(text) ? 'warning' : 'ok');
     return { ...r, status, controlNumbers, warnings, problems, rowCount: csvRows.length || null };

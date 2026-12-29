@@ -44,7 +44,7 @@ export function pluginResources(hub) {
       return items;
     },
     async read(uri) {
-      const m = /^plugin:\/\/([A-Za-z0-9_.-]+)\/(manifest|scripts|reports)$/.exec(String(uri || ''));
+      const m = String(uri || '').match(/^plugin:\/\/([A-Za-z0-9_.-]+)\/(manifest|scripts|reports)$/);
       if (!m) throw new Error('Unknown plugin resource: ' + uri);
       const [, id, kind] = m;
       const text = kind === 'manifest' ? JSON.stringify(await hub.reg.describe(id), null, 2)

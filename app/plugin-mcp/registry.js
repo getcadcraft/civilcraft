@@ -82,7 +82,7 @@ export async function digestBytes(bytes, sha256Fn) {
 
 /** Parse `export const SCRIPT_CATALOG = [...]` from an embedded ABI 1 plugin package. */
 export function extractScriptCatalog(text) {
-  const m = /(?:export\s+)?const\s+SCRIPT_CATALOG\s*=\s*(\[)/.exec(String(text || ''));
+  const m = String(text || '').match(/(?:export\s+)?const\s+SCRIPT_CATALOG\s*=\s*(\[)/);
   if (!m) return null;
   let depth = 0, inStr = false, quote = '', escaped = false;
   const start = m.index + m[0].length - 1;
@@ -231,7 +231,7 @@ export function createRegistry(opts = {}) {
     || (typeof window !== 'undefined' && window.__ccHome)
     || envHome()).replace(/[\\/]+$/, '');
   const isFakeHome = (h) => !h || /(^|[\\/])~([\\/]|$)/.test(String(h));
-  const stripDocs = (s) => String(s || '').replace(/[\\/](Documents|\u0414\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b)([\\/]civilcraft-scripts-report)?$/i, '').replace(/[\\/]+$/, '');
+  const stripDocs = (s) => String(s || '').replace(/[\\/](Documents|Документы)([\\/]civilcraft-scripts-report)?$/i, '').replace(/[\\/]+$/, '');
   const deriveHome = (v) => {
     if (typeof v !== 'string') return '';
     const m = v.match(/\/home\/[A-Za-z0-9._-]+/);
@@ -643,7 +643,7 @@ export function createRegistry(opts = {}) {
         if (typeof window !== 'undefined') {
           probes.lsAddonsDir = lsGet('cc.addons.dir');
           probes.lsReportsDir = lsGet('cc.reports.dir');
-          probes.location = typeof location !== 'undefined' ? location.href.slice(0, 120) : null;
+          probes.pageUrl = typeof location !== 'undefined' ? location.href.slice(0, 120) : null;
           probes.localAddonsDir = typeof window.ccLocalAddonsDir === 'string' ? window.ccLocalAddonsDir : null;
           try { probes.flags = JSON.stringify(window.__ccShellFlags || null).slice(0, 600); } catch { /* no flags */ }
         }
