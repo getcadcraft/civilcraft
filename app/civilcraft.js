@@ -43,6 +43,7 @@ import { rebuildOffPage, rebuilding, rebuildDone } from './open-async.js';   // 
 import { parsePoints, lassoPoints } from './points.js';
 import { lassoMode, nextMode, thin } from './lasso-core.js';
 import { civilTools, civilRollback } from './civil-agent.js';
+import { mountPluginMcp, projectUndoStep } from './plugin-mcp/host-bridge.js';   // ТЗ-007: plugin access through MCP
 import { readLandXml, writeLandXml } from './landxml.js';
 import { decodePartsAsync, partsOf, parseJsonParts } from './textin.js';   // 0.10 PERF.20
 const TEXT_PARTS_FROM = 32 * 1048576;
@@ -1747,6 +1748,8 @@ function init(root) {
     saveProject, exportDwg, changed: () => { refresh(); view.invalidateScene(); view.invalidate(); },
     files: fileHost.control.files, download,
   })) fileHost.control.tool(def);
+  // ТЗ-007: plugin registry, read-only source access, parameter schemas, script runs, reports and verification through MCP
+  mountPluginMcp(fileHost.control, { bridge: fileHost.desktop, step: projectUndoStep(() => ST.project) });
   { const reg = () => window.ccProblems?.registerTools?.(fileHost.control); if (window.ccProblems) reg(); else document.addEventListener('cc-problems-ready', reg, { once: true }); }   // problems-08's mount line: the Problems tools for assistants
   for (const def of landscapeTools({ project: () => ST.project, seed: () => lsUi.seedSpecies(), changed: () => { refresh(); view.invalidateScene(); view.invalidate(); } })) fileHost.control.tool(def);   // 0.7 LD.8
   for (const def of siteGenTools({ project: () => ST.project, seed: () => lsUi.seedSpecies(), zAt: groundExisting, changed: () => { refresh(); view.invalidateScene(); view.invalidate(); } })) fileHost.control.tool(def);   // 0.10 SU.1815 + SU.1814b

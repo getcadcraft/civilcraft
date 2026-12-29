@@ -1,0 +1,42 @@
+{
+  "id": "civilcraft-scripts",
+  "name": "CivilCraft Scripts",
+  "version": "1.0.37",
+  "abi": 1,
+  "origin": "https://civilcraft-scripts.pages.dev",
+  "reportsDir": "~/Documents/civilcraft-scripts-report",
+  "allowedReadRoots": ["<plugin root>"],
+  "denyRead": ["update-key.pem", "*.pem", "*.key", ".env", "billing-secrets.sh", "backups/*"],
+  "undoPolicy": "per-run",
+  "scripts": [
+    {
+      "id": "02_topo_from_coords",
+      "name": "Topography from coordinates",
+      "entry": "scripts/02_topo_from_coords.py",
+      "language": "python",
+      "paramsSchema": "schemas/02_topo_from_coords.json",
+      "presets": "presets/02_topo_from_coords.json",
+      "reports": ["02_topo_from_coords.md", "02_topo_from_coords.csv"],
+      "fixture": "tests/fixtures/02_topo_from_coords",
+      "tolerance": { "elevationM": 0.01, "volumeM3": 0.5 },
+      "tags": ["terrain", "topography", "road"]
+    },
+    {
+      "id": "03_house_on_surface",
+      "name": "Place house on surface",
+      "entry": "scripts/03_house_on_surface.py",
+      "language": "python",
+      "paramsSchema": "schemas/03_house_on_surface.json",
+      "reports": ["03_house_on_surface.md", "03_house_on_surface.csv"],
+      "tags": ["building", "surface"]
+    },
+    {
+      "id": "04_bridge_check",
+      "name": "Bridge check",
+      "entry": "scripts/04_bridge_check.py",
+      "language": "python",
+      "reports": ["04_bridge_check.md"],
+      "tags": ["bridge", "road"]
+    }
+  ]
+}

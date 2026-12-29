@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "description": "Build a TIN from a CSV of survey coordinates.",
+  "required": ["pointsFile", "units"],
+  "properties": {
+    "pointsFile": { "type": "string", "minLength": 1, "description": "CSV of survey points in the allowed agent folder." },
+    "units": { "type": "string", "enum": ["m", "ft"], "default": "m", "unit": "m", "description": "Coordinate and elevation units." },
+    "crs": { "type": "string", "description": "Coordinate reference system, e.g. EPSG:32646." },
+    "smooth": { "type": "integer", "minimum": 0, "maximum": 4, "default": 0, "description": "Smoothing passes." }
+  },
+  "additionalProperties": false
+}
