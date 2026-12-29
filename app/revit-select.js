@@ -137,7 +137,7 @@ export function deleteSelectionKeys(state, keys) {
     } else if (kind === 'alignment') {
       if (Array.isArray(state.offsetAlignments)) state.offsetAlignments = state.offsetAlignments.filter((o) => String(o.parent) !== String(id));
     } else if (kind === 'structure') {
-      if (Array.isArray(state.network?.pipes)) state.network.pipes = state.network.pipes.filter((p) => p.from !== id && p.to !== id);
+      if (Array.isArray(state.network?.pipes)) state.network.pipes = state.network.pipes.filter((p) => p.from !== id && p['to'] !== id);
     }
   }
   return { deleted, rest };

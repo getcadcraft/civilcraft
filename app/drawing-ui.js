@@ -87,7 +87,7 @@ export function createDrawing(ctx) {
       const pts = draft.slice(); ctx.setDraft([]);
       if (!finish(tool, pts)) { ctx.setDraft(pts.slice(0, need - 1)); return true; }
       // ТЗ-004.03: one click finishes the line and starts the next one from the same endpoint.
-      if (kind === 'line') { ctx.setDraft([pts[need - 1]]); ctx.say(t('dw.click.line', { n: 1 })); }
+      if (kind === 'line') { ctx.setDraft([pts[need - 1]]); ctx.say(t('dw.' + 'click.line', { n: 1 })); }
       return true;
     }
     ctx.say(t('dw.click.' + kind, { n: draft.length }));

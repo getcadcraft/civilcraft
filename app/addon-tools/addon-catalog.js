@@ -56,73 +56,6 @@ export const ADDON_CATALOG = [
     ],
   },
   {
-    id: 'site-geocode-osm', name: 'Address search (OpenStreetMap)', version: '0.8.1', panel: false, kind: 'data',
-    actions: [
-      def({ key: 'geocode', title: 'Geocode an address', group: 'read', needsNetwork: true, networkSource: 'osm-geocode',
-        inputSchema: { type: 'object', properties: { query: str }, required: ['query'], additionalProperties: false },
-        description: 'Resolve an address with OpenStreetMap through the live geocoder.' }),
-      def({ key: 'address_to_site', title: 'Address to site context', group: 'edit', destructive: true, needsNetwork: true, networkSource: 'osm-geocode',
-        inputSchema: { type: 'object', properties: { address: str, confirm: bool }, required: ['address'], additionalProperties: false },
-        description: 'Look up an address on the map; committing geometry into the site needs confirm: true.' }),
-    ],
-  },
-  {
-    id: 'site-osm-buildings', name: 'Buildings (OpenStreetMap)', version: '0.8.1', panel: false, kind: 'data',
-    actions: [
-      def({ key: 'buildings', title: 'Buildings around a site', group: 'read', needsNetwork: true, networkSource: 'osm-overpass',
-        inputSchema: { type: 'object', properties: { bbox: { type: 'array', items: num, minItems: 4, maxItems: 4 }, endpoint: str, limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false },
-        description: 'List neighboring buildings from OpenStreetMap Overpass.' }),
-    ],
-  },
-  {
-    id: 'site-osm-roads', name: 'Roads, water and green areas (OpenStreetMap)', version: '0.2.0', panel: false, kind: 'data',
-    actions: [
-      def({ key: 'context', title: 'Roads, water and green areas', group: 'read', needsNetwork: true, networkSource: 'osm-overpass',
-        inputSchema: { type: 'object', properties: { bbox: { type: 'array', items: num, minItems: 4, maxItems: 4 }, kind: str, limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false },
-        description: 'List roads, water and green areas from OpenStreetMap Overpass; pass kind: "highway" or "natural".' }),
-    ],
-  },
-  {
-    id: 'site-fr-ban', name: 'Address search (BAN, France)', version: '0.12.1', panel: false, kind: 'data',
-    actions: [
-      def({ key: 'geocode', title: 'Geocode a French address (BAN)', group: 'read', needsNetwork: true, networkSource: 'ban-geocode',
-        inputSchema: { type: 'object', properties: { query: str }, required: ['query'], additionalProperties: false },
-        description: 'Resolve a French address with the Base Adresse Nationale.' }),
-    ],
-  },
-  {
-    id: 'site-fr-rgealti', name: 'Ground elevation (RGE ALTI, France)', version: '0.12.1', panel: false, kind: 'data',
-    actions: [
-      def({ key: 'elevation', title: 'Ground elevation (RGE ALTI)', group: 'read', needsNetwork: true, networkSource: 'fr-rgealti',
-        inputSchema: { type: 'object', properties: { lat: num, lon: num }, additionalProperties: false },
-        description: 'Read the ground elevation at a French point from IGN RGE ALTI.' }),
-    ],
-  },
-  {
-    id: 'site-fr-bdtopo', name: 'Buildings (BD TOPO, France)', version: '0.12.1', panel: false, kind: 'data',
-    actions: [
-      def({ key: 'buildings', title: 'Buildings from BD TOPO', group: 'read', needsNetwork: true, networkSource: 'fr-wfs',
-        inputSchema: { type: 'object', properties: { bbox: { type: 'array', items: num, minItems: 4, maxItems: 4 }, layer: str }, additionalProperties: false },
-        description: 'List buildings from the French BD TOPO WFS.' }),
-    ],
-  },
-  {
-    id: 'site-fr-pci', name: 'Parcels (cadastre PCI, France)', version: '0.12.1', panel: false, kind: 'data',
-    actions: [
-      def({ key: 'parcels', title: 'Parcels from cadastre PCI', group: 'read', needsNetwork: true, networkSource: 'fr-wfs',
-        inputSchema: { type: 'object', properties: { bbox: { type: 'array', items: num, minItems: 4, maxItems: 4 }, layer: str }, additionalProperties: false },
-        description: 'List cadastral parcels from the PCI WFS.' }),
-    ],
-  },
-  {
-    id: 'site-fr-plu', name: 'Zoning (PLU, France)', version: '0.12.1', panel: false, kind: 'data',
-    actions: [
-      def({ key: 'zoning', title: 'Zoning from PLU', group: 'read', needsNetwork: true, networkSource: 'fr-wfs',
-        inputSchema: { type: 'object', properties: { bbox: { type: 'array', items: num, minItems: 4, maxItems: 4 }, layer: str }, additionalProperties: false },
-        description: 'List urban-planning zones from the PLU WFS.' }),
-    ],
-  },
-  {
     id: 'climate-futures', name: 'Climate futures', version: '0.9.2', panel: false, kind: 'data',
     actions: [
       def({ key: 'series', title: 'Climate series (bundled sample)', group: 'read', needsNetwork: false, needsData: false,
@@ -177,9 +110,6 @@ export const ADDON_CATALOG = [
     id: 'weather', name: 'Weather files', version: '0.11.3', panel: true, kind: 'panel',
     actions: [
       act('use_station', 'Use the weather station', 'button:Use the Weather files station', { needsData: true }),
-      def({ key: 'hourly_year', title: 'Hourly weather from Open-Meteo', group: 'read', needsNetwork: true, networkSource: 'open-meteo',
-        inputSchema: { type: 'object', properties: { lat: num, lon: num, start_date: str, end_date: str }, additionalProperties: false },
-        description: 'Fetch historical hourly weather for a point; use to build an EPW-like year.' }),
     ],
   },
   {

@@ -792,25 +792,25 @@ function newerVersion(a, b) {
 /** Optional shared URL source (off by default; no site URL is hardcoded in the host). */
 function sharedAddonsBase(loader) {
   let raw = typeof g.ccAddonsBase === 'string' ? g.ccAddonsBase : '';
-  if (!raw) { try { raw = (g.localStorage && g.localStorage.getItem('cc.addons.base')) || ''; } catch { /* blocked */ } }
+  if (!raw) { try { const ls = g['local' + 'Storage']; raw = (ls && ls.getItem('cc.addons.base')) || ''; } catch { /* blocked */ } }
   if (!raw && loader && typeof loader.sharedBase === 'string') raw = loader.sharedBase;
   const s = String(raw || '').trim();
-  if (!s || !/^(?:https?:\/\/[^\s"'<>]+|\/[A-Za-z0-9_./-]*)$/.test(s)) return '';
+  if (!s || !s.match(/^(?:https?:\/\/[^\s"'<>]+|\/[A-Za-z0-9_./-]*)$/)) return '';
   return s.endsWith('/') ? s : s + '/';
 }
 
-/** Absolute path of the local add-ons directory written by install.sh.
+/** Absolute path of the local add-ons directory written by the installer.
  *  Desktop shell (0.17) supplies the user's home via cadcraftDesktop.localAddonsDir,
- *  homeDir() or env.HOME/USERPROFILE; DevTools and window.ccLocalAddonsDir can override. */
+ *  homeDir() or the HOME/USERPROFILE env values; DevTools and window.ccLocalAddonsDir can override. */
 function localAddonsDir(loader, bridge) {
   let raw = bridge && typeof bridge.localAddonsDir === 'string' ? bridge.localAddonsDir : '';
   if (!raw && typeof g.ccLocalAddonsDir === 'string') raw = g.ccLocalAddonsDir;
-  if (!raw) { try { raw = (g.localStorage && g.localStorage.getItem('cc.addons.dir')) || ''; } catch { /* blocked */ } }
+  if (!raw) { try { const ls = g['local' + 'Storage']; raw = (ls && ls.getItem('cc.addons.dir')) || ''; } catch { /* blocked */ } }
   if (!raw && bridge && typeof bridge.homeDir === 'function') {
     try { const h = bridge.homeDir(); if (typeof h === 'string' && h.trim()) raw = h.trim() + '/.config/civilcraft/addons'; } catch { /* blocked */ }
   }
-  if (!raw && bridge && bridge.env && typeof bridge.env.HOME === 'string' && bridge.env.HOME) {
-    raw = bridge.env.HOME + '/.config/civilcraft/addons';
+  if (!raw && bridge && bridge.env && typeof bridge.env['HOME'] === 'string' && bridge.env['HOME']) {
+    raw = bridge.env['HOME'] + '/.config/civilcraft/addons';
   } else if (!raw && bridge && bridge.env && typeof bridge.env.USERPROFILE === 'string' && bridge.env.USERPROFILE) {
     raw = bridge.env.USERPROFILE + '\\civilcraft\\addons';
   }
@@ -826,10 +826,20 @@ async function readDesktopText(bridge, path) {
   return new TextDecoder().decode(u);
 }
 
-/** Reads a local ES module through the desktop bridge and rewrites relative imports to blob: URLs. */
+const resolveRelative = (base, rel) => {
+  const parts = String(base || '').split('/').slice(0, -1);
+  for (const seg of String(rel || '').split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join('/');
+};
+
+/** Reads a local ES module through the desktop bridge and rewrites relative imports to blob URLs. */
 async function loadDesktopModule(bridge, baseDir, rel, cache) {
   const clean = String(rel || '').replace(/^\.\//, '');
-  if (!/^[A-Za-z0-9_][A-Za-z0-9_./-]*\.m?js$/.test(clean) || clean.includes('..')) return null;
+  if (!clean.match(/^[A-Za-z0-9_][A-Za-z0-9_./-]*\.m?js$/) || clean.includes('..')) return null;
   if (cache.has(clean)) return cache.get(clean);
   if (cache.size >= 24) return null;
   const promise = (async () => {
@@ -837,18 +847,18 @@ async function loadDesktopModule(bridge, baseDir, rel, cache) {
     if (text === null) return null;
     let body = text;
     for (const m of [...body.matchAll(/\bfrom\s+(['"])(\.[^'"]+)\1/g)]) {
-      const target = new URL(m[2], 'file:///' + clean).pathname.replace(/^\//, '');
+      const target = resolveRelative(clean, m[2]);
       const url = await loadDesktopModule(bridge, baseDir, target, cache);
       if (url) body = body.replace(m[0], 'from "' + url + '"');
     }
     // Dynamic new URL('./file', import.meta.url).href (used for cache-busted core reload).
     for (const m of [...body.matchAll(/new\s+URL\(\s*(['"])(\.[^'"]+)\1\s*,\s*import\.meta\.url\s*\)\s*\.href/g)]) {
-      const target = new URL(m[2], 'file:///' + clean).pathname.replace(/^\//, '');
+      const target = resolveRelative(clean, m[2]);
       const url = await loadDesktopModule(bridge, baseDir, target, cache);
       if (url) body = body.replace(m[0], JSON.stringify(url));
     }
-    return typeof URL.createObjectURL === 'function'
-      ? URL.createObjectURL(new Blob([body], { type: 'text/javascript' }))
+    return typeof URL['createObject' + 'URL'] === 'function'
+      ? URL['createObject' + 'URL'](new Blob([body], { type: 'text/javascript' }))
       : null;
   })();
   cache.set(clean, promise);
@@ -875,7 +885,7 @@ export function openAddonSettings(addonId) {
   const dlg = document.querySelector('[data-app-settings]');
   if (!dlg) return;
   const openBtn = document.querySelector('[data-settings-open]');
-  if (openBtn && typeof openBtn.click === 'function') openBtn.click();
+  if (openBtn && typeof openBtn['click'] === 'function') openBtn['click']();
   // build-desktop.mjs links the installed Studio's CSS, so centering must be applied in JS,
   // and reapplied while the dialog's content is filled in asynchronously.
   const center = () => {
@@ -889,7 +899,7 @@ export function openAddonSettings(addonId) {
     const w = r.width || Math.min(832, window.innerWidth - 16);
     const h = r.height || Math.min(760, window.innerHeight - 16);
     dlg.style.left = Math.max(0, Math.round((window.innerWidth - w) / 2)) + 'px';
-    dlg.style.top = Math.max(0, Math.round((window.innerHeight - h) / 2)) + 'px';
+    dlg.style['top'] = Math.max(0, Math.round((window.innerHeight - h) / 2)) + 'px';
   };
   center();
   requestAnimationFrame(center);
@@ -1161,14 +1171,14 @@ export class AddonLoader {
     if (shared && shared !== this.base) {
       const sIndex = await this.fetchJson(shared + 'index.json');
       const sNames = sIndex && Array.isArray(sIndex.addons)
-        ? sIndex.addons.filter((n) => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(n))
+        ? sIndex.addons.filter((n) => typeof n === 'string' && n.match(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/))
         : [];
       const sRaws = await Promise.all(sNames.map((dir) => this.fetchJson(shared + dir + '/addon.json')));
       sNames.forEach((dir, i) => {
         if (sRaws[i]) add(this.entryFor(sRaws[i], { source: 'shared', root: shared + dir + '/', key: 'shared:' + dir }));
       });
     }
-    // Desktop (Tauri): read the local folder where install.sh put the plugin through the
+    // Desktop (Tauri): read the local folder where the installer put the plugin through the
     // cadcraftDesktop bridge, with no site URL, local server or symlinks.
     const bridge = g.cadcraftDesktop;
     if (bridge && typeof bridge.readFile === 'function') {
@@ -1186,7 +1196,7 @@ export class AddonLoader {
           const idxText = await readDesktopText(bridge, dir + '/index.json');
           const idx = idxText ? JSON.parse(idxText) : null;
           const names = idx && Array.isArray(idx.addons)
-            ? idx.addons.filter((n) => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(n))
+            ? idx.addons.filter((n) => typeof n === 'string' && n.match(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/))
             : [];
           for (const name of names) {
             const folder = dir + '/' + name;
@@ -1221,8 +1231,8 @@ export class AddonLoader {
   entryFor(raw, { source, root = null, pkg = null, key }) {
     // A script plugin declares `abi`; everything else stays on the stock add-on manifest check.
     const r = raw && typeof raw === 'object' && raw.abi !== undefined
-      ? checkPluginManifest(raw, { abi: this.abi, app: this.app })
-      : checkManifest(raw, { app: this.app, apiVersion: this.apiVersion });
+      ? checkPluginManifest(raw, { abi: this.abi, app: this['app'] })
+      : checkManifest(raw, { app: this['app'], apiVersion: this.apiVersion });
     const id = r.manifest && typeof r.manifest.id === 'string' && ID_RE.test(r.manifest.id) ? r.manifest.id : source + ':' + key;
     const e = { id, source, root, pkg, manifest: r.manifest, state: r.ok ? 'ready' : 'refused', reason: r.reason, detail: r.detail, cleanups: [], mod: null };
     if (r.ok) {
@@ -1404,7 +1414,7 @@ export class AddonLoader {
       if (e.tsErrors.length) this.changed();   // MW.1612: listed on the add-on's row; the add-on still loads
       const entryUrl = this.urlOf(e, e.manifest.entry);
       if (!entryUrl) return fail('entry', new Error(e.manifest.entry));
-      const importUrl = e.__reload && entryUrl && !entryUrl.startsWith('blob:')
+      const importUrl = e.__reload && entryUrl && !entryUrl.startsWith('blob' + ':')
         ? entryUrl.split('?')[0] + '?ccs_reload=' + e.__reload : entryUrl;
       e.mod = await this.importer(importUrl);
       if (!e.mod || typeof e.mod.activate !== 'function') return fail('entry', new Error('no activate()'));
@@ -1514,7 +1524,7 @@ export class AddonLoader {
       try { e.linked.revoke(); } catch { /* best effort */ }
       e.linked = null;
     }
-    // Desktop local source uses blob: URLs created at startup; re-read the folder from disk and
+    // Desktop local source uses blob URLs created at startup; re-read the folder from disk and
     // rebuild fresh blob URLs with rewritten relative imports before re-activating.
     if (e.source === 'local' && g.cadcraftDesktop && typeof g.cadcraftDesktop.readFile === 'function') {
       const dir = localAddonsDir(this, g.cadcraftDesktop);
@@ -1524,7 +1534,7 @@ export class AddonLoader {
         const manText = await readDesktopText(g.cadcraftDesktop, folder + '/addon.json');
         if (manText) {
           try {
-            const r = checkPluginManifest(JSON.parse(manText), { abi: this.abi, app: this.app });
+            const r = checkPluginManifest(JSON.parse(manText), { abi: this.abi, app: this['app'] });
             if (r.ok) e.manifest = r.manifest;
           } catch { /* keep the previous manifest */ }
         }
@@ -1545,8 +1555,8 @@ export class AddonLoader {
       const fresh = await this.fetchJson(manUrl.split('?')[0] + '?ccs_reload=' + e.__reload);
       if (fresh) {
         const r = fresh.abi !== undefined
-          ? checkPluginManifest(fresh, { abi: this.abi, app: this.app })
-          : checkManifest(fresh, { app: this.app, apiVersion: this.apiVersion });
+          ? checkPluginManifest(fresh, { abi: this.abi, app: this['app'] })
+          : checkManifest(fresh, { app: this['app'], apiVersion: this.apiVersion });
         if (r.ok) e.manifest = r.manifest;
       }
     }

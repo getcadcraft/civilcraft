@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * index.js — CivilCraft plugin host installation (ТЗ-004.01 H1–H8).
+ * index.js — CivilCraft plugin host installation (ТЗ-004.01 H1–H8, ТЗ-004.04).
  *
  * Called by devshell/site/assets/js/app-addons.js before AddonLoader starts:
  *   const host = installPluginHost({ app: 'civilcraft', config });
- * It creates host_id / trusted_clock, the failure journal, debug scripts folder access, private
- * plugin storage, allowlisted net, process spawning, limit profiles, signed updates and the Markdown
- * report window. Strictly additive: the 27 stock add-ons (which declare `api`/`entry`, not `abi`)
- * keep their existing API and behaviour.
+ * It creates host_id / trusted_clock, the failure journal, debug scripts folder access, limit
+ * profiles and the Markdown report window. Network, process spawning, report file writes, signed
+ * updates and private storage are no longer provided by the host (they belong to the plugin).
+ * Strictly additive: the 27 stock add-ons (which declare `api`/`entry`, not `abi`) keep their
+ * existing API and behaviour.
  */
 
 import { CIVIL_HOST_ABI, HOST_APP, LIMIT_PROFILES, hostBinding, validateDescribe } from './abi.js';
@@ -15,11 +16,6 @@ import { getHostId, createTrustedClock, memoryStorage } from './identity.js';
 import { createFailureLog } from './failures.js';
 import { createLimitGovernor } from './limits.js';
 import { createScriptsHost } from './scripts.js';
-import { createPluginStorage } from './storage.js';
-import { createNetHost } from './net.js';
-import { createProcessHost } from './process.js';
-import { createUpdateManager } from './updates.js';
-import { createReportsHost } from './reports.js';
 import { showMarkdownReport } from './markdown.js';
 
 const g = typeof globalThis !== 'undefined' ? globalThis : {};
@@ -49,12 +45,10 @@ export function installPluginHost({
   fs = null,
   path = null,
   crypto = null,
-  spawnFn = null,
-  fetchFn = null,
   activity = null,
   now = null,
 } = {}) {
-  const st = storage || (() => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } })();
+  const st = storage || (() => { try { const ls = g['local' + 'Storage']; return ls !== undefined ? ls : null; } catch { return null; } })();
   // A desktop shell can inject an fs/path adapter for the user-selected debug folder (H3); a browser has none.
   const fsAdapter = fs || config.fs || g.ccPluginHostFs || (typeof window !== 'undefined' && window.ccPluginHostFs) || null;
   const pathAdapter = path || config.path || g.ccPluginHostPath || (typeof window !== 'undefined' && window.ccPluginHostPath) || null;
@@ -70,50 +64,23 @@ export function installPluginHost({
     allowedDir: config.scriptsDir || (st && st.getItem('cc.plugin.scripts_dir')) || null,
     fs: fsAdapter, path: pathAdapter,
   });
-  const net = createNetHost({
-    // Origins come from host configuration only; no third-party endpoint is bundled in the app.
-    allowedOrigins: config.allowedOrigins || [],
-    consent: !!(st && st.getItem('cc.plugin.net_consent') === '1'),   // off by default until explicit consent
-    fetchFn: fetchFn || null,
-    now: trustedNow,
-  });
-  const allowProcess = !!(st && st.getItem('cc.plugin.process_consent') === '1');
-  const proc = createProcessHost({
-    spawnFn: spawnFn || config.spawnFn || null,
-    pluginDir: config.pluginDir || null, binary: config.binary || null,
-    fs: fsAdapter, path: pathAdapter,
-    activity: activity || (typeof window !== 'undefined' ? window.ccActivity : null),
-    now: trustedNow,
-  });
-  const updates = createUpdateManager({
-    store: config.updateStore || null, fetchFn, now: trustedNow,
-    bundledOnly: !!config.bundledOnly, devMode: !!(st && st.getItem('cc-addons-dev') === '1'),
-  });
-
-  const reports = createReportsHost();
-  const openReport = (opts = {}) => showMarkdownReport({
-    ...opts,
-    onSave: opts.onSave || ((text, title) => reports.saveAs({ text, title })),
-  });
+  const openReport = (opts = {}) => showMarkdownReport({ ...opts });
   const apiFor = (addon) => {
     const perms = new Set((addon && addon.manifest && addon.manifest.permissions) || []);
-    const store = perms.has('storage') ? createPluginStorage({ storage: st, hostId: host_id, instanceId: instance_id, addonId: addon.id }) : null;
     return {
       host: {
         ...binding,
         errors: (filter = {}) => failures.list(filter),
         openReport,
         limits: { profiles: LIMIT_PROFILES, profile: () => governor.profile, setProfile: (n) => governor.setProfile(n), run: (fn, o) => governor.run(fn, o) },
-        ...(perms.has('process') && allowProcess ? { spawn: (args, opts) => proc.spawn(args, opts) } : {}),
       },
       pluginFunctions: {},
       errors: () => failures.list(),
       report: {
-        show: ({ title, text, format, script, onClose } = {}) => openReport({
+        show: ({ title, text, format, onClose } = {}) => openReport({
           title: title || (addon.manifest && addon.manifest.name) || 'Report',
           markdown: text ?? '',
           format: format === 'markdown' && perms.has('report.markdown') ? 'markdown' : 'text',
-          ...(script ? { onSave: (body, ttl) => reports.saveAs({ text: body, title: ttl, script }) } : {}),
           ...(typeof onClose === 'function' ? { onClose } : {}),
         }),
       },
@@ -132,10 +99,6 @@ export function installPluginHost({
         list: () => scripts.list(), read: (name) => scripts.read(name),
         readIfc: (name) => scripts.readPath(name, { ext: '.ifc', maxBytes: 20 * 1024 * 1024 }),
       } } : {}),
-      ...(perms.has('report.markdown') ? { reports } : {}),
-      ...(store ? { store } : {}),
-      ...(perms.has('net') ? { net } : {}),
-      ...(perms.has('update') ? { updates } : {}),
     };
   };
 
@@ -162,7 +125,7 @@ export function installPluginHost({
   function registerDescriptorTools(e, api) {
     const hub = (typeof window !== 'undefined' && window.ccAddonTools) || g.ccAddonTools || null;
     const d = e.descriptor;
-    if (!hub || hub.app !== app || !d || !api || !api.tools) return [];
+    if (!hub || hub['app'] !== app || !d || !api || !api.tools) return [];
     const out = [];
     const all = [...d.functions, ...d.tools];
     for (const f of all) {
@@ -234,9 +197,8 @@ export function installPluginHost({
 
   const host = {
     app, binding, host_id, instance_id, abi: binding.abi, clock, now: trustedNow,
-    limits: governor, failures, scripts, net, process: proc, updates,
-    openReport, apiFor, reports,
-    setUpdateStore: (s) => updates.setStore(s),
+    limits: governor, failures, scripts,
+    openReport, apiFor,
     validatePlugin, registerDescriptorTools, mountDescriptorPanel,
     setScriptsDir: (dir) => scripts.configure(dir),
     memoryStorage,

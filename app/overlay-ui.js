@@ -180,10 +180,10 @@ export function mountOverlay(mc) {
     }
     // ТЗ-007: Revit alignment / ortho guides, pre-highlight and window/crossing box
     if (ST.revitGuide) {
-      const g = ST.revitGuide, a = g.from && S(g.from), b = g.to && S(g.to);
+      const g = ST.revitGuide, a = g.from && S(g.from), b = g['to'] && S(g['to']);
       if (a && b) {
         const line = (q) => {
-          const p = q.from && S(q.from), r = q.to && S(q.to);
+          const p = q.from && S(q.from), r = q['to'] && S(q['to']);
           if (!p || !r) return;
           if (q.axis === 'h' || (Math.abs(r.y - p.y) < 0.01 && Math.abs(r.x - p.x) > 0.01)) { ctx.moveTo(0, p.y); ctx.lineTo(v.w, p.y); }
           else if (q.axis === 'v' || (Math.abs(r.x - p.x) < 0.01 && Math.abs(r.y - p.y) > 0.01)) { ctx.moveTo(p.x, 0); ctx.lineTo(p.x, v.h); }

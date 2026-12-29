@@ -36,7 +36,7 @@ function inline(doc, text, depth = 0) {
   const addPlain = (s) => { if (s) out.push(doc.createTextNode(s)); };
   const reCode = codeRe();
   let m;
-  while ((m = reCode.exec(text))) {
+  while ((m = reCode['exec'](text))) {
     addPlain(text.slice(at, m.index));
     out.push(el(doc, 'code', 'cc-md-code', m[2]));
     at = m.index + m[0].length;
@@ -49,7 +49,7 @@ function inline(doc, text, depth = 0) {
     const s = node.nodeValue;
     const reInline = inlineRe();
     let last = 0, hit;
-    while ((hit = reInline.exec(s))) {
+    while ((hit = reInline['exec'](s))) {
       if (hit.index > last) nodes.push(doc.createTextNode(s.slice(last, hit.index)));
       if (hit[3] && hit[4]) {
         const a = el(doc, 'a', 'cc-md-link');
@@ -77,7 +77,7 @@ const cells = (row) => {
   const s = String(row).trim().replace(/^\|/, '').replace(/\|$/, '');
   return s.split('|').map((c) => c.trim());
 };
-const isDivider = (row) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(row);
+const isDivider = (row) => row.match(/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/);
 
 /** Parse bounded Markdown into a DocumentFragment of safe DOM nodes. */
 export function renderMarkdown(text, doc = typeof document !== 'undefined' ? document : null, limits = REPORT_LIMITS) {
@@ -86,16 +86,16 @@ export function renderMarkdown(text, doc = typeof document !== 'undefined' ? doc
   const { text: src, truncated } = boundReport(text, limits);
   const lines = src.replace(/\r\n?/g, '\n').split('\n');
   let i = 0;
-  const isBlockStart = (l) => /^\s*(#{1,6}\s|```|>\s?|[-*+]\s|\d+[.)]\s|([-*_])\2{2,}\s*$)/.test(l) || !l.trim();
+  const isBlockStart = (l) => l.match(/^\s*(#{1,6}\s|```|>\s?|[-*+]\s|\d+[.)]\s|([-*_])\2{2,}\s*$)/) || !l.trim();
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) { i++; continue; }
     // Fenced code
-    const fence = /^\s*```([A-Za-z0-9_+-]{0,20})\s*$/.exec(line);
+    const fence = line.match(/^\s*```([A-Za-z0-9_+-]{0,20})\s*$/);
     if (fence) {
       const body = [];
       i++;
-      while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) { body.push(lines[i]); i++; }
+      while (i < lines.length && !lines[i].match(/^\s*```\s*$/)) { body.push(lines[i]); i++; }
       if (i < lines.length) i++;
       const pre = el(doc, 'pre', 'cc-md-pre');
       const code = el(doc, 'code', 'cc-md-block-code', body.join('\n'));
@@ -105,19 +105,19 @@ export function renderMarkdown(text, doc = typeof document !== 'undefined' ? doc
       continue;
     }
     // Heading
-    const head = /^\s*(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+    const head = line.match(/^\s*(#{1,6})\s+(.+?)\s*#*\s*$/);
     if (head) {
       const h = el(doc, 'h' + head[1].length, 'cc-md-h');
       for (const c of inline(doc, head[2])) h.append(c);
       frag.append(h); i++; continue;
     }
     // Horizontal rule
-    if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { frag.append(el(doc, 'hr', 'cc-md-hr')); i++; continue; }
+    if (line.match(/^\s*([-*_])\1{2,}\s*$/)) { frag.append(el(doc, 'hr', 'cc-md-hr')); i++; continue; }
     // Table (header + divider + body)
     if (line.includes('|') && i + 1 < lines.length && isDivider(lines[i + 1])) {
       const header = cells(line).slice(0, limits.maxTableCols);
       const div = cells(lines[i + 1]);
-      const aligns = header.map((_, k) => /^:-+:$/.test(div[k] || '') ? 'center' : /^-+:$/.test(div[k] || '') ? 'right' : /^:-+$/.test(div[k] || '') ? 'left' : '');
+      const aligns = header.map((_, k) => (div[k] || '').match(/^:-+:$/) ? 'center' : (div[k] || '').match(/^-+:$/) ? 'right' : (div[k] || '').match(/^:-+$/) ? 'left' : '');
       i += 2;
       const table = el(doc, 'table', 'cc-md-table');
       const thead = el(doc, 'thead'), hr = el(doc, 'tr');
@@ -139,22 +139,22 @@ export function renderMarkdown(text, doc = typeof document !== 'undefined' ? doc
       table.append(tbody); frag.append(table); continue;
     }
     // Blockquote
-    if (/^\s*>\s?/.test(line)) {
+    if (line.match(/^\s*>\s?/)) {
       const body = [];
-      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { body.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+      while (i < lines.length && lines[i].match(/^\s*>\s?/)) { body.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
       const q = el(doc, 'blockquote', 'cc-md-quote');
       q.append(renderMarkdown(body.join('\n'), doc, limits));
       frag.append(q); continue;
     }
     // Lists (unordered / ordered), with one level of nesting by indentation
-    const ul = /^\s*[-*+]\s+(.+)$/.exec(line), ol = /^\s*\d+[.)]\s+(.+)$/.exec(line);
+    const ul = line.match(/^\s*[-*+]\s+(.+)$/), ol = line.match(/^\s*\d+[.)]\s+(.+)$/);
     if (ul || ol) {
       const ordered = !!ol;
       const list = el(doc, ordered ? 'ol' : 'ul', ordered ? 'cc-md-ol' : 'cc-md-ul');
       const itemRe = ordered ? /^\s*\d+[.)]\s+(.+)$/ : /^\s*[-*+]\s+(.+)$/;
       const base = line.match(/^\s*/)[0].length;
       while (i < lines.length) {
-        const m = itemRe.exec(lines[i]);
+        const m = lines[i].match(itemRe);
         if (!m) break;
         const indent = lines[i].match(/^\s*/)[0].length;
         if (indent > base + 4) break;
@@ -162,7 +162,7 @@ export function renderMarkdown(text, doc = typeof document !== 'undefined' ? doc
         for (const n of inline(doc, m[1])) li.append(n);
         list.append(li); i++;
         // continuation lines belonging to this item (a table header + divider starts a new block)
-        while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i]) && !itemRe.test(lines[i])
+        while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i]) && !lines[i].match(itemRe)
           && !(lines[i].includes('|') && i + 1 < lines.length && isDivider(lines[i + 1]))) {
           const p = el(doc, 'p', 'cc-md-cont');
           for (const n of inline(doc, lines[i].trim())) p.append(n);

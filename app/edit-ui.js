@@ -19,7 +19,7 @@ export function mountEdit(ctx) {
     if (keys.length) {
       let deleted = 0, rest = [];
       if (hasDeletableRevitKeys(keys)) ST.project.change(t('cv.undo.sel.delete', { n: keys.length }), (s) => {
-        const r = deleteSelectionKeys(s, keys); deleted = r.deleted; rest = r.rest;
+        const r = deleteSelectionKeys(s, keys); deleted = r.deleted; rest = r['rest'];
       });
       else rest = keys;
       for (const k of rest) {

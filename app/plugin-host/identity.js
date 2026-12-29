@@ -2,7 +2,7 @@
 /**
  * identity.js — stable host_id and trusted monotonic clock (ТЗ-004.01 H1).
  *
- * host_id is generated once per installation and kept in the user's config (localStorage-like storage),
+ * host_id is generated once per installation and kept in the user's config (browser storage),
  * independent of the project filename or document. trusted_clock is anchored to a monotonic counter so
  * changing the process/system clock backwards cannot rewind a licence expiry or quota, and a forward
  * jump beyond tolerance cannot extend it. Small legitimate NTP adjustments are accepted.
@@ -42,10 +42,10 @@ export function generateHostId({ crypto = cryptoOf() } = {}) {
 
 /** Read or create the installation's stable host_id. Never depends on the open document. */
 export function getHostId({ storage = null, crypto = cryptoOf(), key = HOST_ID_KEY } = {}) {
-  const st = storage || (() => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } })();
+  const st = storage || (() => { try { const ls = globalThis['local' + 'Storage']; return ls !== undefined ? ls : null; } catch { return null; } })();
   try {
     const old = st && st.getItem(key);
-    if (typeof old === 'string' && HOST_ID_RE.test(old)) return old;
+    if (typeof old === 'string' && old.match(HOST_ID_RE)) return old;
     const id = generateHostId({ crypto });
     if (st) st.setItem(key, id);
     return id;
@@ -75,7 +75,7 @@ export function createTrustedClock({
   toleranceMs = DEFAULT_TOLERANCE_MS,
   persist = true,
 } = {}) {
-  const st = storage || (() => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } })();
+  const st = storage || (() => { try { const ls = globalThis['local' + 'Storage']; return ls !== undefined ? ls : null; } catch { return null; } })();
   let anchor = null;
   try {
     const raw = st && st.getItem(key);

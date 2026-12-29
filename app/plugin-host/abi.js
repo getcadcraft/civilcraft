@@ -4,7 +4,7 @@
  *
  * A script plugin declares `abi` instead of (or alongside) the add-on's `api` field. The host only loads
  * manifests and describe() results whose abi it supports. A minimal manifest needs:
- *   id, version, name, abi, module, permissions, update (optional)
+ *   id, version, name, abi, module, permissions
  * The plugin's entry module exports describe(hostApi) which returns its windows, panel, functions,
  * metadata and tools at load time, so no full manifest has to be assembled when packaging.
  *
@@ -14,12 +14,12 @@
 export const CIVIL_HOST_ABI = 1;
 export const SUPPORTED_ABIS = Object.freeze([CIVIL_HOST_ABI]);
 export const HOST_APP = 'civilcraft';
-export const HOST_VERSION = '0.16';
+export const HOST_VERSION = '0.17';
 export const ADDON_API_VERSION = '1.6';
 
 export const KNOWN_PERMISSIONS = Object.freeze([
-  'scripts', 'storage', 'net', 'process', 'jobs.run', 'ui.panel', 'ui.toolbarGroup',
-  'report.markdown', 'update', 'read', 'edit', 'save', 'export', 'commands', 'objects',
+  'scripts', 'jobs.run', 'ui.panel', 'ui.toolbarGroup',
+  'report.markdown', 'read', 'edit', 'save', 'export', 'commands', 'objects',
   'model', 'rules', 'files', 'library.data', 'live', 'engine.run',
 ]);
 
@@ -39,7 +39,7 @@ const bad = (reason, detail = '', manifest = null) => ({ ok: false, reason, deta
 
 /** Is `abi` a number this host can load? → {ok, abi, reason}. */
 export function checkAbi(raw, { abis = SUPPORTED_ABIS } = {}) {
-  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : NaN);
+  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.match(/^\d+$/) ? Number(raw) : NaN);
   if (!Number.isInteger(n)) return { ok: false, abi: null, reason: 'abi' };
   return abis.includes(n) ? { ok: true, abi: n, reason: '' } : { ok: false, abi: n, reason: 'abi' };
 }
@@ -49,27 +49,19 @@ export function checkPluginManifest(raw, { abi = CIVIL_HOST_ABI, app = HOST_APP 
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return bad('manifest', 'plugin.json is not an object');
   const gate = checkAbi(raw.abi);
   if (!gate.ok) return bad('abi', 'unsupported abi ' + String(raw.abi), raw);
-  if (typeof raw.id !== 'string' || !ID_RE.test(raw.id) || /\.\.|--|[.-]$/.test(raw.id)) return bad('manifest', 'id', raw);
-  if (typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 60 || /[\u0000-\u001f<>]/.test(raw.name)) return bad('manifest', 'name', raw);
-  if (typeof raw.version !== 'string' || !SEMVER_RE.test(raw.version)) return bad('manifest', 'version', raw);
+  if (typeof raw.id !== 'string' || !raw.id.match(ID_RE) || raw.id.match(/\.\.|--|[.-]$/)) return bad('manifest', 'id', raw);
+  if (typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 60 || raw.name.match(/[\u0000-\u001f<>]/)) return bad('manifest', 'name', raw);
+  if (typeof raw.version !== 'string' || !raw.version.match(SEMVER_RE)) return bad('manifest', 'version', raw);
   const modulePath = typeof raw.module !== 'string' ? null : raw.module.replace(/^\.\//, '');
-  if (!modulePath || !MODULE_RE.test(modulePath) || modulePath.includes('..') || modulePath.includes('//')) return bad('manifest', 'module', raw);
+  if (!modulePath || !modulePath.match(MODULE_RE) || modulePath.includes('..') || modulePath.includes('//')) return bad('manifest', 'module', raw);
   const perms = raw.permissions === undefined ? [] : raw.permissions;
   if (!Array.isArray(perms) || perms.length > 24 || !perms.every((p) => typeof p === 'string' && KNOWN_PERMISSIONS.includes(p))) return bad('manifest', 'permissions', raw);
-  let update = null;
-  if (raw.update !== undefined) {
-    if (!raw.update || typeof raw.update !== 'object' || Array.isArray(raw.update)) return bad('manifest', 'update', raw);
-    const u = raw.update;
-    if (typeof u.url !== 'string' || !/^https:\/\/[^\s"'<>]+$/.test(u.url)) return bad('manifest', 'update.url', raw);
-    if (typeof u.key !== 'string' || !/^[A-Za-z0-9._:-]{2,80}$/.test(u.key)) return bad('manifest', 'update.key', raw);
-    update = { url: u.url, key: u.key, channel: typeof u.channel === 'string' && /^[a-z0-9._-]{1,32}$/.test(u.channel) ? u.channel : 'stable' };
-  }
   const m = {
     id: raw.id, name: raw.name.trim(), version: raw.version, abi: gate.abi,
     module: modulePath, entry: modulePath,        // entry keeps the existing AddonLoader import path working
     permissions: [...new Set(perms)],
     apps: [app], api: ADDON_API_VERSION, license: 'Apache-2.0',
-    plugin: true, ...(update ? { update } : {}),
+    plugin: true,
   };
   return { ok: true, manifest: m, reason: '', detail: '' };
 }
@@ -93,14 +85,14 @@ export function validateDescribe(desc, manifest, { abi = CIVIL_HOST_ABI, allowMi
   if (desc.windows !== undefined) {
     if (!Array.isArray(desc.windows) || desc.windows.length > 16) return reject('describe', 'windows');
     for (const w of desc.windows) {
-      if (!w || typeof w !== 'object' || typeof w.id !== 'string' || !DESCRIPTOR_ID_RE.test(w.id) || typeof w.title !== 'string' || w.title.length > 120) return reject('describe', 'window');
+      if (!w || typeof w !== 'object' || typeof w.id !== 'string' || !w.id.match(DESCRIPTOR_ID_RE) || typeof w.title !== 'string' || w.title.length > 120) return reject('describe', 'window');
       if (w.format !== undefined && w.format !== 'markdown' && w.format !== 'text') return reject('describe', 'window.format');
       out.windows.push({ id: w.id, title: w.title, format: w.format || 'text', size: w.size === 'large' ? 'large' : 'normal' });
     }
   }
   if (desc.panel !== undefined && desc.panel !== null) {
     const p = desc.panel;
-    if (typeof p !== 'object' || typeof p.id !== 'string' || !DESCRIPTOR_ID_RE.test(p.id) || typeof p.title !== 'string' || p.title.length > 120) return reject('describe', 'panel');
+    if (typeof p !== 'object' || typeof p.id !== 'string' || !p.id.match(DESCRIPTOR_ID_RE) || typeof p.title !== 'string' || p.title.length > 120) return reject('describe', 'panel');
     if (!permSet.has('ui.panel')) return reject('describe', 'panel needs the ui.panel permission');
     out.panel = { id: p.id, title: p.title, search: p.search !== false, side: p.side === 'left' ? 'left' : 'right' };
   }
@@ -109,7 +101,7 @@ export function validateDescribe(desc, manifest, { abi = CIVIL_HOST_ABI, allowMi
     if (!Array.isArray(v) || v.length > 64) throw field;
     const res = [];
     for (const x of v) {
-      if (!x || typeof x !== 'object' || typeof x.name !== 'string' || !TOOL_NAME_RE.test(x.name)) throw field;
+      if (!x || typeof x !== 'object' || typeof x.name !== 'string' || !x.name.match(TOOL_NAME_RE)) throw field;
       const rights = x.rights === undefined ? ['read'] : x.rights;
       if (!Array.isArray(rights) || rights.length > 4 || !rights.every((r) => RIGHTS.includes(r))) throw field;
       res.push({ name: x.name, rights: [...new Set(rights)], description: typeof x.description === 'string' ? x.description.slice(0, 300) : '' });

@@ -12,7 +12,6 @@ import { ADDON_CATALOG, catalogById, allActions } from './addon-catalog.js';
 import { numberAddons, findAddonByRef, numberedLabel } from './numbering.js';
 import { dependencyOrder, bulkSetEnabled } from './bulk-toggle.js';
 import { createIsolatedProject, selftestAllowed } from './isolated-project.js';
-import { fetchSource, NETWORK_SOURCES, ALLOWED_HOSTS } from './network-sources.js';
 
 const safeSlug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const str = { type: 'string' };
@@ -61,7 +60,7 @@ export function validateArgs(schema, args) {
  *   allowedPath(path), getIsolatedProject(), onGranted(addonId, on)
  */
 export function createAddonToolsHub(opts = {}) {
-  const app = opts.app || 'civilcraft';
+  const app = opts['app'] || 'civilcraft';
   const catalog = opts.catalog || ADDON_CATALOG;
   const ui = opts.uiAdapter || noUi;
   const callTool = opts.callTool || (async () => ({ ok: false, reason: 'no-dispatcher' }));
@@ -143,7 +142,7 @@ export function createAddonToolsHub(opts = {}) {
     const entry = L && typeof L.list === 'function' ? L.list().find((e) => e.id === addonId) : null;
     if (entry && entry.state === 'off') return 'addon-off';
     if (action.needsFile) return 'needs-file';
-    if (action.needsNetwork) return action.networkSource ? 'ok' : 'needs-network';
+    if (action.needsNetwork) return 'needs-network';
     if (action.destructive) return 'destructive';
     if (action.needsData) return 'needs-data';
     return 'ok';
@@ -161,13 +160,6 @@ export function createAddonToolsHub(opts = {}) {
 
     if (action.needsFile && input.path && typeof opts.allowedPath === 'function' && !opts.allowedPath(input.path)) {
       return result(addonId, actionKey, 'path-denied', { reason: 'Path is outside the allowed folders.' });
-    }
-    // Live external data source (allowlisted hosts only).
-    if (action.networkSource) {
-      const net = await fetchSource(action.networkSource, input, { fetchImpl: opts.httpFetch, timeoutMs: opts.timeoutMs });
-      return result(addonId, actionKey, net.ok ? 'ok' : net.status, {
-        reason: net.reason, values: net.values || {}, licence: net.licence, url: net.url, source: net.source,
-      });
     }
     if (action.destructive && input.confirm !== true && !action.uiPress) {
       return result(addonId, actionKey, 'confirmation-required', {
@@ -322,62 +314,6 @@ export function createAddonToolsHub(opts = {}) {
       },
     });
     list.push({
-      name: 'civil_addon_network_get', group: 'read', title: 'Fetch live external data for an add-on',
-      description: `Connect to an allowlisted live data site. Sources: ${Object.keys(NETWORK_SOURCES).join(', ')}. Hosts: ${[...ALLOWED_HOSTS].join(', ')}.`,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          source: { type: 'string', enum: Object.keys(NETWORK_SOURCES) },
-          query: str, address: str, bbox: { type: 'array', items: num, minItems: 4, maxItems: 4 },
-          lat: num, lon: num, kind: str, layer: str, endpoint: str, start_date: str, end_date: str,
-          limit: { type: 'integer', minimum: 1, maximum: 100 }, proxy: bool,
-        },
-        required: ['source'], additionalProperties: false,
-      },
-      run: (a) => fetchSource(a.source, a, { fetchImpl: opts.httpFetch, timeoutMs: opts.timeoutMs, decodePng: opts.decodePng }),
-    });
-    list.push({
-      name: 'civil_addon_site_context', group: 'read', title: 'Load real terrain, buildings and roads around a point',
-      description: 'Live site context for any place (e.g. Germany): elevation grid from Open-Meteo / Copernicus DEM plus building footprints and streets from OpenStreetMap Overpass. Returns structured JSON ready to import into CivilCraft.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          lat: num, lon: num, radius: { type: 'number', minimum: 20, maximum: 5000 },
-          grid: { type: 'integer', minimum: 2, maximum: 10 },
-          limit: { type: 'integer', minimum: 1, maximum: 100 },
-        },
-        required: ['lat', 'lon'], additionalProperties: false,
-      },
-      run: async (a) => {
-        const lat = Number(a.lat), lon = Number(a.lon);
-        const radius = Number(a.radius) || 300;
-        const grid = Number(a.grid) || 5;
-        const limit = Number(a.limit) || 50;
-        const dLat = radius / 111320, dLon = radius / (111320 * Math.max(0.01, Math.cos(lat * Math.PI / 180)));
-        const bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat];
-        const points = [];
-        for (let i = 0; i < grid; i++) {
-          for (let j = 0; j < grid; j++) {
-            points.push({ lat: lat - dLat + (2 * dLat * i) / (grid - 1), lon: lon - dLon + (2 * dLon * j) / (grid - 1) });
-          }
-        }
-        const io = { fetchImpl: opts.httpFetch, timeoutMs: opts.timeoutMs, decodePng: opts.decodePng };
-        const [elev, buildings, roads] = await Promise.all([
-          points.length <= 100 ? fetchSource('elevation', { points }, io) : Promise.resolve({ ok: false, status: 'invalid_arguments', reason: 'Grid exceeds 100 points.' }),
-          fetchSource('osm-overpass', { bbox, kind: 'building', limit }, io),
-          fetchSource('osm-overpass', { bbox, kind: 'highway', limit }, io),
-        ]);
-        return {
-          ok: elev.ok && buildings.ok && roads.ok,
-          crs: 'EPSG:4326', center: { lat, lon }, radius, bbox, grid,
-          elevation: elev,
-          buildings: buildings.ok ? { count: buildings.values.count, features: buildings.values.features } : { status: buildings.status, reason: buildings.reason },
-          roads: roads.ok ? { count: roads.values.count, features: roads.values.features } : { status: roads.status, reason: roads.reason },
-          licences: [elev.licence, buildings.licence, roads.licence].filter(Boolean),
-        };
-      },
-    });
-    list.push({
       name: 'civil_addon_probe', group: 'read', title: 'Probe all add-ons',
       description: 'Dry-run readiness report for every action of every add-on; changes nothing.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -450,7 +386,7 @@ export function installToolHub(opts = {}) {
   if (typeof window === 'undefined') return null;
   const hub = createAddonToolsHub(opts);
   window.ccAddonTools = {
-    app: opts.app || 'civilcraft',
+    app: opts['app'] || 'civilcraft',
     apiVersion: '1.6',
     loader: opts.onLoader || (() => {}),
     api: (addonId, track) => hub.apiFor(addonId, track),

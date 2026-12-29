@@ -1889,7 +1889,7 @@
     var w = r.width || Math.min(832, window.innerWidth - 16);
     var h = r.height || Math.min(760, window.innerHeight - 16);
     dlg.style.left = Math.max(0, Math.round((window.innerWidth - w) / 2)) + 'px';
-    dlg.style.top = Math.max(0, Math.round((window.innerHeight - h) / 2)) + 'px';
+    dlg.style['top'] = Math.max(0, Math.round((window.innerHeight - h) / 2)) + 'px';
   }
   function open() {
     layout();
@@ -1903,7 +1903,7 @@
       if (typeof ResizeObserver === 'function') {
         var ro = new ResizeObserver(centerSettings);
         ro.observe(dlg);
-        setTimeout(function () { ro.disconnect(); }, 2000);
+        setTimeout(() => { ro.disconnect(); }, 2000);
       }
       whenOpen(centerSettings);
       openDone = null;

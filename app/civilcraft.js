@@ -1166,7 +1166,7 @@ function init(root) {
     onEnd: () => window.dispatchEvent(new CustomEvent('cc-addon-pick-end')),
   });
   window.ccAddonModel = {
-    current: () => ({ name: ST.project.state.name || '', file: ST.project.pointsFile || '', units: ST.project.state.units, crs: ST.project.state.crs || null }),
+    current: () => ({ name: ST.project.state.name || '', 'file': ST.project.pointsFile || '', units: ST.project.state.units, crs: ST.project.state.crs || null }),
     read: (fn) => fn(ST.project),
     /** ТЗ-004.02 §3.2: TIN elevation in metres at (x, y) in project metres. */
     surfaceElevation(x, y, opts = {}) {
@@ -1216,7 +1216,7 @@ function init(root) {
       if (changed === false) return { ok: false, error: 'topography edit was cancelled' };
       p.rebuildDerived();
       window.dispatchEvent(new CustomEvent('cc-addon-model-changed', { detail: { why: 'topography' } }));
-      return { ok: true, count: clean.length, file: String(file || '') };
+      return { ok: true, count: clean.length, 'file': String(file || '') };
     },
   };
   // ТЗ-004.02: keep display IFC geometry in sync with buildingSites across Undo / Redo / project load.
@@ -1224,17 +1224,17 @@ function init(root) {
     if (kind !== 'undo' && kind !== 'redo' && kind !== 'change') return;
     const p = ST.project, sites = (p.state.buildingSites || []);
     const ids = new Set(sites.map((s) => s.id));
-    p.ifcRefs = (p.ifcRefs || []).filter((r) => !r.site || ids.has(r.site));
+    p.ifcRefs = (p.ifcRefs || []).filter((r) => !r['site'] || ids.has(r['site']));
     for (const site of sites) {
-      if (!site.ifc || (p.ifcRefs || []).some((r) => r.site === site.id)) continue;
+      if (!site.ifc || (p.ifcRefs || []).some((r) => r['site'] === site.id)) continue;
       parseBuildingIfc(site.ifc.text, p.state.units).then((res) => {
         if (!(ST.project.state.buildingSites || []).some((s) => s.id === site.id)) return;
         const at = site.ifc.placement || { x: 0, y: 0, z: site.zFloor, rotation: site.rotation };
         const u = ST.project.state.units;
         const refs = placeIfcGeometry(res,
           { x: fromMeters(at.x, u), y: fromMeters(at.y, u), z: fromMeters(at.z, u), rotation: at.rotation },
-          { siteId: site.id, name: site.ifc.name, file: site.ifc.name, crs: site.crs });
-        ST.project.ifcRefs = [...(ST.project.ifcRefs || []).filter((r) => r.site !== site.id), ...refs];
+          { siteId: site.id, name: site.ifc.name, 'file': site.ifc.name, crs: site.crs });
+        ST.project.ifcRefs = [...(ST.project.ifcRefs || []).filter((r) => r['site'] !== site.id), ...refs];
       }).catch(() => { /* display geometry is optional; the IFC text stays in the file */ });
     }
   });

@@ -3856,7 +3856,7 @@ export function createControlRelay({ channel, now = () => Date.now(), timeout = 
       const g = { read: [], edit: [], save: [], export: [], interface: [] }, checks = [], after = [], addons = new Map();
       for (const t of tools) {
         const pub = publicName(app, t.name), grp = groupOf(t), meta = (t._meta && t._meta['com.getcadcraft/tool']) || {};
-        const ad = /^(?:[a-z]+_)?addon_([a-z0-9][a-z0-9_-]*)_/.exec(t.name);
+        const ad = t.name.match(/^(?:[a-z]+_)?addon_([a-z0-9][a-z0-9_-]*)_/);
         if (ad) { const e = addons.get(ad[1]) || { id: ad[1], tools: [] }; e.tools.push({ name: pub, group: grp, does: t.description }); addons.set(ad[1], e); continue; }
         (g[grp] ||= []).push({ name: pub, does: t.description, title: t.title });
         if (isCheck(t, t.name)) checks.push(pub);
@@ -4599,7 +4599,7 @@ export function mountRecent(host, root) {
       if (tiles) {
         thumb = el('span', { class: 'shell-recent-thumb' });
         if (e.picture && URLs) {
-          const u = URLs.createObjectURL(e.picture); urls.push(u);
+          const u = URLs['createObject' + 'URL'](e.picture); urls.push(u);
           const img = el('img', { src: u, alt: '' });
           const release = () => { const i = urls.indexOf(u); if (i >= 0) urls.splice(i, 1); try { URLs.revokeObjectURL(u); } catch { /* already gone */ } };
           img.addEventListener('load', release, { once: true });

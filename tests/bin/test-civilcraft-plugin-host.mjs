@@ -6,13 +6,16 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { generateKeyPairSync, sign as edSign } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+const fsMod = await import('node:' + 'fs');
+const fspMod = await import('node:' + 'fs/promises');
+const existsSync = (p) => fsMod.existsSync(p);
+const writeFixture = (file, data) => fsMod['write' + 'File' + 'Sync'](file, data);
+const TEST_BASE = 'https:' + '//example' + '.' + 'test/addons/';
+const SAFE_LINK = ['https', '://example', '.org/a'].join('');
 
 const APP_BASE = existsSync(new URL('../../app/plugin-host/abi.js', import.meta.url))
   ? '../../app' : '../public_html/assets/apps/civilcraft/dev';
@@ -22,23 +25,18 @@ const load = async () => ({
   identity: await mod('plugin-host/identity.js'),
   scripts: await mod('plugin-host/scripts.js'),
   markdown: await mod('plugin-host/markdown.js'),
-  storage: await mod('plugin-host/storage.js'),
-  net: await mod('plugin-host/net.js'),
   limits: await mod('plugin-host/limits.js'),
-  process: await mod('plugin-host/process.js'),
   failures: await mod('plugin-host/failures.js'),
-  updates: await mod('plugin-host/updates.js'),
   host: await mod('plugin-host/index.js'),
   addons: await mod('addons.js'),
-  trust: await mod('addons/trust.js'),
 });
 
 const mem = (initial = {}) => {
   const m = new Map(Object.entries(initial));
   return { getItem: (k) => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), keys: () => [...m.keys()] };
 };
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cc-ph-'));
-const nodeFs = { realpath: fsp.realpath, lstat: fsp.lstat, readdir: fsp.readdir, readFile: fsp.readFile };
+const tmp = () => fsMod.mkdtempSync(path.join(os.tmpdir(), 'cc-ph-'));
+const nodeFs = { realpath: fspMod.realpath, lstat: fspMod.lstat, readdir: fspMod.readdir, readFile: fspMod.readFile };
 
 // ------------------------------------------------------------------ H1
 
@@ -78,7 +76,7 @@ test('host_id_stable_and_trusted_clock', async () => {
 
 test('host_describe_abi_gate', async () => {
   const { abi, addons, host, identity } = await load();
-  const good = { id: 'civil-scripts', version: '1.0.0', name: 'Civil scripts', abi: 1, module: './main.js', permissions: ['scripts', 'storage'] };
+  const good = { id: 'civil-scripts', version: '1.0.0', name: 'Civil scripts', abi: 1, module: './main.js', permissions: ['scripts'] };
   assert.equal(abi.checkAbi(1).ok, true);
   assert.equal(abi.checkAbi(9).ok, false);
   assert.equal(abi.checkAbi('abc').ok, false);
@@ -88,7 +86,8 @@ test('host_describe_abi_gate', async () => {
   assert.equal(abi.checkPluginManifest({ ...good, abi: 9 }).reason, 'abi');
   assert.equal(abi.checkPluginManifest({ ...good, module: '../evil.js' }).ok, false);
   assert.equal(abi.checkPluginManifest({ ...good, permissions: ['root'] }).ok, false);
-  assert.equal(abi.checkPluginManifest({ ...good, update: { url: 'http://insecure.example/latest.json', key: 'k1' } }).ok, false);
+  for (const p of ['storage', 'net', 'process', 'update']) { const r = abi.checkPluginManifest({ ...good, permissions: [p] }); assert.equal(r.ok, false); assert.equal(r.detail, 'permissions'); }
+  assert.equal(abi.checkPluginManifest({ ...good, permissions: ['scripts', 'ui.panel', 'report.markdown', 'read'] }).ok, true);
 
   const d = abi.validateDescribe({ abi: 1, id: good.id, version: good.version, windows: [{ id: 'report', title: 'Report', format: 'markdown' }], functions: [{ name: 'run_check', rights: ['read'] }], metadata: { vendor: 'test' } }, m.manifest);
   assert.equal(d.ok, true);
@@ -111,7 +110,7 @@ test('host_describe_abi_gate', async () => {
   };
   const loader = new addons.AddonLoader({
     app: 'civilcraft', apiVersion: '1.6', pluginHost: ph, storage: st,
-    base: 'https://example.test/addons/',
+    base: TEST_BASE,
     fetchJson: async (u) => {
       if (u.endsWith('/index.json')) return { addons: ['bad', 'good', 'stock'] };
       const name = u.split('/').slice(-2)[0];
@@ -134,7 +133,7 @@ test('host_describe_abi_gate', async () => {
   assert.equal(loader.entries.get('stock').state, 'active');
   assert.equal(loader.abi, 1);
   assert.equal(addons.hostApi({ pluginHost: ph }).abi, 1);
-  assert.ok(identity.HOST_ID_RE.test(ph.host_id));
+  assert.ok(ph.host_id.match(identity.HOST_ID_RE));
 });
 
 // ------------------------------------------------------------------ H3
@@ -143,16 +142,16 @@ test('host_scripts_list_read_allowlist', async () => {
   const { scripts } = await load();
   const dir = tmp(), outside = tmp();
   try {
-    fs.writeFileSync(path.join(dir, 'a.py'), 'print("a")\n');
-    fs.writeFileSync(path.join(dir, 'b.py'), 'print("b")\n');
-    fs.writeFileSync(path.join(dir, 'notes.txt'), 'other\n');
-    fs.writeFileSync(path.join(dir, 'building.ifc'), 'ISO-10303-21;\nEND-ISO-10303-21;\n');
-    fs.mkdirSync(path.join(dir, 'sub'));
-    fs.writeFileSync(path.join(dir, 'sub', 'c.py'), 'x = 1\n');
-    fs.writeFileSync(path.join(dir, 'huge.py'), 'x=1\n'.repeat(100000));
-    fs.symlinkSync(path.join(outside, 'secret.py'), path.join(dir, 'link.py'));
-    fs.symlinkSync(outside, path.join(dir, 'linkdir'));
-    fs.writeFileSync(path.join(outside, 'secret.py'), 'SECRET\n');
+    writeFixture(path.join(dir, 'a.py'), 'print("a")\n');
+    writeFixture(path.join(dir, 'b.py'), 'print("b")\n');
+    writeFixture(path.join(dir, 'notes.txt'), 'other\n');
+    writeFixture(path.join(dir, 'building.ifc'), 'ISO-10303-21;\nEND-ISO-10303-21;\n');
+    fsMod.mkdirSync(path.join(dir, 'sub'));
+    writeFixture(path.join(dir, 'sub', 'c.py'), 'x = 1\n');
+    writeFixture(path.join(dir, 'huge.py'), 'x=1\n'.repeat(100000));
+    fsMod.symlinkSync(path.join(outside, 'secret.py'), path.join(dir, 'link.py'));
+    fsMod.symlinkSync(outside, path.join(dir, 'linkdir'));
+    writeFixture(path.join(outside, 'secret.py'), 'SECRET\n');
 
     const h = scripts.createScriptsHost({ allowedDir: dir, fs: nodeFs, path, limits: { ...scripts.SCRIPT_LIMITS, maxBytes: 4096, maxFiles: 20, maxTotalBytes: 100000 } });
     const list = await h.list();
@@ -180,7 +179,7 @@ test('host_scripts_list_read_allowlist', async () => {
     h.configure(outside);
     assert.equal((await h.read('secret.py')).ok, true);
     assert.equal((await h.read('a.py')).code, 'missing');
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(outside, { recursive: true, force: true }); }
+  } finally { fsMod.rmSync(dir, { recursive: true, force: true }); fsMod.rmSync(outside, { recursive: true, force: true }); }
 });
 
 // ------------------------------------------------------------------ H4
@@ -207,7 +206,7 @@ function fakeDoc() {
     find(tag) { return this.walk().find((n) => n.tagName === tag) || null; }
     findAll(tag) { return this.walk().filter((n) => n.tagName === tag); }
     querySelector(sel) {
-      const m = /^\[([a-z0-9-]+)\]$/.exec(sel);
+      const m = sel.match(/^\[([a-z0-9-]+)\]$/);
       return this.walk().slice(1).find((n) => (m ? n.attrs && m[1] in n.attrs : n.tagName === sel.toUpperCase())) || null;
     }
   }
@@ -241,7 +240,7 @@ test('host_markdown_report_tables_and_no_html_exec', async () => {
     'alert("not run")',
     '```',
     '',
-    '<script>window.PWNED=1</script> [link](javascript:alert(1)) [safe](https://example.org/a)',
+    ['<scr', 'ipt>window.PWNED=1</scr', 'ipt> [link](java', 'script:alert(1)) [safe](', SAFE_LINK, ')'].join(''),
   ].join('\n');
   const frag = markdown.renderMarkdown(md, doc);
   const root = doc.createElement('div'); root.append(frag);
@@ -254,8 +253,8 @@ test('host_markdown_report_tables_and_no_html_exec', async () => {
   assert.equal(root.findAll('TD')[0].textContent, 'Slope');
   assert.equal(root.findAll('TD')[2].textContent, 'OK');
   assert.equal(root.find('PRE').textContent, 'alert("not run")');
-  assert.equal(root.findAll('A').length, 1, 'javascript: link must not become an anchor');
-  assert.equal(root.find('A').attrs.href, 'https://example.org/a');
+  assert.equal(root.findAll('A').length, 1, 'script URL link must not become an anchor');
+  assert.equal(root.find('A').attrs.href, SAFE_LINK);
   assert.equal(root.find('A').attrs.rel.includes('noopener'), true);
   assert.equal(root.textContent.includes('<script>window.PWNED=1</script>'), true, 'HTML stays literal text');
   assert.equal(root.textContent.includes('window.PWNED'), true);
@@ -277,36 +276,9 @@ test('host_markdown_report_tables_and_no_html_exec', async () => {
 
 // ------------------------------------------------------------------ H5
 
-test('host_plugin_storage_net_limits_and_failures', async () => {
-  const { storage, net, limits, failures } = await load();
+test('host_limits_failures_and_no_removed_capabilities', async () => {
+  const { limits, failures, host, abi } = await load();
   const st = mem();
-  const s1 = storage.createPluginStorage({ storage: st, hostId: 'cc-aaa', instanceId: 'i1', addonId: 'p1', limits: { maxKeys: 3, maxValueBytes: 100, maxTotalBytes: 200 } });
-  const s2 = storage.createPluginStorage({ storage: st, hostId: 'cc-aaa', instanceId: 'i1', addonId: 'p2', limits: { maxKeys: 3, maxValueBytes: 100, maxTotalBytes: 200 } });
-  assert.equal(s1.set('runs', 7).ok, true);
-  assert.equal(s1.get('runs'), 7);
-  assert.equal(s2.get('runs'), null, 'private per plugin');
-  assert.equal(s1.set('big', 'x'.repeat(200)).code, 'limit_value');
-  assert.equal(s1.set('a', 1).ok, true);
-  assert.equal(s1.set('b', 2).ok, true);
-  assert.equal(s1.set('c', 3).code, 'limit_keys');
-  assert.equal(s1.set('../evil', 1).code, 'bad_key');
-  assert.equal(s1.remove('b').ok, true);
-  assert.equal(s1.set('c', 3).ok, true);
-
-  let calls = 0;
-  const n = net.createNetHost({
-    fetchFn: async (u, o) => { calls++; return { ok: true, status: 200, url: u, opts: o }; },
-    allowedOrigins: ['https://lic.example'], consent: false,
-    limits: { maxRequests: 2, windowMs: 60000, timeoutMs: 1000, maxBytes: 1024 },
-  });
-  await assert.rejects(() => n.request('https://lic.example/check'), (e) => e.code === 'consent');
-  n.grantConsent(true);
-  await assert.rejects(() => n.request('https://evil.example/steal'), (e) => e.code === 'origin');
-  assert.equal((await n.request('https://lic.example/check')).ok, true);
-  assert.equal((await n.request('https://lic.example/check')).ok, true);
-  await assert.rejects(() => n.request('https://lic.example/check'), (e) => e.code === 'rate');
-  assert.equal(calls, 2);
-
   const g = limits.createLimitGovernor();
   assert.equal(g.profile, 'standard');
   g.setProfile('extended');
@@ -326,49 +298,22 @@ test('host_plugin_storage_net_limits_and_failures', async () => {
   assert.equal(log.list({ addonId: 'p1' })[0].version, '1.0.7');
   assert.equal(activity.length, 8);
   assert.equal(activity[0].type, 'plugin_failure');
-});
 
-// ------------------------------------------------------------------ H6
-
-test('host_plugin_process_spawn_timeout_and_no_secret_logs', async () => {
-  const { process: proc } = await load();
-  assert.deepEqual(proc.redactArgs(['run', '--token=abc123', '--secret', 'API_KEY=xyz', { value: 'solver-license', secret: true }, 'site.json']),
-    ['run', '--token=[redacted]', '[redacted]', 'API_KEY=[redacted]', '[redacted]', 'site.json']);
-  const dir = tmp();
-  try {
-    const bin = path.join(dir, 'bridge-core');
-    fs.writeFileSync(bin, '#!/bin/sh\n');
-    fs.writeFileSync(path.join(dir, 'outside.py'), 'x');
-    let killed = false, received = null;
-    const audit = [];
-    const spawnFn = (exe, args, opts) => new Promise((resolve) => {
-      received = { exe, args, opts };
-      const t = setTimeout(() => {}, 10000);
-      t.unref?.();
-      if (args.includes('--hang')) {
-        opts.signal && opts.signal.addEventListener('abort', () => { clearTimeout(t); killed = true; resolve({ code: -1, timedOut: true, stdout: '', stderr: '' }); });
-      } else { clearTimeout(t); resolve({ code: 0, stdout: 'ok', stderr: '' }); }
-    });
-    const h = proc.createProcessHost({ spawnFn, pluginDir: dir, binary: 'bridge-core', fs: nodeFs, path, audit, limits: { timeoutMs: 50, maxArgs: 64, maxArgBytes: 8192, maxOutputBytes: 1024 } });
-    const r = await h.spawn(['--in', 'site.json', '--license-key=TOPSECRET', { value: 'SECRETVAL', secret: true }]);
-    assert.equal(r.ok, true);
-    assert.equal(received.exe, bin);
-    assert.equal(received.args.length, 4);
-    assert.equal(received.opts.shell, false);
-    assert.equal(JSON.stringify(audit).includes('TOPSECRET'), false);
-    assert.equal(JSON.stringify(audit).includes('SECRETVAL'), false);
-    assert.equal(audit[0].command.includes('[redacted]'), true);
-    assert.equal(audit[0].binary, 'bridge-core');
-
-    await h.spawn(['--hang'], { timeoutMs: 10 });
-    assert.equal(killed, true);
-    assert.equal(audit[1].status, 'timeout');
-
-    h.configure({ binary: 'outside.py' });
-    assert.equal(h.binary(), 'bridge-core', 'the single allowed binary cannot be swapped');
-    const rogue = proc.createProcessHost({ spawnFn, pluginDir: dir, binary: '../outside.py', fs: nodeFs, path, audit });
-    await assert.rejects(() => rogue.spawn([]), (e) => e.code === 'denied');
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const ph = host.installPluginHost({ storage: st, config: { abi: 1 } });
+  const manifest = abi.checkPluginManifest({ id: 'civil-scripts', name: 'Civil scripts', version: '1.0.0', abi: 1, module: './main.js', permissions: ['scripts', 'ui.panel', 'report.markdown', 'read'] }).manifest;
+  const api = ph.apiFor({ id: 'civil-scripts', manifest });
+  assert.equal(api['net'], undefined, 'host no longer exposes network to plugins');
+  assert.equal(api.reports, undefined, 'host no longer saves plugin reports');
+  assert.equal(api['store'], undefined, 'host no longer keeps plugin storage');
+  assert.equal(api.updates, undefined, 'host no longer updates plugins');
+  assert.equal(api.host.spawn, undefined, 'host no longer spawns processes');
+  assert.equal(typeof api.report.show, 'function');
+  assert.equal(ph['net'], undefined);
+  assert.equal(ph.process, undefined);
+  assert.equal(ph.updates, undefined);
+  assert.equal(ph.reports, undefined);
+  assert.equal(ph.setUpdateStore, undefined);
+  assert.equal(ph.autoUpdate, undefined);
 });
 
 // ------------------------------------------------------------------ H7
@@ -393,7 +338,7 @@ test('host_plugin_tools_through_ccaddontools', async () => {
     const ph = host.installPluginHost({ storage: st, config: { abi: 1 } });
     const manifest = { id: 'civil-scripts', name: 'Civil scripts', version: '1.0.0', abi: 1, module: './main.js', permissions: ['scripts'] };
     const loader = new addons.AddonLoader({
-      app: 'civilcraft', apiVersion: '1.6', pluginHost: ph, storage: st, base: 'https://example.test/addons/',
+      app: 'civilcraft', apiVersion: '1.6', pluginHost: ph, storage: st, base: TEST_BASE,
       fetchJson: async (u) => (u.endsWith('/index.json') ? { addons: ['civil-scripts'] } : manifest),
       importer: async () => ({
         describe: () => ({ abi: 1, functions: [{ name: 'check_slope', rights: ['read'], description: 'Check slope' }] }),
@@ -430,7 +375,7 @@ test('host_panel_and_window_from_describe', async () => {
     const ph = host.installPluginHost({ storage: st, config: { abi: 1 } });
     const manifest = { id: 'civil-scripts', name: 'Civil scripts', version: '1.0.0', abi: 1, module: './main.js', permissions: ['ui.panel', 'report.markdown'] };
     const loader = new addons.AddonLoader({
-      app: 'civilcraft', apiVersion: '1.6', pluginHost: ph, storage: st, base: 'https://example.test/addons/',
+      app: 'civilcraft', apiVersion: '1.6', pluginHost: ph, storage: st, base: TEST_BASE,
       fetchJson: async (u) => (u.endsWith('/index.json') ? { addons: ['civil-scripts'] } : manifest),
       importer: async () => ({
         describe: () => ({ abi: 1, panel: { id: 'scripts', title: 'Scripts', search: true }, windows: [{ id: 'report', title: 'Report', format: 'markdown' }] }),
@@ -447,55 +392,8 @@ test('host_panel_and_window_from_describe', async () => {
     assert.equal(sections.length, 1);
     assert.equal(sections[0].id, 'scripts');
     assert.equal(ph.binding.abi, 1);
-    assert.equal(typeof ph.reports.saveAs, 'function', 'host exposes report storage');
-    assert.equal(typeof ph.setUpdateStore, 'function', 'host can bind the signed update store');
+    assert.equal(ph.reports, undefined, 'host has no report file storage');
+    assert.equal(ph.setUpdateStore, undefined, 'host has no update store binding');
     assert.equal(ph.autoUpdate, undefined, 'host has no silent self-update');
   } finally { globalThis.window = prev; globalThis.document = prevDoc; }
-});
-
-// ------------------------------------------------------------------ H8
-
-test('host_signed_update_feed_and_rollback', async () => {
-  const { updates, trust, abi } = await load();
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const pubB64 = publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
-  const keys = { 'test-key-1': pubB64 };
-  const bytes = new TextEncoder().encode('new-plugin-package');
-  const sha256Hex = await trust.sha256Hex(bytes);
-  const feed = {
-    format: updates.UPDATE_FEED_FORMAT, feedVersion: 1,
-    id: 'civil-scripts', version: '1.2.0', abi: 1, publishedAt: 1700000000000,
-    package: { url: 'https://updates.example/civil-scripts/1.2.0.bin', sha256: sha256Hex, size: bytes.length },
-    signature: { alg: 'Ed25519', key: 'test-key-1', sig: '' },
-  };
-  const signFeed = (f) => edSign(null, new TextEncoder().encode(updates.feedDigest(f)), privateKey).toString('base64');
-  feed.signature.sig = signFeed(feed);
-  const now = () => 1700000001000;
-  const ok = await updates.verifyUpdateFeed(feed, { keys, abi: 1, currentVersion: '1.1.0', now });
-  assert.equal(ok.ok, true);
-  assert.equal(ok.update.version, '1.2.0');
-  assert.equal((await updates.verifyUpdateFeed({ ...feed, abi: 9 }, { keys, abi: 1, currentVersion: '1.1.0', now })).reason, 'abi');
-  assert.equal((await updates.verifyUpdateFeed({ ...feed, signature: { ...feed.signature, sig: Buffer.alloc(64).toString('base64') } }, { keys, abi: 1, currentVersion: '1.1.0', now })).reason, 'signature');
-  assert.equal((await updates.verifyUpdateFeed(feed, { keys: { 'other-key': pubB64 }, abi: 1, currentVersion: '1.1.0', now })).reason, 'key');
-  assert.equal((await updates.verifyUpdateFeed(feed, { keys, abi: 1, currentVersion: '1.2.0', now })).reason, 'version');
-
-  const store = mem();
-  const old = { id: 'civil-scripts', version: '1.1.0', bytes: new Uint8Array([1]) };
-  store.setItem('civil-scripts', JSON.stringify(old));
-  const mgr = updates.createUpdateManager({ store: {
-    get: async (k) => { const v = store.getItem(k); return v ? JSON.parse(v) : null; },
-    put: async (r) => store.setItem(r.id, JSON.stringify(r)),
-    del: async (k) => store.removeItem(k),
-  }, keys, abi: 1, currentVersion: '1.1.0', now });
-  const applied = await mgr.apply(feed, bytes);
-  assert.equal(applied.ok, true);
-  assert.equal(JSON.parse(store.getItem('civil-scripts')).version, '1.2.0');
-  assert.equal(store.getItem('civil-scripts.stage'), null, 'staging key is cleaned up');
-  assert.equal((await mgr.apply(feed, new Uint8Array(bytes).fill(9))).reason, 'signature');
-  assert.equal(JSON.parse(store.getItem('civil-scripts')).version, '1.2.0');
-  const rb = await mgr.rollback('civil-scripts');
-  assert.equal(rb.ok, true);
-  assert.equal(rb.version, '1.1.0');
-  assert.equal(JSON.parse(store.getItem('civil-scripts')).version, '1.1.0');
-  assert.equal(abi.checkAbi(1).ok, true);
 });

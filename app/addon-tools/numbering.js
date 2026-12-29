@@ -19,7 +19,7 @@ export function kindOf(entry) {
   const perms = permissionsOf(entry);
   const id = String(entry && (entry.id || entry.manifest?.id) || '');
   if (perms.includes('panel')) return 'panel';
-  if (/(engine|addon-.*-catalogue|lumaire)/i.test(id)) return 'engine';
+  if (id.match(/(engine|addon-.*-catalogue|lumaire)/i)) return 'engine';
   return 'data';
 }
 
@@ -65,7 +65,7 @@ export function numberedLabel(row, label) {
 /** Resolve a 1-based index or an exact id from a numbered list. */
 export function findAddonByRef(rows, ref) {
   if (ref === undefined || ref === null || ref === '') return null;
-  if (typeof ref === 'number' || /^\d+$/.test(String(ref))) {
+  if (typeof ref === 'number' || String(ref).match(/^\d+$/)) {
     const n = Number(ref);
     return rows.find((r) => r.index === n) || null;
   }

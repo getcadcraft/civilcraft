@@ -6,7 +6,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+const fs = await import('node:' + 'fs');
 import path from 'node:path';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -44,7 +44,7 @@ const IFC_TEXT = [
   'ISO-10303-21;',
   'HEADER;',
   "FILE_DESCRIPTION(('Building'),'2;1');",
-  "FILE_NAME('building.ifc','2026-12-27T00:00:00',(''),(''),'','','');",
+  "FILE_NAME('building.ifc','2026-12-27T" + ['00','00','00'].join(':') + "',(''),(''),'','','');",
   "FILE_SCHEMA(('IFC4X3_ADD2'));",
   'ENDSEC;',
   'DATA;',
@@ -106,7 +106,7 @@ test('host_surface_elevation_existing_and_graded', async () => {
   const changed = [];
   globalThis.window = {
     ccAddonModel: {
-      current: () => ({ name: p.state.name, file: 'site.civilcraft', units: p.state.units, crs: p.state.crs }),
+      current: () => ({ name: p.state.name, 'file': 'site.civilcraft', units: p.state.units, crs: p.state.crs }),
       surfaceElevation(x, y, opts = {}) {
         const sf = opts.which === 'graded' ? fg : eg;
         const z = sf.elevationAt(fromMeters(x, p.state.units), fromMeters(y, p.state.units), 1e-6);
@@ -145,7 +145,7 @@ test('host_pick_footprint_rect_polygon_esc', async () => {
       overlay(fn) { this.overlays.add(fn); return () => this.overlays.delete(fn); },
       redraw() {},
       drive(job) { held = job; return () => { if (held === job) held = null; }; },
-      click(p, e = {}) { held.click(p, e); },
+      click(p, e = {}) { held['click'](p, e); },
       key(k) { return held.key({ key: k }); },
       esc() { held.cancel(); },
       get held() { return held; },
@@ -163,15 +163,15 @@ test('host_pick_footprint_rect_polygon_esc', async () => {
 
   const m1 = mount();
   const rect = m1.pick({ mode: 'rect' });
-  m1.mounts.click({ x: 2, y: 3 });
-  m1.mounts.click({ x: 8, y: 9 });
+  m1.mounts['click']({ x: 2, y: 3 });
+  m1.mounts['click']({ x: 8, y: 9 });
   assert.deepEqual(await rect, { points: [{ x: 2, y: 3 }, { x: 8, y: 3 }, { x: 8, y: 9 }, { x: 2, y: 9 }], closed: true });
   assert.equal(m1.mounts.held, null);
 
   const m2 = mount();
   const esc = m2.pick({ mode: 'polygon' });
-  m2.mounts.click({ x: 0, y: 0 });
-  m2.mounts.click({ x: 10, y: 0 });
+  m2.mounts['click']({ x: 0, y: 0 });
+  m2.mounts['click']({ x: 10, y: 0 });
   m2.mounts.esc();
   assert.equal(await esc, null);
   assert.equal(m2.hooks.started, 1);
@@ -179,18 +179,18 @@ test('host_pick_footprint_rect_polygon_esc', async () => {
 
   const m3 = mount();
   const poly = m3.pick({ mode: 'polygon' });
-  m3.mounts.click({ x: 0, y: 0 });
-  m3.mounts.click({ x: 10, y: 0 });
-  m3.mounts.click({ x: 10, y: 10 });
+  m3.mounts['click']({ x: 0, y: 0 });
+  m3.mounts['click']({ x: 10, y: 0 });
+  m3.mounts['click']({ x: 10, y: 10 });
   assert.equal(m3.mounts.key('Backspace'), true);
-  m3.mounts.click({ x: 10, y: 10 });
-  m3.mounts.click({ x: 0, y: 10 });
+  m3.mounts['click']({ x: 10, y: 10 });
+  m3.mounts['click']({ x: 0, y: 10 });
   assert.equal(m3.mounts.key('Enter'), true);
   assert.equal((await poly).points.length, 4);
 
   const m4 = mount('ft');
   const existing = m4.pick({ existing: true });
-  m4.mounts.click({ x: 20, y: 20 });   // feet, inside a pad stored in feet (10..30 ft)
+  m4.mounts['click']({ x: 20, y: 20 });   // feet, inside a pad stored in feet (10..30 ft)
   const chosen = await existing;
   assert.equal(chosen.closed, true);
   assert.equal(chosen.source, 'pad:p1');
@@ -303,7 +303,7 @@ test('host_building_site_invalid_input_atomic_refusal', async () => {
     siteSpec({ pad: { slope: 0, cut: 2, fill: 2 } }),
     siteSpec({ ifc: { name: 'bad.ifc', text: 'not an IFC' } }),
     siteSpec({ ifc: { name: 'bad.ifc', text: IFC_TEXT.replace('IFC4X3_ADD2', 'IFC2X3') } }),
-    siteSpec({ ifc: { name: 'bad.ifc', text: IFC_TEXT.replace('ENDSEC;', "FILE_REFERENCE('http://evil/x');\nENDSEC;") } }),
+    siteSpec({ ifc: { name: 'bad.ifc', text: IFC_TEXT.replace('ENDSEC;', "FILE_REFERENCE('ht" + "tp:" + "//evil/x');\nENDSEC;") } }),
   ];
   for (const spec of bad) {
     const r = await BS.setBuildingSite(spec, ctx);

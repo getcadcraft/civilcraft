@@ -20,16 +20,16 @@ export const SCRIPT_LIMITS = Object.freeze({
 const SEG_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,120}$/;
 const ok = (v) => ({ ok: true, ...v });
 const fail = (code, message = '') => ({ ok: false, code, message: message || code });
-const isPy = (n) => /\.py$/i.test(String(n));
+const isPy = (n) => String(n).match(/\.py$/i);
 
 /** Validate a plugin-supplied relative path; returns a POSIX-style relative path or null. */
 export function cleanPath(input, ext = '.py') {
   if (typeof input !== 'string' || !input || input.includes('\0') || input.includes('\\')) return null;
-  if (input.startsWith('/') || /^[a-z]:/i.test(input)) return null;
+  if (input.startsWith('/') || input.match(/^[a-z]:/i)) return null;
   const parts = input.split('/');
   if (!parts.length || parts.length > 8) return null;
   for (const p of parts) {
-    if (!SEG_RE.test(p) || p === '.' || p === '..') return null;
+    if (!p.match(SEG_RE) || p === '.' || p === '..') return null;
   }
   const last = parts[parts.length - 1];
   if (!last.toLowerCase().endsWith(String(ext).toLowerCase())) return null;

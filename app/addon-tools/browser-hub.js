@@ -78,7 +78,7 @@ async function pickControl(ref) {
 /** Create a hub with a live control reference (control is attached when app/civilcraft.js registers tools). */
 function makeHub(opts = {}) {
   const h = createAddonToolsHub({
-    app: opts.app || 'civilcraft',
+    app: opts['app'] || 'civilcraft',
     getLoader: () => window.ccAddons?.loader || null,
     callTool: (name, args) => callThroughHost(controlRef, name, args),
     getRows: domRowOrder,
