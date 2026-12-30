@@ -31,6 +31,7 @@ const SO = await mod('station-offset.js');
 const ARC = await mod('drawing-arcs.js');
 const SIDES = await mod('sides.js');
 const GIS = await mod('gis-table-run.js');
+const PARCELS = await mod('parcels.js');
 
 let pass = 0, fail = 0;
 const ok = (cond, msg, extra) => { if (cond) { pass++; if (VERBOSE) console.log('  ok  ' + msg); } else { fail++; console.log('  FAIL ' + msg + (extra !== undefined ? ' — ' + JSON.stringify(extra) : '')); } };
@@ -73,6 +74,15 @@ const cell = (raw) => {
 };
 ok(cell('1,5') === 1.5, 'GIS table cell 1,5', cell('1,5'));
 ok(cell('1,200') === 1200, 'GIS table cell 1,200', cell('1,200'));
+
+head('deed calls (commas between words are punctuation)');
+const call = (text) => PARCELS.parseCalls(text).calls[0];
+ok(call('C R 1,000 RIGHT L 50')?.R === 1000, 'curve radius 1,000 is a thousand, not 1', call('C R 1,000 RIGHT L 50')?.R);
+ok(call('C R 100,5 RIGHT L 50')?.R === 100.5, 'curve radius 100,5', call('C R 100,5 RIGHT L 50')?.R);
+ok(call('N 45 E 101,5')?.dist === 101.5, 'line distance 101,5', call('N 45 E 101,5')?.dist);
+ok(call('N 45 E 1,250.50')?.dist === 1250.5, 'line distance 1,250.50', call('N 45 E 1,250.50')?.dist);
+ok(call('thence N 45 E, 125.50')?.dist === 125.5, 'a comma after the bearing is still ignored', call('thence N 45 E, 125.50')?.dist);
+ok(call('AZ 135.5,200')?.dist === 200, 'a comma after a decimal azimuth still parts the two', call('AZ 135.5,200')?.dist);
 
 head('a language that writes a decimal comma');
 lang('de');
