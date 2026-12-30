@@ -21,7 +21,7 @@ import { styleControls } from './element-styles-ui.js';
 import { t } from './i18n.js';
 import { FEATURE_DEFAULTS, strokeDefault, USES, stations, segments, setElevation, setGrade, evenGrade, raise, fromSurface, gradeLabel, gradeOverlay, flatten, setArc, arcText, parseArc, pointOnSeg, cadPolyline, moveVertex, insertVertex, removeVertex, nearestOnFeature } from './featureline.js';
 import { isConstruction, withConstruction } from './featureline.js';   // 0.13 FX.800
-import { fixed, unitOf, parseStation, formatStation } from './units.js';
+import { fixed, unitOf, parseStation, formatStation, readCommas } from './units.js';
 import { flattenElevations, addElevationPoint } from './featureline-edit.js';
 import { createTeamLines } from './team-lines.js';   // 0.8 WL.26
 import { slopeToSurface, slopePolygon, planLength } from './feature-grade.js';   // 0.10.1 #1970
@@ -326,7 +326,7 @@ export function createFeatures(ctx) {
     on.addEventListener('change', sync); sync();
     return {
       nodes: [el('label', { className: 'k', for: 'cv-fl-iv-on' }, t('fl.iv')), el('div', { className: 'cv-row' }, el('label', { className: 'cv-check', for: 'cv-fl-iv-on' }, on, ' ', t('fl.iv.on')), val, el('span', { className: 'cv-unit' }, u.short))],
-      read: () => { if (!on.checked) return {}; const v = Number(String(val.value).replace(',', '.').trim()); if (!val.value.trim()) return { ivOn: true }; return v > 0 ? { ivOn: true, iv: v } : null; },
+      read: () => { if (!on.checked) return {}; const v = Number(readCommas(val.value).trim()); if (!val.value.trim()) return { ivOn: true }; return v > 0 ? { ivOn: true, iv: v } : null; },
     };
   }
   /** Longitudinal feature: an offset whose distance and elevations change along the line. */

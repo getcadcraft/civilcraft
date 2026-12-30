@@ -28,7 +28,7 @@ import { styleSelect, putStyle } from './element-styles-ui.js';
 import { readCodeList, openCodeList } from './element-codelist.js';
 import { t, has } from './i18n.js';
 import { takeNumber } from './history/ids.js';   // 0.11 DC.27: the project's counter (session tags)
-import { fixed, formatStation } from './units.js';
+import { fixed, formatStation, readCommas } from './units.js';
 import { buildAlignment } from './alignment.js';
 import { flatten as flattenLine } from './featureline.js';
 import { MAX_KEYS, MAX_RANGES, cleanRanges } from './feature-templates.js';
@@ -228,7 +228,7 @@ export function createTemplates(ctx) {
     const redraw = () => { drawTemplate(canvas, cleanTemplate(d, U()) || d, { labels: true }); const c = cleanTemplate(d, U()); const ps = [...(c ? templateProblems(c) : [{ code: 'empty' }]), ...bindingCheck(d).problems.map((p) => ({ ...p, code: 'bind.' + p.code }))]; probs.replaceChildren(...(ps.length ? [el('ul', { className: 'cv-report is-error' }, ...ps.map((p) => el('li', { 'data-tpl-problem': p.code }, t('tpl.prob.' + p.code, { at: p.at || '', ...(p.vars || {}) }))))] : [el('p', { className: 'cv-note', 'data-tpl-ok': '' }, t('tpl.ed.ok'))])); };
     const txt = (v, on, attrs = {}) => { const i = el('input', { type: 'text', className: 'cv-input', value: v ?? '', ...attrs }); i.addEventListener('change', () => { on(i.value); redraw(); }); return i; };
     // a number field: a number, or a param key (with a leading - for its negative)
-    const numKey = (v, on, attrs) => txt(v === undefined ? '' : String(v), (s) => { const x = s.trim(); on(x === '' ? undefined : Number.isFinite(Number(x)) ? Number(x) : x); }, { style: 'width:4.6rem', ...attrs });
+    const numKey = (v, on, attrs) => txt(v === undefined ? '' : String(v), (s) => { const x = s.trim(), n = Number(readCommas(x)); on(x === '' ? undefined : Number.isFinite(n) ? n : x); }, { style: 'width:4.6rem', ...attrs });
     const sel = (v, opts, on, attrs = {}) => { const s = el('select', { className: 'cv-select', ...attrs }, ...opts.map(([val, lab]) => el('option', { value: val, selected: val === v }, lab))); s.addEventListener('change', () => { on(s.value); draw(); }); return s; };
     // s-3037: element style and Existing (No unless said) of a point or a component; the code list fills them for a code it knows
     const styles = stylesOf(P().state);

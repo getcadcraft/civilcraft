@@ -9,6 +9,7 @@
  */
 import { t } from './i18n.js';
 import { cleanRuleset, applyRuleset, returnPeriods, ruleFromNetwork, rulesetFile, readRulesetFile, RS_EXT, MAX_RULESETS } from './rulesets.js';
+import { readCommas } from './units.js';
 
 export function createRulesets(ctx) {
   const { el } = ctx;
@@ -65,7 +66,7 @@ export function createRulesets(ctx) {
     d.limits ||= {};
     const body = el('div', { className: 'cv-dlg-body' }), probs = el('div', { 'data-rs-problems': '', 'aria-live': 'polite' });
     const txt = (v, on, attrs = {}) => { const i = el('input', { type: 'text', className: 'cv-input', value: v ?? '', ...attrs }); i.addEventListener('change', () => on(i.value)); return i; };
-    const nm = (v, on, attrs = {}) => txt(v === undefined || v === null ? '' : String(v), (s) => on(s.trim() === '' ? undefined : Number(s)), { style: 'width:4.8rem', ...attrs });
+    const nm = (v, on, attrs = {}) => txt(v === undefined || v === null ? '' : String(v), (s) => on(s.trim() === '' ? undefined : Number(readCommas(s.trim()))), { style: 'width:4.8rem', ...attrs });
     const proofCell = (o, lab) => el('td', {}, txt(o.src || '', (v) => { if (v.trim()) { o.src = v.trim(); delete o.entered; } else delete o.src; }, { style: 'width:11rem', 'aria-label': t('rs.ed.src', { what: lab }), placeholder: t('rs.ed.src.ph') }),
       el('label', { className: 'cv-check' }, el('input', { type: 'checkbox', checked: o.entered === true, 'aria-label': t('rs.ed.entered', { what: lab }), onchange: (e) => { if (e.target.checked) { o.entered = true; delete o.src; } else delete o.entered; draw(); } }), ' ', t('rs.ed.entered.short')));
     function draw() {

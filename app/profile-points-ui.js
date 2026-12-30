@@ -15,7 +15,7 @@
  */
 
 import { t } from './i18n.js';
-import { formatStation, fixed } from './units.js';
+import { formatStation, fixed, readCommas } from './units.js';
 import { settingsFor, selectRows, labelText, offsetLabel, defaultBand, profileCsv } from './point-profile.js';
 
 export function createProfilePoints(ctx) {
@@ -60,12 +60,12 @@ export function createProfilePoints(ctx) {
       el('div', { className: 'cv-prof-pts-bar' }, el('label', {}, t('pp.mode') + ' ', mode), els.bandL, els.groupL, use, els.defL, csv, note), table);
     mode.addEventListener('change', () => edit(curId, t('pp.undo.mode'), (c) => ({ ...c, on: true, mode: mode.value, names: mode.value === 'picked' && !c.names.length ? [...(ctx.picked?.() || [])].map(String) : c.names })));
     band.addEventListener('change', () => {
-      const v = band.value.trim() === '' ? null : Number(band.value.replace(/,/g, ''));
+      const v = band.value.trim() === '' ? null : Number(readCommas(band.value.trim()));
       if (v !== null && !(Number.isFinite(v) && v > 0)) { ctx.say(t('pp.band.bad')); band.value = ''; return; }
       edit(curId, t('pp.undo.band'), (c) => ({ ...c, band: v }));
     });
     def.addEventListener('change', () => {
-      const v = def.value.trim() === '' ? null : Number(def.value.replace(/,/g, ''));
+      const v = def.value.trim() === '' ? null : Number(readCommas(def.value.trim()));
       if (v !== null && !(Number.isFinite(v) && v > 0)) { ctx.say(t('pp.band.bad')); def.value = ''; return; }
       P().change(t('pp.undo.default'), (st) => { (st.profilePoints ||= { band: null, al: {} }).band = v; });
     });

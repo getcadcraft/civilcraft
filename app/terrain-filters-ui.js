@@ -16,7 +16,7 @@
  */
 
 import { t } from './i18n.js';
-import { fixed } from './units.js';
+import { fixed, readCommas } from './units.js';
 import { floatPanel } from './float-panel.js';
 import { cleanFilter, cleanMatch, hasConditions, matchingIds, matchingObjects, newMembers, describeMatch, addByFilters, updateTerrain, exportFilters, importFilters, MAX_FILTERS } from './terrain-filters.js';
 
@@ -156,7 +156,7 @@ export function createFilters(ctx) {
     sel.addEventListener('change', () => { m.area = sel.value === 'box' ? { kind: 'box', x0: '', y0: '', x1: '', y1: '' } : sel.value === 'line' ? { kind: 'line', id: '' } : null; render(); });
     const parts = [];
     if (m.area?.kind === 'box') {
-      const b = (k, label) => el('label', { className: 'cv-tf-box' }, el('span', {}, label), (() => { const i = el('input', { type: 'text', className: 'cv-input', value: m.area[k] === '' ? '' : String(m.area[k]), inputMode: 'decimal', 'data-tf-box': k }); i.addEventListener('input', () => { m.area[k] = i.value.trim() === '' ? '' : Number(i.value); }); i.addEventListener('keydown', (e) => e.stopPropagation()); return i; })());
+      const b = (k, label) => el('label', { className: 'cv-tf-box' }, el('span', {}, label), (() => { const i = el('input', { type: 'text', className: 'cv-input', value: m.area[k] === '' ? '' : String(m.area[k]), inputMode: 'decimal', 'data-tf-box': k }); i.addEventListener('input', () => { m.area[k] = i.value.trim() === '' ? '' : Number(readCommas(i.value.trim())); }); i.addEventListener('keydown', (e) => e.stopPropagation()); return i; })());
       parts.push(el('div', { className: 'cv-tf-boxes' }, b('x0', 'X1'), b('y0', 'Y1'), b('x1', 'X2'), b('y1', 'Y2')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-box-pick': '', onclick: () => pickBox() }, t('tf.box.pick')));
     } else if (m.area?.kind === 'line') {
@@ -176,7 +176,7 @@ export function createFilters(ctx) {
       text('data-tf-tag', m.tag, t('tf.f.tag'), (v) => { m.tag = v; }), check('data-tf-tag-exact', m.tagExact, t('tf.f.exact'), (v) => { m.tagExact = v; }),
       text('data-tf-text', m.text, t('tf.f.text'), (v) => { m.text = v; }), check('data-tf-text-exact', m.textExact, t('tf.f.exact'), (v) => { m.textExact = v; }),
       el('div', { className: 'cv-tf-z' },
-        text('data-tf-zmin', m.zMin ?? '', t('tf.f.zmin'), (v) => { m.zMin = v.trim() === '' ? null : Number(v); }), text('data-tf-zmax', m.zMax ?? '', t('tf.f.zmax'), (v) => { m.zMax = v.trim() === '' ? null : Number(v); })),
+        text('data-tf-zmin', m.zMin ?? '', t('tf.f.zmin'), (v) => { m.zMin = v.trim() === '' ? null : Number(readCommas(v.trim())); }), text('data-tf-zmax', m.zMax ?? '', t('tf.f.zmax'), (v) => { m.zMax = v.trim() === '' ? null : Number(readCommas(v.trim())); })),
       objectFields(m),
       el('label', { className: 'cv-tf-f' }, el('span', {}, t('tf.f.area')), sel), ...parts.filter(Boolean),
       el('p', { className: 'cv-note' }, t('tf.editor.note')),

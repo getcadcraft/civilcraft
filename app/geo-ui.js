@@ -18,7 +18,7 @@ import { adjustedCsv } from './adjust.js';
 import { writeDxf } from './dxf.js';
 import { boringSvg, profileSvg, slopeSvg, investigationPlanSvg, pointKind, SOILS } from './geotech.js';
 import { readCollector, reduce, toObservations } from './collector.js';
-import { fixed } from './units.js';
+import { fixed, readCommas } from './units.js';
 
 export const GEO_COMMANDS = ['geo-soil', 'geo-road', 'geo-survey', 'geo-mine', 'geo-link', 'geo-rail'];
 
@@ -187,7 +187,7 @@ export function createGeo(ctx) {
         else if (f.kind.startsWith('ref:')) { inp = el('select', { className: 'cv-select cv-input', id }, el('option', { value: '' }, t('geo.none')), ...refs(f.kind.slice(4)).map(([v, l]) => el('option', { value: v, selected: get(D, f.k) === v }, l))); }
         else inp = el('input', { type: 'text', className: 'cv-input', id, value: get(D, f.k) ?? '', inputMode: f.kind === 'num' ? 'decimal' : 'text', style: f.kind === 'num' ? 'width:8rem' : undefined });
         inp.addEventListener('change', () => {
-          if (f.kind === 'num') { const raw = inp.value.trim().replace(',', '.'); if (raw === '') { put(D, f.k, null); inp.removeAttribute('aria-invalid'); return; } if (!NUM.test(raw)) { inp.setAttribute('aria-invalid', 'true'); return; } inp.removeAttribute('aria-invalid'); put(D, f.k, Number(raw)); }
+          if (f.kind === 'num') { const raw = readCommas(inp.value.trim()); if (raw === '') { put(D, f.k, null); inp.removeAttribute('aria-invalid'); return; } if (!NUM.test(raw)) { inp.setAttribute('aria-invalid', 'true'); return; } inp.removeAttribute('aria-invalid'); put(D, f.k, Number(raw)); }
           else if (f.k === 'kind') { commit(); put(D, 'kind', inp.value === 'boring' ? undefined : inp.value); if (inp.value === 'probe' && !D.readings) D.readings = []; if (inp.value === 'pit' && !(D.length > 0)) { D.length = 3; D.width = 1; } win.redraw(); }   // MW.401: the fields and lists follow the kind
           else put(D, f.k, inp.value);
         });

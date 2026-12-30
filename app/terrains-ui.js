@@ -27,7 +27,7 @@ import { styleSelect, existingBox, putStyle, terrainPrefs, TERRAIN_KEYS, PART_TY
 import { openPrefs, defaultPref } from './element-prefs.js';
 import { t } from './i18n.js';
 import { useOf, TERRAIN_USES } from './terrains.js';   // 0.13 FX.845
-import { fixed, unitOf, areaText, volumeText } from './units.js';
+import { fixed, unitOf, areaText, volumeText, readCommas } from './units.js';
 import { nearestOnFeature, FEATURE_DEFAULTS } from './featureline.js';
 import { extractBoundary as outerBoundary } from './surface-edit.js';   // 0.15 FX.1072: Extract boundary / Remove boundary on a terrain
 import { terrainContourItems, terrainLandXml, terrainVolume, terrainDxf } from './terrain-own.js';
@@ -334,7 +334,7 @@ export function createTerrains(ctx) {
       const i = el('input', { type: 'text', className: 'cv-input', id: attr + '-' + tn.id, inputMode: 'decimal', value: tn[key] ?? '', placeholder: String(P().state.display[key]), [attr]: tn.id, style: 'width:6rem' });
       i.addEventListener('keydown', (e) => e.stopPropagation());
       i.addEventListener('change', () => {
-        const text = i.value.trim().replace(',', '.'), n = Number(text);
+        const text = readCommas(i.value.trim()), n = Number(text);
         if (text && !(n > 0 && (key !== 'major' || (Number.isInteger(n) && n <= 100)))) { i.value = tn[key] ?? ''; ctx.say(t('es.bad.positive')); return; }
         edit(tn.id, t('es.undo.terrain'), (x) => putStyle(x, key, text ? n : null));
       });

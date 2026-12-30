@@ -15,7 +15,7 @@
  * "x, y" (easting, northing). A slope in percent is taken over the horizontal distance from the first point. Nothing is placed until Accept.
  */
 import { t } from './i18n.js';
-import { fixed, formatStation, unitOf, readLength, bearing } from './units.js';
+import { fixed, formatStation, unitOf, readLength, bearing, readCommas } from './units.js';
 import { frame, crsProblem, METRES_PER } from './crs.js';
 import { floatPanel } from './float-panel.js';
 import { parseBearing, parseAngle } from './parcels.js';
@@ -110,8 +110,8 @@ export function createPointCreate(ctx) {
     const pt = (k) => readPoint(v(k));
     const zText = zIn.value.trim();
     let z = null, pct = null;
-    if (/%$/.test(zText)) { pct = Number(zText.slice(0, -1)); if (!fin(pct)) return bad('z'); }
-    else if (zText !== '') { z = Number(zText.replace(/,/g, '')); if (!fin(z)) return bad('z'); }
+    if (/%$/.test(zText)) { pct = Number(readCommas(zText.slice(0, -1))); if (!fin(pct)) return bad('z'); }
+    else if (zText !== '') { z = Number(readCommas(zText)); if (!fin(z)) return bad('z'); }
     const withZ = (r, from, run) => ({ ...r, z: pct !== null ? PC.slopeZ(from?.z, run, pct) : z });
     const ground = (r) => (r.z !== null && r.z !== undefined ? r : { ...r, z: (() => { const g = ctx.ground?.(r.x, r.y); return fin(g) ? g : null; })() });
     if (pct !== null && !['bd', 'turn', 'geo'].includes(way)) return way === 'daylight' ? { error: t('cp.err.day.startz') } : bad('slope');

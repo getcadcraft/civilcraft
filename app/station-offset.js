@@ -12,7 +12,7 @@
  *
  * Nothing here knows about the page: the panel (station-offset-ui.js) turns what a person typed into a plan point and gives it to whatever command is waiting for one.
  */
-import { parseStation, readLength, isNum } from './units.js';
+import { parseStation, readLength, isNum, readCommas } from './units.js';
 import { parseBearing } from './parcels.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -39,7 +39,7 @@ export function fromBearing(from, text, dist, unit = 'ft') {
 export const readStation = (text, unit = 'ft') => { const v = parseStation(text, unit); return fin(v) ? v : null; };
 
 export function readOffset(text) {
-  const s = String(text ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const s = readCommas(String(text ?? '').trim()).toUpperCase().replace(/\s+/g, ' ');
   if (!s) return null;
   const m = /^(?:([LR])\s*)?([+-]?(?:\d+\.?\d*|\.\d+))(?:\s*([LR]))?$/.exec(s);
   if (!m || (m[1] && m[3])) return null;
@@ -49,7 +49,7 @@ export function readOffset(text) {
 }
 
 export function readCoord(text, unit = 'ft') {
-  const s = String(text ?? '').trim().replace(/,/g, '');
+  const s = readCommas(String(text ?? '').trim());
   if (!s) return null;
   if (isNum(s)) { const v = Number(s); return fin(v) ? v : null; }
   const r = readLength(s, unit);

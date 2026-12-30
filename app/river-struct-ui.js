@@ -18,6 +18,7 @@
 import { STRUCT_DEFAULTS, networkOf, solveNetwork } from './river-structures.js';
 import { unsteady } from './river-unsteady.js';
 import { escXml as esc } from './util.js';   // shared helpers (0.11 PERF.74)
+import { readCommas } from './units.js';
 
 const fx = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : '');
 const MAX_STRUCTS = 50;
@@ -153,7 +154,7 @@ export function openUnsteady({ el, root, t, say, model, download, stem }) {
   const out = el('div', { 'data-river-un-out': '', 'aria-live': 'polite' });
   let last = null;
   const run = () => {
-    const inflow = parseHydrograph(hy.value), s = Number(sl.value), D = Number(dur.value) * 3600, step = Number(dt.value);
+    const inflow = parseHydrograph(hy.value), s = Number(readCommas(sl.value)), D = Number(readCommas(dur.value)) * 3600, step = Number(readCommas(dt.value));
     if (inflow.length < 2) { out.replaceChildren(el('p', { role: 'alert' }, t('river.un.issue.noinflow'))); return; }
     const res = unsteady(model, { inflow, down: { type: 'normal', slope: s }, duration: D, dt: step, every: Math.max(step, D / 120) });
     last = res;

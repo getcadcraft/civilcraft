@@ -144,7 +144,7 @@ export function mountProps(ctx) {
       const rows = [gridRow('name', C, t('fl.props.name'), a.name, { maxLength: 120 }), gridRow('start', C, t('cv.al.start'), formatStation(Number(a.start) || 0, units())),
         gridRow('minR', C, t('why.minr') + ' (' + U.short + ')', a.minR > 0 ? String(a.minR) : '', { hint: t('why.minr.none') })];
       if (al.ok) rows.push(roRow('length', C, t('fl.props.length'), fixed(al.length, 2) + ' ' + U.short), roRow('end', C, t('cv.al.end'), formatStation(al.end, units())));
-      out.push(propGrid('alignment', C, rows, { name: { fn: alName }, start: { fn: alStart, station: true }, minR: { fn: alMinR } }), ...(a.rail?.on && !isRoadway(a) ? [el('div', { className: 'cv-props' }, ...designRows(a))] : []));   // 0.7.1 71.24; 0.13 FX.846: the speed and class sit under Roadway (a railway with no roadway keeps them here: its speeds read them)
+      out.push(propGrid('alignment', C, rows, { name: { fn: alName }, start: { fn: alStart, station: true }, minR: { fn: alMinR, num: true } }), ...(a.rail?.on && !isRoadway(a) ? [el('div', { className: 'cv-props' }, ...designRows(a))] : []));   // 0.7.1 71.24; 0.13 FX.846: the speed and class sit under Roadway (a railway with no roadway keeps them here: its speeds read them)
     } else {
       const nm = el('input', { type: 'text', className: 'cv-input', id: 'cv-al-name', value: a.name, maxLength: 120 });
       nm.addEventListener('change', () => alName(nm.value));
@@ -710,7 +710,7 @@ export function mountProps(ctx) {
         gridRow('dia', C, t('cv.diameter') + ' (' + diaU().name + ')', p.dia),
         gridRow('invUp', C, t('cv.pp.up') + ' (' + U.short + ')', Number.isFinite(p.invUp) ? fixed(p.invUp, 2) : ''), gridRow('invDn', C, t('cv.pp.dn') + ' (' + U.short + ')', Number.isFinite(p.invDn) ? fixed(p.invDn, 2) : ''),
         gridRow('length', C, t('fl.props.length') + ' (' + U.short + ')', lenIn), gridRow('slope', C, t('cv.pp.slope'), slopeIn), roRow('cover', C, t('cv.net.mincover'), coverT)],
-      { name: { fn: ppName }, dia: { fn: ppDia, calc: true }, invUp: { fn: ppInv('invUp', t('cv.pp.up')), calc: true }, invDn: { fn: ppInv('invDn', t('cv.pp.dn')), calc: true }, length: { fn: ppLen, calc: true }, slope: { fn: ppSlope } }));
+      { name: { fn: ppName }, dia: { fn: ppDia, calc: true }, invUp: { fn: ppInv('invUp', t('cv.pp.up')), calc: true }, invDn: { fn: ppInv('invDn', t('cv.pp.dn')), calc: true }, length: { fn: ppLen, calc: true }, slope: { fn: ppSlope, num: true } }));
     } else {
       const nm = el('input', { type: 'text', className: 'cv-input', id: 'cv-pp-name', value: p.name, maxLength: 60 });
       nm.addEventListener('change', () => ppName(nm.value));

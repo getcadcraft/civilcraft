@@ -16,6 +16,7 @@
 
 import { KINDS, FIELDS, EQUIP_TYPES, readLibrary, libraryToJson, libraryFromCsv, libraryToCsv, categoryTree, missingFields, starterLibrary, cleanItem, cleanPath } from './library.js';
 import { t } from '../i18n.js';
+import { readCommas } from '../units.js';
 
 const OWN_KEY = 'civilcraft.powerline.library';
 const MAX_OWN_BYTES = 4 * 1024 * 1024;
@@ -125,7 +126,7 @@ export function createLibUi(ctx, { P, edit }) {
         inp.addEventListener('change', () => {
           const i = own.findIndex((x) => x.key === it.key);
           if (i < 0) return;
-          const raw = { ...own[i], [fd.k]: fd.type === 'num' ? inp.value.replace(',', '.') : inp.value };
+          const raw = { ...own[i], [fd.k]: fd.type === 'num' ? readCommas(inp.value) : inp.value };
           if (inp.value.trim() === '') delete raw[fd.k];
           const notes = [], c = cleanItem(raw, notes, it.kind);
           if (!c || notes.some((n) => n.field === fd.k)) { inp.setAttribute('aria-invalid', 'true'); ctx.say(t('pl.lib.bad', { field: t('pl.f.' + fd.k.toLowerCase()) })); return; }
