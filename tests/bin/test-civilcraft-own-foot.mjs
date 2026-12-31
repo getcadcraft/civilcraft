@@ -1,0 +1,207 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * test-civilcraft-own-foot.mjs — an IFC file or a drawing goes into a project in feet through the project's OWN foot: its coordinate system's
+ * (international feet in Arizona, Michigan, Oregon …), else the US survey foot (terrain.js projectZUnit). Each case goes through the window a
+ * person uses (ifc-civil-ui.js, ifc-native-ui.js, gis-cad-ui.js) on a page of plain objects, and is worked out by hand:
+ *
+ *   the international foot is 0.3048 m, the US survey foot 1200/3937 m; the first is 0.999998 of the second (0.3048 × 3937 / 1200)
+ *   609,600 m = 2,000,000 international feet = 1,999,996 US survey feet          213,360 m = 700,000 ft = 699,998.6 US survey feet
+ *   2,000,000 US survey feet = 2,000,000 / 0.999998 = 2,000,004.000008 international feet
+ *
+ * The place is on NAD83 / Arizona Central near the top of its grid (E 700,000 N 2,000,000 ft), so 2 parts per million are 4 ft.
+ *   node bin/test-civilcraft-own-foot.mjs [--build dev|x.y] [--verbose]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { registerHooks } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
+const APP = path.join(REPO, 'public_html/assets/apps/civilcraft', arg('--build') || 'dev');
+const VERBOSE = process.argv.includes('--verbose');
+const manifest = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'utf8'));
+registerHooks({ resolve(spec, ctx, next) { const m = manifest.imports?.[spec]; if (m && spec !== 'three') return { url: pathToFileURL(path.join(REPO, 'public_html', m)).href, shortCircuit: true }; return next(spec, ctx); } });
+const mod = (f) => import(pathToFileURL(path.join(APP, f)).href);
+(await mod('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
+
+/** A page of plain objects: just enough of an element for the three windows. */
+class Node {
+  constructor(tag) { Object.assign(this, { tag, list: [], on: {}, parts: {}, value: '', style: {}, dataset: {} }); }
+  append(...k) { this.list.push(...k.flat(9).filter((x) => x !== null && x !== undefined && x !== false)); }
+  replaceChildren(...k) { this.list = []; this.append(...k); }
+  addEventListener(e, f) { this.on[e] = f; }
+  setAttribute(k, v) { this[k] = v; }
+  querySelector(s) { return (this.parts[s] ||= new Node('part')); }
+  get options() { return this.list; }
+  get textContent() { return this.list.map((k) => (typeof k === 'string' ? k : k.textContent)).join(''); }
+  set textContent(s) { this.list = [String(s)]; }
+  find(attr, v) { for (const k of this.list) { if (typeof k === 'string') continue; if (attr in k && (v === undefined || k[attr] === v)) return k; const f = k.find(attr, v); if (f) return f; } return null; }
+  showModal() {} close() { this.on.close?.(); } focus() {} remove() {} scrollIntoView() {}
+}
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(new Node(tag), props); n.append(...kids); return n; };
+globalThis.document = { createElement: (t) => new Node(t), getElementById: () => null };
+
+const C = await mod('crs.js'), { Project } = await mod('project.js'), { CAD_TAG } = await mod('featureline.js');
+C.setCatalog(JSON.parse(fs.readFileSync(path.join(APP, 'crs-db.json'), 'utf8')));
+const crs = (code) => C.crsFromEntry(C.byCode(code));
+
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+const near = (a, b, tol, m) => ok(Number.isFinite(a) && Math.abs(a - b) <= tol, `${m} (${a} vs ${b}, ±${tol})`);
+const section = (s) => console.log('\n== ' + s);
+
+const FT_IN_US = 0.999998;   // 0.3048 × 3937 / 1200, exactly
+const FT = { x: 700000, y: 2000000 }, M = { x: 213360, y: 609600 };
+/** A project with one alignment (tangent, curve, tangent) and its profile, and a small ground, from (x, y); `u` = one foot in its units. */
+function site(units, system, at, u = 1) {
+  const p = new Project();
+  p.state.units = units; p.state.name = 'own foot'; p.state.crs = system;
+  p.state.alignments.push({ id: p.nextId('a'), name: 'Main', start: 1000 * u, pis: [{ x: at.x, y: at.y, r: 0 }, { x: at.x + 500 * u, y: at.y, r: 400 * u }, { x: at.x + 900 * u, y: at.y + 300 * u, r: 0 }],
+    pvis: [{ sta: 1000 * u, z: 5000 * u, L: 0 }, { sta: 1400 * u, z: 5010 * u, L: 100 * u }, { sta: 1800 * u, z: 5004 * u, L: 0 }] });
+  const g = [[0, 0], [100, 0], [100, 100], [0, 100]].map(([x, y]) => ({ x: at.x + x * u, y: at.y + y * u, z: 5000 * u }));
+  p.setTin('ground', { pts: g, faces: [[0, 1, 2], [0, 2, 3]], from: 'ifc' });
+  return p;
+}
+const worst = (a, b, keys) => (a?.length === b.length ? Math.max(...b.map((q, i) => Math.max(...keys.map((k) => Math.abs((a[i][k] || 0) - (q[k] || 0)))))) : Infinity);
+
+// ---------------------------------------------------------------- the IFC window
+const { installIfc } = await mod('ifc-civil-ui.js');
+function ifcWindow(p) {
+  const root = new Node('root'), out = { files: {}, said: [], project: p };
+  const ui = installIfc({ root, project: () => out.project, setProject: (n) => { out.project = n; }, say: (s) => out.said.push(s), busy() {}, download: (bytes, name) => { out.files[name] = bytes; }, fileStem: () => 'site',
+    refresh() {}, fitAll() {}, refocus() {}, confirmDiscard: async () => true });
+  /** Export IFC → the file's bytes. */
+  out.save = async (schema) => { await ui.exportNow(schema); return Object.values(out.files).at(-1); };
+  /** Open an .ifc, choose its ground as the existing one, press Import → the project the person now has. */
+  out.open = async (bytes, eg = '0') => {
+    await ui.importFile(new File([bytes], 'site.ifc'));
+    const dlg = root.querySelector('[data-ifc-in]');
+    dlg.querySelector('[data-ifc-in-eg]').value = eg; dlg.querySelector('[data-ifc-in-refs]').checked = true;
+    await dlg.on.click({ target: { closest: (s) => s === '[data-ifc-in-ok]' } });
+    await new Promise((r) => setTimeout(r));
+    return out.project;
+  };
+  return out;
+}
+
+section('IFC: a project in international feet exports and reads its own file back');
+for (const schema of ['IFC4X3_ADD2', 'IFC4', 'IFC2X3']) {
+  const p = site('ft', crs(2223), FT), w = ifcWindow(p), want = p.state.alignments[0], bytes = await w.save(schema);
+  ok(/IFCMEASUREWITHUNIT\(IFCLENGTHMEASURE\(0\.3048\)/.test(new TextDecoder().decode(bytes)), schema + ': the file says its unit is the foot of 0.3048 m');
+  await w.open(bytes);
+  const back = p.state.alignments[1];
+  near(back?.pis[0].y, 2000000, 0.001, schema + ': the start comes back at N 2,000,000');
+  near(worst(back?.pis, want.pis, ['x', 'y', 'r']), 0, 0.001, schema + ': every PI and radius comes back (largest difference, ft)');
+  near(worst(back?.pvis, want.pvis, ['sta', 'z', 'L']), 0, 0.001, schema + ': every PVI comes back (largest difference, ft)');
+  near(back?.start, 1000, 0.001, schema + ': the start station comes back');
+  near(Math.min(...p.state.surface.tin.pts.map((q) => q.y)), 2000000, 0.001, schema + ': the ground comes back at N 2,000,000');
+}
+
+const metres = await ifcWindow(site('m', crs(26949), M, 0.3048)).save('IFC4X3_ADD2');       // the same place, from a project in meters
+const intl = await ifcWindow(site('ft', crs(2223), FT)).save('IFC4X3_ADD2');               // in international feet
+const survey = await ifcWindow(site('ft', crs(2277), FT)).save('IFC4X3_ADD2');             // in US survey feet (the numbers, not the place)
+/** The file into a project that already holds something → the read alignment's first PI and first PVI. */
+const into = async (bytes, units, system) => { const p = site(units, system, { x: 0, y: 0 }); await ifcWindow(p).open(bytes, '-1'); const a = p.state.alignments[1]; return { ...a.pis[0], z: a.pvis[0].z, r: a.pis[1].r }; };
+
+section('IFC: files in other units into a project in international feet');
+{
+  let q = await into(metres, 'ft', crs(2223));
+  near(q.y, 2000000, 1e-6, 'meters: 609,600 m is N 2,000,000'); near(q.x, 700000, 1e-6, 'meters: 213,360 m is E 700,000'); near(q.z, 5000, 1e-6, 'meters: 1,524 m is elevation 5,000'); near(q.r, 400, 1e-6, 'meters: a radius of 121.92 m is 400');
+  q = await into(survey, 'ft', crs(2223));
+  near(q.y, 2000004.000008, 1e-6, 'US survey feet: N 2,000,000 is N 2,000,004.000008 in international feet');
+}
+
+section('IFC: what does not change (US survey feet, no coordinate system, meters, a new project)');
+for (const [name, system] of [['a project in US survey feet', crs(2277)], ['a project with no coordinate system', null]]) {
+  let q = await into(metres, 'ft', system);
+  near(q.y, 1999996, 1e-6, name + ': 609,600 m is N 1,999,996'); near(q.x, 699998.6, 1e-6, name + ': 213,360 m is E 699,998.6');
+  q = await into(intl, 'ft', system);
+  near(q.y, 1999996, 1e-6, name + ': 2,000,000 international feet are 1,999,996');
+  q = await into(survey, 'ft', system);
+  near(q.y, 2000000, 1e-6, name + ': 2,000,000 US survey feet stay');
+}
+{
+  near((await into(intl, 'm', crs(26949))).y, 609600, 1e-6, 'a project in meters: 2,000,000 international feet are 609,600 m');
+  near((await into(survey, 'm', crs(26949))).y, 609601.2192024384, 1e-6, 'a project in meters: 2,000,000 US survey feet are 609,601.219 m');
+  const empty = new Project(); empty.state.units = 'm';
+  const p = await ifcWindow(empty).open(intl);
+  ok(p !== empty && p.state.units === 'ft' && !p.state.crs, 'an empty project: the file opens as a new project in feet, with no coordinate system');
+  near(p.state.alignments[0].pis[0].y, 1999996, 1e-6, 'so it is read in US survey feet, as before');
+}
+
+section('IFC: the file saved beside a project, changed by another program and opened alone');
+{
+  const NA = await mod('ifc-native.js'), { createNative } = await mod('ifc-native-ui.js');
+  for (const [name, code, y] of [['international feet', 2223, 2000000], ['US survey feet', 2277, 2000000]]) {
+    const pair = await NA.writePair(site('ft', crs(code), FT), { stem: 'site' });
+    const changed = pair.ifcText.replaceAll("'Main'", "'Main street'"), opened = {};
+    ok(changed !== pair.ifcText, name + ': the alignment is renamed in the IFC');
+    const nat = createNative({ host: { kind: 'desktop' }, project: () => opened.p, openProjectText: async (text) => { opened.p = Project.fromJSON(JSON.parse(text)).project; return true; }, say: (s) => { opened.said = s; }, busy() {}, root: new Node('root') });
+    await nat.openFiles([new File([changed], 'site.ifc')]);
+    ok(/Main/.test(opened.said), name + ': its alignment is taken from the IFC: ' + opened.said);
+    near(opened.p.state.alignments[0].pis[0].y, y, 0.001, name + ': and it stays at N 2,000,000');
+    await nat.fix('ifcTake');
+    const tin = opened.p.xtins.get(opened.p.extraList()[0]?.id);
+    near(Math.min(...(tin?.pts || []).map((q) => q.y)), y, 0.001, name + ": and so does the ground taken from the IFC");
+  }
+}
+
+// ---------------------------------------------------------------- the Linework window
+/** A drawing: a line, a point block, and a feature line as CivilCraft writes them (a 3D polyline that carries its name). */
+function dxf(ins, { x, y }, z) {
+  const s = [0, 'SECTION', 2, 'HEADER', 9, '$INSUNITS', 70, ins, 0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS', 0, 'BLOCK', 2, 'SHOT', 70, 0, 10, 0, 20, 0, 30, 0, 0, 'POINT', 8, '0', 10, 0, 20, 0, 30, 0, 0, 'ENDBLK', 0, 'ENDSEC',
+    0, 'SECTION', 2, 'ENTITIES', 0, 'LINE', 8, 'EDGE', 10, x, 20, y, 30, z, 11, x + 100, 21, y, 31, z, 0, 'INSERT', 8, 'SHOTS', 2, 'SHOT', 10, x, 20, y, 30, z,
+    0, 'POLYLINE', 8, 'FEAT', 66, 1, 70, 8, 10, 0, 20, 0, 30, 0, 1001, 'CADCRAFT', 1000, CAD_TAG, 1000, 'Curb', 1000, 'none|0|'];
+  for (const dx of [0, 50]) s.push(0, 'VERTEX', 8, 'FEAT', 10, x + dx, 20, y, 30, z, 70, 32);
+  s.push(0, 'SEQEND', 0, 'ENDSEC', 0, 'EOF');
+  return s.join('\n') + '\n';
+}
+const { install } = await mod('gis-cad-ui.js'), { gisOf, featuresOf } = await mod('gis-layers.js');
+/** Open a drawing, tick its block, press Add → where its line, its block's point and its feature line start, and the note under Drawing units. */
+async function drawing(ins, at, z, units, system) {
+  const p = new Project(); p.state.units = units; p.state.crs = system;
+  const host = { reg: { openers: [], commands: new Map() }, el, project: p, root: new Node('root'), say: (s) => { host.said = s; }, busy() {}, refocus() {}, fitAll() {}, refresh() {} };
+  await install(host);
+  const done = host.cad.open([new File([dxf(ins, at, z)], 'site.dxf')]);
+  let dlg = null;
+  for (let i = 0; i < 400 && !(dlg = host.root.find('data-cad-dialog')); i++) await new Promise((r) => setTimeout(r, 5));
+  const box = dlg.find('data-blk-pick'); box.checked = true; box.onchange();
+  const note = dlg.find('data-cad-unit-note').textContent;
+  dlg.find('data-cad-go').onclick();
+  await done;
+  const c = featuresOf(p, gisOf(p).layers.find((l) => /EDGE/.test(l.name)).id)[0].g.c[0][0], s = p.points[0], f = p.state.features[0].pts[0];
+  return { line: c, point: [s.x, s.y, s.z], feature: [f.x, f.y, f.z], note };
+}
+const each = (r, want, tol, m) => { for (const k of ['line', 'point', 'feature']) near(Math.max(...want.map((v, i) => Math.abs(r[k][i] - v))), 0, tol, `${m}: the ${k} is at ${want.join(', ')}: ${r[k]}`); };
+
+section('a drawing into a project in international feet');
+{
+  let r = await drawing(6, M, 30.48, 'ft', crs(2223));
+  each(r, [700000, 2000000, 100], 1e-6, 'in meters'); ok(/by 3\.280839895 into international feet/.test(r.note), 'the note says into which feet: ' + r.note);
+  r = await drawing(4, { x: M.x * 1000, y: M.y * 1000 }, 30480, 'ft', crs(2223));
+  each(r, [700000, 2000000, 100], 1e-6, 'in millimeters');
+  for (const [ins, name] of [[2, 'in feet'], [21, 'in US survey feet']]) {
+    r = await drawing(ins, FT, 100, 'ft', crs(2223));
+    each(r, [700000, 2000000, 100], 0, name + ', not scaled'); ok(/Read as international feet, the project.s units/.test(r.note), 'and the note says so: ' + r.note);
+  }
+  r = await drawing(0, FT, 100, 'ft', crs(2223));
+  each(r, [700000, 2000000, 100], 0, 'that states no units'); ok(/its coordinates are read as international feet, the project's units/.test(r.note), 'and the note says so: ' + r.note);
+  r = await drawing(1, { x: FT.x * 12, y: FT.y * 12 }, 1200, 'ft', crs(2223));
+  each(r, [700000, 2000000, 100], 1e-6, 'in inches: 12 to the foot');
+}
+
+section('a drawing: what does not change');
+for (const [name, system] of [['US survey feet', crs(2277)], ['no coordinate system', null]]) {
+  let r = await drawing(6, M, 30.48, 'ft', system);
+  each(r, [700000 * FT_IN_US, 2000000 * FT_IN_US, 100 * FT_IN_US], 1e-6, name + ', a drawing in meters'); ok(/by 3\.280833333 into US survey feet/.test(r.note), 'the note: ' + r.note);
+  r = await drawing(2, FT, 100, 'ft', system);
+  each(r, [700000, 2000000, 100], 0, name + ', a drawing in feet'); ok(/read as US survey feet, the project.s feet, without scaling/.test(r.note), 'the note: ' + r.note);
+  r = await drawing(21, FT, 100, 'ft', system);
+  each(r, [700000, 2000000, 100], 0, name + ', a drawing in US survey feet'); ok(/Read as US survey feet, the project.s units/.test(r.note), 'the note: ' + r.note);
+}
+each(await drawing(2, FT, 100, 'm', crs(26949)), [213360, 609600, 30.48], 1e-6, 'a project in meters, a drawing in feet');
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

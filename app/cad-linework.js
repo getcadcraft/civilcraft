@@ -9,8 +9,9 @@
  * and "Use for the surface" turns them into breaklines (contours: their elevation), the boundary or survey points.
  *
  *   cadUnits(header)                 → { code, label, metres | null }          $INSUNITS
- *   unitScale(header, projectUnit)   → { scale, from, to, note | null }        drawing units → project units
- *   cadLinework(model, { file, projectUnit, scale, layers })
+ *   unitScale(header, projectUnit, foot) → { scale, from, to, note | null }    drawing units → project units; foot = terrain.js projectZUnit
+ *                                      ('ft': the project's feet are international, else US survey feet), here and below
+ *   cadLinework(model, { file, projectUnit, foot, scale, layers })
  *     → { layers: [{ cadLayer, name, geom, hasZ, fields, features, source }], cadLayers: [{ name, on, frozen, lines,
  *         polygons, points, z }], skipped: { TYPE: n }, units, scale, notes }
  *     `layers` (optional Set/array of CAD layer names) keeps only those. Fields on every feature: LAYER (text), TYPE
@@ -27,7 +28,7 @@
  *
  * CivilCraft's own feature lines (0.6 WL.24): a model-space 3D polyline carrying CivilCraft's extended data (featureline.js
  * cadPolyline) is a feature line with its arcs:
- *   cadFeatureLines(model, { projectUnit, scale }) → [feature]   (featureline.js featureFromCad, scaled to project units)
+ *   cadFeatureLines(model, { projectUnit, foot, scale }) → [feature]   (featureline.js featureFromCad, scaled to project units)
  *   cadLinework(…, { skipFeatureLines: true }) leaves those polylines out of the linework (they come in as feature lines)
  */
 
@@ -37,9 +38,9 @@ import { cross3 as cross } from './geom-vec.js';   // shared helpers (0.11 PERF.
 
 const isFeatureLine = (e) => e?.type === 'POLYLINE_3D' && e.xdata?.CADCRAFT?.[0]?.[1] === CAD_TAG;
 /** CivilCraft feature lines written into this drawing (top-level model space only), in project units. */
-export function cadFeatureLines(model, { projectUnit = 'ft', scale = null } = {}) {
+export function cadFeatureLines(model, { projectUnit = 'ft', foot = 'ftUS', scale = null } = {}) {
   const ms = (model?.blocks || []).find((b) => String(b.name).toUpperCase() === '*MODEL_SPACE');
-  const k = Number.isFinite(scale) && scale > 0 ? scale : unitScale(model?.header || {}, projectUnit).scale;
+  const k = Number.isFinite(scale) && scale > 0 ? scale : unitScale(model?.header || {}, projectUnit, foot).scale;
   const out = [];
   for (const e of ms?.entities || []) {
     if (!isFeatureLine(e) || e.invisible) continue;
@@ -67,17 +68,20 @@ export function cadUnits(header = {}) {
   return u ? { code: header.INSUNITS, label: u[0], metres: u[1] } : { code: header.INSUNITS ?? 0, label: '', metres: null };
 }
 
-/** Drawing units → project units ('ft' = US survey feet, 'm'). */
-export function unitScale(header, projectUnit = 'ft') {
+/** The project's unit in words: meters, US survey feet or international feet. */
+export const unitWord = (projectUnit, foot) => t(projectUnit !== 'm' && foot === 'ft' ? 'crs.unit.ft' : 'cad.unit.' + projectUnit);
+
+/** Drawing units → project units ('ft' or 'm'; `foot` 'ft': the project's feet are international, else US survey feet). */
+export function unitScale(header, projectUnit = 'ft', foot = 'ftUS') {
   const u = cadUnits(header);
-  const to = projectUnit === 'm' ? 'm' : 'ft';
-  if (!u.metres) return { scale: 1, from: '', to, note: t('cad.units.unknown', { unit: t('cad.unit.' + to) }) };
-  if (to === 'ft' && FEET.has(u.label)) return { scale: 1, from: u.label, to, note: u.label === 'ft' ? t('cad.units.feet') : null };
+  const to = projectUnit === 'm' ? 'm' : 'ft', intl = to === 'ft' && foot === 'ft';
+  if (!u.metres) return { scale: 1, from: '', to, note: t('cad.units.unknown', { unit: unitWord(to, foot) }) };
+  if (to === 'ft' && FEET.has(u.label)) return { scale: 1, from: u.label, to, note: u.label === 'ft' && !intl ? t('cad.units.feet') : null };
   if (to === 'm' && u.label === 'm') return { scale: 1, from: 'm', to, note: null };
-  const projM = to === 'm' ? 1 : 1200 / 3937;
+  const projM = to === 'm' ? 1 : intl ? 0.3048 : 1200 / 3937;
   // inches and other imperial lengths into a feet project: exact ratios to the international foot
   const scale = to === 'ft' && ['in', 'mi', 'yd', 'mil', 'microinch'].includes(u.label) ? u.metres / 0.3048 : u.metres / projM;
-  return { scale, from: u.label, to, note: t('cad.units.scaled', { from: u.label, to: t('cad.unit.' + to), scale: +scale.toPrecision(10) }) };
+  return { scale, from: u.label, to, note: t('cad.units.scaled', { from: u.label, to: unitWord(to, foot), scale: +scale.toPrecision(10) }) };
 }
 
 // ---------------------------------------------------------------- 3D affine transforms (row-major 3×4)
@@ -246,10 +250,10 @@ function dedupe(r) { const out = []; for (const p of r) { const l = out[out.leng
 
 const LINEWORK = new Set(['LINE', 'POINT', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE_2D', 'POLYLINE_3D', 'SPLINE', 'SOLID', 'TRACE', '3DFACE', 'INSERT', 'MINSERT']);
 
-export function cadLinework(model, { file = '', projectUnit = 'ft', scale = null, layers: only = null, skipFeatureLines = false } = {}) {
+export function cadLinework(model, { file = '', projectUnit = 'ft', foot = 'ftUS', scale = null, layers: only = null, skipFeatureLines = false } = {}) {
   const notes = [], skipped = {};
   const header = model?.header || {};
-  const us = unitScale(header, projectUnit);
+  const us = unitScale(header, projectUnit, foot);
   const k = Number.isFinite(scale) && scale > 0 ? scale : us.scale;
   if (scale == null && us.note) notes.push(us.note);
   const blocks = new Map();

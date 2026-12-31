@@ -22,8 +22,9 @@
  *   }
  * Only `name`, `start` and `h` are needed to write a 4.3 alignment (v for a profile; pis / pvis for the CadCraft_Alignment tables).
  *
- *   readFrame(file, units?) → { f, g, P, N, raw, geo, rot, sc, k, LEN, fileUnit, pu, toProject }   the file's coordinate frame (GeoCtx, property sets, nests)
- *   readAlignments(file, { units, t, layout, frame, hooks }) → { alignments, notes, used (ids read), frame }
+ *   readFrame(file, units?, foot?) → { f, g, P, N, raw, geo, rot, sc, k, LEN, fileUnit, pu, toProject }   the file's coordinate frame (GeoCtx, property sets, nests)
+ *     foot: what the units' 'ft' is: 'ft' = the international foot (0.3048 m), else the US survey foot (1200/3937 m)
+ *   readAlignments(file, { units, foot, t, layout, frame, hooks }) → { alignments, notes, used (ids read), frame }
  *     alignments: [{ name, start, pis, pvis, from 'layout'|'layout-4x1'|'pset', notes, design, gid, rail?, layout?: { h, v, cant } }]
  *     t(key, vars) → text (default: the English ones below); hooks.cant({ pis, start, cant, own, pu, name }) → rail | null (rail settings of a railway, and
  *     it may set pis[i].cant), hooks.rail(raw, pu) → cleaned rail settings; without hooks a railway's cant is left out and said in the notes.
@@ -42,7 +43,7 @@
 import { GeoCtx } from './geo-ctx.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
-const M_PER = { m: 1, ft: 1200 / 3937 };
+const M_PER = { m: 1, ft: 1200 / 3937 }, INTL_FT = 0.3048;
 
 /** English texts of the notes (the keys are CivilCraft's; an app passes its own t). */
 const EN = {
@@ -218,9 +219,9 @@ function nests(f, g) {
 }
 
 /** The file's coordinate frame: its GeoCtx, property sets and nests, the unit factor to the project's units, and file → project coordinates. */
-export function readFrame(f, units = null) {
+export function readFrame(f, units = null, foot = 'ftUS') {
   const g = new GeoCtx(f);
-  const fileUnit = g.lengthUnit, pu = units || (Math.abs(fileUnit - 1) < 1e-9 ? 'm' : 'ft'), k = fileUnit / M_PER[pu];   // file units → project units
+  const fileUnit = g.lengthUnit, pu = units || (Math.abs(fileUnit - 1) < 1e-9 ? 'm' : 'ft'), k = fileUnit / (pu === 'ft' && foot === 'ft' ? INTL_FT : M_PER[pu]);   // file units → project units
   const P = props(f, g), N = nests(f, g), raw = String(f.fileSchema || '').toUpperCase();
   // the file's local coordinates → project coordinates
   const geo = g.georef();
@@ -237,8 +238,8 @@ export function readFrame(f, units = null) {
   return { f, g, P, N, raw, geo, rot, sc, k, LEN: sc * k, fileUnit, pu, toProject };
 }
 
-export function readAlignments(f, { units = null, t = enT, layout = false, frame = null, hooks = {} } = {}) {
-  const fr = frame || readFrame(f, units);
+export function readAlignments(f, { units = null, foot = 'ftUS', t = enT, layout = false, frame = null, hooks = {} } = {}) {
+  const fr = frame || readFrame(f, units, foot);
   const { g, P, N, raw, geo, rot, sc, k, LEN, fileUnit, pu, toProject } = fr;
   const notes = [], used = new Set();   // used: products read as alignments (not repeated as reference elements)
   const out = { alignments: [] };

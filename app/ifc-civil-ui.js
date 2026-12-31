@@ -18,6 +18,7 @@ import { civilIfcModel, modelEmpty } from './ifc-civil-model.js';
 import { writeCivilIfc, fileOrigin, SCHEMAS, SCHEMA_INFO } from './ifc-civil.js';
 import { readCivilIfc, applyIfcImport } from './ifc-civil-read.js';
 import { Project } from './project.js';
+import { projectZUnit } from './terrain.js';
 import { t } from './i18n.js';
 
 const KEY = 'civilcraft.ifcSchema';
@@ -80,7 +81,7 @@ export function installIfc(ctx) {
     let r;
     try {
       const p = ctx.project(), fresh = !p.points.length && !p.state.alignments.length && !p.state.surface.tin && !p.state.pads.length;
-      r = readCivilIfc(new Uint8Array(await file.arrayBuffer()), { units: fresh ? null : p.state.units });
+      r = readCivilIfc(new Uint8Array(await file.arrayBuffer()), fresh ? {} : { units: p.state.units, foot: projectZUnit(p) });
       r.fresh = fresh;
     } catch (err) { ctx.say(t('ifc.in.failed', { file: file.name, why: err.message })); return; } finally { ctx.busy(null); }
     if (!r.alignments.length && !r.surfaces.length && !r.refs.length) { ctx.say(t('ifc.in.none', { file: file.name }) + (r.notes.length ? ' ' + r.notes.join(' ') : '')); return; }
