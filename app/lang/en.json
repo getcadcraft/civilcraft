@@ -86,7 +86,8 @@
     "xf.bad": "{lines} = line numbers.",
     "xf.move.shape": "{name} = the object's name.",
     "xf.arcs": "{name} = the object's name.",
-    "xf.done": "{n} = points moved, {shape} = object name or a dash, {rms} = a distance.",
+    "xf.done": "{n} = points moved (0 = the object alone), {shape} = the object's name, {rms} = a distance.",
+    "xf.done.points": "No object was moved. {n} = points moved, {rms} = a distance.",
     "xf.rep.head": "{method} = method name, {n} = number of pairs.",
     "xf.rep.helmert": "{scale}, {rot} degrees, {e} and {n} = the shift.",
     "xf.rep.poly": "{e0},{n0} = source center, {e1},{n1} = target center.",
@@ -15413,7 +15414,15 @@
   "xf.nothing": "Choose what to move.",
   "xf.arcs": "{name} has curves: an affine or polynomial fit would not keep them. Use Helmert.",
   "xf.undo": "Transform coordinates",
-  "xf.done": "Transformed {n} points and {shape}. RMS of the control pairs {rms}.",
+  "xf.done": {
+    "=0": "Transformed {shape}. RMS of the control pairs {rms}.",
+    "one": "Transformed {n} point and {shape}. RMS of the control pairs {rms}.",
+    "other": "Transformed {n} points and {shape}. RMS of the control pairs {rms}."
+  },
+  "xf.done.points": {
+    "one": "Transformed {n} point. RMS of the control pairs {rms}.",
+    "other": "Transformed {n} points. RMS of the control pairs {rms}."
+  },
   "xf.rep.head": "{method}, {n} control pairs",
   "xf.rep.helmert": "Scale {scale}, rotation {rot}° counterclockwise, shift E {e}, N {n}",
   "xf.rep.poly": "E' = E1 + sum of ce·dE^i·dN^j, N' the same with cn; dE = E − {e0}, dN = N − {n0}; E1 = {e1}, N1 = {n1}. Terms (ce, cn):",

@@ -2,7 +2,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-civilcraft-transform.mjs — s-3133: transform-fit.js (Helmert, affine, polynomial least squares; every expected number
- * worked by hand) and the tables of corners in plan-tables.js. No browser.   node bin/test-civilcraft-transform.mjs [--build dev]
+ * worked by hand), the tables of corners in plan-tables.js, and what the dialog says when it is done. No browser.
+ *   node bin/test-civilcraft-transform.mjs [--build dev]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,5 +66,44 @@ ok(rec && rec.source.shape.id === 'r1', 'a corner table record is kept');
 const data = T.tableData(rec, { state: { parcels: [{ id: 'r1', name: 'Lot 1', pts: [{ x: 1, y: 2 }, { x: 11, y: 2 }, { x: 11, y: 12 }] }] }, pointTable: null });
 ok(data.rows.length === 3 && data.rows[1][0] === '2' && data.rows[1][1] === '2.000' && data.rows[1][2] === '11.000' && data.title === 'Coordinates: Lot 1', 'corners: number, northing, easting', data);
 ok(T.tableData(rec, { state: {}, pointTable: null }).note.length > 0, 'a gone object is said');
+
+// the dialog, pressed through a stand-in for the page (only what transform-fit-ui.js asks of an element): the status line names what moved
+{
+  const { createTransformFit } = await mod('transform-fit-ui.js');
+  const { PointTable } = await mod('point-table.js');
+  const el = (tag, attrs, ...kids) => {
+    const e = { value: tag === 'select' ? kids[0].value : '', ...attrs, on: {}, append: (...k) => { kids.push(...k); }, replaceChildren: (...k) => { kids = k; }, remove() {}, focus() {}, showModal() {},
+      addEventListener: (name, fn) => { e.on[name] = fn; }, close: () => e.on.close?.(), all: () => [e, ...kids.flatMap((k) => k?.all?.() || [])],
+      querySelector: () => e.all().find((k) => k.type === 'radio' && k.checked) || null };
+    return e;
+  };
+  /** Transform by the pairs 0 0 → 1000 2000 and 100 0 → 1100 2000: these points picked, this object selected, mode = the point choice pressed (if any). */
+  const run = ({ picked = [], sel = null, mode = null } = {}) => {
+    const table = new PointTable().append([[0, 0], [100, 0], [100, 50], [0, 50]].map(([x, y], i) => ({ n: String(i + 1), x, y, z: 10, d: '' })));
+    const state = { parcels: [{ id: 'r1', name: 'Lot 1', pts: [{ x: 1, y: 2 }, { x: 11, y: 2 }, { x: 11, y: 12 }] }] };
+    const project = { pointTable: table, state, editPointTable: (label, fn) => fn({ setXY: (xs, ys) => table.setXY(xs, ys) }, state) };
+    let dlg = null, said = '';
+    createTransformFit({ root: { querySelector: () => null, append: (d) => { dlg = d; } }, el, project: () => project, say: (m) => { said = m; }, selected: () => sel, picked: () => new Set(picked), redraw() {}, refocus() {} }).command('transform-points');
+    const part = (name) => dlg.all().find((k) => name in k);
+    const area = part('data-xf-pairs');
+    area.value = '0 0 1000 2000\n100 0 1100 2000';
+    area.oninput();
+    if (mode) for (const k of dlg.all()) if (k.type === 'radio') k.checked = k.value === mode;
+    part('data-xf-apply').onclick();
+    return { said, x: table.map((q) => q.x), lot: state.parcels[0].pts[0].x };
+  };
+  const lot = { kind: 'parcel', id: 'r1' }, rms = ' RMS of the control pairs 0.0000.';
+  let d = run();
+  ok(d.said === 'Transformed 4 points.' + rms && d.x.join() === '1000,1100,1100,1000' && d.lot === 1, 'all points, nothing selected: only the points are named', d);
+  d = run({ picked: ['2'] });
+  ok(d.said === 'Transformed 1 point.' + rms && d.x.join() === '0,1100,100,0', 'one selected point', d);
+  d = run({ sel: lot });
+  ok(d.said === 'Transformed Lot 1.' + rms && d.x.join() === '0,100,100,0' && d.lot === 1001, 'a parcel alone: no points are named', d);
+  d = run({ sel: lot, mode: 'all' });
+  ok(d.said === 'Transformed 4 points and Lot 1.' + rms && d.x[0] === 1000 && d.lot === 1001, 'points and a parcel', d);
+  d = run({ sel: lot, picked: ['2'] });
+  ok(d.said === 'Transformed 1 point and Lot 1.' + rms && d.x[1] === 1100 && d.lot === 1001, 'one point and a parcel', d);
+  ok(!I18N.missing().length, 'every word asked for is in en.json', I18N.missing());
+}
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
