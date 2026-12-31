@@ -9,6 +9,7 @@
  * real project behind it: four survey points 20 m apart and a 10 × 10 m pad. The number box is civilcraft.js's numInput, line for line.
  *
  * What keeps a pad out of the proposed surface is on the status line as soon as a change brings it, in the words of the Earthwork part.
+ * A slope or a wall size a box does not take is answered with the range it does take.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -86,6 +87,16 @@ function job({ pad = {}, atOnce = false } = {}) {
     red: () => { const r = ui.props.find((n) => n.className === 'cv-report is-error'); return r ? r.textContent : ''; },
     text: () => ui.props.textContent };
 }
+const near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, m, a);
+/** Level ground at 100, 40 x 40, a 10 x 10 pad in its middle; the whole job moved by (E, N). */
+function flat(pad, E = 0, N = 0) {
+  const p = new Project();
+  p.change('units', (s) => { s.units = 'm'; });
+  p.setPoints([[0, 0], [40, 0], [40, 40], [0, 40]].map(([x, y], i) => ({ n: String(i + 1), x: x + E, y: y + N, z: 100, d: '' })), 'flat');
+  p.change('pad', (s) => { s.pads.push({ id: 'p1', name: 'Pad 1', pts: [[15, 15], [25, 15], [25, 25], [15, 25]].map(([x, y]) => ({ x: x + E, y: y + N })), z: 100, cut: 2, fill: 3, ...pad }); });
+  return p;
+}
+const SLOPE = 'type a slope of more than 0 and at most 100, horizontal to 1 vertical: 3, 3:1, 33% or 18.4°.';
 
 section('a pad\'s problem is on the status line when the change is made');
 {
@@ -124,6 +135,37 @@ section('a pad\'s problem is on the status line when the change is made');
   j.type('cv-pad-z', '101.5');
   j.type('cv-tx-dx', '8'); j.press('data-cv-tx-move');
   ok(/^Pad 1 moved\. \d+ slope lines run off/.test(j.status()), 'moved to the edge of the ground', j.status());
+}
+
+section('a value a box does not take: one line says what it does take');
+{
+  const j = job(), thick = 'Wall thickness: type a number from 0.001 to 100 m.', stays = () => !j.pad().pend && j.apply().disabled === true;
+  for (const v of ['0', '-1', '', '1000']) {
+    const b = j.type('Wall thickness', v);
+    ok(j.status() === thick && b.attrs['aria-invalid'] === 'true' && b.value === v && stays(), 'Wall thickness ' + JSON.stringify(v) + ': ' + thick, j.status());
+  }
+  j.type('Wall thickness', 'abc');
+  ok(/^Can't read "abc" as a length\./.test(j.status()), 'Wall thickness "abc": the line there was', j.status());
+  j.type('Warn above a wall height of', '0');
+  ok(j.status() === 'Warn above a wall height of: type a number from 0.001 to 1000 m.', 'the wall height that warns', j.status());
+  for (const [k, name] of [['cv-pad-cut', 'Cut slope'], ['cv-pad-fill', 'Fill slope'], ['cv-pad-sd-max', 'Steepest slope the soil stands']]) for (const v of ['0', '-2', 'abc', '1e9', ...(k === 'cv-pad-sd-max' ? [] : [''])]) {
+    const b = j.type(k, v);
+    ok(j.status() === name + ': ' + SLOPE && b.attrs['aria-invalid'] === 'true' && stays(), name + ' ' + JSON.stringify(v) + ' is told', j.status());
+  }
+  j.pick('cv-pad-sd-m1', 'own');
+  j.type('Side 2 cut slope', '0');
+  ok(j.status() === 'Side 2 cut slope: ' + SLOPE, 'a side\'s own slope', j.status());
+  j.press('data-ap-discard');
+  j.type('cv-pad-cut', '0'); const b = j.type('cv-pad-cut', '1:2');
+  ok(b.attrs['aria-invalid'] === undefined && j.status() === '' && j.pad().pend?.cut === 0.5, 'a good value after a bad one: the line goes', [j.status(), j.pad().pend?.cut]);
+  j.type('Wall thickness', '0.001');
+  ok(j.pad().pend?.sides?.wallT === 0.001, 'the thinnest wall is taken', j.pad().pend?.sides);
+}
+{
+  // why 0.001: a wall thinner than the surface's own point spacing (0.0001) is lost, and the pad's edge with it
+  const fill = (wallT) => flat({ z: 101, sides: { edges: [1, 2, 3, 4].map(() => ({ wall: true })), wallT, wallLimit: 1, maxSlope: null, u: 'm' } }).volumes().fill;
+  near(fill(0.001), 100, 0.5, 'a 10 x 10 pad 1 m up behind walls 0.001 thick: 100 cu m');
+  ok(fill(0.00001) < 50, 'walls 0.00001 thick: the volume is lost, so the box starts at 0.001', fill(0.00001));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

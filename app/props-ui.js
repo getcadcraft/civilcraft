@@ -573,8 +573,8 @@ export function mountProps(ctx) {
       if (Number.isFinite(dz) && dz !== 0) for (const q of p.pts) if (Number.isFinite(q.z)) q.z += dz;
     }, { auto: auto() }); };   // 0.15 FX.1088: waits for Apply
     // 0.7.1 71.22: slopes typed as 3, 3:1, 33% or 18.4° (sides-ui.js slopeInput)
-    const cut = slopeInput(numInput, d.cut, (x) => { editPad(ctx.project, d.id, t('fl.props.cut'), (p) => { p.cut = x; }, { auto: auto() }); }, { id: 'cv-pad-cut', label: t('fl.props.cut') });
-    const fill = slopeInput(numInput, d.fill, (x) => { editPad(ctx.project, d.id, t('fl.props.fill'), (p) => { p.fill = x; }, { auto: auto() }); }, { id: 'cv-pad-fill', label: t('fl.props.fill') });
+    const cut = slopeInput(numInput, d.cut, (x) => { editPad(ctx.project, d.id, t('fl.props.cut'), (p) => { p.cut = x; }, { auto: auto() }); }, { id: 'cv-pad-cut', label: t('fl.props.cut'), say });
+    const fill = slopeInput(numInput, d.fill, (x) => { editPad(ctx.project, d.id, t('fl.props.fill'), (p) => { p.fill = x; }, { auto: auto() }); }, { id: 'cv-pad-fill', label: t('fl.props.fill'), say });
     if (window.ccPropGrid) {
       const C = t('cv.pad');
       out.push(propGrid('pad', C, [gridRow('name', C, t('fl.props.name'), d.name, { maxLength: 120 }), gridRow('z', C, t('pt.props.elev') + ' (' + U.short + ')', fixed(Number(d.z), 2)),
@@ -612,7 +612,7 @@ export function mountProps(ctx) {
     }
     // 0.7.1 71.22: each side its own slopes or a retaining wall, the walls' quantities and warnings
     out.push(...sidesBlock({ el, numInput: (...x) => numInput(...x), units: units(), n: d.pts.length, sides: d.sides, cut: Number(d.cut), fill: Number(d.fill), info: gp,
-      change: (label, sides) => editPad(ctx.project, d.id, label, (p) => { const c = cleanSides(sides, units(), p.pts.length); if (c) p.sides = c; else delete p.sides; }, { auto: auto() }), idp: 'cv-pad-sd' }));
+      change: (label, sides) => editPad(ctx.project, d.id, label, (p) => { const c = cleanSides(sides, units(), p.pts.length); if (c) p.sides = c; else delete p.sides; }, { auto: auto() }), idp: 'cv-pad-sd', say }));
     out.push(...ctx.mgUi.objectBlock(d.id));   // 0.12 #2167: its merge order and clip boundaries
     out.push(cornersBlock('pad', d.id), padLinesBlock(d), transformBlock('pad', d.id));   // 0.9 WB.10 / WB.15 · 0.10.1 #1970
     out.push(volumeBlock());
