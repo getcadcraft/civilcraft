@@ -7,11 +7,17 @@
  *     header = { version: '1.4', format (0–10), recordLength, count, offsetToPoints, scale [3], offset [3],
  *                min [3], max [3], vlrs [{ user, id, desc, offset, length }], evlrs […], compressed (LAZ),
  *                crs (state.crs shape | null), code, crsNote, zUnit ('m'|'ft'|'ftUS'|null), wkt, notes[],
- *                available (points the file really holds — less than count when it is cut short) }
- *   await scanPoints(file, header, onPoint(x, y, z, cls), { signal, progress(fraction), lazPerf }) → { read }
+ *                available (points the file really holds — less than count when it is cut short),
+ *                color (its records hold red, green, blue), gpsTime ('week' | 'standard' | null: which GPS time they hold) }
+ *   await scanPoints(file, header, onPoint(x, y, z, cls, rec), { signal, progress(fraction), lazPerf, attributes }) → { read }
  *     every point in file order, in the file's coordinates (scale and offset applied). LAS is read in slices of
  *     ~2 MB (never the whole file); LAZ is copied once, compressed, into laz-perf's memory in slices and decoded point by
  *     point. Classification: formats 0–5 the low 5 bits of byte 15; formats 6–10 the whole byte 16 (LAS 1.4).
+ *     With `attributes: true` onPoint also gets `rec` (without it, four arguments), the rest of what the record holds,
+ *     as written: { intensity (0–65535), returnNumber, returnCount (returns of its pulse), gpsTime (seconds: of the GPS
+ *     week, or standard GPS time minus 1e9 — header.gpsTime says which) | null, red, green, blue | null }. null = the
+ *     file's record format has no such field. One object, filled again for every point: copy what is kept. Colors are
+ *     16-bit by the specification, but many writers store 0–255: only the highest value in the file tells.
  *   className(c)                                        the ASPRS standard class name (0–18) | null
  *   lazPerf({ wasmBinary }) → Promise<module>           the laz-perf module (one per page)
  *
@@ -33,6 +39,9 @@ const CLASS_KEYS = {
 /** The ASPRS standard class name (0–18) in the page's language, else null. */
 export const className = (c) => (CLASS_KEYS[c] ? t(CLASS_KEYS[c]) : null);
 const MIN_LEN = [20, 28, 26, 34, 57, 63, 30, 36, 38, 59, 67];
+// byte in the record, per format (LAS 1.4, point data record formats 0–10); a format that is not listed has no such field
+const TIME_AT = { 1: 20, 3: 20, 4: 20, 5: 20, 6: 22, 7: 22, 8: 22, 9: 22, 10: 22 };
+const COLOR_AT = { 2: 20, 3: 28, 5: 28, 7: 30, 8: 30, 10: 30 };
 
 const ascii = (dv, o, n) => { let s = ''; for (let i = 0; i < n; i++) { const c = dv.getUint8(o + i); if (!c) break; s += c >= 32 && c < 127 ? String.fromCharCode(c) : ' '; } return s.trim(); };
 const u64 = (dv, o) => { const lo = dv.getUint32(o, true), hi = dv.getUint32(o + 4, true); return hi * 4294967296 + lo; };
@@ -100,7 +109,8 @@ export async function readLasHeader(file) {
     if (available < count) notes.push(t('las.short', { available: available.toLocaleString('en-US'), count: count.toLocaleString('en-US') }));
     else available = count;
   } else if (!vlrs.some((v) => v.user === 'laszip encoded' && v.id === 22204)) throw bad('las.bad.no_laszip');   // i18n-ignore: LASzip VLR user id (file format)
-  const h = { name: file.name, size: file.size, version: major + '.' + minor, format, recordLength, count, available, offsetToPoints, headerSize, scale, offset, min, max, vlrs, evlrs, compressed, notes, crs: null, code: null, crsNote: null, zUnit: null, wkt: null };
+  const h = { name: file.name, size: file.size, version: major + '.' + minor, format, recordLength, count, available, offsetToPoints, headerSize, scale, offset, min, max, vlrs, evlrs, compressed, notes, crs: null, code: null, crsNote: null, zUnit: null, wkt: null,
+    color: format in COLOR_AT, gpsTime: format in TIME_AT ? (minor >= 2 && dv.getUint16(6, true) & 1 ? 'standard' : 'week') : null };   // global encoding, bit 0; LAS 1.0 and 1.1 have week time and only reserved bytes there
   await lasCrs(file, h);
   return h;
 }
@@ -151,21 +161,29 @@ async function lasCrs(file, h) {
 const aborted = (signal) => { if (signal?.aborted) throw Object.assign(new Error('Cancelled.'), { name: 'AbortError' }); };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-export async function scanPoints(file, h, onPoint, { signal = null, progress = null, lazPerf: lp = null } = {}) {
-  return h.compressed ? scanLaz(file, h, onPoint, signal, progress, lp) : scanLas(file, h, onPoint, signal, progress);
+export async function scanPoints(file, h, onPoint, { signal = null, progress = null, lazPerf: lp = null, attributes = false } = {}) {
+  return h.compressed ? scanLaz(file, h, onPoint, signal, progress, lp, attributes) : scanLas(file, h, onPoint, signal, progress, attributes);
 }
 
-function decoder(h) {
+function decoder(h, attributes) {
   const [sx, sy, sz] = h.scale, [ox, oy, oz] = h.offset, ext = h.format >= 6;
+  const ta = TIME_AT[h.format], ca = COLOR_AT[h.format];
+  const rec = attributes ? { intensity: 0, returnNumber: 0, returnCount: 0, gpsTime: null, red: null, green: null, blue: null } : null;
   return (dv, o, onPoint) => {
     const x = dv.getInt32(o, true) * sx + ox, y = dv.getInt32(o + 4, true) * sy + oy, z = dv.getInt32(o + 8, true) * sz + oz;
     const cls = ext ? dv.getUint8(o + 16) : dv.getUint8(o + 15) & 31;
-    onPoint(x, y, z, cls);
+    if (!rec) { onPoint(x, y, z, cls); return; }
+    const r = dv.getUint8(o + 14);
+    rec.intensity = dv.getUint16(o + 12, true);
+    rec.returnNumber = ext ? r & 15 : r & 7; rec.returnCount = ext ? r >> 4 : (r >> 3) & 7;
+    if (ta) rec.gpsTime = dv.getFloat64(o + ta, true);
+    if (ca) { rec.red = dv.getUint16(o + ca, true); rec.green = dv.getUint16(o + ca + 2, true); rec.blue = dv.getUint16(o + ca + 4, true); }
+    onPoint(x, y, z, cls, rec);
   };
 }
 
-async function scanLas(file, h, onPoint, signal, progress) {
-  const L = h.recordLength, per = Math.max(1, Math.floor(2 * 1048576 / L)), dec = decoder(h);
+async function scanLas(file, h, onPoint, signal, progress, attributes) {
+  const L = h.recordLength, per = Math.max(1, Math.floor(2 * 1048576 / L)), dec = decoder(h, attributes);
   let read = 0;
   for (let i = 0; i < h.available; i += per) {
     aborted(signal);
@@ -184,7 +202,7 @@ export function lazPerf(opts = {}) {
   return (LP ||= import('laz-perf').then((m) => m.default(opts)).catch((e) => { LP = null; throw new Error(t('las.laz.load', { reason: e.message })); }));
 }
 
-async function scanLaz(file, h, onPoint, signal, progress, lp) {
+async function scanLaz(file, h, onPoint, signal, progress, lp, attributes) {
   const M = await (lp || lazPerf());
   const size = file.size;
   const ptr = M._malloc(size);
@@ -202,7 +220,7 @@ async function scanLaz(file, h, onPoint, signal, progress, lp) {
     const n = Math.min(laz.getCount(), h.count), L = laz.getPointLength();
     if (L < MIN_LEN[h.format]) throw bad('las.bad.laz_len');
     buf = M._malloc(L);
-    const dec = decoder(h);
+    const dec = decoder(h, attributes);
     let heap = M.HEAPU8.buffer, dv = new DataView(heap, buf, L);
     for (let i = 0; i < n; i++) {
       try { laz.getPoint(buf); } catch { h.notes.push(t('las.laz.stopped', { read: i.toLocaleString('en-US'), n: n.toLocaleString('en-US') })); break; }

@@ -133,6 +133,13 @@ def make(out):
             c2[k % 13 == 0] = 40
         L.classification = c2
         L.intensity = (k % 1000).astype('uint16')
+        L.return_number = (k % 3 + 1).astype('uint8')
+        L.number_of_returns = (k % 3 + 1 + k % 2).astype('uint8')
+        dims = list(hdr.point_format.dimension_names)
+        if 'gps_time' in dims:
+            L.gps_time = 300000.0 + k * 0.000125
+        if 'red' in dims:
+            L.red, L.green, L.blue = (k * 131 % 65536).astype('uint16'), (k * 17 % 65536).astype('uint16'), (65535 - k % 65536).astype('uint16')
         if evlr:
             from laspy.vlrs.vlrlist import VLRList
             L.evlrs = VLRList()
@@ -146,11 +153,12 @@ def make(out):
         h = r.header
         vals = np.stack([np.asarray(r.x), np.asarray(r.y), np.asarray(r.z)]).T
         cl = np.asarray(r.classification).astype(int)
+        rest = {n: np.asarray(r[n])[:200].tolist() for n in ('intensity', 'return_number', 'number_of_returns', 'gps_time', 'red', 'green', 'blue') if n in dims}
         res['las'].append({'file': name, 'version': str(h.version), 'format': h.point_format.id, 'count': int(h.point_count),
                            'scale': list(h.scales), 'offset': list(h.offsets), 'min': list(h.mins), 'max': list(h.maxs),
                            'epsg': (h.parse_crs().to_epsg() if h.parse_crs() else None), 'laz': laz,
                            'classes': {str(int(c)): int((cl == c).sum()) for c in np.unique(cl)},
-                           'xyz': vals[:200].tolist(), 'cls': cl[:200].tolist(), 'sumz': float(np.asarray(r.z).sum())})
+                           'xyz': vals[:200].tolist(), 'cls': cl[:200].tolist(), 'rest': rest, 'sumz': float(np.asarray(r.z).sum())})
 
     las('f0-12.las', '1.2', 0)
     las('f1-12.las', '1.2', 1)
