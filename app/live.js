@@ -15,12 +15,20 @@
  * the points and breaklines. Not shared: GIS layers' features, map pictures, grid shift files and a grid surface loaded
  * from a file (they stay in the window that loaded them). Ids: each person's new objects number from their own range
  * (client c: c × 1e6 + n); `seq` is personal.
+ *
+ * The land book (LR.8: state.land, landbook.js) is in a project only once it has land items, so its first item went out as the
+ * whole book, one value: of two first items made at the same moment only the later stayed, and undoing the first one took away
+ * everybody's. The host therefore starts a session with an empty book, which everyone gets with the project: from then on each
+ * land item goes as an item. Its counter is each person's own too, with numbers from the same ranges. (The host of an older
+ * version sends no book: then the first item is the whole book, as it was, so that every window still shows the same.)
  */
 
 import { pack, unpack, joinPageInvite } from './live-client.js';
 import { stateCore, messages, canonical } from './live-state.js';
 import { t } from './i18n.js';
 import { attachPresence, pointsBox } from './live-presence.js';
+import { emptyBook, bookEmpty } from './landbook.js';
+import { KEYS } from './history/index.js';
 
 export const SCHEMA = 1;
 export const ID_BLOCK = 1e6;
@@ -29,13 +37,31 @@ const CORE = stateCore({
   personal: ['state/seq'],
   depth: 3,
 });
+const LAND_LISTS = ['records', 'walks', 'proposals', 'rules', 'models'];
+const inBook = (op) => Array.isArray(op.path) && op.path[0] === 'state' && op.path[1] === 'land' && op.path.length > 2;
+/** The steps between two documents, without the land book's counter. */
+const steps = (a, b) => CORE.diff(a, b).filter((op) => !(inBook(op) && op.path[2] === 'seq'));
 
 export function createLive(getProject) {
-  let client = null, g = 0, queued = false;
+  let client = null, g = 0, queued = false, joined = false;
   const P = () => getProject();
   const num = (s) => +String(s).replace(/^\D+/, '');
   const arr = (pts) => (Array.isArray(pts) ? pts : pts && typeof pts.toArray === 'function' ? pts.toArray() : []);   // 0.11: the project's points are a table; Live diffs arrays
-  const doc = () => ({ state: JSON.parse(P().snapshot()), points: arr(P().points) });
+  const landNums = (book) => LAND_LISTS.flatMap((k) => (book[k] || []).map((x) => num(x?.id)));
+  const after = (nums, from, below = Infinity) => nums.reduce((m, n) => (n >= m && n < below ? n + 1 : m), from);
+  /** A state as the session has it: the land book's counter is not this person's but the one after the numbers no person has as a range. */
+  const shared = (json) => { const s = JSON.parse(json); if (s.land) s.land.seq = after(landNums(s.land), 1, ID_BLOCK); return s; };
+  const doc = () => ({ state: shared(P().snapshot()), points: arr(P().points) });
+  /** This person's own counter for land items: in their range, after their items, never back. */
+  function claimLand() {
+    const s = P().state;
+    if (!client || !client.c || !s.land) return;
+    const lo = client.c * ID_BLOCK, hi = lo + ID_BLOCK, had = s.land.seq;
+    const next = after(landNums(s.land), had > lo && had < hi ? had : lo + 1, hi);
+    if (next === had) return;
+    s.land.seq = next;
+    P().h?.sync?.(s, { keys: ['k:land'] });
+  }
   function claimIds() {
     if (!client || !client.c) return;
     const s = P().state, lo = client.c * ID_BLOCK, hi = lo + ID_BLOCK;
@@ -44,22 +70,29 @@ export function createLive(getProject) {
     for (const k of ['alignments', 'offsetAlignments', 'pads', 'features', 'parcels']) for (const x of s[k] || []) see(x.id);
     for (const x of s.gis?.layers || []) see(x.id);
     s.seq = Math.max(next, s.seq > lo && s.seq < hi ? s.seq : 0);
-    P().h?.sync?.(s, { keys: ['k:seq'] });   // 0.11 (live-fix-11): the claimed counter into the chunk table, not a step (as takeIdBlock does)
+    if (client.role === 'host' && !joined) s.land ||= emptyBook();
+    P().h?.sync?.(s, { keys: [KEYS, 'k:seq', 'k:land'] });   // 0.11 (live-fix-11): the claimed counter into the chunk table, not a step (as takeIdBlock does)
+    claimLand();
   }
   function releaseIds() {
     const s = P().state;
     let top = s.seq || 1;
     for (const k of ['alignments', 'offsetAlignments', 'pads', 'features', 'parcels']) for (const x of s[k] || []) top = Math.max(top, num(x.id) + 1 || 0);
     s.seq = top;
-    P().h?.sync?.(s, { keys: ['k:seq'] });
+    if (s.land && bookEmpty(s.land)) delete s.land;   // no land items came: no book, as before the session
+    else if (s.land) s.land.seq = after(landNums(s.land), s.land.seq || 1);
+    P().h?.sync?.(s, { keys: [KEYS, 'k:seq', 'k:land'] });
   }
   /** Ops into the project: its state through restore() (which keeps the TIN and the display), the points as a new array. */
   function put(ops) {
     const p = P(), d = doc(), pts = d.points;
     d.points = pts.slice();
+    if (!d.state.land && ops.some(inBook)) d.state.land = emptyBook();
     CORE.apply(d, ops);
+    if (d.state.land) d.state.land.seq = p.state.land?.seq || 1;
     const seq = p.state.seq;
     p.restore(JSON.stringify(Object.assign(d.state, { seq })));
+    claimLand();
     if (ops.some((o) => o.path && o.path[0] === 'points')) { p.points = d.points; p.pointsVersion++; }
     p.cache?.clear?.();
     p.version++;
@@ -108,12 +141,14 @@ export function createLive(getProject) {
     },
     sheetLabel() { return t('live.where.site'); },
     validate() { return null; },
-    snapshot() { return pack({ v: SCHEMA, state: P().snapshot(), points: arr(P().points) }); },
+    snapshot() { const d = doc(); return pack({ v: SCHEMA, state: JSON.stringify(d.state), points: d.points }); },
     load(bytes) {
       const x = unpack(bytes);
       if (!x || x.v !== SCHEMA || typeof x.state !== 'string') throw new Error('live snapshot: unknown format');   // i18n-ignore (protocol)
-      const p = P(), seq = p.state.seq;
+      const p = P(), seq = p.state.seq, landSeq = p.state.land?.seq;
       p.restore(JSON.stringify(Object.assign(JSON.parse(x.state), { seq })));
+      if (p.state.land && landSeq) p.state.land.seq = landSeq;
+      joined = true;
       p.state.surface.tin = null;   // built here from the points, as every window does
       p.points = Array.isArray(x.points) ? x.points : []; p.pointsVersion++;
       p.undoStack = []; p.redoStack = [];
@@ -140,9 +175,10 @@ export function createLive(getProject) {
           const top = p.undoStack[p.undoStack.length - 1];
           if (client && top && top !== top0 && !top.live) {
             top.live = true;
-            const a = { state: JSON.parse(top.json), points: pts0 || arr(top.pts || p.points) }, b = doc();
-            const ops = CORE.diff(a, b);
-            if (ops.length) { const mark = { o: 'g', g: 's' + (++g) }; client.localChange({ label: args[0] || '', ops: [mark, ...ops], inverse: [mark, ...CORE.diff(b, a)] }); }
+            const a = { state: shared(top.json), points: pts0 || arr(top.pts || p.points) }, b = doc();
+            const ops = steps(a, b);
+            if (ops.length) { const mark = { o: 'g', g: 's' + (++g) }; client.localChange({ label: args[0] || '', ops: [mark, ...ops], inverse: [mark, ...steps(b, a)] }); }
+            claimLand();
           }
           return r;
         };
