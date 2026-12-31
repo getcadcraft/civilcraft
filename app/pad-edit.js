@@ -16,6 +16,8 @@
  *       end carries one; the new side keeps side k's settings
  *   removeCorner(pad, k) → pad' | null (a pad keeps at least 3 corners); the side before it runs on to the next corner
  *   nearestSide(pad, x, y) → { k, u, x, y, d }   the side closest to a plan point
+ *   padWhy(graded, id) → what keeps the pad out of the proposed surface, in the words the Earthwork part shows ('' when it grades);
+ *       graded = project.graded()
  */
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -67,6 +69,11 @@ export function removeCorner(pad, k) {
   while (edges.length < n) edges.push(null);
   edges.splice(k, 1);   // the side that started at the corner goes; the one before it now reaches the next corner
   return { ...pad, pts, ...withEdges(pad, edges) };
+}
+
+export function padWhy(graded, id) {
+  const i = (graded?.items || []).findIndex((x) => x.id === id);
+  return (graded?.report?.items?.[i]?.problems || []).join(' ');
 }
 
 export function nearestSide(pad, x, y) {

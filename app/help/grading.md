@@ -65,7 +65,7 @@ Select the pad, then drag a square grip at a corner. Each drag is one undo step.
 
 ## When it does not grade
 
-A red box under **Earthwork** names the pad and the problem:
+The status bar says what is wrong as soon as a change is applied or a corner is moved, and a red box under **Earthwork** names the pad and the problem:
 
 | Message | What to do |
 |---|---|

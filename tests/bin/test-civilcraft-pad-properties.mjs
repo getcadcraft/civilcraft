@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * test-civilcraft-pad-properties.mjs — a pad's Properties as a person uses them: a value typed in a box, Enter, Apply.
+ *
+ *   node bin/test-civilcraft-pad-properties.mjs [--build dev] [--verbose]
+ *
+ * The real panel code (props-ui.js padProps, sides-ui.js, apply-draft-ui.js, pad-edit.js) on a small stand-in for the page, with the
+ * real project behind it: four survey points 20 m apart and a 10 × 10 m pad. The number box is civilcraft.js's numInput, line for line.
+ *
+ * What keeps a pad out of the proposed surface is on the status line as soon as a change brings it, in the words of the Earthwork part.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { registerHooks } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
+const APP = path.join(REPO, 'public_html/assets/apps/civilcraft', arg('--build') || 'dev');
+const VERBOSE = process.argv.includes('--verbose');
+const manifest = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'utf8'));
+registerHooks({ resolve(spec, ctx, next) { const m = manifest.imports?.[spec]; if (m && spec !== 'three') return { url: pathToFileURL(path.join(REPO, 'public_html', m)).href, shortCircuit: true }; return next(spec, ctx); } });
+const mod = (f) => import(pathToFileURL(path.join(APP, f)).href);
+
+// ---- the page: only what el() and the panel ask of it
+class Ev { constructor(type, init = {}) { this.type = type; this.isTrusted = false; Object.assign(this, init); } preventDefault() {} }
+class Node0 {
+  constructor(tag) { this.tagName = String(tag).toUpperCase(); this.kids = []; this.attrs = {}; this.on = {}; this.dataset = {}; this.style = {}; this.value = ''; this.checked = false; this.disabled = false; this.hidden = false; this.className = ''; this.classList = { add: (c) => { this.className += ' ' + c; }, remove: () => {} }; }
+  setAttribute(k, v) { if (k === 'value') this.value = String(v); else if (k === 'id') this.id = String(v); else if (k === 'disabled') this.disabled = true; else if (k === 'checked') this.checked = true; this.attrs[k] = String(v); }
+  removeAttribute(k) { delete this.attrs[k]; }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  addEventListener(t, f) { (this.on[t] ||= []).push(f); }
+  dispatchEvent(e) { e.target = this; for (const f of this.on[e.type] || []) f(e); return true; }
+  append(...c) { this.kids.push(...c); }
+  replaceChildren(...c) { this.kids = c; }
+  get textContent() { return this.kids.map((k) => (typeof k === 'object' ? k.textContent : String(k))).join(''); }
+  set textContent(v) { this.kids = [String(v)]; }
+  *all() { for (const k of this.kids) if (k instanceof Node0) { yield k; yield* k.all(); } }
+  find(test) { for (const k of this.all()) if (test(k)) return k; return null; }
+}
+globalThis.Event = Ev;
+globalThis.document = { createElement: (t) => new Node0(t), activeElement: null };
+globalThis.window = globalThis;
+
+(await mod('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
+const { Project } = await mod('project.js'), U = await mod('units.js'), { mountProps } = await mod('props-ui.js'), { el } = await mod('ui-util.js');
+
+let pass = 0, fail = 0;
+const ok = (c, m, x) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (x !== undefined ? '\n       got ' + JSON.stringify(x) : '')); } };
+const section = (s) => console.log('\n== ' + s);
+
+/** The job of four points with Pad 1, its Properties open: { p, pad(), status(), type(id or label, text), press(attribute), edit(fn), ... }. */
+function job({ pad = {}, atOnce = false } = {}) {
+  const p = new Project();
+  p.change('units', (s) => { s.units = 'm'; });
+  p.setPoints([['1', 0, 0, 100], ['2', 20, 0, 101], ['3', 20, 20, 103], ['4', 0, 20, 102]].map(([n, x, y, z]) => ({ n, x, y, z, d: '' })), 'four');
+  p.change('pad', (s) => { s.pads.push({ id: 'p1', name: 'Pad 1', pts: [[5, 5], [15, 5], [15, 15], [5, 15]].map(([x, y]) => ({ x, y })), z: 101.5, cut: 2, fill: 3, ...pad }); });
+  const ui = { props: el('div'), propsH: el('div') }, units = () => p.state.units, u = () => U.unitOf(units());
+  let status = '', untilChange = '', auto = atOnce;
+  const say = (msg, opts = {}) => { status = msg; untilChange = opts?.untilChange === true ? msg : ''; };
+  const numInput = (value, onCommit, { label, id, calc = true, station = false } = {}) => {
+    const inp = el('input', { type: 'text', value: value ?? '', 'aria-label': label, id });
+    inp.addEventListener('change', () => {
+      let v = inp.value;
+      if (calc && !station && v.trim() !== '' && !U.isNum(v)) {
+        const r = U.readLength(v, units());
+        if (!r.ok) { inp.setAttribute('aria-invalid', 'true'); say(r.error); return; }
+        v = String(Number(r.value.toFixed(9))); inp.value = v;
+      }
+      if (onCommit(v) === false) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+    });
+    return inp;
+  };
+  const row = (k, v, id) => [el(id ? 'label' : 'span', { for: id }, k), typeof v === 'string' ? el('span', { className: 'v' }, v) : v];
+  const props = mountProps({ project: p, ui, units, u, say, numInput, row, graded: () => p.graded(), eg: () => p.eg(), findPad: (id) => p.state.pads.find((x) => x.id === id), command: () => {}, armPick: () => {}, refresh: () => {},
+    hot: () => {}, pickBtn: () => el('button'), autoApply: (v) => { if (v !== undefined) auto = v; return auto; }, tpUi: { materialsBlock: () => [] }, mgUi: { objectBlock: () => [] }, picked: new Set(), sel: { kind: 'pad', id: 'p1' } });
+  const show = () => props.padProps(p.state.pads[0]);
+  p.on(() => { if (untilChange && status === untilChange) status = ''; untilChange = ''; show(); });
+  show();
+  const box = (k) => ui.props.find((n) => n.tagName === 'INPUT' && (n.id === k || n.attrs['aria-label'] === k));
+  return { p, show, pad: () => p.state.pads[0], status: () => status, box, apply: () => ui.props.find((n) => 'data-ap-apply' in n.attrs),
+    type(k, text) { const b = box(k); status = ''; b.value = text; b.dispatchEvent(new Ev('change')); return b; },
+    press(a) { const b = ui.props.find((n) => a in n.attrs); status = ''; b.dispatchEvent(new Ev('click')); },
+    pick(id, value) { const s = ui.props.find((n) => n.id === id); s.value = value; s.dispatchEvent(new Ev('change')); },
+    red: () => { const r = ui.props.find((n) => n.className === 'cv-report is-error'); return r ? r.textContent : ''; },
+    text: () => ui.props.textContent };
+}
+
+section('a pad\'s problem is on the status line when the change is made');
+{
+  const j = job();
+  j.type('cv-pad-z', '101.6'); j.press('data-ap-apply');
+  ok(j.status() === 'Applied: Pad 1.' && j.red() === '', 'a pad that grades: "Applied: Pad 1." as before', j.status());
+  j.type('cv-pad-z', '100'); j.press('data-ap-apply');
+  const why = '15 slope lines run off the surface before meeting it: the pad is too close to the surface\'s edge or too high/low.';
+  ok(j.red() === 'Pad 1: ' + why, 'elevation 100: the Earthwork part names the problem', j.red());
+  ok(j.status() === 'Applied: Pad 1. ' + why, '... and so does the status line after Apply', j.status());
+  j.show();
+  ok(j.status() === 'Applied: Pad 1. ' + why, 'drawing the panel again says nothing new', j.status());
+  j.type('cv-pad-z', '101.5'); j.press('data-ap-apply');
+  ok(j.status() === 'Applied: Pad 1.', 'put right: the problem is gone from the status line', j.status());
+}
+{
+  const j = job(), cross = 'Pad 1: The pad outline crosses itself.';
+  j.type('Corner 3 easting', '5');
+  j.type('Corner 4 easting', '15');
+  ok(j.red() === cross && j.status() === cross, 'corners 3 and 4 swapped in the Corners table: "' + cross + '"', [j.red(), j.status()]);
+  j.type('Corner 4 easting', '5');
+  j.type('Corner 3 easting', '15');
+  ok(j.red() === '' && j.status() === '', 'swapped back: nothing to say', [j.red(), j.status()]);
+  j.p.change('Move pad corner', (s) => { s.pads[0].pts[2].x = 5; s.pads[0].pts[3].x = 15; }, { keys: j.p.keysOf('pads', 'p1') });
+  ok(j.status() === cross, 'a corner dragged on the plan (the same project change) is told too', j.status());
+  j.p.undo();
+  ok(j.status() === '' && j.red() === '', 'Undo: the line goes', j.status());
+  for (const n of [3, 4]) j.type('Corner ' + n + ' northing', '5');
+  j.type('Corner 3 easting', '12'); j.type('Corner 4 easting', '8');
+  ok(j.status() === 'Pad 1: A pad needs at least three corners around some area.', 'all four corners on one line', j.status());
+}
+{
+  const j = job({ atOnce: true });
+  j.type('cv-pad-z', '100');
+  ok(/^Pad 1: 15 slope lines run off/.test(j.status()), '"Apply each change at once": told as the value is typed', j.status());
+  j.type('cv-pad-z', '101.5');
+  j.type('cv-tx-dx', '8'); j.press('data-cv-tx-move');
+  ok(/^Pad 1 moved\. \d+ slope lines run off/.test(j.status()), 'moved to the edge of the ground', j.status());
+}
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
