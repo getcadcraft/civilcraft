@@ -27,8 +27,9 @@
  */
 
 import { t } from './i18n.js';
-import { cadLinework, unitScale, cadFeatureLines } from './cad-linework.js';
+import { cadLinework, unitScale, unitWord, cadFeatureLines } from './cad-linework.js';
 import { blockRefs, pointsFromBlocks } from './block-points.js';
+import { projectZUnit } from './terrain.js';
 import { buildSurface } from './tin.js';
 import { checkLimits } from './surface-offset.js';
 import { addLayers, useChoices, useForSurface, layerOf } from './gis-layers.js';
@@ -109,11 +110,11 @@ export async function install(host) {
 
   function chooseDialog(file, model, saidCode = null) {
     return new Promise((done) => {
-      const projectUnit = P().state.units === 'm' ? 'm' : 'ft';
+      const projectUnit = P().state.units === 'm' ? 'm' : 'ft', ownFoot = projectZUnit(P());
       let unitCode = saidCode;   // null = what the file says; a code = what the person answered for a file that says nothing (BK.8)
       const m0 = saidCode === null ? model : { ...model, header: { ...model.header, INSUNITS: saidCode } };
-      let flOn = true, fls = cadFeatureLines(m0, { projectUnit });   // 0.6 WL.24
-      let r = cadLinework(m0, { file, projectUnit, skipFeatureLines: fls.length > 0 });
+      let flOn = true, fls = cadFeatureLines(m0, { projectUnit, foot: ownFoot });   // 0.6 WL.24
+      let r = cadLinework(m0, { file, projectUnit, foot: ownFoot, skipFeatureLines: fls.length > 0 });
       let br = blockRefs(m0, { projectUnit, scale: r.scale });
       if (!r.layers.length && !br.refs.length && !fls.length) { host.say([t('cad.ui.nothing', { file }), ...r.notes].join(' ')); done(null); return; }
       const pick = new Set(r.cadLayers.filter((l) => l.on).map((l) => l.name));
@@ -263,11 +264,11 @@ export async function install(host) {
       const choicesFor = (l) => useChoices({ geom: l.geom, fields: l.fields }, l.features);
       function rebuild() {
         const header = unitCode === null ? model.header : { ...model.header, INSUNITS: unitCode };
-        fls = cadFeatureLines({ ...model, header }, { projectUnit, scale: unitScale(header, projectUnit).scale });
-        r = cadLinework({ ...model, header }, { file, projectUnit, skipFeatureLines: flOn && fls.length > 0 });
+        fls = cadFeatureLines({ ...model, header }, { projectUnit, foot: ownFoot });
+        r = cadLinework({ ...model, header }, { file, projectUnit, foot: ownFoot, skipFeatureLines: flOn && fls.length > 0 });
         flSec.querySelector('[data-cad-fl-label]').textContent = t('cad.fl.take', { n: fls.length, arcs: fls.reduce((a, f) => a + f.pts.filter((p) => p.b).length, 0) });
-        const us = unitScale(header, projectUnit);
-        unitNote.textContent = us.note || t('cad.ui.units.same', { unit: t('cad.unit.' + projectUnit) });
+        const us = unitScale(header, projectUnit, ownFoot);
+        unitNote.textContent = us.note || t('cad.ui.units.same', { unit: unitWord(projectUnit, ownFoot) });
         const rows = [];
         for (const cl of r.cadLayers) {
           const box = el('input', { type: 'checkbox', checked: pick.has(cl.name), 'aria-label': t('cad.ui.add.layer', { layer: cl.name }) });
