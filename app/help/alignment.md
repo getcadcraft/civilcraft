@@ -56,7 +56,7 @@ A drawing layer keeps a curve as short straight pieces, so CivilCraft reads the 
 With the alignment selected, the right panel shows **Alignment**:
 
 1. **Name** and **Start station**. Type a station as `10+00` (feet) or `0+500` (meters), or as a plain number. See [Units, stations and number formats](topic:units-and-stations).
-   A new start station moves everything stationed on the alignment with it, so the road keeps its place: the design profile, the corridors' station ranges and what they hold by station, and the offset alignments that follow it. It is one undo step.
+   A new start station moves everything stationed on the alignment with it, so the road keeps its place: the design profile, the corridors' station ranges and what they hold by station, the offset alignments that follow it, and the pavement marking gaps, signs and rail turnouts on it. It is one undo step.
 2. **Length** and **End station** are worked out for you.
 3. The **PIs** table lists each PI's **Easting** and **Northing**, and a **Radius** for each interior PI. Type a new value and press {{key:Enter}}.
    - A radius of 0 makes an angle point with no curve.

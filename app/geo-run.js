@@ -114,7 +114,7 @@ export function runStripe(item, line, units, start = 0) {
 }
 /** The gaps and signs of a striping item that lie wholly off an alignment running from station `start` to `end`: [{ from, to }] (a sign has from = to). */
 export function stripeOff(item, start, end) {
-  const all = [...(item.plan?.breaks || []).map((b) => ({ from: b.from, to: b.to })), ...(item.signs || []).map((s) => ({ from: s.station, to: s.station }))], e = 1e-6;
+  const all = [...(item.plan?.breaks || []).map((b) => ({ from: b.from, to: b.to })), ...(item.signs || []).map((s) => ({ from: s.station, to: s.station }))], e = 0.01;   // the end as it is shown (15+57.08 for 1557.0796) is on it
   return all.filter((q) => Math.max(q.from, q.to) < start - e || Math.min(q.from, q.to) > end + e);
 }
 

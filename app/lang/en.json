@@ -3935,6 +3935,7 @@
     "other": "{n} pipes could not be read."
   },
   "project.bad.crs": "The coordinate system in the file could not be read; the project has none.",
+  "project.stripes.stations": "Check the gaps and signs of {list} (Junctions and striping). They are read as stations of the alignment now. This file was saved when they were measured from the alignment's first point, and the alignment does not start at 0, so some may stand in another place than before.",
   "project.bad.site": "The site saved in the file (address, sources, results) could not be read; the project has none.",
   "project.bad.sitenewer": "The site saved in the file was written by a newer CivilCraft, so it was left out. Update CivilCraft to see it.",
   "project.def.crs": "Coordinate system",

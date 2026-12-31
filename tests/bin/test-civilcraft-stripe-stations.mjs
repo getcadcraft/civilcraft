@@ -16,7 +16,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'ut
 registerHooks({ resolve(spec, ctx, next) { const m = manifest.imports?.[spec]; if (m && spec !== 'three') return { url: pathToFileURL(path.join(REPO, 'public_html', m)).href, shortCircuit: true }; return next(spec, ctx); } });
 const mod = (f) => import(pathToFileURL(path.join(APP, f)).href);
 (await mod('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
-const R = await mod('geo-run.js'), I = await mod('intersection.js'), PJ = await mod('project.js'), AG = await mod('geo-agent.js'), UI = await mod('geo-ui.js');
+const R = await mod('geo-run.js'), I = await mod('intersection.js'), PJ = await mod('project.js'), AG = await mod('geo-agent.js'), UI = await mod('geo-ui.js'), RS = await mod('restation.js');
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const near = (a, b, tol, m) => ok(Number.isFinite(a) && Math.abs(a - b) <= tol, `${m}: ${a} vs ${b} (±${tol})`);
@@ -107,6 +107,37 @@ for (const [sta, x, y, tol, what] of [[1050, 50, 0, 1e-6, 'on the straight'], [m
   at(signsOn(q)[0], 0, -6, 1e-6, 'a sign before the start stands at the start, to the right of the road there');
   q.change('put right', (s) => { s.geo.stripes[0].signs[0].station = 1050; s.geo.stripes[0].plan.breaks.shift(); }); ok(ui(q).problems().length === 0, 'typed as stations, nothing is left to say');
   at(signsOn(q)[0], 50, -6, 1e-6, 'and the sign stands where it was');
+}
+
+// ---- a new start station (Properties, Start station): the gaps, signs and turnouts on the alignment keep their place, as its profile does
+{
+  const stripe = { plan: plan([{ from: 50, to: 70 }]), signs: [{ kind: 'stop', station: 50, side: 'R', offset: 6 }, { kind: 'yield', station: 400, side: 'L', offset: 6 }] }, p = project(0, stripe, { station: 100 });
+  p.change('other', (s) => { s.geo.stripes.push({ ...JSON.parse(JSON.stringify(s.geo.stripes[0])), id: 'g8', alignment: 'a9' }); s.geo.turnouts.push({ ...s.geo.turnouts[0], id: 'g9', alignment: 'a9' }); });
+  const drawn = () => JSON.stringify(ui(p).drawing().entities, (k, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v)), toe = () => p.railTurnouts(p.state.alignments[0])[0].toe, was = drawn(), steps = p.undoStack.length;
+  const restart = (x) => p.change('start', (s) => { const a = s.alignments[0], d = x - a.start; a.start = x; RS.restation(s, 'a1', d); });   // what the Start station box does (props-ui.js)
+  restart(1000);
+  const [g, other] = p.state.geo.stripes; ok(g.signs[0].station === 1050 && g.signs[1].station === 1400 && g.plan.breaks[0].from === 1050 && g.plan.breaks[0].to === 1070 && p.state.geo.turnouts[0].station === 1100, 'from 0 to 10+00: every station moves 1000: ' + JSON.stringify([g.signs, g.plan.breaks]));
+  ok(drawn() === was, 'and the drawing does not move'); at(toe(), 100, 0, 1e-6, 'nor the turnout on the plan'); ok(ui(p).problems().length === 0, 'nothing is off the alignment');
+  ok(other.signs[0].station === 50 && other.plan.breaks[0].from === 50 && p.state.geo.turnouts[1].station === 100, 'what is on another alignment is left alone');
+  restart(-250); ok(drawn() === was && p.state.geo.stripes[0].signs[0].station === -200, 'a start station below 0 too');
+  restart(0); ok(drawn() === was && p.state.geo.stripes[0].signs[0].station === 50, 'and back to 0');
+  p.undo(); p.undo(); p.undo(); ok(p.undoStack.length === steps && drawn() === was && p.state.geo.stripes[0].signs[1].station === 400, 'each is one undo step');
+}
+
+// ---- a file saved when gaps and signs were distances: opening it says to check them, once
+{
+  const item = { plan: plan([{ from: 1050, to: 1070 }]), signs: [{ kind: 'stop', station: 1100, side: 'R', offset: 6 }] };
+  const saved = (start, it = item, old = true) => { const o = JSON.parse(JSON.stringify(project(start, it).toJSON())); if (old) delete o.stripeStations; return o; }, notes = (o) => PJ.Project.fromJSON(o).notes;
+  const n = notes(saved(1000)); ok(n.length === 1 && n[0].includes('Striping') && !/[{}]/.test(n[0]), 'every number is also a station of the alignment, so only this can say it: ' + JSON.stringify(n));
+  ok(notes(saved(1000, item, false)).length === 0, 'a file saved now says nothing'); ok(notes(saved(0)).length === 0, 'an alignment from 0 says nothing');
+  ok(notes(saved(1000, { plan: plan([]), signs: [] })).length === 0, 'striping with no gap and no sign says nothing');
+  ok(!('stripeStations' in project(1000, null).toJSON()), 'a project with no striping is written as before');
+}
+
+// ---- the end of the alignment, typed as it is shown
+{
+  const it = (sta) => ({ plan: { breaks: [] }, signs: [{ station: sta }] }), end = 1000 + 400 + ARC;   // 1557.0796, shown as 15+57.08
+  ok(R.stripeOff(it(1557.08), 1000, end).length === 0 && R.stripeOff(it(1000), 1000, end).length === 0, '15+57.08 and 10+00 are on it'); ok(R.stripeOff(it(1557.2), 1000, end).length === 1 && R.stripeOff(it(999.9), 1000, end).length === 1, '15+57.20 and 9+99.90 are not');
 }
 
 // ---- an alignment that starts at 0: nothing changes, and nothing new is said

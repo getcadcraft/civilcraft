@@ -1499,6 +1499,7 @@ export class Project {
       ...((this.state.labels || []).length ? { labels: this.state.labels } : {}),   // 0.12 SU.2032: plan labels (older builds ignore the key)
       ...(this.state.solar ? { solar: this.state.solar } : {}),   // 0.8 EG.15: ground PV arrays (inputs; the tables are worked out again)
       ...(this.state.geo ? { geo: this.state.geo } : {}),   // 0.8 EG.9/10/11/27/28 CV.1
+      ...((this.state.geo?.stripes || []).length ? { stripeStations: 1 } : {}),   // gaps and signs were saved as stations of their alignment, not as distances from its start (only written with striping; older builds ignore the key)
       ...(this.state.water ? { water: this.state.water } : {}),   // 0.8 LC.16: junctions, reservoirs, tanks, pipes, pumps, valves
       ...((this.state.problems?.accepted || []).length ? { problems: { accepted: this.state.problems.accepted } } : {}),   // 0.7.1 → 0.8: the Problems panel's accepted list
       ...(this.state.ids && this.idsText() ? { ids: { ...this.state.ids, text: this.idsText() } } : {}),   // 0.7.1 71.25: the client's IDS { name, hash, text } (ids-ui.js; the text from idsTexts); older builds ignore it
@@ -1726,6 +1727,10 @@ export class Project {
     { const lb = cleanLabels(obj.labels, id); if (lb.length) s.labels = lb; }   // 0.12 SU.2032 (untrusted)
     { const sv = cleanSolar(obj.solar, id); if (sv) s.solar = sv; }   // 0.8 EG.15 (untrusted)
     { const g = cleanGeo(obj.geo, s.units, id); if (g) s.geo = g; }   // 0.8 EG.9/10/11/27/28 CV.1 (untrusted)
+    if (obj.stripeStations !== 1) {   // a file from before: its gaps and signs were drawn as distances from the start, so on an alignment that does not start at 0 they may stand elsewhere now
+      const old = (s.geo?.stripes || []).filter((q) => (q.plan.breaks.length || q.signs.length) && s.alignments.find((a) => a.id === q.alignment)?.start).map((q) => q.name || q.id);
+      if (old.length) notes.push(t('project.stripes.stations', { list: old.slice(0, 8).join(', ') + (old.length > 8 ? ', …' : '') }));
+    }
     if (obj.water && typeof obj.water === 'object') { const w = cleanWater(obj.water, s.units); if (w.nodes.length) s.water = w; }   // 0.8 LC.16 (untrusted)   // 0.7 PL (untrusted)
     const nw = obj.network;
     if (nw && typeof nw === 'object' && Array.isArray(nw.structures) && Array.isArray(nw.pipes)) {
