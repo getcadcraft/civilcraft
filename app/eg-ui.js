@@ -576,8 +576,8 @@ export function createEg(ctx) {
         if (!ex || !design || !surveys.length) { status.textContent = t('eg.pg.need'); return; }
         const sched = S.sched ? S.sched.split(';').map((p) => { const [d, v] = p.split(':'); return { date: (d || '').trim(), pct: Number(v) }; }).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && Number.isFinite(x.pct)) : null;
         const res = progressGrid({ existing: ex, design, surveys, region: regions?.length ? regions : null, tol: Number(S.tol) || 0.1, schedule: sched?.length ? sched : null });
-        if (!res.series.length) { status.textContent = t('eg.pg.nodata'); return; }
-        status.textContent = '';
+        status.textContent = [res.series.length ? '' : t('eg.pg.nodata'), res.missed.length ? t('eg.pg.missed', { n: res.missed.length, names: res.missed.map((r) => r.label + ' (' + r.date + ')').join(', ') }) : ''].filter(Boolean).join(' ');
+        if (!res.series.length) return;
         const last = res.series[res.series.length - 1];
         P.change(t('eg.pg.undo'), (st) => { const by = new Map((st.progress || []).map((r) => [r.date + '|' + r.label, r])); for (const r of res.series) by.set(r.date + '|' + r.label, r); st.progress = cleanProgress([...by.values()]); });
         const cv = el('canvas', { width: 520, height: 300, className: 'cv-eg-canvas', role: 'img', 'aria-label': t('eg.pg.map') });

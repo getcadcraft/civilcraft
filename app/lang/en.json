@@ -50,6 +50,7 @@
     "eg.st.r.bldgv0": "Address to site result row when the building data carries no heights. {d} {u} = distance and unit.",
     "eg.st.why.chonly": "Address to site status. {name} = the data source button name.",
     "eg.st.ground.chonly": "Address to site status. {name} = the data source button name.",
+    "eg.pg.missed": "Progress from surveys status. {names} = one or more surveys, each with its date in brackets; {n} = how many.",
     "eg.st.ch.parcel": "Address to site status after a Swiss parcel answer. {muni} = official municipality number and canton letters; {area} includes the unit.",
     "eg.st.ch.noparcel": "Address to site status.",
     "eg.st.ch.nobuildings": "Address to site status.",
@@ -8960,6 +8961,10 @@
   "eg.pg.nosurface": "A surface could not be made from those points.",
   "eg.pg.need": "Add the ground, a design and at least one survey first.",
   "eg.pg.nodata": "No survey covers the site.",
+  "eg.pg.missed": {
+    "one": "{names} covers no part of the site: it is not compared or recorded. Check that it is in the project’s coordinates.",
+    "other": "{names} cover no part of the site: they are not compared or recorded. Check that they are in the project’s coordinates."
+  },
   "eg.pg.h.kept": "Surveys kept in this file",
   "eg.pg.legend": "Green: within tolerance of the design. Orange: above it. Blue: below it.",
   "eg.pg.map": "Plan view of the newest survey against the design",

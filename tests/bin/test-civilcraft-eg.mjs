@@ -3,7 +3,7 @@
 /**
  * test-civilcraft-eg.mjs — CivilCraft 0.8 round 2 (civil_PART_2): the assistant tools (eg-agent.js) and the file round trip (ponds, survey rows) over a real
  * Project, in Node. The numbers behind each tool have their own tests (test-civilcraft-rain, -earthwork, -route, -detention, -site-sources, -progress);
- * this checks the tools are wired to a project and its undo.
+ * this checks the tools are wired to a project and its undo, and that the window Progress from surveys says and keeps what it should.
  *   node bin/test-civilcraft-eg.mjs [--build dev|x.y]
  */
 import fs from 'node:fs';
@@ -90,6 +90,41 @@ for (const d of Object.values(tools)) ok(d.description.length > 40 && ['read', '
   const r = await tools.progress_check.run({ surveys: [{ date: '2026-05-01', label: 'before', points: surveyAt(() => 0) }, { date: '2026-06-01', label: 'done', points: surveyAt(done) }], tolerance: 0.3, keep: true });
   ok(r.surveys[0].percentDone < 5 && r.surveys[1].percentDone > 80, 'progress: none before, most done after (' + r.surveys.map((s) => s.percentDone).join(', ') + ')');
   ok(p.state.progress?.length === 2, 'and kept in the project'); p.undo(); ok(!(p.state.progress || []).length, 'undone');
+}
+// a survey that covers none of the site: named, not kept, and no row of its date and label is touched
+{
+  const at = (dx, dz) => { const out = []; for (let x = 0; x <= 200; x += 5) for (let y = 0; y <= 200; y += 5) out.push([x + dx, y, 100 + 0.1 * x + dz]); return out; };
+  const here = { date: '2026-05-01', label: 'here', points: at(0, 0.1) }, away = { date: '2026-06-01', label: 'away', points: at(5000, 0) }, old = { date: '2026-06-01', label: 'away', pct: 40, cutDone: 7 };
+  p.change('Earlier', (s) => { s.progress = [old]; });
+  const alone = await tools.progress_check.run({ surveys: [here], tolerance: 0.3 }), both = await tools.progress_check.run({ surveys: [here, away], tolerance: 0.3, keep: true });
+  ok(both.surveys.length === 1 && both.leftOut?.length === 1 && both.leftOut[0].label === 'away' && both.leftOut[0].date === '2026-06-01' && /none of the site/.test(both.leftOut[0].why), 'assistant: the survey of another place is left out and named: ' + JSON.stringify(both.surveys.map((s) => [s.label, s.percentDone])));
+  ok(JSON.stringify(both.surveys) === JSON.stringify(alone.surveys) && !('leftOut' in alone), 'the other survey reads the same with and without it');
+  const kept = () => (p.state.progress || []).map((r) => r.date + ' ' + r.label + ' ' + (r.label === 'away' ? r.pct + ' ' + r.cutDone : '')).join('|');
+  ok(kept() === '2026-05-01 here |2026-06-01 away 40 7', 'kept: the other survey, and the earlier row of that date and label as it was: ' + kept()); p.undo();
+  const v = p.version; let e = null; try { await tools.progress_check.run({ surveys: [away], keep: true }); } catch (x) { e = x; }
+  ok(e?.code === 'invalid_argument' && e.message === 'No survey covers the site: away (2026-06-01).' && p.version === v, 'alone it is an answer, not 0 %, and nothing is changed: ' + e?.message);
+
+  // the window, on a page of plain objects: a person adds the files and presses Compare
+  const kids = (list) => list.flat(9).filter((k) => k !== null && k !== undefined && k !== false);
+  class Node { constructor(tag, props = {}) { Object.assign(this, { tag, props, list: [], on: {}, value: props.value ?? '' }); if (props.onclick) this.on.click = props.onclick; }
+    append(...k) { this.list.push(...kids(k)); } replaceChildren(...k) { this.list = kids(k); } addEventListener(n, f) { this.on[n] = f; } setAttribute(k, w) { this.props[k] = w; } removeAttribute(k) { delete this.props[k]; } remove() {} show() {} close() {}
+    get textContent() { return this.list.map((k) => (typeof k === 'string' ? k : k.textContent)).join(''); } set textContent(s) { this.list = [String(s)]; }
+    all(k) { const out = []; const go = (n) => { if (typeof n === 'string') return; if (k in n.props) out.push(n); n.list.forEach(go); }; go(this); return out; }
+    getContext() { return { clearRect() {}, fillRect() {} }; } }
+  globalThis.document ??= { getElementById: () => null };
+  const root = new Node('root'); let pick = null;
+  const el = (tag, props, ...k) => { const n = new Node(tag, props || {}); n.append(...k); if (n.props.type === 'file') pick = n; return n; };
+  const eg = (await mod('eg-ui.js')).createEg({ el, root, project: () => p, units: () => p.state.units, say() {}, ground: () => p.eg().surface, graded: () => p.graded(), fileStem: () => 'x', download() {} });
+  eg.command('eg-progress');
+  const win = () => root.list.at(-1), press = (k) => win().all(k)[0].on.click(), day = new Date().toISOString().slice(0, 10);
+  const compare = async (...files) => { press('data-eg-pg-clear'); for (const [name, points] of files) { pick.files = [new File([points.map((q) => q.join(',')).join('\n')], name)]; await pick.on.change(); } press('data-eg-pg-run'); return { all: win().textContent, out: win().all('data-eg-pg-out')[0].textContent }; };
+  const n0 = p.version, a = await compare(['away.csv', at(5000, 0)]);
+  ok(a.all.includes('No survey covers the site. away.csv (' + day + ') covers no part of the site: it is not compared or recorded.') && a.out === '', 'window: the survey is named, and no percentage is shown: ' + a.all.slice(-300));
+  ok(p.version === n0 && p.state.progress.length === 1, 'and nothing is recorded, no undo step');
+  const b = await compare(['here.csv', at(0, 0.1)], ['away.csv', at(5000, 0)], ['far.csv', at(9000, 0)]), c = await compare(['here.csv', at(0, 0.1)]);
+  ok(b.all.includes('away.csv (' + day + '), far.csv (' + day + ') cover no part of the site: they are not compared or recorded.') && !b.all.includes('No survey covers'), 'two of them beside one that covers it: both are named');
+  ok(b.out === c.out && b.out.includes('here.csv') && !/away|far/.test(b.out), 'and the results are those of the other survey alone: ' + b.out.slice(0, 200));
+  ok(p.state.progress.length === 2 && p.state.progress.some((r) => r.label === 'here.csv' && r.covered > 0.9), 'one row recorded');
 }
 console.log(`eg tools: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

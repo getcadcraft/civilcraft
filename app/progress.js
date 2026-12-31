@@ -15,7 +15,8 @@ import { pointInPolygon } from './geom2d.js';
  *   progressGrid({ existing, design, surveys: [{ date, label, surface }], region, cell, tol, maxCells, schedule }) → result
  *     result = { cell, area, cells, planned { cut, fill, total }, series: [{ date, label, cutDone, fillDone, pct, remainingCut, remainingFill, overCut, overFill,
  *       stockpile, dig, within (share of cells within tol of design), covered (share of the region the survey reaches), ahead (pct − schedule pct, when given) }],
- *       map: { cells: [{ x, y, plan, now, dz }] } for the last survey (now = A − D), forecast }
+ *       missed: [{ date, label }] surveys that reach no cell of the site: no measurement of it, so not in series, map or forecast,
+ *       map: { cells: [{ x, y, plan, now, dz }] } for the last survey of the series (now = A − D), forecast }
  *   forecast(series, { last = 3 }) → { date, perDay, estimate: true } | null     straight line through the last points; null when it is not rising
  *   scheduleAt(schedule, date) → pct           [{ date, pct }] interpolated
  */
@@ -53,7 +54,7 @@ export function progressGrid({ existing, design, surveys = [], region = null, ce
     b = { minX: Math.max(b.minX, r.minX), minY: Math.max(b.minY, r.minY), maxX: Math.min(b.maxX, r.maxX), maxY: Math.min(b.maxY, r.maxY) };
   }
   const W = b.maxX - b.minX, H = b.maxY - b.minY;
-  const out = { cell: 0, area: 0, cells: 0, planned: { cut: 0, fill: 0, total: 0 }, series: [], map: { cells: [] }, forecast: null };
+  const out = { cell: 0, area: 0, cells: 0, planned: { cut: 0, fill: 0, total: 0 }, series: [], missed: [], map: { cells: [] }, forecast: null };
   if (!(W > 0 && H > 0)) return out;
   let c = cell > 0 ? cell : Math.sqrt((W * H) / 40000);
   while ((W / c) * (H / c) > maxCells) c *= 2;
@@ -69,6 +70,7 @@ export function progressGrid({ existing, design, surveys = [], region = null, ce
     base.push({ x, y, e, d });
   }
   out.cells = base.length; out.area = base.length * Acell;
+  if (!base.length) return out;   // ground and design share no cell: nothing to compare a survey with
   for (const q of base) { const p = q.d - q.e; if (p < -tol) out.planned.cut += -p * Acell; else if (p > tol) out.planned.fill += p * Acell; }
   out.planned.total = out.planned.cut + out.planned.fill;
   const sorted = [...surveys].sort((p, q) => ms(p.date) - ms(q.date));
@@ -93,7 +95,8 @@ export function progressGrid({ existing, design, surveys = [], region = null, ce
       }
       cellsOut.push({ x: q.x, y: q.y, plan: p, now, dz: a - q.e });
     }
-    row.covered = base.length ? n / base.length : 0; row.within = n ? within / n : 0;
+    if (!n) { out.missed.push({ date: row.date, label: row.label }); continue; }   // of another place, or in other coordinates: that is not 0 % done
+    row.covered = n / base.length; row.within = within / n;
     row.remainingCut = Math.max(0, out.planned.cut - row.cutDone); row.remainingFill = Math.max(0, out.planned.fill - row.fillDone);
     row.pct = out.planned.total > 0 ? (100 * (row.cutDone + row.fillDone)) / out.planned.total : 0;
     const sch = scheduleAt(schedule, row.date); if (sch !== null) { row.scheduled = sch; row.ahead = row.pct - sch; }
