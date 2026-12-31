@@ -205,6 +205,7 @@ export const MARKING = {
  * Lanes on the left of the direction are `lanesLeft`. Returns the painted items and the quantities (length per kind, painted length of dashed lines).
  */
 export function stripe(line, plan) {
+  line = line.filter((p, i) => !i || len(sub(p, line[i - 1])) > 1e-9);   // a point given twice has no direction of its own to offset from
   const total = polyLen(line), brk = (plan.breaks || []).slice().sort((a, b) => a.from - b.from), items = [];
   const mk = (kind) => ({ ...MARKING[kind], ...(plan.marking?.[kind] || {}) });
   const spans = []; let at = 0;

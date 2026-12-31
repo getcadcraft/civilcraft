@@ -65,6 +65,8 @@ near(I.isd({ speed: 60, gap: 7.5 }), 125.1, 0.05, 'ISD 60 km/h 7.5 s'); near(I.i
   }
   const corner = I.stripe([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], { lanesLeft: 1, lanesRight: 1, laneWidth: 5, centre: 'none', edge: true, breaks: [{ from: 40, to: 60 }] }).items.filter((q) => q.kind === 'edge');
   ok(corner.filter((q) => Math.abs(q.pts.at(-1).x - 40) < 1e-9).length === 2 && corner.filter((q) => Math.abs(q.pts[0].x - 60) < 1e-9).length === 2, 'a gap before a sharp bend is square across the road');
+  const plan = { lanesLeft: 2, lanesRight: 2, laneWidth: 3.6, centre: 'none', edge: true, breaks: [{ from: 40, to: 95 }] }, once = I.stripe([{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 100, y: 0 }], plan), twice = I.stripe([{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 0 }], plan);
+  ok(JSON.stringify(twice.items) === JSON.stringify(once.items) && once.quantities.length.edge === 90, 'a point given twice changes nothing');
 }
 {
   const cw = I.crosswalk({ x: 0, y: 0 }, { x: 0, y: 1 }, 7.2, { style: 'continental', bar: 0.4, gap: 0.6, length: 3 });
