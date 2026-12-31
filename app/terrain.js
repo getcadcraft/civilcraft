@@ -12,6 +12,7 @@
  *   toProject(srcCrs, projectCrs) → { fn(x, y) → [x, y], identity }   (frame(projectCrs).from(srcCrs); identity when the
  *                                                            numbers are the same system, or when either side is unknown)
  *   toSource(srcCrs, projectCrs) → (x, y) → [x, y]           the other way (areas picked in the plan → the file's window)
+ *   shiftWarning(a, b) → string | null                       how well the datum shift between two systems is known, in words
  *   boxThrough(box, fn) → box                                a rectangle's outline (densified) through a transform → its box
  *   gridWindow(src, box) → { c0, r0, c1, r1 } | null         the cells of a raster whose centers can fall in a box
  *   nodeXY(src, col, row) → [x, y]                           a cell center in the file's system (gt = GDAL geotransform,
@@ -92,6 +93,16 @@ export function toProject(src, pc) {
 export function toSource(src, pc) {
   if (!src || !pc || sameCrs(src, pc)) return (x, y) => [x, y];
   return frame(pc).to(src);
+}
+/** Two systems on different datums: how well the shift between them is known (EPSG accuracy, from the list), in words, or null. */
+export function shiftWarning(a, b) {
+  const datum = (c) => (c?.name || '').split(' / ')[0];
+  if (!a || !b || datum(a) === datum(b)) return null;
+  const acc = (c) => (/^WGS 84$/.test(datum(c)) ? 0 : c?.code ? byCode(c.code)?.shiftAccuracy : undefined);
+  const worst = [acc(a), acc(b)];
+  if (worst.some((x) => x === null)) return t('tui.shift.unknown', { a: datum(a), b: datum(b) });
+  const m = Math.max(...worst.filter((x) => Number.isFinite(x)), 0);
+  return m > 1 ? (m <= 4 ? t('tui.shift.few', { a: datum(a), b: datum(b) }) : t('tui.shift.about', { a: datum(a), b: datum(b), m })) : null;
 }
 /** Lon/lat of a file's point, when its system is known. */
 export function lonLatOf(src) {
