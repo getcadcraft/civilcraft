@@ -66,14 +66,18 @@ export async function readSurveyCloud(file, { units, crs, spacing = 0, ask = nul
   if (!h.crs && h.code && !catalogLoaded()) throw new Error(h.crsNote);
   const { fn, identity, zf, notes } = await placeCloud(h, { units, crs, ask });
   let b = { minX: h.min[0], minY: h.min[1], maxX: h.max[0], maxY: h.max[1] };
-  if (!identity) b = boxThrough(b, fn);
+  if (!identity) b = Object.values(b).every(Number.isFinite) ? boxThrough(b, fn) : null;
   const cell = spacing || Math.max(0.5, (b && Math.sqrt(((b.maxX - b.minX) * (b.maxY - b.minY)) / 400000)) || 1);
-  // cells are counted from 0,0; so far out that thin.js cannot number them (millions of feet, small cells), from the cloud's own corner
-  const far = b && Math.max(Math.abs(b.minX), Math.abs(b.maxX)) / cell >= 2097152;
-  const th = new Thinner({ cell, mode: 'lowest', max: 2e6, origin: far ? [b.minX, b.minY] : [0, 0] });
+  // cells are counted from 0,0; so far out that thin.js cannot number them (millions of feet, small cells), from the cloud's first point
+  // (not from the header's corner: some writers leave the box empty, and one stray point can put it far from the rest)
+  const far = (x) => Math.abs(x) / cell >= 2097152;
+  let th = null;
   await scanPoints(file, h, (x, y, z, c) => {
     if (c === 7 || c === 18) return;
-    if (identity) th.add(x, y, z * zf, c); else { const p = fn(x, y); th.add(p[0], p[1], z * zf, c); }
+    if (!identity) [x, y] = fn(x, y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;   // outside what the projection can place
+    th ||= new Thinner({ cell, mode: 'lowest', max: 2e6, origin: far(x) || (b && (far(b.minX) || far(b.maxX))) ? [x, y] : [0, 0] });
+    th.add(x, y, z * zf, c);
   });
-  return { points: th.points(), cell, notes };
+  return { points: th ? th.points() : [], cell, notes };
 }

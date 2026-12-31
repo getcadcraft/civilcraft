@@ -183,6 +183,15 @@ if (S) {
     const far = grid(300).map(([x, y, z]) => [x - X0 + 6500000, y - Y0 + 1850000, z]);
     const { points } = await read(las('ca5.las', far, { keys: { [MODEL]: 1, [PCS]: 2229, [VUNIT]: US } }), { crs: crs(2229) });
     near(points.length, far.length, 0, 'far from 0,0 every point is kept');
+    // a header whose box was left empty, or is no number, or is stretched by one stray point: the points are there all the same
+    const box = async (f, v) => { const b = Buffer.from(await f.arrayBuffer()); for (let o = 179; o < 227; o += 8) b.writeDoubleLE(v, o); return new File([b], f.name, { lastModified: 1 }); };
+    const own = las('ca5.las', far, { keys: { [MODEL]: 1, [PCS]: 2229, [VUNIT]: US } }), other = cloudM();
+    for (const v of [0, NaN]) {
+      near((await read(await box(own, v), { crs: crs(2229), spacing: 0.5 })).points.length, far.length, 0, 'header box of ' + v + ', in the project’s system: every point');
+      near((await read(await box(other, v), { crs: crs(2232), spacing: 0.5 })).points.length, far.length, 0, 'header box of ' + v + ', converted: every point');
+    }
+    const stray = await read(las('stray.las', [...far, [-9e6, 1850000, 300]], { keys: { [MODEL]: 1, [PCS]: 2229, [VUNIT]: US }, scale: 0.01 }), { crs: crs(2229), spacing: 2 });
+    ok(stray.points.length === far.length && stray.points.every((p) => p.x > 0), 'one stray point far to the west: the rest is kept, ' + stray.points.length);
   }
   { // the project's own system does not suit its units (they were switched after it was set)
     let why = ''; try { await read(cloudM(), { crs: crs(26954) }); } catch (e) { why = e.message; }

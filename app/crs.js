@@ -130,7 +130,6 @@ export function crsFromEntry(e) {
  */
 export const axisNames = (crs) => (crs?.axes === 'ws' ? ['Y', 'X'] : ['E', 'N']);
 
-/** A .prj (ESRI or OGC WKT 1). Matches it to a catalog system when one gives the same coordinates (to 1 mm). */
 /** A compound system (a horizontal and a vertical one: many LAS 1.4 files) → its horizontal part; any other text as it is. */
 function horizontalPart(text) {
   const at = /^(COMPD_CS|COMPOUNDCRS)\s*\[/i.test(text) ? text.search(/\b(PROJCS|GEOGCS|PROJCRS|GEOGCRS|GEODCRS)\s*\[/i) : -1;
@@ -142,6 +141,7 @@ function horizontalPart(text) {
   }
   return text;
 }
+/** A .prj (ESRI or OGC WKT 1). Matches it to a catalog system when one gives the same coordinates (to 1 mm). */
 export function crsFromPrj(wkt) {
   const notes = [];
   const text = horizontalPart(String(wkt || '').trim());
