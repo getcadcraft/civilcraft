@@ -16,7 +16,7 @@ A curve return follows its two lines when they move. In Properties you can choos
 
 Designer is responsible for confirming values, such as the radius a new curve starts with.
 
-Its ends always have the elevation of the two lines. Between them the profile leaves and meets the lines at their own grades. Add or change a point in Properties to make the profile yours, or choose **Back to automatic**. It draws in the Offset alignment element styles, and it opens in the profile view.
+Its ends always have the elevation of the two lines. Between them the profile leaves and meets the lines at their own grades. Add or change a point in Properties to make the profile yours, or choose **Back to automatic**. **Add a point** puts one in the middle of the longest stretch without a point, and shortens a vertical curve that would reach over it. If the points or curve lengths do not fit, Properties says why and keeps them there, so you can change them. It draws in the Offset alignment element styles, and it opens in the profile view.
 
 ## One surface for the intersection
 

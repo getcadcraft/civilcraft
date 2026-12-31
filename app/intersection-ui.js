@@ -20,7 +20,7 @@ import { t } from './i18n.js';
 import { fixed, formatStation, parseStation } from './units.js';
 import { floatPanel } from './float-panel.js';
 import { styleControls } from './element-styles-ui.js';
-import { buildCurveReturn, cleanCurveReturn, legOf } from './curve-return.js';
+import { buildCurveReturn, cleanCurveReturn, legOf, withProfilePoint } from './curve-return.js';
 
 export function createIntersections(ctx) {
   const { el } = ctx, P = () => ctx.project(), U = () => (P().state.units === 'm' ? 'm' : 'ft');
@@ -105,11 +105,11 @@ export function createIntersections(ctx) {
       if (s.featureTemplates) s.featureTemplates = s.featureTemplates.filter((f) => f.line !== id);
     });
   }
-  function zoomLine(id) { const r = P().lineRef(id); if (r?.ok) ctx.fit(boundsOf(r.al.polyline(Infinity, Math.PI / 60))); }
+  function zoomLine(id) { const r = P().lineRef(id); if (r?.al) ctx.fit(boundsOf(r.al.polyline(Infinity, Math.PI / 60))); }
   function profileData(id) {
     const rec = find(id), c = rec && P().curveReturn(rec);
     if (!c?.ok) return null;
-    return { rec, o: c, al: c.al, profile: c.profile, pvis: c.pvis };
+    return { rec, o: { ...c, elevationAt: c.z, parentStationOf: (s) => s, slopeAtParent: () => null }, al: c.al, profile: c.profile, pvis: c.pvis };   // read as an offset alignment is (profile-ui.js)
   }
   const corridorLinks = (id) => { const L = groups().filter((g) => g.members.some((m) => m.id === id)); return L.length ? [el('div', { className: 'cv-actions' }, ...L.map((g) => btn(t('ix.open.named', { name: g.name }), () => open(g.id), { 'ix-open': g.id }, 'bi-list-nested')))] : []; };
   function props(sel) {
@@ -128,18 +128,18 @@ export function createIntersections(ctx) {
       ...names.map((k, i) => row(t(k), num(t(k), rec.r[i], (v) => editRt(rec.id, (r) => { if (v > 0) r.r[i] = v; }), { 'rt-r': String(i) }))),
       ...(rec.o || []).map((v, i) => row(t(rec.kind === 2 ? 'cret.o' : 'cret.o.' + i), num(t('cret.o'), v, (x) => editRt(rec.id, (r) => { if (x > 0) r.o[i] = x; }), { 'rt-o': String(i) })))];
     if (!c.ok) out.push(el('p', { className: 'cv-warn', role: 'alert', 'data-rt-problem': '' }, c.errors[0]));
-    else {
+    if (c.al) {   // also when only its profile does not fit: its points stay here to be put right
       out.push(el('p', { className: 'cv-note', 'data-rt-facts': '' }, t('cret.facts', { len: fixed(c.length, u === 'm' ? 3 : 2), u, turn: fixed((c.facts.turn * 180) / Math.PI, 2), z0: c.ends.a.z === null ? '-' : fixed(c.ends.a.z, u === 'm' ? 3 : 2), z1: c.ends.b.z === null ? '-' : fixed(c.ends.b.z, u === 'm' ? 3 : 2) })));
       out.push(...c.notes.map((n) => el('p', { className: 'cv-note' }, n)));
-      if (c.profile && !free) {   // the profile: automatic until the person enters points; the ends stay on the two lines
+      if ((c.profile || !c.ok) && !free) {   // the profile: automatic until the person enters points; the ends stay on the two lines
         const own = (rec.vt || []).length > 0, inner = c.pvis.slice(1, -1);
         out.push(el('h3', { className: 'cv-h3' }, t('cret.profile')), el('p', { className: 'cv-note' }, t(own ? 'cret.profile.own' : 'cret.profile.auto')));
-        const write = (fn) => editRt(rec.id, (r) => { const v = (r.vt?.length ? r.vt : inner).map((q) => ({ sta: q.sta, z: q.z, ...(q.L ? { L: Math.round(q.L * 1000) / 1000 - 0.001 } : {}) })); fn(v); r.vt = v.sort((a, b) => a.sta - b.sta); if (!r.vt.length) delete r.vt; });
+        const write = (fn) => editRt(rec.id, (r) => { const v = r.vt?.length ? r.vt.map((q) => ({ ...q })) : inner.map((q) => ({ sta: q.sta, z: q.z, ...(q.L ? { L: Math.floor(q.L * 1000) / 1000 } : {}) })); fn(v); r.vt = v.sort((a, b) => a.sta - b.sta); if (!r.vt.length) delete r.vt; });
         const rows = own ? rec.vt : inner;
         if (rows.length) out.push(el('table', { className: 'cv-table', 'data-rt-vt': '' }, el('thead', {}, el('tr', {}, ...['cret.vt.sta', 'cret.vt.z', 'cret.vt.L', ''].map((k) => el('th', {}, k ? t(k) : '')))),
           el('tbody', {}, ...rows.map((q, i) => { const s = el('input', { type: 'text', className: 'cv-input', value: formatStation(q.sta, u), 'aria-label': t('cret.vt.sta') }); s.addEventListener('change', () => { const v = parseStation(s.value, u); if (v !== null) write((L) => { L[i].sta = v; }); });
             return el('tr', {}, el('td', {}, s), el('td', {}, num(t('cret.vt.z'), q.z, (v) => write((L) => { L[i].z = v; }))), el('td', {}, num(t('cret.vt.L'), q.L || 0, (v) => write((L) => { if (v > 0) L[i].L = v; else delete L[i].L; }))), el('td', {}, el('button', { type: 'button', className: 'btn-icon-cc', 'aria-label': t('cret.vt.del'), onclick: () => write((L) => { L.splice(i, 1); }) }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' })))); }))));
-        out.push(el('div', { className: 'cv-actions' }, btn(t('cret.vt.add'), () => write((L) => { const m = (c.start + c.end) / 2; L.push({ sta: m, z: c.z(m) }); }), { 'rt-vt-add': '' }), ...(own ? [btn(t('cret.vt.auto'), () => editRt(rec.id, (r) => { delete r.vt; }), { 'rt-vt-auto': '' })] : [])));
+        out.push(el('div', { className: 'cv-actions' }, btn(t('cret.vt.add'), () => write((L) => { L.splice(0, L.length, ...withProfilePoint(L, c)); }), { 'rt-vt-add': '' }), ...(own ? [btn(t('cret.vt.auto'), () => editRt(rec.id, (r) => { delete r.vt; }), { 'rt-vt-auto': '' })] : [])));
       }
     }
     out.push(row(t('oa.stroke', { u }), (() => { const i = el('input', { type: 'text', className: 'cv-input', inputMode: 'decimal', value: rec.stroke ? String(rec.stroke) : '', 'aria-label': t('oa.stroke', { u }), 'data-rt-stroke': rec.id });
@@ -169,11 +169,11 @@ export function createIntersections(ctx) {
       ctx.say(t('cret.radius.now', { r, u: U() }));
     } };
   }
-  const sceneAlignments = () => P().curveReturns().filter((x) => x.rec.on !== false && x.cr.ok).map((x) => ({ name: x.rec.name, alignment: x.cr.al, pis: [], id: x.rec.id, offset: true, curve: true, stations: x.rec.stn === true, quiet: groups().some((g) => g.members.some((m) => m.id === x.rec.id)), st: { name: x.rec.es || '', existing: !!x.rec.existing } }));
+  const sceneAlignments = () => P().curveReturns().filter((x) => x.rec.on !== false && x.cr.al).map((x) => ({ name: x.rec.name, alignment: x.cr.al, pis: [], id: x.rec.id, offset: true, curve: true, stations: x.rec.stn === true, quiet: groups().some((g) => g.members.some((m) => m.id === x.rec.id)), st: { name: x.rec.es || '', existing: !!x.rec.existing } }));
   function pick(w, tol) {
     let best = null, d = tol;
     const near = (id, al) => { const k = al.stationOffset(w.x, w.y); if (!k) return; const q = al.pointAt(Math.min(al.end, Math.max(al.start, k.sta))), v = Math.hypot(q.x - w.x, q.y - w.y); if (v < d) { d = v; best = { kind: 'offalign', id }; } };
-    for (const { rec, cr } of P().curveReturns()) if (rec.on !== false && cr.ok) near(rec.id, cr.al);
+    for (const { rec, cr } of P().curveReturns()) if (rec.on !== false && cr.al) near(rec.id, cr.al);
     for (const o of P().state.offsetAlignments || []) if (o.on !== false) { const r = P().lineRef(o.id); if (r?.ok) near(o.id, r.al); }
     return best;
   }
@@ -194,7 +194,7 @@ export function createIntersections(ctx) {
     if (dlg && heard !== P()) { listen(); render(); }
     if (dlg) drawOpen(c2d, toScreen, C);
     const id = sel?.kind === 'offalign' ? sel.id : null, r = id && P().lineRef(id);
-    if (!r?.ok) return;
+    if (!r?.al) return;
     c2d.save(); c2d.strokeStyle = C.action; c2d.lineWidth = 2.5; c2d.globalAlpha = 0.75; c2d.beginPath();
     r.al.polyline(Infinity, Math.PI / 90).forEach((p, i) => { const q = toScreen(p.x, p.y); if (i) c2d.lineTo(q.x, q.y); else c2d.moveTo(q.x, q.y); }); c2d.stroke();
     const g = grip(sel); if (g) { const q = toScreen(g.list[0].x, g.list[0].y); c2d.globalAlpha = 1; c2d.fillStyle = C.action; c2d.fillRect(q.x - 4, q.y - 4, 8, 8); }
