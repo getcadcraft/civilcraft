@@ -663,7 +663,7 @@ function init(root) {
   // 0.13.1 s-2582: Edit boundary (the boundary is selectable, its corners are grips) and Edit surface (delete triangle / line, add / remove point, flip edge, kept as edits)
   const sfUi = createSurfaceEdit({ root, el, project: () => ST.project, units, say, setTool: (tl) => setTool(tl), tool: () => ST.tool, select: (x) => { ST.picked.clear(); ST.sel = x; ST.selPvi = -1; if (x?.kind === 'sboundary' && ST.tool !== 'select') setTool('select'); refresh(); view.invalidate(); },
     selection: () => ST.sel, armPick: (label, cb, extra) => armPick(label, cb, extra), tol: () => 8 / view.zoom, redraw: () => { view.invalidateScene(); view.invalidate(); }, ask: (o) => ask(o), nearestPoint: (s, px) => nearestPoint(s, px, false),
-    planEl: () => $('[data-plan]'), relayout: () => view.resize(), drag: () => ST.drag, refocus, draft: () => ST.draft, cursor: () => ST.cursor, command: (c) => command(c) });
+    planEl: () => $('[data-plan]'), relayout: () => view.resize(), drag: () => ST.drag, refocus, draft: () => ST.draft, cursor: () => ST.cursor, typedZ: () => ST.typedZ, command: (c) => command(c) });
   ST.sf = sfUi;
   // MW.284: Volumes, Between two surfaces (surface-volume-ui.js)
   const svUi = createSurfaceVolume({ root, el, project: () => ST.project, units, say, redraw: () => { view.invalidateScene(); view.invalidate(); }, planEl: () => $('[data-plan]'), relayout: () => view.resize(), refocus, download: (name, blob) => download(blob, name), addLines: (label, objs, done) => flUi.addLines(label, objs, done) });   // MW.1224: addLines
@@ -1633,7 +1633,7 @@ function init(root) {
   ui.over.addEventListener('contextmenu', (e) => { e.preventDefault(); if (ST.pickJob?.context) { ST.pickJob.context(); return; }   /* 0.17 s-3311: a pick that takes a right click (Quick drape) */ if (ST.tool === 'select' && !ST.pickJob) { const s = local(e), w = view.toWorld(s.x, s.y); pcUi.menu(w, (gripR() + 3) / view.zoom, e.clientX, e.clientY); } });   // 0.16 MW.1061: a parcel's corner or side
   mountPointer({
     ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say,
-    get ptUi() { return ptUi; }, get settings() { return settings; },
+    get ptUi() { return ptUi; }, get sfUi() { return sfUi; }, get settings() { return settings; },
   });
   // 0.8 Track ID: hand the view to the input-device layer (assets/js/app-devices-ui.js) — the plan as the wheel and a pan drag move
   // it (zoomAt, panBy), fit = Fit (F). The 3D stage opens over the plan canvas and the layer takes the first view under the pointer,
