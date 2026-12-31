@@ -28,6 +28,7 @@ const { gradedSurface } = await imp('grading.js');
 const HS = await imp('landscape/hardscape.js');
 const PL = await imp('landscape/planting.js');
 const S3 = await imp('site3d.js');
+const { COURSE_COLORS } = await imp('site3d-corridor-body.js');
 const { Project } = await imp('project.js');
 
 let pass = 0, fail = 0;
@@ -293,31 +294,42 @@ section('A path that meets a road');
 
   // IN 3D
   const sc = S3.buildSite3D(S3.siteInput(p), { exag: 1 });
-  const hard = sc.meshes.find((m) => m.key === 'hardscape'), rd = sc.meshes.find((m) => m.key === 'road');
+  const hard = sc.meshes.find((m) => m.key === 'hardscape'), rd = sc.meshes.find((m) => m.key === 'cbodies');   // the roads' own mesh until 0.16 ('road'); since 0.17 every part of a corridor is a closed shape in 'cbodies'
   ok(hard && rd, 'the 3D scene has the roads and the paths');
   const ox = sc.origin.x, oy = sc.origin.y;
   const xs = (m) => { const o = []; for (let i = 0; i < m.positions.length; i += 3) o.push([m.positions[i] + ox, m.positions[i + 1] + oy]); return o; };
   // no path vertex inside the side road's body (x 95.5 to 104.5; the strips are 0.75 either side of y = 30 and y = 40)
   ok(!xs(hard).some(([x]) => x > 95.5 + 1e-3 && x < 104.5 - 1e-3), 'no part of a path is drawn over the road');
-  // the road mesh, by triangle: colour at a point = the colour of the triangle over it
-  const colAt = (x, y) => {
-    const P = rd.positions, C = rd.colors, I = rd.indices;
+  // the road mesh, by triangle: everything drawn over (or under) a point, the highest first. The shapes are closed: what is seen from
+  // above is the highest triangle, and it must be a top face
+  const hue = (h) => S3.rgb(h).map((k) => k.toFixed(3)).join(), SLOPES = [COURSE_COLORS.cut, COURSE_COLORS.fill].map(hue);
+  const over = (x, y, e = -1e-6) => {
+    const P = rd.positions, C = rd.colors, I = rd.indices, o = [];
     for (let t = 0; t < I.length; t += 3) {
       const a = I[t], b = I[t + 1], c = I[t + 2], ax = P[3 * a] + ox, ay = P[3 * a + 1] + oy, bx = P[3 * b] + ox, by = P[3 * b + 1] + oy, cx = P[3 * c] + ox, cy = P[3 * c + 1] + oy;
       const d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
       if (Math.abs(d) < 1e-9) continue;
       const u = ((x - ax) * (cy - ay) - (y - ay) * (cx - ax)) / d, v = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / d;
-      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) return [C[3 * a], C[3 * a + 1], C[3 * a + 2]].map((k) => k.toFixed(3)).join();
+      if (!(u >= e && v >= e && u + v <= 1 - e)) continue;
+      const color = [C[3 * a], C[3 * a + 1], C[3 * a + 2]].map((k) => k.toFixed(3)).join();
+      o.push({ id: rd.owners?.[rd.triOwner?.[t / 3]]?.id, top: rd.normals[3 * a + 2] > 0.5, z: P[3 * a + 2] + u * (P[3 * b + 2] - P[3 * a + 2]) + v * (P[3 * c + 2] - P[3 * a + 2]) + sc.origin.z, color, slope: SLOPES.includes(color) });
     }
-    return null;
+    return o.sort((p1, p2) => p2.z - p1.z || p2.top - p1.top);
   };
+  const colAt = (x, y) => { const q = over(x, y)[0]; return q?.top ? q.color : null; };
   const asphalt = colAt(60, 1), shoulder = colAt(60, 4);
   ok(asphalt && shoulder && asphalt !== shoulder, 'away from the junction the main road\'s shoulder is drawn as a shoulder');
+  ok(asphalt === hue(S3.DEFAULT_COLORS.asphalt) && shoulder === hue(S3.DEFAULT_COLORS.shoulder), 'the lane in the color of asphalt, the shoulder in its own', [asphalt, shoulder]);
   ok(colAt(100, 4) === asphalt && colAt(98, 4.2) === asphalt && colAt(100, -4) === shoulder, 'across the mouth the main road\'s shoulder is drawn as pavement; the far side is still a shoulder', [colAt(100, 4), colAt(100, -4)]);
+  // the tops: in the mouth on the lane's 2%, 12 − 4 × 0.02 = 11.92; on the far side 11.93 − 0.5 × 0.04 = 11.91
+  ok(near(over(100, 4)[0].z, 11.92, 1e-4) && near(over(100, -4)[0].z, 11.91, 1e-4), 'at the elevation of the opened edge (11.92) and of the shoulder (11.91)', [over(100, 4)[0].z, over(100, -4)[0].z]);
   // the side road is not drawn where it lies on the main road: the triangle over (100, 2) is the main road's (found once), and
   // the side road's own strip reaches the main road's edge and stops (a triangle at (100, 5), none of its own past y = 4.5)
-  const owners = (x, y) => { const P = rd.positions, I = rd.indices, o = new Set(); for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], c = I[t + 2], ax = P[3 * a] + ox, ay = P[3 * a + 1] + oy, bx = P[3 * b] + ox, by = P[3 * b + 1] + oy, cx = P[3 * c] + ox, cy = P[3 * c + 1] + oy, d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(d) < 1e-9) continue; const u = ((x - ax) * (cy - ay) - (y - ay) * (cx - ax)) / d, v = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / d; if (u >= 1e-6 && v >= 1e-6 && u + v <= 1 - 1e-6) o.add(rd.owners?.[rd.triOwner?.[t / 3]]?.id); } return [...o]; };
+  // (since 0.17 the mesh has the side slopes too: under the side road there may be the main road's, below it, and nothing else of the main road)
+  const owners = (x, y) => [...new Set(over(x, y, 1e-6).filter((q) => !q.slope).map((q) => q.id))];
+  const S6 = over(100.5, 6, 1e-6);
   ok(owners(100.5, 2).join() === 'a1' && owners(100.5, 6).join() === 'a2', 'where the side road lies on the main road only the main road is drawn; before it, the side road', [owners(100.5, 2), owners(100.5, 6)]);
+  ok(over(100.5, 2, 1e-6).every((q) => q.id === 'a1' && !q.slope) && S6[0].id === 'a2' && S6[0].top && S6[0].color === asphalt && S6.every((q) => q.id === 'a2' || q.z < S6[0].z - 0.1), 'nothing of the side road, no side slope either, on the main road; before it the side road\'s pavement is on top', [over(100.5, 2, 1e-6), S6]);
 }
 
 section('With no existing ground (the stand-in view)');
@@ -327,7 +339,8 @@ section('With no existing ground (the stand-in view)');
   ok(st.length === 2 && !a1.problems.length && !a2.problems.length && a1.warnings.length === 1, 'both roads still build on the stand-in ground, with their warning', st.map((x) => [x.id, x.problems]));
   ok(near(a2.sections.find((s) => Math.abs(s.sta - 80) < 1e-4).L[0].z, 12) && a1.sections.some((s) => s.open?.L), 'the junction is made there too (the side road ends on the main crown, the main road opens)');
   const sc = S3.buildSite3D(S3.siteInput(p), { exag: 1 });
-  ok(sc.meshes.some((m) => m.key === 'road'), 'and the 3D scene builds');
+  const rd = sc.meshes.find((m) => m.key === 'cbodies'), drawn = new Set([...(rd?.triOwner || [])].map((k) => rd.owners[k].id));
+  ok(rd && drawn.has('a1') && drawn.has('a2'), 'and the 3D scene builds, with both roads', [...drawn]);
 }
 
 section('In feet, and with the urban preset');

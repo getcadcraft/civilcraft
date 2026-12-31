@@ -21,11 +21,14 @@ const { Project } = await imp('project.js');
 const { cleanCurveReturn } = await imp('curve-return.js');
 const IC = await imp('intersection-corridor.js');
 const { makeCivilApi } = await imp('addons/civilcraft-api.js');
-const { TYPES, typeOf, newDefinition, turnsOf } = await imp('addons/intersections/registry.js');
-const { cleanPack, startSet } = await imp('addons/intersections/packs.js');
-const EN = await imp('addons/intersections/engine.js');
-const GENERIC = JSON.parse(fs.readFileSync(path.join(APP, 'addons/intersections/packs/generic.json'), 'utf8'));
-const LANG = JSON.parse(fs.readFileSync(path.join(APP, 'addons/intersections/lang/en.json'), 'utf8'));
+// the add-on is not in the public repository: there the checks that need it are skipped, and said. Listed in addons/index.json but not there is a fault, not a skip
+const ADDON = fs.existsSync(path.join(APP, 'addons/intersections')) || /"intersections"/.test(fs.readFileSync(path.join(APP, 'addons/index.json'), 'utf8'));
+const addon = async (f) => (ADDON ? imp('addons/intersections/' + f) : {}), data = (f) => (ADDON ? JSON.parse(fs.readFileSync(path.join(APP, 'addons/intersections', f), 'utf8')) : {});
+const { TYPES, typeOf, newDefinition, turnsOf } = await addon('registry.js');
+const { cleanPack, startSet } = await addon('packs.js');
+const EN = await addon('engine.js');
+const GENERIC = data('packs/generic.json');
+const LANG = data('lang/en.json');
 const t = (k, v = {}) => { if (!(k in LANG)) throw new Error('no string ' + k); return LANG[k].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? '')); };
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (x !== undefined ? ' — ' + JSON.stringify(x) : '')); } };
@@ -41,7 +44,7 @@ function site({ units = 'ft', side = [[500, 0], [500, -400]], zm = [100, 100], z
   const civil = makeCivilApi({ project: () => p, Project, addExample: null, onChange: (f) => { heard.add(f); return () => heard.delete(f); } }, () => {}, 'intersections');
   return { p, civil };
 }
-const MPU = 1200 / 3937, pack = cleanPack(GENERIC).pack;
+const MPU = 1200 / 3937, pack = ADDON ? cleanPack(GENERIC).pack : null;
 /** A definition as the panel makes it, then lanes, sections and zones changed. Lengths in `sec` and `zone` are in the drawing's unit. */
 function define(S, type, { lanes = {}, sec = {}, secs = {}, zone = {}, beyond = 0, roads = ['a1', 'a2'], ...rest } = {}) {
   const u = S.civil.units(), k = S.civil.metersPerUnit(), preset = startSet(pack, u, k), T = typeOf(type), LEN = (o) => Object.fromEntries(Object.entries(o).map(([q, v]) => [q, q === 'slope' || q === 'curve' || q === 'flat' ? v : v * k]));
@@ -90,6 +93,11 @@ section('Curve return, two and three centers');
     // foot of the tight center: 12+25+3 below; the flat arc starts sqrt(50^2 - 47^2) farther
     ok(near(c.ends.a.x, 512 + 25 + (kind === 3 ? 3 : 0) + Math.sqrt(50 ** 2 - 47 ** 2), 1e-6), 'the flat curve starts at the station worked by hand', c.ends.a.x);
   }
+}
+if (!ADDON) {
+  console.log('\n  note addons/intersections (the Intersections add-on) is not here (a one-app clone). Skipped: every check of an intersection the add-on builds (tee, crossing, any number of approaches, lanes, driving on the left, meters, skew, widths, rebuild, horizontal only, errors, feature templates and islands, types and packs)');
+  console.log('\n' + pass + ' passed, ' + fail + ' failed (all that needs no add-on)');
+  process.exit(fail ? 1 : 0);
 }
 const RIGHT = { traffic: 'right' }, A0 = (w, r) => (w * 2 + 2 * r) * 2 * w + 2 * w * r + 2 * (r * r - Math.PI * r * r / 4);   // tee, lanes w, radius r, nothing past the curves
 section('Tee, one lane each way, driving on the right');

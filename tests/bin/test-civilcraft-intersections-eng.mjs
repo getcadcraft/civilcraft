@@ -21,11 +21,14 @@ const { Project } = await imp('project.js');
 const { cleanCurveReturn } = await imp('curve-return.js');
 const IC = await imp('intersection-corridor.js');
 const { makeCivilApi } = await imp('addons/civilcraft-api.js');
-const { TYPES, typeOf, newDefinition, turnsOf } = await imp('addons/intersections/registry.js');
-const { cleanPack, startSet } = await imp('addons/intersections/packs.js');
-const EN = await imp('addons/intersections/engine.js');
-const GENERIC = JSON.parse(fs.readFileSync(path.join(APP, 'addons/intersections/packs/generic.json'), 'utf8'));
-const LANG = JSON.parse(fs.readFileSync(path.join(APP, 'addons/intersections/lang/en.json'), 'utf8'));
+// the add-on is not in the public repository: there the checks that need it are skipped, and said. Listed in addons/index.json but not there is a fault, not a skip
+const ADDON = fs.existsSync(path.join(APP, 'addons/intersections')) || /"intersections"/.test(fs.readFileSync(path.join(APP, 'addons/index.json'), 'utf8'));
+const addon = async (f) => (ADDON ? imp('addons/intersections/' + f) : {}), data = (f) => (ADDON ? JSON.parse(fs.readFileSync(path.join(APP, 'addons/intersections', f), 'utf8')) : {});
+const { TYPES, typeOf, newDefinition, turnsOf } = await addon('registry.js');
+const { cleanPack, startSet } = await addon('packs.js');
+const EN = await addon('engine.js');
+const GENERIC = data('packs/generic.json');
+const LANG = data('lang/en.json');
 const t = (k, v = {}) => { if (!(k in LANG)) throw new Error('no string ' + k); return LANG[k].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? '')); };
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (x !== undefined ? ' — ' + JSON.stringify(x) : '')); } };
@@ -41,7 +44,7 @@ function site({ units = 'ft', side = [[500, 0], [500, -400]], zm = [100, 100], z
   const civil = makeCivilApi({ project: () => p, Project, addExample: null, onChange: (f) => { heard.add(f); return () => heard.delete(f); } }, () => {}, 'intersections');
   return { p, civil };
 }
-const MPU = 1200 / 3937, pack = cleanPack(GENERIC).pack;
+const MPU = 1200 / 3937, pack = ADDON ? cleanPack(GENERIC).pack : null;
 /** A definition as the panel makes it, then lanes, sections and zones changed. Lengths in `sec` and `zone` are in the drawing's unit. */
 function define(S, type, { lanes = {}, sec = {}, secs = {}, zone = {}, beyond = 0, roads = ['a1', 'a2'], ...rest } = {}) {
   const u = S.civil.units(), k = S.civil.metersPerUnit(), preset = startSet(pack, u, k), T = typeOf(type), LEN = (o) => Object.fromEntries(Object.entries(o).map(([q, v]) => [q, q === 'slope' || q === 'curve' || q === 'flat' ? v : v * k]));
@@ -59,17 +62,33 @@ const areaOf = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p 
 /** The offset (from the main or side centerline) of the edge at a station: what the drawing really has there. */
 const offAt = (p, name, sta) => { const o = p.state.offsetAlignments.find((x) => x.name === name); return p.offsetAlignment(o).offsetAt(sta); };
 
-const { gradingOf } = await imp('addons/intersections/grading.js');
-const { runChecks, ruleOf } = await imp('addons/intersections/checks.js');
-const { movements, pathOf, clearance } = await imp('addons/intersections/sweep.js');
-const { sightOf, triangles } = await imp('addons/intersections/sight.js');
-const { quantities, csv } = await imp('addons/intersections/quantities.js');
-const PK = await imp('addons/intersections/pack-store.js');
+const { gradingOf } = await addon('grading.js');
+const { runChecks, ruleOf } = await addon('checks.js');
+const { movements, pathOf, clearance } = await addon('sweep.js');
+const { sightOf, triangles } = await addon('sight.js');
+const { quantities, csv } = await addon('quantities.js');
+const PK = await addon('pack-store.js');
 const RIGHT = { traffic: 'right' };
 const surf = (S) => S.p.groupBuilt(S.p.state.featureGroups[0]);
 const z = (S, x, y) => surf(S).surface.elevationAt(x, y);
 const made = (S) => S.p.state.featureGroups[0].def.made;
 
+section('What the checks stand on, without the add-on: the app\'s vehicles, a sweep and the ground (api.civil)');
+{
+  const S = site({ zs: [100, 116] }), cars = S.civil.vehicles(), car = cars.find((q) => q.key === 'car'), way = [0, 100, 200].map((x) => ({ x, y: -6 }));
+  ok(['car', 'semi'].every((k) => cars.some((q) => q.key === k)), 'the two vehicles the checks use are there', cars.map((q) => q.key));
+  // straight along y = -6 with a track of 6 ft: every wheel runs on y = -3 or y = -9
+  const w = Object.values(S.civil.sweep(car, way).wheels).flat(3).filter((q) => Number.isFinite(q?.y));
+  ok(w.length > 20 && w.every((q) => near(Math.abs(q.y + 6), 3, 1e-6)), 'a car in a 12 ft lane, straight on: its wheels 3 ft either side of the path', [w.length, w[0]]);
+  ok(near(S.civil.line('a2').elevationAt(10), 100.4) && S.civil.groundZ(500, 0) === null, 'the side road\'s own profile 10 ft down it: 100 + 10 x 4% = 100.40; no survey, no ground');
+  const n = S.p.undoStack.length, id = S.civil.addSwept('s', 'S1', car, way);
+  ok(id && S.p.state.swept.length === 1 && S.p.state.swept[0].id === id && S.p.undoStack.length === n + 1, 'a swept path is added to the drawing in one step');
+}
+if (!ADDON) {
+  console.log('\n  note addons/intersections (the Intersections add-on) is not here (a one-app clone). Skipped: grading modes, design checks, vehicle movements, sight triangles, quantities and packs (every one asks the add-on)');
+  console.log('\n' + pass + ' passed, ' + fail + ' failed (all that needs no add-on)');
+  process.exit(fail ? 1 : 0);
+}
 section('Grading modes: main road level at 100, side road rising away from it at 4%');
 {
   const opt = { zs: [100, 116] };   // side road: 100 at the crossing, 116 400 ft out
