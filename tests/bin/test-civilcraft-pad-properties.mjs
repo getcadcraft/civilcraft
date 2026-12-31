@@ -6,7 +6,7 @@
  *   node bin/test-civilcraft-pad-properties.mjs [--build dev] [--verbose]
  *
  * The real panel code (props-ui.js padProps, sides-ui.js, apply-draft-ui.js, pad-edit.js) on a small stand-in for the page, with the
- * real project behind it: four survey points 20 m apart and a 10 × 10 m pad. The number box is civilcraft.js's numInput, line for line.
+ * real project behind it: four survey points 20 m apart and a 10 × 10 m pad. The number box is a short copy of civilcraft.js's numInput.
  *
  * What keeps a pad out of the proposed surface is on the status line as soon as a change brings it, in the words of the Earthwork part.
  * A slope or a wall size a box does not take is answered with the range it does take.
