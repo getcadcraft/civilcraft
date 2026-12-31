@@ -26,6 +26,8 @@
  *   crossings(A, B, ext) → [{ s, t, x, y }]                     where two legs cross; each leg may be run on by `ext` past its ends
  *   legOf(ref) → leg { at(s), z(s), start, end, name }          runs straight on past its ends
  *   buildCurveReturn(rec, legA, legB) → { ok, errors, notes, al (Alignment), profile, length, start, end, z(sta), arcs, side, facts }
+ *   ok false with an `al`: the curve itself is there and only its profile is wrong (the points of `vt` do not fit)
+ *   withProfilePoint(vt, c) → vt    one more point, in the longest stretch of the built curve `c` that has none
  *   side: the side of the curve ('L' | 'R') its centers are on, which is the side away from the pavement
  */
 import { styleKeys } from './element-styles.js';
@@ -133,6 +135,19 @@ export function crossings(A, B, ext = 0) {
     }
   }
   return out;
+}
+
+/**
+ * One more profile point: halfway along the longest stretch without one, on the grade between its two neighbors, so no grade changes. A vertical
+ * curve that would reach over it is shortened to end there. Points outside the curve's present length stay as they are.
+ */
+export function withProfilePoint(vt, c) {
+  const list = vt.map((q) => ({ ...q })), P = [{ sta: c.start, z: c.ends.a.z }, ...list.filter((q) => q.sta > c.start + 1e-6 && q.sta < c.end - 1e-6), { sta: c.end, z: c.ends.b.z }];
+  let k = 1;
+  for (let i = 2; i < P.length; i++) if (P[i].sta - P[i - 1].sta > P[k].sta - P[k - 1].sta + 1e-6) k = i;
+  const a = P[k - 1], b = P[k], sta = (a.sta + b.sta) / 2, most = Math.floor((b.sta - a.sta) * 1000) / 1000;
+  for (const q of [a, b]) if (q.L > most) { if (most > 0) q.L = most; else delete q.L; }
+  return [...list, { sta, z: (a.z + b.z) / 2 }].sort((x, y) => x.sta - y.sta);
 }
 
 function arcEl(c, r, p0, p1, ccw, sta) {
