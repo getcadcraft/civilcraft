@@ -32,7 +32,8 @@ const fire = (el, type) => el.dispatchEvent(new (el.ownerDocument.defaultView.Ev
 function numberAsText(el) {
   const d = native(el), inputmode = el.getAttribute('inputmode'), pad = el.getAttribute('data-numpad'), width = el.style.width, px = el.offsetWidth;
   el.type = 'text';
-  if (inputmode === null) el.setAttribute('inputmode', 'decimal');
+  // the decimal keypad of some phones has no minus: only a box that takes no negative number gets it
+  if (inputmode === null && parseFloat(el.min) >= 0) el.setAttribute('inputmode', 'decimal');
   if (pad === null) el.setAttribute('data-numpad', '');   // the number pad (numpad.js) still serves it
   if (px) el.style.width = px + 'px';   // style sheets size number boxes by their type
   const number = () => { const s = readCommas(d.get.call(el).trim()); return FLOAT.test(s) ? s : ''; };   // as a number box: "" when it is no number
@@ -40,11 +41,11 @@ function numberAsText(el) {
   const read = () => (onPad(el) && !d.get.call(el).includes(',') ? d.get.call(el) : number());
   Object.defineProperties(el, {
     value: { configurable: true, get: read, set: (v) => d.set.call(el, v) },
-    valueAsNumber: { configurable: true, get: () => (read() === '' ? NaN : Number(read())) },
+    valueAsNumber: { configurable: true, get: () => (read() === '' ? NaN : Number(read())), set: (n) => d.set.call(el, Number.isFinite(+n) ? String(+n) : '') },
     validity: { configurable: true, get: () => { const bad = d.get.call(el).trim() !== '' && read() === ''; return { badInput: bad, valid: !bad }; } },
   });
   const key = (e) => {
-    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || el.readOnly) return;
     e.preventDefault();
     d.set.call(el, stepped(el, e.key === 'ArrowUp'));
     fire(el, 'input'); fire(el, 'change');
@@ -74,12 +75,22 @@ function numberAsText(el) {
 
 export function mount(where, { browserComma = browserTakesComma() } = {}) {
   if (browserComma) return;
-  let onArrows = null;   // the box whose own arrows were pressed: it stays a number box
-  let pressed = null;    // the box under the pointer press that is giving the focus
+  let onArrows = null;      // the box being pressed where its arrows are
+  let usedArrows = false;   // that press stepped the box, so it was on an arrow
+  let start = [];           // where that press began
+  let pressed = null;       // the box under the pointer press that is giving the focus
+  let turned = null;        // a box this press turned back into a text box
   const plain = (el) => isNumberBox(el) && !el.readOnly;
+  const textWithCaretAtEnd = (el) => {
+    numberAsText(el);
+    const end = native(el).get.call(el).length;
+    el.setSelectionRange(end, end);
+  };
   where.addEventListener('pointerdown', (e) => {
     const el = e.target;
-    onArrows = pressed = null;
+    onArrows = pressed = turned = null;
+    usedArrows = false;
+    start = [e.clientX, e.clientY];
     if (!isNumberBox(el)) return;
     pressed = el;
     const s = el.ownerDocument.defaultView.getComputedStyle(el), rtl = s.direction === 'rtl';
@@ -87,20 +98,48 @@ export function mount(where, { browserComma = browserTakesComma() } = {}) {
     const zone = (parseFloat(rtl ? s.paddingLeft : s.paddingRight) || 0) + 20;
     const finger = e.pointerType === 'touch' || e.pointerType === 'pen';
     if (!finger && (rtl ? e.offsetX < zone : e.offsetX > el.clientWidth - zone)) onArrows = el;
-    else if (el.ownerDocument.activeElement === el && plain(el)) numberAsText(el);   // pressed again after its arrows
+    else if (el.ownerDocument.activeElement === el && plain(el)) { numberAsText(el); turned = el; }   // pressed again after its arrows
   }, true);
-  where.addEventListener('pointerup', () => { pressed = null; }, true);
-  // after its arrows the box is still a number box: typing a number starts it again, as after Tab
+  where.addEventListener('pointerup', (e) => {
+    // The type changed under that press, so the browser left the caret at the start: it goes where the pointer is (a drag
+    // has selected by itself and keeps that). Else a digit typed next would go in front of the number.
+    const again = turned;
+    turned = null;
+    if (again?.type === 'text' && again.selectionStart === again.selectionEnd) {
+      const at = again.ownerDocument.caretPositionFromPoint?.(e.clientX, e.clientY);
+      const to = at?.offsetNode === again ? at.offset : native(again).get.call(again).length;
+      again.setSelectionRange(to, to);
+    }
+    const el = onArrows, beside = !usedArrows;
+    onArrows = pressed = null;
+    // Nothing stepped: the press was beside the arrows and only put a caret, and a number box does not tell where. So that
+    // typing goes on from a caret, not over the whole number: a text box, the caret at the end. A drag keeps its selection.
+    if (!el || !beside || !plain(el) || el.ownerDocument.activeElement !== el || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 3) return;
+    textWithCaretAtEnd(el);
+    el.addEventListener('mouseup', (m) => m.preventDefault(), { once: true });
+  }, true);
+  where.addEventListener('input', (e) => { if (e.target === onArrows) usedArrows = true; }, true);
+  // after its arrows the box is still a number box, which does not tell where its caret is: typing a number starts it
+  // again, as after Tab; a key that erases or moves in it goes on from the end
   where.addEventListener('keydown', (e) => {
     const el = e.target;
-    if (!/^[\d.,-]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || !plain(el)) return;
+    onArrows = null;
+    if (e.ctrlKey || e.metaKey || e.altKey || !plain(el)) return;
+    if (/^[\d.,-]$/.test(e.key)) { numberAsText(el); el.select(); }
+    else if (/^(Backspace|Delete|Home|End|ArrowLeft|ArrowRight)$/.test(e.key)) textWithCaretAtEnd(el);
+  }, true);
+  where.addEventListener('paste', (e) => {   // a number box would drop the comma of a pasted "1,5": it goes into a text box
+    const el = e.target, text = e.clipboardData?.getData('text/plain') ?? '';
+    if (!plain(el) || !text.includes(',')) return;
+    e.preventDefault();
     numberAsText(el);
     el.select();
+    el.ownerDocument.execCommand('insertText', false, text.trim());
   }, true);
   where.addEventListener('focusin', (e) => {
     const el = e.target, arrows = onArrows === el, byPointer = pressed === el;
-    onArrows = pressed = null;
-    if (arrows || !plain(el) || routed.has(el) || onPad(el)) return;
+    pressed = null;
+    if (arrows || !plain(el) || routed.has(el) || onPad(el)) return;   // pressed at its arrows: the end of the press tells what to do
     numberAsText(el);
     el.select();   // a change of type drops the caret at the start
     if (byPointer) el.addEventListener('mouseup', (m) => m.preventDefault(), { once: true });

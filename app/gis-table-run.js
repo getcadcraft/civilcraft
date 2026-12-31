@@ -38,7 +38,8 @@ export function editCell(project, id, i, field, raw) {
   const f = L.fields.find((x) => x.name === field);
   if (!f) return { ok: false, error: { code: 'nofield', name: field } };
   if (!L.features[i]) return { ok: false, error: { code: 'norow' } };
-  const c = T.coerce(f.type === 'number' && typeof raw === 'string' ? readCommas(raw.trim()) : raw, f.type);   // a typed 1,5 is 1.5, not 15
+  const typed = f.type === 'number' && typeof raw === 'string' ? readCommas(raw.trim()) : raw;   // a typed 1,5 is 1.5, not 15
+  const c = f.type === 'number' && typeof typed === 'string' && typed.includes(',') ? { ok: false } : T.coerce(typed, f.type);   // 1,,5 is refused, not 15
   if (!c.ok) return { ok: false, error: { code: 'type', type: f.type } };
   const old = L.features[i].p?.[field];
   if (c.value === old || (c.value === null && (old === null || old === undefined || old === ''))) return { ok: true, same: true };

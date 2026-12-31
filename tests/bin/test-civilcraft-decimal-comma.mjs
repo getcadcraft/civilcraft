@@ -6,11 +6,12 @@
  *   node bin/test-civilcraft-decimal-comma.mjs [--build dev|x.y] [--verbose]
  *
  * "1,5" is 1.5 and never 15: the offset surface's height and name, a pad or point elevation, Civil input, the circle's
- * radius, a slope, a GIS table cell; "1,200" stays 1200 where the language writes a decimal point and is 1.2 where it writes
+ * radius, a slope, a GIS table cell, a traverse leg; "1,200" stays 1200 where the language writes a decimal point and is 1.2 where it writes
  * a decimal comma; what cannot be read is refused; a number box (an English browser drops the comma there) reads it too.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,6 +19,9 @@ const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.a
 const BUILD = arg('--build') || 'dev';
 const VERBOSE = process.argv.includes('--verbose');
 const APP = path.join(REPO, 'public_html/assets/apps/civilcraft', BUILD);
+// the surface modules import the bundled libraries by their bare names, as the app's import map lists them
+const manifest = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'utf8'));
+registerHooks({ resolve(spec, ctx, next) { const m = manifest.imports?.[spec]; return m ? { url: pathToFileURL(path.join(REPO, 'public_html', m)).href, shortCircuit: true } : next(spec, ctx); } });
 const mod = (f) => import(pathToFileURL(path.join(APP, f)).href);
 const I18N = await mod('i18n.js');
 const strings = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
@@ -32,6 +36,7 @@ const ARC = await mod('drawing-arcs.js');
 const SIDES = await mod('sides.js');
 const GIS = await mod('gis-table-run.js');
 const PARCELS = await mod('parcels.js');
+const TV = await mod('traverse.js');
 
 let pass = 0, fail = 0;
 const ok = (cond, msg, extra) => { if (cond) { pass++; if (VERBOSE) console.log('  ok  ' + msg); } else { fail++; console.log('  FAIL ' + msg + (extra !== undefined ? ' — ' + JSON.stringify(extra) : '')); } };
@@ -74,6 +79,16 @@ const cell = (raw) => {
 };
 ok(cell('1,5') === 1.5, 'GIS table cell 1,5', cell('1,5'));
 ok(cell('1,200') === 1200, 'GIS table cell 1,200', cell('1,200'));
+ok(cell('1,,5') === null, 'GIS table cell 1,,5 is refused, not 15', cell('1,,5'));
+
+head('traverse legs');
+const leg = (text, mode = 'angles') => TV.parseTraverse(text, mode).legs[0];
+ok(leg('90 101,5 B')?.dist === 101.5 && leg('90 101,5 B')?.name === 'B', 'distance 101,5, not 101 to a station "5"', leg('90 101,5 B'));
+ok(leg('N 45 E 1,000.00 B', 'bearings')?.dist === 1000, 'distance 1,000.00 is a thousand, not 1', leg('N 45 E 1,000.00 B', 'bearings'));
+ok(leg('270,5 100')?.angle === 270.5, 'angle 270,5', leg('270,5 100'));
+ok(leg('270-00-10,100')?.dist === 100, 'a comma after a dashed angle still parts the two', leg('270-00-10,100'));
+ok(leg('90,150,B')?.dist === 150, 'a line with no space is still comma-separated', leg('90,150,B'));
+ok(leg('270 00 10 100, D')?.name === 'D', 'a comma before the name is still ignored', leg('270 00 10 100, D'));
 
 head('deed calls (commas between words are punctuation)');
 const call = (text) => PARCELS.parseCalls(text).calls[0];
@@ -131,6 +146,20 @@ else {
   ok(padded.type === 'number', 'a box the number pad is taking stays as it is');
   const later = new Input(); later.focus(); later.dataset.npMode = 'decimal';
   for (const part of ['.', '-', '-.']) { later.type_(part); ok(later.value === part, 'the pad gets back a half-typed ' + part, later.value); }
+  // pressed where the arrows are (the right end of the box): only a press that steps the box leaves it a number box
+  doc.defaultView.getComputedStyle = () => ({ direction: 'ltr', paddingLeft: '8px', paddingRight: '8px' });
+  const press = (stepped) => {
+    const b = new Input(), at = { target: b, offsetX: 90, clientX: 90, clientY: 5, pointerType: 'mouse' };
+    Object.assign(b, { clientWidth: 100, caret: null, setSelectionRange(a, z) { this.caret = [a, z]; }, value: '15' });
+    handlers.pointerdown(at); b.focus(); if (stepped) handlers.input({ target: b }); handlers.pointerup(at);
+    return b;
+  };
+  let near = press(false);
+  ok(near.type === 'text' && String(near.caret) === '2,2', 'beside the arrows: a caret at the end, so typing does not replace 15', [near.type, near.caret]);
+  near = press(true);
+  ok(near.type === 'number', 'an arrow stepped the box: it stays a number box', near.type);
+  handlers.keydown({ target: near, key: 'Backspace' });
+  ok(near.type === 'text' && String(near.caret) === '2,2', 'then Backspace goes on from the end', [near.type, near.caret]);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -814,7 +814,7 @@ export function mountProps(ctx) {
       ui.props.replaceChildren(host, pointTools(), el('p', { className: 'cv-note' }, t('pt.props.note2')), ctx.pickNote());
       return;
     }
-    const f = (field, value, opts) => numInput(value, commit(field), { ...opts, id: 'cv-pt-' + field, label: t('pt.props.' + opts.key), text: true, calc: ['x', 'y', 'z'].includes(field) });   // 0.6 DF.3: the number and description are words
+    const f = (field, value, opts) => numInput(value, commit(field), { ...opts, id: 'cv-pt-' + field, label: t('pt.props.' + opts.key), text: true, calc: ['x', 'y', 'z'].includes(field), words: field === 'n' || field === 'd' });   // 0.6 DF.3: the number and description are words
     const grid = el('div', { className: 'cv-props', 'data-point-edit': '' },
       ...row(t('pt.props.number'), f('n', p.n, { key: 'number', width: '8rem' }), 'cv-pt-n'),
       ...row(t('pt.props.easting'), el('span', { className: 'cv-pt-pickrow' }, f('x', fixed(p.x, 3).replace(/,/g, ''), { key: 'easting' }), pointPick(p, 'x')), 'cv-pt-x'),   // FX.801: a Pick beside each

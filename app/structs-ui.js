@@ -14,6 +14,7 @@
 import { t } from './i18n.js';
 import { KINDS, SHAPES, MAX_TYPES, typeDefaults, cleanType, typeWords, typePlan, typeItem, typeFromItem, applyType } from './structs.js';
 import { DIA_UNIT } from './pipes.js';
+import { readCommas } from './units.js';
 
 export function createStructs(ctx) {
   const { el } = ctx;
@@ -113,7 +114,7 @@ export function createStructs(ctx) {
     const dlgId = 'cv-st-dlg';
     const field = (key, label, unit, get, set, attrs = {}) => {
       const inp = el('input', { type: 'text', className: 'cv-input', id: dlgId + '-' + key, inputMode: 'decimal', value: String(get() ?? ''), style: 'width:7rem', ...attrs });
-      inp.addEventListener('input', () => { const v = Number(inp.value); if (inp.value.trim() !== '' && Number.isFinite(v) && v >= 0) { set(v); inp.removeAttribute('aria-invalid'); } else inp.setAttribute('aria-invalid', 'true'); draw(); });
+      inp.addEventListener('input', () => { const v = Number(readCommas(inp.value.trim())); if (inp.value.trim() !== '' && Number.isFinite(v) && v >= 0) { set(v); inp.removeAttribute('aria-invalid'); } else inp.setAttribute('aria-invalid', 'true'); draw(); });
       return { inp, nodes: [el('label', { for: inp.id }, label), el('div', { className: 'cv-row' }, inp, el('span', { className: 'cv-unit' }, unit))] };
     };
     const name = el('input', { type: 'text', className: 'cv-input', id: dlgId + '-name', value: was ? k.name : '', maxLength: 80, placeholder: t('st.f.name.ph') });

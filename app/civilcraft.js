@@ -1468,10 +1468,10 @@ function init(root) {
   // 0.6 DF.3: every number box is a text box (a number box can't hold "4+7/16"); what is not a plain number is read as a
   // length or a sum of lengths in the project's units (units.js readLength) and the box shows the result. `calc: false`
   // for boxes that are not lengths (grades in %, arc radius words, point numbers and descriptions), `station: true` for
-  // stations ("10+00" is a station, never a sum)
+  // stations ("10+00" is a station, never a sum), `words: true` for a point's number and description, kept as typed
   // a station, a percent or a count typed with a decimal comma ("10+00,5", "2,5%"): one number only, anything else as typed
   const commaNumber = (v) => { const c = readCommas(v.trim()); return v.includes(',') && /^[+-]?(\d+\+)?(\d+\.?\d*|\.\d+)\s*%?$/.test(c) ? c : v; };
-  function numInput(value, onCommit, { label, id, text = false, width, calc = true, station = false } = {}) {
+  function numInput(value, onCommit, { label, id, text = false, width, calc = true, station = false, words = false } = {}) {
     void text;   // (kept for the callers: every box is text now)
     const inp = el('input', { type: 'text', className: 'cv-input', value: value ?? '', 'aria-label': label, id, inputMode: 'decimal', style: width ? 'width:' + width : undefined });
     // Enter commits at once (a synthetic change); the browser's own change when the box then loses focus must not commit
@@ -1487,7 +1487,7 @@ function init(root) {
         v = String(Number(r.value.toFixed(9)));
         inp.value = v;
         if (entered !== null) entered = v;
-      } else if (commaNumber(v) !== v) {
+      } else if (!words && commaNumber(v) !== v) {
         v = inp.value = commaNumber(v);
         if (entered !== null) entered = v;
       }

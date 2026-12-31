@@ -23,7 +23,7 @@ One leg a line, then the distance, then a name for the station it reaches if you
 - Bearings: `N 45°30'15" E 125.50 B`, or an azimuth as one word: `AZ 45-30-15 125.50 B`.
 - On a loop with angles, end with `close` and the angle at the start again, turned from the last station to the second: `close 270°00'05"`. That is what checks the angles.
 
-Lines that cannot be read are listed with their line numbers. "feet", commas and `#` comment lines are fine.
+Lines that cannot be read are listed with their line numbers. "feet", commas between the words and `#` comment lines are fine. A comma inside a number belongs to it: `101,5` is 101.5 and `1,250.00` is 1250, so put a space after a distance before the next word.
 
 ## Read the closure
 

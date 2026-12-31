@@ -13,7 +13,7 @@
 
 import { t } from './i18n.js';
 import { VEHICLES, cleanVehicle, bodyOutline, sweptItems, MAX_TRAILERS } from './swept.js';
-import { fixed } from './units.js';
+import { fixed, readCommas } from './units.js';
 
 export function createSwept(ctx) {
   const { el } = ctx;
@@ -50,7 +50,7 @@ export function createSwept(ctx) {
     const closeBtn = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('sw.close') }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     const num = (obj, key, label, unit, idk) => {
       const inp = el('input', { type: 'text', className: 'cv-input', id: id + '-' + idk, inputMode: 'decimal', value: String(obj[key]), style: 'width:6rem' });
-      inp.addEventListener('input', () => { const x = Number(inp.value); if (inp.value.trim() !== '' && Number.isFinite(x)) { obj[key] = x; inp.removeAttribute('aria-invalid'); } else inp.setAttribute('aria-invalid', 'true'); check(); });
+      inp.addEventListener('input', () => { const x = Number(readCommas(inp.value.trim())); if (inp.value.trim() !== '' && Number.isFinite(x)) { obj[key] = x; inp.removeAttribute('aria-invalid'); } else inp.setAttribute('aria-invalid', 'true'); check(); });
       return [el('label', { for: inp.id }, label), el('div', { className: 'cv-row' }, inp, el('span', { className: 'cv-unit' }, unit))];
     };
     function build() {

@@ -19,7 +19,7 @@ Parcels sit on the plan with the bearing and distance along each straight course
 1. Click **Enter deed calls**.
 2. Say where the calls start: a survey point's number, or a northing and easting.
 3. Type or paste the calls, one a line:
-   - a line: a bearing and a distance, such as `N 45°30'15" E 125.50`. `N45-30-15E`, `N 45 30 15 E`, `N 45.5 E` and azimuths (`AZ 45°30'15"`) work too, and "thence", commas and "feet" are ignored.
+   - a line: a bearing and a distance, such as `N 45°30'15" E 125.50`. `N45-30-15E`, `N 45 30 15 E`, `N 45.5 E` and azimuths (`AZ 45°30'15"`) work too, and "thence", "feet" and commas between the words are ignored; a comma inside a number belongs to it (`125,50` is 125.50).
    - a curve: `C R 300 L 52.36 right` (radius and arc length), or `C R 300 D 10°00'00" left` (radius and central angle). A curve follows on from the course before it; when it does not, add its chord bearing: `C R 300 L 52.36 right CB N 50 00 00 E`.
    - `#` starts a comment line.
 4. As you type, the dialog shows the length of the calls, the **misclosure** (how far from the start they end, and in which direction), the **precision** (the length divided by the misclosure, 1 : 10,000 and so on) and the area. Lines it cannot read are listed with their line numbers.

@@ -9,6 +9,8 @@
  *     patch = { banks: [oL, oR], levees: { left: {o, z} | null, right: … } | null, ineff: [{ o0, o1, trigger }] }
  */
 
+import { readCommas } from './units.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (name, attrs = {}, ...kids) => { const n = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); n.append(...kids); return n; };
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -74,7 +76,7 @@ export function openSectionEditor({ el, root, t, section, units = 'm', onApply, 
     st.ineff.forEach((r, i) => { for (const k of ['o0', 'o1']) layer.append(handle(r[k], 'rve-ineff', t('sx.su957.ed.ia', { k: i + 1 }), (o) => { r[k] = o; if (r.o0 > r.o1) [r.o0, r.o1] = [r.o1, r.o0]; sync(); })); });
     layer.append(svg('text', { x: m.l + 6, y: H - m.b - 6, 'text-anchor': 'start', 'font-size': 11, fill: 'currentColor' }, t('sx.su957.ed.plot', { u: units })));
   }
-  const parse = (i) => { const s = i.value.trim(); if (s === '') return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+  const parse = (i) => { const s = readCommas(i.value.trim()); if (s === '') return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
 
   // the typed side
   const bl = num('bl', st.banks[0], t('sx.su957.ed.bl')), br = num('br', st.banks[1], t('sx.su957.ed.br'));
