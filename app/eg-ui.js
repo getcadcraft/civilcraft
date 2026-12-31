@@ -22,7 +22,7 @@ import { progressGrid, cleanProgress } from './progress.js';
 import { catchmentArea } from './hydro.js';
 import { fixed, unitOf } from './units.js';
 import { groundTin } from './site-ground-place.js';   // the grid of heights a ground source answered, as the existing ground
-import { zFactor, projectZUnit } from './terrain.js';
+import { zFactor, projectZUnit, listFactor } from './terrain.js';
 import { siteClimate } from './climate-mount.js';   // 0.9 EG.46 (climate-futures-09): flood level, wildfire and heat in a future climate
 
 export const EG_COMMANDS = ['eg-rain', 'eg-earthwork', 'eg-route', 'eg-site', 'eg-pond', 'eg-progress'];
@@ -628,7 +628,8 @@ export function createEg(ctx) {
         const IU = globalThis.ccImportUnits;
         const a = await IU.resolve({ file, format: t('eg.pg.unitformat'), stated: IU.statedInText(text), choices: ['ft', 'usft', 'm'], suggest: U(), say: (s) => ctx.say(s) });
         if (!a) throw new Error(t('eg.pg.nounits', { file: file.name }));
-        const k = IU.MM_PER[a.unit] / IU.MM_PER[U()];
+        const { k, said } = listFactor(a.unit, IU.MM_PER[a.unit] / 1000, ctx.project());
+        ctx.say(a.text + ' ' + said);
         if (Math.abs(k - 1) > 1e-12) for (const p of pts) { p.x *= k; p.y *= k; p.z *= k; }
       }
     }

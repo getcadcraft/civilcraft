@@ -9,6 +9,7 @@
  *                                                            shape through crs.js's catalog (projected or geographic)
  *   projectZUnit(project) → 'm' | 'ft' | 'ftUS'              what the project's "ft" means (the system's foot, else US survey ft)
  *   zFactor(fromUnit, toUnit)                                multiply a file's z by this to get project units
+ *   listFactor(unit, metres, project) → { k, said }          the same for a list of points: k for x, y and z, and what it does in words
  *   toProject(srcCrs, projectCrs) → { fn(x, y) → [x, y], identity }   (frame(projectCrs).from(srcCrs); identity when the
  *                                                            numbers are the same system, or when either side is unknown)
  *   toSource(srcCrs, projectCrs) → (x, y) → [x, y]           the other way (areas picked in the plan → the file's window)
@@ -83,6 +84,15 @@ export function projectZUnit(project) {
   return s.crs?.unit === 'ft' ? 'ft' : 'ftUS';
 }
 export const zFactor = (from, to) => METRES_PER[from] / METRES_PER[to];
+/**
+ * A list of points → the project: unit (import-units.js id: mm cm m in ft usft) and its size in metres. In a project in feet, feet of
+ * either kind stay as they are, as in a drawing (cad-linework.js): 2 ppm would move state plane coordinates by feet. Any other
+ * unit goes through the project's own foot (projectZUnit).
+ */
+export function listFactor(unit, metres, project) {
+  const to = projectZUnit(project), k = (to !== 'm' && { ft: 1, usft: 1, in: 1 / 12 }[unit]) || metres / METRES_PER[to];
+  return { k, said: k === 1 ? t('cv.imp.units.asis') : t('cv.imp.units.scaled', { scale: +k.toPrecision(10), to: UNIT_WORDS[to] }) };
+}
 
 const sameCrs = (a, b) => !!a && !!b && !b.local && ((a.code != null && a.code === b.code) || a.proj4 === b.proj4);
 
