@@ -13,21 +13,24 @@
  */
 import { t } from './i18n.js';
 import { METRES_PER, crsProblem, catalogLoaded, loadCatalog } from './crs.js';
-import { UNIT_WORDS, toProject, boxThrough, shiftWarning } from './terrain.js';
+import { UNIT_WORDS, projectZUnit, toProject, boxThrough, shiftWarning } from './terrain.js';
 import { readLasHeader, scanPoints } from './las.js';
 import { Thinner } from './thin.js';
 
 const EITHER = 'ft?';   // i18n-ignore: a project in feet with no coordinate system: which foot is not stated, so both are its own
 const word = (u) => UNIT_WORDS[u === EITHER ? 'ft' : u];
 const crsText = (c) => c.name + (c.code ? ' (EPSG:' + c.code + ')' : '');   // i18n-ignore: the registry's name
-/** Project units per file unit. */
+/** Project units per file unit, for a file that names its system. */
 function factor(from, to) {
   if (from === to || (to === EITHER && from !== 'm')) return 1;
-  return METRES_PER[from] / METRES_PER[to === EITHER ? 'ft' : to];   // the international foot there, as a list of points is read
+  return METRES_PER[from] / METRES_PER[to === EITHER ? 'ft' : to];
 }
 
 export async function placeCloud(h, { units = 'ft', crs: pc = null, ask = null } = {}) {
   const src = h.crs, notes = [], own = units === 'm' ? 'm' : !pc ? EITHER : pc.unit === 'ft' ? 'ft' : 'ftUS';
+  // a file with no system is read as a list of points or a drawing is: in a project in feet, feet of either kind are the project's (2 ppm
+  // would move state plane coordinates by feet), and meters go through the project's own foot
+  const foot = projectZUnit({ state: { units, crs: pc } }), plain = (u) => (foot !== 'm' && u !== 'm' ? 1 : METRES_PER[u] / METRES_PER[foot]);
   const said = async (what, suggest) => { const u = await ask(what, suggest); if (!u) throw new Error(t('eg.pg.nounits', { file: h.name })); return u; };
   const bad = pc && crsProblem(pc, units);
   if (bad) throw new Error(bad);
@@ -49,13 +52,13 @@ export async function placeCloud(h, { units = 'ft', crs: pc = null, ask = null }
   } else {
     if (h.crsNote && h.crsNote !== t('las.crs.none') && h.crsNote !== t('terrain.crs.none')) notes.push(h.crsNote);
     if (ask) plan = await said('file', own === EITHER ? 'ft' : own);
-    const k = factor(plan, own);
+    const k = plain(plan);
     if (pc) notes.push(t('tui.crs.file_none', { crs: crsText(pc) }));
     else if (k === 1) notes.push(t('tui.crs.none_both'));
-    if (k !== 1) { fn = (x, y) => [x * k, y * k]; identity = false; notes.push(t('eg.pg.unitconv', { from: word(plan), to: word(own) })); }
+    if (k !== 1) { fn = (x, y) => [x * k, y * k]; identity = false; notes.push(t('eg.pg.unitconv', { from: word(plan), to: word(foot) })); }
     z ||= plan;
   }
-  const zf = factor(z, own);
+  const zf = src ? factor(z, own) : plain(z);
   if (zf !== 1 && (src || z !== plan)) notes.push(t('tui.done.zconv', { word: word(z), f: zf.toPrecision(8) }));
   return { fn, identity, zf, notes };
 }

@@ -110,9 +110,9 @@ const half = (r, m) => { ok(r.added === 1 && !!r.row, m + ': added and compared'
   half(s, 'a cloud in feet, a project in feet with no system'); ok(/The project has no coordinate system: the file’s coordinates \(NAD83 \/ Colorado Central \(ftUS\) \(EPSG:2232\)\) are used as they are/.test(s.how), 'and that is said');
 }
 { // a file with no coordinate system
-  const feet = () => las('plain.las', grid(Z - 1)), meters = () => las('plain-m.las', grid(Z - 1).map((p) => p.map((v) => v * 0.3048)));
+  const feet = () => las('plain.las', grid(Z - 1)), meters = () => las('plain-m.las', grid(Z - 1).map(inM));
   const m = await person(meters(), { answer: 'm' });
-  half(m, 'no system anywhere, answered meters'); ok(m.asked.length === 1 && m.asked[0].suggest === 'ft' && /Converted from meters to feet/.test(m.how), 'asked once for the whole file, and said');
+  half(m, 'no system anywhere, answered meters'); ok(m.asked.length === 1 && m.asked[0].suggest === 'ft' && /Converted from meters to US survey feet/.test(m.how), 'asked once for the whole file, and said');
   for (const a of ['ft', 'usft']) { const r = await person(feet(), { answer: a }); half(r, 'no system anywhere, answered ' + a); ok(/numbers are used as they are/.test(r.how), 'a foot is the project’s foot: nothing moves'); }
   half(await person(feet()), 'no system, no units dialog: the numbers as they are');
   const p = await person(feet(), { crs: 2232, answer: 'usft' });
@@ -157,6 +157,21 @@ if (S) {
   { // international feet are not US survey feet: 2 millionths, 10 ft in 5 million
     const { points } = await read(las('intl.las', [[X0, Y0, 5000000 / 1000]], { keys: { [MODEL]: 1, [PCS]: 2232, [VUNIT]: INTL } }), { crs: crs(2232), spacing: 10 });
     ok(points[0].x === X0 && points[0].y === Y0, 'one system: the plan is untouched'); near(points[0].z, 5000 * 0.3048 / FT, 1e-6, 'a height in international feet: 4999.99');
+  }
+  { // a file with no system: feet of either kind are the project's feet (2 ppm of 3,100,000 ft is 6.2 ft), meters go through the project's own foot
+    const plain = (p) => las('plain1.las', [p]), us = [X0 * FT, Y0 * FT, Z * FT], intl = [X0 * 0.3048, Y0 * 0.3048, Z * 0.3048], feet = [X0, Y0, Z];
+    for (const [m, p, answer, o, want] of [
+      ['a project in US survey feet, answered feet', feet, 'ft', { crs: crs(2232) }, feet], ['a project in US survey feet, answered US survey feet', feet, 'ftUS', { crs: crs(2232) }, feet],
+      ['a project in international feet, answered US survey feet', feet, 'ftUS', { crs: crs(2256) }, feet], ['a project in feet with no system, answered feet', feet, 'ft', {}, feet],
+      ['meters, a project in feet with no system', us, 'm', {}, feet], ['meters, a project in US survey feet', us, 'm', { crs: crs(2232) }, feet], ['meters, a project in international feet', intl, 'm', { crs: crs(2256) }, feet],
+      ['a project in meters, answered feet', feet, 'ft', { units: 'm' }, intl], ['a project in meters, answered US survey feet', feet, 'ftUS', { units: 'm', crs: crs(26954) }, us],
+    ]) {
+      const { points: [q], notes } = await read(plain(p), { ...o, spacing: 10, ask: async () => answer });
+      ok(Math.max(Math.abs(q.x - want[0]), Math.abs(q.y - want[1]), Math.abs(q.z - want[2])) < 0.001, `no system in the file, ${m}: ${[q.x, q.y, q.z]} vs ${want}`);
+      ok(/Converted from/.test(notes.join()) === (p !== want), m + ': said only when it was converted: ' + notes.join(' '));
+    }
+    const { points: [h] } = await read(las('zonly.las', [feet], { keys: { [MODEL]: 1, [VUNIT]: INTL } }), { crs: crs(2232), spacing: 10, ask: async () => 'ftUS' });
+    near(h.z, Z, 1e-6, 'heights the file states in feet, no system: the project’s feet too');
   }
   { // LAS 1.4 with a compound system: horizontal and vertical in one text
     const h = 'PROJCS["NAD83 / Colorado Central",GEOGCS["NAD83",DATUM["North_American_Datum_1983",SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["standard_parallel_1",39.75],PARAMETER["standard_parallel_2",38.45],PARAMETER["latitude_of_origin",37.8333333333333],PARAMETER["central_meridian",-105.5],PARAMETER["false_easting",914401.8289],PARAMETER["false_northing",304800.6096],UNIT["metre",1],AUTHORITY["EPSG","26954"]]';
