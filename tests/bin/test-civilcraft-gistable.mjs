@@ -125,6 +125,13 @@ section('table: coerce, sort, filter');
 const tl = () => ({ name: 'T', geom: 'pt', fields: [{ name: 'Name', type: 'text' }, { name: 'N', type: 'number' }, { name: 'D', type: 'date' }, { name: 'B', type: 'bool' }], features: [['bob', 10, '2021-03-01', true], ['Alice', 2, '2020-12-31', false], ['carl', null, null, null], ['Dora', 33, '2021-01-15', true], ['alice', 2, '2022-02-28', false]].map(([a, n, d, b], i) => ({ g: { t: 'pt', c: [i, 0] }, p: rec({ Name: a, N: n, D: d, B: b }) })) });
 {
   eq([T.coerce('12.5', 'number'), T.coerce('1,200', 'number'), T.coerce('abc', 'number'), T.coerce('', 'number'), T.coerce(null, 'text')], [{ ok: true, value: 12.5 }, { ok: true, value: 1200 }, { ok: false }, { ok: true, value: null }, { ok: true, value: null }], 'coerce numbers (a comma is a thousands mark), junk refused, empty = no value');
+  // a number written as text keeps what its commas say: "1,5" was 15, "1.234,5" was 1.2345 and "1,2,3" was 123
+  const num = (list, comma) => list.map((s) => { const c = T.coerce(s, 'number', comma); return c.ok ? c.value : 'refused'; });
+  eq(num(['1,5', '101,5', '-0,15', ',5', '0,500', '1234,567', ' 2,5 ', '1,5e3']), [1.5, 101.5, -0.15, 0.5, 0.5, 1234.567, 2.5, 1500], 'a decimal comma is a decimal point: 1,5 is 1.5, not 15');
+  eq(num(['1,234', '-1,200', '1,234.5', '1,250,400.25', '12,34,567', '1,23,456.5']), [1234, -1200, 1234.5, 1250400.25, 1234567, 123456.5], 'groups of three, and India\'s groups, are thousands as before');
+  eq(num(['1.234,5', '1,2,3', '5,', '1,,5', '1, 5', '1,234,5', '1,5.5', ',']), Array(8).fill('refused'), 'any other comma: refused, not dropped');
+  eq(num(['1,5', '1,234', '-1,200', '1,234.5', '1,250,400', '12,34,567', '1.234,5'], true), [1.5, 1.234, -1.2, 1234.5, 1250400, 1234567, 'refused'], 'where the language writes a decimal comma, a group alone is a decimal: 1,234 is 1.234');
+  eq(num(['1.234', '-.5', '1e3', ' 7 ', '1 200', '1.2.3']), [1.234, -0.5, 1000, 7, 'refused', 'refused'], 'a text without a comma reads as before');
   eq([T.coerce('2024-02-29', 'date').ok, T.coerce('2023-02-29', 'date').ok, T.coerce('2023-13-01', 'date').ok, T.coerce('2024-02-29T10:00', 'date').value, T.coerce('1900-02-29', 'date').ok, T.coerce('2000-02-29', 'date').ok], [true, false, false, '2024-02-29', false, true], 'coerce dates: leap days (1900 no, 2000 yes), month 13 refused, a time part is cut');
   eq([T.coerce('Yes', 'bool').value, T.coerce('0', 'bool').value, T.coerce('maybe', 'bool').ok], [true, false, false], 'coerce yes/no');
   const L = tl();
@@ -158,6 +165,11 @@ section('table: cells, fields, calculator, CSV (pure)');
   const c5 = T.calculate(L, 'N', 'Name', null); eq([c5.nulls, c5.features.every((f) => f.p.N === null)], [5, true], 'text into a number field: every row that cannot be a number is left empty and counted');
   const c6 = T.calculate(L, 'N', 'N * 10', [0, 3]); eq(c6.features.map((f) => f.p.N), [100, 2, null, 330, 2], 'calculate for chosen rows only');
   const c7 = T.calculate(L, 'D', 'year(D) + 1'); eq(c7.nulls, 4, 'a year is not a date: 4 results (the empty one is not counted) left empty');
+  const W = { name: 'W', geom: 'pt', fields: [{ name: 'Txt', type: 'text' }, { name: 'V', type: 'number' }], features: ['1,5', '1,234.5', '1.234,5', '1,234', '2.5', null, 'n/a'].map((s, i) => ({ g: { t: 'pt', c: [i, 0] }, p: rec({ Txt: s, V: 7 }) })) };
+  const c8 = T.calculate(W, 'V', 'Txt'); eq([c8.features.map((f) => f.p.V), c8.nulls], [[1.5, 1234.5, null, 1234, 2.5, null, null], 2], 'a text field into a number field: 1,5 is 1.5 (it was 15); 1.234,5 and n/a are left empty and counted');
+  eq(T.calculate(W, 'V', 'Txt', null, true).features.map((f) => f.p.V), [1.5, 1234.5, null, 1.234, 2.5, null, null], '... and 1,234 is 1.234 where the language writes a decimal comma');
+  eq([false, true].map((c) => T.calculate(W, 'V', "replace(Txt, ',', '.')", [0, 3], c).features.map((f) => f.p.V)), Array(2).fill([1.5, 7, 7, 1.234, 7, 7, 7]), '... and replace(Txt, \',\', \'.\') makes the comma a decimal point in every language');
+  eq([false, true].map((c) => T.calculate(W, 'V', "replace(Txt, ',', '')", [1, 3], c).features.map((f) => f.p.V)), Array(2).fill([7, 1234.5, 7, 1234, 7, 7, 7]), '... and replace(Txt, \',\', \'\') drops it as a thousands mark in every language');
   eq(T.calculate(L, 'N', 'N / 0').features.map((f) => f.p.N), [null, null, null, null, null], 'division by zero is empty, not Infinity');
   eq(T.calculate(L, 'N', 'process.exit(1)').error.code, 'field', 'a call to anything that is not in the function table is "no field called process.exit"');
   eq(T.calculate(L, 'N', 'round(1,2,3)').error.code, 'args', 'a function with the wrong number of values is refused');
@@ -182,6 +194,17 @@ section('table on a project: one undo step each, symbology saved and read back')
   n = p.undoStack.length;
   r = TR.calc(p, id, '', 'DBH * 2', { create: { name: 'Double', type: 'number' } }); ok(r.ok && p.undoStack.length === n + 1 && GL.layerOf(p, id).fields.length === 4 && p.gisFeatures.get(id)[2].p.Double === 30, 'calculator into a NEW field: the field and its values are ONE undo step (DBH 15 × 2 = 30)');
   p.undo(); ok(GL.layerOf(p, id).fields.length === 3, 'undo removes the new field again');
+  {
+    const I18N = await mod('i18n.js'), strings = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')), q = new PJ.Project();
+    const [w] = GL.addLayers(q, [{ name: 'Widths', geom: 'pt', hasZ: false, fields: [{ name: 'Txt', type: 'text' }], features: ['1,5', '1,234', '1.234,5'].map((s, i) => ({ g: { t: 'pt', c: [i, 0] }, p: rec({ Txt: s }) })) }], { label: 'test import' });
+    const run = (lang) => { I18N.init({ locale: lang, strings }); const c = TR.calc(q, w, '', 'Txt', { create: { name: 'V', type: 'number' } }), v = q.gisFeatures.get(w).map((f) => f.p.V); q.undo(); return [c.ok, c.nulls, v]; };
+    eq(run('de'), [true, 1, [1.5, 1.234, null]], 'the calculator in German: 1,5 is 1.5 and 1,234 is 1.234; 1.234,5 is counted as left empty');
+    eq(run('en'), [true, 1, [1.5, 1234, null]], '... in English: 1,5 is 1.5 and 1,234 is 1234');
+    eq(q.gisFeatures.get(w).map((f) => f.p.Txt), ['1,5', '1,234', '1.234,5'], '... and the text field keeps its text');
+    TR.addField(q, w, 'V', 'number');
+    r = TR.editCell(q, w, 0, 'V', '1,5'); ok(r.ok && q.gisFeatures.get(w)[0].p.V === 1.5, 'a number cell typed as 1,5 is 1.5, not 15');
+    r = TR.editCell(q, w, 0, 'V', '1,,5'); ok(!r.ok && r.error.code === 'type' && q.gisFeatures.get(w)[0].p.V === 1.5, '... and 1,,5 is refused: the cell stays as it was');
+  }
   r = TR.renameField(p, id, 'DBH', 'Trunk'); ok(r.ok && GL.layerOf(p, id).label.field === 'Trunk', 'renaming a field moves the label setting with it');
   GL.setLayer(p, id, { symbology: { mode: 'graduated', field: 'Trunk', method: 'equal', classes: 3, ramp: 'cividis' } });
   r = TR.renameField(p, id, 'Trunk', 'Girth'); ok(GL.layerOf(p, id).symbology.field === 'Girth', '... and the symbology');

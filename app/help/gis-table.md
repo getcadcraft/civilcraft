@@ -17,7 +17,7 @@ Open a layer's table from its **three dots** menu in the GIS layers list ({{ui:A
 
 ## Fix values
 
-Double-click a cell (or move to it with the arrow keys and press Enter), type the new value and press Enter. Escape leaves it as it was. A value must fit the column: numbers as numbers, dates as `YYYY-MM-DD`, yes/no as yes, no, true or false. A value that does not fit is refused with a sentence and nothing changes. An empty box makes the value empty. Every edit is one undo step: {{ui:Undo}} and {{ui:Redo}} are at the bottom of the table, and Ctrl+Z works on the plan.
+Double-click a cell (or move to it with the arrow keys and press Enter), type the new value and press Enter. Escape leaves it as it was. A value must fit the column: numbers as numbers (`1,5` is 1.5), dates as `YYYY-MM-DD`, yes/no as yes, no, true or false. A value that does not fit is refused with a sentence and nothing changes. An empty box makes the value empty. Every edit is one undo step: {{ui:Undo}} and {{ui:Redo}} are at the bottom of the table, and Ctrl+Z works on the plan.
 
 ## Fields
 
@@ -36,6 +36,8 @@ Writes a value into every row (or only the selected rows) from the row's other f
 | Geometry | `$area $perimeter $length $x $y $vertices`, in the project's units |
 
 A result that cannot be stored in the field's type (text in a number field) is left empty and counted in the message. Dividing by zero gives an empty value. For example `round($area / 43560, 2)` writes acres from square feet.
+
+A number kept as text keeps its decimal comma: write a text field into a number field, with the field's name as the whole expression, and `1,5` becomes 1.5. Commas in groups of three (`1,250,400.25`) or in India's groups (`12,34,567`) are thousands; a single group such as `1,200` is 1200, or 1.2 where CivilCraft's language writes a decimal comma. A text with any other comma, such as `1,2,3` or `1.234,5`, is not read as a number: the row is left empty and counted. When the data was written the other way, say so in the expression: `replace(HEIGHT, ',', '.')` makes every comma a decimal point (`101,523` is 101.523), and `replace(HEIGHT, ',', '')` drops them all as thousands marks. In a sum or in `num(x)`, a text with a comma gives an empty value, so write it into a number field first.
 
 ## Export
 

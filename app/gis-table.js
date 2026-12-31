@@ -7,7 +7,8 @@
  * change are the same objects (so a few thousand rows cost a copy of one array, not of the rows).
  *
  *   TYPES · MAX_FIELDS · MAX_NAME
- *   coerce(raw, type) → { ok, value }                 text (kept as typed, ≤ 10,000), number (finite), date (YYYY-MM-DD, a real day), bool; '' → null
+ *   coerce(raw, type, comma?) → { ok, value }         text (kept as typed, ≤ 10,000), number (finite), date (YYYY-MM-DD, a real day), bool; '' → null
+ *     comma: the language writes a decimal comma, so the text "1,200" is the number 1.2 and not 1200 (textNumber)
  *   compareValues(a, b, type) → −1|0|1                nulls last; numbers numerically, text without regard to case then by code
  *   sortIndices(layer, field, dir, indices?) → [i]    stable
  *   filterIndices(layer, text) → { indices, mode: 'all'|'expression'|'value', error? }   an expression when it parses, else a value
@@ -17,7 +18,7 @@
  *   addField(layer, name, type) → { fields, features } | { error }        new field empty (null) in every feature
  *   renameField(layer, from, to) → { fields, features, label?, symbology? } | { error }
  *   removeField(layer, name) → { fields, features }
- *   calculate(layer, target, expression, indices?) → { features, changed, nulls } | { error }     target is an existing field
+ *   calculate(layer, target, expression, indices?, comma?) → { features, changed, nulls } | { error }     target is an existing field
  *   toCsv(layer, indices?) → text                     RFC 4180, CRLF; a text cell that starts with = + - @ gets a leading apostrophe
  */
 
@@ -38,11 +39,24 @@ function validDate(s) {
   const dim = [31, y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
   return d <= dim;
 }
+const GROUPED = /^[+-]?[1-9](?:\d{0,2}(?:,\d{3})+|\d?(?:,\d\d)+,\d{3})(?:\.\d*)?(?:[eE][+-]?\d+)?$/;
+/**
+ * A number written as text, by what its commas say; NaN when it is none. "1,5" is 1.5, never 15. Commas in groups of three are
+ * thousands ("1,250,400.25"), and so are India's groups ("12,34,567"). One group alone ("1,200") is 1200, or 1.2 when `comma` says
+ * the language writes a decimal comma. With any other comma ("1,2,3", "5,", "1.234,5") it is no number.
+ */
+function textNumber(text, comma) {
+  const s = text.trim();
+  if (!s.includes(',')) return Number(s);
+  const decimal = /^[+-]?\d*,\d+(?:[eE][+-]?\d+)?$/.test(s);   // one comma and no point: it can be a decimal comma
+  if (GROUPED.test(s) && !(decimal && comma)) return Number(s.replace(/,/g, ''));
+  return decimal ? Number(s.replace(',', '.')) : NaN;
+}
 /** A typed or calculated value as the field's type. '' and null are "no value". */
-export function coerce(raw, type) {
+export function coerce(raw, type, comma = false) {
   if (isNull(raw)) return { ok: true, value: null };
   if (type === 'number') {
-    const x = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw.trim().replace(/,/g, '')) : typeof raw === 'boolean' ? NaN : NaN;
+    const x = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? textNumber(raw, comma) : typeof raw === 'boolean' ? NaN : NaN;
     return Number.isFinite(x) ? { ok: true, value: x } : { ok: false };
   }
   if (type === 'bool') {
@@ -148,8 +162,8 @@ export function removeField(layer, name) {
 }
 
 /** Writes the expression's value into `target` for the given features (default all). A value the field's type cannot hold
- *  becomes empty and is counted in `nulls`. */
-export function calculate(layer, target, expression, indices = null) {
+ *  becomes empty and is counted in `nulls`. `comma`: see coerce. */
+export function calculate(layer, target, expression, indices = null, comma = false) {
   const fld = layer.fields.find((f) => f.name === target);
   if (!fld) return { error: { code: 'nofield' } };
   const text = String(expression ?? '').slice(0, 4000);
@@ -161,7 +175,7 @@ export function calculate(layer, target, expression, indices = null) {
     if (which && !which.has(i)) return f;
     let v;
     try { v = q.value(f); } catch { v = null; }
-    const c = coerce(v, fld.type);
+    const c = coerce(v, fld.type, comma);
     if (!c.ok) { nulls++; v = null; } else v = c.value;
     const old = f.p?.[target];
     if (v === old || (isNull(v) && isNull(old))) return f;

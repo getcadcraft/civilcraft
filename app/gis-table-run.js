@@ -13,6 +13,7 @@
  * Fields that other settings name follow a rename (the label field, the symbology's field and size field) and are dropped with a removed field.
  */
 
+import { locale } from './i18n.js';
 import { layerOf, featuresOf } from './gis-layers.js';
 import { cleanSymbology } from './gis-symbology.js';
 import * as T from './gis-table.js';
@@ -73,6 +74,11 @@ export function removeField(project, id, name) {
   });
   return { ok: true };
 }
+/** Does CivilCraft's language write 2,5 for two and a half: then the text "1,200" is the number 1.2 and not 1200. */
+function writesComma() {
+  try { return new Intl.NumberFormat(locale()).formatToParts(1.5).some((p) => p.type === 'decimal' && p.value === ','); }
+  catch { return false; }
+}
 export function calc(project, id, target, expression, { indices = null, create = null } = {}) {
   let L = eng(project, id);
   if (!L) return { ok: false, error: { code: 'nolayer' } };
@@ -83,7 +89,7 @@ export function calc(project, id, target, expression, { indices = null, create =
     L = { ...L, fields: a.fields, features: a.features };
     fields = a.fields; target = a.name;
   }
-  const r = T.calculate(L, target, expression, indices);
+  const r = T.calculate(L, target, expression, indices, writesComma());
   if (r.error) return { ok: false, error: r.error };
   apply(project, id, t('gist.undo.calc', { layer: L.name, field: target }), fields, r.features);
   return { ok: true, changed: r.changed, nulls: r.nulls, target };
