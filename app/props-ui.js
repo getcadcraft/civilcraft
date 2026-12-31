@@ -556,6 +556,9 @@ export function mountProps(ctx) {
       el('p', { className: 'cv-note' }, t('cv.pad.lines.note')));
   }
 
+  /** A part that comes in a box of its own, as two children of the panel: its heading, then the box. The panel folds by the headings that are its own
+   *  children (civilcraft.js afterRenderProps); one left inside its box is taken for content of the heading above and folds away with it. */
+  const ownFold = (box) => (box.firstElementChild?.matches('h3.cv-h3') ? [box.firstElementChild, box] : [box]);
   function padProps(d0) {
     const d = AD.working(d0);   // 0.15 FX.1088: the pad as it is being edited (changes waiting for Apply over the applied pad)
     const auto = () => !!ctx.autoApply?.();
@@ -603,13 +606,13 @@ export function mountProps(ctx) {
       const cutN = gp.rays.filter((r) => r.kind === 'cut').length, fillN = gp.rays.filter((r) => r.kind === 'fill').length;
       out.push(el('p', { className: 'cv-note' }, t('cv.pad.daylight', { n: gp.rays.length, cut: cutN, fill: fillN, d: fixed(Math.max(...gp.rays.map((r) => r.d)), 2), u: U.short })));
     }
+    // Delete stands before the first heading, so it is not folded away with the last part (as FX.350 did for the Swept path button)
+    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => command('delete') }, t('fl.props.delete'))));
     // 0.7.1 71.22: each side its own slopes or a retaining wall, the walls' quantities and warnings
     out.push(...sidesBlock({ el, numInput: (...x) => numInput(...x), units: units(), n: d.pts.length, sides: d.sides, cut: Number(d.cut), fill: Number(d.fill), info: gp,
       change: (label, sides) => editPad(ctx.project, d.id, label, (p) => { const c = cleanSides(sides, units(), p.pts.length); if (c) p.sides = c; else delete p.sides; }, { auto: auto() }), idp: 'cv-pad-sd' }));
     out.push(...ctx.mgUi.objectBlock(d.id));   // 0.12 #2167: its merge order and clip boundaries
-    out.push(cornersBlock('pad', d.id), padLinesBlock(d), transformBlock('pad', d.id));   // 0.9 WB.10 / WB.15 · 0.10.1 #1970
-    out.push(volumeBlock());
-    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => command('delete') }, t('fl.props.delete'))));
+    out.push(...[cornersBlock('pad', d.id), padLinesBlock(d), transformBlock('pad', d.id), volumeBlock()].flatMap(ownFold));   // 0.9 WB.10 / WB.15 · 0.10.1 #1970
     ui.props.replaceChildren(...out);
   }
 
