@@ -8,11 +8,33 @@ import { t } from './i18n.js';
 import { num } from './ui-util.js';
 import * as OA from './offset-alignment.js';   // 0.13 WB.11
 import { readClip, makeClip, choosePaste, centre, moveBy, renumber, renumberText } from './clip.js';
+import { deleteSelectionKeys, hasDeletableRevitKeys } from './revit-select.js';
 
 export function mountEdit(ctx) {
   const { ST, view, units, refresh, updateTools, setTool, say } = ctx;
 
   function deleteSelected() {
+    // ТЗ-004.03 §5.13: Del deletes the whole Revit selection (lines/chains, boxes, any element kind) in one undo step.
+    const keys = Array.isArray(ST.revitSelected) ? ST.revitSelected.slice() : [];
+    if (keys.length) {
+      let deleted = 0, rest = [];
+      if (hasDeletableRevitKeys(keys)) ST.project.change(t('cv.undo.sel.delete', { n: keys.length }), (s) => {
+        const r = deleteSelectionKeys(s, keys); deleted = r.deleted; rest = r['rest'];
+      });
+      else rest = keys;
+      for (const k of rest) {
+        const i = String(k).indexOf(':'), sel = { kind: String(k).slice(0, i), id: String(k).slice(i + 1) };
+        if (ctx.lsUi?.remove(sel) || ctx.plUi?.remove(sel) || ctx.rvUi?.remove(sel) || ctx.wmUi?.remove(sel)) deleted++;
+      }
+      if (deleted) {
+        ST.revitSelected = []; ST.revitChain = null; ST.revitHover = null; ST.tabPick = null;
+        ST.sel = null; ST.selPvi = -1;
+        if (ST.picked.size) removePoints(t('cv.undo.pts.delete', { n: ST.picked.size, count: num(ST.picked.size) }));
+        refresh(); view.invalidate();
+        say(t('cv.sel.deleted', { n: deleted, count: num(deleted) }));
+        return;
+      }
+    }
     const a = ctx.selAl();
     if (a && ST.selPvi >= 0 && ST.selPvi < a.pvis.length) { const i = ST.selPvi; ST.project.change(t('cv.undo.pvi.delete'), () => { ctx.findAl(a.id).pvis.splice(i, 1); }, { keys: ST.project.keysOf('alignments', a.id) }); ST.selPvi = -1; say(t('cv.pvi.deleted')); return; }
     if (ST.sel?.kind === 'offalign' && ctx.oaUi.find(ST.sel.id)) { const o = ctx.oaUi.find(ST.sel.id); ctx.oaUi.remove(o.id); ST.sel = null; refresh(); return; }   // 0.13 WB.11

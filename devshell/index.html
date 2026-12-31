@@ -230,6 +230,7 @@
   <script type="module" src="/assets/apps/civilcraft/dev/civilcraft.js"></script>
 </head>
 <body class="app-shell layer-green shell-lab shell-bar-next shell-icons-final shell-dlg-compact">
+<script>(()=>{let list=[];const show=(k,m)=>{list.push(k+': '+m);let b=document.getElementById('cc-build-error-banner');if(!b){b=document.createElement('div');b.id='cc-build-error-banner';b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:90vw;max-height:40vh;overflow:auto;background:#b00020;color:#fff;padding:10px 14px;border-radius:6px;font:13px/1.4 monospace;white-space:pre-wrap;box-shadow:0 4px 20px rgba(0,0,0,.4);cursor:pointer';b.title='Click to dismiss';b.addEventListener('click',()=>b.remove());(document.body||document.documentElement).appendChild(b);}b.textContent=list.slice(-12).join('\n');try{console.error(list[list.length-1]);}catch(e){}};window.addEventListener('error',(e)=>{show('Error',(e.message||'load failed')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno+':'+e.colno);},true);window.addEventListener('unhandledrejection',(e)=>{show('Promise',e.reason&&e.reason.message||String(e.reason));});})();</script>
 <header class="app-bar">
   <span class="app-bar-mark" aria-hidden="true"><i class="bi bi-bounding-box"></i></span>
   <div class="app-bar-name">
@@ -985,6 +986,14 @@
     <label><input type="radio" name="cvExag" value="10"> 10×</label>
   </div>
   <p class="shell-hint-text">How much the 3D view stretches elevations. The list on the 3D view&#039;s bar is the same setting. Volumes, profiles and 3D exports stay at true scale.</p>
+</fieldset>
+<fieldset data-sec-group="view" class="shell-set">
+  <legend>Navigation profile</legend>
+  <div class="shell-seg cv-set-seg2" role="radiogroup" aria-label="Navigation profile">
+    <label><input type="radio" name="cvNavProfile" value="revit"> Revit</label>
+    <label><input type="radio" name="cvNavProfile" value="legacy"> Legacy CivilCraft</label>
+  </div>
+  <p class="shell-hint-text">Revit (the default): middle drag pans, Shift+middle orbits in 3D, Ctrl+middle zooms, the wheel always zooms at the pointer, Shift constrains drawn lines to horizontal/vertical, Tab cycles overlapping elements and connected line chains. Legacy keeps the earlier CivilCraft bindings.</p>
 </fieldset>
 <fieldset data-sec-group="view" class="shell-set">
   <legend>Mouse</legend>
