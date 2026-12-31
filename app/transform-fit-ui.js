@@ -124,7 +124,8 @@ export function createTransformFit(ctx) {
       });
       dlg.close();
       ctx.redraw();
-      ctx.say(t('xf.done', { n: moved, shape: obj ? obj.name : '—', rms: fixed(fit.rms, 4) }));
+      const rms = fixed(fit.rms, 4);
+      ctx.say(obj ? t('xf.done', { n: moved, shape: obj.name, rms }) : t('xf.done.points', { n: moved, rms }));
     };
     save.onclick = () => { if (fit) ctx.download((ctx.fileStem?.() || 'project') + '-transform.txt', new Blob([report(fit, pairs)], { type: 'text/plain' })); };
     area.oninput = method.onchange = unit.onchange = compute;
