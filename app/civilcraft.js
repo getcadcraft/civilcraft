@@ -162,6 +162,7 @@ import { mountUndoHook } from './undo-hook.js';   // 0.8 EG.77: tells Studio eac
 import { measure } from './measure.js';   // 0.7 PL.10: the Measure tool
 import { mountFiles } from './files-ui.js';
 import { mountProps } from './props-ui.js';
+import { ownParts } from './props-parts.js';
 import { mountKeys } from './keys-ui.js';
 import { mountOverlay } from './overlay-ui.js';
 import { createDesignPoints } from './design-points-ui.js';   // 0.12 CV.7: the Design point tool
@@ -1409,6 +1410,7 @@ function init(root) {
     const box = propsScrollBox(), sel = JSON.stringify([ST.sel, ST.picked.size]), keep = box ? { box, top: box.scrollTop, sel } : null, fk = focusKey(document.activeElement);
     ST.propsForce = force === true;
     try { renderPropsBody(); } finally { ST.propsForce = false; }
+    ownParts(ui.props);   // each part folds by itself and Delete never folds away; before the scroll position and the focus are put back
     if (keep && keep.sel === JSON.stringify([ST.sel, ST.picked.size]) && keep.box.isConnected) keep.box.scrollTop = keep.top;
     if (fk && keep && keep.sel === JSON.stringify([ST.sel, ST.picked.size]) && !ui.props.contains(document.activeElement)) {
       const q = fk[0].toLowerCase() + fk.slice(1).map((a) => '[' + a.replace('=', '="') + '"]').join('');
