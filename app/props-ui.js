@@ -538,6 +538,10 @@ export function mountProps(ctx) {
       el('p', { className: 'cv-note' }, t('cv.tx.note')));
   }
 
+  /** A part that comes in a box of its own, as two children of the panel: its heading, then the box. The panel folds by the headings that are its own
+   *  children (civilcraft.js afterRenderProps); one left inside its box is taken for content of the heading above and folds away with it. */
+  const ownFold = (box) => (box.firstElementChild?.matches('h3.cv-h3') ? [box.firstElementChild, box] : [box]);
+
   /** 0.10.1 #1970: the feature lines that shape a pad's interior (open design lines lying in it: swales, ridges, ramps), the
    *  lines in it that could, and a button to draw one. */
   function padLinesBlock(d) {
@@ -556,9 +560,6 @@ export function mountProps(ctx) {
       el('p', { className: 'cv-note' }, t('cv.pad.lines.note')));
   }
 
-  /** A part that comes in a box of its own, as two children of the panel: its heading, then the box. The panel folds by the headings that are its own
-   *  children (civilcraft.js afterRenderProps); one left inside its box is taken for content of the heading above and folds away with it. */
-  const ownFold = (box) => (box.firstElementChild?.matches('h3.cv-h3') ? [box.firstElementChild, box] : [box]);
   function padProps(d0) {
     const d = AD.working(d0);   // 0.15 FX.1088: the pad as it is being edited (changes waiting for Apply over the applied pad)
     const auto = () => !!ctx.autoApply?.();
