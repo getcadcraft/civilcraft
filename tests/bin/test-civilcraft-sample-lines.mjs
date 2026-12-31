@@ -60,7 +60,7 @@ for (const [name, t] of Object.entries(THEMES)) {
   theme = t; view.theme();
   for (const imagery of [false, true, false]) {
     map = imagery; log.length = 0; view.dirtyBase = true; view.paint();
-    const path2d = view.paths.byLayer.get('C-ROAD-SCTN');
+    const path2d = view.paths.byLayer.get('C-ROAD-SCTN')[0].path;
     const strokes = log.filter((s) => s.path === path2d), tag = `${name}${imagery ? ' over a map' : ''}`;
     ok(path2d.n === 2, `${tag}: both sample lines are in the layer's path`);
     const top = strokes.at(-1);
@@ -68,7 +68,7 @@ for (const [name, t] of Object.entries(THEMES)) {
     if (!imagery) { ok(strokes.length === 1, `${tag}: no backing without a map picture`); continue; }
     const back = strokes[0];
     ok(strokes.length === 2 && back.color === t['--sheet'] && Math.abs(back.width * view.zoom - 3) < 1e-9, `${tag}: a 3 px sheet-color backing under the grey`);
-    ok(log.indexOf(back) < log.findIndex((s) => s.path === view.paths.byLayer.get('C-TOPO-BRKL')), `${tag}: the backing is painted before other linework, so it cuts no breakline`);
+    ok(log.indexOf(back) < log.findIndex((s) => s.path === view.paths.byLayer.get('C-TOPO-BRKL')[0].path), `${tag}: the backing is painted before other linework, so it cuts no breakline`);
   }
 }
 console.log(`${pass} passed, ${fail} failed`);

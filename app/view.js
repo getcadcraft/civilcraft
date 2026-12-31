@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * view.js — the plan view: two stacked canvases, `base` (bands + the plan scene, rebuilt only when
- * the scene changes; one Path2D per layer) and `over` (cursor, drafts, selection, grips — redrawn
+ * the scene changes; one Path2D per layer, several for a large one) and `over` (cursor, drafts, selection, grips — redrawn
  * on every pointer move by the page's `drawOverlay(ctx, view)`).
  *
  *   const v = new PlanView(base, over, { scene: (mmPerUnit) => scene, bands: () => [{color, loop}], underlay: (ctx, v) => {} })
@@ -25,6 +25,41 @@ export const PX_PER_MM = 96 / 25.4;
 export const LABEL_FONT = 'Helvetica, Arial, "Liberation Sans", sans-serif';
 
 const WIDTHS = { 'C-TOPO-MAJR': 1.5, 'C-TOPO-MINR': 0.75, 'C-TOPO-TINN': 0.6, 'C-TOPO-BRKL': 1.4, 'C-TOPO-BNDY': 1.2, 'C-TOPO-SLOP': 1, 'C-ROAD-CNTR': 2.2, 'C-ROAD-STAN': 1.2, 'C-ROAD-CORR': 1.4, 'C-GRAD-PADS': 2, 'C-GRAD-DAYL': 1.6, 'C-GRAD-SLOP': 0.6, 'C-STRM-PIPE': 2.4, 'C-STRM-STRC': 1.6, 'C-STRM-PROB': 2.8 };
+
+/** GH civilcraft#16: a canvas drawn with the graphics card drops a stroke whose path holds more than 16 MB (Chromium, measured: 932,000 separate segments)
+ *  and everything drawn after it, so a layer's lines are kept in pieces of at most this many points. A layer that fits in one piece is one path. */
+export const PIECE_POINTS = 50000;
+const ARC_POINTS = 16;   // an arc is counted as this many points: its curves hold no more
+
+const grow = (b, x, y) => { if (x < b.minX) b.minX = x; if (x > b.maxX) b.maxX = x; if (y < b.minY) b.minY = y; if (y > b.maxY) b.maxY = y; };
+const bounded = (o) => Object.assign(o, { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+
+/** The layers' lines as pieces: { byLayer: Map layer → [{ path, n, minX, minY, maxX, maxY }], at(layer, x, y, n) → the piece that takes n more points of a line
+ *  starting at (x, y) }. A layer of more than one piece is shared out over the ground in k × k cells, so a view zoomed in strokes only the pieces it shows. */
+function layerPieces(items) {
+  const byLayer = new Map(), grids = new Map();
+  const gridOf = (layer) => { let g = grids.get(layer); if (!g) grids.set(layer, (g = bounded({ n: 0, k: 1, open: new Map() }))); return g; };
+  for (const it of items) {
+    if (it.kind !== 'poly' || it.dashed || isStyled(it) || !it.pts.length) continue;
+    const g = gridOf(it.layer);
+    g.n += it.pts.length; grow(g, it.pts[0].x, it.pts[0].y);
+  }
+  for (const g of grids.values()) g.k = Math.max(1, Math.ceil(Math.sqrt(g.n / PIECE_POINTS)));
+  const at = (layer, x, y, n) => {
+    const g = gridOf(layer), k = g.k, cell = (v, lo, hi) => Math.min(k - 1, Math.floor((v - lo) / (hi - lo || 1) * k));
+    const key = k === 1 ? 0 : cell(y, g.minY, g.maxY) * k + cell(x, g.minX, g.maxX);
+    let p = g.open.get(key);
+    if (!p || p.n + n > PIECE_POINTS) {
+      p = bounded({ path: new Path2D(), n: 0 });
+      g.open.set(key, p);
+      if (!byLayer.has(layer)) byLayer.set(layer, []);
+      byLayer.get(layer).push(p);
+    }
+    p.n += n;
+    return p;
+  };
+  return { byLayer, at };
+}
 
 export class PlanView {
   constructor(base, over, src) {
@@ -108,26 +143,35 @@ export class PlanView {
 
   buildPaths(sc) {
     const ox = this.origin.x, oy = this.origin.y;
-    const byLayer = new Map(), texts = [], points = [], dashed = [];
+    const { byLayer, at } = layerPieces(sc.items), texts = [], points = [], dashed = [];
     let table = null, skip = null;
     const markers = [];   // 0.15: the points a group's marker draws, one item a marker style
     const under = [], over = [];   // 0.15 MW.840: fills and hatches under the linework, outlines in their style's color or weight over it
-    const P = (layer) => { let p = byLayer.get(layer); if (!p) byLayer.set(layer, (p = new Path2D())); return p; };
     for (const it of sc.items) {
-      if (it.kind === 'segs' && it.color === undefined) { const p = P(it.layer); for (const g of it.segs) { p.moveTo(g[0] - ox, g[1] - oy); p.lineTo(g[2] - ox, g[3] - oy); } }   // lines in their layer's color (the coordinate grid)
+      if (it.kind === 'segs' && it.color === undefined) for (const g of it.segs) { const p = at(it.layer, g[0], g[1], 2); grow(p, g[0], g[1]); grow(p, g[2], g[3]); p.path.moveTo(g[0] - ox, g[1] - oy); p.path.lineTo(g[2] - ox, g[3] - oy); }   // lines in their layer's color (the coordinate grid)
       else if (isStyled(it)) (it.kind === 'fill' || it.kind === 'segs' ? under : over).push(it);
       else if (it.kind === 'poly') {
-        const p = it.dashed ? (dashed.push({ layer: it.layer, pts: it.pts, closed: !!it.closed }), null) : P(it.layer);
-        if (!p) continue;
+        const pts = it.pts, m = pts.length + (it.closed ? 1 : 0);
+        if (it.dashed) { dashed.push({ layer: it.layer, pts, closed: !!it.closed }); continue; }
+        if (!pts.length) continue;
+        // a line longer than a piece goes on in the next one from the point it stopped at: the two round ends there are the round join
+        if (!it.closed || m > PIECE_POINTS) {
+          for (let i = 0; i < m - 1; i += PIECE_POINTS - 1) {
+            const end = Math.min(m, i + PIECE_POINTS), p = at(it.layer, pts[i].x, pts[i].y, end - i);
+            for (let j = i; j < end; j++) { const q = pts[j % pts.length]; grow(p, q.x, q.y); if (j > i) p.path.lineTo(q.x - ox, q.y - oy); else p.path.moveTo(q.x - ox, q.y - oy); }
+          }
+          continue;
+        }
         // 0.11 PERF.33: a closed line is made as a path of its own and added: closePath() on the layer's big path costs what the path already
         // holds (Chromium, measured: 10,788 closed contours of 141 points 14 s, added 0.16 s), the shape drawn is the same
-        const q0 = it.closed ? new Path2D() : p;
-        it.pts.forEach((q, i) => (i ? q0.lineTo(q.x - ox, q.y - oy) : q0.moveTo(q.x - ox, q.y - oy)));
-        if (it.closed) { q0.closePath(); p.addPath(q0); }
+        const p = at(it.layer, pts[0].x, pts[0].y, m), q0 = new Path2D();
+        pts.forEach((q, i) => { grow(p, q.x, q.y); if (i) q0.lineTo(q.x - ox, q.y - oy); else q0.moveTo(q.x - ox, q.y - oy); });
+        q0.closePath(); p.path.addPath(q0);
       } else if (it.kind === 'arc') {
-        const p = P(it.layer);
-        p.moveTo(it.c.x - ox + it.r * Math.cos(it.a0), it.c.y - oy + it.r * Math.sin(it.a0));
-        p.arc(it.c.x - ox, it.c.y - oy, it.r, it.a0, it.a1, false);
+        const p = at(it.layer, it.c.x, it.c.y, ARC_POINTS);
+        grow(p, it.c.x - it.r, it.c.y - it.r); grow(p, it.c.x + it.r, it.c.y + it.r);
+        p.path.moveTo(it.c.x - ox + it.r * Math.cos(it.a0), it.c.y - oy + it.r * Math.sin(it.a0));
+        p.path.arc(it.c.x - ox, it.c.y - oy, it.r, it.a0, it.a1, false);
       } else if (it.kind === 'text') texts.push(it);
       else if (it.kind === 'point') points.push(it);
       else if (it.kind === 'points') { table = it.table; skip = it.skip || null; }   // 0.11: millions of survey points as one item
@@ -198,6 +242,13 @@ export class PlanView {
     ctx.setTransform(z * d, 0, 0, -z * d, (this.w / 2 - (this.cx - this.origin.x) * z) * d, (this.h / 2 + (this.cy - this.origin.y) * z) * d);
   }
 
+  /** Stroke a layer's pieces px wide on screen; a piece wholly outside the view is left out. */
+  strokePieces(ctx, pieces, px) {
+    const vb = this.viewBounds(), m = (px + 2) / this.zoom;
+    ctx.lineWidth = px / this.zoom;
+    for (const p of pieces) if (p.maxX >= vb.minX - m && p.minX <= vb.maxX + m && p.maxY >= vb.minY - m && p.minY <= vb.maxY + m) ctx.stroke(p.path);
+  }
+
   paintBase() {
     const ctx = this.bctx, C = this.colors;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -215,8 +266,7 @@ export class PlanView {
       this.worldTransform(ctx);
       ctx.lineCap = 'round';
       ctx.strokeStyle = C.bg;
-      ctx.lineWidth = 3 / this.zoom;
-      ctx.stroke(samples);
+      this.strokePieces(ctx, samples, 3);
       ctx.restore();
     }
     // elevation bands under the linework
@@ -238,11 +288,10 @@ export class PlanView {
     const style = { ox: this.origin.x, oy: this.origin.y, px: 1 / this.zoom, pxPerMm: PX_PER_MM, ink: this.colorOf('ink2') };
     if (P.under.length) paintStyled(ctx, P.under, style);
     for (const name of P.order) {
-      const p = P.byLayer.get(name);
-      if (!p) continue;
+      const pieces = P.byLayer.get(name);
+      if (!pieces) continue;
       ctx.strokeStyle = this.colorOf(P.layerToken.get(name));
-      ctx.lineWidth = (WIDTHS[name] || 1) / this.zoom;
-      ctx.stroke(p);
+      this.strokePieces(ctx, pieces, WIDTHS[name] || 1);
     }
     if (P.over.length) paintStyled(ctx, P.over, style);
     for (const d of P.dashed) {
