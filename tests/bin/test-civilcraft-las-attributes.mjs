@@ -73,7 +73,7 @@ function record(format, p, extra) {
   return Buffer.concat(out);
 }
 function lasFile(format, points, { minor = format > 5 ? 4 : format > 3 ? 3 : 2, encoding = 0, extra = 0 } = {}) {
-  const recs = points.map((p) => record(format, p, extra)), size = { 2: 227, 3: 235, 4: 375 }[minor];
+  const recs = points.map((p) => record(format, p, extra)), size = { 0: 227, 1: 227, 2: 227, 3: 235, 4: 375 }[minor];
   const h = Buffer.alloc(size);
   h.write('LASF', 0, 'latin1'); h.writeUInt16LE(encoding, 6); h.writeUInt8(1, 24); h.writeUInt8(minor, 25);
   h.writeUInt16LE(size, 94); h.writeUInt32LE(size, 96); h.writeUInt8(format, 104); h.writeUInt16LE(recs[0].length, 105);
@@ -114,8 +114,9 @@ for (let format = 0; format <= 10; format++) {
 
 section('which GPS time');
 {
-  const p = pointsOf(1), time = async (format, encoding) => (await LAS.readLasHeader(named(lasFile(format, p, { encoding }).bytes, 't.las'))).gpsTime;
+  const p = pointsOf(1), time = async (format, encoding, minor) => (await LAS.readLasHeader(named(lasFile(format, p, { encoding, minor }).bytes, 't.las'))).gpsTime;
   same([await time(1, 0), await time(1, 1), await time(6, 16), await time(6, 17), await time(0, 1)], ['week', 'standard', 'week', 'standard', null], 'bit 0 of the global encoding, whatever the other bits; none without GPS time');
+  same([await time(1, 1, 0), await time(1, 1, 1), await time(1, 1, 2), await time(1, 1, 3)], ['week', 'week', 'standard', 'standard'], 'LAS 1.0 and 1.1 have week time, whatever stands in the bytes that became the global encoding in 1.2');
 }
 
 section('the viewer\'s reader agrees');

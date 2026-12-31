@@ -110,7 +110,7 @@ export async function readLasHeader(file) {
     else available = count;
   } else if (!vlrs.some((v) => v.user === 'laszip encoded' && v.id === 22204)) throw bad('las.bad.no_laszip');   // i18n-ignore: LASzip VLR user id (file format)
   const h = { name: file.name, size: file.size, version: major + '.' + minor, format, recordLength, count, available, offsetToPoints, headerSize, scale, offset, min, max, vlrs, evlrs, compressed, notes, crs: null, code: null, crsNote: null, zUnit: null, wkt: null,
-    color: format in COLOR_AT, gpsTime: format in TIME_AT ? (dv.getUint16(6, true) & 1 ? 'standard' : 'week') : null };   // global encoding, bit 0
+    color: format in COLOR_AT, gpsTime: format in TIME_AT ? (minor >= 2 && dv.getUint16(6, true) & 1 ? 'standard' : 'week') : null };   // global encoding, bit 0; LAS 1.0 and 1.1 have week time and only reserved bytes there
   await lasCrs(file, h);
   return h;
 }
