@@ -542,6 +542,10 @@ export function mountProps(ctx) {
       el('p', { className: 'cv-note' }, t('cv.tx.note')));
   }
 
+  /** A part that comes in a box of its own, as two children of the panel: its heading, then the box. The panel folds by the headings that are its own
+   *  children (civilcraft.js afterRenderProps); one left inside its box is taken for content of the heading above and folds away with it. */
+  const ownFold = (box) => (box.firstElementChild?.matches('h3.cv-h3') ? [box.firstElementChild, box] : [box]);
+
   /** 0.10.1 #1970: the feature lines that shape a pad's interior (open design lines lying in it: swales, ridges, ramps), the
    *  lines in it that could, and a button to draw one. */
   function padLinesBlock(d) {
@@ -602,6 +606,9 @@ export function mountProps(ctx) {
     // s-3037: element styles of the pad's top, daylight and wall lines (drawn at once: nothing to re-grade)
     out.push(styleControls(el, ctx.project.state, d, [{ key: 'es', label: t('es.pad.top'), types: ['Pad top'] }, { key: 'esDay', label: t('es.pad.day'), types: ['Pad daylight'] }, { key: 'esWall', label: t('es.pad.wall'), types: ['Pad wall'] }],
       (label, fn) => ctx.project.change(label, () => { const p = findPad(d.id); fn(p); if (p.pend) fn(p.pend); }, { keys: ctx.project.keysOf('pads', d.id) }), 'pad-es'));
+    // Delete stands before the first heading, so it is not folded away with the last part (as FX.350 did for the Swept path button), and above the Apply bar:
+    // the bar loses its note when Apply is pressed, and what stands below it moves up under the pointer
+    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => command('delete') }, t('fl.props.delete'))));
     out.push(...applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: [d0], key: 'pad-' + d.id, missing: () => [],   // 0.15 FX.1088: one re-grade, one undo step, for everything waiting on this pad
       apply: () => { applyPad(ctx.project, d.id, t('ap.undo.pad')); sayPad(d.id, t('ap.applied', { names: d.name })); },
       discard: () => { discardPad(ctx.project, d.id, t('ap.undo.discard')); say(t('ap.discarded')); } }));
@@ -618,9 +625,7 @@ export function mountProps(ctx) {
     out.push(...sidesBlock({ el, numInput: (...x) => numInput(...x), units: units(), n: d.pts.length, sides: d.sides, cut: Number(d.cut), fill: Number(d.fill), info: gp,
       change: (label, sides) => editPad(ctx.project, d.id, label, (p) => { const c = cleanSides(sides, units(), p.pts.length); if (c) p.sides = c; else delete p.sides; }, { auto: auto() }), idp: 'cv-pad-sd', say }));
     out.push(...ctx.mgUi.objectBlock(d.id));   // 0.12 #2167: its merge order and clip boundaries
-    out.push(cornersBlock('pad', d.id), padLinesBlock(d), transformBlock('pad', d.id));   // 0.9 WB.10 / WB.15 · 0.10.1 #1970
-    out.push(volumeBlock());
-    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => command('delete') }, t('fl.props.delete'))));
+    out.push(...[cornersBlock('pad', d.id), padLinesBlock(d), transformBlock('pad', d.id), volumeBlock()].flatMap(ownFold));   // 0.9 WB.10 / WB.15 · 0.10.1 #1970
     ui.props.replaceChildren(...out);
   }
 
