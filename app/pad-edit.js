@@ -26,7 +26,7 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /** Elevations stay below this: a project file drops a corner's elevation from here up when it is opened again (project.js). */
 export const MAX_ELEV = 1e6;
-/** Eastings and northings stay below this (real grids do, zone number included: up to about 61,000,000). The grading takes an outline's area from products of
+/** Eastings and northings stay below this (real grids do, zone number included: up to about 65,000,000). The grading takes an outline's area from products of
  *  whole coordinates: below it that is a few square units off at worst and a pad grades as it does near 0, at ten times this a 10 × 10 pad has "no area" and is refused. */
 export const MAX_COORD = 1e8;
 export const elevFits = (z) => fin(z) && Math.abs(z) < MAX_ELEV;

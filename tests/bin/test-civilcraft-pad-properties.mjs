@@ -10,7 +10,7 @@
  *
  * What keeps a pad out of the proposed surface is on the status line as soon as a change brings it, in the words of the Earthwork part.
  * A slope or a wall size a box does not take is answered with the range it does take.
- * Limits: elevations, corner coordinates and slopes stop where the app no longer keeps or grades them right; each limit is shown with its
+ * Limits: elevations and corner coordinates stop where the app no longer keeps or grades them right; each limit is shown with its
  * reason (what goes wrong past it). Were that repaired one day, the limit could be moved.
  */
 import fs from 'node:fs';
@@ -98,7 +98,7 @@ function flat(pad, E = 0, N = 0) {
   p.change('pad', (s) => { s.pads.push({ id: 'p1', name: 'Pad 1', pts: [[15, 15], [25, 15], [25, 25], [15, 25]].map(([x, y]) => ({ x: x + E, y: y + N })), z: 100, cut: 2, fill: 3, ...pad }); });
   return p;
 }
-const SLOPE = 'type a slope from 0.01 to 100, horizontal to 1 vertical: 3, 3:1, 33% or 18.4°.';
+const SLOPE = 'type a slope of more than 0 and at most 100, horizontal to 1 vertical: 3, 3:1, 33% or 18.4°.';
 
 section('a pad\'s problem is on the status line when the change is made');
 {
@@ -170,7 +170,7 @@ section('a value a box does not take: one line says what it does take');
   ok(fill(0.00001) < 50, 'walls 0.00001 thick: the volume is lost, so the box starts at 0.001', fill(0.00001));
 }
 
-section('limits: an elevation, a corner or a slope the app cannot keep or grade right is refused with the range');
+section('limits: an elevation or a corner the app cannot keep or grade right is refused with the range');
 {
   const j = job({ pad: { sides: { edges: [1, 2, 3, 4].map(() => ({ wall: true })), wallT: 0.3, wallLimit: 1, maxSlope: null, u: 'm' } } });
   const elev = 'A pad and its corners lie between -1,000,000 and 1,000,000 m: type an elevation in that range.';
@@ -182,8 +182,7 @@ section('limits: an elevation, a corner or a slope the app cannot keep or grade 
   for (const v of ['1e20', '100000000', '-1e8']) for (const k of ['Corner 1 easting', 'Corner 1 northing']) { j.type(k, v); ok(j.status() === coord && j.pad().pts[0].x === 5 && j.pad().pts[0].y === 5, k + ' ' + v, j.status()); }
   for (const [k, v] of [['Corner 1 easting', '60500000.25'], ['Corner 1 northing', '9999999.75'], ['Corner 2 easting', '-1234567.89']]) j.type(k, v);
   ok(j.pad().pts[0].x === 60500000.25 && j.pad().pts[0].y === 9999999.75 && j.pad().pts[1].x === -1234567.89, 'survey coordinates are taken: 60,500,000.25 (UTM with its zone), 9,999,999.75, -1,234,567.89', j.pad().pts);
-  for (const k of ['cv-pad-cut', 'cv-pad-fill']) for (const v of ['0.001', '0.000001', '1e-9', '0.0099', '100.1']) { j.type(k, v); ok(j.status().endsWith(SLOPE) && !j.pad().pend, k + ' ' + v, j.status()); }
-  for (const v of ['0.01', '1:100', '10000%', '0.05', '100']) { j.type('cv-pad-cut', v); ok(j.status() === '' && j.pad().pend.cut >= 0.01, 'Cut slope ' + v + ' is taken', [j.status(), j.pad().pend?.cut]); }
+  for (const [v, H] of [['0.001', 0.001], ['1:200', 0.005], ['0.5', 0.5], ['100', 100]]) { j.type('cv-pad-cut', v); ok(j.status() === '' && j.pad().pend?.cut === H, 'Cut slope ' + v + ' is taken: any slope of more than 0, as the Help says', [j.status(), j.pad().pend?.cut]); }
 }
 {
   // elevation: why 1,000,000. The corners go with the pad, and a file does not keep a corner's elevation from there up
@@ -195,17 +194,6 @@ section('limits: an elevation, a corner or a slope the app cannot keep or grade 
   ok(reopened().join() === '999990,999995,,', 'Elevation 999990: both corners are there when the file is opened again', reopened());
   j.p.change('past it', (s) => { s.pads[0].pts[1].z = 1000001; });
   ok(reopened().join() === '999990,,,', '(why: a corner at 1,000,001 is dropped when the file is opened again)', reopened());
-}
-{
-  // slopes: why 0.01. Exact volume of a pad dz up on level ground with H : 1 slopes: its box, four wedges, four quarter cones
-  const exact = (dz, H) => 100 * dz + 20 * H * dz * dz + (Math.PI / 3) * H * H * dz ** 3;
-  for (const dz of [0.01, 0.02, 1, 5]) {
-    near(flat({ z: 100 + dz, cut: 0.01, fill: 0.01 }).volumes().fill / exact(dz, 0.01), 1, 0.005, 'a 0.01 : 1 slope, the pad ' + dz + ' up: the exact fill');
-    near(flat({ z: 100 - dz, cut: 0.01, fill: 0.01 }).volumes().cut / exact(dz, 0.01), 1, 0.005, 'a 0.01 : 1 slope, the pad ' + dz + ' down: the exact cut');
-  }
-  ok(flat({ z: 100.02, cut: 0.001, fill: 0.001 }).volumes().fill < 1, '(why: a 0.001 : 1 slope, 0.02 up, loses its 2 cu m of fill)', flat({ z: 100.02, cut: 0.001, fill: 0.001 }).volumes().fill);
-  const old = flat({ cut: 0.001 }).toJSON();
-  ok(Project.fromJSON(JSON.parse(JSON.stringify(old))).project.state.pads[0].cut === 0.001, 'a file that holds a steeper slope keeps it');
 }
 {
   // coordinates: why 100,000,000. The same job moved: the same grading, volumes and area

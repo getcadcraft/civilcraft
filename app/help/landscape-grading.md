@@ -18,7 +18,7 @@ Under **Sides and retaining walls** in the Properties of a pad, a platform or a 
 
 - **All sides**: **Sloped** uses the cut and fill slopes above on every side; **Vertical: retaining walls** puts a wall on every side.
 - Per side: **Slopes above**, **Its own slopes** (type a cut and a fill slope for that side) or **Vertical (retaining wall)**.
-- Type a slope as `3` or `3:1` (horizontal to 1 vertical), `33%` or `18.4°`, from 0.01 to 100 to 1; it is shown as H:1. The pad's own **Cut slope** and **Fill slope** take the same.
+- Type a slope as `3` or `3:1` (horizontal to 1 vertical), `33%` or `18.4°`; it is shown as H:1. The pad's own **Cut slope** and **Fill slope** take the same.
 - A vertical side has no embankment: a retaining wall runs along the edge, from the pad down to the existing ground (in fill) or from the ground down to the pad (in cut). **Wall thickness** (0.3 m or 1 ft to start with) is how far the ground steps from the pad edge to the existing ground; it can be 0.001 to 100. Cut and fill volumes leave out the embankment that side no longer has.
 - Where a wall meets a sloped side, the slope wraps round the end of the wall; two walls meet in a miter.
 - Under the fields: the walls' length, exposed face (height × length), tallest and average height.

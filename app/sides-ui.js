@@ -10,7 +10,7 @@
  * What a box does not take is said on the status line with what it does take (say; the box only turns red without it).
  */
 
-import { parseSlope, setSide, sideDefaults, wallQuantities, MIN_SLOPE_H, MAX_SLOPE_H } from './sides.js';
+import { parseSlope, setSide, sideDefaults, wallQuantities, MAX_SLOPE_H } from './sides.js';
 import { t } from './i18n.js';
 import { fixed } from './units.js';
 
@@ -21,7 +21,7 @@ export function slopeInput(numInput, value, onH, { id, label, blank = false, say
   return numInput(value > 0 ? fixed(value, 2) : '', (v) => {
     if (blank && v.trim() === '') return onH(null);
     const h = parseSlope(v);
-    if (!(h >= MIN_SLOPE_H && h <= MAX_SLOPE_H)) { say?.(t('sides.err.slope', { name: label, min: MIN_SLOPE_H, max: MAX_SLOPE_H }), { untilChange: true }); return false; }
+    if (!(h > 0 && h <= MAX_SLOPE_H)) { say?.(t('sides.err.slope', { name: label, max: MAX_SLOPE_H }), { untilChange: true }); return false; }
     return onH(h);
   }, { id, label, calc: false, width: '5rem' });
 }
