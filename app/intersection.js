@@ -21,7 +21,7 @@
  *   offsetLine(line, d) → polyline offset by d (left +), mitred, limited
  *   dashSegments(line, { dash, gap, from, to }) → [[p,q,…]] the painted lengths
  *   stripe(line, plan, { breaks }) → { items: [{ kind, pts, width, colour, dashed }], quantities }
- *   signsFor(line, plan) → [{ code, name, station, offset, side, size }]
+ *   signsFor(line, plan) → [{ code, name, station, offset, side, size }]   stations count from plan.start (the alignment's start station; 0 when left out)
  *   crosswalk(centre, dir, width, { style, bar, gap, length }) → bars as rectangles
  */
 
@@ -269,18 +269,19 @@ export const SIGNS = {
 };
 /**
  * Place signs along a road: `plan.signs` = [{ kind, station, side: 'L'|'R', offset, text }] by hand, plus the repeating ones `plan.repeat` = [{ kind, every, side, offset, from, to }].
+ * Every station (station, from, to) counts from `plan.start`, the station of the line's first point (0 when left out).
  * Returns the schedule with the position of each sign in plan and the counts by kind.
  */
 export function signsFor(line, plan) {
-  const total = polyLen(line), out = [];
+  const total = polyLen(line), start = plan.start || 0, end = start + total, out = [];
   const at = (sta) => { const p = sliceLine(line, 0, Math.max(0, Math.min(total, sta))), q = p[p.length - 1] || line[0], r = sliceLine(line, Math.max(0, Math.min(total, sta)), Math.min(total, sta + 0.01)), d = r.length > 1 ? unit(sub(r[r.length - 1], r[0])) : unit(sub(line[line.length - 1], line[line.length - 2])); return { p: q, d }; };
   const add = (s) => {
     const info = SIGNS[s.kind]; if (!info) return;
-    const { p, d } = at(s.station), n = { x: -d.y, y: d.x }, sg = s.side === 'L' ? 1 : -1, off = s.offset ?? 2;
+    const { p, d } = at(start ? Math.max(0, s.station - start) : s.station), n = { x: -d.y, y: d.x }, sg = s.side === 'L' ? 1 : -1, off = s.offset ?? 2;
     out.push({ kind: s.kind, code: info.code, text: s.text || '', station: s.station, side: s.side, offset: off, size: s.size ?? info.size, x: p.x + n.x * sg * off, y: p.y + n.y * sg * off, facing: Math.atan2(-d.y * sg, -d.x * sg) });
   };
   for (const s of plan.signs || []) add(s);
-  for (const r of plan.repeat || []) for (let sta = r.from ?? 0; sta <= Math.min(r.to ?? total, total) + 1e-9; sta += r.every) add({ ...r, station: sta });
+  for (const r of plan.repeat || []) for (let sta = r.from ?? start; sta <= Math.min(r.to ?? end, end) + 1e-9; sta += r.every) add({ ...r, station: sta });
   out.sort((a, b) => a.station - b.station);
   const counts = {}; for (const s of out) counts[s.kind] = (counts[s.kind] || 0) + 1;
   return { signs: out, counts };

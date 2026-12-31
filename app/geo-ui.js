@@ -12,7 +12,8 @@ import { t } from './i18n.js';
 import { openWin, table, csv } from './eg-win.js';
 import { cleanGeo } from './geo-state.js';
 import { pitLoops, runProfile, runSlope, runSettlement, runJunction, runStripe, runNet, runPit, runLink, runTurnout, runClearance, runTraverse, runDrawing, DRAWING_LAYERS } from './geo-run.js';
-import { runCover } from './geo-run.js';
+import { runCover, stripeOff } from './geo-run.js';
+import { formatStation } from './units.js';
 import { pitGround } from './pit-surface.js';   // 0.8 EG.27
 import { adjustedCsv } from './adjust.js';
 import { writeDxf } from './dxf.js';
@@ -91,7 +92,8 @@ export function createGeo(ctx) {
 
   // ------------------------------------------------------------------ the plan drawing (junctions, striping, signs, crossings, turnouts): the window overlay and the .dxf both read runDrawing
   const lineOf = (id, step) => { const al = P().state.alignments.find((a) => a.id === id); if (!al) return null; try { return P().alignment(al).polyline(step || (U() === 'm' ? 5 : 15)).map((q) => ({ x: q.x, y: q.y })); } catch { return null; } };
-  const drawing = () => runDrawing(G(), U(), (id) => lineOf(id));
+  const startOf = (id) => { const al = P().state.alignments.find((a) => a.id === id); return al ? P().alignment(al).start : 0; };   // a station typed here is a station of that alignment
+  const drawing = () => runDrawing(G(), U(), (id) => lineOf(id), startOf);
   let memo = { key: '', d: null };
   const drawn = () => {   // the overlay draws on every repaint: recompute only when the items (or the alignments they sit on) changed
     const g = G(), used = new Set([...(g.stripes || []).map((x) => x.alignment), ...(g.turnouts || []).map((x) => x.alignment)]);
@@ -290,8 +292,8 @@ export function createGeo(ctx) {
     },
     stripes: (s) => {
       const al = P().state.alignments.find((a) => a.id === s.alignment); if (!al) return [note(t('geo.stripe.noal'))];
-      const line = P().alignment(al).polyline(U() === 'm' ? 5 : 15).map((q) => ({ x: q.x, y: q.y })), r = runStripe(s, line, U()), q = r.stripe.quantities;
-      return [kv([...Object.entries(q.length).map(([k, v]) => [t('geo.mark.' + k), fixed(v, 1) + ' ' + lenU()]), [t('geo.stripe.area'), fixed(q.paintedArea, 1) + ' ' + lenU() + '²']]), el('div', { className: 'cv-actions' }, dxfButton()),
+      const line = P().alignment(al).polyline(U() === 'm' ? 5 : 15).map((q) => ({ x: q.x, y: q.y })), r = runStripe(s, line, U(), startOf(al.id)), q = r.stripe.quantities;
+      return [...offStations(s).map((p) => note(t(p.key, { ...p.vars, item: p.item }))), kv([...Object.entries(q.length).map(([k, v]) => [t('geo.mark.' + k), fixed(v, 1) + ' ' + lenU()]), [t('geo.stripe.area'), fixed(q.paintedArea, 1) + ' ' + lenU() + '²']]), el('div', { className: 'cv-actions' }, dxfButton()),
         ...(r.signs.signs.length ? [table(ctx, [t('geo.sign.kind'), t('geo.sign.code'), t('geo.sta'), t('geo.sign.side')], r.signs.signs.map((g) => [t('geo.sign.' + g.kind), g.code, fixed(g.station, 1), g.side]), 'data-geo-signs')] : [])];
     },
     nets: (n) => {
@@ -351,10 +353,18 @@ export function createGeo(ctx) {
   };
   void csv;
 
+  /** Gaps and signs that are not on their alignment. An alignment that starts at 0 says nothing; on another, a number typed as a distance from its start (how gaps and signs were read before) shows up here. */
+  function offStations(s) {
+    const a = P().state.alignments.find((x) => x.id === s.alignment), al = a && P().alignment(a); if (!al?.ok || !al.start) return [];
+    const off = stripeOff(s, al.start, al.end), sta = (v) => formatStation(v, U()); if (!off.length) return [];
+    const list = off.slice(0, 8).map((q) => (q.from === q.to ? sta(q.from) : sta(q.from) + ' – ' + sta(q.to))).join(', ') + (off.length > 8 ? ', …' : '');
+    return [{ item: s.name || s.id, code: 'geo.stripe.off', key: 'geo.prob.stripe-off', vars: { list, from: sta(al.start), to: sta(al.end) } }];
+  }
   function command(c) { if (GROUPS[c]) { open(c); return true; } return false; }
   function problems() {
     const out = [];
-    for (const [id, list] of probs) for (const p of list) out.push({ code: p.code, part: id + ':' + p.code, severity: 'warning', msg: { key: p.key, vars: { ...p.vars, item: p.item } }, text: t(p.key, { ...p.vars, item: p.item }), about: [] });
+    const off = (G().stripes || []).filter((s) => s.show !== 'no').map((s) => [s.id, offStations(s)]);   // from the project itself, so a drawing just opened says it too
+    for (const [id, list] of [...probs, ...off]) for (const p of list) out.push({ code: p.code, part: id + ':' + p.code, severity: 'warning', msg: { key: p.key, vars: { ...p.vars, item: p.item } }, text: t(p.key, { ...p.vars, item: p.item }), about: [] });
     return out;
   }
   return { command, problems, overlay, drawing };

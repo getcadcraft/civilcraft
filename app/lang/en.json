@@ -9212,6 +9212,7 @@
   "geo.turnout.straight": "Straight between the turnouts",
   "geo.turnout.placeholder": "Placeholder geometry: your railway's standard and the maker's drawing govern the built turnout.",
   "geo.prob.src": "Soils, roads, survey, mining, links and rail",
+  "geo.prob.stripe-off": "{item}: not on the alignment, which runs from station {from} to {to}: {list}. Gaps and signs are typed as stations of the alignment, not as distances from its start; a sign off the alignment is drawn at its nearest end.",
   "geo.prob.slope.low": "{item}: the factor of safety {fs} is under the {target} target.",
   "geo.prob.slope.nocut": "{item}: no circle cuts the ground here.",
   "geo.prob.slope.ma": "{item}: some slices have a base too steep for the Bishop method; read the result with care.",

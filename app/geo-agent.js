@@ -44,6 +44,7 @@ export function geoTools(app) {
     const al = P().state.alignments.find((x) => x.id === a.alignment); if (!al) throw new ToolErr('not_found', 'There is no alignment with that id and no polyline was given.', ['Call alignment_list for the ids.', 'Or pass polyline with at least two points.']);
     return P().alignment(al).polyline(Math.max(1, U() === 'm' ? 5 : 15)).map((q) => ({ x: q.x, y: q.y }));
   };
+  const startOf = (id) => { const al = P().state.alignments.find((x) => x.id === id); return al ? P().alignment(al).start : 0; };   // stations are the alignment's own; along a given polyline they count from its first point
   return [
     { name: 'geo_list', group: 'read', title: 'Saved geo items',
       description: 'Everything saved for geotechnical, junction, striping, survey network, mining, radio link and rail turnout work: ids, names and the fields each tool reads. ' + AID,
@@ -90,10 +91,10 @@ export function geoTools(app) {
       run: (a) => { const r = runJunction(find('junctions', a.junction, 'junction'), U(), { obstacles: a.obstacles || [] });
         return { note: AID, units: { length: U() }, pavementArea: r3(r.intersection.area), curbReturnLength: r3(r.intersection.curbLength), corners: r.intersection.corners.map((c) => c.fillet && { tangent: r3(c.fillet.tangent), arc: r3(c.fillet.length), radius: r3(c.fillet.radius) }), sightDistance: r3(r.isd), curb: r.intersection.corners.length ? (find('junctions', a.junction, 'junction').curb || 'simple') : null, crossings: r.crossings.map((c) => ({ leg: c.leg, x: r3(c.centre.x), y: r3(c.centre.y), bars: c.bars.length })), sightTriangles: r.triangles.map((t) => ({ leg: t.leg, side: t.side, blockedBy: t.blocked })), findings: codes(r.problems) }; } },
     { name: 'stripe_run', group: 'read', title: 'Pavement marking and signs',
-      description: 'Painted line lengths by kind (double center, lane lines, edge lines), painted area and the sign schedule (positions, counts) along an alignment, leaving gaps at the given station breaks. ' + AID,
+      description: 'Painted line lengths by kind (double center, lane lines, edge lines), painted area and the sign schedule (positions, counts) along an alignment, leaving gaps at the given station breaks. Stations of gaps and signs are the alignment\'s own (they count from its start station); along a given polyline they are distances from its first point. ' + AID,
       inputSchema: { type: 'object', properties: { stripe: ID('Id of a saved striping item (geo_list).'), alignment: ID('Or the id of an alignment to stripe, with plan.'), polyline: { type: 'array', description: 'Or a centreline as points.', minItems: 2, maxItems: 5000, items: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'], additionalProperties: false } }, plan: { type: 'object', additionalProperties: true, description: 'lanesLeft, lanesRight, laneWidth, center (double|dashed|none), edge, breaks[{from,to}].' } }, additionalProperties: false },
       run: (a) => { const item = a.stripe ? find('stripes', a.stripe, 'striping item') : { plan: { lanesLeft: 1, lanesRight: 1, laneWidth: U() === 'm' ? 3.6 : 12, centre: 'double', edge: true, ...(a.plan || {}) }, signs: [] };
-        const line = lineOf({ alignment: a.alignment || item.alignment, polyline: a.polyline }), r = runStripe(item, line, U());
+        const id = a.alignment || item.alignment, line = lineOf({ alignment: id, polyline: a.polyline }), r = runStripe(item, line, U(), a.polyline ? 0 : startOf(id));
         return { note: AID, units: { length: U() }, lengthByKind: Object.fromEntries(Object.entries(r.stripe.quantities.length).map(([k, v]) => [k, r3(v)])), totalLength: r3(r.stripe.quantities.total), paintedArea: r3(r.stripe.quantities.paintedArea), signs: r.signs.signs.map((s) => ({ kind: s.kind, code: s.code, station: r3(s.station), side: s.side, x: r3(s.x), y: r3(s.y) })), signCounts: r.signs.counts }; } },
     { name: 'adjust_run', group: 'read', title: 'Least-squares adjustment',
       description: 'Adjust a survey network by least squares: adjusted coordinates, residuals, standardized residuals with a blunder flag (Baarda, α = 0.001), σ̂₀ and the χ² test, and 95 % error ellipses. Give a saved network, or points ({id:{x,y,fixed}}) and observations (dist, dir, angle, az, vec with sd). Angles in radians. ' + AID,
@@ -151,7 +152,7 @@ export function geoTools(app) {
     { name: 'geo_drawing', group: 'read', title: 'Road and rail drawing',
       description: 'What the plan shows for the saved junctions (pavement edge, crosswalks, stop bars), striping (painted lines), signs and turnouts placed on alignments: the number of drawn objects on each layer and the extent. Items with show set to no are left out. ' + AID,
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-      run: () => { const d = runDrawing(geo(), U(), (id) => { const al = P().state.alignments.find((x) => x.id === id); return al ? P().alignment(al).polyline(U() === 'm' ? 5 : 15).map((q) => ({ x: q.x, y: q.y })) : null; });
+      run: () => { const d = runDrawing(geo(), U(), (id) => { const al = P().state.alignments.find((x) => x.id === id); return al ? P().alignment(al).polyline(U() === 'm' ? 5 : 15).map((q) => ({ x: q.x, y: q.y })) : null; }, startOf);
         const layers = {}; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (const e of d.entities) { layers[e.layer] = (layers[e.layer] || 0) + 1; for (const q of e.pts || [e]) { if (Number.isFinite(q.x)) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } } }
         return { note: AID, units: { length: U() }, objects: d.entities.length, layers, extent: d.entities.length ? { x0: r3(x0), y0: r3(y0), x1: r3(x1), y1: r3(y1) } : null, notDrawn: d.notes.map((n) => n.code + ' ' + n.item) }; } },
