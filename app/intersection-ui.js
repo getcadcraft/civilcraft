@@ -71,8 +71,8 @@ export function createIntersections(ctx) {
     return true;
   }
   /** A line across, ruled at both ends: two clicks, each on an offset alignment, a curve return or an alignment. It keeps those stations when the lines move.
-   *  A line with no elevation at the click is refused by name, as Create longitudinal feature refuses it: that end would stand at 0. A corridor of an earlier
-   *  build in plan only takes it, because all its lines are flat until its roads have profiles. */
+   *  A line with no elevation at the click is refused by name, as Create longitudinal feature refuses it: that end would stand at 0. An intersection
+   *  that is horizontal only (plan) takes it: it has no surface, and its lines get their elevations when its roads have profiles. */
   function startAcross(gid) {
     const level = (e) => { if (groupOf(gid)?.plan || P().pointOn(e.on, e.at).z !== null) return true; ctx.say(t('ix.across.noz', { name: lineName(e.on) })); return false; };
     const spot = (w, skip) => {

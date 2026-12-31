@@ -112,7 +112,7 @@ const refused = (name) => words('ix.across.noz', { name });
   await S.press([100, 0], [100, -60]);
   same(S.lines(), [[[100, 0, 100], [100, -60, 0]]], 'a profile at elevation 0 (sea level) is not taken for a missing one');
 }
-{ // an intersection corridor of an earlier build in plan only: all its lines are flat and the panel says why; it works as it did
+{ // an intersection that is horizontal only: it has no surface, and the panel says why; it works as it did
   const S = site([], { ix: true, plan: true });
   await S.press([100, 0], [100, -60]);
   same(S.lines(), [[[100, 0, 100], [100, -60, 0]]], 'horizontal only: the line is drawn');
