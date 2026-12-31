@@ -130,10 +130,21 @@ export function crsFromEntry(e) {
  */
 export const axisNames = (crs) => (crs?.axes === 'ws' ? ['Y', 'X'] : ['E', 'N']);
 
+/** A compound system (a horizontal and a vertical one: many LAS 1.4 files) → its horizontal part; any other text as it is. */
+function horizontalPart(text) {
+  const at = /^(COMPD_CS|COMPOUNDCRS)\s*\[/i.test(text) ? text.search(/\b(PROJCS|GEOGCS|PROJCRS|GEOGCRS|GEODCRS)\s*\[/i) : -1;
+  if (at < 0) return text;
+  for (let i = text.indexOf('[', at), depth = 0, quoted = false; i < text.length; i++) {
+    if (text[i] === '"') quoted = !quoted;
+    else if (!quoted && text[i] === '[') depth++;
+    else if (!quoted && text[i] === ']' && !--depth) return text.slice(at, i + 1);
+  }
+  return text;
+}
 /** A .prj (ESRI or OGC WKT 1). Matches it to a catalog system when one gives the same coordinates (to 1 mm). */
 export function crsFromPrj(wkt) {
   const notes = [];
-  const text = String(wkt || '').trim();
+  const text = horizontalPart(String(wkt || '').trim());
   if (!text || text.length > 20000 || !/^(PROJCS|GEOGCS|PROJCRS|GEOGCRS|GEODCRS)\[/i.test(text)) throw new Error(t('crs.prj.not'));
   // an EPSG authority on the outermost object wins
   const auth = text.match(/AUTHORITY\["EPSG",\s*"?(\d+)"?\]\s*\]\s*$/i) || text.match(/ID\["EPSG",\s*(\d+)\]\s*\]\s*$/i);

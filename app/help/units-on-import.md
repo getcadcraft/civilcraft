@@ -25,6 +25,7 @@ Bring a file into a project and be sure it comes in at the right size.
 - **The Point clouds add-on**: asks when you build a cloud whose file states no unit, and labels the cloud's numbers in the unit it carries.
 - **IFC and LandXML**: state theirs; they are converted to the project's units.
 - **LAS, LAZ and elevation rasters**: placed by their coordinate system; the terrain dialog asks for the elevation unit when the file does not say.
+- **A LAS or LAZ survey in {{ui:Progress from surveys…}}**: placed by its coordinate system, plan and elevations each converted to the project's units, and the window says under the list what was converted. You are asked for the elevation unit when the file does not state it, and for the file's unit when it names no coordinate system. A file in other units than the project, or in latitude and longitude, can only be placed when the project has a coordinate system: without one it is not added, and the window says why.
 
 ## Good to know
 

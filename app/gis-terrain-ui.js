@@ -30,8 +30,8 @@ import { t } from "./i18n.js";   // 0.4 V9 strings
 import { readLasHeader, scanPoints, className } from './las.js';
 import { Thinner, gridStep, Coverage } from './thin.js';
 import { classifyGround } from './ground-classify.js';   // 0.8 SU.935: find the ground in a cloud without a ground class
-import { LIMITS, UNIT_WORDS, projectZUnit, zFactor, toProject, toSource, lonLatOf, boxThrough, gridWindow, nodeXY, gridPoints, gridTin, nextNumber, niceStep } from './terrain.js';
-import { crsProblem, frame, byCode, METRES_PER } from './crs.js';
+import { LIMITS, UNIT_WORDS, projectZUnit, zFactor, toProject, toSource, lonLatOf, boxThrough, gridWindow, nodeXY, gridPoints, gridTin, nextNumber, niceStep, shiftWarning } from './terrain.js';
+import { crsProblem, frame, METRES_PER } from './crs.js';
 import { averageEdge, surfaceGrid, writeDemTiff, NODATA } from './geotiff-write.js';
 import { fixed } from './units.js';
 
@@ -97,16 +97,6 @@ export async function install(host) {
   const fmtLat = (lat) => Math.abs(lat).toFixed(5) + '° ' + (lat >= 0 ? 'N' : 'S');
   const fmtLon = (lon) => Math.abs(lon).toFixed(5) + '° ' + (lon >= 0 ? 'E' : 'W');
   const crsText = (c) => (c ? c.name + (c.code ? ' (EPSG:' + c.code + ')' : '') : t('tui.crs.not_stated'));
-  // two systems on different datums: say how well the shift between them is known (EPSG's accuracy, from the list)
-  function shiftWarning(a, b) {
-    const datum = (c) => (c?.name || '').split(' / ')[0];
-    if (!a || !b || datum(a) === datum(b)) return null;
-    const acc = (c) => (/^WGS 84$/.test(datum(c)) ? 0 : c?.code ? byCode(c.code)?.shiftAccuracy : undefined);
-    const worst = [acc(a), acc(b)];
-    if (worst.some((x) => x === null)) return t('tui.shift.unknown', { a: datum(a), b: datum(b) });
-    const m = Math.max(...worst.filter((x) => Number.isFinite(x)), 0);
-    return m > 1 ? (m <= 4 ? t('tui.shift.few', { a: datum(a), b: datum(b) }) : t('tui.shift.about', { a: datum(a), b: datum(b), m })) : null;
-  }
 
   // ------------------------------------------------------------------ import
   async function openFiles(files) {

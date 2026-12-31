@@ -552,10 +552,11 @@ export function createEg(ctx) {
       const pick = el('input', { type: 'file', accept: '.las,.laz,.csv,.txt,.xyz', className: 'visually-hidden', tabIndex: -1 });
       pick.addEventListener('change', async () => {
         const f = pick.files?.[0]; if (!f) return;
+        pick.value = '';   // the same file again (say, once the project's system is set) is a change too
         status.textContent = t('eg.pg.reading', { name: f.name });
         try {
           const surf = await loadSurvey(f, S);
-          surveys.push({ date: newS.date, label: newS.label || f.name, surface: surf.surface, n: surf.n });
+          surveys.push({ date: newS.date, label: newS.label || f.name, surface: surf.surface, n: surf.n, notes: surf.notes });
           status.textContent = t('eg.pg.added', { n: surf.n }); win.redraw();
         } catch (e) { status.textContent = t('eg.pg.fail', { why: e.message }); }
       });
@@ -563,7 +564,7 @@ export function createEg(ctx) {
         ...field(ctx, t('eg.pg.tol'), S, 'tol', { unit: M() ? 'm' : 'ft', min: 0.001, max: 100, id: 'eg-pg-tol' }), ...field(ctx, t('eg.pg.spacing'), S, 'spacing', { unit: M() ? 'm' : 'ft', min: 0, max: 1000, id: 'eg-pg-sp' }),
         ...field(ctx, t('eg.pg.sched'), S, 'sched', { kind: 'text', id: 'eg-pg-sched' })),
       el('div', { className: 'cv-actions' }, btn(t('eg.pg.add'), 'file-earmark-plus', () => pick.click(), 'data-eg-pg-add'), btn(t('eg.pg.clear'), 'x-circle', () => { surveys = []; win.redraw(); }, 'data-eg-pg-clear'),
-        el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg-pg-run': '', onclick: run }, t('eg.pg.run'))), list, status, out);
+        el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg-pg-run': '', onclick: run }, t('eg.pg.run'))), list, ...surveys.filter((s) => s.notes?.length).map((s) => el('p', { className: 'cv-note', 'data-eg-pg-how': '' }, el('strong', {}, s.label), ' ', s.notes.join(' '))), status, out);
       const kept = cleanProgress(P.state.progress);
       if (kept.length) kids.push(el('h3', { className: 'cv-h3' }, t('eg.pg.h.kept')), progressTable(kept));
       body.replaceChildren(...kids);
@@ -602,15 +603,20 @@ export function createEg(ctx) {
   }
   async function loadSurvey(file, S) {
     const { buildGround } = await import('./ground-surface.js');
-    const { Thinner } = await import('./thin.js');
-    let pts = [];
+    let pts = [], notes = [];
     const spacing = Number(S.spacing) > 0 ? Number(S.spacing) : 0;
     if (/\.la[sz]$/i.test(file.name)) {
-      const { readLasHeader, scanPoints } = await import('./las.js');
-      const h = await readLasHeader(file), cell = spacing || Math.max(0.5, Math.sqrt(((h.max?.[0] - h.min?.[0]) * (h.max?.[1] - h.min?.[1])) / 400000) || 1);
-      const th = new Thinner({ cell, mode: 'lowest', max: 2e6 });
-      await scanPoints(file, h, (x, y, z, c) => { if (c !== 7 && c !== 18) th.add(x, y, z, c); });
-      pts = th.points();
+      const { readSurveyCloud } = await import('./survey-cloud.js');
+      // what the file does not say about its units is asked in the shell's one dialog (remembered per file), as for a survey list
+      const IU = globalThis.ccImportUnits, ID = { m: 'm', ft: 'ft', ftUS: 'usft' }, UNIT = { m: 'm', ft: 'ft', usft: 'ftUS' };
+      const ask = IU && (async (what, suggest) => {
+        const q = { file, format: t(what === 'heights' ? 'eg.pg.cloudz' : 'eg.pg.cloud'), stated: null, choices: ['ft', 'usft', 'm'], suggest: ID[suggest], say: (s) => ctx.say(s) };
+        let a = await IU.resolve(q);
+        if (a && !UNIT[a.unit]) a = await IU.resolve({ ...q, again: true });   // answered with another unit in another app
+        return a && UNIT[a.unit];
+      });
+      const { units, crs } = ctx.project().state, c = await readSurveyCloud(file, { units, crs, spacing, ask }), cell = c.cell;
+      pts = c.points; notes = c.notes;
       if (!pts.some((p) => p.cls === 2)) { const { classifyGround } = await import('./ground-classify.js'); pts = classifyGround(pts, { cell, maxObject: cell * 20, slope: 0.3 }).ground; }
       else pts = pts.filter((p) => p.cls === 2);
     } else {
@@ -629,7 +635,7 @@ export function createEg(ctx) {
     if (pts.length < 3) throw new Error(t('eg.pg.few'));
     const r = buildGround({ points: pts, spacing: 0 });
     if (!r.surface) throw new Error(t('eg.pg.nosurface'));
-    return { surface: r.surface, n: pts.length };
+    return { surface: r.surface, n: pts.length, notes };
   }
 
   // ------------------------------------------------------------------ the host's hooks
