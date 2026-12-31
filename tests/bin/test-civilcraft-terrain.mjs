@@ -148,12 +148,14 @@ for (const t of truth.las) {
   ok(h.version === t.version && h.format === t.format && h.count === t.count && h.compressed === t.laz, `${t.file}: LAS ${h.version}, format ${h.format}, ${h.count} points` + (h.compressed ? ', compressed' : ''));
   ok(h.scale.every((v, i) => v === t.scale[i]) && h.offset.every((v, i) => v === t.offset[i]) && h.min.every((v, i) => Math.abs(v - t.min[i]) < 1e-9) && h.max.every((v, i) => Math.abs(v - t.max[i]) < 1e-9), `${t.file}: scale, offset, bounds = laspy's`);
   ok((h.crs?.code ?? null) === t.epsg, `${t.file}: EPSG ${h.crs?.code ?? null} (laspy ${t.epsg}; ${h.vlrs.some((v) => v.id === 2112) ? 'WKT' : h.vlrs.some((v) => v.id === 34735) ? 'GeoKeys' : 'none'})`);
-  const first = [], cls = {};
+  const first = [], rest = [], cls = {};
   let sumz = 0, n = 0;
-  await L.scanPoints(f, h, (x, y, z, c) => { if (first.length < 200) first.push([x, y, z, c]); cls[c] = (cls[c] || 0) + 1; sumz += z; n++; }, { lazPerf: LP });
+  await L.scanPoints(f, h, (x, y, z, c, r) => { if (first.length < 200) { first.push([x, y, z, c]); rest.push({ ...r }); } cls[c] = (cls[c] || 0) + 1; sumz += z; n++; }, { lazPerf: LP, attributes: true });
   ok(n === t.count, `${t.file}: ${n} points read`);
   ok(JSON.stringify(Object.fromEntries(Object.entries(cls).map(([k, v]) => [k, v]))) === JSON.stringify(t.classes), `${t.file}: classes ${JSON.stringify(cls)} = laspy's`);
   ok(first.every((p, i) => p[0] === t.xyz[i][0] && p[1] === t.xyz[i][1] && p[2] === t.xyz[i][2] && p[3] === t.cls[i]), `${t.file}: the first 200 points (x, y, z, class) = laspy's exactly`);
+  const as = { intensity: 'intensity', returnNumber: 'return_number', returnCount: 'number_of_returns', gpsTime: 'gps_time', red: 'red', green: 'green', blue: 'blue' };
+  ok(rest.length === 200 && Object.entries(as).every(([k, d]) => rest.every((r, i) => r[k] === (t.rest[d] ? t.rest[d][i] : null))), `${t.file}: their intensity, returns${h.gpsTime ? ', GPS time' : ''}${h.color ? ', color' : ''} = laspy's exactly`);
   near(sumz, t.sumz, 1e-6, `${t.file}: sum of z`);
 }
 {
