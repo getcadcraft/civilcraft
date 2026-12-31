@@ -13,7 +13,8 @@
 import { sniff, readCollector, jobPoints } from './collector.js';
 import { t } from './i18n.js';
 import { num, el } from './ui-util.js';
-import { fixed, unitOf, METRES_PER } from './units.js';
+import { fixed, METRES_PER } from './units.js';
+import { listFactor } from './terrain.js';
 
 export const isJobXml = (head) => sniff(head) === 'jobxml' && !/<\s*LandXML/.test(head);
 
@@ -57,10 +58,10 @@ export function importJobXml(ctx, text, name, { refused, fitAll }) {
   let pts = [];
   const projectUnit = () => (ctx.project.state.units === 'm' ? 'm' : 'ft');
   const show = () => {
-    const from = $d('[data-imp-unit]').value, to = projectUnit(), k = FILE_METRES[from] / METRES_PER[unitOf(to).landxml];
+    const from = $d('[data-imp-unit]').value, to = projectUnit(), { k, said } = listFactor(from, FILE_METRES[from], ctx.project);
     pts = got.points.map((p) => ({ ...p, x: p.x * k, y: p.y * k, z: p.z === null ? null : p.z * k }));
     const head = pts.length ? [t('cv.jx.read', { count: num(pts.length), stored: num(got.stored), reduced: num(got.reduced) })] : [t('cv.jx.none')];
-    head.push(t(from === 'm' ? 'cv.jx.units.m' : 'cv.jx.units.other', { from: t('cv.jx.unit.' + from), to: t('units.' + to) }));
+    head.push(t(from === 'm' ? 'cv.jx.units.m' : 'cv.jx.units.other', { from: t('cv.jx.unit.' + from), to: t('units.' + to) }), said);
     if (job.shownUnits) head.push(t('cv.jx.units.shown', { shown: job.shownUnits }));
     if (got.checks) head.push(t('cv.jx.checks', { count: num(got.checks) }));
     if (got.repeats) head.push(t('cv.jx.repeats', { count: num(got.repeats) }));

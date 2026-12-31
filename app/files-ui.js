@@ -25,6 +25,7 @@ import { parsePoints } from './points.js';
 import { isJobXml, importJobXml } from './jobxml-import.js';   // 0.15 MW.852
 import { cleanText } from './project-rows.js';
 import { fixed } from './units.js';
+import { listFactor } from './terrain.js';
 import { fitScale, paperBy, PAPERS, scalesFor, sheetWindow, planSheet, toPdf } from './plot.js';
 import { writeDxf } from './dxf.js';
 import { toDxfEntities } from './scene.js';
@@ -254,9 +255,9 @@ export function mountFiles(ctx) {
         const IU = globalThis.ccImportUnits, pu = ctx.project.state.units === 'm' ? 'm' : 'ft';
         const a = await IU.resolve({ file: name, format: t('cv.imp.unitformat'), stated: IU.statedInText(text) || ownUnit, choices: ['ft', 'usft', 'm'], suggest: pu, say });
         if (!a) return;
-        const k = IU.MM_PER[a.unit] / IU.MM_PER[pu];
+        const { k, said } = listFactor(a.unit, IU.MM_PER[a.unit] / 1000, ctx.project);
         if (Math.abs(k - 1) > 1e-12) pts = pts.map((p) => ({ ...p, x: p.x * k, y: p.y * k, z: p.z === null || p.z === undefined ? p.z : p.z * k }));
-        unitNote = ' ' + a.text;
+        unitNote = ' ' + a.text + ' ' + said;
       }
       const replacing = ctx.project.points.length;
       ctx.project.state.surface.tin = null;

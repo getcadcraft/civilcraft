@@ -21,7 +21,7 @@ Bring a file into a project and be sure it comes in at the right size.
 
 - **DWG and DXF**: the drawing's insertion units (`$INSUNITS`). A file without them is asked about. The **Drawing units** list in the import dialog starts on your answer and can still change it.
 - **STL and OBJ** (landscape free-form shapes): never state units. You are asked.
-- **Lists of points** (CSV, TXT) and progress survey lists: a list that states its unit in its first lines is converted and the status line says so. One that states none is asked about when you press {{ui:Import}}, before the points go in. Latitude and longitude columns go through the coordinate system instead.
+- **Lists of points** (CSV, TXT) and progress survey lists: a list that states its unit in its first lines is converted and the status line says so. In a project in feet, a list in feet or US survey feet is not scaled: the two differ by 2 parts per million, and scaling state plane coordinates by that would move them by feet. One that states none is asked about when you press {{ui:Import}}, before the points go in. Latitude and longitude columns go through the coordinate system instead.
 - **The Point clouds add-on**: asks when you build a cloud whose file states no unit, and labels the cloud's numbers in the unit it carries.
 - **IFC and LandXML**: state theirs; they are converted to the project's units.
 - **LAS, LAZ and elevation rasters**: placed by their coordinate system; the terrain dialog asks for the elevation unit when the file does not say.

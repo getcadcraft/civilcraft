@@ -1343,6 +1343,8 @@
     "cv.imp.imported.sf": "{tris} = formatted number of triangles.",
     "cv.imp.replaced.sf": "{tris} = formatted number of triangles.",
     "cv.imp.mark": "Points = the Points section of the left panel.",
+    "cv.imp.units.asis": "After \"{file} states its units: {unit}.\": the unit is the project’s (or the other foot): nothing was converted.",
+    "cv.imp.units.scaled": "After \"{file} states its units: {unit}.\" {to} = meters, feet or US survey feet.",
     "cv.lx.proposed": "Name of the graded surface written into an exported LandXML file.",
     "cv.lx.proposed.desc": "Description of the graded surface written into an exported LandXML file.",
     "cv.lx.design": "Name of an alignment's design profile written into an exported LandXML file; {name} = the alignment.",
@@ -5651,6 +5653,8 @@
     "other": "Replaced the points with {count} points from {file}; surface: {tris} triangles."
   },
   "cv.imp.mark": "Mark breakline groups under Points.",
+  "cv.imp.units.asis": "The file’s numbers are used as they are.",
+  "cv.imp.units.scaled": "The file’s coordinates are multiplied by {scale} into {to}.",
   "cv.lx.proposed": "Proposed",
   "cv.lx.proposed.desc": {
     "one": "Existing ground with 1 pad graded in",
