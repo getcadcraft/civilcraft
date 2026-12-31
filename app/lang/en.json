@@ -8372,7 +8372,10 @@
     "one": "{n} contour line added to the ground.",
     "other": "{n} contour lines added to the ground."
   },
-  "sx.su911.summary": "{used} lines used, {dropped} left out, {n} things to look at.",
+  "sx.su911.summary": {
+    "one": "Lines used: {used}, left out: {dropped}. {n} thing to look at.",
+    "other": "Lines used: {used}, left out: {dropped}. {n} things to look at."
+  },
   "sx.su911.surface": "The surface has {tri} triangles; {flat} points were added inside flat triangles.",
   "sx.su911.nosurface": "No surface could be built from these lines.",
   "sx.su911.more": "…and {n} more.",
@@ -9880,18 +9883,30 @@
   "scanin.what.worst": "Point {worst} is the furthest off ({off} {unit}).",
   "cad.sv.head": "Survey levels and check",
   "cad.sv.lede": "Levels written as text next to a point, or in a block attribute, are not lines, so they are not read as linework. Take them as survey points, and check the drawing before you build ground from it.",
-  "cad.sv.take": "Take {n} levels as survey points ({text} from text, {attr} from block attributes)",
+  "cad.sv.take": {
+    "one": "Take {n} level as a survey point ({text} from text, {attr} from block attributes)",
+    "other": "Take {n} levels as survey points ({text} from text, {attr} from block attributes)"
+  },
   "cad.sv.none": "No levels written as text or block attributes were found.",
   "cad.sv.tag": "Block attribute that holds the level",
   "cad.sv.tag.auto": "Find it by name (ELEV, Z, LEVEL …)",
   "cad.sv.tag.none": "None: text only",
   "cad.sv.tag.n": "{tag} ({n} of {all} read as numbers)",
-  "cad.sv.what": "{n} survey points with levels from text and attributes.",
+  "cad.sv.what": {
+    "one": "{n} survey point with a level from text or an attribute.",
+    "other": "{n} survey points with levels from text and attributes."
+  },
   "cad.sv.check.head": "Check before use",
   "cad.sv.check.clean": "Nothing found: the units, distance from the origin, contours, levels and points look right.",
   "cad.sv.undo": "Levels from text in {file}",
-  "cad.sv.added": "{n} survey points from levels in {file}.",
-  "cad.sv.issues": "The check found {n} things to look at; they are listed in Problems.",
+  "cad.sv.added": {
+    "one": "{n} survey point from a level in {file}.",
+    "other": "{n} survey points from levels in {file}."
+  },
+  "cad.sv.issues": {
+    "one": "The check found {n} thing to look at; it is listed in Problems.",
+    "other": "The check found {n} things to look at; they are listed in Problems."
+  },
   "cad.sv.source": "Survey check",
   "cad.sv.layers.head": "Layers with levels",
   "cad.sv.layers.n": "{layer} ({n})",
@@ -9901,8 +9916,14 @@
   "cad.sv.as.name": "Surface name",
   "cad.sv.as.default": "Levels",
   "cad.sv.as.few": "A surface needs at least three levels that are not all on one line. Nothing was added.",
-  "cad.sv.take.own": "Take {n} levels ({text} from text, {attr} from block attributes)",
-  "cad.sv.what.own": "{n} levels for a surface of their own. The ground and the survey points stay as they are.",
+  "cad.sv.take.own": {
+    "one": "Take {n} level ({text} from text, {attr} from block attributes)",
+    "other": "Take {n} levels ({text} from text, {attr} from block attributes)"
+  },
+  "cad.sv.what.own": {
+    "one": "{n} level for a surface of its own. The ground and the survey points stay as they are.",
+    "other": "{n} levels for a surface of their own. The ground and the survey points stay as they are."
+  },
   "cad.sv.as.undo": "Surface {name} from levels",
   "cad.sv.layers.none": "No layer with levels is ticked.",
   "cad.sv.as.added": "Surface {name} made from {n} levels. It is listed with the extra surfaces.",
@@ -9913,10 +9934,22 @@
   "survey.p.crs.none": "No coordinate system is known for this drawing.",
   "survey.p.origin.far": "The data lies about {km} km from the origin (center near {x}, {y}). Far from zero, 3D views lose precision and shake.",
   "survey.p.contours.flat": "Contour layer {layer}: {flat} of {all} lines have no height (flat at 0). A ground built from them would be flat.",
-  "survey.p.z.zero": "{n} levels are exactly 0 while the typical level is {median}. They look like missing heights.",
-  "survey.p.z.outlier": "{n} levels are far from the rest (typical {median}; expected between {low} and {high}).",
-  "survey.p.dup.same": "{n} points sit on top of another point at the same level.",
-  "survey.p.dup.level": "{n} points sit on top of another point with a different level.",
+  "survey.p.z.zero": {
+    "one": "{n} level is exactly 0 while the typical level is {median}. It looks like a missing height.",
+    "other": "{n} levels are exactly 0 while the typical level is {median}. They look like missing heights."
+  },
+  "survey.p.z.outlier": {
+    "one": "{n} level is far from the rest (typical {median}; expected between {low} and {high}).",
+    "other": "{n} levels are far from the rest (typical {median}; expected between {low} and {high})."
+  },
+  "survey.p.dup.same": {
+    "one": "{n} point sits on top of another point at the same level.",
+    "other": "{n} points sit on top of another point at the same level."
+  },
+  "survey.p.dup.level": {
+    "one": "{n} point sits on top of another point with a different level.",
+    "other": "{n} points sit on top of another point with a different level."
+  },
   "scanin.src.title": "Scan",
   "scanin.src.lede": "Where does the sheet come from? Whatever it is, it becomes a scan: placed under the plan and converted into a drawing, and kept or removed when you are done with it.",
   "scanin.src.scanner": "A scanner",
