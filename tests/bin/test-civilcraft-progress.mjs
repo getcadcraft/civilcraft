@@ -40,5 +40,17 @@ ok(P.forecast([{ date: '2026-05-01', pct: 40 }, { date: '2026-05-11', pct: 40 }]
 // a survey that reaches half the site
 const half = { elevationAt: (x, y) => (x <= 50 ? s2.elevationAt(x, y) : null) };
 near(P.progressGrid({ existing, design, surveys: [{ date: '2026-05-01', surface: half }], cell: 1 }).series[0].covered, 0.5, 0.01, 'half covered');
+// a survey of another place reaches no cell: it is no measurement of 0 %, so the others read as if it were not there
+{
+  const elsewhere = { elevationAt: () => null }, two = [{ date: '2026-05-01', label: 'May', surface: s1 }, { date: '2026-05-11', label: 'half', surface: half }], run = (surveys) => P.progressGrid({ existing, design, surveys, cell: 1 });
+  const without = run(two), last = run([...two, { date: '2026-05-21', label: 'other place', surface: elsewhere }]), first = run([{ date: '2026-04-21', label: 'other place', surface: elsewhere }, ...two]);
+  ok(last.series.map((s) => s.label).join() === 'May,half', 'no row for the survey of another place: ' + last.series.map((s) => s.label + ' ' + s.pct).join(', '));
+  ok(JSON.stringify(last.missed) === '[{"date":"2026-05-21","label":"other place"}]' && without.missed.length === 0, 'it is named apart');
+  // May has 6750 of 13500 (50 %), half (the cut, finished) 9000 (66.67 %): 1.667 points a day in 10 days, 100 % after 20 more, on 31 May
+  near(without.series[1].pct, 100 * 9000 / 13500, 1, 'the cut finished: two thirds'); ok(without.forecast?.date === '2026-05-31', 'forecast from the two: ' + without.forecast?.date);
+  for (const [w, x] of [['after them', last], ['before them', first]]) ok(['series', 'map', 'forecast', 'planned'].every((k) => JSON.stringify(x[k]) === JSON.stringify(without[k])), 'dated ' + w + ' it changes no digit of their rows, the map or the forecast');
+  const none = run([{ date: '2026-05-21', label: 'other place', surface: elsewhere }]); ok(!none.series.length && none.missed.length === 1 && !none.map.cells.length && none.forecast === null && none.planned.total > 0, 'alone: no row at all');
+  const hole = P.progressGrid({ existing, design: { ...design, elevationAt: () => null }, surveys: two, cell: 1 }); ok(!hole.series.length && !hole.missed.length, 'ground and design share no cell: no rows, and no survey is blamed');
+}
 console.log(`progress: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
