@@ -5,8 +5,9 @@
  * surface and the corridor components were built from whole sections. No DOM.
  *
  *   clipBuilder(B, rings) → a meshBuilder stand-in: triangles given to it are cut at the rings' edges and only the parts inside one of the rings
- *                           go on to B. rings = [[[x, y], …]] in the scene's local plan coordinates. Triangles given between body() and done()
- *                           are one closed solid: where a ring edge cuts through it, the cut is closed with a face.
+ *                           go on to B. rings = [[[x, y], …]] in the scene's local plan coordinates. Triangles given between body() and close()
+ *                           are one closed solid: where a ring edge cuts through it, the cut is closed with a face. { hole: true } = the parts
+ *                           outside the rings go on instead (one ring to a builder: the faces between two overlapping holes would be drawn).
  */
 
 import { triangulate } from './massing.js';
@@ -33,7 +34,7 @@ export function split(poly, side) {
   return [a, b].filter((p) => p.length >= 3);
 }
 
-export function clipBuilder(B, rings) {
+export function clipBuilder(B, rings, { hole = false } = {}) {
   const verts = [], edges = [];
   for (const r of rings) for (let i = 0; i < r.length; i++) {
     const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length], len = Math.hypot(bx - ax, by - ay);
@@ -51,7 +52,7 @@ export function clipBuilder(B, rings) {
     for (let i = 0, j = r.length - 1; i < r.length; j = i++) for (let y = row(Math.min(r[i][1], r[j][1])); y <= row(Math.max(r[i][1], r[j][1])); y++) rows[y].push(r[i], r[j]);
     return rows;
   });
-  const inside = (x, y) => sides.some((rows) => {
+  const inside = (x, y) => hole !== sides.some((rows) => {
     const L = rows[row(y)];
     let is = false;
     for (let i = 0; i < L.length; i += 2) { const a = L[i], b = L[i + 1]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) is = !is; }
@@ -115,8 +116,8 @@ export function clipBuilder(B, rings) {
     }
   };
   return {
-    body: () => { solid = []; },
-    done: () => { const s = solid; solid = null; if (s?.length) caps(s); },
+    body: () => { solid = []; B.body?.(); },
+    close: () => { const s = solid; solid = null; if (s?.length) caps(s); B.close?.(); },   // not `done`: a meshBuilder's done() copies the whole mesh, and was called for every slab
     owner: (o) => B.owner(o),
     vert: (p, n, c) => verts.push({ p, n, c }) - 1,
     tri(i, j, k) {

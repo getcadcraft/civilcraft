@@ -13,7 +13,7 @@
  */
 
 import { triangulate } from './massing.js';
-import { inRing } from './site3d-clip.js';
+import { inRing, clipBuilder } from './site3d-clip.js';
 import { t } from './i18n.js';
 
 export const COURSE_COLORS = { surface: '#34373b', binder: '#4a4d52', base: '#8f8b82', subbase: '#a79f8c', capping: '#b59f78', other: '#9a9a9a', concrete: '#c4c0b6', wall: '#9c9488', topsoil: '#6b5236', gravel: '#a9abae', cut: '#a07f58', fill: '#8aa05a' };
@@ -74,7 +74,7 @@ function slab(B, L, a0, a1, b0, b1, d0, d1, col) {
   const n = quad(B, P(a0, d0), P(a1, d0), P(b1, d0), P(b0, d0), col, true) + quad(B, P(a0, d1), P(b0, d1), P(b1, d1), P(a1, d1), col, false)
     + quad(B, P(a1, d0), P(a1, d1), P(b1, d1), P(b1, d0), col, null) + quad(B, P(a0, d0), P(b0, d0), P(b0, d1), P(a0, d1), col, null)
     + quad(B, P(a0, d0), P(a0, d1), P(a1, d1), P(a1, d0), col, null) + quad(B, P(b0, d0), P(b1, d0), P(b1, d1), P(b0, d1), col, null);
-  B.done?.();
+  B.close?.();
   return n;
 }
 
@@ -88,6 +88,24 @@ function underside(polys, o) {
     if (low === null || z < low) low = z;
   }
   return low;
+}
+
+/**
+ * The side slopes stop where something was graded in on top of them, as in the proposed surface: another object (c.later: its outlines), or the
+ * pavement inside this road's own curb returns. So the cut slope of a through road does not stand across the mouth of a side road.
+ * → (points of a slab) → the builder to draw it with
+ */
+function slopeBuilder(B, c, L) {
+  const boxOf = (r) => { const xs = r.map((p) => p.x), ys = r.map((p) => p.y); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+  const returns = (c.cornerFill || []).filter((f) => f.fan?.length).map(({ fan }) => [fan[0][0], fan[0][1], ...fan.map((q) => q[2])]);
+  const over = [...(c.later || []), ...returns].filter((r) => r?.length >= 3).map((r) => ({ box: boxOf(r), ring: r.map((p) => L(p.x, p.y, 0).slice(0, 2)) })), made = new Map();
+  return (pts) => {
+    const b = boxOf(pts), hit = over.filter(({ box }) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+    if (!hit.length) return B;
+    const key = hit.map((o) => over.indexOf(o)).join();
+    if (!made.has(key)) made.set(key, hit.reduce((to, o) => clipBuilder(to, [o.ring], { hole: true }), B));
+    return made.get(key);
+  };
 }
 
 /** At an end of the corridor: the face between the underside of the section and the existing ground. */
@@ -122,6 +140,7 @@ export function corridorBodyMesh(B, corridors, L, C, { k = 1, compColor = null, 
     const secs = c.sections || [];
     if (secs.length < 2) continue;
     B.owner({ kind: 'alignment', id: c.id, name: c.name });
+    const slopes = slopeBuilder(B, c, L);
     for (let i = 0; i + 1 < secs.length && n < MAX_BODY_TRIANGLES; i++) for (const s of ['L', 'R']) {
       // 0.10.1 #1977: where this road lies ON the road or pad it joins (both sections in the tie zone) that one is drawn, not this
       if (secs[i].tie && secs[i + 1].tie) continue;
@@ -134,7 +153,7 @@ export function corridorBodyMesh(B, corridors, L, C, { k = 1, compColor = null, 
         const a0 = A[j - 1], a1 = A[j], b0 = Bs[jb0], b1 = Bs[jb];
         if (![a0, a1, b0, b1].every((q) => fin(q.z))) continue;
         if (a1.open && b1.open) { n += slab(B, L, a0, a1, b0, b1, 0, th, rgbOf(C.asphalt)); continue; }   // an opening for another road's mouth is pavement
-        if (a1.code === 'DL') { n += slab(B, L, a0, a1, b0, b1, 0, th, color(a1.z - a0.z > 0 ? 'cut' : 'fill')); continue; }
+        if (a1.code === 'DL') { n += slab(slopes([a0, a1, b0, b1]), L, a0, a1, b0, b1, 0, th, color(a1.z - a0.z > 0 ? 'cut' : 'fill')); continue; }
         if (a1.layers?.length) {
           let d = 0;
           for (const ly of a1.layers) {
@@ -159,7 +178,7 @@ export function corridorBodyMesh(B, corridors, L, C, { k = 1, compColor = null, 
       B.body?.();
       n += tri(B, P(a), P(b), P(d), col, true) + tri(B, P(a, th), P(d, th), P(b, th), col, false);
       for (const [p, q] of [[a, b], [b, d], [d, a]]) n += quad(B, P(p), P(p, th), P(q, th), P(q), col, null);
-      B.done?.();
+      B.close?.();
     }
     n += componentMesh(B, c, L, C, MAX_BODY_TRIANGLES - n, compColor);
     if (groundAt) for (const s of ['L', 'R']) for (const sec of [secs[0], secs[secs.length - 1]]) n += endFace(B, sec, s, L, C, th, groundAt);
@@ -207,7 +226,7 @@ function componentMesh(B, c, L, C, room, compColor) {
         for (let k = 0; k < P.length; k++) { const m = (k + 1) % P.length; out(P[k], P[m], Q[m], col, mid); out(P[k], Q[m], Q[k], col, mid); }
         cap(P, p.poly, col, mid);   // closed from section to section
         cap(Q, q.poly, col, mid);
-        B.done?.();
+        B.close?.();
       }
     }
   }
