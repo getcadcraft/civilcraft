@@ -23,7 +23,7 @@ export function buildBodies3D(ctx) {
     const cb = meshBuilder(), eg = input.eg;
     const groundAt = eg ? (x, y) => { const z = eg.elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null;
     let made = 0;
-    perCorridor(cb, (b, one) => { made += corridorBodyMesh(b, one, L, C, { k: ctx.units === 'm' ? 1 : 0.3048, compColor: ctx.looks?.component, groundAt }); });
+    perCorridor(cb, (b, one) => { made += corridorBodyMesh(b, one, L, C, { k: ctx.units === 'm' ? 1 : 0.3048, compColor: ctx.looks?.component, groundAt, roads: input.corridors }); });
     if (made >= MAX_BODY_TRIANGLES) notes.push(t('s3.cbodies.cut'));
     if (cb.idx.length) scene.meshes.push({ key: 'cbodies', name: t('s3.cbodies'), onGround: true, ...cb.done() });
   }

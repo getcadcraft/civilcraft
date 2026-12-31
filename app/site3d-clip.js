@@ -78,7 +78,7 @@ export function clipBuilder(B, rings, { hole = false } = {}) {
       const d = tris.map((t) => t.map((v) => e.side(v.p)));
       if (!d.some((t) => t.some((v) => v > 1e-6)) || !d.some((t) => t.some((v) => v < -1e-6))) continue;
       const along = (p) => (p[0] - e.ax) * e.ux + (p[1] - e.ay) * e.uy;
-      const segs = [];
+      const segs = [], ends = [[], []];
       tris.forEach((t, k) => {
         const hit = [];
         for (let i = 0; i < 3; i++) {
@@ -90,10 +90,12 @@ export function clipBuilder(B, rings, { hole = false } = {}) {
         let [a, b] = hit[0].u <= hit[1].u ? hit : [hit[1], hit[0]];
         if (b.u < 0 || a.u > e.len) return;
         const at = (u) => ({ u, z: b.u - a.u < 1e-9 ? a.z : a.z + ((b.z - a.z) * (u - a.u)) / (b.u - a.u), c: a.c });
-        if (a.u < 0) a = at(0);
-        if (b.u > e.len) b = at(e.len);
+        if (a.u < 0) ends[0].push(a = at(0));
+        if (b.u > e.len) ends[1].push(b = at(e.len));
         if (Math.hypot(b.u - a.u, b.z - a.z) > 1e-6) segs.push([a, b]);
       });
+      // an edge that ends inside the solid: the cut stops there, upright (an edge shorter than the solid had a top and a bottom and no face between)
+      for (const at of ends) if (at.length % 2 === 0) { at.sort((p, q) => p.z - q.z); for (let i = 0; i < at.length; i += 2) if (at[i + 1].z - at[i].z > 1e-6) segs.push([at[i], at[i + 1]]); }
       const same = (p, q) => Math.abs(p.u - q.u) < 1e-5 && Math.abs(p.z - q.z) < 1e-5;
       while (segs.length) {   // chain the pieces into outlines
         const line = segs.pop().slice();
@@ -109,7 +111,8 @@ export function clipBuilder(B, rings, { hole = false } = {}) {
         if (line.length < 3) continue;
         const idx = triangulate(line.map((p) => ({ x: p.u, y: p.z })));
         const mu = line.reduce((s, p) => s + p.u, 0) / line.length, nx = -e.uy, ny = e.ux;
-        const out = inside(e.ax + e.ux * mu + nx * 1e-3, e.ay + e.uy * mu + ny * 1e-3) ? -1 : 1;
+        const on = inside(e.ax + e.ux * mu + nx * 1e-3, e.ay + e.uy * mu + ny * 1e-3), out = on ? -1 : 1;
+        if (on === inside(e.ax + e.ux * mu - nx * 1e-3, e.ay + e.uy * mu - ny * 1e-3)) continue;   // the slit that joins a hole to its outline: nothing is cut there
         const at = line.map((p) => B.vert([e.ax + e.ux * p.u, e.ay + e.uy * p.u, p.z], [nx * out, ny * out, 0], line[0].c));
         for (let i = 0; i < idx.length; i += 3) B.tri(at[idx[i]], at[idx[i + 1]], at[idx[i + 2]]);
       }

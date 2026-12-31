@@ -126,6 +126,30 @@ for (const [what, ground] of [['in a cut', 15], ['on a fill', 9]]) {
   // a stretch with no courses of its own is a slab 0.15 m thick (Help, 3D view): the lane at (60.5, 1)
   const lane = over(60.5, 1); ok(lane.length === 2 && lane[0].top && !lane[1].top && Math.abs(lane[0].z - lane[1].z - 0.15) < 1e-3, `${what}: in a drawing in meters a plain lane is 0.15 m thick`, lane);
 }
+// the same at an angle of 47 degrees: on one side the side road's pavement and slope are past the through road's edge while its centerline is still on it
+{
+  const ring = (r, x, y) => { let s = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i].y > y) !== (r[j].y > y) && x < ((r[j].x - r[i].x) * (y - r[i].y)) / (r[j].y - r[i].y) + r[i].x) s = !s; return s; };
+  const p = new Project(), pts = [], w = (47 * Math.PI) / 180, U = [Math.cos(w), Math.sin(w)];
+  for (let x = -50; x <= 250; x += 10) for (let y = -100; y <= 150; y += 10) pts.push({ n: String(pts.length + 1), x, y, z: 15, d: 'G' });
+  p.setPoints(pts, 'ground');
+  const al = (id, a, b, z0, z1, len) => ({ id, name: id, start: 0, pis: [{ x: a[0], y: a[1], r: 0 }, { x: b[0], y: b[1], r: 0 }], pvis: [{ sta: 0, z: z0, L: 0 }, { sta: len, z: z1, L: 0 }], corridor: { on: true, lane: 3.5, laneSlope: 0.02, shoulder: 1, shoulderSlope: 0.04, cut: 2, fill: 3, step: 5 } });
+  p.change('roads', (s) => { s.units = 'm'; s.alignments.push(al('a1', [0, 0], [200, 0], 12, 12, 200), al('a2', [100 + 110 * U[0], 110 * U[1]], [100, 0], 12.5, 12, 110)); });
+  const G = p.graded(), input = S3.siteInput(p), mb = S3.meshBuilder(); for (const c of input.corridors) B.corridorBodyMesh(mb, [c], (x, y, z) => [x, y, z], S3.DEFAULT_COLORS, { k: 1, roads: input.corridors });
+  // where the line through o along the axis ax (0 x, 1 y, 2 z) meets the triangles
+  const T = []; for (let t = 0; t < mb.idx.length; t += 3) T.push([0, 1, 2].map((k) => mb.pos.slice(3 * mb.idx[t + k], 3 * mb.idx[t + k] + 3)));
+  const line = (ax, o) => { const a = (ax + 1) % 3, b = (ax + 2) % 3, hits = []; for (const [q, r, v] of T) { const d = (r[a] - q[a]) * (v[b] - q[b]) - (r[b] - q[b]) * (v[a] - q[a]); if (Math.abs(d) < 1e-12) continue; const m = ((o[a] - q[a]) * (v[b] - q[b]) - (o[b] - q[b]) * (v[a] - q[a])) / d, n = ((r[a] - q[a]) * (o[b] - q[b]) - (r[b] - q[b]) * (o[a] - q[a])) / d; if (m >= 0 && n >= 0 && m + n <= 1) hits.push(q[ax] + m * (r[ax] - q[ax]) + n * (v[ax] - q[ax])); } return hits; };
+  const roads = G.items.map((q) => q.region), empty = []; let n = 0, worst = 0, at = null;
+  for (let x = 88.13; x < 130; x += 0.9) for (let y = 4.63; y < 24; y += 0.9) {
+    if (!roads.some((r) => ring(r, x, y))) continue;
+    const z = line(2, [x, y, 0]), off = Math.abs((x - 100) * U[1] - y * U[0]); n++;
+    if (!z.length) empty.push([x, y]); else if (off < 4.4) { const d = Math.abs(Math.max(...z) - G.surface.elevationAt(x, y)); if (d > worst) { worst = d; at = [x, y]; } }
+  }
+  ok(n > 700 && !empty.length, 'at an angle: no place inside the two roads is left open', [n, empty.length, empty.slice(0, 3)]);
+  ok(worst < 0.05, `at an angle: the side road is what is seen, up to the through road's edge (worst ${worst.toFixed(3)} m)`, at);
+  // a line enters a closed shape as often as it leaves it, also where the shapes were cut along the short pieces of a rounded corner
+  let odd = 0; for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) { const z = 10.013 + j * 0.125; if (line(0, [0, 4.77 + i * 0.61, z]).length % 2) odd++; if (line(1, [88.21 + i * 1.03, 0, z]).length % 2) odd++; }
+  ok(!odd, 'at an angle: every shape is closed where it was cut', odd);
+}
 {
   const p = new Project(); p.change('road', (s) => { s.alignments.push({ id: 'a1', name: 'A', start: 0, pis: [{ x: 0, y: 0, r: 0 }, { x: 300, y: 0, r: 0 }], pvis: [{ sta: 0, z: 100, L: 0 }, { sta: 300, z: 100, L: 0 }], corridor: { ...BASE } }); });
   const input = S3.siteInput(p), mb = S3.meshBuilder(); let copies = 0; const done = mb.done; mb.done = () => { copies++; return done(); };
