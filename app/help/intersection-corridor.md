@@ -28,7 +28,7 @@ Grade an intersection with feature lines. The offset alignments and curve return
 - The edge is the outside of its lines. If the lines do not close, the panel says so: add a line across the open end, or choose a closed line as the edge.
 - While the panel is open, an opened grading shows its triangles and edge on the plan.
 - A small gap between two of its lines (up to 3 ft, or 1 m) is closed, and the panel says so. A larger one is reported with its place.
-- **Line across** draws a feature line between two offset alignments, alignments or curve returns: click one, then the other. Its ends stay at those stations and take the elevations there, so it follows when they move.
+- **Line across** draws a feature line between two offset alignments, alignments or curve returns: click one, then the other. Its ends stay at those stations and take the elevations there, so it follows when they move. If a line has no elevation at that place, no line is made and the status line names it: the design profile of its alignment has to reach there first.
 - **Cut out an island** takes a closed feature line out of the surface.
 - **Add a terrain template** puts pavement layers inside its edge. **Cut the roads here** cuts the corridors of its roads at the edge. **Make a terrain** makes a terrain from it.
 

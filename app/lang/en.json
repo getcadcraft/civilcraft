@@ -12858,6 +12858,7 @@
   "ix.across.name": "Line across {n}",
   "ix.across.undo": "Line across",
   "ix.across.added": "{name} is in the intersection grading. Its ends follow the two lines.",
+  "ix.across.noz": "No line was made: {name} has no elevation at that place. A design profile has to reach there first.",
   "tpl.ex.gravel.name": "Gravel below the terrain",
   "tpl.ex.gravel.note": "Example terrain template: a gravel course under the surface, for a pad's top or a parking area. Placeholder depth to check.",
   "tpl.ex.gravel.layer": "Gravel",

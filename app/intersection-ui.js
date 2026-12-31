@@ -70,8 +70,11 @@ export function createIntersections(ctx) {
     });
     return true;
   }
-  /** A line across, ruled at both ends: two clicks, each on an offset alignment, a curve return or an alignment. It keeps those stations when the lines move. */
+  /** A line across, ruled at both ends: two clicks, each on an offset alignment, a curve return or an alignment. It keeps those stations when the lines move.
+   *  A line with no elevation at the click is refused by name, as Create longitudinal feature refuses it: that end would stand at 0. An intersection
+   *  that is horizontal only (plan) takes it: it has no surface, and its lines get their elevations when its roads have profiles. */
   function startAcross(gid) {
+    const level = (e) => { if (groupOf(gid)?.plan || P().pointOn(e.on, e.at).z !== null) return true; ctx.say(t('ix.across.noz', { name: lineName(e.on) })); return false; };
     const spot = (w, skip) => {
       let best = null, d = ctx.tol();
       for (const o of [...usable(), ...(P().state.curveReturns || [])]) { if (o.id === skip) continue; const q = P().lineRef(o.id), k = q?.ok && q.al.stationOffset(w.x, w.y); if (k && Math.abs(k.off) < d) { d = Math.abs(k.off); best = { on: o.id, at: { sta: k.sta } }; } }
@@ -80,9 +83,11 @@ export function createIntersections(ctx) {
     ctx.armPick(t('ix.across.a'), (w) => {
       const a = spot(w, null);
       if (!a) { ctx.say(t('cret.pick.none')); return; }
+      if (!level(a)) return;
       setTimeout(() => ctx.armPick(t('ix.across.b', { name: lineName(a.on) }), (v) => {
         const b = spot(v, a.on);
         if (!b) { ctx.say(t('cret.pick.none')); return; }
+        if (![a, b].every(level)) return;   // the first one again: its profile can be undone between the clicks
         const pts = [a, b].map((e) => { const q = P().pointOn(e.on, e.at); return { x: q.x, y: q.y, z: q.z ?? 0 }; }); let id = null;
         P().change(t('ix.across.undo'), (s) => {
           id = P().nextId('f'); const g = s.featureGroups.find((x) => x.id === gid);
