@@ -5,24 +5,28 @@
  * one undo step (the caller's `change(label, sides)`).
  *
  *   sidesBlock({ el, numInput, units, n (sides), sides, cut, fill (the object's own slopes), info (its graded result: walls,
- *     warnings), change(label, sides), idp (id prefix) }) → [elements]
- *   slopeInput(numInput, value, onH, { id, label, blank }) → a box that takes 3, 3:1, 33%, 18.4° (H:1 shown)
+ *     warnings), change(label, sides), idp (id prefix), say(text, opts) }) → [elements]
+ *   slopeInput(numInput, value, onH, { id, label, blank, say }) → a box that takes 3, 3:1, 33%, 18.4° (H:1 shown)
+ * What a box does not take is said on the status line with what it does take (say; the box only turns red without it).
  */
 
 import { parseSlope, setSide, sideDefaults, wallQuantities, MAX_SLOPE_H } from './sides.js';
 import { t } from './i18n.js';
 import { fixed } from './units.js';
 
-export function slopeInput(numInput, value, onH, { id, label, blank = false } = {}) {
+/** The thinnest wall that is graded right: points closer than 0.0001 are one point on a surface (tin.js SNAP), so a wall thinner than that is lost and the pad's edge drops to the ground. */
+const MIN_WALL = 0.001;
+
+export function slopeInput(numInput, value, onH, { id, label, blank = false, say } = {}) {
   return numInput(value > 0 ? fixed(value, 2) : '', (v) => {
-    if (v.trim() === '') return blank ? onH(null) : false;
+    if (blank && v.trim() === '') return onH(null);
     const h = parseSlope(v);
-    if (!(h > 0 && h <= MAX_SLOPE_H)) return false;
+    if (!(h > 0 && h <= MAX_SLOPE_H)) { say?.(t('sides.err.slope', { name: label, max: MAX_SLOPE_H }), { untilChange: true }); return false; }
     return onH(h);
   }, { id, label, calc: false, width: '5rem' });
 }
 
-export function sidesBlock({ el, numInput, units, n, sides, cut, fill, info, change, idp = 'cv-sd' }) {
+export function sidesBlock({ el, numInput, units, n, sides, cut, fill, info, change, idp = 'cv-sd', say }) {
   const S = { ...sideDefaults(units), ...(sides || {}) }, E = sides?.edges || [];
   const u = units === 'm' ? 'm' : 'ft', out = [];
   const edgeMode = (k) => (E[k]?.wall ? 'wall' : E[k]?.cut || E[k]?.fill ? 'own' : 'pad');
@@ -46,7 +50,7 @@ export function sidesBlock({ el, numInput, units, n, sides, cut, fill, info, cha
       change(t(sel.value === 'wall' ? 'sides.undo.wall1' : 'sides.undo.slope1', { n: k + 1 }), setSide(sides, k, p, n, units));
     });
     const box = (key) => modes[k] === 'own'
-      ? slopeInput(numInput, E[k]?.[key] || (key === 'cut' ? cut : fill), (h) => change(t('sides.undo.slope1', { n: k + 1 }), setSide(sides, k, { [key]: h }, n, units)), { id: `${idp}-${key}${k}`, label: t(key === 'cut' ? 'sides.cut.n' : 'sides.fill.n', { n: k + 1 }) })
+      ? slopeInput(numInput, E[k]?.[key] || (key === 'cut' ? cut : fill), (h) => change(t('sides.undo.slope1', { n: k + 1 }), setSide(sides, k, { [key]: h }, n, units)), { id: `${idp}-${key}${k}`, label: t(key === 'cut' ? 'sides.cut.n' : 'sides.fill.n', { n: k + 1 }), say })
       : el('span', { className: 'cv-note' }, modes[k] === 'wall' ? '—' : fixed(key === 'cut' ? cut : fill, 2));
     rows.push(el('tr', { dataset: { side: String(k) } }, el('td', { className: 'num' }, String(k + 1)), el('td', {}, sel), el('td', {}, box('cut')), el('td', {}, box('fill'))));
   }
@@ -56,15 +60,15 @@ export function sidesBlock({ el, numInput, units, n, sides, cut, fill, info, cha
     el('tbody', {}, ...rows)));
   out.push(el('p', { className: 'cv-note' }, t('sides.slope.note')));
   // wall thickness, the height that warns, the steepest slope the soil stands
-  const num = (key, label, id, unit, ok) => [el('label', { for: id }, label), el('div', { className: 'cv-row' }, numInput(S[key] == null ? '' : fixed(S[key], 2), (v) => {
+  const num = (key, label, id, unit, max) => [el('label', { for: id }, label), el('div', { className: 'cv-row' }, numInput(S[key] == null ? '' : fixed(S[key], 2), (v) => {
     const x = v.trim() === '' ? null : Number(v);
-    if (!ok(x)) return false;
+    if (!(x >= MIN_WALL && x <= max)) { say?.(t('sides.err.size', { name: label, min: MIN_WALL, max, u: unit }), { untilChange: true }); return false; }
     change(t('sides.undo.set'), { ...cleanCopy(sides, units, n), [key]: x });
   }, { id, label }), el('span', { className: 'cv-unit' }, unit))];
   out.push(el('div', { className: 'cv-props' },
-    ...num('wallT', t('sides.thick'), idp + '-t', u, (x) => x > 0 && x <= 100),
-    ...num('wallLimit', t('sides.limit'), idp + '-lim', u, (x) => x > 0 && x <= 1000),
-    el('label', { for: idp + '-max' }, t('sides.max')), el('div', { className: 'cv-row' }, slopeInput(numInput, S.maxSlope, (h) => change(t('sides.undo.set'), { ...cleanCopy(sides, units, n), maxSlope: h }), { id: idp + '-max', label: t('sides.max'), blank: true }), el('span', { className: 'cv-unit' }, ': 1'))));
+    ...num('wallT', t('sides.thick'), idp + '-t', u, 100),
+    ...num('wallLimit', t('sides.limit'), idp + '-lim', u, 1000),
+    el('label', { for: idp + '-max' }, t('sides.max')), el('div', { className: 'cv-row' }, slopeInput(numInput, S.maxSlope, (h) => change(t('sides.undo.set'), { ...cleanCopy(sides, units, n), maxSlope: h }), { id: idp + '-max', label: t('sides.max'), blank: true, say }), el('span', { className: 'cv-unit' }, ': 1'))));
   // the walls' quantities and the warnings
   const q = wallQuantities(info?.walls || []);
   if (q.n) out.push(el('div', { className: 'cv-props', 'data-wall-qty': '' },

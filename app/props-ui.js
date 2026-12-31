@@ -23,14 +23,14 @@ import { superProps } from './super-ui.js';
 import { junctionProps } from './junction-ui.js';   // 0.12 SU.1937c
 import { bearingBetween, setTangent, copyOf, translate, rotate } from './snap.js';
 import { slopeInput, sidesBlock } from './sides-ui.js';
-import { polyArea, pointInPoly } from './tin.js';
+import { pointInPoly } from './tin.js';
 import { cleanSides } from './sides.js';
 import { autoInverts, setPipeSlope, setPipeLength } from './pipes.js';
 import { editPoint } from './point-edit.js';
 import * as AD from './apply-draft.js';   // 0.15 FX.1088: pads and corridors wait for Apply
 import { applyBar } from './apply-draft-ui.js';
 import { editPad, applyPad, discardPad, editCorridor, applyCorridor, discardCorridor } from './apply-pc.js';
-import { cornerZ, hasCornerZ, setCornerZ, levelPad, edgeGrades, insertCorner, removeCorner, nearestSide } from './pad-edit.js';   // 0.10.1 #1970
+import { cornerZ, hasCornerZ, setCornerZ, levelPad, edgeGrades, insertCorner, removeCorner, nearestSide, padWhy, padArea, elevFits, coordFits, padZFits, MAX_ELEV, MAX_COORD } from './pad-edit.js';   // 0.10.1 #1970
 
 export function mountProps(ctx) {
   const { ui, secUi, flUi, drUi, seUi, pcUi, msUi, tvUi, skUi, abUi, stUi, swUi, rvUi, wmUi, tpUi, codesUi, ppUi, pprUi, fileStem, download, units, u, eg, graded, findAl, findPad, net, findStruct, findPipe, diaU, refresh, renderProps, numInput, row, gridRow, roRow, propGrid, numberSpan, showProfile, renderProfile, pviPickBtn, slopeCell, command, armPick, say } = ctx;   // ctx.hot(pt | null) rings a vertex on the plan (0.10.1 #1970)
@@ -424,6 +424,10 @@ export function mountProps(ctx) {
   }
 
   // ---- 0.9 WB.10 + WB.15 (a visitor's CivilCraft request): typed and picked coordinates, a tangent from two points, move / copy / rotate ----
+  /** A pad's elevation or coordinate out of range (pad-edit.js): the range on the status line, the box marked. */
+  const farZ = () => { say(t('cv.pad.err.z', { max: grouped(MAX_ELEV), u: u().short }), { untilChange: true }); return false; };
+  const farXY = () => { say(t('cv.pad.err.xy', { max: grouped(MAX_COORD), u: u().short }), { untilChange: true }); return false; };
+
   /** Easting / northing boxes for each vertex of a pad, parcel or feature line, each with a Pick button (snaps like the drawing tools). */
   function cornersBlock(kind, id) {
     const get = () => (kind === 'pad' ? ctx.project.state.pads : kind === 'parcel' ? ctx.project.state.parcels || [] : ctx.project.state.features || []).find((x) => x.id === id);
@@ -439,7 +443,7 @@ export function mountProps(ctx) {
       const own = Number.isFinite(q.z);
       const inp = numInput(fixed(cornerZ(o, i), 2).replace(/,/g, ''), (v) => {
         if (String(v).trim() === '') { if (!Number.isFinite(get()?.pts[i]?.z)) return true; swap(t('cv.undo.corner.zclear', { n: i + 1 }), (d) => setCornerZ(d, i, null)); return true; }
-        const z = num(v); if (z === null || Math.abs(z) >= 1e6) return false;
+        const z = num(v); if (!elevFits(z)) return farZ();
         if (get()?.pts[i]?.z === z) return true;
         swap(t('cv.undo.corner.z', { n: i + 1 }), (d) => setCornerZ(d, i, z));
       }, { label: t('cv.corner.z', { n: i + 1 }), width: '5rem' });
@@ -449,16 +453,16 @@ export function mountProps(ctx) {
     };
     const rowBtns = (i) => el('td', { className: 'cv-rowbtns' },
       el('button', { type: 'button', className: 'cv-x', 'data-cv-corner-add': String(i), title: t('cv.corner.add.after', { n: i + 1 }), 'aria-label': t('cv.corner.add.after', { n: i + 1 }), onclick: () => { if (swap(t('cv.undo.corner.add'), (d) => insertCorner(d, i, 0.5))) say(t('cv.corner.added', { n: i + 2 })); } }, el('i', { className: 'bi bi-plus-lg', 'aria-hidden': 'true' })),
-      el('button', { type: 'button', className: 'cv-x', 'data-cv-corner-del': String(i), title: t('cv.corner.remove', { n: i + 1 }), 'aria-label': t('cv.corner.remove', { n: i + 1 }), disabled: o.pts.length <= 3, onclick: () => { ctx.hot(null); if (swap(t('cv.undo.corner.remove', { n: i + 1 }), (d) => removeCorner(d, i))) say(t('cv.corner.removed', { n: i + 1 })); else say(t('cv.corner.three')); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })));
+      el('button', { type: 'button', className: 'cv-x', 'data-cv-corner-del': String(i), title: t('cv.corner.remove', { n: i + 1 }), 'aria-label': t('cv.corner.remove', { n: i + 1 }), disabled: o.pts.length <= 3, onclick: () => { ctx.hot(null); if (swap(t('cv.undo.corner.remove', { n: i + 1 }), (d) => removeCorner(d, i))) sayPad(id, t('cv.corner.removed', { n: i + 1 })); else say(t('cv.corner.three')); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })));
     const head = ['#', t('pt.props.easting'), t('pt.props.northing'), ...(pad ? [t('cv.corner.zhead') + ' (' + u().short + ')', ''] : [])];
     const out = [el('h3', { className: 'cv-h3' }, t('cv.corners.head')),
       el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table' + (pad ? ' cv-corner-table' : '') },
         el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { scope: 'col' }, h)))),
         el('tbody', {}, ...o.pts.map((q, i) => hotRow(el('tr', { 'data-cv-corner-row': String(i) },
           el('td', {}, String(i + 1)),
-          el('td', {}, numInput(fixed(q.x, 2), (v) => { const x = num(v); if (x === null) return false; move(i, x, get().pts[i].y); }, { label: t('cv.corner.e', { n: i + 1 }) })),
+          el('td', {}, numInput(fixed(q.x, 2), (v) => { const x = num(v); if (pad && !coordFits(x)) return farXY(); if (x === null) return false; move(i, x, get().pts[i].y); }, { label: t('cv.corner.e', { n: i + 1 }) })),
           el('td', {}, el('div', { className: 'cv-row' },
-            numInput(fixed(q.y, 2), (v) => { const y = num(v); if (y === null) return false; move(i, get().pts[i].x, y); }, { label: t('cv.corner.n', { n: i + 1 }) }),
+            numInput(fixed(q.y, 2), (v) => { const y = num(v); if (pad && !coordFits(y)) return farXY(); if (y === null) return false; move(i, get().pts[i].x, y); }, { label: t('cv.corner.n', { n: i + 1 }) }),
             ctx.pickBtn(t('cv.pick.corner', { n: i + 1 }), (pt) => move(i, pt.x, pt.y)))),
           ...(pad ? [zCell(q, i), rowBtns(i)] : [])), i))))),
       el('p', { className: 'cv-note' }, t('cv.corners.note'))];
@@ -470,7 +474,7 @@ export function mountProps(ctx) {
           if (s.u < 1e-6 || s.u > 1 - 1e-6) { say(t('cv.corner.add.onside')); return; }
           if (swap(t('cv.undo.corner.add'), (x) => insertCorner(x, s.k, s.u))) say(t('cv.corner.added', { n: s.k + 2 }));
         }) }, el('i', { className: 'bi bi-crosshair', 'aria-hidden': 'true' }), ' ', t('cv.corner.add')),
-        hasCornerZ(o) ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cv-corner-level': '', onclick: () => { if (swap(t('cv.undo.corner.level'), (d) => levelPad(d))) say(t('cv.corner.levelled')); } }, t('cv.corner.level')) : null));
+        hasCornerZ(o) ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cv-corner-level': '', onclick: () => { if (swap(t('cv.undo.corner.level'), (d) => levelPad(d))) sayPad(id, t('cv.corner.levelled')); } }, t('cv.corner.level')) : null));
       const g = edgeGrades(o);
       out.push(el('p', { className: 'cv-note', 'data-cv-corner-grades': '' }, hasCornerZ(o)
         ? t('cv.corner.grades', { list: g.map((x, k) => (k + 1) + '→' + (((k + 1) % o.pts.length) + 1) + ' ' + (x === null ? '—' : (Math.abs(x) < 5e-5 ? '0.00' : (x > 0 ? '+' : '−') + (Math.abs(x) * 100).toFixed(2)) + '%')).join(' · ') })
@@ -522,7 +526,7 @@ export function mountProps(ctx) {
       let nid = null;
       ctx.project.change(t(copy ? 'cv.undo.tx.copy' : how === 'move' ? 'cv.undo.tx.move' : 'cv.undo.tx.rotate', { name: o.name }), (st) => { nid = run(st[LIST]); });
       if (nid) { ctx.picked.clear(); ctx.sel = { kind, id: nid }; ctx.selPvi = -1; refresh(); }
-      say(t(copy ? 'cv.tx.copied' : how === 'move' ? 'cv.tx.moved' : 'cv.tx.rotated', { name: o.name }));
+      (kind === 'pad' ? (msg) => sayPad(nid || id, msg) : say)(t(copy ? 'cv.tx.copied' : how === 'move' ? 'cv.tx.moved' : 'cv.tx.rotated', { name: o.name }));
     };
     const btn = (key, fn, attr) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', ...attr, onclick: fn }, t(key));
     return el('div', { 'data-cv-transform': kind }, el('h3', { className: 'cv-h3' }, t('cv.tx.head')),
@@ -556,13 +560,16 @@ export function mountProps(ctx) {
       el('p', { className: 'cv-note' }, t('cv.pad.lines.note')));
   }
 
+  /** A status line about a pad, followed by what now keeps it out of the proposed surface. The problem goes at the next change: it may be untrue by then. */
+  const sayPad = (id, msg) => { const why = padWhy(graded(), id); if (why) say(msg + ' ' + why, { untilChange: true }); else say(msg); };
+  let told = {};   // the pad shown last and the grading it was shown with
   function padProps(d0) {
     const d = AD.working(d0);   // 0.15 FX.1088: the pad as it is being edited (changes waiting for Apply over the applied pad)
     const auto = () => !!ctx.autoApply?.();
     ui.propsH.textContent = t('cv.pad');
     const out = [], U = u();
     const padName = (v) => { ctx.project.change(t('cv.undo.pad.rename'), () => { findPad(d.id).name = v.trim().slice(0, 120) || t('cv.pad'); }, { keys: ctx.project.keysOf('pads', d.id) }); };
-    const padZ = (v) => { const x = Number(v); if (!Number.isFinite(x) || v === '') return false; editPad(ctx.project, d.id, t('cv.undo.pad.z'), (p) => {
+    const padZ = (v) => { const x = Number(v); if (String(v).trim() === '' || !padZFits(d, x)) return farZ(); editPad(ctx.project, d.id, t('cv.undo.pad.z'), (p) => {
       // 0.12 FX.483 (#2116): the whole pad moves. Corners that carry their own elevation (the corner table, a ramp) rise or fall by the
       // same amount; before, only the pad's single elevation changed, so a ramp did not move and its 3D outline left the surface
       const dz = x - Number(p.z);
@@ -570,12 +577,12 @@ export function mountProps(ctx) {
       if (Number.isFinite(dz) && dz !== 0) for (const q of p.pts) if (Number.isFinite(q.z)) q.z += dz;
     }, { auto: auto() }); };   // 0.15 FX.1088: waits for Apply
     // 0.7.1 71.22: slopes typed as 3, 3:1, 33% or 18.4° (sides-ui.js slopeInput)
-    const cut = slopeInput(numInput, d.cut, (x) => { editPad(ctx.project, d.id, t('fl.props.cut'), (p) => { p.cut = x; }, { auto: auto() }); }, { id: 'cv-pad-cut', label: t('fl.props.cut') });
-    const fill = slopeInput(numInput, d.fill, (x) => { editPad(ctx.project, d.id, t('fl.props.fill'), (p) => { p.fill = x; }, { auto: auto() }); }, { id: 'cv-pad-fill', label: t('fl.props.fill') });
+    const cut = slopeInput(numInput, d.cut, (x) => { editPad(ctx.project, d.id, t('fl.props.cut'), (p) => { p.cut = x; }, { auto: auto() }); }, { id: 'cv-pad-cut', label: t('fl.props.cut'), say });
+    const fill = slopeInput(numInput, d.fill, (x) => { editPad(ctx.project, d.id, t('fl.props.fill'), (p) => { p.fill = x; }, { auto: auto() }); }, { id: 'cv-pad-fill', label: t('fl.props.fill'), say });
     if (window.ccPropGrid) {
       const C = t('cv.pad');
       out.push(propGrid('pad', C, [gridRow('name', C, t('fl.props.name'), d.name, { maxLength: 120 }), gridRow('z', C, t('pt.props.elev') + ' (' + U.short + ')', fixed(Number(d.z), 2)),
-        roRow('area', C, t('cv.pad.area'), areaText(Math.abs(polyArea(d.pts)), units())), roRow('corners', C, t('dr.c.corners'), d.pts.length)],
+        roRow('area', C, t('cv.pad.area'), areaText(padArea(d), units())), roRow('corners', C, t('dr.c.corners'), d.pts.length)],
       { name: { fn: padName }, z: { fn: padZ, calc: true } }),
       el('div', { className: 'cv-props' },   // the slopes keep slopeInput's own reader (3, 3:1, 33%, 18.4°)
         ...row(t('fl.props.cut'), el('div', { className: 'cv-row' }, cut, el('span', { className: 'cv-unit' }, ': 1 (H:V)')), 'cv-pad-cut'),
@@ -589,23 +596,27 @@ export function mountProps(ctx) {
         ...row(t('pt.props.elev'), el('div', { className: 'cv-row' }, z, el('span', { className: 'cv-unit' }, U.short)), 'cv-pad-z'),
         ...row(t('fl.props.cut'), el('div', { className: 'cv-row' }, cut, el('span', { className: 'cv-unit' }, ': 1 (H:V)')), 'cv-pad-cut'),
         ...row(t('fl.props.fill'), el('div', { className: 'cv-row' }, fill, el('span', { className: 'cv-unit' }, ': 1 (H:V)')), 'cv-pad-fill'),
-        ...row(t('cv.pad.area'), areaText(Math.abs(polyArea(d.pts)), units())),
+        ...row(t('cv.pad.area'), areaText(padArea(d), units())),
         ...row(t('dr.c.corners'), String(d.pts.length))));
     }
     // s-3037: element styles of the pad's top, daylight and wall lines (drawn at once: nothing to re-grade)
     out.push(styleControls(el, ctx.project.state, d, [{ key: 'es', label: t('es.pad.top'), types: ['Pad top'] }, { key: 'esDay', label: t('es.pad.day'), types: ['Pad daylight'] }, { key: 'esWall', label: t('es.pad.wall'), types: ['Pad wall'] }],
       (label, fn) => ctx.project.change(label, () => { const p = findPad(d.id); fn(p); if (p.pend) fn(p.pend); }, { keys: ctx.project.keysOf('pads', d.id) }), 'pad-es'));
     out.push(...applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: [d0], key: 'pad-' + d.id, missing: () => [],   // 0.15 FX.1088: one re-grade, one undo step, for everything waiting on this pad
-      apply: () => { applyPad(ctx.project, d.id, t('ap.undo.pad')); say(t('ap.applied', { names: d.name })); },
+      apply: () => { applyPad(ctx.project, d.id, t('ap.undo.pad')); sayPad(d.id, t('ap.applied', { names: d.name })); },
       discard: () => { discardPad(ctx.project, d.id, t('ap.undo.discard')); say(t('ap.discarded')); } }));
-    const gp = graded().items?.find((x) => x.id === d.id);
+    // graded again with this pad selected (a corner typed or dragged, a change applied at once, Undo): its problem goes to the status line, not only into Earthwork
+    const g = graded(), why = told.id === d.id && told.g !== g ? padWhy(g, d.id) : '';
+    told = { id: d.id, g };
+    if (why) say(t('cv.ew.problem', { name: d.name, problem: why }), { untilChange: true });
+    const gp = g.items?.find((x) => x.id === d.id);
     if (gp && !gp.problems.length) {
       const cutN = gp.rays.filter((r) => r.kind === 'cut').length, fillN = gp.rays.filter((r) => r.kind === 'fill').length;
       out.push(el('p', { className: 'cv-note' }, t('cv.pad.daylight', { n: gp.rays.length, cut: cutN, fill: fillN, d: fixed(Math.max(...gp.rays.map((r) => r.d)), 2), u: U.short })));
     }
     // 0.7.1 71.22: each side its own slopes or a retaining wall, the walls' quantities and warnings
     out.push(...sidesBlock({ el, numInput: (...x) => numInput(...x), units: units(), n: d.pts.length, sides: d.sides, cut: Number(d.cut), fill: Number(d.fill), info: gp,
-      change: (label, sides) => editPad(ctx.project, d.id, label, (p) => { const c = cleanSides(sides, units(), p.pts.length); if (c) p.sides = c; else delete p.sides; }, { auto: auto() }), idp: 'cv-pad-sd' }));
+      change: (label, sides) => editPad(ctx.project, d.id, label, (p) => { const c = cleanSides(sides, units(), p.pts.length); if (c) p.sides = c; else delete p.sides; }, { auto: auto() }), idp: 'cv-pad-sd', say }));
     out.push(...ctx.mgUi.objectBlock(d.id));   // 0.12 #2167: its merge order and clip boundaries
     out.push(cornersBlock('pad', d.id), padLinesBlock(d), transformBlock('pad', d.id));   // 0.9 WB.10 / WB.15 · 0.10.1 #1970
     out.push(volumeBlock());

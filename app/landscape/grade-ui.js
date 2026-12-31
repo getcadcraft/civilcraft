@@ -203,8 +203,8 @@ export function createGradeUi(ctx, { edit, LS, U }) {
     if (g.kind === 'berm') num(t('ls.gr.f.height', { u: uLen() }), 'cv-gr-h', g.height, (n) => { if (!(n > 0)) return false; put(t('ls.gr.undo.height'), (x) => { x.height = n; }); });
     if (g.kind === 'platform' || g.kind === 'berm') {
       // 0.7.1 71.22: typed as 3, 3:1, 33% or 18.4°
-      fields.push(el('label', { for: 'cv-gr-cut' }, t('ls.gr.f.cut')), slopeInput(ctx.numInput, g.cut, (n) => { put(t('ls.gr.undo.slopes'), (x) => { x.cut = n; }); }, { id: 'cv-gr-cut', label: t('ls.gr.f.cut') }));
-      fields.push(el('label', { for: 'cv-gr-fill' }, t('ls.gr.f.fill')), slopeInput(ctx.numInput, g.fill, (n) => { put(t('ls.gr.undo.slopes'), (x) => { x.fill = n; }); }, { id: 'cv-gr-fill', label: t('ls.gr.f.fill') }));
+      fields.push(el('label', { for: 'cv-gr-cut' }, t('ls.gr.f.cut')), slopeInput(ctx.numInput, g.cut, (n) => { put(t('ls.gr.undo.slopes'), (x) => { x.cut = n; }); }, { id: 'cv-gr-cut', label: t('ls.gr.f.cut'), say: ctx.say }));
+      fields.push(el('label', { for: 'cv-gr-fill' }, t('ls.gr.f.fill')), slopeInput(ctx.numInput, g.fill, (n) => { put(t('ls.gr.undo.slopes'), (x) => { x.fill = n; }); }, { id: 'cv-gr-fill', label: t('ls.gr.f.fill'), say: ctx.say }));
     }
     if (g.kind === 'swale') {
       num(t('ls.gr.f.depth', { u: uLen() }), 'cv-gr-depth', g.depth, (n) => { if (!(n > 0)) return false; put(t('ls.gr.undo.swale'), (x) => { x.depth = n; }); });
@@ -237,7 +237,7 @@ export function createGradeUi(ctx, { edit, LS, U }) {
     if (g.kind === 'platform' || g.kind === 'berm') {   // 0.7.1 71.22: each side its own slopes or a retaining wall
       const info = P().graded().items?.find((x) => x.id === g.id);
       out.push(...sidesBlock({ el, numInput: ctx.numInput, units: U(), n: g.pts.length, sides: g.sides, cut: g.cut, fill: g.fill, info,
-        change: (label, sides) => put(label, (x) => { const c = cleanSides(sides, U(), x.pts.length); if (c) x.sides = c; else delete x.sides; }), idp: 'cv-gr-sd' }));
+        change: (label, sides) => put(label, (x) => { const c = cleanSides(sides, U(), x.pts.length); if (c) x.sides = c; else delete x.sides; }), idp: 'cv-gr-sd', say: ctx.say }));
     }
     const probs = problemsOf(g.id);
     if (probs.length) out.push(el('p', { className: 'cv-report is-error', 'data-ls-gr-problems': '' }, probs.join(' ')));

@@ -16,9 +16,23 @@
  *       end carries one; the new side keeps side k's settings
  *   removeCorner(pad, k) → pad' | null (a pad keeps at least 3 corners); the side before it runs on to the next corner
  *   nearestSide(pad, x, y) → { k, u, x, y, d }   the side closest to a plan point
+ *   padWhy(graded, id) → what keeps the pad out of the proposed surface, in the words the Earthwork part shows ('' when it grades);
+ *       graded = project.graded()
+ *   padArea(pad) → its plan area, worked out from the first corner (from whole survey coordinates it can be a few tenths off)
+ *   elevFits(z), coordFits(v), padZFits(pad, z) → what the boxes take: see MAX_ELEV and MAX_COORD
  */
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** Elevations stay below this: a project file drops a corner's elevation from here up when it is opened again (project.js). */
+export const MAX_ELEV = 1e6;
+/** Eastings and northings stay below this (real grids do, zone number included: up to about 65,000,000). The grading takes an outline's area from products of
+ *  whole coordinates: below it that is a few square units off at worst and a pad grades as it does near 0, at ten times this a 10 × 10 pad has "no area" and is refused. */
+export const MAX_COORD = 1e8;
+export const elevFits = (z) => fin(z) && Math.abs(z) < MAX_ELEV;
+export const coordFits = (v) => fin(v) && Math.abs(v) < MAX_COORD;
+/** The pad raised to z, the corners with their own elevation by as much (Properties › Elevation): does all of it fit? */
+export const padZFits = (pad, z) => elevFits(z) && pad.pts.every((p) => !fin(p.z) || elevFits(p.z + z - Number(pad.z)));
 
 export const cornerZ = (pad, i) => (fin(pad?.pts?.[i]?.z) ? pad.pts[i].z : Number(pad?.z));
 export const hasCornerZ = (pad) => !!pad?.pts?.some((p) => fin(p.z));
@@ -67,6 +81,18 @@ export function removeCorner(pad, k) {
   while (edges.length < n) edges.push(null);
   edges.splice(k, 1);   // the side that started at the corner goes; the one before it now reaches the next corner
   return { ...pad, pts, ...withEdges(pad, edges) };
+}
+
+export function padArea(pad) {
+  const P = pad?.pts || [], o = P[0];
+  let a = 0;
+  for (let i = 1; i + 1 < P.length; i++) a += (P[i].x - o.x) * (P[i + 1].y - o.y) - (P[i + 1].x - o.x) * (P[i].y - o.y);
+  return Math.abs(a) / 2;
+}
+
+export function padWhy(graded, id) {
+  const i = (graded?.items || []).findIndex((x) => x.id === id);
+  return (graded?.report?.items?.[i]?.problems || []).join(' ');
 }
 
 export function nearestSide(pad, x, y) {
