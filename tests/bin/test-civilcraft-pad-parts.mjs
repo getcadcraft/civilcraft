@@ -84,6 +84,8 @@ for (const [what, pts, after] of [['a pad that grades', SQUARE, ['mg.head', 'tn.
   same(j.under(has('data-cv-tx-rotate')), 'Move, copy and rotate', '... and Rotate');
   same(j.under(pts === SQUARE ? has('data-vol-cut') : (n) => /^Pad 1: The pad outline crosses itself/.test(n.textContent)), 'Earthwork', pts === SQUARE ? 'Cut is under Earthwork' : 'what is wrong with the pad is under Earthwork');
   same(j.under(del), null, 'Delete stands above the first heading: no fold hides it');
+  const at = (test) => j.ui.props.children.findIndex((n) => test(n) || n.all().some(test));
+  ok(at(del) >= 0 && at(del) < at(has('data-ap')), '... and above the Apply bar, which gets shorter when Apply is pressed: Delete does not move up under the pointer', [at(del), at(has('data-ap'))]);
   ok(!j.ui.props.children.some((n) => n.all().some((x) => x.matches(HEAD))), 'no heading is left inside a box');
   const btn = j.ui.props.all().filter(del);
   btn.forEach((b) => (b.on.click || []).forEach((f) => f()));
