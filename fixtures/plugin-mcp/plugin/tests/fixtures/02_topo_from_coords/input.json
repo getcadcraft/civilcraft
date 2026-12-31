@@ -1,0 +1,6 @@
+{
+  "pointsFile": "~/Documents/ArtCraft/Agents/points.csv",
+  "units": "m",
+  "crs": "EPSG:32646",
+  "smooth": 0
+}

@@ -1,0 +1,4 @@
+[
+  { "name": "mandalay-metric", "description": "Metric survey of 001_road_to_mandalay", "params": { "units": "m", "crs": "EPSG:32646", "smooth": 1 } },
+  { "name": "imperial-default", "description": "Feet survey", "params": { "units": "ft", "smooth": 0 } }
+]
