@@ -30,6 +30,9 @@ if (!LAYERS.some((l) => l.name === 'C-GRAD-WALL')) LAYERS.push({ name: 'C-GRAD-W
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 export const MAX_SLOPE_H = 100;
+/** The steepest slope a box takes (a file keeps what it holds). Points closer than 0.0001 in plan are one point on a surface (tin.js SNAP), and a slope of H : 1
+ *  that is dz high ends H × dz out: from 0.01 : 1 every height of 0.01 and more is graded right; a steeper one is lost, the pad's edge drops to the ground and the volumes are wrong. */
+export const MIN_SLOPE_H = 0.01;
 
 export function sideDefaults(units) {
   const m = units === 'm';

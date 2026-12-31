@@ -29,8 +29,8 @@ The pad outline must not cross itself ("The pad outline crosses itself.").
 With the pad selected, the right panel shows **Pad**:
 
 1. **Name**.
-2. **Elevation**: the pad's flat elevation. If corners carry their own elevations (the corner table, or a ramp), changing it raises or lowers the whole pad: every corner moves by the same amount.
-3. **Cut slope** and **Fill slope**, as H:V (2 means 2 : 1). Both must be more than 0.
+2. **Elevation**: the pad's flat elevation. If corners carry their own elevations (the corner table, or a ramp), changing it raises or lowers the whole pad: every corner moves by the same amount. A pad and its corners lie between -1,000,000 and 1,000,000.
+3. **Cut slope** and **Fill slope**, as H:V (2 means 2 : 1), from 0.01 to 100. For a vertical side use a retaining wall (below).
 4. **Pad area** and **Corners** are shown for reference.
 
 Press {{key:Enter}} after each value. The daylight line, the proposed surface and the volumes update at once.
@@ -50,7 +50,7 @@ Under **Sides and retaining walls** in the Properties of a pad, a platform or a 
 
 - **All sides**: **Sloped** uses the cut and fill slopes above on every side; **Vertical: retaining walls** puts a wall on every side.
 - Per side: **Slopes above**, **Its own slopes** (type a cut and a fill slope for that side) or **Vertical (retaining wall)**.
-- Type a slope as `3` or `3:1` (horizontal to 1 vertical), `33%` or `18.4°`; it is shown as H:1. The pad's own **Cut slope** and **Fill slope** take the same.
+- Type a slope as `3` or `3:1` (horizontal to 1 vertical), `33%` or `18.4°`, from 0.01 to 100 to 1; it is shown as H:1. The pad's own **Cut slope** and **Fill slope** take the same.
 - A vertical side has no embankment: a retaining wall runs along the edge, from the pad down to the existing ground (in fill) or from the ground down to the pad (in cut). **Wall thickness** (0.3 m or 1 ft to start with) is how far the ground steps from the pad edge to the existing ground; it can be 0.001 to 100. Cut and fill volumes leave out the embankment that side no longer has.
 - Where a wall meets a sloped side, the slope wraps round the end of the wall; two walls meet in a miter.
 - Under the fields: the walls' length, exposed face (height × length), tallest and average height.
@@ -61,7 +61,7 @@ The plan draws each wall's outer face with short ticks across it and its height 
 
 ## Move corners
 
-Select the pad, then drag a square grip at a corner. Each drag is one undo step. Adding or removing a corner is not available yet: delete the pad and draw it again.
+Select the pad, then drag a square grip at a corner. Each drag is one undo step. An easting or northing typed in the **Corners** table lies between -100,000,000 and 100,000,000. Adding or removing a corner is not available yet: delete the pad and draw it again.
 
 ## When it does not grade
 
