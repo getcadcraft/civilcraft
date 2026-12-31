@@ -9,6 +9,7 @@
  *   - two-point placement: scale, rotation and shift recovered exactly; the picked points land on their targets.
  *   - contours → TIN: every contour vertex keeps its elevation; a planar slope is exact; contours of a parabolic hill and ridge:
  *     the flat-triangle fix cuts the error against the true surface (numbers printed with --verbose).
+ *   - ground found in blocks: the same answer as one grid over the whole box, on made-up scenes; a road corridor whose box is too large for one grid.
  *   node bin/test-civilcraft-ground.mjs [--build dev|x.y] [--verbose]
  */
 import fs from 'node:fs';
@@ -218,6 +219,69 @@ section('SU.935: ground from a drone point cloud (testfiles/generated/drone-surv
   ok(GC.classifyGround([], { cell: 1 }).ground.length === 0, 'an empty cloud gives nothing');
   let threw = false; try { GC.classifyGround([{ x: 0, y: 0, z: 0 }, { x: 1e9, y: 1e9, z: 0 }], { cell: 1 }); } catch (e) { threw = e.code === 'cells'; }
   ok(threw, 'a cell size that would need more cells than allowed is refused with a code');
+}
+
+section('SU.935: only the cells near points are worked on');
+{
+  /** The method written out on one grid over the whole box, as it was up to 0.17: every empty cell filled breadth-first, every window searched cell by cell. */
+  const oneGrid = (points, { cell, maxObject = cell * 20, slope = 0.3, initialHeight: h0 = cell * 0.3, maxHeight = cell * 6 }) => {
+    const minX = Math.min(...points.map((p) => p.x)), minY = Math.min(...points.map((p) => p.y)), at = (p) => [Math.floor((p.x - minX) / cell), Math.floor((p.y - minY) / cell)];
+    const nx = Math.max(...points.map((p) => at(p)[0])) + 1, ny = Math.max(...points.map((p) => at(p)[1])) + 1, N = nx * ny, pick = new Array(N).fill(null);
+    for (const p of points) { const [i, j] = at(p), c = j * nx + i; if (!pick[c] || p.z < pick[c].z) pick[c] = p; }
+    const inside = (i, j) => i >= 0 && i < nx && j >= 0 && j < ny;
+    const stray = pick.map((p, c) => {
+      if (!p) return false;
+      const nb = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && inside(c % nx + i, Math.floor(c / nx) + j)) { const q = pick[c + j * nx + i]; if (q) nb.push(q.z); }
+      nb.sort((a, b) => a - b);
+      return nb.length >= 4 && (nb[(nb.length - 1) >> 1] + nb[nb.length >> 1]) / 2 - p.z > slope * cell * 3 + 3 * h0;
+    });
+    let z = new Array(N), queue = [];
+    pick.forEach((p, c) => { if (p && !stray[c]) { z[c] = p.z; queue.push(c); } });
+    for (let q = 0; q < queue.length; q++) { const c = queue[q], i = c % nx, j = (c - i) / nx; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (inside(i + a, j + b) && z[c + b * nx + a] === undefined) { z[c + b * nx + a] = z[c]; queue.push(c + b * nx + a); } }
+    const over = (src, r, f) => { const pass = (s, along) => s.map((_, c) => { const i = c % nx, j = (c - i) / nx; let v = s[c]; for (let d = -r; d <= r; d++) if (along ? inside(i + d, j) : inside(i, j + d)) v = f(v, s[c + (along ? d : d * nx)]); return v; }); return pass(pass(src, true), false); };
+    const object = new Array(N).fill(false), windows = [];
+    for (let k = 1, prev = 1; ; k++) {
+      const w = 2 ** k + 1, opened = over(over(z, (w - 1) / 2, Math.min), (w - 1) / 2, Math.max), dh = Math.min(maxHeight, slope * (w - prev) * cell + h0);
+      windows.push(w); z.forEach((v, c) => { if (pick[c] && !stray[c] && v - opened[c] > dh) object[c] = true; });
+      z = opened; prev = w;
+      if (w * cell >= maxObject || w > Math.max(nx, ny)) break;
+    }
+    const cells = pick.filter(Boolean).length, lowNoise = stray.filter(Boolean).length, objects = object.filter(Boolean).length;
+    return { ground: pick.filter((p, c) => p && !stray[c] && !object[c]), windows, counts: { points: points.length, cells, ground: cells - lowNoise - objects, objects, lowNoise, filled: N - cells } };
+  };
+  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const SHAPES = { full: () => true, holes: (i, j) => (Math.floor(i / 17) + Math.floor(j / 11)) % 3 > 0, corridor: (i, j) => Math.abs(i - 1.3 * j) < 6, scattered: () => rnd() < 0.02, islands: (i, j) => (i % 70 < 12 && j % 60 < 9) || (i > 150 && j < 4) };
+  let forced = 0, objects = 0, strays = 0;
+  for (const [name, holds] of Object.entries(SHAPES)) for (const [cell, size, W, H] of [[0.5, 4, 190, 120], [2, 40, 170, 130], [3.28084, 16, 60, 230]]) {
+    const pts = [];
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      if (!holds(i, j) || rnd() < 0.05) continue;
+      const building = i % 45 > 30 && j % 40 > 28, u = rnd(), z = 100 + 0.12 * i * cell + 2 * Math.sin(j / 15) + (building ? 9 : 0) + (u < 0.03 ? 3 + 6 * rnd() : u < 0.035 ? -8 - 20 * rnd() : 0);
+      for (let k = u > 0.9 ? 2 : 1; k; k--) pts.push({ x: 5e5 + (i + rnd()) * cell, y: -4e6 + (j + rnd()) * cell, z: z + k });
+    }
+    const want = oneGrid(pts, { cell, maxObject: size }), pack = (r) => JSON.stringify([r.ground, r.counts, r.windows]);
+    ok(pack(GC.classifyGround(pts, { cell, maxObject: size })) === pack(want), `${name}, ${cell} cells, object ${size}: the same points in the same order, counts and windows`);
+    objects += want.counts.objects; strays += want.counts.lowNoise;
+    // small blocks only: a block may not hold the whole box
+    const most = Math.floor((want.counts.cells + want.counts.filled) * 0.8);
+    try { ok(pack(GC.classifyGround(pts, { cell, maxObject: size, maxCells: most, maxWork: Infinity })) === pack(want), `${name}, ${cell} cells, object ${size}: ... and in blocks`); forced++; } catch (e) { if (e.code !== 'cells') throw e; }
+  }
+  ok(forced >= 6 && objects > 5000 && strays > 100, `the scenes hold objects and strays, and ${forced} were worked in blocks (${objects} objects, ${strays} strays)`);
+
+  // a road corridor 21 cells wide, corner to corner of a box of 4,600 × 4,600 = 21 million cells (the limit for one grid is 20 million), rising 1 cm a cell each way;
+  // every 500 cells a block of 6 × 6 cells stands 8 m high: 9 of them
+  const road = [];
+  for (let i = 0; i < 4600; i++) for (let j = Math.max(0, i - 10); j <= Math.min(4599, i + 10); j++) road.push({ x: 2 * i + 1, y: 2 * j + 1, z: 100 + 0.01 * (i + j) + (i % 500 >= 100 && i % 500 < 106 && j - i >= -3 && j - i < 3 ? 8 : 0) });
+  let r = null; try { r = GC.classifyGround(road, { cell: 2 }); } catch (e) { r = { ground: [], counts: {}, why: e.message }; }
+  ok(r.counts.objects === 9 * 36 && r.counts.ground === road.length - 9 * 36 && r.ground.every((p) => Math.abs(p.z - 100 - 0.01 * ((p.x - 1) / 2 + (p.y - 1) / 2)) < 1e-9), `a corridor in a box of 21 million cells: the 9 blocks are taken out, the road stays (${r.why || r.counts.objects + ' cells taken out'})`);
+  const far = GC.classifyGround([...road.slice(0, 2000), { x: 4e6, y: 3e6, z: 50 }], { cell: 2 });
+  ok(far.counts.cells === 2001 && far.counts.ground > 1900, 'one point 5,000 km away does not stop the rest');
+
+  // what is refused names a round spacing that does: 100 × 100 single points 200 cells apart; at most a million cells in all
+  const thin = [...Array(1e4)].map((_, i) => ({ x: 100 * (i % 100), y: 100 * Math.floor(i / 100), z: 0 })), limits = { maxCells: 2e5, maxWork: 1e6 };
+  let e = null; try { GC.classifyGround(thin, { cell: 0.5, ...limits }); } catch (x) { e = x; }
+  ok(e?.code === 'cells' && e.fits > 0.5, 'points too far apart for the spacing are refused, with a spacing that would do (' + e?.fits + ')');
+  ok(GC.classifyGround(thin, { cell: e.fits, ...limits }).counts.ground === 1e4, '... and it does');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
