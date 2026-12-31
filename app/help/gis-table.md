@@ -37,7 +37,7 @@ Writes a value into every row (or only the selected rows) from the row's other f
 
 A result that cannot be stored in the field's type (text in a number field) is left empty and counted in the message. Dividing by zero gives an empty value. For example `round($area / 43560, 2)` writes acres from square feet.
 
-A number kept as text keeps its decimal comma: write a text field into a number field, with the field's name as the whole expression, and `1,5` becomes 1.5. Commas in groups of three (`1,250,400.25`) or in India's groups (`12,34,567`) are thousands; a single group such as `1,200` is 1200, or 1.2 where CivilCraft's language writes a decimal comma. A text with any other comma, such as `1,2,3` or `1.234,5`, is not read as a number: the row is left empty and counted. In a sum or in `num(x)`, a text with a comma gives an empty value, so write it into a number field first.
+A number kept as text keeps its decimal comma: write a text field into a number field, with the field's name as the whole expression, and `1,5` becomes 1.5. Commas in groups of three (`1,250,400.25`) or in India's groups (`12,34,567`) are thousands; a single group such as `1,200` is 1200, or 1.2 where CivilCraft's language writes a decimal comma. A text with any other comma, such as `1,2,3` or `1.234,5`, is not read as a number: the row is left empty and counted. When the data was written the other way, say so in the expression: `replace(HEIGHT, ',', '.')` makes every comma a decimal point (`101,523` is 101.523), and `replace(HEIGHT, ',', '')` drops them all as thousands marks. In a sum or in `num(x)`, a text with a comma gives an empty value, so write it into a number field first.
 
 ## Export
 

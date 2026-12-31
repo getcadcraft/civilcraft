@@ -168,6 +168,8 @@ section('table: cells, fields, calculator, CSV (pure)');
   const W = { name: 'W', geom: 'pt', fields: [{ name: 'Txt', type: 'text' }, { name: 'V', type: 'number' }], features: ['1,5', '1,234.5', '1.234,5', '1,234', '2.5', null, 'n/a'].map((s, i) => ({ g: { t: 'pt', c: [i, 0] }, p: rec({ Txt: s, V: 7 }) })) };
   const c8 = T.calculate(W, 'V', 'Txt'); eq([c8.features.map((f) => f.p.V), c8.nulls], [[1.5, 1234.5, null, 1234, 2.5, null, null], 2], 'a text field into a number field: 1,5 is 1.5 (it was 15); 1.234,5 and n/a are left empty and counted');
   eq(T.calculate(W, 'V', 'Txt', null, true).features.map((f) => f.p.V), [1.5, 1234.5, null, 1.234, 2.5, null, null], '... and 1,234 is 1.234 where the language writes a decimal comma');
+  eq([false, true].map((c) => T.calculate(W, 'V', "replace(Txt, ',', '.')", [0, 3], c).features.map((f) => f.p.V)), Array(2).fill([1.5, 7, 7, 1.234, 7, 7, 7]), '... and replace(Txt, \',\', \'.\') makes the comma a decimal point in every language');
+  eq([false, true].map((c) => T.calculate(W, 'V', "replace(Txt, ',', '')", [1, 3], c).features.map((f) => f.p.V)), Array(2).fill([7, 1234.5, 7, 1234, 7, 7, 7]), '... and replace(Txt, \',\', \'\') drops it as a thousands mark in every language');
   eq(T.calculate(L, 'N', 'N / 0').features.map((f) => f.p.N), [null, null, null, null, null], 'division by zero is empty, not Infinity');
   eq(T.calculate(L, 'N', 'process.exit(1)').error.code, 'field', 'a call to anything that is not in the function table is "no field called process.exit"');
   eq(T.calculate(L, 'N', 'round(1,2,3)').error.code, 'args', 'a function with the wrong number of values is refused');
