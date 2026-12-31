@@ -55,6 +55,17 @@ near(I.isd({ speed: 60, gap: 7.5 }), 125.1, 0.05, 'ISD 60 km/h 7.5 s'); near(I.i
   near(gap.quantities.length.edge, 2 * 100, 1e-9, 'breaks at the intersection are left unpainted');
   const e = r.items.find((q) => q.kind === 'edge' && q.tag === 'L'); near(e.pts[0].y, 7.2, 1e-9, 'left edge line at 2 lanes');
 }
+{   // striping on a curved road: a quarter turn to the left, radius 100 m, edges 7.2 m either side, unpainted from 70 to 90 m along the centerline
+  const at = (a, r = 100) => ({ x: r * Math.sin(a), y: 100 - r * Math.cos(a) }), line = Array.from({ length: 401 }, (_, i) => at((Math.PI / 2) * (i / 400))), sta = (p) => 100 * Math.atan2(p.x, 100 - p.y);
+  const s = I.stripe(line, { lanesLeft: 2, lanesRight: 2, laneWidth: 3.6, centre: 'none', edge: true, breaks: [{ from: 70, to: 90 }] });
+  for (const [tag, r] of [['L', 92.8], ['R', 107.2]]) {
+    const e = s.items.filter((q) => q.kind === 'edge' && q.tag === tag), ends = [e[0].pts[0], e[0].pts.at(-1), e[1].pts[0], e[1].pts.at(-1)].map(sta);
+    [0, 70, 90, 50 * Math.PI].forEach((want, i) => near(ends[i], want, 0.3, tag + ' edge line: painted end ' + (i + 1) + ' stands beside the centerline distance'));
+    near(e.reduce((n, q) => n + q.pts.slice(1).reduce((m, p, i) => m + Math.hypot(p.x - q.pts[i].x, p.y - q.pts[i].y), 0), 0), r * (Math.PI / 2 - 0.2), 0.3, tag + ' edge line: its own length on the curve');
+  }
+  const corner = I.stripe([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], { lanesLeft: 1, lanesRight: 1, laneWidth: 5, centre: 'none', edge: true, breaks: [{ from: 40, to: 60 }] }).items.filter((q) => q.kind === 'edge');
+  ok(corner.filter((q) => Math.abs(q.pts.at(-1).x - 40) < 1e-9).length === 2 && corner.filter((q) => Math.abs(q.pts[0].x - 60) < 1e-9).length === 2, 'a gap before a sharp bend is square across the road');
+}
 {
   const cw = I.crosswalk({ x: 0, y: 0 }, { x: 0, y: 1 }, 7.2, { style: 'continental', bar: 0.4, gap: 0.6, length: 3 });
   ok(cw.length === Math.floor((7.2 + 0.6) / 1.0), 'continental bar count'); ok(I.crosswalk({ x: 0, y: 0 }, { x: 0, y: 1 }, 7.2, { style: 'ladder' }).length === 2, 'ladder has two long bars');

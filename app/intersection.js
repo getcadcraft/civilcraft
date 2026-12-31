@@ -157,6 +157,16 @@ export function offsetLine(line, d) {
   }
   return out;
 }
+/** The distance along `base` (offsetLine of `line`) of the place square across from the distance s along `line`: on a curve the two differ. */
+function beside(line, base, s) {
+  let run = 0, at = 0;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const L = len(sub(line[i + 1], line[i])), l = len(sub(base[i + 1], base[i]));
+    if (s <= run + L || i + 2 === line.length) { const d = unit(sub(line[i + 1], line[i])), p = { x: line[i].x + d.x * (s - run), y: line[i].y + d.y * (s - run) }; return at + Math.max(0, Math.min(l, dot(sub(p, base[i]), unit(sub(base[i + 1], base[i]))))); }
+    run += L; at += l;
+  }
+  return 0;
+}
 /** Cut a polyline into [from, to] (distances along it). */
 export function sliceLine(line, from, to) {
   const out = []; let run = 0;
@@ -202,7 +212,8 @@ export function stripe(line, plan) {
   if (at < total) spans.push([at, total]);
   const emit = (kind, off, tag = '') => {
     const m = mk(kind), base = off === 0 ? line : offsetLine(line, off);
-    for (const [s, e] of spans) {
+    for (const [s0, e0] of spans) {
+      const s = off === 0 ? s0 : beside(line, base, s0), e = off === 0 ? e0 : beside(line, base, e0);   // spans are distances along the centerline
       if (m.dashed) for (const seg of dashSegments(base, { dash: m.dash, gap: m.gap, from: s, to: e })) items.push({ kind, tag, pts: seg, width: m.width, colour: m.colour, dashed: true });
       else { const seg = sliceLine(base, s, e); if (seg.length > 1) items.push({ kind, tag, pts: seg, width: m.width, colour: m.colour, dashed: false }); }
     }

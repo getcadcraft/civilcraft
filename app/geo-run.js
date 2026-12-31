@@ -88,11 +88,12 @@ export function runJunction(j, units, { obstacles = [] } = {}) {
   const k = toM(units), legs = j.legs.map((l) => ({ bearing: l.bearing * D2R, halfWidth: l.halfWidth, length: l.length, name: l.name }));
   const r = intersection({ centre: j.centre, legs: legs.map((l, i) => (Number.isFinite(j.legs[i].radius) ? { ...l, radius: j.legs[i].radius } : l)), radius: j.radius, curb: j.curb === '3centre' ? '3c' : 'simple' });
   const d = isd({ speed: j.speed, gap: j.gap }) / k, tri = [], problems = [...r.problems];
-  // sight triangles: each minor leg looking along the major (the first two legs are taken as the major road)
-  if (legs.length >= 3) for (const minor of r.legs.slice(2)) {
+  // sight triangles: each minor leg looking along the major (the first two legs of the list are taken as the major road; r.legs is in order around the center, `i` is the place in the list)
+  const main = r.legs.find((l) => l.i === 0);
+  if (legs.length >= 3) for (const minor of r.legs.filter((l) => l.i > 1)) {
     const hw = minor.halfWidth, back = 4.5 / k, dirOut = minor.dir;
     for (const sgn of [-1, 1]) {
-      const major = r.legs[0].dir, towards = { x: major.x * sgn, y: major.y * sgn }, setback = r.legs[0].halfWidth;
+      const major = main.dir, towards = { x: major.x * sgn, y: major.y * sgn }, setback = main.halfWidth;
       const driver = { x: j.centre.x + dirOut.x * (setback + back) + towards.x * 0, y: j.centre.y + dirOut.y * (setback + back) };
       const t = sightTriangle({ driver, minorDir: { x: -dirOut.x, y: -dirOut.y }, majorDir: towards, minorLeg: back, majorLeg: d });
       const hit = triangleBlocked(t, obstacles); tri.push({ leg: minor.name, side: sgn, pts: t, blocked: hit });
