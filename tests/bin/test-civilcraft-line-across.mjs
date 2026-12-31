@@ -57,7 +57,8 @@ const words = (key, v = {}) => { if (typeof EN[key] !== 'string') return '(no wo
 const later = () => new Promise((r) => setTimeout(r, 0));
 
 const LEVEL = [{ sta: 0, z: 100 }, { sta: 200, z: 100 }], HALF = [{ sta: 0, z: 90 }, { sta: 100, z: 90 }], ALL = [{ sta: 0, z: 90 }, { sta: 200, z: 92 }];
-/** The panel on a site with one grading. `press` = the button, then clicks on the plan at [x, y]; it gives how many of them the tool took. */
+/** The panel on a site with one grading. `press` = the button, then clicks on the plan at [x, y]; it gives how many of them the tool took. A function among
+ *  the clicks is something done elsewhere in between, such as Undo in the panel. */
 function site(oak, group = { ixg: true }) {
   const p = new Project(), said = [], root = el('div');
   let job = null, picked = null;
@@ -73,7 +74,7 @@ function site(oak, group = { ixg: true }) {
   const press = async (...clicks) => {
     said.length = 0; job = null; root.querySelector('[data-ix-across]').click();
     let n = 0;
-    for (const [x, y] of clicks) { const f = job; job = null; if (!f) break; n++; f({ x, y }); await later(); }
+    for (const c of clicks) { if (typeof c === 'function') { c(); continue; } const [x, y] = c, f = job; job = null; if (!f) break; n++; f({ x, y }); await later(); }
     return n;
   };
   return { p, said, press, lines: () => p.state.features.map((f) => f.pts.map((q) => [q.x, q.y, q.z])), members: () => p.state.featureGroups[0].members.length, undos: () => p.undoStack.length, picked: () => picked, profile: (pvis) => p.change('profile', (s) => { s.alignments[1].pvis = pvis; }) };
@@ -106,6 +107,11 @@ const refused = (name) => words('ix.across.noz', { name });
   same(S.lines(), [[[50, 0, 100], [50, -60, 90]]], 'inside its profile: made');
   S.profile(ALL); await S.press([150, 0], [150, -60]);
   same(S.lines()[1], [[150, 0, 100], [150, -60, 91.5]], 'with a profile that reaches there the refused line can be drawn');
+}
+{ // the profile of the first line goes between the two clicks
+  const S = site([]); S.profile(ALL);
+  await S.press([100, -60], () => S.p.undo(), [100, 0]);
+  same([S.lines(), S.said], [[], [refused('Oak Lane')]], 'the first line lost its profile before the second click: refused');
 }
 { // an elevation of exactly 0 is an elevation
   const S = site([{ sta: 0, z: 0 }, { sta: 200, z: 0 }]);

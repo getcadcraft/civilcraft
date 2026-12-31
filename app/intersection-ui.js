@@ -87,7 +87,7 @@ export function createIntersections(ctx) {
       setTimeout(() => ctx.armPick(t('ix.across.b', { name: lineName(a.on) }), (v) => {
         const b = spot(v, a.on);
         if (!b) { ctx.say(t('cret.pick.none')); return; }
-        if (!level(b)) return;
+        if (![a, b].every(level)) return;   // the first one again: its profile can be undone between the clicks
         const pts = [a, b].map((e) => { const q = P().pointOn(e.on, e.at); return { x: q.x, y: q.y, z: q.z ?? 0 }; }); let id = null;
         P().change(t('ix.across.undo'), (s) => {
           id = P().nextId('f'); const g = s.featureGroups.find((x) => x.id === gid);
