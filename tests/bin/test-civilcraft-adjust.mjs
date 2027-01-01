@@ -5,6 +5,7 @@
  * Known answers: a height seen twice (10.00, 10.04) adjusts to 10.02 with residuals ∓0.02; a levelling loop; a point from four distances equals an independent
  * minimiser of Σ(v/σ)²; perfect data leave zero residuals; one planted blunder gets the largest standardised residual and is flagged; a plain 2-distance fix has
  * the ellipse axes k·σ; a network with simulated noise of the stated σ passes the χ² test; directions with an unknown orientation per set are recovered.
+ * A free network holds only what the measurements leave open: error-free measurements leave zero residuals whatever joins the points, and with noise nothing but the coordinates follows the choice of datum.
  *   node bin/test-civilcraft-adjust.mjs [--build dev|x.y]
  */
 import path from 'node:path';
@@ -94,6 +95,36 @@ const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.
   const pts = { A: { x: 0, y: 0, fixed: true }, B: { x: 100.03, y: 0, sx: 0.02, sy: 0.02 }, C: { x: 50, y: 80 } };
   const r = A.adjustNetwork(pts, [{ type: 'dist', from: 'A', to: 'B', value: 100, sd: 0.01 }, { type: 'dist', from: 'A', to: 'C', value: Math.hypot(50, 80), sd: 0.01 }, { type: 'dist', from: 'B', to: 'C', value: Math.hypot(50, 80), sd: 0.01 }]);
   ok(r.points.B.x < 100.03 && r.points.B.x > 100, 'weighted control is pulled between its stated place and the measurement');
+}
+// free networks: starting coordinates 0.3 off, error-free measurements
+{
+  const P = { A: [0, 0], B: [300, 40], C: [260, 250], D: [-30, 210], E: [120, 120] }, off = { A: [0, 0], B: [0.3, -0.3], C: [-0.3, 0.3], D: [0.3, 0.2], E: [-0.2, 0.3] };
+  const start = (ids) => Object.fromEntries([...ids].map((k) => [k, { x: P[k][0] + off[k][0], y: P[k][1] + off[k][1] }])), azOf = (a, b) => Math.atan2(P[b][0] - P[a][0], P[b][1] - P[a][1]), turn = (v) => Math.atan2(Math.sin(v), Math.cos(v));
+  const d = (a, b, e = 0) => ({ type: 'dist', from: a, to: b, value: Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]) + e, sd: 0.01 }), az = (a, b, e = 0) => ({ type: 'az', from: a, to: b, value: azOf(a, b) + e, sd: 2e-5 });
+  const vec = (a, b, e = 0) => ({ type: 'vec', from: a, to: b, dx: P[b][0] - P[a][0] + e, dy: P[b][1] - P[a][1] - e, sdx: 0.01, sdy: 0.01 }), ang = (at, back, fore) => ({ type: 'angle', at, back, fore, value: turn(azOf(at, fore) - azOf(at, back)), sd: 2e-5 }), dir = (at, to) => ({ type: 'dir', at, to, set: 1, value: azOf(at, to) - 0.4, sd: 2e-5 });
+  const held = (ids, obs) => Object.entries(A.minimalConstraints(start(ids), obs)).filter(([, p]) => p.fixed || p.sx).map(([k, p]) => (p.fixed ? k : 'one of ' + k)).join(' + ');
+  const quad = [d('A', 'B'), d('B', 'C'), d('C', 'D'), d('D', 'A'), d('A', 'C'), d('B', 'D')], tri = [ang('A', 'B', 'C'), ang('B', 'C', 'A'), ang('C', 'A', 'B')];
+  for (const [name, ids, obs, want, dof] of [
+    ['distances', 'ABCD', quad, 'A + one of C', 1], ['distances and an azimuth', 'ABCD', [...quad, az('A', 'B')], 'A', 1], ['distances and an azimuth between two other points', 'ABCD', [...quad, az('D', 'B')], 'A', 1],
+    ['GNSS vectors', 'ABC', [vec('A', 'B'), vec('B', 'C'), vec('C', 'A')], 'A', 2], ['distances and one vector', 'ABCD', [...quad, vec('C', 'D')], 'A', 2], ['a vector to a point nothing else reaches', 'ABCDE', [...quad, vec('A', 'E')], 'A + one of C', 1],
+    ['directions, distances and an azimuth', 'ABCD', [dir('A', 'B'), dir('A', 'C'), dir('A', 'D'), dir('B', 'A'), dir('B', 'C'), dir('B', 'D'), ...quad.slice(0, 4), az('A', 'D')], 'A', 3],
+    ['angles and an azimuth, no distance', 'ABC', [...tri, az('A', 'B')], 'A + one of C', 1], ['angles only', 'ABC', tri, 'A + C', 1], ['two points, a distance and an azimuth', 'AB', [d('A', 'B'), az('A', 'B')], 'A', 0],
+  ]) {
+    const r = A.adjustNetwork(A.minimalConstraints(start(ids), obs), obs);
+    ok(held(ids, obs) === want, name + ': holds ' + held(ids, obs) + ', wanted ' + want); near(r.dof, dof, 0, name + ': degrees of freedom');
+    ok(r.converged && r.flagged.length === 0 && r.obs.every((o) => [o.v].flat().every((v) => v === undefined || Math.abs(v) < 1e-7)) && !(r.sigma0 > 1e-5), name + ': error-free measurements leave no residual and no blunder (standard error ' + r.sigma0 + ', flagged ' + r.flagged.length + ')');
+  }
+  // with noise: another point held first, and the residuals, the variance factor and the w-test are the same
+  const e = [0.01, -0.02, 0.015, -0.01, 0.02, -0.015], noisy = [...quad.map((o, i) => ({ ...o, value: o.value + e[i] })), az('A', 'D', 3e-5), vec('C', 'B', 0.012)];
+  const one = A.adjustNetwork(A.minimalConstraints(start('ABCD'), noisy), noisy), two = A.adjustNetwork(A.minimalConstraints(start('DCBA'), noisy), noisy);
+  ok(one.dof === 3 && two.dof === 3 && Math.abs(one.points.A.x - two.points.A.x) > 0.01, 'two choices of datum: other coordinates'); near(one.sigma0, two.sigma0, 1e-6, 'the same standard error'); near(one.chi2.value, two.chi2.value, 1e-5, 'the same χ²');
+  ok(noisy.every((_, i) => Math.abs(one.obs[i].w - two.obs[i].w) < 1e-4 && [one.obs[i].v].flat().every((v, k) => Math.abs(v - [two.obs[i].v].flat()[k]) < 1e-6)), 'the same residuals and w-test');
+  // points marked as control (an imported job marks its stored points) are not held in a free network
+  const marked = Object.fromEntries(Object.entries(start('ABCD')).map(([k, p]) => [k, { ...p, fixed: true, sx: 0.01, sy: 0.01 }])), kept = A.adjustNetwork(A.minimalConstraints(marked, noisy), noisy); near(kept.sigma0, one.sigma0, 1e-9, 'control marks are set aside'); ok(marked.B.fixed === true, 'the points given are not changed');
+  // a network the measurements do not determine is still refused, not made up
+  const poor = [vec('A', 'B'), vec('B', 'C'), vec('C', 'A'), vec('A', 'B'), d('A', 'E'), d('A', 'E')], no = A.adjustNetwork(A.minimalConstraints(start('ABCE'), poor), poor); ok(!no.converged && no.problems.some((p) => p.code === 'adj.singular' || p.code === 'adj.underdetermined'), 'a point with one distance to it is refused');
+  const astray = [vec('A', 'B'), { ...az('A', 'B'), to: 'Z' }], lost = A.adjustNetwork(A.minimalConstraints(start('AB'), astray), astray); ok(lost.problems.some((p) => p.code === 'adj.nopoint' && p.point === 'Z'), 'a measurement to a point that is not there is named');
+  ok(held('AB', []) === 'A + B' && A.minimalConstraints({ A: { x: 5, y: 5 }, B: { x: 5, y: 5 } }, [az('A', 'B')]).B.fixed === true, 'nothing measured, or both points on one place: the second point is held');
 }
 ok(Math.abs(A.zCrit(0.001) - 3.29) < 0.01, 'critical z 3.29'); ok(Math.abs(A.zCrit(0.05) - 1.96) < 0.01, 'critical z 1.96');
 ok(Math.abs(A.chi2Quantile(0.975, 10) - 20.483) < 0.1, 'χ² 97.5% at 10 dof'); ok(Math.abs(A.chi2Quantile(0.025, 10) - 3.247) < 0.1, 'χ² 2.5% at 10 dof');
