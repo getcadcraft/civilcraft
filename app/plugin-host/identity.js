@@ -42,7 +42,7 @@ export function generateHostId({ crypto = cryptoOf() } = {}) {
 
 /** Read or create the installation's stable host_id. Never depends on the open document. */
 export function getHostId({ storage = null, crypto = cryptoOf(), key = HOST_ID_KEY } = {}) {
-  const st = storage || (() => { try { const ls = globalThis['local' + 'Storage']; return ls !== undefined ? ls : null; } catch { return null; } })();
+  const st = storage || memoryStorage();
   try {
     const old = st && st.getItem(key);
     if (typeof old === 'string' && old.match(HOST_ID_RE)) return old;
@@ -75,7 +75,7 @@ export function createTrustedClock({
   toleranceMs = DEFAULT_TOLERANCE_MS,
   persist = true,
 } = {}) {
-  const st = storage || (() => { try { const ls = globalThis['local' + 'Storage']; return ls !== undefined ? ls : null; } catch { return null; } })();
+  const st = storage || memoryStorage();
   let anchor = null;
   try {
     const raw = st && st.getItem(key);
