@@ -636,7 +636,7 @@ export function createEg(ctx) {
     }
     if (pts.length < 3) throw new Error(t('eg.pg.few'));
     const r = buildGround({ points: pts, spacing: 0 });
-    if (!r.surface) throw new Error(t('eg.pg.nosurface'));
+    if (!r.surface) throw new Error([t('eg.pg.nosurface'), ...notes].join(' '));
     return { surface: r.surface, n: pts.length, notes };
   }
 

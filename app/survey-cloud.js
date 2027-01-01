@@ -100,6 +100,7 @@ export async function readSurveyCloud(file, { units, crs, spacing = 0, ask = nul
   let all = n;
   for (const k of th.map.keys()) if (!ground.map.has(k)) all++;
   notes.push(t('eg.pg.ground.file', { n: num(n), all: num(all) }));
+  if (2 * n < all) notes.push(t('eg.pg.ground.part', { find: t('sx.su935.ground.find') }));   // say, control points only: a true ground class, or not?
   const points = ground.points();
   for (const p of points) p.cls = 2;
   return { points, cell, notes };

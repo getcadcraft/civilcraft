@@ -150,6 +150,15 @@ const inside = (x, y) => x >= 30 && x <= 70 && y >= 30 && y <= 70, OWN = /The fi
   half(r, 'two ground points'); ok(/Thinning cells with ground points \(class 2\): 2, too few for a surface\. The ground was found from all the points instead/.test(r.how), 'and that is said: ' + r.how);
 }
 
+{ // control points in class 2, 12 of them, the rest not classified; the middle, 40 × 40 ft, not dug yet: the window says how few they are and what to do
+  const at = (x, y) => [-30, 30, 90, 129].includes(x) && [-30, 60, 129].includes(y), f = () => cloud((x, y) => [[inside(x, y) ? Z : G, at(x, y) ? 2 : 1]]);
+  const r = await person(f(), W), find = await person(f(), { ...W, ground: 'find' }), HINT = /That is less than half.* set Ground to “Find the ground myself \(drone clouds, no ground class\)” and add the survey again/;
+  ok(/used: 12 of the 2,916 /.test(r.how) && HINT.test(r.how), 'a few classified points: that is said, and what to do: ' + r.how); ok(!HINT.test(find.how), 'and not once it is done');
+  near(find.row?.cutDone, 8319, 90, 'and that gives the right volume: 10,000 less 41 × 41 ft');
+  const line = await person(cloud((x, y) => [[G, y === 0 && x % 30 === 0 ? 2 : 1]]), W);
+  ok(line.added === 0 && /A surface could not be made from those points\./.test(line.status) && HINT.test(line.status), 'ground points in one line: not added, and what to do is said: ' + line.status.slice(-300));
+}
+
 // ------------------------------------------------------------------ the module: where a point belongs
 const S = await mod('survey-cloud.js').catch(() => null);
 ok(!!S, 'survey-cloud.js is there');
