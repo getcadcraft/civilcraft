@@ -18,12 +18,11 @@
 import { stylesOf as elementStylesOf } from './element-styles.js';
 import { styleControls, styleSelect as elementSelect, existingBox, styleField, putStyle, OWNERSHIP } from './element-styles-ui.js';
 import { t } from './i18n.js';
-import { parseCalls, runCalls, courses, parcelArea, perimeter, legalDescription, parcelLabels, areaWords, rightOfWay, flattenOutline, ROW_TOL, MAX_CORNERS, splitNumber, lotLabel, prefixInUse, nextNames, namesAfter, renumberPlan, addCorner, removeCorner, removeSide, joinParcels, takeApart, nearestSide, nearestCorner, MAX_MEMBERS } from './parcels.js';
+import { parseCalls, runCalls, courses, parcelArea, perimeter, legalDescription, parcelLabels, areaWords, rightOfWay, flattenOutline, ROW_TOL, MAX_CORNERS, splitNumber, lotLabel, prefixInUse, nextNames, namesAfter, renumberPlan, addCorner, removeCorner, removeSide, joinParcels, takeApart, nearestSide, nearestCorner, MAX_MEMBERS, inParcel, bulgeOf } from './parcels.js';
 import { varyingRow, parseOffsets } from './row-vary.js';
 import { floatPanel } from './float-panel.js';
 import { readStation } from './station-box.js';
 import { bearing, dms, fixed, grouped, formatStation, readLength } from './units.js';
-import { pointInPolygon } from './geom2d.js';
 import { STD, MAX_HATCH, stylesOf, styleOf, styledParcels, setParcelStyle } from './parcel-styles.js';
 import { createStylesPanel, styleSwatch } from './parcel-styles-ui.js';
 
@@ -128,12 +127,13 @@ export function createParcels(ctx) {
         const chord = Math.hypot(c.to.x - c.from.x, c.to.y - c.from.y);
         const turn = el('select', { className: 'cv-select', style: 'width:auto;min-width:4.5rem', 'aria-label': t('pc.c.turn.of', { n: i + 1 }), 'data-pc-turn': i }, el('option', { value: '-1' }, t('pc.right')), el('option', { value: '1' }, t('pc.left')));
         turn.value = c.kind === 'curve' ? String(c.turn) : '-1';
-        const setR = (R, dir) => edit(p.id, t('pc.undo.curve'), (q) => { if (q.members) return; if (R === null) delete q.pts[i].b; else q.pts[i].b = dir * Math.tan(Math.asin(chord / (2 * R)) / 2); });
+        const long = c.kind === 'curve' && c.delta > Math.PI + 1e-9;   // a curve of more than 180° (a cul-de-sac's bulb) stays the long way round
+        const setR = (R, dir) => edit(p.id, t('pc.undo.curve'), (q) => { if (q.members) return; if (R === null) delete q.pts[i].b; else q.pts[i].b = bulgeOf(chord, R, dir, long); });
         const rIn = ctx.numInput(c.kind === 'curve' ? fixed(c.R, 2).replace(/,/g, '') : '', (v) => {
           const s = String(v).trim();
           if (s === '') { setR(null); return true; }
           const R = Number(s);
-          if (!(R >= chord / 2 - 1e-9)) return false;   // a radius shorter than half the chord cannot reach
+          if (!(R >= chord / 2 - 1e-9) || bulgeOf(chord, R, 1, long) === null) return false;   // a radius shorter than half the chord cannot reach
           setR(Math.max(R, chord / 2), Number(turn.value)); return true;
         }, { label: t('pc.c.radius.of', { n: i + 1 }), text: true, width: '6rem' });
         turn.addEventListener('change', () => { if (c.kind === 'curve') setR(c.R, Number(turn.value)); });
@@ -600,7 +600,7 @@ export function createParcels(ctx) {
   }
 
   function pick(w) {
-    for (const p of list().slice().reverse()) if (inPoly(w.x, w.y, p.pts)) return { kind: 'parcel', id: p.id };
+    for (const p of list().slice().reverse()) if (inParcel(p.pts, w.x, w.y)) return { kind: 'parcel', id: p.id };
     return null;
   }
   function remove(id) {
@@ -655,5 +655,3 @@ export function createParcels(ctx) {
   }
   return { block, props, multiProps, selectedIds, toggle, finish, pick, overlay, sceneItems, hatchNote, remove, find, openCalls, addParcel, openRow, openRenumber, newNames, menu, doEdit, joinSelected, apart };
 }
-
-function inPoly(x, y, pts) { return pointInPolygon(x, y, pts); }
