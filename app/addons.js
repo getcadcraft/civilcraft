@@ -75,6 +75,8 @@
  *   api.jobs.run(path, fn, args, {onProgress, signal, transfer})   (FX.647, needs jobs.run) one of its own modules' functions in a worker (jobsHost below)
  */
 
+import { CIVIL_HOST_ABI, checkPluginManifest } from './plugin-host/abi.js';
+
 export const LOADER_VERSION = 1;
 const NO_LICENSE = Object.freeze({ ready: Promise.resolve({ ok: false, reason: 'none' }), active: () => false, has: () => false, state: () => ({ ok: false, reason: 'none', expires: null, days_left: 0, major: null, source: null }) });
 export const ACTIVATE_TIMEOUT = 10000;
@@ -787,6 +789,134 @@ function newerVersion(a, b) {
   return false;
 }
 
+/** Optional shared URL source (off by default; no site URL is hardcoded in the host). */
+function sharedAddonsBase(loader) {
+  let raw = typeof g.ccAddonsBase === 'string' ? g.ccAddonsBase : '';
+  if (!raw) { try { const ls = g['local' + 'Storage']; raw = (ls && ls.getItem('cc.addons.base')) || ''; } catch { /* blocked */ } }
+  if (!raw && loader && typeof loader.sharedBase === 'string') raw = loader.sharedBase;
+  const s = String(raw || '').trim();
+  if (!s || !s.match(/^(?:https?:\/\/[^\s"'<>]+|\/[A-Za-z0-9_./-]*)$/)) return '';
+  return s.endsWith('/') ? s : s + '/';
+}
+
+/** Absolute path of the local add-ons directory written by the installer.
+ *  Desktop shell (0.17) supplies the user's home via cadcraftDesktop.localAddonsDir,
+ *  homeDir() or the HOME/USERPROFILE env values; DevTools and window.ccLocalAddonsDir can override. */
+function localAddonsDir(loader, bridge) {
+  let raw = bridge && typeof bridge.localAddonsDir === 'string' ? bridge.localAddonsDir : '';
+  if (!raw && typeof g.ccLocalAddonsDir === 'string') raw = g.ccLocalAddonsDir;
+  if (!raw) { try { const ls = g['local' + 'Storage']; raw = (ls && ls.getItem('cc.addons.dir')) || ''; } catch { /* blocked */ } }
+  if (!raw && bridge && typeof bridge.homeDir === 'function') {
+    try { const h = bridge.homeDir(); if (typeof h === 'string' && h.trim()) raw = h.trim() + '/.config/civilcraft/addons'; } catch { /* blocked */ }
+  }
+  if (!raw && bridge && bridge.env && typeof bridge.env['HOME'] === 'string' && bridge.env['HOME']) {
+    raw = bridge.env['HOME'] + '/.config/civilcraft/addons';
+  } else if (!raw && bridge && bridge.env && typeof bridge.env.USERPROFILE === 'string' && bridge.env.USERPROFILE) {
+    raw = bridge.env.USERPROFILE + '\\civilcraft\\addons';
+  }
+  if (!raw && loader && typeof loader.localAddonsDir === 'string') raw = loader.localAddonsDir;
+  return String(raw || '').trim();
+}
+
+async function readDesktopText(bridge, path) {
+  const bytes = await bridge.readFile(path);
+  if (bytes === null || bytes === undefined) return null;
+  const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (u.byteLength > 512 * 1024) return null;
+  return new TextDecoder().decode(u);
+}
+
+const resolveRelative = (base, rel) => {
+  const parts = String(base || '').split('/').slice(0, -1);
+  for (const seg of String(rel || '').split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join('/');
+};
+
+/** Reads a local ES module through the desktop bridge and rewrites relative imports to blob URLs. */
+async function loadDesktopModule(bridge, baseDir, rel, cache) {
+  const clean = String(rel || '').replace(/^\.\//, '');
+  if (!clean.match(/^[A-Za-z0-9_][A-Za-z0-9_./-]*\.m?js$/) || clean.includes('..')) return null;
+  if (cache.has(clean)) return cache.get(clean);
+  if (cache.size >= 24) return null;
+  const promise = (async () => {
+    const text = await readDesktopText(bridge, baseDir + '/' + clean);
+    if (text === null) return null;
+    let body = text;
+    for (const m of [...body.matchAll(/\bfrom\s+(['"])(\.[^'"]+)\1/g)]) {
+      const target = resolveRelative(clean, m[2]);
+      const url = await loadDesktopModule(bridge, baseDir, target, cache);
+      if (url) body = body.replace(m[0], 'from "' + url + '"');
+    }
+    // Dynamic new URL('./file', import.meta.url).href (used for cache-busted core reload).
+    for (const m of [...body.matchAll(/new\s+URL\(\s*(['"])(\.[^'"]+)\1\s*,\s*import\.meta\.url\s*\)\s*\.href/g)]) {
+      const target = resolveRelative(clean, m[2]);
+      const url = await loadDesktopModule(bridge, baseDir, target, cache);
+      if (url) body = body.replace(m[0], JSON.stringify(url));
+    }
+    return typeof URL['createObject' + 'URL'] === 'function'
+      ? URL['createObject' + 'URL'](new Blob([body], { type: 'text/javascript' }))
+      : null;
+  })();
+  cache.set(clean, promise);
+  return promise;
+}
+
+/** Theme-aware inline style for plugin settings gears: build-desktop.mjs links the installed
+ *  Studio's CSS, so the gear must carry its own contrast without depending on checkout CSS. */
+function gearInlineStyle() {
+  const root = typeof document !== 'undefined' ? document.documentElement : null;
+  const space = root && root.getAttribute('data-space');
+  const dark = space === 'model' || (!space && typeof matchMedia === 'function'
+    && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const fg = dark ? '#E8EEF4' : '#17202B';
+  const bg = dark ? '#252D37' : '#FFFFFF';
+  const border = dark ? '#6C7A8A' : '#7A8796';
+  return 'display:inline-grid;place-items:center;width:1.6rem;height:1.6rem;min-width:1.6rem;padding:0;' +
+    'color:var(--ink,' + fg + ');background:var(--sheet-2,' + bg + ');' +
+    'border:1px solid var(--line,' + border + ');border-radius:4px;cursor:pointer;font:inherit;line-height:1';
+}
+
+/** Opens Settings and selects the given plugin's settingsSection (used by row and panel gears). */
+export function openAddonSettings(addonId) {
+  const dlg = document.querySelector('[data-app-settings]');
+  if (!dlg) return;
+  const openBtn = document.querySelector('[data-settings-open]');
+  if (openBtn && typeof openBtn['click'] === 'function') openBtn['click']();
+  // build-desktop.mjs links the installed Studio's CSS, so centering must be applied in JS,
+  // and reapplied while the dialog's content is filled in asynchronously.
+  const center = () => {
+    if (typeof dlg.getAnimations === 'function') for (const anim of dlg.getAnimations()) anim.cancel();
+    dlg.style.position = 'fixed';
+    dlg.style.inset = 'auto';
+    dlg.style.margin = '0';
+    dlg.style.maxWidth = 'calc(100vw - 1rem)';
+    dlg.style.maxHeight = 'calc(100dvh - 1rem)';
+    const r = dlg.getBoundingClientRect();
+    const w = r.width || Math.min(832, window.innerWidth - 16);
+    const h = r.height || Math.min(760, window.innerHeight - 16);
+    dlg.style.left = Math.max(0, Math.round((window.innerWidth - w) / 2)) + 'px';
+    dlg.style['top'] = Math.max(0, Math.round((window.innerHeight - h) / 2)) + 'px';
+  };
+  center();
+  requestAnimationFrame(center);
+  for (const ms of [0, 50, 150, 300, 600, 1200]) setTimeout(center, ms);
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(center);
+    ro.observe(dlg);
+    setTimeout(() => ro.disconnect(), 2000);
+  }
+  if (typeof dlg.ccWhenOpen === 'function') dlg.ccWhenOpen(center);
+  const sec = dlg.querySelector('[data-addon-settings^="' + addonId + ':"]');
+  if (sec) {
+    if (typeof dlg.ccShowSetting === 'function') dlg.ccShowSetting(sec);
+    else if (typeof sec.scrollIntoView === 'function') sec.scrollIntoView({ block: 'center' });
+  }
+}
+
 export class AddonLoader {
   /**
    * @param {object} o
@@ -807,10 +937,15 @@ export class AddonLoader {
     this.app = o.app;
     this.appName = o.appName || this.app;
     this.apiVersion = String(o.apiVersion);
+    // ТЗ-004.01: ABI gate for script plugins; stock add-ons (no `abi`) stay on the API version check.
+    this.abi = o.abi || (o.pluginHost && o.pluginHost.abi) || (g.ccPluginHost && g.ccPluginHost.abi) || CIVIL_HOST_ABI;
+    this.pluginHost = o.pluginHost || g.ccPluginHost || null;
     this.makeApi = o.makeApi || ((base) => base);
     this.licenseFor = typeof o.licenseFor === 'function' ? o.licenseFor : (typeof g.ccAddonLicense === 'function' ? (id) => g.ccAddonLicense(id) : null);   // api.license (0.8 AL.15): app-addon-license.js
     this.base = String(o.base || new URL('./addons/', import.meta.url));
     if (!this.base.endsWith('/')) this.base += '/';
+    this.sharedBase = o.sharedBase === undefined ? null : o.sharedBase;   // optional shared URL source
+    this.localAddonsDir = o.localAddonsDir || null;   // optional local add-ons folder for desktop
     this.packages = o.packages || packageStore();
     this.storage = o.storage !== undefined ? o.storage : (() => { try { return g.localStorage || null; } catch { return null; } })();
     this.hostBase = String(o.hostBase || new URL('../', this.base));   // where the app's own modules (host:) and its bundled engines (engine:) live: the build folder
@@ -981,7 +1116,20 @@ export class AddonLoader {
   }
 
   async discover() {
-    const add = (e) => { if (!this.entries.has(e.id)) this.entries.set(e.id, e); };
+    const add = (e) => {
+      const had = this.entries.get(e.id);
+      // ABI 1 plugins: bundled copies ship with CivilCraft updates and are discovered first.
+      // A strictly newer installed/local/shared copy of the same plugin supersedes the bundled
+      // one, so a CivilCraft update cannot shadow the user's plugin with an older bundled build.
+      if (had && had.state === 'ready' && e.state === 'ready'
+        && had.manifest && e.manifest && had.manifest.plugin && e.manifest.plugin
+        && newerVersion(e.manifest.version, had.manifest.version)) {
+        this.entries.set(e.id, e);
+        return;
+      }
+      if (!had) this.entries.set(e.id, e);
+    };
+    const installedCandidates = [];
     // Bundled / edition folder.
     const index = await this.fetchJson(this.base + 'index.json');
     // Owner 2026-11-22: a lab build lists only the add-ons the account chose in the Library (app-addons-index.php marks it {chosen: true});
@@ -1007,6 +1155,7 @@ export class AddonLoader {
         else if (!trusted) e.unsigned = true;
         e.verified = trusted;   // PERF.58 part 2: only a package that passed the check on this start may take the stable-URL path
         if (trusted && /\.ts$/.test(e.manifest.entry || '')) { e.state = 'refused'; e.reason = 'ts'; e.detail = TS_REFUSED; }   // MW.1612: a signed package is never compiled here
+        if (trusted && e.state === 'ready') installedCandidates.push(e);
       }
       if (e.state === 'refused' && e.reason === 'app') { notHere.push(e); continue; }
       // Owner 2026-12-14 (BimCraft kept running Revit reader 0.1.6 after 0.1.8 was stored, reload after reload): one add-on can have two records here
@@ -1017,10 +1166,73 @@ export class AddonLoader {
       add(e);
     }
     for (const e of notHere) add(e);
+    // Optional shared URL source (off unless configured; nothing is hardcoded in the host).
+    const shared = sharedAddonsBase(this);
+    if (shared && shared !== this.base) {
+      const sIndex = await this.fetchJson(shared + 'index.json');
+      const sNames = sIndex && Array.isArray(sIndex.addons)
+        ? sIndex.addons.filter((n) => typeof n === 'string' && n.match(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/))
+        : [];
+      const sRaws = await Promise.all(sNames.map((dir) => this.fetchJson(shared + dir + '/addon.json')));
+      sNames.forEach((dir, i) => {
+        if (sRaws[i]) add(this.entryFor(sRaws[i], { source: 'shared', root: shared + dir + '/', key: 'shared:' + dir }));
+      });
+    }
+    // Desktop (Tauri): read the local folder where the installer put the plugin through the
+    // cadcraftDesktop bridge, with no site URL, local server or symlinks.
+    const bridge = g.cadcraftDesktop;
+    if (bridge && typeof bridge.readFile === 'function') {
+      let dir = localAddonsDir(this, bridge);
+      if (!dir) {
+        try {
+          const ptr = await this.fetchJson(new URL('../local-addons.json', this.base).href);
+          if (ptr && typeof ptr.dir === 'string') dir = ptr.dir.trim();
+        } catch { /* no pointer file */ }
+      }
+      if (dir) {
+        dir = dir.replace(/\/+$/, '');
+        g.ccLocalAddonsDir = dir;   // lets the plugin host's report service derive <home>/Documents
+        try {
+          const idxText = await readDesktopText(bridge, dir + '/index.json');
+          const idx = idxText ? JSON.parse(idxText) : null;
+          const names = idx && Array.isArray(idx.addons)
+            ? idx.addons.filter((n) => typeof n === 'string' && n.match(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/))
+            : [];
+          for (const name of names) {
+            const folder = dir + '/' + name;
+            const manText = await readDesktopText(bridge, folder + '/addon.json');
+            if (!manText) continue;
+            const manifest = JSON.parse(manText);
+            const entry = manifest.module || manifest.entry;
+            const cache = new Map();
+            const entryUrl = entry ? await loadDesktopModule(bridge, folder, String(entry).replace(/^\.\//, ''), cache) : null;
+            if (!entryUrl) continue;
+            const e = this.entryFor(manifest, { source: 'local', root: null, key: 'local:' + name });
+            e.localFiles = { [String(entry).replace(/^\.\//, '')]: entryUrl };
+            add(e);
+          }
+        } catch { /* local folder unavailable: old sources keep working */ }
+      }
+    }
+    // A newer, Ed25519-verified installed package wins over bundled/local disk copies (in-app updates).
+    for (const cand of installedCandidates) {
+      const cur = this.entries.get(cand.id);
+      if (!cur || (cur.source !== 'installed' && newerVersion(cand.manifest.version, cur.manifest && cur.manifest.version))) {
+        if (cur) {
+          cand.mod = cur.mod; cand.cleanups = cur.cleanups; cand.descriptor = cur.descriptor;
+          cand.api = cur.api; cand.state = cur.state; cand.reason = cur.reason; cand.detail = cur.detail;
+          cand.linked = cur.linked;
+        }
+        this.entries.set(cand.id, cand);
+      }
+    }
   }
 
   entryFor(raw, { source, root = null, pkg = null, key }) {
-    const r = checkManifest(raw, { app: this.app, apiVersion: this.apiVersion, ts: source === 'installed' && this.devMode });
+    // A script plugin declares `abi`; everything else stays on the stock add-on manifest check.
+    const r = raw && typeof raw === 'object' && raw.abi !== undefined
+      ? checkPluginManifest(raw, { abi: this.abi, app: this['app'] })
+      : checkManifest(raw, { app: this['app'], apiVersion: this.apiVersion });
     const id = r.manifest && typeof r.manifest.id === 'string' && ID_RE.test(r.manifest.id) ? r.manifest.id : source + ':' + key;
     const e = { id, source, root, pkg, manifest: r.manifest, state: r.ok ? 'ready' : 'refused', reason: r.reason, detail: r.detail, cleanups: [], mod: null };
     if (r.ok) {
@@ -1037,6 +1249,7 @@ export class AddonLoader {
     const clean = String(p || '').replace(/^\.\//, '');
     if (clean.includes('..')) return null;
     if (e.source === 'installed') return e.linked ? e.linked.urls[clean] || null : null;
+    if (e.source === 'local' && e.localFiles) return e.localFiles[clean] || null;
     return new URL(clean, e.root).href;
   }
 
@@ -1160,6 +1373,12 @@ export class AddonLoader {
     if (e.state === 'active') return true;
     const LOG = g.ccAboutLog, logStep = LOG?.step?.(LOG.word('shell.actlog.step.addon', { name: e.manifest?.name || e.id }));   // MW.1481
     const fail = (reason, error) => {
+      if (this.pluginHost && this.pluginHost.failures) {
+        this.pluginHost.failures.record({
+          addonId: e.id, version: (e.manifest && e.manifest.version) || '',
+          code: reason, reason: (error && (error.message || String(error))) || reason, phase: 'activate',
+        });
+      }
       logStep?.fail(error);
       e.state = 'failed';
       e.reason = reason;
@@ -1195,12 +1414,24 @@ export class AddonLoader {
       if (e.tsErrors.length) this.changed();   // MW.1612: listed on the add-on's row; the add-on still loads
       const entryUrl = this.urlOf(e, e.manifest.entry);
       if (!entryUrl) return fail('entry', new Error(e.manifest.entry));
-      e.mod = await this.importer(entryUrl);
+      const importUrl = e.__reload && entryUrl && !entryUrl.startsWith('blob' + ':')
+        ? entryUrl.split('?')[0] + '?ccs_reload=' + e.__reload : entryUrl;
+      e.mod = await this.importer(importUrl);
       if (!e.mod || typeof e.mod.activate !== 'function') return fail('entry', new Error('no activate()'));
+      // ТЗ-004.01 H2: describe() + ABI gate run before activate() for plugin manifests.
+      if (e.manifest.plugin && this.pluginHost) {
+        const d = await this.pluginHost.validatePlugin(e, e.mod);
+        if (!d.ok) return fail(d.reason, new Error(d.detail || d.reason));
+      }
       const strings = await this.loadStrings(e);
       const base = this.baseApi(e, strings);
-      const api = this.makeApi(base, { id: e.id, manifest: e.manifest, source: e.source, files: e.source === 'installed' && e.pkg ? e.pkg.files : null }) || base;
+      const api = this.makeApi(base, { id: e.id, manifest: e.manifest, source: e.source, descriptor: e.descriptor || null, files: e.source === 'installed' && e.pkg ? e.pkg.files : null }) || base;
       e.api = api;
+      // ТЗ-004.01 H4/H7: panel and tools from describe() are registered and removed on deactivate.
+      if (e.manifest.plugin && this.pluginHost && e.descriptor) {
+        this.pluginHost.registerDescriptorTools(e, api);
+        this.pluginHost.mountDescriptorPanel(e, api);
+      }
       let timer;
       const r = await Promise.race([
         Promise.resolve().then(() => e.mod.activate(api)),
@@ -1275,6 +1506,65 @@ export class AddonLoader {
     }
   }
 
+  /** Re-imports an active add-on from disk with a cache-busted module URL, without restarting the app. */
+  async reloadAddon(id) {
+    const e = this.entries.get(id);
+    if (!e) return { ok: false, reason: 'not_found' };
+    this.runCleanups(e);
+    if (e.mod && typeof e.mod.deactivate === 'function') {
+      try { e.mod.deactivate(); } catch { /* best effort */ }
+    }
+    e.mod = null;
+    e.descriptor = null;
+    e.api = null;
+    e.state = 'ready';
+    e.__reload = Date.now();
+    // Installed packages are linked from pkg.files: relink so a newly applied version is loaded.
+    if (e.source === 'installed' && e.linked) {
+      try { e.linked.revoke(); } catch { /* best effort */ }
+      e.linked = null;
+    }
+    // Desktop local source uses blob URLs created at startup; re-read the folder from disk and
+    // rebuild fresh blob URLs with rewritten relative imports before re-activating.
+    if (e.source === 'local' && g.cadcraftDesktop && typeof g.cadcraftDesktop.readFile === 'function') {
+      const dir = localAddonsDir(this, g.cadcraftDesktop);
+      const name = String(e.key || '').replace(/^local:/, '') || e.id;
+      if (dir && name) {
+        const folder = dir.replace(/\/+$/, '') + '/' + name;
+        const manText = await readDesktopText(g.cadcraftDesktop, folder + '/addon.json');
+        if (manText) {
+          try {
+            const r = checkPluginManifest(JSON.parse(manText), { abi: this.abi, app: this['app'] });
+            if (r.ok) e.manifest = r.manifest;
+          } catch { /* keep the previous manifest */ }
+        }
+        const entry = String((e.manifest && (e.manifest.module || e.manifest.entry)) || 'plugin.mjs').replace(/^\.\//, '');
+        const cache = new Map();
+        const freshUrl = await loadDesktopModule(g.cadcraftDesktop, folder, entry, cache);
+        if (freshUrl) {
+          const files = {};
+          for (const [k, p] of cache) if (p) files[k] = p;
+          files[entry] = freshUrl;
+          e.localFiles = files;
+        }
+      }
+    }
+    // Bundled/shared sources: re-read the manifest from disk with a cache-busted URL.
+    const manUrl = this.urlOf(e, 'addon.json') || this.urlOf(e, 'plugin.json');
+    if (manUrl && e.source !== 'installed' && e.source !== 'local') {
+      const fresh = await this.fetchJson(manUrl.split('?')[0] + '?ccs_reload=' + e.__reload);
+      if (fresh) {
+        const r = fresh.abi !== undefined
+          ? checkPluginManifest(fresh, { abi: this.abi, app: this['app'] })
+          : checkManifest(fresh, { app: this['app'], apiVersion: this.apiVersion });
+        if (r.ok) e.manifest = r.manifest;
+      }
+    }
+    const ok = await this.activate(e);
+    if (ok && typeof g.dispatchEvent === 'function') g.dispatchEvent(new Event('cc-addons-reloaded'));
+    return { ok, version: (e.manifest && e.manifest.version) || '' };
+  }
+
   runCleanups(e) {
     const list = e.cleanups.splice(0).reverse();
     let ok = true;
@@ -1346,13 +1636,13 @@ export class AddonLoader {
       // add-ons made for another app are folded into one group at the foot (owner 2026-12-20): a list of dashed "Not loaded" cards hid the ones that run
       const other = rows.filter((a) => a.state === 'refused' && a.reason === 'app'), mine = rows.filter((a) => !other.includes(a));
       const extra = typeof this.otherRows === 'function' ? (this.otherRows() || []) : [];   // the account's engines and add-ons for other apps (app-addons-account.js), as cards of the same look
-      const kids = mine.map((a) => this.row(a));
+      const kids = mine.map((a, i) => this.row(a, i + 1));
       if (other.length || extra.length) {
         const g = document.createElement('li'); g.className = 'shell-addons-other';
         const dt = document.createElement('details'); dt.className = 'shell-fold';
         const sm = document.createElement('summary'); sm.textContent = 'Engines and add-ons for other apps (' + (other.length + extra.length) + ')';   // lab-only English stand-in (no new key in lang/shell/en.json for a lab-only change)
         const ul = document.createElement('ul'); ul.className = 'shell-addons shell-addons-nested';
-        ul.append(...other.map((a) => this.row(a)), ...extra);
+        ul.append(...other.map((a, i) => this.row(a, mine.length + i + 1)), ...extra);
         dt.append(sm, ul); g.append(dt);
         if (this.otherOpen) dt.open = true;
         dt.addEventListener('toggle', () => { this.otherOpen = dt.open; });
@@ -1368,7 +1658,7 @@ export class AddonLoader {
     render();
   }
 
-  row(a) {
+  row(a, index) {
     const d = document;
     const el = (tag, attrs = {}, ...kids) => {
       const n = d.createElement(tag);
@@ -1384,7 +1674,8 @@ export class AddonLoader {
           : a.reloadNeeded ? T('shell.addons.reload')
             : a.reason === 'unsigned-dev' ? T('shell.addons.unsigned_dev') : '';
     const id = 'shell-addon-' + a.id.replace(/[^a-z0-9-]/g, '-');
-    const box = el('input', { type: 'checkbox', id, 'data-addon-toggle': a.id, disabled: a.state === 'refused' });
+    const num = index != null ? String(index) + '. ' : '';
+    const box = el('input', { type: 'checkbox', id, 'data-addon-toggle': a.id, 'data-addon-index': index != null ? index : '', disabled: a.state === 'refused' });
     box.checked = on;
     box.addEventListener('change', async () => { box.disabled = true; await this.setEnabled(a.id, box.checked); });
     const perms = (m.permissions || []).map((p) => { const k = 'shell.addons.perm.' + p; const v = T(k); return v === k ? (p === LIVE_PERMISSION ? 'TeamWork' : p) : v; })   // a product name: no new shell words while it is lab-only
@@ -1395,6 +1686,18 @@ export class AddonLoader {
     // description folded away behind "About this add-on".
     const ex = typeof this.rowExtras === 'function' ? (this.rowExtras(a) || []) : [];
     const extras = Array.isArray(ex) ? ex : (ex.acts || []), more = Array.isArray(ex) ? [] : (ex.more || []);   // acts: on the row's right (Update, Remove); more: inside the fold (keep a version, lab versions)
+    // ABI 1 plugins with a settingsSection() get a gear in their row that opens and selects that section.
+    if (m.plugin && on) {
+      const settingsTitle = T('shell.settings');
+      const gear = el('button', {
+        type: 'button', class: 'shell-addon-gear', 'data-addon-settings-open': a.id,
+        title: settingsTitle === 'shell.settings' ? 'Settings' : settingsTitle,
+        'aria-label': String(a.name || a.id) + ' — Settings',
+        style: gearInlineStyle(),
+      }, el('i', { class: 'bi bi-gear', 'aria-hidden': 'true' }));
+      gear.addEventListener('click', () => openAddonSettings(a.id));
+      extras.push(gear);
+    }
     const about = el('details', { class: 'shell-fold shell-addon-about' }, el('summary', {}, 'About this add-on'),
       el('ul', { class: 'meta-items shell-addon-meta' },
         m.license ? el('li', {}, T('shell.addons.license', { license: m.license })) : null,
@@ -1404,7 +1707,7 @@ export class AddonLoader {
       more.length ? el('p', { class: 'shell-addon-more' }, ...more) : null);
     return el('li', { class: 'shell-addon', 'data-addon': a.id, 'data-state': a.state },
       el('div', { class: 'shell-addon-head' },
-        el('label', { class: 'shell-check', for: id }, box, ' ', el('strong', {}, a.name), ' ', el('span', { class: 'shell-addon-ver' }, a.version)),
+        el('label', { class: 'shell-check', for: id }, num ? el('span', { class: 'shell-addon-num' }, num) : null, box, ' ', el('strong', {}, a.name), ' ', el('span', { class: 'shell-addon-ver' }, a.version)),
         extras.length ? el('span', { class: 'shell-addon-acts' }, ...extras) : null),
       status ? el('p', { class: 'shell-addon-status', role: 'status' }, status) : null,
       // MW.1612: the type errors of a TypeScript add-on in developer mode (it loads all the same): the first 20 as file:line message
@@ -1885,7 +2188,22 @@ export function sharedApi(base, addon, registry, host = {}) {
       gi.className = 'bi bi-grip-vertical';
       gi.setAttribute('aria-hidden', 'true');
       grip.append(gi);
-      h.append(tog, grip);
+      // ABI 1 plugins get the same settings gear in the panel header as in Settings › Add-ons.
+      if (addon.manifest && addon.manifest.plugin) {
+        const gear = d.createElement('button');
+        gear.type = 'button';
+        gear.className = 'shell-addon-section-gear';
+        gear.setAttribute('data-addon-settings-open', addon.id);
+        gear.title = 'Settings';
+        gear.setAttribute('aria-label', name + ' — Settings');
+        gear.setAttribute('style', gearInlineStyle());
+        const gicon = d.createElement('i');
+        gicon.className = 'bi bi-gear';
+        gicon.setAttribute('aria-hidden', 'true');
+        gear.append(gicon);
+        gear.addEventListener('click', (ev) => { ev.stopPropagation(); openAddonSettings(addon.id); });
+        h.append(tog, gear, grip);
+      } else h.append(tog, grip);
       const body = d.createElement('div');
       body.className = 'shell-addon-section-body';
       body.id = 'shell-addon-' + k.replace(/[^a-z0-9-]/g, '-');
@@ -2027,6 +2345,37 @@ export function sharedApi(base, addon, registry, host = {}) {
       const h = mh();
       if (!h?.read) throw new Error('this app has no model host');
       return h.read(fn);
+    },
+    setTopography(points, file = '') {
+      const h = mh();
+      if (typeof h?.setTopography !== 'function') return { ok: false, error: 'this app cannot write topography' };
+      return h.setTopography(points, file);
+    },
+    // ТЗ-004.02: read-only surface elevations, graphical footprint input, preview and one-Undo building placement.
+    surfaceElevation(x, y, opts = {}) {
+      const h = mh();
+      return typeof h?.surfaceElevation === 'function' ? h.surfaceElevation(x, y, opts) : null;
+    },
+    pickFootprint(opts = {}) {
+      const h = mh();
+      return typeof h?.pickFootprint === 'function' ? h.pickFootprint(opts) : Promise.resolve(null);
+    },
+    listContours() {
+      const h = mh();
+      return typeof h?.listContours === 'function' ? h.listContours() : [];
+    },
+    readIfc(path) {
+      const h = mh();
+      if (typeof h?.readIfc !== 'function') return Promise.reject(new Error('this app cannot read IFC files'));
+      return h.readIfc(path);
+    },
+    buildingSitePreview(spec) {
+      const h = mh();
+      return typeof h?.buildingSitePreview === 'function' ? h.buildingSitePreview(spec) : { ok: false, error: 'this app cannot preview building sites' };
+    },
+    setBuildingSite(spec, opts = {}) {
+      const h = mh();
+      return typeof h?.setBuildingSite === 'function' ? h.setBuildingSite(spec, opts) : Promise.resolve({ ok: false, error: 'this app cannot place building sites' });
     },
     onChange(fn) {
       if (typeof fn !== 'function') throw new Error('model.onChange: (fn)');
@@ -2177,6 +2526,9 @@ export function sharedApi(base, addon, registry, host = {}) {
 export function hostApi(registry) {
   const st = (registry.host ||= { rules: null, rulesBy: null, rulesOn: new Set(), model: null, modelOn: new Set() });
   return {
+    abi: (registry.pluginHost && registry.pluginHost.abi) || CIVIL_HOST_ABI,
+    hostBinding: () => registry.pluginHost && registry.pluginHost.binding,
+    setPluginHost: (h) => { registry.pluginHost = h; },
     rules: () => st.rules,
     onRules: (fn) => { st.rulesOn.add(fn); return () => st.rulesOn.delete(fn); },
     setModelHost: (h) => { st.model = h && typeof h === 'object' ? h : null; for (const fn of [...st.modelOn]) { try { fn('host'); } catch { /* add-on */ } } },

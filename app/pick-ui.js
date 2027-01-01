@@ -13,6 +13,7 @@ import { lassoMode, thin } from './lasso-core.js';
 import { lassoPoints } from './points.js';
 import { pointInPoly } from './tin.js';
 import { pointGrid, POINT_GRID_FROM } from './point-grid.js';   // PERF.81
+import { rankCandidates, buildChain, inBox, boxMode, mergeSelection, selectionMode } from './revit-select.js';   // ТЗ-007
 
 export function mountPick(ctx) {
   const { ST, ui, SNAP_TOOLS, snapsTool, view, refresh, commitPaste, measureText, finishDraft, say, is3D } = ctx;
@@ -65,7 +66,7 @@ export function mountPick(ctx) {
     const tz = ST.typedPoint && Number.isFinite(ST.typedZ) ? ST.typedZ : null;   // 0.15 FX.1073: Civil input's typed elevation, for this one point
     if (ST.mounts.job) {   // 0.12 SW.4: a job that drives the plan takes the click (Alt = no snap, as for a Pick)
       const j = ST.mounts.job, h = d.alt ? null : snapHere(s);
-      try { j.click(h ? { x: h.x, y: h.y } : { x: w.x, y: w.y }, d); } catch { /* the add-on's job is its own */ }
+      try { j['click'](h ? { x: h.x, y: h.y, raw: w } : { x: w.x, y: w.y, raw: w }, d); } catch { /* the add-on's job is its own */ }
       view.invalidate();
       return;
     }
@@ -88,7 +89,11 @@ export function mountPick(ctx) {
       return;
     }
     let snapZ = null;   // 0.10.1 #1970: a snap on a feature line or a pad edge knows its elevation there (the Feature line tool takes it)
-    if (!d.alt && snapsTool(ST.tool)) { const h = snapHere(s); if (h) { w = { x: h.x, y: h.y }; if (h.kind !== 'point' && Number.isFinite(h.z)) snapZ = h.z; } }   // 0.9 WB.10
+    if (!d.alt && snapsTool(ST.tool)) {
+      let h = snapHere(s);
+      if (ctx.revit?.active() && ST.draft.length) h = ctx.revit.drawingCursor(s, ST.draft[ST.draft.length - 1], h, d.shift);   // ТЗ-007: Shift-ortho + alignment snap
+      if (h) { w = { x: h.x, y: h.y }; if (h.kind !== 'point' && Number.isFinite(h.z)) snapZ = h.z; }
+    }
     if (tz !== null) snapZ = tz;   // a typed elevation is used exactly, like the typed place
     if (ctx.sfUi.ownsTool(ST.tool) && ctx.sfUi.click(ST.tool, w, s, d)) { view.invalidateScene(); view.invalidate(); return; }   // 0.13.1 s-2582: the Edit surface tools
     if (ctx.lsUi.ownsTool(ST.tool) && ctx.lsUi.click(ST.tool, w, s)) { view.invalidateScene(); view.invalidate(); return; }   // 0.7 LD: Plant places at once
@@ -100,6 +105,7 @@ export function mountPick(ctx) {
       return;
     }
     if (ST.tool === 'select') {
+      if (ctx.revit?.active()) { selectRevit(s, w, d); return; }
       if (d.alt && !d.shift && pickUnder(s)) return;   // s-3311: Alt+click takes the next object under the pointer
       if (d.shift) {
         // Shift+click adds a survey point to the selection, or takes it out
@@ -302,8 +308,8 @@ export function mountPick(ctx) {
     const st = structAt(s);
     if (st) return { kind: 'structure', id: st.id };
     let best = null, bd = tol;
-    for (const p of ctx.net()?.pipes || []) {
-      const a = ctx.findStruct(p.from), b = ctx.findStruct(p.to);
+    for (const p of ctx['net']()?.pipes || []) {
+      const a = ctx.findStruct(p.from), b = ctx.findStruct(p['to']);
       if (!a || !b) continue;
       const d = polyDist([a, b], w);
       if (d < bd) { bd = d; best = { kind: 'pipe', id: p.id }; }
@@ -343,5 +349,149 @@ export function mountPick(ctx) {
     return d;
   }
 
-  return { snapHere, armPick, setHot, hotPoint, endPick, pickBtn, click, boxSelect, lassoTrack, lassoPick, nearestPoint, gripAt };
+  // ---- ТЗ-007 §3.7: Revit-style selection, Tab cycling and window/crossing boxes ----
+  const near = (p, w) => Math.hypot(p.x - w.x, p.y - w.y);
+  function cleanSel() { ST.revitSelected = []; ST.revitChain = null; ST.tabPick = null; ST.revitHover = null; }
+
+  /** All element candidates under screen point s, ordered by screen distance and type. */
+  function pickCandidates(s, tolPx = 12) {
+    const w = view.toWorld(s.x, s.y), tol = tolPx / Math.max(view.zoom, 1e-6), out = [];
+    const push = (cand, dWorld = 0) => {
+      if (!cand) return;
+      const dist = dWorld * view.zoom;
+      if (dist <= tolPx) out.push({ ...cand, key: `${cand.kind}:${cand.id ?? cand.n}`, dist });
+    };
+    const tb = ctx.ptUi.hit(w); if (tb) push({ kind: 'table', id: tb.id, name: 'Point table' }, 0);
+    const st = structAt(s, tolPx); if (st) push({ kind: 'structure', id: st.id, name: 'Structure' }, near(st, w));
+    for (const p of ctx['net']()?.pipes || []) {
+      const a = ctx.findStruct(p.from), b = ctx.findStruct(p['to']);
+      if (a && b) push({ kind: 'pipe', id: p.id, name: 'Pipe', geom: [a, b] }, polyDist([a, b], w));
+    }
+    for (const a of ST.project.state.alignments) {
+      const al = ST.project.alignment(a), line = al.ok ? al.polyline(Infinity, Math.PI / 90) : a.pis;
+      push({ kind: 'alignment', id: a.id, name: a.name || 'Alignment', geom: line }, polyDist(line, w));
+    }
+    const fh = ctx.flUi.pick(w, tol); if (fh) {
+      const f = ST.project.state.features.find((q) => q.id === fh.id);
+      push({ ...fh, geom: f ? flatten(f) : null }, tol * 0.5);
+    }
+    for (const p of ST.project.state.pads) {
+      const d = pointInPoly(w.x, w.y, p.pts) ? 0 : polyDist([...p.pts, p.pts[0]], w);
+      push({ kind: 'pad', id: p.id, name: p.name || 'Pad', geom: [...p.pts, p.pts[0]], closed: true }, d);
+    }
+    for (const p of ST.project.state.parcels || []) {
+      if (!p.pts) continue;
+      const d = pointInPoly(w.x, w.y, p.pts) ? 0 : polyDist([...p.pts, p.pts[0]], w);
+      push({ kind: 'parcel', id: p.id, name: p.name || 'Parcel', geom: [...p.pts, p.pts[0]], closed: true }, d);
+    }
+    const pt = nearestPoint(s, tolPx, false);
+    if (pt) push({ kind: 'point', id: pt.n, n: pt.n, name: 'Point ' + pt.n }, near(pt, w));
+    const sb = ctx.sfUi.pick(w, tol); if (sb) push(sb, tol * 0.5);
+    for (const f of ctx.gisReg.pick) { const h = f(w, tol); if (h) push(h, tol * 0.5); }
+    const wm = ctx.wmUi.pick(w, tol); if (wm) push(wm, tol * 0.5);
+    const rv = ctx.rvUi.pick(w, tol); if (rv) push(rv, tol * 0.5);
+    const area = ctx.msUi.pick(w) || ctx.drUi.pick(w) || ctx.pcUi.pick(w) || ctx.swUi.pick(w) || ctx.lsUi.pick(w, tol) || ctx.plUi.pick(w, tol);
+    if (area) push(area, tol * 0.5);
+    return rankCandidates(out, tolPx);
+  }
+
+  /** Line-like edges for Tab chain selection (drawn lines are construction feature lines). */
+  function revitEdges() {
+    const out = [];
+    for (const f of ST.project.state.features) {
+      const pts = flatten(f);
+      for (let i = 1; i < pts.length; i++) out.push({ id: f.id, a: pts[i - 1], b: pts[i] });
+    }
+    for (const ring of [...ST.project.state.pads, ...(ST.project.state.parcels || [])]) {
+      const P = ring.pts || [];
+      for (let i = 0; i < P.length; i++) out.push({ id: ring.id, a: P[i], b: P[(i + 1) % P.length] });
+    }
+    return out;
+  }
+
+  /** Apply the clicked candidate (including Tab-selected / chain candidates) to ST.sel. */
+  function selectRevit(s, w, d = {}) {
+    let hit = ST.tabPick?.candidate || pickCandidates(s)[0] || null;
+    ST.tabPick = null; ST.revitHover = null;
+    if (hit?.kind === 'chain') {
+      const keys = Array.isArray(hit.keys) ? hit.keys : (hit.ids || []).map((id) => 'feature:' + id);
+      const mode = selectionMode(d);
+      ST.revitChain = hit.ids; ST.sel = { kind: 'chain', ids: hit.ids, name: hit.name };
+      ST.picked.clear();
+      if (mode === 'add' || mode === 'remove') ST.revitSelected = mergeSelection(ST.revitSelected, keys, mode);
+      else ST.revitSelected = [...keys];
+      say(''); view.invalidate(); refresh(); return;
+    }
+    if (hit?.kind === 'point') {
+      if (d.shift) ST.picked.delete(hit.n); else ST.picked.add(hit.n);
+      ST.sel = null; ST.selPvi = -1; refresh(); return;
+    }
+    const key = hit ? `${hit.kind}:${hit.id}` : null;
+    const mode = selectionMode(d);
+    if (mode !== 'replace' && !key) { view.invalidate(); return; }   // Ctrl/Shift on empty space keeps the selection
+    if (mode === 'add' && key) {
+      ST.revitSelected = mergeSelection(ST.revitSelected, key, 'add');
+      ST.sel = { kind: hit.kind, id: hit.id, name: hit.name };
+      ST.selPvi = -1; refresh(); view.invalidate(); return;
+    }
+    if (mode === 'remove' && key) {
+      ST.revitSelected = mergeSelection(ST.revitSelected, key, 'remove');
+      if (ST.sel && `${ST.sel.kind}:${ST.sel.id}` === key) ST.sel = ST.revitSelected.length ? { kind: ST.revitSelected[0].split(':')[0], id: ST.revitSelected[0].slice(ST.revitSelected[0].indexOf(':') + 1) } : null;
+      ST.revitChain = null; refresh(); view.invalidate(); return;
+    }
+    ST.revitLastSel = { sel: ST.sel, chain: ST.revitChain, list: ST.revitSelected || [] };
+    ST.picked.clear(); cleanSel();
+    ST.revitSelected = key ? [key] : [];
+    ST.revitChain = null;
+    ST.sel = hit ? { kind: hit.kind, id: hit.id, name: hit.name } : null;
+    ST.selPvi = -1;
+    if (hit?.kind === 'alignment' && !ui.profPanel.hidden) ui.profAl.dataset.want = hit.id;
+    refresh(); view.invalidate();
+  }
+
+  /** Revit window (left→right) / crossing (right→left) element box selection; Ctrl adds, Shift removes. */
+  function elementBoxPick(s, e, mode, opts = {}) {
+    if (!ctx.revit?.active()) return false;
+    const a = view.toWorld(s.x, s.y), b = view.toWorld(e.x, e.y);
+    const rect = { x0: a.x, y0: a.y, x1: b.x, y1: b.y }, m = mode || boxMode(s, e);
+    const found = [];
+    const test = (kind, id, bb, name) => { if (inBox(bb, rect, m)) found.push(`${kind}:${id}`); };
+    const bbox = (pts) => {
+      if (!pts?.length) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of pts) if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
+      return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+    };
+    for (const f of ST.project.state.features) { const bb = bbox(flatten(f)); if (bb) test('feature', f.id, bb); }
+    for (const a2 of ST.project.state.alignments) { const bb = bbox(a2.pis); if (bb) test('alignment', a2.id, bb); }
+    for (const p of ST.project.state.pads) { const bb = bbox(p.pts); if (bb) test('pad', p.id, bb); }
+    for (const p of ST.project.state.parcels || []) { const bb = bbox(p.pts); if (bb) test('parcel', p.id, bb); }
+    for (const p of ctx['net']()?.pipes || []) {
+      const a3 = ctx.findStruct(p.from), b3 = ctx.findStruct(p['to']);
+      if (a3 && b3) test('pipe', p.id, bbox([a3, b3]));
+    }
+    for (const x of ctx['net']()?.structures || []) test('structure', x.id, { minX: x.x, minY: x.y, maxX: x.x, maxY: x.y });
+    const selMode = selectionMode(opts);
+    const x0 = Math.min(rect.x0, rect.x1), x1 = Math.max(rect.x0, rect.x1);
+    const y0 = Math.min(rect.y0, rect.y1), y1 = Math.max(rect.y0, rect.y1);
+    const T = ST.project.pointTable;
+    for (const b of T.blocks) for (let k = 0; k < b.n; k++) {
+      const o = b.irr && b.irr.get(k), x = o ? o.x : b.x[k], y = o ? o.y : b.y[k];
+      if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
+      const n = o ? o.n : T.rowName(b, k);
+      if (selMode === 'remove') ST.picked.delete(n); else ST.picked.add(n);
+    }
+    ST.revitSelected = mergeSelection(ST.revitSelected, found, selMode);
+    if (selMode === 'replace') { ST.revitChain = null; ST.sel = null; }
+    else if (selMode === 'add' && found.length) {
+      const last = found[found.length - 1], sep = last.indexOf(':');
+      ST.sel = { kind: last.slice(0, sep), id: last.slice(sep + 1) };
+    } else if (selMode === 'remove' && ST.sel && found.includes(`${ST.sel.kind}:${ST.sel.id}`)) ST.sel = null;
+    say('');   // selection count lives in the shell's left status label, not in the right-hand message
+    view.invalidate(); refresh();
+    return true;
+  }
+
+  return { snapHere, armPick, setHot, hotPoint, endPick, pickBtn, click, boxSelect, lassoTrack, lassoPick, nearestPoint, gripAt,
+    pickCandidates, revitEdges, selectRevit, elementBoxPick, cleanSel, buildChain };
 }

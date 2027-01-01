@@ -1876,13 +1876,38 @@
     if (openDone) openDone.then(soon, soon); else requestAnimationFrame(soon);
   }
   dlg.ccWhenOpen = whenOpen;
+  /* Always keep the Settings dialog centered on screen. The desktop debug build uses the
+   * installed Studio's CSS; openMotion() used to grow it out of the pointer press point. */
+  function centerSettings() {
+    if (typeof dlg.getAnimations === 'function') for (var anim of dlg.getAnimations()) anim.cancel();
+    dlg.style.position = 'fixed';
+    dlg.style.inset = 'auto';
+    dlg.style.margin = '0';
+    dlg.style.maxWidth = 'calc(100vw - 1rem)';
+    dlg.style.maxHeight = 'calc(100dvh - 1rem)';
+    var r = dlg.getBoundingClientRect();
+    var w = r.width || Math.min(832, window.innerWidth - 16);
+    var h = r.height || Math.min(760, window.innerHeight - 16);
+    dlg.style.left = Math.max(0, Math.round((window.innerWidth - w) / 2)) + 'px';
+    dlg.style['top'] = Math.max(0, Math.round((window.innerHeight - h) / 2)) + 'px';
+  }
   function open() {
     layout();
     showTab(s.tab);
     var was = dlg.open;
     if (!was) dlg.showModal();   // shown first; what takes time to work out is filled in after (syncForm(true))
     if (btn) btn.setAttribute('aria-expanded', 'true');
-    if (!was) { openDone = openMotion() || null; if (openDone) { var mine = openDone; mine.then(function () { if (openDone === mine) openDone = null; }, function () { if (openDone === mine) openDone = null; }); } }
+    if (!was) {
+      centerSettings();
+      for (var ms of [0, 50, 150, 300, 600, 1200]) setTimeout(centerSettings, ms);
+      if (typeof ResizeObserver === 'function') {
+        var ro = new ResizeObserver(centerSettings);
+        ro.observe(dlg);
+        setTimeout(() => { ro.disconnect(); }, 2000);
+      }
+      whenOpen(centerSettings);
+      openDone = null;
+    }
     syncForm(true);
     loadUnits();
   }

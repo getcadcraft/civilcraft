@@ -59,6 +59,8 @@ import { fills as aspectFills, table as aspectTable, csv as aspectCsv, ASPECT_DI
 import { limitSelect, onUnitsChange } from './unit-prefs.js';   // 0.7 UNITS: Settings › General › Units
 import { buildProfile } from './profile.js';
 import { polyArea, pointInPoly } from './tin.js';
+import { createElevationBudget, buildingSitePreview, setBuildingSite, placeIfcGeometry, toMeters, fromMeters } from './building-site.js';   // ТЗ-004.02
+import { createFootprintPicker, siteContours } from './building-site-pick.js';
 import { METHODS as GRID_METHODS } from './gridding.js';   // 0.9 D9.6
 import { normAng } from './alignment.js';
 import { curveWhy, verticalWhy } from './solve-why.js';   // 0.5 WL.23
@@ -155,7 +157,8 @@ import { createStaking } from './staking-ui.js';   // 0.4 V23
 import { createAsBuilt } from './asbuilt-ui.js';   // MW.866: the As-built check
 import { getHost, showAssistantStatus } from "./host.js";   // W2.19: files through the host adapter (browser or desktop)
 import { Autosave } from "./app-autosave.js";   // 0.4 1.2
-import { panButton, wheelFactor, setWheelAlwaysZoom } from './input-mouse.js';   // 0.5 IP.3: the menu style's wheel and pan buttons (input-civilcraft.js)
+import { panButton, wheelFactor, setWheelAlwaysZoom, setRevitNav } from './input-mouse.js';   // 0.5 IP.3 + ТЗ-007: Revit navigation profile
+import { mountRevit } from './revit-ui.js';   // ТЗ-007: Revit camera, drawing snap and selection controller
 import { earthworkFile, QTY_EXT } from './qtyout.js';   // 0.6 TK.5+: cut and fill for TakeoffCraft
 import { createSewer } from './sewer-ui.js';   // 0.6 LC.16 S1: sanitary design flows
 import { mountUndoHook } from './undo-hook.js';   // 0.8 EG.77: tells Studio each finished step
@@ -334,6 +337,9 @@ function init(root) {
     get u() { return u; },
     get TEXT_PARTS_FROM() { return TEXT_PARTS_FROM; },
   });
+  // ТЗ-004.03: Revit navigation / drawing / selection controller (created after fitAll is defined).
+  const revit = mountRevit({ ST, view, say, fitAll, is3D: () => is3D(), getView3D: () => view3d });
+  window.ccRevit = revit;
   // 0.4 V13: sample lines and the section view (sections-ui.js); `row` and friends are defined further down, so wrapped
   const secUi = createSections({ root, el, project: () => ST.project, units, say, download, fileStem,
     numInput, row, layout: () => { updateTools(); view.resize(); }, redraw: () => view.invalidate(),
@@ -379,8 +385,8 @@ function init(root) {
     get selPipe() { return selPipe; },
     get settings() { return settings; },
   });
-  const { snapHere, armPick, setHot, hotPoint, endPick, pickBtn, click, boxSelect, lassoTrack, lassoPick, nearestPoint, gripAt } = mountPick({
-    ST, ui, SNAP_TOOLS, snapsTool, view, refresh, commitPaste, measureText, finishDraft, say, is3D,
+  const { snapHere, armPick, setHot, hotPoint, endPick, pickBtn, click, boxSelect, lassoTrack, lassoPick, nearestPoint, gripAt, pickCandidates, revitEdges, selectRevit, elementBoxPick, cleanSel, buildChain } = mountPick({
+    ST, ui, SNAP_TOOLS, snapsTool, view, refresh, commitPaste, measureText, finishDraft, say, is3D, revit,
     get lsUi() { return lsUi; },
     get ixUi() { return ixUi; },   // s-3311
     get tpUi() { return tpUi; },   // s-3311: a click on a terrain template's shape
@@ -627,7 +633,7 @@ function init(root) {
     addLines: (label, objs) => flUi.addLines(label, objs, ''), exampleIn: (s, x) => tpUi.exampleIn(s, x), redraw: () => view.invalidate(), planEl: () => $('[data-plan]'), relayout: () => view.resize(), refocus });
   // 0.14 FX.958 (suggestion #2578): the Drawing tab: line, polyline, arc, circle, rectangle; move, copy, rotate, offset; trace as feature line, pad, parcel (drawing-ui.js)
   const dwUi = createDrawing({ root, el, project: () => ST.project, units, say, setTool: (tl) => setTool(tl), tool: () => ST.tool, draft: () => ST.draft, setDraft: (a) => { ST.draft = a; }, toScreen: (x, y) => view.toScreen(x, y),
-    selection: () => ST.sel, select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); },
+    selection: () => ST.sel, revitSelection: () => (Array.isArray(ST.revitSelected) ? ST.revitSelected.slice() : []), select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); },
     armPick: (label, cb, extra) => armPick(label, cb, extra), endPick: () => endPick(), pickLine: (w) => flUi.pick(w, 12 / view.zoom), ground: groundHere, addParcel: (...x) => pcUi.addParcel(...x),
     redraw: () => { view.invalidateScene(); view.invalidate(); }, planEl: () => $('[data-plan]'), relayout: () => view.resize(), refocus });
   $('[data-plan]')?.append(dwUi.bar());   // 0.15 FX.1075: the circle's radius box (shown while the Circle tool is on)
@@ -707,6 +713,9 @@ function init(root) {
   const PICK_LISTS = { alignment: (st) => st.alignments, pad: (st) => st.pads, parcel: (st) => st.parcels, ptable: (st) => st.planTables, feature: (st) => st.features, swept: (st) => st.swept,
     structure: (st) => st.network && st.network.structures, pipe: (st) => st.network && st.network.pipes };
   function pickIds() {
+    // ТЗ-004.03: Revit element selection (Tab chain, box, Ctrl+click) lives in ST.revitSelected;
+    // announce all of it so the shell's selection counter and contextual tabs see the real set.
+    if (revit?.active() && Array.isArray(ST.revitSelected) && ST.revitSelected.length) return ST.revitSelected.slice(0, 2000);
     if (ST.sel && ST.sel.kind === 'gis') return ['gis:' + ST.sel.layer + ':' + ST.sel.i];
     if (ST.sel && ST.sel.id != null) return [ST.sel.kind + ':' + ST.sel.id];
     return [...ST.picked].slice(0, 2000).map((n) => 'point:' + n);
@@ -766,7 +775,7 @@ function init(root) {
     get mounts() { return mounts; },   // 0.12 SW.4: the plan's mounts for add-ons (overlay, cursor, drive)
     get project() { return ST.project; }, view, pview, structs: stUi, swept: swUi, setTool, command, openText, select: (s) => { ST.sel = s; ST.selPvi = -1; refresh(); },
     lotNames: (n) => pcUi.newNames(n),   // MW.846: the next free lot numbers (the Land records add-on names its cut lots)
-    get tool() { return ST.tool; }, get sel() { return ST.sel; }, get selPvi() { return ST.selPvi; }, get picked() { return [...ST.picked]; },
+    get tool() { return ST.tool; }, get sel() { return ST.sel; }, get selPvi() { return ST.selPvi; }, get picked() { return [...ST.picked]; }, get revitSelected() { return Array.isArray(ST.revitSelected) ? ST.revitSelected.slice() : []; },
     pick: (nums) => { ST.picked = new Set(nums.map(String)); ST.sel = null; ST.selPvi = -1; refresh(); }, clip: () => ST.clip || storedClip(), get settings() { return settings; }, toScreen: (x, y) => { const r = ui.over.getBoundingClientRect(), s = view.toScreen(x, y); return { x: r.left + s.x, y: r.top + s.y }; },
     profToScreen: (sta, z) => { const r = ui.prof.getBoundingClientRect(), s = pview.toScreen(sta, z); return { x: r.left + s.x, y: r.top + s.y }; },
     get view3d() { return view3d; }, show3D, get planCube() { return planCube; },
@@ -834,7 +843,7 @@ function init(root) {
 
   // ------------------------------------------------------------------ settings (Settings › CivilCraft; per viewer)
   // GIS: latlon dms|dd (the status bar's latitude/longitude), internet false|true (map layers from the internet; off by default)
-  const SET_DEFAULTS = { order: 'PNEZD', renumber: 'clash', start: null, labels: 'nzd', corner: 'cube', exag: 2, latlon: 'dms', internet: false, applyAtOnce: false, rightEnter: false, wheelZoom: false };
+  const SET_DEFAULTS = { order: 'PNEZD', renumber: 'clash', start: null, labels: 'nzd', corner: 'cube', exag: 2, latlon: 'dms', internet: false, applyAtOnce: false, rightEnter: false, wheelZoom: false, navProfile: 'revit' };   // ТЗ-007: Revit by default
   const readSettings = () => {
     const out = { ...SET_DEFAULTS, assistants: { enabled: false, groups: ['read'] } };
     try {
@@ -849,6 +858,7 @@ function init(root) {
       if (v.applyAtOnce === true) out.applyAtOnce = true;   // 0.15 FX.1070: terrain templates and clip boundaries take each change at once (old behavior)
       if (v.rightEnter === true) out.rightEnter = true;   // 0.15 FX.1298: a right click on the plan is the Enter key
       if (v.wheelZoom === true) out.wheelZoom = true;   // 0.15 FX.1298: the wheel always zooms (a smooth-scrolling mouse is not taken for a trackpad)
+      if (v.navProfile === 'legacy') out.navProfile = 'legacy';   // ТЗ-007: Revit is the default, Legacy keeps the old bindings
       if (v.internet === true) out.internet = true;   // GIS: only an explicit true turns map servers on
       // 0.4 X.12: assistants (AGENTS-SPEC §7): off unless the person turned them on; groups read and edit
       if (v.assistants && typeof v.assistants === 'object') out.assistants = { enabled: v.assistants.enabled === true, groups: (Array.isArray(v.assistants.groups) ? v.assistants.groups : []).filter((g) => ['read', 'edit', 'save', 'export', 'interface'].includes(g)) };   // 0.7 AS.3: + save, export
@@ -857,11 +867,13 @@ function init(root) {
   };
   const settings = readSettings();
   setWheelAlwaysZoom(settings.wheelZoom);   // 0.15 FX.1298
+  setRevitNav(settings.navProfile !== 'legacy');   // ТЗ-007
   /** Settings saved by another tab of CivilCraft count here too. */
   function reloadSettings() {
     const was = settings.labels;
     Object.assign(settings, readSettings());
     setWheelAlwaysZoom(settings.wheelZoom);
+    setRevitNav(settings.navProfile !== 'legacy');
     if (settings.labels !== was) view.invalidateScene();
     applyCorner(); view3d?.setExag(settings.exag);
     if (typeof applyAssist === 'function') applyAssist();
@@ -880,6 +892,7 @@ function init(root) {
     for (const r of settingsDlg.querySelectorAll('input[name="cvInternet"]')) r.checked = r.value === (settings.internet ? 'on' : 'off');   // GIS
     for (const c of settingsDlg.querySelectorAll('input[name="cvRightEnter"]')) c.checked = !!settings.rightEnter;   // 0.15 FX.1298
     for (const c of settingsDlg.querySelectorAll('input[name="cvWheelZoom"]')) c.checked = !!settings.wheelZoom;
+    for (const r of settingsDlg.querySelectorAll('input[name="cvNavProfile"]')) r.checked = r.value === settings.navProfile;
     for (const c of settingsDlg.querySelectorAll('input[name="cvApplyAtOnce"]')) c.checked = !!settings.applyAtOnce;   // 0.15 FX.1070
     const st = settingsDlg.querySelector('input[name="cvStart"]');
     if (st) { st.value = settings.start ? String(settings.start) : ''; st.removeAttribute('aria-invalid'); }
@@ -899,6 +912,7 @@ function init(root) {
       else if (t.name === 'cvApplyAtOnce') { settings.applyAtOnce = t.checked; refresh(); }   // 0.15 FX.1070: the Apply buttons follow the check box at once
       else if (t.name === 'cvRightEnter') settings.rightEnter = t.checked;   // 0.15 FX.1298
       else if (t.name === 'cvWheelZoom') { settings.wheelZoom = t.checked; setWheelAlwaysZoom(t.checked); }
+      else if (t.name === 'cvNavProfile') { settings.navProfile = t.value === 'legacy' ? 'legacy' : 'revit'; setRevitNav(settings.navProfile === 'revit'); revit.cancel(); }
       else if (t.name === 'cvInternet') settings.internet = t.value === 'on';   // GIS (gis-map-ui.js listens too)
       else if (/^cvAssist(Read|Edit|Save|Export|Interface)?$/.test(t.name)) {   // 0.4 X.12; 0.7 AS.3: save, export
         const as = settings.assistants, on = (n) => settingsDlg.querySelector('input[name="' + n + '"]')?.checked;
@@ -916,7 +930,7 @@ function init(root) {
       } else return;
       persistSettings();
     });
-    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); persistSettings(); syncSettings(); view.invalidateScene(); applyCorner(); view3d?.setExag(settings.exag); setWheelAlwaysZoom(false); applyAssist(); });
+    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); persistSettings(); syncSettings(); view.invalidateScene(); applyCorner(); view3d?.setExag(settings.exag); setWheelAlwaysZoom(false); setRevitNav(true); revit.cancel(); applyAssist(); });
     // the shared dialog has no open event: sync our fields whenever it opens (another tab may have changed them)
     new MutationObserver(() => { if (settingsDlg.open) { reloadSettings(); syncSettings(); } }).observe(settingsDlg, { attributes: true, attributeFilter: ['open'] });
     syncSettings();
@@ -1116,7 +1130,116 @@ function init(root) {
   };
   // The add-on host (add-on API 1.4, addons.js): the open project, for the Building regulations add-on's checks. `project` is replaced when a project is
   // opened, so the host reads the variable each time.
-  window.ccAddonModel = { current: () => ({ name: ST.project.state.name || '' }), read: (fn) => fn(ST.project) };
+  // ТЗ-004.02: 512 elevation calls per script run (sliding window; beginScriptRun resets).
+  let elevBudget = createElevationBudget();
+  let elevWindow = 0;
+  const elevationBudget = () => {
+    const now = Date.now();
+    if (now - elevWindow > 60000) { elevBudget = createElevationBudget(); elevWindow = now; }
+    return elevBudget;
+  };
+  const parseBuildingIfc = async (text, units) => {
+    const m = await import('./ifc-civil-read.js');
+    return m.readCivilIfc(new TextEncoder().encode(text), { units });
+  };
+  const buildingSiteCtx = () => ({
+    project: ST.project,
+    surface: (which) => (which === 'graded' ? ST.project.graded().surface : ST.project.eg().surface),
+    budget: createElevationBudget(),
+    parseIfc: parseBuildingIfc,
+    changed: (why) => window.dispatchEvent(new CustomEvent('cc-addon-model-changed', { detail: { why } })),
+    audit: (entry) => { try { window.ccActivity?.push?.(entry); } catch { /* Activity is optional */ } },
+  });
+  const pickFootprint = createFootprintPicker({
+    mounts,
+    project: () => ST.project,
+    units: () => ST.project.state.units,
+    // The Tab-highlighted element (or the closest drawn line under the click) takes priority.
+    elements: (s) => {
+      const near = (p) => p && Math.hypot(s.x - p.x, s.y - p.y) <= 16;
+      const tab = ST.tabPick && near(ST.tabPick.s) ? ST.tabPick.candidate : null;
+      const hover = near(ST.cursorScreen) ? ST.revitHover : null;
+      return tab || hover || (s ? pickCandidates(s)[0] : null) || null;
+    },
+    tolerance: () => toMeters(16 / Math.max(view.zoom, 1e-6), ST.project.state.units),
+    onStart: () => window.dispatchEvent(new CustomEvent('cc-addon-pick-start')),
+    onEnd: () => window.dispatchEvent(new CustomEvent('cc-addon-pick-end')),
+  });
+  window.ccAddonModel = {
+    current: () => ({ name: ST.project.state.name || '', 'file': ST.project.pointsFile || '', units: ST.project.state.units, crs: ST.project.state.crs || null }),
+    read: (fn) => fn(ST.project),
+    /** ТЗ-004.02 §3.2: TIN elevation in metres at (x, y) in project metres. */
+    surfaceElevation(x, y, opts = {}) {
+      if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return null;
+      const b = elevationBudget();
+      if (!b.consume(1)) return null;
+      const sf = opts.which === 'graded' ? ST.project.graded().surface : ST.project.eg().surface;
+      if (!sf || typeof sf.elevationAt !== 'function') return null;
+      const units = ST.project.state.units;
+      const z = sf.elevationAt(fromMeters(Number(x), units), fromMeters(Number(y), units), 1e-6);
+      return Number.isFinite(z) ? toMeters(z, units) : null;
+    },
+    beginScriptRun() { elevBudget = createElevationBudget(); elevWindow = Date.now(); },
+    elevationCalls: () => elevationBudget().used,
+    pickFootprint: (opts) => pickFootprint(opts || {}),
+    /** Closed contours already drawn in CivilCraft (feature lines, chains, parcels, pads), in metres. */
+    listContours: () => siteContours(ST.project, ST.project.state.units),
+    /** ТЗ-004.02 §4: IFC text only from the person's selected debug folder, bounded by the host. */
+    async readIfc(path) {
+      const sh = window.ccPluginHost && window.ccPluginHost.scripts;
+      if (!sh || typeof sh.readIfc !== 'function') throw new Error('IFC file access requires the scripts folder permission');
+      const r = await sh.readIfc(path);
+      if (!r.ok) throw new Error('readIfc: ' + r.code);
+      return r.text;
+    },
+    buildingSitePreview: (spec) => buildingSitePreview(spec, buildingSiteCtx()),
+    setBuildingSite: (spec, opts = {}) => setBuildingSite(spec, buildingSiteCtx()),
+    /** Replaces the project's survey points in one undoable step and rebuilds the existing-ground TIN. */
+    setTopography: (points, file = '') => {
+      const p = ST.project;
+      if (!p || !Array.isArray(points) || !points.length || points.length > 200000) {
+        return { ok: false, error: 'invalid topography points' };
+      }
+      const clean = [];
+      for (const r of points) {
+        if (!r || typeof r !== 'object') return { ok: false, error: 'invalid point row' };
+        const x = Number(r.x), y = Number(r.y), z = (r.z === null || r.z === undefined || r.z === '') ? null : Number(r.z);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || (z !== null && !Number.isFinite(z))) {
+          return { ok: false, error: 'invalid point coordinates' };
+        }
+        clean.push({ n: String(r.n ?? clean.length + 1), x, y, z, d: String(r.d ?? 'GRD') });
+      }
+      const changed = p.editPointTable('Topography from coordinates', (ed) => {
+        ed.removeWhere(() => true);
+        ed.add(clean);
+      });
+      if (changed === false) return { ok: false, error: 'topography edit was cancelled' };
+      p.rebuildDerived();
+      window.dispatchEvent(new CustomEvent('cc-addon-model-changed', { detail: { why: 'topography' } }));
+      return { ok: true, count: clean.length, 'file': String(file || '') };
+    },
+  };
+  // ТЗ-004.02: keep display IFC geometry in sync with buildingSites across Undo / Redo / project load.
+  ST.project.on((kind) => {
+    if (kind !== 'undo' && kind !== 'redo' && kind !== 'change') return;
+    const p = ST.project, sites = (p.state.buildingSites || []);
+    const ids = new Set(sites.map((s) => s.id));
+    p.ifcRefs = (p.ifcRefs || []).filter((r) => !r['site'] || ids.has(r['site']));
+    for (const site of sites) {
+      if (!site.ifc || (p.ifcRefs || []).some((r) => r['site'] === site.id)) continue;
+      parseBuildingIfc(site.ifc.text, p.state.units).then((res) => {
+        if (!(ST.project.state.buildingSites || []).some((s) => s.id === site.id)) return;
+        const at = site.ifc.placement || { x: 0, y: 0, z: site.zFloor, rotation: site.rotation };
+        const u = ST.project.state.units;
+        const refs = placeIfcGeometry(res,
+          { x: fromMeters(at.x, u), y: fromMeters(at.y, u), z: fromMeters(at.z, u), rotation: at.rotation },
+          { siteId: site.id, name: site.ifc.name, 'file': site.ifc.name, crs: site.crs });
+        ST.project.ifcRefs = [...(ST.project.ifcRefs || []).filter((r) => r['site'] !== site.id), ...refs];
+      }).catch(() => { /* display geometry is optional; the IFC text stays in the file */ });
+    }
+  });
+
+  // s-3311: lines ruled to other lines follow them (New / Open rebind); then CivilCraft's own add-on loader and api.civil (addons/civilcraft-api.js)
   // s-3311: lines ruled to other lines follow them (New / Open rebind); then CivilCraft's own add-on loader and api.civil (addons/civilcraft-api.js)
   ruledSync.watch(ST.project); gisReg.onProject.push((p) => { ruledSync.watch(p || ST.project); for (const f of [...ixHeard]) { try { f('project'); } catch { /* the add-on's own */ } } });
   startAddons({ project: () => ST.project, Project, say, label: (n) => tpUi.label(n), addExample: (s, id) => tpUi.exampleIn(s, id),
@@ -1274,7 +1397,7 @@ function init(root) {
       case 'redo': return ST.project.redoStack.length ? '' : t('cv.redo.none');
       case 'copy': case 'cut': case 'duplicate': return sp ? '' : pts ? needPts : t('cv.edit.no.pts.open');
       case 'paste': case 'paste-in-place': return ST.clip || storedClip() || navigator.clipboard?.readText ? '' : t('cv.edit.no.paste');
-      case 'delete': return selAl() || selPad() || selStruct() || selPipe() || ST.selPvi >= 0 || sp || ['catchment', 'feature', 'parcel', 'ptable', 'swept', 'mass', 'offalign'].includes(ST.sel?.kind) || lsUi.isMine(ST.sel) || plUi.isMine(ST.sel) || rvUi.isMine(ST.sel) || wmUi.isMine(ST.sel) ? '' : t('cv.delete.none');   // 0.8 SU.957: + a river; 0.8 LC.16: + a water node or pipe
+      case 'delete': return ST.revitSelected?.length || selAl() || selPad() || selStruct() || selPipe() || ST.selPvi >= 0 || sp || ['catchment', 'feature', 'parcel', 'ptable', 'swept', 'mass', 'offalign'].includes(ST.sel?.kind) || lsUi.isMine(ST.sel) || plUi.isMine(ST.sel) || rvUi.isMine(ST.sel) || wmUi.isMine(ST.sel) ? '' : t('cv.delete.none');   // 0.8 SU.957: + a river; 0.8 LC.16: + a water node or pipe; ТЗ-004.03: + the whole Revit selection
       case 'select-all': return pts ? '' : t('cv.pts.none');
       case 'select-none': return sp || ST.sel || ST.selPvi >= 0 ? '' : t('cv.sel.none');
       default: return '';
@@ -1632,8 +1755,8 @@ function init(root) {
 
   ui.over.addEventListener('contextmenu', (e) => { e.preventDefault(); if (ST.pickJob?.context) { ST.pickJob.context(); return; }   /* 0.17 s-3311: a pick that takes a right click (Quick drape) */ if (ST.tool === 'select' && !ST.pickJob) { const s = local(e), w = view.toWorld(s.x, s.y); pcUi.menu(w, (gripR() + 3) / view.zoom, e.clientX, e.clientY); } });   // 0.16 MW.1061: a parcel's corner or side
   mountPointer({
-    ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say,
-    get ptUi() { return ptUi; }, get settings() { return settings; },
+    ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say, revit, pickCandidates, elementBoxPick, selectRevit,
+    get ptUi() { return ptUi; }, get settings() { return settings; }, get root() { return root; },
   });
   // 0.8 Track ID: hand the view to the input-device layer (assets/js/app-devices-ui.js) — the plan as the wheel and a pan drag move
   // it (zoomAt, panBy), fit = Fit (F). The 3D stage opens over the plan canvas and the layer takes the first view under the pointer,
@@ -1641,7 +1764,8 @@ function init(root) {
   const planAway = el('span', { hidden: true, 'data-plan-away': '' });
   ui.plan.append(planAway);
   (window.ccViews ||= []).push({ get el() { return is3D() ? planAway : ui.over; }, kind: '2d',
-    pan: (dx, dy) => view.panBy(dx, dy), zoom: (f, x = view.w / 2, y = view.h / 2) => view.zoomAt(x, y, f), fit: fitAll });
+    pan: (dx, dy) => view.panBy(dx, dy), zoom: (f, x = view.w / 2, y = view.h / 2) => view.zoomAt(x, y, f), fit: fitAll,
+    orbit: (dx, dy) => view.panBy(dx, dy), record: () => revit.record(), prev: () => revit.prev(), next: () => revit.next() });
 
   // ------------------------------------------------------------------ status bar
   function updateStatus() {
@@ -1665,7 +1789,7 @@ function init(root) {
   function say(msg, opts = {}) { ui.status.textContent = msg; ST.sayUntilChange = opts && opts.untilChange === true ? msg : ''; clearTimeout(ST.sayTimer); ST.sayTimer = setTimeout(() => { if (ui.status.textContent === msg) ui.status.textContent = ''; }, 12000); }
 
   mountKeys({
-    ST, ui, view, toggleFlArc, flRadiusPick: () => flUi.armRadiusPoint(), settingsDlg, refresh, showProfile, setPviAdd, setTool, command, closeMenus, selectAll, copyPoints, pasteFromButton, paste, duplicatePoints, commitPaste, finishDraft, endPick, say, root,
+    ST, ui, view, toggleFlArc, flRadiusPick: () => flUi.armRadiusPoint(), settingsDlg, refresh, showProfile, setPviAdd, setTool, command, closeMenus, selectAll, copyPoints, pasteFromButton, paste, duplicatePoints, commitPaste, finishDraft, endPick, say, root, revit, buildChain, pickCandidates, revitEdges, cleanSel,
   });
 
   // ------------------------------------------------------------------ left panel inputs
@@ -1747,6 +1871,8 @@ function init(root) {
     saveProject, exportDwg, changed: () => { refresh(); view.invalidateScene(); view.invalidate(); },
     files: fileHost.control.files, download,
   })) fileHost.control.tool(def);
+  import('./addon-tools/browser-hub.js').then((m) => m.registerHubTools(fileHost.control, { project: () => ST.project }))
+    .catch((e) => console.warn('add-on tools hub:', e));
   { const reg = () => window.ccProblems?.registerTools?.(fileHost.control); if (window.ccProblems) reg(); else document.addEventListener('cc-problems-ready', reg, { once: true }); }   // problems-08's mount line: the Problems tools for assistants
   for (const def of landscapeTools({ project: () => ST.project, seed: () => lsUi.seedSpecies(), changed: () => { refresh(); view.invalidateScene(); view.invalidate(); } })) fileHost.control.tool(def);   // 0.7 LD.8
   for (const def of siteGenTools({ project: () => ST.project, seed: () => lsUi.seedSpecies(), zAt: groundExisting, changed: () => { refresh(); view.invalidateScene(); view.invalidate(); } })) fileHost.control.tool(def);   // 0.10 SU.1815 + SU.1814b
@@ -1940,7 +2066,7 @@ function init(root) {
           selection: () => (ST.sel && ['alignment', 'pad', 'feature', 'pipe', 'structure', 'mass', 'ls-hard', 'ls-grade'].includes(ST.sel.kind) ? { kind: ST.sel.kind, id: ST.sel.id } : null),   // 0.4 V5; ls-hard 0.7.1
           onPushPull: pushPullMass,   // 0.7 LC.1 M2: drag a mass's roof in 3D, or PageUp / PageDown
           spots: () => pfUi.map()?.spots || [],   // 0.8 SU.914 rest: spot levels (cut and fill depth) as labels on the surface
-          species: () => lsUi.index() });   // 0.7.1 71.19: the plant list, so plants stand in 3D at their size
+          species: () => lsUi.index(), revit });   // 0.7.1 71.19: the plant list, so plants stand in 3D at their size; ТЗ-007
       } catch (err) {
         view3dLoad = null; safe3d.drawn(); say(t('cv.v3d.fail', { why: err?.message || err }));
         window.ccAboutLog?.note(t('cv.v3d.fail', { why: err?.message || err }), 'error');   // MW.1278
@@ -2011,6 +2137,7 @@ function init(root) {
   }
 
   view.onFirstSize = () => fitAll();
+  revit.mount(ui.plan || root);   // ТЗ-004.03: Navigation Bar + SteeringWheels inside the plan viewport
   applyCorner();
   refresh();
   // 0.7 WS.12 (session ws-civilcraft): the workspace layouts (Settings › Global › Layout) on the shell's engine, only where the page

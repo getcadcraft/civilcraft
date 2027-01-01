@@ -870,6 +870,15 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 .shell-addon-section-h[data-af] .shell-addon-section-tog { pointer-events: none; }   /* the click goes to the header, the shell's fold (frozen releases' addons.js too) */
 .shell-addon-section-grip { flex: 0 0 auto; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; padding: 0; color: var(--ink-2); background: transparent; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: grab; touch-action: none; }
 .shell-addon-section-grip:hover { color: var(--ink); border-color: var(--line); }
+.shell-addon-section-gear, .shell-addon-gear { flex: 0 0 auto; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; min-width: 1.6rem; padding: 0; color: var(--ink); background: var(--sheet-2); border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; font: inherit; line-height: 1; }
+.shell-addon-section-gear:hover, .shell-addon-gear:hover { color: var(--on-action, var(--sheet-2)); background: var(--action); border-color: var(--action); }
+.shell-addon-section-gear:focus-visible, .shell-addon-gear:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
+/* Explicit theme values so the gear never inherits a light button on a dark app. */
+html[data-space="model"] .shell-addon-section-gear, html[data-space="model"] .shell-addon-gear { color: #E8EEF4; background: #252D37; border-color: #6C7A8A; }
+html[data-space="model"] .shell-addon-section-gear:hover, html[data-space="model"] .shell-addon-gear:hover { color: #1D232B; background: #6E95FF; border-color: #6E95FF; }
+html[data-space="paper"] .shell-addon-section-gear, html[data-space="paper"] .shell-addon-gear { color: #17202B; background: #FFFFFF; border-color: #7A8796; }
+html[data-space="paper"] .shell-addon-section-gear:hover, html[data-space="paper"] .shell-addon-gear:hover { color: #FFFFFF; background: #1E48C8; border-color: #1E48C8; }
+dialog.shell-settings[open] { position: fixed; inset: 0; margin: auto; max-width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); }
 .shell-addon-section-grip[hidden] { display: none; }
 .shell-addon-section-tog:focus-visible, .shell-addon-section-grip:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
 .shell-addon-section-body { font-size: var(--fs-sm); padding-bottom: .5rem; }

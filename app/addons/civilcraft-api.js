@@ -282,8 +282,25 @@ export function makeCivilApi(host, track = () => {}, by = 'addon') {
 export async function startAddons(ctx) {
   if (typeof window !== 'undefined' && window.ccAddons && !ctx.noGlobal) return window.ccAddons;
   const registry = { importers: new Map(), exporters: new Map(), listeners: new Set(), changed() { for (const fn of this.listeners) { try { fn(); } catch { /* app */ } } } };
-  const makeApi = (base, addon) => ({ ...sharedApi(base, addon, registry), civil: makeCivilApi(ctx, (fn) => base.onDeactivate(fn), addon.id) });
-  const opts = { app: 'civilcraft', appName: 'CivilCraft', apiVersion: CIVILCRAFT_API_VERSION, makeApi };
+  // ТЗ-004.01: 0.17 boots add-ons itself instead of through the shell's app-addons.js;
+  // install the ABI 1 plugin host here so script plugins activate and get their panel.
+  let pluginHost = null;
+  if (typeof document !== 'undefined') {
+    try {
+      const phTag = document.getElementById('cc-plugin-host');
+      const phCfg = phTag ? JSON.parse(phTag.textContent) : {};
+      const hostMod = await import(new URL('../plugin-host/index.js', import.meta.url).href);
+      pluginHost = hostMod.installPluginHost({ app: 'civilcraft', config: { ...phCfg, bundledOnly: !!(window.ccEdition && window.ccEdition.addons === 'bundled') } });
+      registry.pluginHost = pluginHost;
+    } catch (e) { try { console.warn('plugin host:', e); } catch { /* quiet */ } }
+  }
+  const makeApi = (base, addon) => {
+    const shared = sharedApi(base, addon, registry);
+    const civil = makeCivilApi(ctx, (fn) => base.onDeactivate(fn), addon.id);
+    return pluginHost ? { ...shared, ...pluginHost.apiFor(addon), civil } : { ...shared, civil };
+  };
+  const opts = { app: 'civilcraft', appName: 'CivilCraft', apiVersion: CIVILCRAFT_API_VERSION, makeApi,
+    ...(pluginHost ? { abi: pluginHost.abi, pluginHost } : {}) };
   for (const k of ['packages', 'storage', 'importer', 'fetchJson', 'base', 'locale', 'timeout']) if (ctx[k] !== undefined) opts[k] = ctx[k];
   if (ctx.bundledOnly ?? bundledOnly()) opts.packages = NO_PACKAGES;   // a store build: only the add-ons it ships with (A.11)
   if (!ctx.verify) installTrust(AddonLoader); else AddonLoader.verify = ctx.verify;
@@ -296,7 +313,7 @@ export async function startAddons(ctx) {
     importerFor: (name) => { const n = String(name || '').toLowerCase(); return [...registry.importers.values()].find((e) => e.extensions.some((x) => n.endsWith(x))) || null; },
     onChange: (fn) => { registry.listeners.add(fn); const off = loader.on(fn); return () => { registry.listeners.delete(fn); off?.(); }; },
   };
-  if (typeof window !== 'undefined' && !ctx.noGlobal) window.ccAddons = api;
+  if (typeof window !== 'undefined' && !ctx.noGlobal) window.ccAddons = { ...api, ...(pluginHost ? { pluginHost } : {}) };
   await loader.start();
   return api;
 }
