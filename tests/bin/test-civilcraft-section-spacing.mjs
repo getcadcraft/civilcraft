@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * test-civilcraft-section-spacing.mjs — CC.H3: a spacing that asks for more than MAX_SECTIONS sections. DOM-free.
+ * test-civilcraft-section-spacing.mjs — a spacing that asks for more than MAX_SECTIONS sections. DOM-free.
  *   node bin/test-civilcraft-section-spacing.mjs [--build dev] [--verbose]
  * The reported case: sample lines every 5 ft stopped after 2,000 sections without a word, so a road of 12,691 ft ended at 99+85 and a
  * straight one of 12,000 ft got one prism over its last 2,010 ft. Worked by hand with the sections test's road (flat ground at 100, road at

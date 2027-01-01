@@ -6,7 +6,7 @@
  *   ctx = { root, el, project: () => Project, units: () => 'ft'|'m', say, download, fileStem, numInput, row, layout (after
  *           the panel opens or closes), focusAlignment(id) (select it), otherPanel(false) (close the profile view) }
  *   → { show(on, alId), toggle(), isOpen(), render(), props(a) → nodes for the alignment's Properties,
- *       spacing(a) → the words when its sections are further apart than typed (CC.H3), or '', sceneItems(alignments) → plan items (layer C-ROAD-SCTN), overlay(ctx, toScreen, colors) (the current section),
+ *       spacing(a) → the words when its sections are further apart than typed, or '', sceneItems(alignments) → plan items (layer C-ROAD-SCTN), overlay(ctx, toScreen, colors) (the current section),
  *       current() → { alignment id, index, section } for tests }
  *
  * The panel ([data-sections-panel], ui.inc): alignment select, previous / station select / next, exaggeration
@@ -42,7 +42,7 @@ export function createSections(ctx) {
 
   const alignment = () => { const s = P().state; return s.alignments.find((a) => a.id === want) || s.alignments.find((a) => a.sampling) || s.alignments[0] || null; };
   const setOf = (a) => (a ? P().sections(a) : null);
-  const spacing = (a) => spacingNote(setOf(a), U());   // CC.H3
+  const spacing = (a) => spacingNote(setOf(a), U());
 
   function show(on, alId) {
     if (alId) want = alId;

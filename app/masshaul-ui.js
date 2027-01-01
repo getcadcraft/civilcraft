@@ -28,7 +28,7 @@ export function massHaulDialog(ctx, a, set) {
   const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('tv.close') }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
   const station = (s) => formatStation(s, U);
   const vol = (v) => fixed(v / uo.volPer, 1) + ' ' + uo.vol;
-  const coarser = spacingNote(set, U);   // CC.H3
+  const coarser = spacingNote(set, U);
   let res = null;
   function update() {
     const p = Number(fac.value);

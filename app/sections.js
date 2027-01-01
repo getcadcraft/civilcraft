@@ -10,7 +10,7 @@
  *   cleanSampling(obj, units) → { step, left, right, extra: [sta] } | null      (untrusted: the project file)
  *   sampleSpacing(alignment, { step, extra, from, to }) → { stations: [sta], spacing }   every whole multiple of step, the ends,
  *       the curve ends (PC/PT) and the extra stations, inside [from, to] (default the alignment). spacing is null, or, when that
- *       is more than MAX_SECTIONS (CC.H3), { step, every, n }: the sections come at every whole multiple of `every`, the smallest whole
+ *       is more than MAX_SECTIONS, { step, every, n }: the sections come at every whole multiple of `every`, the smallest whole
  *       multiple of step that fits (null: the ends, curve ends and extra stations, all of them always kept, leave no room for more)
  *   sampleStations(…the same) → the stations alone
  *   spacingNote(set, units) → what to tell the person about it, or ''
@@ -65,7 +65,7 @@ export function sampleSpacing(al, { step, extra = [], from, to } = {}) {
   if (!(step > 0)) return { stations: kept, spacing: null };
   const g = Math.max(step, 1e-6), len = (hi - lo) / g, first = Math.ceil(lo / g - 1e-9);   // stations are rounded to 1e-6, so nothing finer
   const at = (m) => { const st = new Set(keep); for (let k = Math.ceil(first / m) * m; k * g < hi - 1e-9; k += m) st.add(Number((k * g).toFixed(6))); return sorted(st); };   // every m-th multiple
-  // CC.H3: past MAX_SECTIONS the list was cut off, so the rest of the road had no sections and no volume (or one prism over it).
+  // Past MAX_SECTIONS the list was cut off, so the rest of the road had no sections and no volume (or one prism over it).
   // Now the smallest m whose list fits is taken: `lowest` is the first that can, `sure` one that does whatever falls together.
   const room = MAX_SECTIONS - kept.length;
   const shared = kept.filter((s) => Math.abs(s - Math.round(s / g) * g) < 2e-6).length;   // kept stations that are multiples themselves
@@ -79,7 +79,7 @@ export function sampleSpacing(al, { step, extra = [], from, to } = {}) {
 }
 export const sampleStations = (al, o) => sampleSpacing(al, o).stations;
 
-/** CC.H3: the words when the sections are further apart than the spacing that was typed, or ''. */
+/** The words when the sections are further apart than the spacing that was typed, or ''. */
 export function spacingNote(set, units = 'ft') {
   const s = set?.spacing;
   if (!s) return '';
