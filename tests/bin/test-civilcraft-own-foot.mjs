@@ -164,6 +164,14 @@ function p2(w) { return w.project.xtins.get(w.project.extraList()[0].id).pts; }
   near((await fresh(new TextEncoder().encode(mixed))).project.state.alignments[0].pis[0].y, 2000000, 1e-6, 'its map coordinates stay at N 2,000,000');
 }
 {
+  // the size of a foot as other programs write it: rounded, in single precision, or from millimeters
+  const sized = (v) => new TextEncoder().encode(new TextDecoder().decode(intl).replace('IFCLENGTHMEASURE(0.3048)', 'IFCLENGTHMEASURE(' + v + ')'));
+  for (const v of ['0.30480000376701355', '0.30479999999999996', '0.3048006096', '0.30480061', '0.3048006', '0.304801']) near((await fresh(sized(v))).project.state.alignments[0].pis[0].y, 2000000, 1e-6, 'a foot written as ' + v + ' m: N 2,000,000 stays');
+  near((await fresh(sized('0.0254'))).project.state.alignments[0].pis[0].y, 2000000 / 12 * FT_IN_US, 1e-6, 'a file in inches is converted to feet as before');
+  const w = ifcWindow(site('ft', null, { x: 0, y: 0 })); await w.open(sized('0.30480000376701355'), '-1');
+  ok(/international feet.*no coordinate system/.test(w.notes()), 'an international foot in single precision, converted in a project that holds something: the window says so');
+}
+{
   const p = (await fresh(metres)).project;
   ok(p.state.units === 'm', 'a file in meters makes a project in meters'); near(p.state.alignments[0].pis[0].y, 609600, 1e-6, 'and keeps its numbers too');
 }

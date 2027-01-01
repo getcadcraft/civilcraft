@@ -223,7 +223,8 @@ function nests(f, g) {
 export function readFrame(f, units = null, foot = 'ftUS') {
   const g = new GeoCtx(f);
   const fileUnit = g.lengthUnit, pu = units || (Math.abs(fileUnit - 1) < 1e-9 ? 'm' : 'ft');
-  const intl = foot === 'ft' || (foot === 'file' && Math.abs(fileUnit - INTL_FT) < 1e-9), k = fileUnit / (pu === 'ft' && intl ? INTL_FT : M_PER[pu]);   // file units → project units
+  const own = foot === 'file' && pu === 'ft' && Math.abs(fileUnit - INTL_FT) < 2e-6;   // either foot, also as other programs round it (0.3048006, 0.304801)
+  const k = own ? 1 : fileUnit / (pu === 'ft' && foot === 'ft' ? INTL_FT : M_PER[pu]);   // file units → project units
   const P = props(f, g), N = nests(f, g), raw = String(f.fileSchema || '').toUpperCase();
   // the file's local coordinates → project coordinates
   const geo = g.georef();
