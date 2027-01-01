@@ -7902,6 +7902,7 @@
   "ifc.in.done": "Imported from {file}: alignments {al}{eg}, reference elements {refs} (3D view).",
   "ifc.in.done.eg": ", the existing ground",
   "ifc.in.crs": "The file is placed in {crs}: set the same coordinate system under GIS › Coordinates if the project has none.",
+  "ifc.in.foot": "The file is in international feet. The project has no coordinate system, so its feet are US survey feet and the file is converted: its numbers change by 2 parts per million, which is 4 ft at 2,000,000 ft. If the project is in international feet too, close this window and set its coordinate system under GIS › Coordinates first.",
   "ifc.in.none": "{file} has no alignment, surface or element CivilCraft can show.",
   "ifc.in.failed": "{file} could not be read as IFC: {why}",
   "ifc.in.undo": "Import IFC",

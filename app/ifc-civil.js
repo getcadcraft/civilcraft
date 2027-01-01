@@ -223,7 +223,7 @@ export function writeCivilIfc(model, { schema = 'IFC4X3_ADD2', now = new Date(),
     }
   }
   // i18n-ignore: IFC file data (property values in English, like every IFC we write)
-  pset([site], 'CadCraft_Site', [['OriginEasting', o.x, 'len'], ['OriginNorthing', o.y, 'len'], ['ProjectUnits', units === 'm' ? 'metre' : 'US survey foot', 'label'], ['Source', 'CivilCraft', 'label']], 'site');
+  pset([site], 'CadCraft_Site', [['OriginEasting', o.x, 'len'], ['OriginNorthing', o.y, 'len'], ['ProjectUnits', unit === 'm' ? 'metre' : unit === 'ft' ? 'foot' : 'US survey foot', 'label'], ['Source', 'CivilCraft', 'label']], 'site');
   const siteKids = [], contain = new Map();   // container → [elements]
   const { put, MPS, designProps, alOut } = writeIfcAlignments({
     w, units, X4, lx, ly, lz, um, counts, root, O2, X2D, ax2d0, cAxis, cFoot, pset, place, shape, element, site, projectKids, contain, model,
