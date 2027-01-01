@@ -76,7 +76,8 @@ section('stations and sample lines');
   const so2 = al.stationOffset(ln.a.x, ln.a.y);
   ok(so2 && Math.abs(so2.off + 30) < 1e-6, 'the left end at −30');
   ok(SE.sampleStations({ ok: false }, { step: 10 }).length === 0, 'a broken alignment has no stations');
-  ok(SE.sampleStations(AL.buildAlignment({ pis: [{ x: 0, y: 0 }, { x: 1e6, y: 0 }] }), { step: 1 }).length === SE.MAX_SECTIONS, 'capped at ' + SE.MAX_SECTIONS + ' sections');
+  const long = SE.sampleStations(AL.buildAlignment({ pis: [{ x: 0, y: 0 }, { x: 1e6, y: 0 }] }), { step: 1 });
+  ok(long.length <= SE.MAX_SECTIONS && long.length > SE.MAX_SECTIONS - 10 && long.at(-1) === 1e6, 'capped at ' + SE.MAX_SECTIONS + ' sections, to the end (test-civilcraft-section-spacing.mjs)');
 }
 
 section('cutFill: areas between two lines');

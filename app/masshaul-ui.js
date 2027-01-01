@@ -11,6 +11,7 @@
 
 import { t } from './i18n.js';
 import { massHaul, massHaulCsv } from './masshaul.js';
+import { spacingNote } from './sections.js';
 import { formatStation, fixed, unitOf } from './units.js';
 
 const STORE = 'civilcraft.masshaul';
@@ -27,6 +28,7 @@ export function massHaulDialog(ctx, a, set) {
   const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('tv.close') }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
   const station = (s) => formatStation(s, U);
   const vol = (v) => fixed(v / uo.volPer, 1) + ' ' + uo.vol;
+  const coarser = spacingNote(set, U);   // CC.H3
   let res = null;
   function update() {
     const p = Number(fac.value);
@@ -44,13 +46,14 @@ export function massHaulDialog(ctx, a, set) {
       el('p', { className: 'cv-note' }, res.balance.length ? t('mh.balance', { list: res.balance.map(station).join(', ') }) : t('mh.nobalance')));
   }
   fac.addEventListener('input', update);
-  csv.onclick = () => { if (!res) return; ctx.download('﻿' + massHaulCsv(res, { units: U, station }), t('mh.file', { stem: ctx.fileStem(), name: a.name }), 'text/csv'); ctx.say(t('mh.saved')); };
+  csv.onclick = () => { if (!res) return; ctx.download('﻿' + massHaulCsv(res, { units: U, station, note: coarser }), t('mh.file', { stem: ctx.fileStem(), name: a.name }), 'text/csv'); ctx.say(t('mh.saved')); };
   const dlg = el('dialog', { className: 'cv-dialog cv-pcdlg', 'aria-labelledby': id + '-h', 'data-mh-dialog': '' },
     el('div', { className: 'cv-dlg' },
       el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: id + '-h' }, t('mh.title', { name: a.name })), close),
       el('div', { className: 'cv-dlg-body' },
         el('div', { className: 'cv-row' }, el('label', { for: fac.id }, t('mh.factor')), fac, el('span', { className: 'cv-unit' }, '%')),
         el('p', { className: 'cv-note' }, t('mh.factor.note')),
+        coarser ? el('p', { className: 'cv-report', 'data-mh-coarser': '' }, coarser) : null,
         cv, facts),
       el('div', { className: 'cv-dlg-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => dlg.close() }, t('pc.dlg.cancel')), csv)));
   close.onclick = () => dlg.close();

@@ -13,7 +13,8 @@
  *     it falls then rises; the average haul is the area between the curve and zero over that volume (stations × volume ÷
  *     volume = a distance). At the far end what is left over is waste (m > 0) or borrow (m < 0): the last stretch's balance
  *     line is at the level it ends on, so only the earth beyond it counts as moved there (the classic balance line).
- *   massHaulCsv(result, { units, station }) → CSV (CRLF): station and mass ordinate in cu yd / cu m, then the spans
+ *   massHaulCsv(result, { units, station, note }) → CSV (CRLF): station and mass ordinate in cu yd / cu m, then the spans, then the note
+ *     (sections.js spacingNote) when there is one
  */
 
 import { t } from './i18n.js';
@@ -62,12 +63,13 @@ export function massHaul(rows, { factor = 1 } = {}) {
   return { points, balance, spans, totals: { cut, cutAdj: cut * k, fill, end, kind: Math.abs(end) < 1e-6 * Math.max(1, cut + fill) ? 'balanced' : end > 0 ? 'waste' : 'borrow' }, factor: k };
 }
 
-export function massHaulCsv(res, { units = 'ft', station = (s) => String(s) } = {}) {
+export function massHaulCsv(res, { units = 'ft', station = (s) => String(s), note = '' } = {}) {
   const u = unitOf(units), v = (x) => fixed(x / u.volPer, 1).replace(/,/g, ''), d = (x) => fixed(x, 2).replace(/,/g, '');
   const rows = [[t('mh.c.sta'), t('mh.c.m', { u: u.vol })]];
   for (const p of res.points) rows.push([station(p.sta), v(p.m)]);
   rows.push([], [t('mh.c.from'), t('mh.c.to'), t('mh.c.vol', { u: u.vol }), t('mh.c.dir'), t('mh.c.haul', { u: units === 'm' ? 'm' : 'ft' })]);
   for (const s of res.spans) rows.push([station(s.from), station(s.to), v(s.volume), t('mh.dir.' + s.dir), d(s.haul)]);
   rows.push([], [t('mh.c.factor'), String(res.factor)], [t('mh.c.end', { u: u.vol }), v(res.totals.end)]);
+  if (note) rows.push([], [note]);
   return rows.map((r) => r.map((x) => (/[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x)).join(',')).join('\r\n') + '\r\n';
 }
