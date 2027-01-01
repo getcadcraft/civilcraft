@@ -28,7 +28,8 @@
 import { styleKeys } from './element-styles.js';
 import { t } from './i18n.js';
 import { bearing, dms, fixed, grouped, unitOf } from './units.js';
-import { signedArea, pointInPolygon } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { signedArea } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { pointInPolygon } from './geom2d.js';
 
 /** The most corners one parcel holds. */
 export const MAX_CORNERS = 5000;
