@@ -118,6 +118,21 @@ const net = (over = {}) => ({
   ok(bad.steps > 0 && bad.dt === 1 && bad.duration > 0 && bad.rain > 0, 'hostile options fall back to the defaults');
 }
 
+{
+  // 18" at 0.5 %: 7.43 cfs with the network's n 0.013, 4.02 with the 0.024 of its own material; 4.6 cfs asked of it is 115 %
+  const rs = { name: 'R', rainfall: [], materials: [{ key: 'cmp', name: 'Corrugated metal', n: 0.024, entered: true }] }, hydro = { ...HY.cleanHydro(null, 'ft'), rs, ret: 10 };
+  const two = (mat) => net({ hydro, catchments: [{ id: 'k1', name: 'A', pts: sq(0, 0, ACRE), C: 1, tc: 10, to: 's1' }], pipes: [{ id: 'p1', name: 'P1', from: 's1', to: 's2', dia: 18, invUp: 100, invDn: 95, ...(mat ? { mat } : {}) }, { id: 'p2', name: 'P2', from: 's2', to: 's3', dia: 24, invUp: 94.5, invDn: 89.5 }] });
+  const cap = (n) => (1.486 / n) * (Math.PI * 1.5 ** 2 / 4) * Math.pow(1.5 / 4, 2 / 3) * Math.sqrt(0.005);
+  const a = RT.route(two('cmp'), 'ft', { duration: 60, rain: 4.64 }), b = RT.route(two(null), 'ft', { duration: 60, rain: 4.64 });
+  near(a.pipes.get('p1').cap, cap(0.024), 1e-9, 'a pipe with a material is routed with that material: ' + a.pipes.get('p1').cap.toFixed(2) + ' cfs full');
+  near(a.pipes.get('p1').cap, HY.sizePipes(two('cmp'), HY.rationalFlows(two('cmp'), 'ft'), 'ft', { sizes: [18] })[0].cap, 1e-9, 'the same capacity as the sizing beside it');
+  ok(a.pipes.get('p1').over && a.problems.some((q) => q.id === 'p1'), 'at ' + (100 * a.pipes.get('p1').ratio).toFixed(0) + ' % of its capacity it is listed');
+  near(b.pipes.get('p1').cap, cap(0.013), 1e-9, 'without one, the network’s n'); ok(!b.pipes.get('p1').over, 'and then it is not over');
+  // a catchment that sheds no water does not stretch the storm
+  const dry = two(null); dry.catchments.push({ id: 'k2', name: 'Park', pts: sq(0, 0, ACRE), C: 0, tc: 60, to: 's1' });
+  near(RT.route(dry, 'ft').duration, 10, 1e-12, 'the rain lasts the longest time of concentration of the catchments that shed water'); near(RT.route(dry, 'ft').rain, RT.route(two(null), 'ft').rain, 1e-12, 'so its intensity stays');
+}
+
 section('metric and the outputs');
 {
   const n = { name: 't', type: 'storm', rules: {}, structures: [{ id: 's1', name: 'a', x: 0, y: 0 }, { id: 's2', name: 'b', x: 300, y: 0 }],

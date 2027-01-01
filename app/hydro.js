@@ -8,7 +8,8 @@
  *   i = a / (tc + b)^c   (in/h for feet projects, mm/h for metre projects)
  *   Q = C·i·A summed downstream: at each structure ΣCA = its catchments' C·A + what its incoming pipes carry; the time of
  *   concentration is the longest of its catchments' tc and every incoming pipe's tc + travel time (length / full-flow
- *   velocity, or HYDRO_DEFAULTS.vAssumed while a pipe has no slope). Q = ΣCA·i(tc) in cfs (A in acres; the 1.008 is
+ *   velocity, or HYDRO_DEFAULTS.vAssumed while a pipe has no slope), of the water that arrives: a catchment that sheds nothing
+ *   (C = 0) and a pipe that carries nothing have no time to pass on. Q = ΣCA·i(tc) in cfs (A in acres; the 1.008 is
  *   left out, as is usual) or m³/s (A in hectares, Q = ΣCA·i / 360).
  *
  * V20 — pipe sizing (Manning) and the hydraulic and energy grade lines
@@ -162,9 +163,11 @@ export function rationalFlows(net, units = 'ft', { velocity = null } = {}) {
   for (const c of net?.catchments || []) {
     const s = structs.get(c.to);
     if (!s) { problems.push({ id: c.id, kind: 'catchment', msg: t('hy.no.outlet', { name: c.name }) }); continue; }
-    s.CA += c.C * catchmentArea(c.pts, units);
+    const CA = c.C * catchmentArea(c.pts, units);
+    if (!(CA > 0)) continue;   // no water, so no time either
+    s.CA += CA;
     s.tc = Math.max(s.tc, c.tc);
-    const o = own.get(c.to) || { CA: 0, tc: 0 }; o.CA += c.C * catchmentArea(c.pts, units); o.tc = Math.max(o.tc, c.tc); own.set(c.to, o);
+    const o = own.get(c.to) || { CA: 0, tc: 0 }; o.CA += CA; o.tc = Math.max(o.tc, c.tc); own.set(c.to, o);
   }
   const pipes = new Map(), byId = new Map((net?.structures || []).map((x) => [x.id, x]));
   const ord = order(net || { pipes: [] });
@@ -182,7 +185,7 @@ export function rationalFlows(net, units = 'ft', { velocity = null } = {}) {
     const travel = len / Math.max(v > 0 ? v : h.vAssumed, 1e-6) / 60;   // minutes
     pipes.set(p.id, { CA: up.CA, tc, i, Q, travel, len, S, ...(adj ? { Qr } : {}) });
     dn.CA += up.CA;
-    dn.tc = Math.max(dn.tc, tc + travel);
+    if (up.CA > 0 || Q > 0) dn.tc = Math.max(dn.tc, tc + travel);   // an empty pipe brings no water to wait for; one that carries only an inlet's bypass (no C·A) does
   }
   return { structs, pipes, problems, hydro: h, ...(inl.res.size ? { inlets: inl.res } : {}) };
 }

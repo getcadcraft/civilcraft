@@ -10,7 +10,7 @@
  *       pipes:   Map(id → { peakIn, peakOut, tPeakOut, lag, att, cap, ratio, K, X, c, V, over }),   att = how much lower the outlet peak is than the inlet's (0…1)
  *       outlets: [{ id, peak, tPeak, q[] }],                      structures with no pipe leaving
  *       problems: [{ id, kind, msg }] }
- *   duration  minutes of rain (default: the longest time of concentration of any catchment, and not under minTc)
+ *   duration  minutes of rain (default: the longest time of concentration of any catchment that sheds water, and not under minTc)
  *   rain      constant intensity in/h | mm/h for that duration; default the IDF curve at `duration` (hydro.js idf)
  *   dt        minutes (default 1); horizon minutes after the rain stops (default: enough for the longest path)
  *
@@ -22,7 +22,7 @@
  * What it is not: no surcharge, no backwater, no storage in structures and no flooding — a pipe whose routed peak exceeds its full capacity is flagged (`over`), and the
  * water is still passed on as if the pipe carried it. SWMM's dynamic wave is the full answer; it is not built (docs/spikes/LC.16_PART_2.md).
  */
-import { idf, cleanHydro, catchmentArea, rationalFlows, manningFull, normalDepth, partFull } from './hydro.js';
+import { idf, cleanHydro, catchmentArea, rationalFlows, manningFull, normalDepth, partFull, nOf } from './hydro.js';
 import { DIA_UNIT, flowOrder } from './pipes.js';
 import { t } from './i18n.js';
 
@@ -84,7 +84,7 @@ export function route(net, units = 'ft', opts = {}) {
   const cs = (net.catchments || []).filter((c) => c && (net.structures || []).some((s) => s.id === c.to));
   if (!cs.length || !(net.pipes || []).length) return empty;
   const dt = fin(opts.dt) && opts.dt > 0 && opts.dt <= 30 ? opts.dt : 1;
-  const duration = fin(opts.duration) && opts.duration > 0 && opts.duration <= 1440 ? opts.duration : Math.max(h.minTc, ...cs.map((c) => c.tc));
+  const duration = fin(opts.duration) && opts.duration > 0 && opts.duration <= 1440 ? opts.duration : Math.max(h.minTc, ...cs.filter((c) => c.C * catchmentArea(c.pts, units) > 0).map((c) => c.tc));
   const rain = fin(opts.rain) && opts.rain > 0 && opts.rain < 1e4 ? opts.rain : idf(duration, h);
   const rat = rationalFlows(net, units);
   const sById = new Map(net.structures.map((s) => [s.id, s]));
@@ -96,7 +96,7 @@ export function route(net, units = 'ft', opts = {}) {
     if (!f || !a || !b || !(D > 0)) { if (f && !(D > 0)) problems.push({ id: p.id, kind: 'pipe', msg: t('rt.nodia', { name: p.name }) }); continue; }
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     if (!(f.S > 0) || !(len > 0)) { problems.push({ id: p.id, kind: 'pipe', msg: t('rt.flat', { name: p.name }) }); continue; }
-    const full = manningFull(D, f.S, h.n, units), yn = normalDepth(f.Q, D, f.S, h.n, units);
+    const nn = nOf(p, h), full = manningFull(D, f.S, nn, units), yn = normalDepth(f.Q, D, f.S, nn, units);   // the pipe's own material, as in the table beside it
     const A = yn === null ? full.A : partFull(yn, D).A, V = A > 0 ? f.Q / A : full.V, Tw = yn === null ? D : Math.max(partFull(yn, D).T, 0.1 * D);
     const c = CELERITY_RATIO * Math.max(V, 0.1), K = len / c / 60;      // minutes
     const X = Math.min(0.5, Math.max(0, 0.5 * (1 - f.Q / (Tw * f.S * c * len))));
