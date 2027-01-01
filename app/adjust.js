@@ -17,7 +17,7 @@
  *             { type: 'vec', from, to, dx, dy, sdx, sdy }]
  *   adjustNetwork(points, obs, { iterations, tol, alpha }) → { points, obs: [{ …, v, w, r, flag }], sigma0, dof, chi2: { value, lo, hi, pass }, ellipses, iterations, converged, problems }
  *   adjustLevels(heights, obs) → heights adjusted    obs: [{ from, to, dh, length | sd }]   (σ² ∝ length)
- *   minimalConstraints(points, obs) → points      a FREE network: no control, so the datum is held by the least that fixes it: one point; of the farthest point only what the measurements leave
+ *   minimalConstraints(points, obs) → points      a FREE network: no control, so the datum is held by the least that fixes it: one point (the first marked as control, else the first); of the farthest point only what the measurements leave
  *        open: its coordinate across the line when no azimuth or vector gives the direction, both when nothing gives the scale either, none when it is given already. Residuals, σ̂₀, χ² and the w-test do not
  *        depend on this choice; coordinates and ellipses do (datum defect).
  *   bowditch(start, legs, { end }) → closing traverse by the compass rule   legs: [{ dist, az (rad from north, clockwise) }]; with `end` (the known last point) the misclosure is against it,
@@ -188,7 +188,8 @@ function openMotion(pts, obs, a, b) {
     const rest = clear(v); if (rest > 1e-7) { for (let i = 0; i < n; i++) v[i] /= rest; basis.push(v); }
   };
   const turn = (join, p, q, sign) => { const dx = pts[q].x - pts[p].x, dy = pts[q].y - pts[p].y, d2 = dx * dx + dy * dy; join(p, q, sign * dy / d2, -sign * dx / d2); };
-  for (const o of obs) {
+  const gives = (o) => o.type === 'az' || o.type === 'vec';
+  for (const o of [...obs.filter(gives), ...obs.filter((o) => !gives(o))]) {   // these first: the basis is often full then, and the rest need not be read
     if (['from', 'to', 'at', 'back', 'fore'].some((k) => o[k] !== undefined && !pts[o[k]])) continue;   // adjustNetwork names the point that is missing
     if (o.type === 'dist') row((join) => { const dx = pts[o.to].x - pts[o.from].x, dy = pts[o.to].y - pts[o.from].y, d = Math.hypot(dx, dy); join(o.from, o.to, dx / d, dy / d); });
     else if (o.type === 'vec') { row((join) => join(o.from, o.to, 1, 0)); row((join) => join(o.from, o.to, 0, 1)); }
@@ -200,11 +201,11 @@ function openMotion(pts, obs, a, b) {
   return { xx: dot(u, u), xy: dot(u, w), yy: dot(w, w) };
 }
 
-/** A free network: hold the datum with the least constraints (see the header). `points` need approximate coordinates; no point is held but the ones chosen here (a mark as control is set aside). */
+/** A free network: hold the datum with the least constraints (see the header). `points` need approximate coordinates; no point is held but the ones chosen here: of the points marked as control the first keeps its coordinates, the other marks are set aside. */
 export function minimalConstraints(points0, obs) {
   const ids = Object.keys(points0), pts = {}; for (const id of ids) { const { fixed, sx, sy, ...p } = points0[id]; pts[id] = p; }
   if (!ids.length) return pts;
-  const a = ids[0], scale = obs.some((o) => o.type === 'dist' || o.type === 'vec');
+  const a = ids.find((id) => points0[id].fixed || points0[id].sx || points0[id].sy) ?? ids[0], scale = obs.some((o) => o.type === 'dist' || o.type === 'vec');
   let b = null, best = -1; for (const id of ids.slice(1)) { const d = Math.hypot(pts[id].x - pts[a].x, pts[id].y - pts[a].y); if (d > best) { best = d; b = id; } }
   pts[a] = { ...pts[a], fixed: true };
   if (b) {
