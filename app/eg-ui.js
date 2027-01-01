@@ -541,7 +541,7 @@ export function createEg(ctx) {
   // ------------------------------------------------------------------ EG.39 progress from surveys
   let surveys = [];   // [{ date, label, surface, n }] this visit
   function progress() {
-    const P = ctx.project(), S = saved('eg39', { tol: 0.1, spacing: 0, sched: '' });
+    const P = ctx.project(), S = saved('eg39', { tol: 0.1, spacing: 0, ground: 'class', sched: '' });
     openWin(ctx, 'cv-eg-progress', 'eg.pg.title', (body, win) => {
       const ex = ctx.ground(), design = ctx.graded().surface, regions = ctx.graded().regions?.filter(Boolean);
       const kids = [...review(), el('p', { className: 'cv-note' }, t('eg.pg.lead'))];
@@ -562,6 +562,7 @@ export function createEg(ctx) {
       });
       kids.push(el('div', { className: 'cv-props' }, ...field(ctx, t('eg.pg.date'), newS, 'date', { kind: 'text', id: 'eg-pg-date' }), ...field(ctx, t('eg.pg.label'), newS, 'label', { kind: 'text', id: 'eg-pg-label' }),
         ...field(ctx, t('eg.pg.tol'), S, 'tol', { unit: M() ? 'm' : 'ft', min: 0.001, max: 100, id: 'eg-pg-tol' }), ...field(ctx, t('eg.pg.spacing'), S, 'spacing', { unit: M() ? 'm' : 'ft', min: 0, max: 1000, id: 'eg-pg-sp' }),
+        ...field(ctx, t('sx.su935.l.ground'), S, 'ground', { kind: 'select', options: [['class', t('eg.pg.ground.class')], ['find', t('sx.su935.ground.find')]], id: 'eg-pg-gr' }),
         ...field(ctx, t('eg.pg.sched'), S, 'sched', { kind: 'text', id: 'eg-pg-sched' })),
       el('div', { className: 'cv-actions' }, btn(t('eg.pg.add'), 'file-earmark-plus', () => pick.click(), 'data-eg-pg-add'), btn(t('eg.pg.clear'), 'x-circle', () => { surveys = []; win.redraw(); }, 'data-eg-pg-clear'),
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg-pg-run': '', onclick: run }, t('eg.pg.run'))), list, ...surveys.filter((s) => s.notes?.length).map((s) => el('p', { className: 'cv-note', 'data-eg-pg-how': '' }, el('strong', {}, s.label), ' ', s.notes.join(' '))), status, out);
@@ -615,7 +616,7 @@ export function createEg(ctx) {
         if (a && !UNIT[a.unit]) a = await IU.resolve({ ...q, again: true });   // answered with another unit in another app
         return a && UNIT[a.unit];
       });
-      const { units, crs } = ctx.project().state, c = await readSurveyCloud(file, { units, crs, spacing, ask }), cell = c.cell;
+      const { units, crs } = ctx.project().state, c = await readSurveyCloud(file, { units, crs, spacing, ask, find: S.ground === 'find' }), cell = c.cell;
       pts = c.points; notes = c.notes;
       if (!pts.some((p) => p.cls === 2)) { const { classifyGround } = await import('./ground-classify.js'); pts = classifyGround(pts, { cell, maxObject: cell * 20, slope: 0.3 }).ground; }
       else pts = pts.filter((p) => p.cls === 2);

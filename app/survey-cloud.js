@@ -8,10 +8,13 @@
  *     header   las.js readLasHeader's; units, crs = the project's (state.units, state.crs)
  *     ask      async (what: 'file' | 'heights', suggest: 'm' | 'ft' | 'ftUS') → the unit, or null = cancelled (nothing is used). Asked only
  *              for what the file does not say. No ask at all: the numbers are taken as they are, and the notes say so.
- *   readSurveyCloud(file, { units, crs, spacing, ask }) → { points, cell, notes }     the lowest point per cell, noise (7, 18) left out;
+ *   readSurveyCloud(file, { units, crs, spacing, ask, find }) → { points, cell, notes }     of a file with ground points (class 2) those alone, the
+ *     one nearest each cell's center, marked cls: 2, and the notes say so (the import's rule: no other class, so not key points, 8, or overlap, 12);
+ *     of one without, or with find = true: the lowest point per cell, noise (7, 18) left out, not marked, for the caller to find the ground in;
  *     spacing in project units, 0 = from the cloud's extents in project units
  */
 import { t } from './i18n.js';
+import { num } from './ui-util-core.js';
 import { METRES_PER, crsProblem, catalogLoaded, loadCatalog } from './crs.js';
 import { UNIT_WORDS, projectZUnit, toProject, boxThrough, shiftWarning } from './terrain.js';
 import { readLasHeader, scanPoints } from './las.js';
@@ -63,7 +66,7 @@ export async function placeCloud(h, { units = 'ft', crs: pc = null, ask = null }
   return { fn, identity, zf, notes };
 }
 
-export async function readSurveyCloud(file, { units, crs, spacing = 0, ask = null } = {}) {
+export async function readSurveyCloud(file, { units, crs, spacing = 0, ask = null, find = false } = {}) {
   if (!catalogLoaded()) { try { await loadCatalog(); } catch { /* a file that names its system by number is refused below */ } }
   const h = await readLasHeader(file);
   if (!h.crs && h.code && !catalogLoaded()) throw new Error(h.crsNote);
@@ -74,13 +77,30 @@ export async function readSurveyCloud(file, { units, crs, spacing = 0, ask = nul
   // cells are counted from 0,0; so far out that thin.js cannot number them (millions of feet, small cells), from the cloud's first point
   // (not from the header's corner: some writers leave the box empty, and one stray point can put it far from the rest)
   const far = (x) => Math.abs(x) / cell >= 2097152;
-  let th = null;
+  // one read: every point goes to th until ground points fill three cells, enough for a surface. From then on they are the survey, and th only
+  // tells how many cells have points but no ground point
+  let th = null, ground = null;
   await scanPoints(file, h, (x, y, z, c) => {
     if (c === 7 || c === 18) return;
     if (!identity) [x, y] = fn(x, y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;   // outside what the projection can place
-    th ||= new Thinner({ cell, mode: 'lowest', max: 2e6, origin: far(x) || (b && (far(b.minX) || far(b.maxX))) ? [x, y] : [0, 0] });
-    th.add(x, y, z * zf, c);
+    if (!th) {
+      const o = { cell, max: 2e6, origin: far(x) || (b && (far(b.minX) || far(b.maxX))) ? [x, y] : [0, 0] };
+      th = new Thinner({ ...o, mode: 'lowest' }); ground = new Thinner({ ...o, mode: 'nearest' });
+    }
+    const own = c === 2 && !find;
+    if (own) ground.add(x, y, z * zf, c);
+    if (!own || ground.count < 3) th.add(x, y, z * zf, c);
   });
-  return { points: th ? th.points() : [], cell, notes };
+  const n = ground ? ground.count : 0;
+  if (n < 3) {
+    if (n) notes.push(t('eg.pg.ground.few', { n }));
+    return { points: th ? th.points() : [], cell, notes };
+  }
+  let all = n;
+  for (const k of th.map.keys()) if (!ground.map.has(k)) all++;
+  notes.push(t('eg.pg.ground.file', { n: num(n), all: num(all) }));
+  const points = ground.points();
+  for (const p of points) p.cls = 2;
+  return { points, cell, notes };
 }

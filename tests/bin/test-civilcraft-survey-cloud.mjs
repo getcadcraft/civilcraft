@@ -62,7 +62,7 @@ class Node { constructor(tag, props = {}) { Object.assign(this, { tag, props, li
 globalThis.document ??= { getElementById: () => null };
 const flat = (z) => ({ elevationAt: (x, y) => (x >= X0 && x <= X0 + 100 && y >= Y0 && y <= Y0 + 100 ? z : null), stats: () => ({ bounds: { minX: X0, minY: Y0, maxX: X0 + 100, maxY: Y0 + 100 } }) });
 /** The person's part: open the window, choose the file, press Compare. answer: what they say when asked for units (undefined: no dialog on the page). */
-async function person(file, { crs: pc, units = 'ft', answer, spacing } = {}) {
+async function person(file, { crs: pc, units = 'ft', answer, spacing, ground } = {}) {
   const project = new PJ.Project(); project.state.units = units; project.state.crs = pc ? crs(pc) : null;
   const root = new Node('root'), asked = [], said = []; let pick = null;   // the file box is never on the page: the button opens it
   if (answer === undefined) delete globalThis.ccImportUnits;
@@ -72,6 +72,7 @@ async function person(file, { crs: pc, units = 'ft', answer, spacing } = {}) {
   const body = () => root.list.at(-1), find = (k) => body().all((n) => k in n.props);
   find('data-eg-pg-clear')[0].on.click();
   if (spacing) { const i = body().all((n) => n.props.id === 'eg-pg-sp')[0]; i.value = String(spacing); i.on.change(); }
+  if (ground) { const g = body().all((n) => n.props.id === 'eg-pg-gr')[0]; if (g) { g.value = ground; g.on.change(); } }
   pick.files = [file]; await pick.on.change();
   const status = body().textContent, rows = find('data-eg-pg-surveys').flatMap((n) => n.all((x) => x.tag === 'tr')).length - 1;
   find('data-eg-pg-run')[0].on.click();
@@ -125,11 +126,39 @@ const half = (r, m) => { ok(r.added === 1 && !!r.row, m + ': added and compared'
   half(r, 'thinned to 6 ft'); near(n, 27 * 27, 60, 'one point in each 6 × 6 ft of 160 × 160 ft');
 }
 
+// ------------------------------------------------------------------ a cloud with ground points (class 2): those are the ground
+const KEYS = { keys: { [MODEL]: 1, [PCS]: 2232, [VUNIT]: US } }, G = Z - 1, W = { crs: 2232 };
+const cloud = (f, name = 'classified.las') => las(name, grid(G).flatMap(([x, y]) => f(x - X0, y - Y0).map(([z, c]) => [x, y, z, c])), KEYS);   // the cells of grid(): 54 × 54 = 2,916
+const inside = (x, y) => x >= 30 && x <= 70 && y >= 30 && y <= 70, OWN = /The file’s own ground points \(class 2\) were used: ([\d,]+) of the ([\d,]+) thinning cells with points have one/;
+{ // a building 40 ft wide, 12 ft high: 14 × 14 = 196 of the points (30, 33 … 69 ft) are its roof. Under it the ground runs straight
+  const roof = (c) => cloud((x, y) => (inside(x, y) ? [[G + 12, 6]] : [[G, c]]));
+  const r = await person(roof(2), W);
+  half(r, 'a classified building is not ground'); ok(OWN.exec(r.how)?.slice(1).join() === '2,720,2,916', 'the window says whose ground it is, and in how many cells: ' + r.how);
+  const find = await person(roof(2), { ...W, ground: 'find' }), none = await person(roof(1), W);
+  ok(find.row.cutDone === none.row.cutDone && find.row.pct === none.row.pct && !/class 2/.test(find.how + none.how), 'Ground set to Find the ground myself: as a file with no ground points, ' + find.row.pct + ' vs ' + none.row.pct);
+}
+{ // other classes under and over the ground: returns left in class 1, water, key points and overlap are as little ground as a plant is
+  for (const [c, dz] of [[1, -0.5], [9, -1], [8, -0.8], [12, -0.3], [3, 0.7]]) half(await person(cloud((x, y) => [[G, 2], ...((x + y) % 9 ? [] : [[G + dz, c]])]), W), `class ${c}, ${dz} ft from the ground`);
+  half(await person(cloud((x, y) => ((x + y) % 9 ? [[G + 0.7, 3]] : [[G, 2]])), W), 'plants 0.7 ft high over two thirds of the ground');
+}
+{ // ground points in the west half only, x up to 48 ft of 100: no ground is made up for the east
+  const r = await person(cloud((x) => [[G, x < 50 ? 2 : 1]]), W);
+  near(r.row?.covered, 0.48, 0.006, 'ground points over part of the site: the rest is not covered'); near(r.row?.cutDone, 4800, 60, 'and not counted'); ok(OWN.exec(r.how)?.slice(1).join() === '1,458,2,916', 'and how much of the cloud has them is said: ' + r.how);
+}
+{ // one or two ground points make no surface: the whole cloud is used, as of a file with none
+  const r = await person(cloud((x, y) => [[G, y === 0 && (x === 0 || x === 3) ? 2 : 1]]), W);
+  half(r, 'two ground points'); ok(/Thinning cells with ground points \(class 2\): 2, too few for a surface\. The ground was found from all the points instead/.test(r.how), 'and that is said: ' + r.how);
+}
+
 // ------------------------------------------------------------------ the module: where a point belongs
 const S = await mod('survey-cloud.js').catch(() => null);
 ok(!!S, 'survey-cloud.js is there');
 if (S) {
   const read = (file, o) => S.readSurveyCloud(file, { units: 'ft', crs: null, ...o });
+  { // ground points need no lowest one: that would sit under the ground by the scatter of the measurement. One cell of 10 ft: the point nearest its center
+    const { points } = await read(las('near.las', [[X0 + 5, Y0 + 5, 300, 2], [X0 + 1, Y0 + 1, 299.8, 2], [X0 + 5, Y0 + 5.1, 298, 1], [X0 + 15, Y0 + 5, 300.1, 2], [X0 + 25, Y0 + 5, 300.2, 2], [X0 + 35, Y0 + 5, 305, 6]], KEYS), { ...W, crs: crs(2232), spacing: 10 });
+    ok(JSON.stringify(points.map((p) => [p.x - X0, Math.round(p.z * 1000) / 1000, p.cls])) === '[[5,300,2],[15,300.1,2],[25,300.2,2]]', 'one ground point per cell, the nearest to its center: ' + JSON.stringify(points));
+  }
   { // one point in meters: x 944881.88976378 m is 3,100,000 US survey feet
     const { points } = await read(las('one.las', [[944881.8898, 518161.0363, 1524.0030]], { keys: { [MODEL]: 1, [PCS]: 26954, [VUNIT]: M } }), { crs: crs(2232), spacing: 10 });
     near(points[0].x, 3100000, 0.001, 'easting in US survey feet'); near(points[0].y, 1700000, 0.001, 'northing'); near(points[0].z, 5000, 0.001, 'height');
