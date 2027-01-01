@@ -177,11 +177,12 @@ export function hyetoDepth(rain, duration) {
   return mm;
 }
 
-/** Alternating blocks: the biggest block in the middle, the next to its right, then left, and so on. */
+/** Alternating blocks: the biggest block in the middle, the next to its right, then left, and so on. A longer storm never holds less rain than the
+ *  shorter one inside it: where a curve says so (two rows of a rule set that do not join, c above 1) the block is dry, never negative. */
 export function alternatingBlock(idf, duration, step = 5) {
   const n = Math.max(1, Math.round(duration / step)), depths = [];
   let prev = 0;
-  for (let k = 1; k <= n; k++) { const d = (idf(k * step) * k * step) / 60; depths.push(d - prev); prev = d; }
+  for (let k = 1; k <= n; k++) { const d = Math.max(prev, (idf(k * step) * k * step) / 60); depths.push(d - prev); prev = d; }
   const out = new Array(n); let lo = Math.floor((n - 1) / 2), hi = lo + 1, right = true;
   out[lo] = depths[0]; lo--;
   for (let k = 1; k < n; k++) { if (right && hi < n) out[hi++] = depths[k]; else if (lo >= 0) out[lo--] = depths[k]; else out[hi++] = depths[k]; right = !right; }
