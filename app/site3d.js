@@ -64,6 +64,7 @@ import { railInput, railMesh, ballastMesh, sleeperInstances, RAIL_COLORS } from 
 import { turnoutLines3d } from './rail-turnouts.js';   // CV.1 2026-11-12: turnouts' diverging rails
 import { buildObjects3D } from './site3d-objects.js';
 import { buildBodies3D } from './site3d-bodies.js';
+import { owned } from './surface-merge.js';
 import { buildLines3D } from './site3d-lines.js';
 import { terrainTplInput, templateMesh } from './site3d-templates.js';
 import { designSplit } from './site3d-design.js';   // 0.15 FX.1021: the proposed surface alone and the existing ground clipped
@@ -116,6 +117,8 @@ export function siteInput(project, { species = null, ownModels = false } = {}) {
   const g = project.graded();
   const fg = g.surface || null;
   const items = g.items || [];
+  // the outlines of what was graded in on top of an item: a corridor's side slopes stop there (site3d-corridor-body.js)
+  const onTop = (x) => { const i = items.indexOf(x); return i < 0 || !g.regions ? null : owned(g.regions, g.owners || g.regions.map((_, k) => k), i, (o) => !!items[o]?.region && items[o].kind !== 'breakline').later; };
   return {
     units: s.units,
     styled: s,   // element styles: what each element keeps
@@ -131,7 +134,7 @@ export function siteInput(project, { species = null, ownModels = false } = {}) {
     alignments: s.alignments.map((a) => ({ id: a.id, name: a.name, alignment: project.alignment(a), profile: project.designProfile(a) })),
     // sections: 0.7.1 71.19. With no existing ground, the corridors built on a flat stand-in ground (project.standInCorridors),
     // each with its warning (owner 2026-10-26: drawn, but plainly provisional)
-    corridors: (eg ? items.filter((x) => (x.kind === 'corridor' || x.kind === 'ftemplate') && x.lines && x.clip?.after !== 0) : project.standInCorridors?.() || []).map((x) => ({ id: x.id, name: x.name, lines: x.shown?.lines || x.lines || {}, runs: !!x.shown?.lines, sections: x.sections || [], clip: x.shown?.own || null, warnings: x.warnings || [], cornerFill: x.cornerFill || [] })),   // a corridor cut by a clip boundary: every run of its lines; its meshes are cut to `clip` (site3d-bodies.js)
+    corridors: (eg ? items.filter((x) => (x.kind === 'corridor' || x.kind === 'ftemplate') && x.lines && x.clip?.after !== 0) : project.standInCorridors?.() || []).map((x) => ({ id: x.id, name: x.name, lines: x.shown?.lines || x.lines || {}, runs: !!x.shown?.lines, sections: x.sections || [], clip: x.shown?.own || null, warnings: x.warnings || [], cornerFill: x.cornerFill || [], later: onTop(x) })),   // a corridor cut by a clip boundary: every run of its lines; its meshes are cut to `clip` (site3d-bodies.js)
     pads: s.pads.map((p) => { const it = items.find((x) => x.id === p.id); return { id: p.id, name: p.name, pts: p.pts, z: Number(p.z), daylight: it?.daylight || [], daylightRuns: it?.shown?.daylight || null, under: it?.shown?.later?.length ? it.shown.later : null }; }),   // daylightRuns: 0.12 #2167
     // 0.7 LC.1 M2: each mass on the ground it was set on (existing, or the graded one by choice; no graded surface: existing)
     masses: (s.masses || []).map((m) => {
@@ -272,7 +275,7 @@ export function buildSite3D(input, opts = {}) {
   if (input.styled) scene.lines = styleLines3D(scene.lines, input.styled, stylesOf(input.styled));   // element styles (s-3037)
 
   buildBodies3D({
-    show, exag, C, notes, L, scene, label, input, meshBuilder,
+    show, exag, C, units, notes, L, scene, label, input, meshBuilder,
     looks: input.styled ? bodyLooks3D(input.styled, stylesOf(input.styled)) : null,   // element styles: component solids and pad walls
   });
   if (show.templates !== false && input.terrainTpl?.length) {   // 0.12 #2116

@@ -5,8 +5,9 @@
  * surface and the corridor components were built from whole sections. No DOM.
  *
  *   clipBuilder(B, rings) → a meshBuilder stand-in: triangles given to it are cut at the rings' edges and only the parts inside one of the rings
- *                           go on to B. rings = [[[x, y], …]] in the scene's local plan coordinates. Triangles given between body() and done()
- *                           are one closed solid: where a ring edge cuts through it, the cut is closed with a face.
+ *                           go on to B. rings = [[[x, y], …]] in the scene's local plan coordinates. Triangles given between body() and close()
+ *                           are one closed solid: where a ring edge cuts through it, the cut is closed with a face. { hole: true } = the parts
+ *                           outside the rings go on instead (one ring to a builder: the faces between two overlapping holes would be drawn).
  */
 
 import { triangulate } from './massing.js';
@@ -33,7 +34,7 @@ export function split(poly, side) {
   return [a, b].filter((p) => p.length >= 3);
 }
 
-export function clipBuilder(B, rings) {
+export function clipBuilder(B, rings, { hole = false } = {}) {
   const verts = [], edges = [];
   for (const r of rings) for (let i = 0; i < r.length; i++) {
     const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length], len = Math.hypot(bx - ax, by - ay);
@@ -51,7 +52,7 @@ export function clipBuilder(B, rings) {
     for (let i = 0, j = r.length - 1; i < r.length; j = i++) for (let y = row(Math.min(r[i][1], r[j][1])); y <= row(Math.max(r[i][1], r[j][1])); y++) rows[y].push(r[i], r[j]);
     return rows;
   });
-  const inside = (x, y) => sides.some((rows) => {
+  const inside = (x, y) => hole !== sides.some((rows) => {
     const L = rows[row(y)];
     let is = false;
     for (let i = 0; i < L.length; i += 2) { const a = L[i], b = L[i + 1]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) is = !is; }
@@ -77,7 +78,7 @@ export function clipBuilder(B, rings) {
       const d = tris.map((t) => t.map((v) => e.side(v.p)));
       if (!d.some((t) => t.some((v) => v > 1e-6)) || !d.some((t) => t.some((v) => v < -1e-6))) continue;
       const along = (p) => (p[0] - e.ax) * e.ux + (p[1] - e.ay) * e.uy;
-      const segs = [];
+      const segs = [], ends = [[], []];
       tris.forEach((t, k) => {
         const hit = [];
         for (let i = 0; i < 3; i++) {
@@ -89,10 +90,12 @@ export function clipBuilder(B, rings) {
         let [a, b] = hit[0].u <= hit[1].u ? hit : [hit[1], hit[0]];
         if (b.u < 0 || a.u > e.len) return;
         const at = (u) => ({ u, z: b.u - a.u < 1e-9 ? a.z : a.z + ((b.z - a.z) * (u - a.u)) / (b.u - a.u), c: a.c });
-        if (a.u < 0) a = at(0);
-        if (b.u > e.len) b = at(e.len);
+        if (a.u < 0) ends[0].push(a = at(0));
+        if (b.u > e.len) ends[1].push(b = at(e.len));
         if (Math.hypot(b.u - a.u, b.z - a.z) > 1e-6) segs.push([a, b]);
       });
+      // an edge that ends inside the solid: the cut stops there, upright (an edge shorter than the solid had a top and a bottom and no face between)
+      for (const at of ends) if (at.length % 2 === 0) { at.sort((p, q) => p.z - q.z); for (let i = 0; i < at.length; i += 2) if (at[i + 1].z - at[i].z > 1e-6) segs.push([at[i], at[i + 1]]); }
       const same = (p, q) => Math.abs(p.u - q.u) < 1e-5 && Math.abs(p.z - q.z) < 1e-5;
       while (segs.length) {   // chain the pieces into outlines
         const line = segs.pop().slice();
@@ -108,15 +111,16 @@ export function clipBuilder(B, rings) {
         if (line.length < 3) continue;
         const idx = triangulate(line.map((p) => ({ x: p.u, y: p.z })));
         const mu = line.reduce((s, p) => s + p.u, 0) / line.length, nx = -e.uy, ny = e.ux;
-        const out = inside(e.ax + e.ux * mu + nx * 1e-3, e.ay + e.uy * mu + ny * 1e-3) ? -1 : 1;
+        const on = inside(e.ax + e.ux * mu + nx * 1e-3, e.ay + e.uy * mu + ny * 1e-3), out = on ? -1 : 1;
+        if (on === inside(e.ax + e.ux * mu - nx * 1e-3, e.ay + e.uy * mu - ny * 1e-3)) continue;   // the slit that joins a hole to its outline: nothing is cut there
         const at = line.map((p) => B.vert([e.ax + e.ux * p.u, e.ay + e.uy * p.u, p.z], [nx * out, ny * out, 0], line[0].c));
         for (let i = 0; i < idx.length; i += 3) B.tri(at[idx[i]], at[idx[i + 1]], at[idx[i + 2]]);
       }
     }
   };
   return {
-    body: () => { solid = []; },
-    done: () => { const s = solid; solid = null; if (s?.length) caps(s); },
+    body: () => { solid = []; B.body?.(); },
+    close: () => { const s = solid; solid = null; if (s?.length) caps(s); B.close?.(); },   // not `done`: a meshBuilder's done() copies the whole mesh, and was called for every slab
     owner: (o) => B.owner(o),
     vert: (p, n, c) => verts.push({ p, n, c }) - 1,
     tri(i, j, k) {
