@@ -2,7 +2,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-civilcraft-own-foot.mjs — an IFC file or a drawing goes into a project in feet through the project's OWN foot: its coordinate system's
- * (international feet in Arizona, Michigan, Oregon …), else the US survey foot (terrain.js projectZUnit). Each case goes through the window a
+ * (international feet in Arizona, Michigan, Oregon …), else the US survey foot (terrain.js projectZUnit). A new project made from an IFC file has
+ * no system yet: a file in feet of either kind keeps its numbers there. Each case goes through the window a
  * person uses (ifc-civil-ui.js, ifc-native-ui.js, gis-cad-ui.js) on a page of plain objects, and is worked out by hand:
  *
  *   the international foot is 0.3048 m, the US survey foot 1200/3937 m; the first is 0.999998 of the second (0.3048 × 3937 / 1200)
@@ -69,7 +70,7 @@ const worst = (a, b, keys) => (a?.length === b.length ? Math.max(...b.map((q, i)
 // ---------------------------------------------------------------- the IFC window
 const { installIfc } = await mod('ifc-civil-ui.js');
 function ifcWindow(p) {
-  const root = new Node('root'), out = { files: {}, said: [], project: p };
+  const root = new Node('root'), out = { files: {}, said: [], project: p, notes: () => root.querySelector('[data-ifc-in]').querySelector('[data-ifc-in-notes]').textContent };
   const ui = installIfc({ root, project: () => out.project, setProject: (n) => { out.project = n; }, say: (s) => out.said.push(s), busy() {}, download: (bytes, name) => { out.files[name] = bytes; }, fileStem: () => 'site',
     refresh() {}, fitAll() {}, refocus() {}, confirmDiscard: async () => true });
   /** Export IFC → the file's bytes. */
@@ -113,7 +114,7 @@ section('IFC: files in other units into a project in international feet');
   near(q.y, 2000004.000008, 1e-6, 'US survey feet: N 2,000,000 is N 2,000,004.000008 in international feet');
 }
 
-section('IFC: what does not change (US survey feet, no coordinate system, meters, a new project)');
+section('IFC: what does not change (US survey feet, no coordinate system, meters)');
 for (const [name, system] of [['a project in US survey feet', crs(2277)], ['a project with no coordinate system', null]]) {
   let q = await into(metres, 'ft', system);
   near(q.y, 1999996, 1e-6, name + ': 609,600 m is N 1,999,996'); near(q.x, 699998.6, 1e-6, name + ': 213,360 m is E 699,998.6');
@@ -125,10 +126,82 @@ for (const [name, system] of [['a project in US survey feet', crs(2277)], ['a pr
 {
   near((await into(intl, 'm', crs(26949))).y, 609600, 1e-6, 'a project in meters: 2,000,000 international feet are 609,600 m');
   near((await into(survey, 'm', crs(26949))).y, 609601.2192024384, 1e-6, 'a project in meters: 2,000,000 US survey feet are 609,601.219 m');
-  const empty = new Project(); empty.state.units = 'm';
-  const p = await ifcWindow(empty).open(intl);
-  ok(p !== empty && p.state.units === 'ft' && !p.state.crs, 'an empty project: the file opens as a new project in feet, with no coordinate system');
-  near(p.state.alignments[0].pis[0].y, 1999996, 1e-6, 'so it is read in US survey feet, as before');
+}
+
+section('IFC: a file in feet opened in an empty project keeps its numbers, in either foot');
+/** Open a file in an empty project (which is in meters, so that its own units cannot be the answer) → the window, with the new project. */
+const fresh = async (bytes, eg) => { const empty = new Project(); empty.state.units = 'm'; const w = ifcWindow(empty); await w.open(bytes, eg); ok(w.project !== empty && !w.project.state.crs, 'a new project, with no coordinate system'); return w; };
+const box = (pts) => [Math.min(...pts.map((q) => q.x)), Math.min(...pts.map((q) => q.y)), Math.max(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.y)), Math.max(...pts.map((q) => q.z))];
+const sameBox = (pts, m) => near(Math.max(...box(pts).map((v, i) => Math.abs(v - [700000, 2000000, 700100, 2000100, 5000][i]))), 0, 1e-6, m);
+for (const [foot, code] of [['international feet', 2223], ['US survey feet', 2277]]) for (const schema of ['IFC4X3_ADD2', 'IFC4', 'IFC2X3']) {
+  const from = site('ft', crs(code), FT), want = from.state.alignments[0], bytes = await ifcWindow(from).save(schema), name = foot + ', ' + schema;
+  const w = await fresh(bytes), p = w.project, a = p.state.alignments[0];
+  ok(p.state.units === 'ft', name + ': the project is in feet');
+  near(a?.pis[0].y, 2000000, 1e-6, name + ': the start stays at N 2,000,000');
+  near(worst(a?.pis, want.pis, ['x', 'y', 'r']), 0, 1e-5, name + ': every PI and radius (largest difference, ft)');
+  near(worst(a?.pvis, want.pvis, ['sta', 'z', 'L']), 0, 1e-5, name + ': every PVI (largest difference, ft)');
+  near(a?.start, 1000, 1e-9, name + ': the start station');
+  sameBox(p.state.surface.tin.pts, name + ': the existing ground');
+  if (schema !== 'IFC2X3') ok(w.said.at(-1).includes('EPSG:' + code), name + ': the status line names the system to set: ' + w.said.at(-1));
+  ok(!/international/.test(w.notes()), name + ': nothing is converted, and the window says nothing of it');
+  sameBox(p2(await fresh(bytes, '-1')), name + ': the ground kept as an extra surface');
+}
+function p2(w) { return w.project.xtins.get(w.project.extraList()[0].id).pts; }
+{
+  // the ground as a pad's top: shown in 3D as reference
+  const pad = new TextDecoder().decode(intl).replaceAll("'Existing ground'", "'Pad'");
+  const w = await fresh(new TextEncoder().encode(pad), '-1'), ref = (w.project.ifcRefs || [])[0], pts = [];
+  for (let i = 0; i < (ref?.positions.length || 0); i += 3) pts.push({ x: ref.positions[i], y: ref.positions[i + 1], z: ref.positions[i + 2] });
+  ok(pts.length, 'a reference element is read'); if (pts.length) sameBox(pts, 'a reference element');
+}
+{
+  // lengths in international feet, map coordinates in US survey feet (IfcProjectedCRS.MapUnit): the map's numbers stay too
+  const text = new TextDecoder().decode(intl), us = new TextDecoder().decode(survey);
+  const line = (s, re) => s.split(/\r?\n/).find((l) => re.test(l));
+  const unit = line(text, /IFCCONVERSIONBASEDUNIT\(/), ratio = line(us, /IFCMEASUREWITHUNIT\(IFCLENGTHMEASURE\(0\.30480/), id = (l) => /^#\d+/.exec(l)[0], metre = id(line(text, /IFCSIUNIT\([^)]*\.METRE\./));
+  const mixed = text.replace(/(IFCPROJECTEDCRS\(.*)#\d+(\);)/, '$1#900002$2').replace(unit, unit + '\n' + ratio.replace(/^#\d+/, '#900001').replace(/#\d+\);/, metre + ');') + '\n' + unit.replace(/^#\d+/, '#900002').replace(/'foot',#\d+/, "'US survey foot',#900001"));
+  ok(/IFCPROJECTEDCRS\(.*#900002\);/.test(mixed) && /#900002= ?IFCCONVERSIONBASEDUNIT\(.*#900001\);/.test(mixed), 'a file in international feet whose map unit is the US survey foot');
+  near((await fresh(new TextEncoder().encode(mixed))).project.state.alignments[0].pis[0].y, 2000000, 1e-6, 'its map coordinates stay at N 2,000,000');
+}
+{
+  // the size of a foot as other programs write it: rounded, in single precision, or from millimeters
+  const sized = (v) => new TextEncoder().encode(new TextDecoder().decode(intl).replace('IFCLENGTHMEASURE(0.3048)', 'IFCLENGTHMEASURE(' + v + ')'));
+  for (const v of ['0.30480000376701355', '0.30479999999999996', '0.3048006096', '0.30480061', '0.3048006', '0.304801']) near((await fresh(sized(v))).project.state.alignments[0].pis[0].y, 2000000, 1e-6, 'a foot written as ' + v + ' m: N 2,000,000 stays');
+  near((await fresh(sized('0.0254'))).project.state.alignments[0].pis[0].y, 2000000 / 12 * FT_IN_US, 1e-6, 'a file in inches is converted to feet as before');
+  const w = ifcWindow(site('ft', null, { x: 0, y: 0 })); await w.open(sized('0.30480000376701355'), '-1');
+  ok(/international feet.*no coordinate system/.test(w.notes()), 'an international foot in single precision, converted in a project that holds something: the window says so');
+}
+{
+  const p = (await fresh(metres)).project;
+  ok(p.state.units === 'm', 'a file in meters makes a project in meters'); near(p.state.alignments[0].pis[0].y, 609600, 1e-6, 'and keeps its numbers too');
+}
+{
+  // the same file once more, now that the project holds something: converted as long as it has no coordinate system (and the window says so), on the first one when it has
+  const w = await fresh(intl), p = w.project;
+  await w.open(intl, '-1');
+  near(p.state.alignments[1].pis[0].y, 1999996, 1e-6, 'the file again, with no coordinate system: in US survey feet, as Help says');
+  ok(/international feet.*no coordinate system/.test(w.notes()), 'and the window says so: ' + w.notes());
+  p.state.crs = crs(2223);
+  await w.open(intl, '-1');
+  near(p.state.alignments[2].pis[0].y, 2000000, 1e-6, 'the file again, with the system set: on the first one');
+  ok(!/international/.test(w.notes()), 'with nothing said of it');
+}
+
+section('IFC: the property sets name the unit the file is in');
+for (const schema of ['IFC4X3_ADD2', 'IFC4', 'IFC2X3']) for (const [units, system, at, unit] of [['ft', 2223, FT, 'foot'], ['ft', 2277, FT, 'US survey foot'], ['ft', null, FT, 'US survey foot'], ['m', 26949, M, 'metre']]) {
+  const text = new TextDecoder().decode(await ifcWindow(site(units, system && crs(system), at, units === 'm' ? 0.3048 : 1)).save(schema)), said = [...text.matchAll(/'ProjectUnits',\$,IFCLABEL\('([^']*)'\)/g)].map((q) => q[1]);
+  ok(said.length === 2 && said.every((q) => q === unit), `${schema}, ${system ? 'EPSG:' + system : 'no coordinate system'}: the site and the alignment say ${unit} (${said.join(', ')})`);
+  if (units === 'ft') ok(text.includes("IFCCONVERSIONBASEDUNIT(") && new RegExp("\\.LENGTHUNIT\\.,'" + unit + "'").test(text), schema + ': the same words as its length unit');
+}
+{
+  // the alignments put into another program's file (align-write.js): its unit, or nothing when it is none of the three
+  const { IfcFile } = await mod('ifc/model.js'), { addAlignmentsToIfc43 } = await mod('ifc/align-write.js');
+  for (const [name, m, want] of [['international feet', '0.3048', 'foot'], ['inches', '0.0254', undefined]]) {
+    const f = IfcFile.open(new TextEncoder().encode(new TextDecoder().decode(intl).replace('IFCLENGTHMEASURE(0.3048)', 'IFCLENGTHMEASURE(' + m + ')')));
+    const before = f.ofType('IFCPROPERTYSINGLEVALUE').length, { ids } = addAlignmentsToIfc43(f, [{ name: 'Added', start: 0, h: [{ type: 'LINE', x: 0, y: 0, dir: 0, r0: 0, r1: 0, len: 100 }] }], { units: 'm' });
+    const added = f.ofType('IFCPROPERTYSINGLEVALUE').slice(before).find((q) => f.attr(q, 'Name') === 'ProjectUnits');
+    ok(ids.length === 1 && (added === undefined ? undefined : f.attr(added, 'NominalValue').value) === want, 'an alignment added to a file in ' + name + ': ' + (want || 'the property is left out'));
+  }
 }
 
 section('IFC: the file saved beside a project, changed by another program and opened alone');

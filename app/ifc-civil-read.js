@@ -3,7 +3,7 @@
  * ifc-civil-read.js — 0.7.1 71.24: an IFC file into CivilCraft through cc-ifc (./ifc/, the shared reader BimCraft and DetailCraft use).
  * DOM-free; the Node test drives it exactly as the page does.
  *
- *   readCivilIfc(bytes, { units, foot, maxRefTriangles }) → {      (units, foot: the project's; foot = terrain.js projectZUnit, 'ft' = the international foot)
+ *   readCivilIfc(bytes, { units, foot, maxRefTriangles }) → {      (units, foot: the project's; foot = terrain.js projectZUnit, 'ft' = the international foot; 'file' = the file's own)
  *     schema, fileUnit (metres per file unit), units ('m' | 'ft': the project's, or the file's when none is given),
  *     georef: { crs, eastings, northings, height, rotation, scale } | null,
  *     alignments: [{ name, start, pis: [{x, y, r, ls1?, ls2?}], pvis: [{sta, z, L}], from, notes, design, gid (its GlobalId) }],

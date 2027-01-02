@@ -81,10 +81,12 @@ export function installIfc(ctx) {
     let r;
     try {
       const p = ctx.project(), fresh = !p.points.length && !p.state.alignments.length && !p.state.surface.tin && !p.state.pads.length;
-      r = readCivilIfc(new Uint8Array(await file.arrayBuffer()), fresh ? {} : { units: p.state.units, foot: projectZUnit(p) });
+      // a new project has no coordinate system, so feet of either kind are its own: a file in feet keeps its numbers (2 ppm would move state plane coordinates by feet)
+      r = readCivilIfc(new Uint8Array(await file.arrayBuffer()), fresh ? { foot: 'file' } : { units: p.state.units, foot: projectZUnit(p) });
       r.fresh = fresh;
     } catch (err) { ctx.say(t('ifc.in.failed', { file: file.name, why: err.message })); return; } finally { ctx.busy(null); }
     if (!r.alignments.length && !r.surfaces.length && !r.refs.length) { ctx.say(t('ifc.in.none', { file: file.name }) + (r.notes.length ? ' ' + r.notes.join(' ') : '')); return; }
+    if (!r.fresh && r.units === 'ft' && !ctx.project().state.crs && Math.abs(r.fileUnit - 0.3048) < 1e-7) r.notes.unshift(t('ifc.in.foot'));   // converted: say so
     pending = { r, file: file.name };
     $(inDlg, '[data-ifc-in-file]').textContent = file.name;
     $(inDlg, '[data-ifc-in-found]').textContent = t('ifc.in.found', { al: r.alignments.length, surf: r.surfaces.length, refs: r.refs.length, schema: r.schema });

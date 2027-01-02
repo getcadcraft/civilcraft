@@ -23,7 +23,8 @@
  * Only `name`, `start` and `h` are needed to write a 4.3 alignment (v for a profile; pis / pvis for the CadCraft_Alignment tables).
  *
  *   readFrame(file, units?, foot?) → { f, g, P, N, raw, geo, rot, sc, k, LEN, fileUnit, pu, toProject }   the file's coordinate frame (GeoCtx, property sets, nests)
- *     foot: what the units' 'ft' is: 'ft' = the international foot (0.3048 m), else the US survey foot (1200/3937 m)
+ *     foot: what the units' 'ft' is: 'ft' = the international foot (0.3048 m), 'file' = the foot the file is in (a file in feet of either kind keeps its
+ *       numbers: for a new project, which has no foot of its own), else the US survey foot (1200/3937 m)
  *   readAlignments(file, { units, foot, t, layout, frame, hooks }) → { alignments, notes, used (ids read), frame }
  *     alignments: [{ name, start, pis, pvis, from 'layout'|'layout-4x1'|'pset', notes, design, gid, rail?, layout?: { h, v, cant } }]
  *     t(key, vars) → text (default: the English ones below); hooks.cant({ pis, start, cant, own, pu, name }) → rail | null (rail settings of a railway, and
@@ -221,7 +222,9 @@ function nests(f, g) {
 /** The file's coordinate frame: its GeoCtx, property sets and nests, the unit factor to the project's units, and file → project coordinates. */
 export function readFrame(f, units = null, foot = 'ftUS') {
   const g = new GeoCtx(f);
-  const fileUnit = g.lengthUnit, pu = units || (Math.abs(fileUnit - 1) < 1e-9 ? 'm' : 'ft'), k = fileUnit / (pu === 'ft' && foot === 'ft' ? INTL_FT : M_PER[pu]);   // file units → project units
+  const fileUnit = g.lengthUnit, pu = units || (Math.abs(fileUnit - 1) < 1e-9 ? 'm' : 'ft');
+  const own = foot === 'file' && pu === 'ft' && Math.abs(fileUnit - INTL_FT) < 2e-6;   // either foot, also as other programs round it (0.3048006, 0.304801)
+  const k = own ? 1 : fileUnit / (pu === 'ft' && foot === 'ft' ? INTL_FT : M_PER[pu]);   // file units → project units
   const P = props(f, g), N = nests(f, g), raw = String(f.fileSchema || '').toUpperCase();
   // the file's local coordinates → project coordinates
   const geo = g.georef();

@@ -38,7 +38,9 @@ The file is in the project's length unit: meters, US survey feet, or internation
 
 ## Import
 
-Open an .ifc file with {{ui:Open}} or drop it on the plan. In a project that already holds something, lengths and coordinates are converted from the file's unit to the project's. The project's foot is that of its coordinate system: the international foot in a system in international feet (Arizona's state plane zones, for example), else the US survey foot. An IFC file that CivilCraft wrote while a project in feet had no coordinate system is in US survey feet. The import dialog says what the file holds:
+Open an .ifc file with {{ui:Open}} or drop it on the plan. In an empty project, a file in feet starts a new project in feet and keeps its numbers, in US survey feet and in international feet alike: a point at N 2,000,000 stays at N 2,000,000. The new project has no coordinate system yet; set it under GIS › Coordinates before you bring in another file.
+
+In a project that already holds something, lengths and coordinates are converted from the file's unit to the project's. The project's foot is that of its coordinate system: the international foot in a system in international feet (Arizona's state plane zones, for example), else the US survey foot. An IFC file that CivilCraft wrote while a project in feet had no coordinate system is in US survey feet. When a file in international feet is converted to US survey feet because the project has no coordinate system, the import dialog says so. The import dialog says what the file holds:
 
 - **Alignments** from IFC 4.3 (the horizontal and vertical layouts) and IFC 4x1 alignment curves become CivilCraft alignments with their PIs, radii, spiral lengths and PVIs. An alignment CivilCraft's PI model cannot hold (compound curves, spirals between two curves, one that starts or ends in a curve) is not imported, and the dialog says why.
 - **Surfaces**: pick the one that becomes the existing ground, or keep the project's.

@@ -37,7 +37,7 @@ export function parabolaLength(B, C, Lh) {
 }
 
 export function writeIfcAlignments(ctx) {
-  const { w, units, X4, lx, ly, lz, um, counts, root, O2, X2D, ax2d0, cAxis, cFoot, pset, place, shape, element, site, projectKids, contain, model } = ctx;
+  const { w, X4, lx, ly, lz, um, counts, root, O2, X2D, ax2d0, cAxis, cFoot, pset, place, shape, element, site, projectKids, contain, model } = ctx;
 
   const put = (container, el) => { if (!contain.has(container)) contain.set(container, []); contain.get(container).push(el); };
 
@@ -98,11 +98,12 @@ export function writeIfcAlignments(ctx) {
 
   // ---- alignments
   const alOut = new Map();   // alignment id → { el (IfcAlignment / its stand-in), curve (basis curve, 4.3) }
+  const unitName = [['metre', 1], ['foot', 0.3048], ['US survey foot', M_PER.ft]].find(([, m]) => Math.abs(um - m) < 1e-9)?.[0];   // the file's own unit; in any other, the property is left out
   for (const a of model.alignments) {
     const tag = 'al|' + a.id;
     counts.alignments++;
     // i18n-ignore: IFC file data (pset values)
-    const props = [['StartStation', a.start, 'len'], ['EndStation', a.end, 'len'], ['Length', a.length, 'len'], ['ProjectUnits', units === 'm' ? 'metre' : 'US survey foot', 'label'],
+    const props = [['StartStation', a.start, 'len'], ['EndStation', a.end, 'len'], ['Length', a.length, 'len'], ['ProjectUnits', unitName, 'label'],
       ['PIs', a.pis.map((p) => [...[p.x, p.y, p.r || 0, p.ls1 || p.ls || 0, p.ls2 || p.ls || 0].map((v) => +(+v).toFixed(6)), ...(p.tr || p.cant ? [p.tr || '', +(+(p.cant || 0)).toFixed(3)] : [])].join(',')).join(';'), 'text'],   // + transition kind and cant (mm): 71.26 / B
       ['PVIs', a.pvis.map((p) => [p.sta, p.z, p.L || 0].map((v) => +(+v).toFixed(6)).join(',')).join(';'), 'text'],
       ['CurveCount', a.h.filter((s) => s.type !== 'LINE').length, 'int'], ...designProps(a.design), ['RailSettings', a.rail ? JSON.stringify(a.rail) : null, 'text']];
