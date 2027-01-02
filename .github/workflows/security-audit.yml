@@ -48,14 +48,26 @@ jobs:
 
           # 2. Added lines only (not removed, not context).
           grep -E '^\+[^+]|^\+$' /tmp/pr.diff | sed 's/^+//' > /tmp/added.txt || true
+          remote_address='\b[A-Za-z][A-Za-z0-9+.-]{1,15}://|\b(ftps?|sftps?|scp|ssh|git|smb|nfs|rsync|telnet|ldaps?|imaps?|pop3s?|smtps?|redis|rediss|mongodb|mysql|postgres(ql)?|amqps?|mqtts?|wss?|rtmps?|rtsp|tftp|file|data|blob|chrome-extension|gopher|mailto|tel|sms|ms-[a-z]+|vscode|steam|intent|market):|(^|[^0-9.A-Za-z])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9]|$)|\[?([0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}\]?|\blocalhost\b|\b0\.0\.0\.0\b|\b[A-Za-z0-9-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}:|(["\x27\x60])([A-Za-z0-9-]+\.)+(local|internal|lan|home|corp|onion|test|invalid|example|com|net|org|io|dev|app|xyz|info|biz|co|me|us|uk|de|fr|ru|cn|tk|ml|ga|cf|gq|top|site|online|cloud|ai|sh|ly|to|cc|ws|pw|su|in|br|jp|kr|nl|eu|ch|se|no|fi|ca|au|mx|es|it|pl|ua|ir|tv|gg|st|link|click|live|store|tech|space|fun|rest|zip|mov)([^A-Za-z0-9_-]|$)|(["\x27\x60])(xn--[A-Za-z0-9-]+|[0-9]{8,10})(\.[A-Za-z0-9-]+)*[:/]'
           rules=(
             'network|\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bnavigator\.\w*[Bb]eacon|RTCPeerConnection|\bWebTransport|importScripts|\bimport\s*\(\s*[^)]*https?:|\brequire\s*\(\s*.(node:)?(https?|net|tls|dgram|dns|http2|child_process|worker_threads|cluster|vm|inspector).\)|from\s+.(node:)?(https?|net|tls|dgram|dns|http2|child_process|worker_threads|cluster|vm|inspector).'
             'redirect or new window|window\.open|location\s*(\.href|\.assign|\.replace)?\s*=|location\.(assign|replace)\s*\(|<meta[^>]+refresh|<(iframe|embed|object|form)\b'
-            'remote address|\b[A-Za-z][A-Za-z0-9+.-]{1,15}://|\b(ftps?|sftps?|scp|ssh|git|smb|nfs|rsync|telnet|ldaps?|imaps?|pop3s?|smtps?|redis|rediss|mongodb|mysql|postgres(ql)?|amqps?|mqtts?|wss?|rtmps?|rtsp|tftp|file|data|blob|chrome-extension|gopher|mailto|tel|sms|ms-[a-z]+|vscode|steam|intent|market):|(^|[^0-9.A-Za-z])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9]|$)|\[?([0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}\]?|\blocalhost\b|\b0\.0\.0\.0\b|\.(local|internal|lan|home|corp|onion|test|invalid|example)\b|\b[A-Za-z0-9-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}:|(^|[^A-Za-z0-9_.-])([A-Za-z0-9-]+\.)+(com|net|org|io|dev|app|xyz|info|biz|co|me|us|uk|de|fr|ru|cn|tk|ml|ga|cf|gq|top|site|online|cloud|ai|sh|ly|to|cc|ws|pw|su|in|br|jp|kr|nl|eu|ch|se|no|fi|ca|au|mx|es|it|pl|ua|ir|tv|gg|st|link|click|live|store|tech|space|fun|rest|zip|mov)([^A-Za-z0-9_-]|$)|(^|[^A-Za-z0-9_.-])(xn--[A-Za-z0-9-]+|[0-9]{8,10})(\.[A-Za-z0-9-]+)*[:/]'
+            "remote address|$remote_address"
             'file open or save|\bshowSaveFilePicker|\bshowOpenFilePicker|\bshowDirectoryPicker|FileSystem(Handle|WritableFileStream)|\bwebkitRequestFileSystem|indexedDB|localStorage|sessionStorage|document\.cookie|\bnew\s+FileReader|<input[^>]+type=.?file|\bcreateObjectURL|\bdownload\s*=|(\brequire\s*\(|from\s+).(node:)?fs(/promises)?.|\bfs\.(write|append|unlink|rm|rename|copy|mkdir|open|truncate|chmod|symlink|createWriteStream)\w*|\bwriteFile(Sync)?\b|\bos\.(homedir|userInfo)|process\.env|process\.(binding|dlopen)'
             'run code|\beval\s*\(|\bnew\s+Function\b|\bFunction\s*\(|setTimeout\s*\(\s*[\x27"`]|setInterval\s*\(\s*[\x27"`]|\bexec(Sync|File)?\s*\(|\bspawn(Sync)?\s*\(|\bfork\s*\(|document\.write|\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|javascript:|atob\s*\(|Buffer\.from\([^)]*base64|String\.fromCharCode'
             'obfuscation|\\x[0-9a-fA-F]{2}\\x[0-9a-fA-F]{2}\\x[0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4}\\u[0-9a-fA-F]{4}\\u[0-9a-fA-F]{4}|[A-Za-z0-9+/=]{200,}'
           )
+          # A bare hostname is only an address when written as a string literal; member names such as e.to and .test() are not hosts.
+          for sample in 'e.to.x = value' 'if (/3 points/.test(text))'; do
+            if grep -Eiq -- "$remote_address" <<< "$sample"; then
+              say "Remote-address rule matched safe code: $sample"
+            fi
+          done
+          for sample in 'https://example.com' '"example.com"'; do
+            if ! grep -Eiq -- "$remote_address" <<< "$sample"; then
+              say "Remote-address rule missed an address: $sample"
+            fi
+          done
           for r in "${rules[@]}"; do
             name="${r%%|*}"; pat="${r#*|}"
             hits=$(grep -nEi -- "$pat" /tmp/added.txt | head -20 || true)
