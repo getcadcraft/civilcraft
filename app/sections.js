@@ -8,8 +8,12 @@
  *
  *   SAMPLE_DEFAULTS(units) → { step, left, right }
  *   cleanSampling(obj, units) → { step, left, right, extra: [sta] } | null      (untrusted: the project file)
- *   sampleStations(alignment, { step, extra, from, to }) → [sta]   every whole multiple of step, the ends, the curve
- *       ends (PC/PT) and the extra stations, inside [from, to] (default the alignment)
+ *   sampleSpacing(alignment, { step, extra, from, to }) → { stations: [sta], spacing }   every whole multiple of step, the ends,
+ *       the curve ends (PC/PT) and the extra stations, inside [from, to] (default the alignment). spacing is null, or, when that
+ *       is more than MAX_SECTIONS, { step, every, n }: the sections come at every whole multiple of `every`, the smallest whole
+ *       multiple of step that fits (null: the ends, curve ends and extra stations, all of them always kept, leave no room for more)
+ *   sampleStations(…the same) → the stations alone
+ *   spacingNote(set, units) → what to tell the person about it, or ''
  *   sampleLine(alignment, sta, left, right) → { sta, c, a (left end), b (right end), dir }
  *   surfaceSection(surface, a, b, offA, offB) → runs [[{ o, z }]]   the surface along a→b, EXACT: a vertex wherever the line
  *       crosses a triangle edge (the TIN is flat in between), split into runs where the line leaves the surface
@@ -27,10 +31,13 @@
  *       volumes by the average end area method between neighbouring sections: V = (A1 + A2) / 2 × (sta2 − sta1)
  *       track (0.7.1 71.26): the corridor's info.rail — each section's layers also get the track's sleepers, rails, ballast and
  *       sub-ballast bottoms (trackMarks)
- *   sectionsCsv(set, units) → CSV text (CRLF): station, cut area, fill area, cut volume, fill volume, cumulative
+ *       spacing: sampleSpacing's
+ *   sectionsCsv(set, units) → CSV text (CRLF): station, cut area, fill area, cut volume, fill volume, cumulative;
+ *       after an empty line the spacingNote, when there is one
  */
 
 import { t } from './i18n.js';
+import { unitOf } from './units.js';
 import { pointInPolygon as pip2d } from './geom2d.js';   // 0.11 PERF.74: one copy of the ray cast (lib/geom2d)
 
 export const MAX_SECTIONS = 2000;
@@ -46,16 +53,38 @@ export function cleanSampling(o, units = 'ft') {
   return { step: pos(o.step, 'step', 1e5), left: pos(o.left, 'left', 1e4), right: pos(o.right, 'right', 1e4), extra: [...new Set(extra)].sort((a, b) => a - b) };
 }
 
-export function sampleStations(al, { step, extra = [], from, to } = {}) {
-  if (!al?.ok) return [];
+export function sampleSpacing(al, { step, extra = [], from, to } = {}) {
+  if (!al?.ok) return { stations: [], spacing: null };
   const lo = Math.max(al.start, Number.isFinite(from) ? from : al.start), hi = Math.min(al.end, Number.isFinite(to) ? to : al.end);
-  if (!(hi >= lo)) return [];
-  const st = new Set([lo, hi]);
-  if (step > 0) for (let k = Math.ceil(lo / step - 1e-9); k * step < hi - 1e-9 && st.size < MAX_SECTIONS; k++) st.add(Number((k * step).toFixed(6)));
-  for (const k of al.keyStations?.() || []) if (k.sta > lo && k.sta < hi) st.add(k.sta);
-  for (const s of extra) if (s >= lo && s <= hi) st.add(s);
-  const out = [...st].sort((a, b) => a - b).filter((s, i, a) => !i || s - a[i - 1] > 1e-6);
-  return out.slice(0, MAX_SECTIONS);
+  if (!(hi >= lo)) return { stations: [], spacing: null };
+  const keep = new Set([lo, hi]);
+  for (const k of al.keyStations?.() || []) if (k.sta > lo && k.sta < hi) keep.add(k.sta);
+  for (const s of extra) if (s >= lo && s <= hi) keep.add(s);
+  const sorted = (st) => [...st].sort((a, b) => a - b).filter((s, i, a) => !i || s - a[i - 1] > 1e-6);
+  const kept = sorted(keep);
+  if (!(step > 0)) return { stations: kept, spacing: null };
+  const g = Math.max(step, 1e-6), len = (hi - lo) / g, first = Math.ceil(lo / g - 1e-9);   // stations are rounded to 1e-6, so nothing finer
+  const at = (m) => { const st = new Set(keep); for (let k = Math.ceil(first / m) * m; k * g < hi - 1e-9; k += m) st.add(Number((k * g).toFixed(6))); return sorted(st); };   // every m-th multiple
+  // Past MAX_SECTIONS the list was cut off, so the rest of the road had no sections and no volume (or one prism over it).
+  // Now the smallest m whose list fits is taken: `lowest` is the first that can, `sure` one that does whatever falls together.
+  const room = MAX_SECTIONS - kept.length;
+  const shared = kept.filter((s) => Math.abs(s - Math.round(s / g) * g) < 2e-6).length;   // kept stations that are multiples themselves
+  const lowest = Math.max(1, Math.ceil(len / Math.max(1, room + shared + 1) - 1e-9)), sure = Math.ceil(len / Math.max(1, room - 1)) + 1;
+  if (room >= 0 && lowest === 1) { const stations = at(1); if (stations.length <= MAX_SECTIONS) return { stations, spacing: null }; }
+  for (let m = Math.max(2, lowest), i = 0; room > 0; m = ++i < 200 ? m + 1 : Math.max(m + 1, sure)) {
+    const stations = at(m);
+    if (stations.length <= MAX_SECTIONS) return { stations, spacing: { step, every: stations.length > kept.length ? Number((m * g).toPrecision(12)) : null, n: stations.length } };
+  }
+  return { stations: kept, spacing: { step, every: null, n: kept.length } };
+}
+export const sampleStations = (al, o) => sampleSpacing(al, o).stations;
+
+/** The words when the sections are further apart than the spacing that was typed, or ''. */
+export function spacingNote(set, units = 'ft') {
+  const s = set?.spacing;
+  if (!s) return '';
+  const len = (v) => (Number(v.toFixed(3)) || Number(v.toPrecision(3))) + ' ' + unitOf(units).short;
+  return s.every === null ? t('sec.coarser.none', { step: len(s.step), n: s.n }) : t('sec.coarser', { step: len(s.step), every: len(s.every) });
 }
 
 export function sampleLine(al, sta, left, right) {
@@ -312,7 +341,7 @@ export function trackMarks(track, sta) {
  *  keeps both: `cut`/`fill`/`parts` follow the basis, `cutTop`/`fillTop` are always the top surface's, `basis` the runs measured to. */
 export function buildSections({ alignment, ground, design, regions = null, corridor = null, courses = null, track = null, sampling, from, to, volumeBasis = 'bottom', extraLayers = null, stripLayers = null }) {
   const smp = sampling || SAMPLE_DEFAULTS();
-  const stations = sampleStations(alignment, { step: smp.step, extra: smp.extra, from, to });
+  const { stations, spacing } = sampleSpacing(alignment, { step: smp.step, extra: smp.extra, from, to });
   const sections = stations.map((sta) => {
     const line = sampleLine(alignment, sta, smp.left, smp.right);
     const g = surfaceSection(ground, line.a, line.b, -smp.left, smp.right);
@@ -337,7 +366,7 @@ export function buildSections({ alignment, ground, design, regions = null, corri
     cumCut += cutVol; cumFill += fillVol;
     rows.push({ sta: s.sta, cut: s.cut, fill: s.fill, cutVol, fillVol, cumCut, cumFill });
   });
-  return { sections, rows, totals: { cut: cumCut, fill: cumFill }, volumeBasis: volumeBasis === 'top' ? 'top' : 'bottom' };
+  return { sections, rows, totals: { cut: cumCut, fill: cumFill }, volumeBasis: volumeBasis === 'top' ? 'top' : 'bottom', spacing };
 }
 
 const csvCell = (v) => { const s = String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -349,5 +378,7 @@ export function sectionsCsv(set, { units = 'ft', station = (s) => String(s) } = 
   const f = (v, d) => v.toFixed(d);
   const lines = [head.map(csvCell).join(',')];
   for (const r of set.rows) lines.push([station(r.sta), f(r.cut, 2), f(r.fill, 2), f(r.cutVol / volPer, 1), f(r.fillVol / volPer, 1), f(r.cumCut / volPer, 1), f(r.cumFill / volPer, 1)].map(csvCell).join(','));
+  const note = spacingNote(set, units);
+  if (note) lines.push('', csvCell(note));
   return lines.join('\r\n') + '\r\n';
 }

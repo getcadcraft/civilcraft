@@ -14,7 +14,7 @@ A cross section shows the road the way it will be built: across the alignment at
 2. Set **Every** (the spacing: 50 ft or 20 m to start), **Left width** and **Right width** (how far each section reaches from the centerline).
 3. To cut a section at a particular station, type it in **Add a station** (for example `2+35`) and press {{key:Enter}}.
 
-Sections are cut at every whole multiple of the spacing, at both ends of the alignment, at the start and end of every curve (PC and PT), and at the stations you add. The sample lines show on the plan as gray lines across the alignment; they also go out in DXF, DWG and PDF on layer C-ROAD-SCTN. Every change is one step: {{key:Mod+Z}} undoes it.
+Sections are cut at every whole multiple of the spacing, at both ends of the alignment, at the start and end of every curve (PC and PT), and at the stations you add. When that would be more than 2,000 sections, the ends, the curve points and your added stations stay, the others are cut at the smallest whole multiple of the spacing that fits (every 10 ft instead of every 5 ft, for example), and the panel, the section view and the CSV files say so. The sample lines show on the plan as gray lines across the alignment; they also go out in DXF, DWG and PDF on layer C-ROAD-SCTN. Every change is one step: {{key:Mod+Z}} undoes it.
 
 ## The section view
 

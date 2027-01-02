@@ -340,7 +340,7 @@ export function mountProps(ctx) {
   function samplesLine(a) {
     const smp = a.sampling, U0 = units() === 'm' ? 'm' : 'ft';
     return [el('h3', { className: 'cv-h3' }, t('sec.props.head')),
-      el('p', { className: 'cv-note', 'data-sl-line': '' }, smp ? t('sl.props.line', { step: +Number(smp.step).toFixed(2), left: +Number(smp.left).toFixed(2), right: +Number(smp.right).toFixed(2), unit: U0 }) : t('sl.props.none')),
+      el('p', { className: 'cv-note', 'data-sl-line': '' }, smp ? t('sl.props.line', { step: +Number(smp.step).toFixed(2), left: +Number(smp.left).toFixed(2), right: +Number(smp.right).toFixed(2), unit: U0 }) + (secUi.spacing(a) ? ' ' + secUi.spacing(a) : '') : t('sl.props.none')),
       el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sl-open': a.id, onclick: () => ctx.slUi.start(a.id) }, el('i', { className: 'bi bi-distribute-vertical', 'aria-hidden': 'true' }), ' ', t('sl.props.open')))];
   }
 

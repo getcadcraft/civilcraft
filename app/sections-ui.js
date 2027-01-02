@@ -6,7 +6,7 @@
  *   ctx = { root, el, project: () => Project, units: () => 'ft'|'m', say, download, fileStem, numInput, row, layout (after
  *           the panel opens or closes), focusAlignment(id) (select it), otherPanel(false) (close the profile view) }
  *   → { show(on, alId), toggle(), isOpen(), render(), props(a) → nodes for the alignment's Properties,
- *       sceneItems(alignments) → plan items (layer C-ROAD-SCTN), overlay(ctx, toScreen, colors) (the current section),
+ *       spacing(a) → the words when its sections are further apart than typed, or '', sceneItems(alignments) → plan items (layer C-ROAD-SCTN), overlay(ctx, toScreen, colors) (the current section),
  *       current() → { alignment id, index, section } for tests }
  *
  * The panel ([data-sections-panel], ui.inc): alignment select, previous / station select / next, exaggeration
@@ -21,7 +21,7 @@ import { PadDetector } from './wheel-pad.js';
 import { wheelAlwaysZoom } from './input-mouse.js';   // 0.15 FX.1298   // D7.56: a trackpad's two-finger swipe pans
 import { SectionView } from './section-view.js';
 import { snapSection } from './section-measure.js';   // CV.3 (#1534)
-import { SAMPLE_DEFAULTS, cleanSampling, sectionsCsv } from './sections.js';
+import { SAMPLE_DEFAULTS, cleanSampling, sectionsCsv, spacingNote } from './sections.js';
 import { boundaryMarks } from './xs-bounds.js';   // s-3194: right of way and property lines
 import { sectionSheets, SHEET_VEXES } from './section-sheets.js';   // 0.4 V17
 import { massHaulDialog } from './masshaul-ui.js';   // 0.4 V24
@@ -42,6 +42,7 @@ export function createSections(ctx) {
 
   const alignment = () => { const s = P().state; return s.alignments.find((a) => a.id === want) || s.alignments.find((a) => a.sampling) || s.alignments[0] || null; };
   const setOf = (a) => (a ? P().sections(a) : null);
+  const spacing = (a) => spacingNote(setOf(a), U());
 
   function show(on, alId) {
     if (alId) want = alId;
@@ -66,12 +67,14 @@ export function createSections(ctx) {
     if (n) ui.sta.value = String(idx);
     const sec = set?.sections[idx];
     if (!sec) {
-      ui.read.textContent = '';
+      ui.read.textContent = ''; ui.read.title = '';
       sv.set({ empty: !a ? t('sec.empty.alignment') : !a.sampling ? t('sec.empty.sampling') : t('sec.empty.none') });
       return;
     }
     const tot = set.totals;
-    ui.read.textContent = t('sec.read', { cut: volumeText(tot.cut, U()), fill: volumeText(tot.fill, U()) });
+    const totals = t('sec.read', { cut: volumeText(tot.cut, U()), fill: volumeText(tot.fill, U()) }), coarser = spacing(a);
+    ui.read.textContent = coarser ? totals + '. ' + coarser : totals;
+    ui.read.title = coarser ? ui.read.textContent : '';   // a narrow bar cuts the line off
     if (ui.basis) ui.basis.value = P().state.display?.secBasis === 'top' ? 'top' : 'bottom';
     const U0 = unitOf(U());
     sv.set({ looks: sectionLooks(P().state, stylesOf(P().state)), bounds: boundaryMarks(P().state, sec), section: sec, station: t('sec.station', { sta: sta(sec.sta) }), exaggeration: ve || null, snap: hoverSnap, measure: meas,
@@ -146,7 +149,7 @@ export function createSections(ctx) {
     const a = alignment(), set = setOf(a);
     if (!set) return;
     ctx.download('﻿' + sectionsCsv(set, { units: U(), station: sta }), ctx.fileStem() + ' ' + a.name + ' sections.csv', 'text/csv');
-    ctx.say(t('sec.csv.done', { n: set.sections.length }));
+    ctx.say([t('sec.csv.done', { n: set.sections.length }), spacing(a)].filter(Boolean).join(' '));
   });
   ui.cv.addEventListener('keydown', (e) => {
     const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -178,7 +181,8 @@ export function createSections(ctx) {
     if (smp.extra.length) {
       out.push(el('ul', { className: 'cv-plainlist cv-note' }, ...smp.extra.map((x) => el('li', {}, sta(x), ' ', el('button', { type: 'button', className: 'cv-linkbtn', 'aria-label': t('sec.props.extra.remove', { sta: sta(x) }), onclick: () => p.change(t('sec.undo.extra.remove'), (s) => { const q = s.alignments.find((m) => m.id === a.id).sampling; q.extra = q.extra.filter((y) => y !== x); }) }, t('sec.props.remove'))))));
     }
-    const ss = p.sections(a);
+    const ss = p.sections(a), coarser = spacing(a);
+    if (coarser) out.push(el('p', { className: 'cv-report', 'data-sec-coarser': '' }, coarser));
     if (ss) {
       const vi = p.volumes()?.items?.find((x) => x.id === a.id);
       out.push(el('p', { className: 'cv-note', 'data-sec-facts': '' }, t('sec.props.facts', { n: ss.sections.length, cut: volumeText(ss.totals.cut, U()), fill: volumeText(ss.totals.fill, U()) })
@@ -214,7 +218,7 @@ export function createSections(ctx) {
         el('div', { className: 'cv-dlg-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => dlg.close() }, t('pp.ui.cancel')), go)));
     close.onclick = () => dlg.close();
     const build = () => sectionSheets(set, { paper: paper.value, scale: scales.find((x) => x.label === scale.value), vex: Number(vex.value), units: U0, title: P().state.name, name: a.name, boundsOf: (x) => boundaryMarks(P().state, x) });
-    const update = () => { const r = build(); info.textContent = [t('xs.ui.info', { n: r.sheets.length, sections: set.sections.length, per: r.perPage }), ...r.notes].join(' '); };
+    const update = () => { const r = build(); info.textContent = [t('xs.ui.info', { n: r.sheets.length, sections: set.sections.length, per: r.perPage }), ...r.notes, spacing(a)].filter(Boolean).join(' '); };
     for (const x of [paper, scale, vex]) x.addEventListener('change', update);
     go.onclick = async () => {
       const r = build();
@@ -247,5 +251,5 @@ export function createSections(ctx) {
     const a = toScreen(sec.a.x, sec.a.y), b = toScreen(sec.b.x, sec.b.y);
     c2d.strokeStyle = color; c2d.lineWidth = 3; c2d.setLineDash([]); c2d.beginPath(); c2d.moveTo(a.x, a.y); c2d.lineTo(b.x, b.y); c2d.stroke();
   }
-  return { show, toggle: () => show(panel.hidden), isOpen, render, props, sceneItems, overlay, current: () => ({ id: alignment()?.id, index: idx, section: setOf(alignment())?.sections[idx] || null }), view: sv };
+  return { show, toggle: () => show(panel.hidden), isOpen, render, props, spacing, sceneItems, overlay, current: () => ({ id: alignment()?.id, index: idx, section: setOf(alignment())?.sections[idx] || null }), view: sv };
 }
