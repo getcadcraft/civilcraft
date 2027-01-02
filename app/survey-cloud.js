@@ -10,12 +10,16 @@
  *              for what the file does not say. No ask at all: the numbers are taken as they are, and the notes say so.
  *   readSurveyCloud(file, { units, crs, spacing, ask }) → { points, cell, notes }     the lowest point per cell, noise (7, 18) left out;
  *     spacing in project units, 0 = from the cloud's extents in project units
+ *   surveyGround(points, cell, units) → the points that are ground (ground-classify.js) | throws Error (too large an area for
+ *     this spacing, and which one would do)
  */
 import { t } from './i18n.js';
 import { METRES_PER, crsProblem, catalogLoaded, loadCatalog } from './crs.js';
 import { UNIT_WORDS, projectZUnit, toProject, boxThrough, shiftWarning } from './terrain.js';
 import { readLasHeader, scanPoints } from './las.js';
 import { Thinner } from './thin.js';
+import { classifyGround } from './ground-classify.js';
+import { fixed } from './units.js';
 
 const EITHER = 'ft?';   // i18n-ignore: a project in feet with no coordinate system: which foot is not stated, so both are its own
 const word = (u) => UNIT_WORDS[u === EITHER ? 'ft' : u];
@@ -83,4 +87,11 @@ export async function readSurveyCloud(file, { units, crs, spacing = 0, ask = nul
     th.add(x, y, z * zf, c);
   });
   return { points: th ? th.points() : [], cell, notes };
+}
+
+export function surveyGround(points, cell, units) {
+  try { return classifyGround(points, { cell }).ground; } catch (e) {
+    if (e.code !== 'cells' || !e.fits) throw e;
+    throw new Error(t('eg.pg.toobig', { d: fixed(e.fits, 2), unit: units === 'm' ? 'm' : 'ft' }));
+  }
 }

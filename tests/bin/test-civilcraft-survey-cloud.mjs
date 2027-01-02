@@ -213,5 +213,10 @@ if (S) {
     ok(/The project is in feet but this system is in meters/.test(why), 'a project whose system and units disagree: said, not converted twice');
   }
 }
+{ // too large for the spacing typed: 90 × 90 single points 100 ft apart. At 1 ft their square is 8,901² = 79 million cells, at 1.5 ft 5,934² = 35 million; the most is 40 million
+  const wide = []; for (let i = 0; i < 90; i++) for (let j = 0; j < 90; j++) wide.push([X0 + 100 * i, Y0 + 100 * j, Z]);
+  const r = await person(las('wide.las', wide, { keys: { [MODEL]: 1, [PCS]: 2232, [VUNIT]: US }, scale: 0.01 }), { crs: 2232, spacing: 0.5 });
+  ok(!r.added && r.status.includes('Could not read the survey: The survey is too large to find the ground in it at this spacing. Type at least 1.50 ft in Cloud thinning.'), 'too large for the spacing: said in words, with a spacing that would do: ' + r.status.slice(-240));
+}
 console.log(`survey cloud: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -415,7 +415,8 @@ export async function install(host) {
       if (!plan.ok) return;
       st.job = new AbortController();
       okBtn.disabled = true;
-      for (const c of [areaSel, marginIn, spacingIn, modeSel, zSel, asPts, asTin, groundSel, objectIn, slopeIn]) c.disabled = true;
+      const boxes = [areaSel, marginIn, spacingIn, modeSel, zSel, asPts, asTin, groundSel, objectIn, slopeIn], were = boxes.map((c) => c.disabled);
+      for (const c of boxes) c.disabled = true;
       const signal = st.job.signal;
       const t0 = performance.now();
       const proj = host.project, epc = effCrs(), tr = xf(), zf = zFactor(st.zUnit, projectZUnit({ state: { ...proj.state, crs: epc } }));
@@ -456,7 +457,7 @@ export async function install(host) {
           if (st.ground === 'find') {   // 0.8 SU.935
             prog.set(0.96, t('sx.su935.finding'));
             await new Promise((r) => setTimeout(r, 0));
-            const g = classifyGround(cloud, { cell: Number(st.spacing), maxObject: st.objectSize > 0 ? st.objectSize : Number(st.spacing) * 20, slope: st.slope > 0 ? st.slope : 0.3 });
+            const g = classifyGround(cloud, { cell: Number(st.spacing), maxObject: st.objectSize > 0 ? st.objectSize : undefined, slope: st.slope > 0 ? st.slope : 0.3 });   // no size: 20 cells
             notes.push(t('sx.su935.found', { ground: num(g.counts.ground), objects: num(g.counts.objects), noise: num(g.counts.lowNoise) }));
             cloud = g.ground;
             if (!cloud.length) throw new Error(t('tui.err.no_point'));
@@ -470,9 +471,9 @@ export async function install(host) {
         }
       } catch (e) {
         st.job = null;
-        for (const c of [areaSel, marginIn, spacingIn, modeSel, zSel, asPts, asTin]) c.disabled = false;
+        boxes.forEach((c, i) => { c.disabled = were[i]; });
         if (isAbort(e)) { prog.set(0, t('tui.cancelled.import')); host.say(t('tui.cancelled.say')); refresh(); return; }
-        prog.set(1, t('tui.import_failed', { error: e.message }));
+        prog.set(1, t('tui.import_failed', { error: e.code === 'cells' && e.fits ? t('sx.su935.toobig', { d: fixed(e.fits, 2), unit: uWord() }) : e.message }));
         refresh();
         return;
       }

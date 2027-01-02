@@ -606,7 +606,7 @@ export function createEg(ctx) {
     let pts = [], notes = [];
     const spacing = Number(S.spacing) > 0 ? Number(S.spacing) : 0;
     if (/\.la[sz]$/i.test(file.name)) {
-      const { readSurveyCloud } = await import('./survey-cloud.js');
+      const { readSurveyCloud, surveyGround } = await import('./survey-cloud.js');
       // what the file does not say about its units is asked in the shell's one dialog (remembered per file), as for a survey list
       const IU = globalThis.ccImportUnits, ID = { m: 'm', ft: 'ft', ftUS: 'usft' }, UNIT = { m: 'm', ft: 'ft', usft: 'ftUS' };
       const ask = IU && (async (what, suggest) => {
@@ -617,7 +617,7 @@ export function createEg(ctx) {
       });
       const { units, crs } = ctx.project().state, c = await readSurveyCloud(file, { units, crs, spacing, ask }), cell = c.cell;
       pts = c.points; notes = c.notes;
-      if (!pts.some((p) => p.cls === 2)) { const { classifyGround } = await import('./ground-classify.js'); pts = classifyGround(pts, { cell, maxObject: cell * 20, slope: 0.3 }).ground; }
+      if (!pts.some((p) => p.cls === 2)) pts = surveyGround(pts, cell, units);
       else pts = pts.filter((p) => p.cls === 2);
     } else {
       const text = await file.text();
