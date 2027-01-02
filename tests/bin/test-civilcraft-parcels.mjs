@@ -9,7 +9,8 @@
  * 0.459 ac); the same calls 0.05 ft short misclose by 0.05 ft west, 1 in 12,001; a tangent 90° curve to the right of
  * radius 100 ends at (100, 200); a non-tangent curve by its chord bearing; a curve by its central angle; a 100 ft square
  * with a semicircle on its top side = 10,000 + π·50²/2 = 13,926.99 sq ft; the legal description's courses, curve and area;
- * plan labels reading from the left, outside the parcel; untrusted parcels; the project file.
+ * plan labels reading from the left, outside the parcel; untrusted parcels; the project file. A cul-de-sac bulb (a curve of
+ * 325° on a 30 × 100 neck: 10,807.7 sq ft) through cleaning, the project file, joining, splitting, labels, picking and DXF.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -141,8 +142,8 @@ section('in the PDF plot');
 
 section('untrusted parcels, the project file');
 {
-  const c = PC.cleanParcel({ id: 'r5', name: 'A\u0007B', pts: [{ x: 0, y: 0, b: 7 }, { x: 'x', y: 1 }, { x: 1, y: 0, b: 0.5 }, { x: 1, y: 1 }] });
-  ok(c && c.name === 'A B' && c.pts.length === 3 && !('b' in c.pts[0]) && c.pts[1].b === 0.5, 'bad corner dropped, a bulge over 1 dropped, name cleaned');
+  const c = PC.cleanParcel({ id: 'r5', name: 'A\u0007B', pts: [{ x: 0, y: 0, b: 1e7 }, { x: 'x', y: 1 }, { x: 1, y: 0, b: 0.5 }, { x: 1, y: 1 }] });
+  ok(c && c.name === 'A B' && c.pts.length === 3 && !('b' in c.pts[0]) && c.pts[1].b === 0.5, 'bad corner dropped, a bulge past MAX_BULGE dropped, name cleaned');
   ok(PC.cleanParcel({ pts: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }) === null && PC.cleanParcel(null) === null, 'two straight corners: no parcel');
   ok(PC.cleanParcel({ pts: [{ x: 0, y: 0, b: 1 }, { x: 1, y: 0, b: 1 }] }) !== null, 'two corners with curves (a circle) are a parcel');
   const p = new PJ.Project();
@@ -325,6 +326,66 @@ section('corners, sides and joined parcels (0.16 MW.1061)');
   ok(bad([L1, L2]).pts.length === 4 && JSON.stringify(PC.cleanParcel(JSON.parse(JSON.stringify(bad([L1, L2]))))) === JSON.stringify(bad([L1, L2])), 'a joined parcel survives a save and a read');
   ok(!('members' in PC.cleanParcel(R)), 'a plain parcel has no members');
 }
+section('curves of more than 180° (a cul-de-sac)');
+{
+  // by hand: a neck 30 × 100 (3,000 sq ft), then the long way round a circle of radius 50 from (30, 100) to (0, 100): 360° − 2·asin(0.3) = 325.085°,
+  // the cap R²/2·(δ − sin δ) = 7,807.7 sq ft
+  const sweep = 2 * Math.PI - 2 * Math.asin(0.3), b = Math.tan(sweep / 4), want = 3000 + 1250 * (sweep - Math.sin(sweep));
+  const bulb = { id: 'r1', name: 'Court', pts: [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 100, b }, { x: 0, y: 100 }] };
+  near(want, 10807.7, 0.05, 'the bulb and its neck: 10,807.7 sq ft'); near(PC.parcelArea(bulb.pts), want, 1e-6, 'its area');
+  ok(JSON.stringify(PC.cleanParcel(bulb)) === JSON.stringify(bulb), 'cleaning keeps the curve');
+  // a file an older version wrote: the curve is in it, and only the reading dropped it
+  const old = new PJ.Project().toJSON(); old.parcels = [JSON.parse(JSON.stringify(bulb))];
+  const read = PJ.Project.fromJSON(JSON.parse(JSON.stringify(old))).project;
+  near(PC.parcelArea(read.state.parcels[0].pts), want, 1e-6, 'a saved project opens with the curve: 10,807.7 sq ft, not 3,000.0');
+  ok(JSON.stringify(PJ.Project.fromJSON(JSON.parse(JSON.stringify(read.toJSON()))).project.state.parcels) === JSON.stringify([bulb]), 'and saves and opens again the same');
+  const neg = { ...bulb, pts: [{ x: 0, y: 0 }, { x: 0, y: 100, b: -b }, { x: 30, y: 100 }, { x: 30, y: 0 }] };
+  near(PC.parcelArea(PC.cleanParcel(neg).pts), want, 1e-6, 'the same run clockwise');
+  // the deed reader's own curves
+  const calls = PC.runCalls({ x: 0, y: 0 }, PC.parseCalls('N 90 E 30\nN 0 E 100\nC R 50 D 270 left CB N 90 W').calls), c3 = PC.cleanParcel({ id: 'r2', name: 'x', pts: calls.pts });
+  near(PC.courses(c3.pts)[2].delta, 1.5 * Math.PI, 1e-9, 'C R 50 D 270 stays 270°'); near(PC.courses(c3.pts)[2].R, 50, 1e-9, 'of radius 50');
+  const most = PC.parseCalls('C R 50 D 359-59-59 left CB N 0 E'), past = PC.parseCalls('C R 50 D 359.99999 left CB N 0 E');
+  ok(most.calls.length === 1 && PC.cleanParcel({ pts: PC.runCalls({ x: 0, y: 0 }, most.calls).pts }).pts[0].b > 8e5 && past.calls.length === 0 && past.errors.length === 1, 'a curve a second short of a full turn is kept; one the file could not keep is refused, not lost');
+  ok([NaN, Infinity, -1e9, '2', 0].every((x) => !('b' in PC.cleanParcel({ pts: [{ x: 0, y: 0, b: x }, { x: 1, y: 0 }, { x: 1, y: 1 }] }).pts[0])), 'not a number, infinite, past the bound, text: a straight course');
+  // joining
+  const lot = { id: 'r3', name: 'Lot 2', pts: [{ x: 30, y: 0 }, { x: 90, y: 0 }, { x: 90, y: 40 }, { x: 30, y: 40 }] };
+  const j = PC.joinParcels([bulb, lot]);
+  ok(j.ok && near0(PC.parcelArea(j.parcel.pts), want + 2400), 'joined with a lot beside the neck: 13,207.7 sq ft'); near(PC.parcelArea(PC.takeApart(j.parcel).parcels[0].pts), want, 1e-6, 'and taken apart again');
+  // the bulb as a parcel of its own
+  const inner = { id: 'r4', name: 'In', pts: [{ x: 0, y: 100 }, { x: 30, y: 100, b }] }, neck = { id: 'r5', name: 'Neck', pts: [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 100 }, { x: 0, y: 100 }] };
+  near(PC.parcelArea(PC.cleanParcel(inner).pts), want - 3000, 1e-6, 'the bulb alone: two corners, a line and a curve');
+  const made = PC.joinParcels([neck, { ...inner, pts: PC.addCorner(inner, 1, 100).parcel.pts }]); near(made.ok ? PC.parcelArea(made.parcel.pts) : NaN, want, 1e-6, 'and joined to its neck');
+  // corners
+  const len = PC.courses(bulb.pts)[2].L, cut = PC.addCorner(bulb, 2, len * 0.3).parcel, two = PC.courses(cut.pts).filter((c) => c.kind === 'curve');
+  ok(two.length === 2 && two.every((c) => near0(c.R, 50)) && near0(two[0].delta + two[1].delta, sweep), 'a corner on the curve: two arcs of the same circle'); near(PC.parcelArea(cut.pts), want, 1e-6, 'and the same area');
+  const top = PC.nearestSide(bulb.pts, { x: 15, y: 250 }), cy = 100 + 50 * Math.cos(Math.asin(0.3));
+  ok(top.side === 2 && near0(top.at.x, 15) && near0(top.at.y, cy + 50), 'the nearest side to a point past the bulb is the curve, at its far end');
+  // picking: with the curve as it runs
+  ok(PC.inParcel(bulb.pts, 15, 50) && PC.inParcel(bulb.pts, 15, cy + 49) && PC.inParcel(bulb.pts, -30, cy) && !PC.inParcel(bulb.pts, 15, cy + 51) && !PC.inParcel(bulb.pts, -30, 50), 'a click in the neck or the bulb is in the parcel, one beside the neck or past the bulb is not');
+  ok(PC.inParcel(neg.pts, -30, cy) && PC.inParcel(sq.pts, 50, 149) && !PC.inParcel(sq.pts, 3, 149) && PC.inParcel([{ x: 0, y: 0, b: 1 }, { x: 10, y: 0, b: 1 }], 5, 4.9), 'run clockwise; a half circle on a square; a circle of two corners');
+  const bite = [{ x: 0, y: 0 }, { x: 100, y: 0, b: -0.4 }, { x: 100, y: 100 }, { x: 0, y: 100 }];
+  ok(!PC.inParcel(bite, 90, 50) && PC.inParcel(bite, 50, 50), 'the land a curve cuts away is not in the parcel');
+  let agree = true; for (let k = 0; k < 400; k++) { const x = -45 + (k % 20) * 6.1, y = -5 + Math.floor(k / 20) * 10.3, q = PC.flattenOutline(bulb.pts, 1e-4); let hit = false; for (let i = 0, m = q.length - 1; i < q.length; m = i++) if ((q[i].y > y) !== (q[m].y > y) && x < ((q[m].x - q[i].x) * (y - q[i].y)) / (q[m].y - q[i].y) + q[i].x) hit = !hit; if (hit !== PC.inParcel(bulb.pts, x, y)) agree = false; }
+  ok(agree, 'the same answer as the outline in short chords, at 400 points');
+  // the radius and side boxes in Properties
+  near(PC.bulgeOf(30, 50, 1, true), b, 1e-9, 'radius 50 the long way round: the bulb\'s own curve'); near(PC.bulgeOf(30, 50, -1), -Math.tan(Math.asin(0.3) / 2), 1e-12, 'the short way, to the right');
+  ok(near0(PC.bulgeOf(30, 15, 1, true), 1) && PC.bulgeOf(30, 1e9, 1, true) === null && PC.bulgeOf(30, 1e9, 1) > 0, 'half a circle; a radius the long way cannot keep is refused');
+  // labels and the legal description
+  const items = PC.parcelLabels(bulb, { units: 'ft', unitPerMm: 1 }), arc = items.find((i) => i.kind === 'arc'), name = items.find((i) => i.text === 'Court'), curve = items.find((i) => /^R=50\.00'/.test(i.text || ''));
+  near((arc.a1 - arc.a0 + 4 * Math.PI) % (2 * Math.PI), sweep, 1e-9, 'drawn as an arc of 325°'); near(arc.c.y, cy, 1e-9, 'about the bulb\'s center');
+  ok(curve && curve.y > cy + 50 && curve.text.includes('Delta=325°0'), 'the curve\'s label stands outside, past the far end: ' + curve?.text);
+  ok(name && name.y > 100 && PC.inParcel(bulb.pts, name.x, name.y), 'the name stands in the middle of the land, in the bulb');
+  const loop = PC.parcelLabels({ name: 'x', pts: inner.pts }, { units: 'ft', unitPerMm: 1 }).find((i) => /^R=/.test(i.text || ''));
+  ok(loop.y > cy + 50, 'the bulb alone: the label stands outside too');
+  ok(/to the left, having a radius of 50\.00 feet, an arc length of 283\.69 feet, a central angle of 325°0\d'\d\d", and a chord bearing and distance of S 90°00'00" W, 30\.00 feet/.test(PC.legalDescription(bulb)), 'the legal description: radius, arc length, angle and chord');
+  // out: DXF, erosion measures
+  const a = SC.toDxfEntities({ items: items.filter((i) => i.kind !== 'text') }, 1).find((e) => e.type === 'arc'); near((a.a1 - a.a0 + 4 * Math.PI) % (2 * Math.PI), sweep, 1e-9, 'DXF and DWG: the same arc');
+  const ER = await mod('erosion.js'), m = new PJ.Project(); m.change('p', (s) => s.parcels.push(JSON.parse(JSON.stringify(bulb))));
+  near(ER.resolveGeom(m, { geom: { line: 'r1', of: 'parcel' } }).ownArea, want, 1e-6, 'an erosion measure over it: its area');
+  const wide = { id: 'r9', name: 'w', pts: PC.runCalls({ x: 0, y: 0 }, PC.parseCalls('C R 50 D 359 left CB N 0 E').calls).pts }; m.change('p', (s) => s.parcels.push(wide));
+  near(ER.resolveGeom(m, { geom: { line: 'r9', of: 'parcel' } }).ownArea, PC.parcelArea(wide.pts), 1e-6, 'and over a curve of 359°');
+}
+
 function near0(a, b, tol = 1e-6) { return Number.isFinite(a) && Math.abs(a - b) <= tol; }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -23,6 +23,7 @@
  */
 import { flatten, segments, arcOf } from './featureline.js';
 import { csvCell } from './util.js';
+import { halvedCurves } from './parcels.js';
 
 // ids: a session numbers from its own tag, up to 2^53 (history/ids.js), so up to 16 digits
 export const PHASES = Object.freeze(['before', 'during', 'after']);
@@ -152,7 +153,7 @@ export function resolveGeom(project, rec) {
   }
   if (!src.pts || src.pts.length < 2) return null;
   const closed = g.of === 'parcel' || g.of === 'pad' || src.closed === true;
-  const line = { pts: src.pts.map((p) => ({ x: p.x, y: p.y, z: fin(p.z) ? p.z : 0, ...(p.b ? { b: p.b } : {}) })), closed: closed && (src.pts.length >= 3 || src.pts.some((p) => p.b)) };   // two arcs close a shape too
+  const line = { pts: (g.of === 'parcel' ? halvedCurves(src.pts) : src.pts).map((p) => ({ x: p.x, y: p.y, z: fin(p.z) ? p.z : 0, ...(p.b ? { b: p.b } : {}) })), closed: closed && (src.pts.length >= 3 || src.pts.some((p) => p.b)) };   // two arcs close a shape too
   const flat = flatten(line);
   if (line.closed) flat.pop();   // flatten ends back at the start
   const segs = segments(line);

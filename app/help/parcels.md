@@ -66,7 +66,7 @@ Widths that change along the way, rounded corners where two roads meet, cutting 
 
 ## Curves
 
-In a parcel's **Properties**, each course has a **Radius**. Type one to make that course a curve through the same two corners (a radius smaller than half the distance between the corners cannot reach, so it is refused), and choose **Right** or **Left** in **Curves**: a curve to the right has its center to the right of the direction of travel, as in a deed. Clear the radius to make it straight again. Each change is one step: {{key:Mod+Z}} undoes it.
+In a parcel's **Properties**, each course has a **Radius**. Type one to make that course a curve through the same two corners (a radius smaller than half the distance between the corners cannot reach, so it is refused), and choose **Right** or **Left** in **Curves**: a curve to the right has its center to the right of the direction of travel, as in a deed. Clear the radius to make it straight again. A curve may turn more than 180°, as around the end of a cul-de-sac: enter it as a deed call, such as `C R 50 D 270°00'00" left`. It keeps going the long way round when you change its radius or its side. Each change is one step: {{key:Mod+Z}} undoes it.
 
 ## The legal description
 

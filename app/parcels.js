@@ -19,7 +19,8 @@
  *       length (the calls' total), precision (length ÷ misclosure, Infinity when it closes) }
  *   courses(pts) → [{ kind: 'line', from, to, dir, dist } | { kind: 'curve', from, to, R, L, delta, turn, chordDir, chord,
  *       dirIn, dirOut, c }]   the parcel's own courses, closing back to the first corner
- *   parcelArea(pts) → square units (curves exact)    perimeter(pts)
+ *   parcelArea(pts) → square units (curves exact)    perimeter(pts)    inParcel(pts, x, y) → whether a point is inside, curves exact
+ *   bulgeOf(chord, R, turn, long) → the bulge of a curve of radius R between two corners; long = the way round of more than 180°
  *   legalDescription(parcel, { units, pob }) → text (a draft for a licensed surveyor to check and sign)
  *   parcelLabels(parcel, { units, unitPerMm }) → scene items (V-PROP lines and arcs, V-PROP-TEXT courses and the area)
  */
@@ -28,9 +29,12 @@ import { styleKeys } from './element-styles.js';
 import { t } from './i18n.js';
 import { bearing, dms, fixed, grouped, unitOf, readCommas } from './units.js';
 import { signedArea } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { pointInPolygon } from './geom2d.js';
 
 /** The most corners one parcel holds. */
 export const MAX_CORNERS = 5000;
+/** The largest bulge a course may have: a curve one second of angle short of a full turn (825,059) is under it. A bulge of 1 is 180°; the bulb of a cul-de-sac turns further. */
+export const MAX_BULGE = 1e6;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const TAU = Math.PI * 2;
 const wrap = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
@@ -38,7 +42,7 @@ const wrap = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 export function cleanParcel(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.pts)) return null;
   const pts = o.pts.filter((p) => p && fin(p.x) && fin(p.y) && Math.abs(p.x) < 1e9 && Math.abs(p.y) < 1e9).slice(0, MAX_CORNERS)
-    .map((p) => ({ x: p.x, y: p.y, ...(fin(p.b) && p.b !== 0 && Math.abs(p.b) <= 1 ? { b: p.b } : {}), ...(p.h ? { h: 1 } : {}) }));   // h: the side that starts here is not drawn (s-3194)
+    .map((p) => ({ x: p.x, y: p.y, ...(fin(p.b) && p.b !== 0 && Math.abs(p.b) <= MAX_BULGE ? { b: p.b } : {}), ...(p.h ? { h: 1 } : {}) }));   // h: the side that starts here is not drawn (s-3194)
   if (pts.length < 2 || (pts.length === 2 && !pts.some((p) => p.b))) return null;
   const pob = String(o.pob ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
   const style = /^(lot|row|ease|open|ps\d{1,16})$/.test(o.style) ? o.style : null;   // parcel-styles.js; none = Standard
@@ -144,7 +148,7 @@ export function parseCalls(text) {
       if (!(R > 0)) { errors.push({ line: n, msg: t('pc.err.radius') }); return; }
       if (!turn) { errors.push({ line: n, msg: t('pc.err.turn') }); return; }
       if (L > 0) delta = L / R;
-      if (!(delta > 0 && delta < TAU)) { errors.push({ line: n, msg: t('pc.err.delta') }); return; }
+      if (!(delta > 0 && delta < TAU && Math.tan(delta / 4) <= MAX_BULGE)) { errors.push({ line: n, msg: t('pc.err.delta') }); return; }
       let chordDir = null;
       if (cb) { chordDir = parseBearing(cb[1]); if (chordDir === null) { errors.push({ line: n, msg: t('pc.err.bearing') }); return; } }
       calls.push({ kind: 'curve', R, delta, turn, chordDir });
@@ -211,6 +215,23 @@ export function signedParcelArea(pts) {
   return a / 2;
 }
 export const perimeter = (pts) => courses(pts).reduce((m, c) => m + (c.kind === 'line' ? c.dist : c.L), 0);
+/** Whether (x, y) is inside the outline with its curves as they run, not their chords: inside the corners' polygon, turned over once for each curve whose cap (between chord and arc) holds the point. */
+export function inParcel(pts, x, y) {
+  let inside = pointInPolygon(x, y, pts);
+  pts.forEach((p, i) => {
+    if (!p.b) return;
+    const q = pts[(i + 1) % pts.length], c = arcOf(p, q, p.b);
+    if (Math.hypot(x - c.c.x, y - c.c.y) < c.R && c.turn * ((q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)) < 0) inside = !inside;
+  });
+  return inside;
+}
+/** The bulge of a curve of radius R between two corners `chord` apart, turn 1 = left, -1 = right; `long` = the way round that turns more than 180°. null when that is past MAX_BULGE. */
+export function bulgeOf(chord, R, turn, long = false) {
+  const b = Math.tan(Math.asin(Math.min(1, chord / (2 * R))) / 2), m = long ? 1 / b : b;
+  return m <= MAX_BULGE ? turn * m : null;
+}
+/** The same outline with every curve of more than 180° as two arcs of its circle (for readers that take less than a full range of bulges). */
+export const halvedCurves = (pts) => edgesOf(pts).flatMap((e) => (Math.abs(e.bu) > 1 ? cutEdge(e, [edgeLength(e) / 2]) : [e])).map((e) => (e.bu ? { x: e.a.x, y: e.a.y, b: e.bu } : { x: e.a.x, y: e.a.y }));
 
 // ------------------------------------------------------------------ a right of way along an alignment
 export const ROW_TOL = 0.01;
@@ -631,7 +652,7 @@ export const labelLength = (v, units = 'ft') => fixed(v, 2) + (units !== 'm' ? "
 export function parcelLabels(parcel, { units = 'ft', unitPerMm = 1 } = {}) {
   const items = [], pts = parcel.pts, cs = courses(pts), U = unitOf(units), ft = units !== 'm';
   const len = (v) => labelLength(v, units);
-  const ccw = signedArea(pts) > 0;   // the outside is to the right of travel for a counter-clockwise outline
+  const ccw = signedParcelArea(pts) > 0;   // the outside is to the right of travel for a counter-clockwise outline
   for (const c of cs) {
     if (c.from.h) continue;   // s-3194: a side left open (a right of way's end line) or not drawn: no line, no label
     if (c.kind === 'line') items.push({ layer: 'V-PROP', kind: 'poly', pts: [c.from, c.to] });
@@ -664,6 +685,7 @@ export function parcelLabels(parcel, { units = 'ft', unitPerMm = 1 } = {}) {
   return items;
 }
 export function centroid(pts) {
+  if (pts.some((p) => Math.abs(p.b) > 1)) pts = flattenOutline(pts, sagOf(pts));   // past 180° most of the land may lie outside the corners' polygon
   const A = signedArea(pts);
   if (Math.abs(A) < 1e-12) return { x: pts.reduce((m, p) => m + p.x, 0) / pts.length, y: pts.reduce((m, p) => m + p.y, 0) / pts.length };
   let cx = 0, cy = 0;
