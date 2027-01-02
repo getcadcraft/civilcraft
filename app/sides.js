@@ -25,6 +25,7 @@
 
 import { LAYERS } from './scene.js';
 import { t } from './i18n.js';
+import { readCommas } from './units.js';
 
 if (!LAYERS.some((l) => l.name === 'C-GRAD-WALL')) LAYERS.push({ name: 'C-GRAD-WALL', token: 'major', aci: 7, get label() { return t('scene.layer.gradwall'); } });
 
@@ -68,7 +69,7 @@ export function setSide(sides, k, patch, n, units) {
 
 /** A slope as typed: H:V ratio ("3", "3:1"), percent ("33%"), degrees ("18.4°", "18.4 deg") or "vertical" (0). → H per 1 V. */
 export function parseSlope(text) {
-  const s = String(text ?? '').trim().toLowerCase().replace(',', '.');
+  const s = readCommas(String(text ?? '').trim().toLowerCase());
   if (!s) return null;
   if (/^(vertical|wall|vert)$/.test(s)) return 0;
   let m = /^([\d.]+)\s*%$/.exec(s);

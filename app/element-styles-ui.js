@@ -14,6 +14,7 @@
 import { t } from './i18n.js';
 import { floatPanel } from './float-panel.js';
 import * as ES from './element-styles.js';
+import { readCommas } from './units.js';
 
 export const MY_KEY = 'civilcraft.elementstandard';
 
@@ -158,7 +159,7 @@ export function createElementStyles(ctx) {
     const number = (key) => {
       const i = input(key, { inputMode: 'decimal', placeholder: t('es.asdrawn') });
       i.addEventListener('change', () => {
-        const text = i.value.trim().replace(',', '.'), [lo, hi] = NUMBERS[key], n = Number(text);
+        const text = readCommas(i.value.trim()), [lo, hi] = NUMBERS[key], n = Number(text);
         if (text && (!Number.isFinite(n) || n < lo || n > hi)) { i.setAttribute('aria-invalid', 'true'); ctx.say(t('es.bad.number', { lo, hi })); return; }
         set(key, text ? n : '');
       });

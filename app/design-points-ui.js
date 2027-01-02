@@ -17,7 +17,7 @@
  */
 
 import { t } from './i18n.js';
-import { fixed, unitOf } from './units.js';
+import { fixed, unitOf, readCommas } from './units.js';
 import { addDesignPoint, designPoints, cleanRange } from './design-points.js';
 
 export function createDesignPoints(ctx) {
@@ -39,7 +39,8 @@ export function createDesignPoints(ctx) {
     const setRange = () => {
       const f = fromIn.value.trim(), tt = toIn.value.trim();
       const r = f === '' ? null : cleanRange({ from: f, to: tt });
-      if (f !== '' && !r) { rangeNote.textContent = t('dp.range.bad'); return; }
+      const whole = [f, tt].every((s) => /^\d*$/.test(readCommas(s)));
+      if (f !== '' && (!r || !whole)) { rangeNote.textContent = t('dp.range.bad'); return; }
       const cur = P().state.designRange || null;
       if (JSON.stringify(cur) === JSON.stringify(r)) { syncRange(); return; }
       P().change(t('dp.undo.range'), (s) => { if (r) s.designRange = r; else delete s.designRange; });

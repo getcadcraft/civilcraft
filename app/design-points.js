@@ -22,6 +22,7 @@
  */
 
 import { t } from './i18n.js';
+import { readCommas } from './units.js';
 
 const CTRL = /[\u0000-\u001f\u007f]/g;
 const LIMIT_XY = 1e9, LIMIT_Z = 1e6;
@@ -32,7 +33,7 @@ export const sourceOf = (p) => (isDesign(p) ? 'design' : 'survey');
 
 const numberOf = (v) => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
-  const s = String(v ?? '').trim().replace(/,/g, '');
+  const s = readCommas(String(v ?? '').trim());
   return /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s) ? Number(s) : NaN;
 };
 

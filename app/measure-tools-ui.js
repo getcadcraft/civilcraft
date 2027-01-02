@@ -19,7 +19,7 @@
  */
 import { t } from './i18n.js';
 import { LAYERS } from './scene.js';
-import { fixed, formatStation, bearing } from './units.js';
+import { fixed, formatStation, bearing, readCommas } from './units.js';
 import { saved, save } from './eg-win.js';
 import * as M from './measure-tools.js';
 import { angleFormat, LINE_FIELDS, CURVE_FIELDS, PRESETS, DEFAULT_CURVE_FIELDS } from './survey-tools.js';   // 0.15 s-2732
@@ -318,7 +318,7 @@ export function createMeasureTools(ctx) {
     const check = (key, label) => { const id = 'mt-o-' + key; const c = el('input', { type: 'checkbox', id, checked: !!opts[key], 'data-mt-opt': key, onchange: () => { opts[key] = c.checked; save('mt.labels', opts); } }); return el('label', { className: 'cv-check', for: id }, c, label); };
     const numBox = (key, label, lo, hi) => {
       const id = 'mt-o-' + key, i = el('input', { type: 'text', className: 'cv-input', id, value: String(opts[key]), inputMode: 'decimal', style: 'width:4.5rem', 'data-mt-opt': key });
-      i.addEventListener('change', () => { const v = Number(i.value.trim().replace(',', '.')); if (!Number.isFinite(v) || v < lo || v > hi) { i.setAttribute('aria-invalid', 'true'); return; } i.removeAttribute('aria-invalid'); opts[key] = key === 'dec' ? Math.round(v) : v; save('mt.labels', opts); });
+      i.addEventListener('change', () => { const v = Number(readCommas(i.value.trim())); if (!Number.isFinite(v) || v < lo || v > hi) { i.setAttribute('aria-invalid', 'true'); return; } i.removeAttribute('aria-invalid'); opts[key] = key === 'dec' ? Math.round(v) : v; save('mt.labels', opts); });
       return el('div', { className: 'cv-row' }, el('label', { for: id }, label), i);
     };
     const toggle = (l, key) => {

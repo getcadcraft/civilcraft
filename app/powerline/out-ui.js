@@ -21,7 +21,7 @@ import { PAPERS, paperBy, scalesFor, fitScale, planSheet, toPdfPages } from '../
 import { writeExport, srsFor } from '../gis-export.js';
 import { frame, transformer, prjFor, METRES_PER as CRS_METRES } from '../crs.js';
 import { t } from '../i18n.js';
-import { fixed } from '../units.js';
+import { fixed, readCommas } from '../units.js';
 
 const KINDS = ['everyday', 'cold', 'hot', 'wind', 'ice', 'asym', 'other'];
 
@@ -57,7 +57,7 @@ export function createOutUi(ctx, { P, edit, U, S, lib, compute, libUi, issueText
     const body = el('div', { className: 'cv-pl-rules', 'data-pl-rules-body': '' });
     const num = (v, onSet, { id, label, w = '5rem' } = {}) => {
       const i = el('input', { type: 'text', className: 'cv-input', inputMode: 'decimal', value: v ?? '', id, 'aria-label': label, style: 'width:' + w });
-      i.addEventListener('change', () => { const n = i.value.trim() === '' ? null : Number(i.value.replace(',', '.')); if (n !== null && !Number.isFinite(n)) { i.setAttribute('aria-invalid', 'true'); return; } i.removeAttribute('aria-invalid'); onSet(n); });
+      i.addEventListener('change', () => { const n = i.value.trim() === '' ? null : Number(readCommas(i.value)); if (n !== null && !Number.isFinite(n)) { i.setAttribute('aria-invalid', 'true'); return; } i.removeAttribute('aria-invalid'); onSet(n); });
       return i;
     };
     const txt = (v, onSet, label) => { const i = el('input', { type: 'text', className: 'cv-input', value: v || '', maxLength: 60, 'aria-label': label }); i.addEventListener('change', () => onSet(i.value.trim())); return i; };

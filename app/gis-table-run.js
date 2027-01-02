@@ -18,6 +18,7 @@ import { layerOf, featuresOf } from './gis-layers.js';
 import { cleanSymbology } from './gis-symbology.js';
 import * as T from './gis-table.js';
 import { t } from './i18n.js';
+import { readCommas } from './units.js';
 
 const eng = (project, id) => { const l = layerOf(project, id); return l ? { name: l.name, geom: l.geom, fields: l.fields, features: featuresOf(project, id) } : null; };
 export const describe = (e) => (e ? t('gist.err.' + (e.code || 'syntax'), { name: e.name ?? '', pos: e.pos ?? 0, type: e.type ?? '' }) : '');
@@ -38,7 +39,8 @@ export function editCell(project, id, i, field, raw) {
   const f = L.fields.find((x) => x.name === field);
   if (!f) return { ok: false, error: { code: 'nofield', name: field } };
   if (!L.features[i]) return { ok: false, error: { code: 'norow' } };
-  const c = T.coerce(raw, f.type);
+  const typed = f.type === 'number' && typeof raw === 'string' ? readCommas(raw.trim()) : raw;   // a typed 1,5 is 1.5, not 15
+  const c = f.type === 'number' && typeof typed === 'string' && typed.includes(',') ? { ok: false } : T.coerce(typed, f.type);   // 1,,5 is refused, not 15
   if (!c.ok) return { ok: false, error: { code: 'type', type: f.type } };
   const old = L.features[i].p?.[field];
   if (c.value === old || (c.value === null && (old === null || old === undefined || old === ''))) return { ok: true, same: true };

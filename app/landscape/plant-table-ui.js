@@ -11,6 +11,7 @@
 import { patchSpecies, duplicateSpecies, plantsToCsv, writePlants, displayName, suppliesToText, suppliesFromText, TYPES, cleanSpecies } from './plants.js';
 import { t } from '../i18n.js';
 import { loadMine, saveList, mergeMine, forLibrary } from './plant-library.js';   // 0.8 LA.6: the person's own Library plant list
+import { readCommas } from '../units.js';
 
 const MAX_ROWS = 500;   // rows shown at a time (a bigger list still saves; filter to find a row)
 
@@ -28,7 +29,7 @@ export function createPlantTable(ctx, { edit, LS, index, lang, current, importLi
     });
   };
   const base = () => String(lang() || 'en').split('-')[0];
-  const num = (v) => (String(v).trim() === '' ? null : Number(String(v).replace(',', '.')));
+  const num = (v) => (String(v).trim() === '' ? null : Number(readCommas(v)));
 
   // column → [label key, read(sp) → text, write(sp, text) → patch | null]
   const COLS = [

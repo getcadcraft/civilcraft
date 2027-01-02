@@ -14,7 +14,7 @@
  * "10+00" is a station (parseStation).
  */
 
-import { t } from "./i18n.js";
+import { t, locale } from "./i18n.js";
 import { calc, hasArithmetic } from './lencalc.js';   // 0.6 DF.3: + - * / and brackets (a copy: tools/lencalc/sync.mjs; never edit it)
 import { parseTo, fromBase, unit as tableUnit } from './unit-table.js';   // 0.7 UNITS: the shared table (lib/units; tools/units/sync.mjs)
 import { starOf } from './unit-prefs.js';
@@ -91,10 +91,30 @@ function tableLength(x, unit) {
   const r = parseTo(x, 'length', unit === 'm' ? 'm' : 'usft');   // as typed: case matters there (nm is not NM)
   return r.ok ? r.value : null;
 }
+/** Does the language write 2,5 for two and a half. */
+export function writesComma(lang = locale()) {
+  try { return new Intl.NumberFormat(lang).formatToParts(1.5).some((p) => p.type === 'decimal' && p.value === ','); }
+  catch { return false; }
+}
+/**
+ * The commas of a typed number (never of a file or a list): a decimal comma becomes a point, so "1,5" is 1.5 and never 15.
+ * Commas in groups of three are thousands and drop out ("1,250,400.25"); a lone "1,200" is one, two hundred only where the
+ * language writes a decimal point. A comma that is neither stays, and the number is refused.
+ */
+export function readCommas(text, comma = writesComma()) {
+  const s = String(text ?? '');
+  if (!s.includes(',')) return s;
+  return s
+    .replace(/(^|[^\d.,])([1-9]\d{0,2}(?:,\d{3})+)(\.\d*)?(?![\d,])/g, (all, lead, n, dec = '') => (comma && !dec && n.indexOf(',') === n.lastIndexOf(',') ? all : lead + n.replace(/,/g, '') + dec))
+    .replace(/(\d),(?=\d)/g, '$1.')
+    .replace(/(^|[^\d.,]),(?=\d)/g, '$1.');
+}
 /** A typed length or sum of lengths (see the header) → { ok, value } | { ok: false, error }. */
 export function readLength(text, unit = 'ft') {
-  const s = String(text ?? '').trim().replace(/[′’‘`]/g, "'").replace(/[″“”]/g, '"').replace(/[−–—]/g, '-').replace(/,/g, '');
+  const typed = String(text ?? '').trim().replace(/[′’‘`]/g, "'").replace(/[″“”]/g, '"').replace(/[−–—]/g, '-');
+  const s = readCommas(typed);
   if (!s) return { ok: false, error: t('cv.len.bad', { text: '' }) };
+  if (s.includes(',')) return { ok: false, error: t('cv.len.bad', { text: typed }) };
   if (hasArithmetic(s)) {
     // a bare number is a plain factor until it is used as a length: then it is in project units (plain 1)
     const r = calc(s, (x) => { const bare = /^[\d.\s/-]+$/.test(x), v = oneLength(x, unit); return v === null ? null : { value: v, unit: !bare }; }, { plain: 1 });
@@ -102,7 +122,7 @@ export function readLength(text, unit = 'ft') {
   }
   // a leading sign stays a sign (-5, -6"); hasArithmetic leaves those to us
   const sign = s.startsWith('-') ? -1 : 1, v = oneLength(s.replace(/^[+-]/, ''), unit);
-  return v === null ? { ok: false, error: t('cv.len.bad', { text: s }) } : { ok: true, value: sign * v };
+  return v === null ? { ok: false, error: t('cv.len.bad', { text: typed }) } : { ok: true, value: sign * v };
 }
 
 export function isNum(s) { return typeof s === 'number' ? Number.isFinite(s) : /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(String(s).trim()); }

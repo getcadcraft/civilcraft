@@ -21,12 +21,13 @@ import { search, suggest, byCode, crsFromEntry, crsFromPrj, crsProblem, frame, a
 import { t } from './i18n.js';   // 0.4 V11
 import { unitFlip, projectIsEmpty } from './crs-units.js';
 import { systemsThatFit, describe, latLonText, parseLatLon, gridOf, misclosure, groundFactor, reprojectProject, unitWords } from './crs-pick.js';
+import { readCommas } from './units.js';
 
 const sameBase = (a, b) => !!a && !!b && a.proj4 === b.proj4 && (a.code ?? null) === (b.code ?? null);
 const fx = (v, d = 3) => (Number.isFinite(v) ? Number(v.toFixed(d)).toLocaleString('en-US', { maximumFractionDigits: d }) : '—');
 /** A sentence with one fill shown as <strong>: the language file's text split round {name}. */
 const strongIn = (key, name, value) => t(key).split('{' + name + '}').flatMap((part, i) => (i ? [el('strong', {}, value), part] : [part])).filter((x) => x !== '');
-const numIn = (v) => { const s = String(v ?? '').trim().replace(/,/g, ''); if (!s) return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+const numIn = (v) => { const s = readCommas(String(v ?? '').trim()); if (!s) return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
 let uid = 0;
 
 export function install(host) {

@@ -14,7 +14,7 @@
  * (pick the shape, then a small panel), dw-tofeature, dw-topad, dw-toparcel. A drawn shape that is selected is used without a second pick.
  */
 import { t } from './i18n.js';
-import { fixed, readLength } from './units.js';
+import { fixed, readLength, readCommas } from './units.js';
 import { flatten, FEATURE_DEFAULTS, nearestOnFeature } from './featureline.js';
 import { endsOf, nearestEnd, tangentArcTo, tangentArcBy, circleFromRadius, applyFillet, arcFromStartEndRadius, arcFromCenterStartEnd, circleFromThreePoints, circleFromTwoPoints, conicPolyline, rhoThrough, conicKind, validRho, conicPoint, markerAt, rhoFromMarker } from './drawing-arcs.js';
 import { floatPanel } from './float-panel.js';
@@ -205,7 +205,7 @@ export function createDrawing(ctx) {
       const pickBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-dw-centre-pick': '', onclick: () => ctx.armPick(t('dw.rot.centre'), (pt) => { centre = { x: pt.x, y: pt.y }; showCentre(); ctx.redraw?.(); }) }, t('dw.rot.pick'));
       body = [row(t('dw.rot.centre.label'), cLabel, pickBtn), row(t('dw.rot.angle'), ang, el('span', { className: 'cv-unit' }, '°')), row(t('dw.keep'), cp), el('p', { className: 'cv-note' }, t('dw.rot.note')), note];
       apply = () => {
-        const a = Number(String(ang.value).replace(/,/g, '.'));
+        const a = Number(readCommas(ang.value));
         if (!Number.isFinite(a) || a === 0) { note.textContent = t('dw.rot.bad'); return; }
         const f = find(id); if (!f) return;
         commit(cp.checked, f, rotateShape(f, centre.x, centre.y, (a * Math.PI) / 180), cp.checked ? 'dw.undo.rotcopy' : 'dw.undo.rotate', cp.checked ? 'dw.rotcopied' : 'dw.rotated', { a: fixed(a, 3) });
@@ -215,7 +215,7 @@ export function createDrawing(ctx) {
       const dist = num(fixed(FEATURE_DEFAULTS(U()).offset, 2).replace(/,/g, ''), t('dw.off.dist'), { 'data-dw-dist': '' });
       const closed = !!f0.closed;
       const go = (side) => {
-        const d = Number(String(dist.value).replace(/,/g, '.'));
+        const d = Number(readCommas(dist.value));
         const f = find(id); if (!f) return;
         const r = offsetShape(f, d, side);
         if (!r.f) { note.textContent = r.problem || t('dw.off.bad'); return; }
@@ -343,7 +343,7 @@ export function createDrawing(ctx) {
     if (!d.length || !taR) return null;
     const rv = taR.value.trim(), lv = taL.value.trim(), av = taA.value.trim();
     if (!rv || (!lv && !av)) return null;
-    const r = readLen(rv), len = lv ? readLen(lv) : null, ang = av ? Number(av.replace(',', '.')) : null;
+    const r = readLen(rv), len = lv ? readLen(lv) : null, ang = av ? Number(readCommas(av)) : null;
     if (r === null || (lv && len === null) || (av && !Number.isFinite(ang))) return quiet ? null : { problem: 'dw.ta.size' };
     let side = left;
     if (side === null) { const c = lastCursor; side = c ? Math.cos(d[0].dir) * (c.y - d[0].y) - Math.sin(d[0].dir) * (c.x - d[0].x) >= 0 : true; }
@@ -383,7 +383,7 @@ export function createDrawing(ctx) {
   let mdlg = null, mfp = null, mtool = null, mIn = {}, mNote = null, mLast = null, mEd = null, mRhoLive = null;   // mEd: the conic shape editor's parts; mRhoLive: the rho of the curve the plan shows now
   const MEM_R = 'cc-civil-ser-radius';
   const sideOf = (a, b, p) => ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) >= 0 ? 1 : -1);   // +1 = p is left of a -> b
-  const numOf = (text) => { const v = Number(String(text ?? '').trim().replace(/,/g, '.')); return String(text ?? '').trim() !== '' && Number.isFinite(v) ? v : null; };
+  const numOf = (text) => { const v = Number(readCommas(String(text ?? '').trim())); return String(text ?? '').trim() !== '' && Number.isFinite(v) ? v : null; };
   const zFor = (p) => (Number.isFinite(p?.z) ? p.z : groundAt(p.x, p.y) ?? 0);
   /** The shape the tool would make from the places so far (pts) and the typed values, or { problem }. `at` = the pointer (a click or the cursor); side = +1 / -1 when a button chose it. */
   function methodShape(tool, pts, at, side, through = false) {

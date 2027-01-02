@@ -10,6 +10,7 @@
  *   saved(key, defaults) → object · save(key, obj)           localStorage with try/catch; this visit only when it is blocked
  */
 import { t } from './i18n.js';
+import { readCommas } from './units.js';
 
 export function saved(key, defaults) {
   try { const s = JSON.parse(localStorage.getItem('civilcraft.' + key) || 'null'); if (s && typeof s === 'object') return { ...defaults, ...s }; } catch { /* defaults */ }
@@ -46,7 +47,7 @@ export function field(ctx, label, obj, key, { unit = '', id = null, min = -Infin
     inp = el('input', { type: 'text', className: 'cv-input', id: fid, value: obj[key] ?? '', inputMode: kind === 'num' ? 'decimal' : 'text', style: kind === 'num' ? 'width:7rem' : undefined });
     inp.addEventListener('change', () => {
       if (kind === 'text') { obj[key] = inp.value; onChange?.(obj[key]); return; }
-      const raw = inp.value.trim().replace(',', '.');
+      const raw = readCommas(inp.value.trim());
       if (raw === '') { inp.setAttribute('aria-invalid', 'true'); return; }
       const v = Number(raw);
       if (!Number.isFinite(v) || v < min || v > max) { inp.setAttribute('aria-invalid', 'true'); return; }

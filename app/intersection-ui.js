@@ -17,7 +17,7 @@
  */
 import { cleanFeature } from './featureline.js';
 import { t } from './i18n.js';
-import { fixed, formatStation, parseStation } from './units.js';
+import { fixed, formatStation, parseStation, readCommas } from './units.js';
 import { floatPanel } from './float-panel.js';
 import { styleControls } from './element-styles-ui.js';
 import { buildCurveReturn, cleanCurveReturn, legOf, withProfilePoint } from './curve-return.js';
@@ -37,7 +37,7 @@ export function createIntersections(ctx) {
   const num = (label, value, set, data = {}) => {
     const i = el('input', { type: 'text', className: 'cv-input', inputMode: 'decimal', value: String(Math.round(value * 1e4) / 1e4), 'aria-label': label });
     for (const [k, v] of Object.entries(data)) i.setAttribute('data-' + k, v);
-    i.addEventListener('change', () => { const v = Number(String(i.value).replace(',', '.')); if (!i.value.trim() || !Number.isFinite(v)) { i.setAttribute('aria-invalid', 'true'); ctx.say(t('cret.err.number', { what: label })); return; } i.removeAttribute('aria-invalid'); set(v); });
+    i.addEventListener('change', () => { const v = Number(readCommas(i.value)); if (!i.value.trim() || !Number.isFinite(v)) { i.setAttribute('aria-invalid', 'true'); ctx.say(t('cret.err.number', { what: label })); return; } i.removeAttribute('aria-invalid'); set(v); });
     return i;
   };
   const row = (label, node) => el('label', { className: 'cv-props' }, el('span', { className: 'k' }, label), node);
@@ -143,7 +143,7 @@ export function createIntersections(ctx) {
       }
     }
     out.push(row(t('oa.stroke', { u }), (() => { const i = el('input', { type: 'text', className: 'cv-input', inputMode: 'decimal', value: rec.stroke ? String(rec.stroke) : '', 'aria-label': t('oa.stroke', { u }), 'data-rt-stroke': rec.id });
-      i.addEventListener('change', () => { const v = Number(String(i.value).replace(',', '.')); editRt(rec.id, (r) => { if (i.value.trim() && v >= 0.05) r.stroke = v; else delete r.stroke; }); }); return i; })()), el('p', { className: 'cv-note' }, t('oa.stroke.note')));
+      i.addEventListener('change', () => { const v = Number(readCommas(i.value)); editRt(rec.id, (r) => { if (i.value.trim() && v >= 0.05) r.stroke = v; else delete r.stroke; }); }); return i; })()), el('p', { className: 'cv-note' }, t('oa.stroke.note')));
     const st = el('input', { type: 'checkbox', checked: rec.stn === true }); st.addEventListener('change', () => editRt(rec.id, (r) => { if (st.checked) r.stn = true; else delete r.stn; }));
     out.push(el('label', { className: 'cv-check' }, st, ' ', t('cret.stn')), styleControls(el, P().state, rec, [{ key: 'es', label: t('es.field'), types: ['Curve returns'] }], (label, fn) => P().change(label, (s) => { const r = s.curveReturns.find((x) => x.id === rec.id); if (r) fn(r); }), 'rt-es'));
     out.push(el('div', { className: 'cv-actions' }, btn(t('oa.profile.open'), () => ctx.showProfile?.(true, rec.id), { 'rt-profile': '' }, 'bi-graph-up'), btn(t('oa.zoom'), () => zoomLine(rec.id), {}, 'bi-zoom-in'), btn(t('oa.delete', { name: rec.name }), () => { removeReturn(rec.id); ctx.select(null); }, { 'rt-del': '' }, 'bi-trash3')));

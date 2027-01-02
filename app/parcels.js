@@ -26,7 +26,7 @@
 
 import { styleKeys } from './element-styles.js';
 import { t } from './i18n.js';
-import { bearing, dms, fixed, grouped, unitOf } from './units.js';
+import { bearing, dms, fixed, grouped, unitOf, readCommas } from './units.js';
 import { signedArea } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 /** The most corners one parcel holds. */
@@ -128,7 +128,8 @@ export function parseCalls(text) {
   const calls = [], errors = [];
   const lines = String(text ?? '').split(/\r?\n/).slice(0, 2000);
   lines.forEach((raw, i) => {
-    const line = raw.replace(/^\s*(?:thence|then)\b[\s,]*/i, '').replace(/\b(?:feet|foot|ft|meters?|metres?|m)\b\.?/gi, ' ').replace(/[;,]/g, ' ').trim();
+    // a comma inside a number belongs to it (R 1,000 is not R 1); the other commas are punctuation, ignored
+    const line = raw.replace(/(?<![\d.,])\d+(?:,\d+)+(?:\.\d*)?/g, (n) => readCommas(n)).replace(/^\s*(?:thence|then)\b[\s,]*/i, '').replace(/\b(?:feet|foot|ft|meters?|metres?|m)\b\.?/gi, ' ').replace(/[;,]/g, ' ').trim();
     if (!line || line.startsWith('#')) return;
     const n = i + 1;
     if (/^(?:C|CURVE)\b/i.test(line)) {

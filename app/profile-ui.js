@@ -12,7 +12,7 @@ import { crossingAlignments } from './alignment-cross.js';   // 0.13 FX.846
 import { createProfilesUi } from './profiles-ui.js';   // 0.13 FX.846
 import { t } from './i18n.js';
 import { snapProfile, slopeOut, setSlope } from './profile-snap.js';
-import { pct, formatStation, fixed } from './units.js';
+import { pct, formatStation, fixed, readCommas } from './units.js';
 import { PadDetector } from './wheel-pad.js';
 import { wheelAlwaysZoom } from './input-mouse.js';   // 0.15 FX.1298: Settings › CivilCraft › Mouse: the wheel always zooms
 import { buildProfile, sampleSurface } from './profile.js';
@@ -90,7 +90,7 @@ export function mountProfile(ctx) {
   }
   ui.profFl.addEventListener('click', () => { ST.project.setDisplay('profFeatures', !ST.project.state.display.profFeatures); renderProfile(); });
   ui.profWithin.addEventListener('change', () => {
-    const v = Number(String(ui.profWithin.value).replace(',', '.'));
+    const v = Number(readCommas(ui.profWithin.value));
     if (ui.profWithin.value.trim() !== '' && (!Number.isFinite(v) || v < 0)) { say(t('pv.fl.within.bad')); ui.profWithin.value = ST.project.state.display.profWithin || ''; return; }
     ST.project.setDisplay('profWithin', ui.profWithin.value.trim() === '' ? 0 : v);
     renderProfile();
@@ -100,7 +100,7 @@ export function mountProfile(ctx) {
   ST.profSnap = null;
   ST.profSnapOn = true;
   ST.profPan = null;   // CV.3: pvPick = { id, i, field: 'sta' | 'z' } while a table pick button waits for a click in the profile
-  const parseSlope = (x) => { const v = Number(String(x).replace('%', '').replace(',', '.').trim()); return String(x).trim() === '' || !Number.isFinite(v) ? null : v / 100; };
+  const parseSlope = (x) => { const v = Number(readCommas(String(x).replace('%', '')).trim()); return String(x).trim() === '' || !Number.isFinite(v) ? null : v / 100; };
   /** The pick button beside a PVI's station or elevation: the next click in the profile (snapped) fills that value. */
   function pviPickBtn(i, field) {
     const on = ST.pvPick && ST.pvPick.i === i && ST.pvPick.field === field;

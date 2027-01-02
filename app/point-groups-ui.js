@@ -17,7 +17,7 @@
  */
 
 import { t } from './i18n.js';
-import { fixed } from './units.js';
+import { fixed, readCommas } from './units.js';
 import { KINDS, MIN_SIZE, MAX_SIZE, DEF_SIZE, DEF_COLOR, markerShape } from './point-markers.js';
 import { PX_PER_MM } from './view.js';
 import { MAX_GROUPS, members, groupCount, addGroup, updateGroup, deleteGroup, bulkEdit, reportRows, reportCsv, pnezdCsv, parseRanges } from './point-groups.js';
@@ -50,7 +50,7 @@ export function createPointGroups(ctx) {
     const apply = () => {
       const nums = numI.value.trim(), pr = parseRanges(nums);
       if (pr.error !== undefined) { say(t('pg.err.numbers', { tok: pr.error })); return; }
-      const z = (v, name) => { const s = v.value.trim(); if (s === '') return null; const x = Number(s.replace(/,/g, '')); if (!Number.isFinite(x)) { say(t('pg.err.z', { what: name })); return NaN; } return x; };
+      const z = (v, name) => { const s = v.value.trim(); if (s === '') return null; const x = Number(readCommas(s)); if (!Number.isFinite(x)) { say(t('pg.err.z', { what: name })); return NaN; } return x; };
       const a = z(zmin, t('pg.zmin')), b = z(zmax, t('pg.zmax'));
       if (Number.isNaN(a) || Number.isNaN(b)) return;
       const lines = (v) => v.value.split(/[\s,;]+/).filter(Boolean);
@@ -137,7 +137,7 @@ export function createPointGroups(ctx) {
     kind.addEventListener('change', () => set(kind.value ? now() : null));
     color.addEventListener('change', () => set({ ...now(), color: color.value.toLowerCase() }));
     size.addEventListener('change', () => {
-      const v = size.value.trim().replace(',', '.'), n = v === '' ? NaN : Number(v);
+      const v = readCommas(size.value.trim()), n = v === '' ? NaN : Number(v);
       if (!Number.isFinite(n) || n < MIN_SIZE || n > MAX_SIZE) { size.setAttribute('aria-invalid', 'true'); say(t('pg.marker.bad', { lo: MIN_SIZE, hi: MAX_SIZE })); return; }
       set({ ...now(), size: n });
     });

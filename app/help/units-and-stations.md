@@ -47,6 +47,8 @@ Any box that takes a length or an elevation reads more than a plain number: pres
 
 Any length mark from the shared unit table works, with its exact size: a project's feet are US survey feet, so `10 US ft` is 10 and `3 ch` (the international-foot chain) is 197.9996. Use `+ - * /` and brackets, and `abs`, `round`, `ceil` and `floor`. A dash written into a length is part of it (`24'-6"`, `6-1/2`); with spaces round it, it subtracts (`24' - 6"` = 23.5 ft). A plain number multiplies or divides a length, and is a length in the project's units when it is added to one. If CivilCraft can't read what you typed, the box is marked and the status bar says where.
 
+A decimal comma reads as a point: `1,5` is 1.5, never 15. Commas in groups of three are thousands (`1,250,400.25`); a single group such as `1,200` is 1200, or 1.2 where CivilCraft's language writes a decimal comma. A length with any other comma, such as `1,2,3`, is not read.
+
 Stations are not sums: `10+00` in a station box is station 10+00. Grades in percent, point numbers and descriptions are read as they are.
 
 ## Stations

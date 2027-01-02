@@ -12,6 +12,7 @@ import { t } from './i18n.js';
 import { PX_PER_MM } from './view.js';
 import { floatPanel } from './float-panel.js';
 import { STD, PATTERNS, FILLS, MAX_STYLES, MIN_SPACING, MAX_SPACING, MAX_WEIGHT, stylesOf, addStyle, updateStyle, deleteStyle, parcelsUsing, swatchItems, paintStyled, cleanName } from './parcel-styles.js';
+import { readCommas } from './units.js';
 
 export function styleSwatch(el, style, w, h) {
   const dpr = window.devicePixelRatio || 1, cs = getComputedStyle(document.documentElement);
@@ -104,7 +105,7 @@ export function createStylesPanel(ctx) {
     const preview = el('div', { 'data-pcs-preview': '' });
     /** A number typed in a box, within lo..hi; a box that does not read as one keeps the style as it is and says so. */
     const number = (input, key, lo, hi, empty = null) => input.addEventListener('change', () => {
-      const v = input.value.trim().replace(',', '.');
+      const v = readCommas(input.value.trim());
       const n = v === '' && empty !== null ? empty : v === '' ? NaN : Number(v);
       if (!Number.isFinite(n) || (n !== empty && (n < lo || n > hi))) { input.setAttribute('aria-invalid', 'true'); ctx.say(t('pcs.bad.number', { lo, hi })); return; }
       set({ [key]: n });

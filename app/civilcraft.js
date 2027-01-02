@@ -54,7 +54,7 @@ import { PlanView, mix, LABEL_FONT } from './view.js';
 import { createViewports } from './viewports-civilcraft.js';   // 0.12 FX.306
 import { ProfileView } from './profile-view.js';
 import { snapProfile, slopeOut, setSlope } from './profile-snap.js';   // CV.3 (#1534): snap, slope column and lock in the profile
-import { unitOf, formatStation, parseStation, fixed, pct, volumeText, areaText, dms, bearing, isNum, readLength, grouped, newProjectUnits, TABLE_ID as UNIT_TABLE_ID } from './units.js';
+import { unitOf, formatStation, parseStation, fixed, pct, volumeText, areaText, dms, bearing, isNum, readLength, grouped, newProjectUnits, TABLE_ID as UNIT_TABLE_ID, readCommas } from './units.js';
 import { fills as aspectFills, table as aspectTable, csv as aspectCsv, ASPECT_DIRS, FLAT_DEFAULT } from './aspect.js';
 import { limitSelect, onUnitsChange } from './unit-prefs.js';   // 0.7 UNITS: Settings › General › Units
 import { buildProfile } from './profile.js';
@@ -182,6 +182,7 @@ import { mountCommand } from './command-ui.js';
 import { mountMyObjects } from './myobjects/my-objects.js';   // 0.13 PO.3: My objects (lib/myobjects, synced)
 import { mountProfile } from './profile-ui.js';
 import { mountPanelSize } from './panel-size.js';   // 0.13 FX.846: Make larger and a drag edge for the Profile and Cross sections panels
+import { mount as mountDecimalComma } from './decimal-comma.js';
 
 const root = document.querySelector('[data-civilcraft]');
 // root plus any toolbar torn off into its own window (app-toolbar-tear.js), so pressed and greyed-out states reach it (0.9 fix 2026-11-02)
@@ -193,6 +194,7 @@ if (root) root.addEventListener('pointerdown', (e) => { if (e.pointerType === 't
 function init(root) {
   // PERF.71 round two (perf-finish-11 code): the closure's mutable state in one object (tools/perf/main-state.mjs); was one `let` each
   const ST = { includeCons: false, hintClosed: undefined, project: undefined, measClosed: undefined, tool: undefined, draft: undefined, sel: undefined, selPvi: undefined, cursor: undefined, snapPt: undefined, hoverPt: undefined, profCursor: undefined, hotVertex: undefined, snapHit: undefined, pickJob: undefined, mounts: undefined, drag: undefined, pvDrag: undefined, lastReport: undefined, picked: undefined, pickLast: undefined, pasteJob: undefined, clip: undefined, gnSrc: undefined, egSrc: undefined, lsSrcRef: undefined, draftClosed: undefined, flArc: undefined, flMid: undefined, gisReady: undefined, bandCache: undefined, asDoc: undefined, idsUi: undefined, afProps: undefined, propsPtr: undefined, pendingProps: undefined, pvHover: undefined, pvPick: undefined, profSnap: undefined, profSnapOn: undefined, profPan: undefined, pinch: undefined, spaceDown: undefined, longTimer: undefined, sayTimer: undefined, pendingClip: undefined, projectTarget: undefined, openingFrom: undefined, dragDepth: undefined, nativeReady: undefined, ifcReady: undefined, leaving: undefined };
+  mountDecimalComma(document);   // a number box reads 1,5 as 1.5, not 15
   // 0.15 FX.1088: the surface settings (longest edge, ground method, grid step and the method's values) rebuild the existing ground, so a change waits as a draft until Apply
   // (kept for this session only: a copy of the six settings in ST.sdraft). "Apply each change at once" in Settings keeps the old behavior.
   const SURF_KEYS = ['maxEdge', 'method', 'gridStep', 'gridPower', 'gridQ', 'gridAcc'];
@@ -1040,7 +1042,7 @@ function init(root) {
     const flat = el('input', { type: 'text', inputMode: 'decimal', className: 'cv-input', id: 'cv-aspect-flat', 'data-aspect-flat': '' });
     flat.addEventListener('keydown', (e) => e.stopPropagation());
     flat.addEventListener('change', () => {
-      const text = flat.value.trim().replace(/%$/, '').trim().replace(',', '.'), n = Number(text);
+      const text = readCommas(flat.value.trim().replace(/%$/, '').trim()), n = Number(text);
       if (!text || !(n >= 0 && n <= 1000)) { flat.value = String(aspectFlat()); say(t('aspect.flatbelow.bad')); return; }
       ST.project.setDisplay('aspectFlat', n);
     });
@@ -1466,8 +1468,10 @@ function init(root) {
   // 0.6 DF.3: every number box is a text box (a number box can't hold "4+7/16"); what is not a plain number is read as a
   // length or a sum of lengths in the project's units (units.js readLength) and the box shows the result. `calc: false`
   // for boxes that are not lengths (grades in %, arc radius words, point numbers and descriptions), `station: true` for
-  // stations ("10+00" is a station, never a sum)
-  function numInput(value, onCommit, { label, id, text = false, width, calc = true, station = false } = {}) {
+  // stations ("10+00" is a station, never a sum), `words: true` for a point's number and description, kept as typed
+  // a station, a percent or a count typed with a decimal comma ("10+00,5", "2,5%"): one number only, anything else as typed
+  const commaNumber = (v) => { const c = readCommas(v.trim()); return v.includes(',') && /^[+-]?(\d+\+)?(\d+\.?\d*|\.\d+)\s*%?$/.test(c) ? c : v; };
+  function numInput(value, onCommit, { label, id, text = false, width, calc = true, station = false, words = false } = {}) {
     void text;   // (kept for the callers: every box is text now)
     const inp = el('input', { type: 'text', className: 'cv-input', value: value ?? '', 'aria-label': label, id, inputMode: 'decimal', style: width ? 'width:' + width : undefined });
     // Enter commits at once (a synthetic change); the browser's own change when the box then loses focus must not commit
@@ -1483,6 +1487,9 @@ function init(root) {
         v = String(Number(r.value.toFixed(9)));
         inp.value = v;
         if (entered !== null) entered = v;
+      } else if (!words && commaNumber(v) !== v) {
+        v = inp.value = commaNumber(v);
+        if (entered !== null) entered = v;
       }
       if (onCommit(v) === false) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
     });
@@ -1493,7 +1500,7 @@ function init(root) {
 
   // 0.8 PANEL-COMPACT: the shared property grid (window.ccPropGrid) where the shell has it; a build or edition without it keeps the forms.
   // Rows are text rows read the way numInput reads its box: lengths and sums through readLength (calc), stations as stations, the handler's
-  // `false` marks the box invalid. `handlers[rowId] = { fn(text) → false|undefined, calc, station }`; a row without a handler is read-only data.
+  // `false` marks the box invalid. `handlers[rowId] = { fn(text) → false|undefined, calc, station, num }`; a row without a handler is read-only data.
   const gridRow = (id, category, label, value, extra = {}) => ({ id, category, label, type: 'text', value: value == null ? '' : String(value), ...extra });
   const roRow = (id, category, label, value) => ({ id, category, label, type: 'readonly', value: value == null ? '' : String(value) });
   function propGrid(key, label, rows, handlers, attrs = {}) {
@@ -1506,6 +1513,9 @@ function init(root) {
         const r = readLength(v, units());
         if (!r.ok) { node?.setAttribute('aria-invalid', 'true'); say(r.error); return; }
         v = String(Number(r.value.toFixed(9)));
+        if (node) node.value = v;
+      } else if ((h.station || h.num) && commaNumber(v) !== v) {   // not a name or a description
+        v = commaNumber(v);
         if (node) node.value = v;
       }
       if (h.fn(v) === false) node?.setAttribute('aria-invalid', 'true'); else node?.removeAttribute('aria-invalid');

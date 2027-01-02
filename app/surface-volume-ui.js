@@ -12,7 +12,7 @@
  * again whenever either surface changes. It is listed with the other surfaces (extra-surfaces-ui.js). "Save as CSV" writes the table.
  */
 import { t } from './i18n.js';
-import { fixed, volumeText, areaText, unitOf, readLength } from './units.js';
+import { fixed, volumeText, areaText, unitOf, readLength, readCommas } from './units.js';
 import { floatPanel } from './float-panel.js';
 import * as SV from './surface-volume.js';
 
@@ -42,7 +42,7 @@ export function createSurfaceVolume(ctx) {
     const bad = [];
     let cell = 0;
     if (form.method === 'grid' && form.cell.trim() !== '') { const r = readLength(form.cell, U()); if (r.ok && r.value > 0) cell = r.value; else bad.push('cell'); }
-    const pc = (v, hi, f) => { if (String(v).trim() === '') return 0; const n = Number(String(v).replace(',', '.')); if (Number.isFinite(n) && n >= 0 && n <= hi) return n; bad.push(f); return 0; };
+    const pc = (v, hi, f) => { if (String(v).trim() === '') return 0; const n = Number(readCommas(v)); if (Number.isFinite(n) && n >= 0 && n <= hi) return n; bad.push(f); return 0; };
     const shrink = pc(form.shrink, 99, 'shrink'), swell = pc(form.swell, 500, 'swell');
     return { rec: { base: form.base, comp: form.comp, ...(form.outline ? { outline: form.outline } : {}), method: form.method, ...(cell ? { cell } : {}), ...(shrink ? { shrink } : {}), ...(swell ? { swell } : {}) }, bad };
   }

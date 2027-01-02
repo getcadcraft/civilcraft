@@ -23,7 +23,7 @@
 
 import { t } from './i18n.js';
 import { parseAngle, parseBearing } from './parcels.js';
-import { bearing, dms, fixed } from './units.js';
+import { bearing, dms, fixed, readCommas } from './units.js';
 
 const D2R = Math.PI / 180;
 const az2dir = (az) => (90 - az) * D2R;          // azimuth (degrees, clockwise from north) → math direction (radians)
@@ -33,7 +33,9 @@ export function parseTraverse(text, mode = 'angles') {
   const legs = [], errors = [];
   let closingAngle = null;
   String(text ?? '').split(/\r?\n/).slice(0, 2000).forEach((raw, i) => {
-    const line = raw.replace(/\b(?:feet|foot|ft|meters?|metres?)\b\.?/gi, ' ').replace(/[;,]/g, ' ').trim();
+    // a comma inside a number belongs to it (1,000.00 is not 1, 101,5 is not 101); a line with no space in it is comma-separated
+    const numbers = /\s/.test(raw.trim()) ? raw.replace(/(?<![^\sZz])\d+(?:,\d+)+(?:\.\d*)?/g, (x) => readCommas(x)) : raw;
+    const line = numbers.replace(/\b(?:feet|foot|ft|meters?|metres?)\b\.?/gi, ' ').replace(/[;,]/g, ' ').trim();
     if (!line || line.startsWith('#')) return;
     const n = i + 1;
     const cl = /^close\s+(.+)$/i.exec(line);

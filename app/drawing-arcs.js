@@ -15,6 +15,7 @@
  *   applyFillet(feature list, { f1, i1, f2, i2, R, trim: 'none' | 'both' | 'first', pick1, pick2 }) → { ok, arc, edits: [{ id, pts }], skipped: [..] } | { ok: false, why }
  */
 import { arcOf, segments, pointOnSeg } from './featureline.js';
+import { readCommas } from './units.js';
 
 const TAU = Math.PI * 2, EPS = 1e-9;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -71,7 +72,7 @@ export function tangentArcBy(p, dir, r, { length = null, deflection = null } = {
 // ------------------------------------------------------------------------------------------------ the circle's radius
 /** "12.5" or "R 12.5" is a radius, "D 25" or "d25" a diameter. */
 export function circleFromRadius(text) {
-  const s = String(text ?? '').trim().replace(/,/g, '');
+  const s = readCommas(String(text ?? '').trim());
   const m = /^(?:([rd])\s*)?([+-]?(?:\d+\.?\d*|\.\d+))$/i.exec(s);
   if (!m) return { problem: 'dw.cr.bad' };
   const v = Number(m[2]);
