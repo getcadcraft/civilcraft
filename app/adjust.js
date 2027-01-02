@@ -17,8 +17,9 @@
  *             { type: 'vec', from, to, dx, dy, sdx, sdy }]
  *   adjustNetwork(points, obs, { iterations, tol, alpha }) → { points, obs: [{ …, v, w, r, flag }], sigma0, dof, chi2: { value, lo, hi, pass }, ellipses, iterations, converged, problems }
  *   adjustLevels(heights, obs) → heights adjusted    obs: [{ from, to, dh, length | sd }]   (σ² ∝ length)
- *   minimalConstraints(points, obs) → points      a FREE network: no control, so the datum is held by the least that fixes it (one point; a second point's coordinate across the line,
- *        both of its coordinates if there is no distance to give the scale). Residuals, σ̂₀, χ² and the w-test do not depend on this choice; coordinates and ellipses do (datum defect).
+ *   minimalConstraints(points, obs) → points      a FREE network: no control, so the datum is held by the least that fixes it: one point (the first marked as control, else the first); of the farthest point only what the measurements leave
+ *        open: its coordinate across the line when no azimuth or vector gives the direction, both when nothing gives the scale either, none when it is given already. Residuals, σ̂₀, χ² and the w-test do not
+ *        depend on this choice; coordinates and ellipses do (datum defect).
  *   bowditch(start, legs, { end }) → closing traverse by the compass rule   legs: [{ dist, az (rad from north, clockwise) }]; with `end` (the known last point) the misclosure is against it,
  *        else the traverse is taken as a loop back to `start`. → { points[], misclosure: {dx,dy,len}, perimeter, precision (1 : n) }  (Ghilani and Wolf, ch. 10 and 19)
  *   adjustedCsv(result) → text    id,x,y,semi-major,semi-minor,azimuth (one adjusted point a line)
@@ -166,16 +167,55 @@ export function adjustLevels(heights0, obs) {
   return { ok: true, heights: out, residuals: vv, dof, sigma0: dof > 0 ? Math.sqrt(vtpv / dof) : NaN, sd: Object.fromEntries(free.map((id, i) => [id, Math.sqrt(Q[i][i]) * (dof > 0 ? Math.sqrt(vtpv / dof) : 1)])) };
 }
 
-/** A free network: hold the datum with the least constraints (see the header). `points` need approximate coordinates; nothing in it is marked fixed. */
+/** How far the measurements leave point b open while point a is held: { xx, xy, yy }, b's 2 × 2 block of the projector onto the motions of the whole network that no measurement sees (all 0: b is given).
+ *  Azimuths and vectors may join only some of the points, so this is read from all the observations together: an orthonormal basis of the rows of A (Gram–Schmidt), at the approximate coordinates. */
+function openMotion(pts, obs, a, b) {
+  const col = new Map(Object.keys(pts).filter((id) => id !== a).map((id, i) => [id, 2 * i])), sets = new Map(), far = Math.hypot(pts[b].x - pts[a].x, pts[b].y - pts[a].y) || 1;
+  for (const o of obs) if (o.type === 'dir' && !sets.has(o.at + '|' + (o.set ?? 0))) sets.set(o.at + '|' + (o.set ?? 0), 2 * col.size + sets.size);
+  const n = 2 * col.size + sets.size, basis = [], norm = (v) => { let s = 0; for (let i = 0; i < n; i++) s += v[i] * v[i]; return Math.sqrt(s); };
+  /** A row of length 1 without its part in the basis; → the length that is left. Again when most of it went (one pass loses digits then). */
+  const clear = (v) => {
+    for (let was = 1; ;) {
+      for (const q of basis) { let s = 0; for (let i = 0; i < n; i++) s += q[i] * v[i]; if (s) for (let i = 0; i < n; i++) v[i] -= s * q[i]; }
+      const left = norm(v); if (!(left <= was / 2) || left < 1e-12) return left; was = left;
+    }
+  };
+  const row = (fill) => {
+    const v = new Float64Array(n), put = (id, x, y) => { const c = col.get(id); if (c !== undefined) { v[c] += x; v[c + 1] += y; } };
+    fill((p, q, x, y) => { put(q, x, y); put(p, -x, -y); }, v);
+    const l = norm(v); if (!(l > 0) || !Number.isFinite(l) || basis.length === n) return;   // (two points on one place give no direction)
+    for (let i = 0; i < n; i++) v[i] /= l;
+    const rest = clear(v); if (rest > 1e-7) { for (let i = 0; i < n; i++) v[i] /= rest; basis.push(v); }
+  };
+  const turn = (join, p, q, sign) => { const dx = pts[q].x - pts[p].x, dy = pts[q].y - pts[p].y, d2 = dx * dx + dy * dy; join(p, q, sign * dy / d2, -sign * dx / d2); };
+  const gives = (o) => o.type === 'az' || o.type === 'vec';
+  for (const o of [...obs.filter(gives), ...obs.filter((o) => !gives(o))]) {   // these first: the basis is often full then, and the rest need not be read
+    if (['from', 'to', 'at', 'back', 'fore'].some((k) => o[k] !== undefined && !pts[o[k]])) continue;   // adjustNetwork names the point that is missing
+    if (o.type === 'dist') row((join) => { const dx = pts[o.to].x - pts[o.from].x, dy = pts[o.to].y - pts[o.from].y, d = Math.hypot(dx, dy); join(o.from, o.to, dx / d, dy / d); });
+    else if (o.type === 'vec') { row((join) => join(o.from, o.to, 1, 0)); row((join) => join(o.from, o.to, 0, 1)); }
+    else if (o.type === 'az') row((join) => turn(join, o.from, o.to, 1));
+    else if (o.type === 'dir') row((join, v) => { turn(join, o.at, o.to, 1); v[sets.get(o.at + '|' + (o.set ?? 0))] -= 1 / far; });
+    else if (o.type === 'angle') row((join) => { turn(join, o.at, o.fore, 1); turn(join, o.at, o.back, -1); });
+  }
+  const unit = (i) => { const v = new Float64Array(n); v[i] = 1; clear(v); return v; }, c = col.get(b), u = unit(c), w = unit(c + 1), dot = (p, q) => p.reduce((s, x, i) => s + x * q[i], 0);
+  return { xx: dot(u, u), xy: dot(u, w), yy: dot(w, w) };
+}
+
+/** A free network: hold the datum with the least constraints (see the header). `points` need approximate coordinates; no point is held but the ones chosen here: of the points marked as control the first keeps its coordinates, the other marks are set aside. */
 export function minimalConstraints(points0, obs) {
-  const ids = Object.keys(points0), pts = {}; for (const id of ids) pts[id] = { ...points0[id] };
+  const ids = Object.keys(points0), pts = {}; for (const id of ids) { const { fixed, sx, sy, ...p } = points0[id]; pts[id] = p; }
   if (!ids.length) return pts;
-  const a = ids[0], scale = obs.some((o) => o.type === 'dist' || o.type === 'vec');
+  const a = ids.find((id) => points0[id].fixed || points0[id].sx || points0[id].sy) ?? ids[0], scale = obs.some((o) => o.type === 'dist' || o.type === 'vec');
   let b = null, best = -1; for (const id of ids.slice(1)) { const d = Math.hypot(pts[id].x - pts[a].x, pts[id].y - pts[a].y); if (d > best) { best = d; b = id; } }
   pts[a] = { ...pts[a], fixed: true };
   if (b) {
-    const acrossY = Math.abs(pts[b].x - pts[a].x) >= Math.abs(pts[b].y - pts[a].y);
-    pts[b] = scale ? (acrossY ? { ...pts[b], sx: Infinity, sy: 1e-6 } : { ...pts[b], sx: 1e-6, sy: Infinity }) : { ...pts[b], fixed: true };
+    let acrossY = Math.abs(pts[b].x - pts[a].x) >= Math.abs(pts[b].y - pts[a].y), one = scale;
+    if (obs.some((o) => o.type === 'az' || o.type === 'vec')) {
+      const { xx, xy, yy } = openMotion(pts, obs, a, b), none = 1e-8;
+      if (!(xx + yy > none)) return pts;   // position, direction and scale are all given
+      if (xx * yy - xy * xy <= none * (xx + yy)) { acrossY = yy >= xx; one = true; }   // open along one line only (the direction, or the scale): the coordinate that moves the more
+    }
+    pts[b] = one ? (acrossY ? { ...pts[b], sx: Infinity, sy: 1e-6 } : { ...pts[b], sx: 1e-6, sy: Infinity }) : { ...pts[b], fixed: true };
   }
   return pts;
 }

@@ -3,7 +3,7 @@
 /**
  * test-civilcraft-collector.mjs — CivilCraft 0.8 EG.11: data collector files (collector.js) read on files WE wrote, reduced and adjusted.
  * Known answers: a station at (5000, 5000) sighting a backsight due north at hz 0 and a shot at hz 90° 100 m away lands at E 5100; DDD.MMSS reads 90.3000 as 90°30′;
- * the four formats give the same coordinates; a bad line is reported, never guessed; a job runs through adjustNetwork and recovers noise-free coordinates.
+ * the four formats give the same coordinates; one GSI job in the unit codes 0, 6 and 8 (m) and 1 and 7 (ft), and in gon, degrees and degrees-minutes-seconds, gives the same coordinates; a bad line is reported, never guessed; a job runs through adjustNetwork and recovers noise-free coordinates.
  *   node bin/test-civilcraft-collector.mjs [--build dev|x.y]
  */
 import path from 'node:path';
@@ -49,6 +49,19 @@ SS,OP1,FP4,AR180.0000,ZE90.0000,SD50.000,--POLE
   const j = C.readCollector(g, {}); ok(j.format === 'gsi', 'sniffed gsi'); ok(j.points['1'] && Math.abs(j.points['1'].e - 5000) < 1e-9, 'gsi point east 5000');
   ok(j.setups.length === 1 && j.setups[0].backsight, 'gsi setup with a backsight'); near(j.setups[0].shots[0].hz, Math.PI / 2, 1e-9, 'gsi hz 100 gon = 90°');
   const r = C.reduce(j); near(r.shots[0].hd, 100, 1e-9, 'gsi horizontal distance 100'); ok(r.shots.length === 1, 'gsi one shot');
+}
+{   // GSI unit codes (position 6 of a word): one job written in each
+  const w = (wi, mid, v, k) => wi + mid + (v < 0 ? '-' : '+') + String(Math.round(Math.abs(v) * k)).padStart(16, '0');
+  const len = { 0: 1e3, 1: 1e3, 6: 1e4, 7: 1e4, 8: 1e5 }, hz = { 2: '0000000005925000', 3: '0000000005332500', 4: '0000000005319300' }, vz = { 2: '0000000011100000', 3: '0000000009990000', 4: '0000000009954000' };   // 59.25 gon = 53.325° = 53°19'30"; 111 gon = 99.9° = 99°54'
+  const job = (L, a) => ['*11', '*11', '*11', '*11', '*11'].map((p, i) => p + '000' + (i + 1) + '+' + String([1, 2, 1, 2, 3][i]).padStart(16, '0') + ' ' + [
+    [w('81', '..4' + L, 2000, len[L]), w('82', '..4' + L, 5000, len[L]), w('83', '..4' + L, 100, len[L])], [w('81', '..4' + L, 2000, len[L]), w('82', '..4' + L, 5200, len[L])], [w('88', '..1' + L, 1.5, len[L])],
+    ['21.02' + a + '+' + '0'.repeat(16), '22.02' + a + '+' + vz[a], w('31', '..0' + L, 200, len[L])], ['21.02' + a + '+' + hz[a], '22.02' + a + '+' + vz[a], w('31', '..0' + L, 100, len[L]), w('87', '..1' + L, 1.8, len[L])]][i].join(' ')).join('\n');
+  const z = 99.9 * Math.PI / 180, h = 53.325 * Math.PI / 180, n = 5000 + 100 * Math.sin(z) * Math.cos(h), e = 2000 + 100 * Math.sin(z) * Math.sin(h), up = 100 + 100 * Math.cos(z) + 1.5 - 1.8;
+  for (const [L, a] of [['0', '2'], ['6', '2'], ['8', '2'], ['1', '2'], ['7', '2'], ['6', '3'], ['0', '4'], ['8', '4']]) {
+    const j = C.readCollector(job(L, a), {}), p = C.jobPoints(j).points.find((q) => q.n === '3'); ok(j.format === 'gsi' && j.problems.length === 0, `codes ${L} and ${a}: read`);
+    near(j.setups[0].shots[0].sd, 100, 1e-9, `code ${L}: 100 is 100`); near(p?.y, n, 1e-6, `codes ${L} and ${a}: northing`); near(p?.x, e, 1e-6, `codes ${L} and ${a}: easting`); near(p?.z, up, 1e-6, `codes ${L} and ${a}: elevation`);
+  }
+  const mil = C.readCollector(job('0', '2').replace(/2([12])\.022/g, '2$1.025'), {}); ok(mil.setups[0].shots.length === 0 && mil.problems.filter((p) => p.code === 'col.shot').length === 2, 'angles in a unit that is not read (5, mil) are reported, never made into coordinates');
 }
 {   // JobXML
   const xml = `<?xml version="1.0"?><JOBFile><FieldBook>

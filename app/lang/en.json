@@ -9524,7 +9524,7 @@
   "geo.junction.crossings": "Crosswalks",
   "geo.curb.simple": "One radius",
   "geo.curb.3centre": "Three centers (2:1:2)",
-  "geo.net.free": "Free network: no point is held. The datum is fixed by the least that is needed (one point, and one coordinate of the farthest point). Coordinates and ellipses depend on that choice; the residuals, the variance factor and the blunder test do not.",
+  "geo.net.free": "Free network: no point is held. The datum is fixed by the least that is needed: one point (the first one marked as fixed, if any), and of the farthest point only what the measurements leave open (one coordinate when no azimuth or GNSS vector gives the direction; both when nothing gives the scale either). Coordinates and ellipses depend on that choice; the residuals, the variance factor and the blunder test do not.",
   "geo.net.csv": "Save adjusted points (.csv)",
   "geo.pit.ramp": "Ramp to climb the pit",
   "geo.pit.ramp.per": "per bench",

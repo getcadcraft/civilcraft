@@ -48,11 +48,13 @@ function parseRW5(text, o) {
 
 function parseGSI(text) {
   const setups = [], points = {}, problems = []; let cur = null;
+  // the unit code (position 6 of a word), as the instrument maker's public GSI guide and an independent public description both list it: lengths 0 = m, last digit 1 mm; 1 = ft, 1/1000; 6 = m, 1/10 mm; 7 = ft, 1/10,000;
+  // 8 = m, 1/100 mm; angles 2 = gon, 3 = decimal degrees, 4 = degrees, minutes, seconds (5 = mil is not read: its shots are reported)
   const unit = (info, raw) => {
     const sign = raw[0] === '-' ? -1 : 1, digits = raw.replace(/^[+-]/, ''), u = info.slice(-1), n = Number(digits);
     switch (u) { case '0': return { v: sign * n / 1000, k: 'len' }; case '1': return { v: sign * n / 1000, k: 'len' }; case '2': return { v: sign * n / 1e5 * Math.PI / 200, k: 'ang' };
       case '3': return { v: sign * n / 1e5 * D2R, k: 'ang' }; case '4': { const s = String(Math.abs(n)).padStart(9, '0'); const d = Number(s.slice(0, -5)), m = Number(s.slice(-5, -3)), sc = Number(s.slice(-3, -1)) + Number(s.slice(-1)) / 10; return { v: sign * (d + m / 60 + sc / 3600) * D2R, k: 'ang' }; }
-      case '6': return { v: sign * n / 1e4 * Math.PI / 200, k: 'ang' }; case '7': return { v: sign * n / 1e4, k: 'len' }; case '8': return { v: sign * n / 1e5, k: 'len' }; default: return { v: NaN, k: '?' }; }
+      case '6': case '7': return { v: sign * n / 1e4, k: 'len' }; case '8': return { v: sign * n / 1e5, k: 'len' }; default: return { v: NaN, k: '?' }; }
   };
   text.split(/\r?\n/).forEach((line, i) => {
     const l = line.trim().replace(/^\*/, ''); if (!l) return;
@@ -66,6 +68,7 @@ function parseGSI(text) {
       const hz = unit(W['21'].info, W['21'].raw).v, vz = unit(W['22'].info, W['22'].raw).v, sd = unit((W['31'] || W['32']).info, (W['31'] || W['32']).raw).v, hr = W['87'] ? unit(W['87'].info, W['87'].raw).v : 0;
       const slope = !!W['31'];
       if (!cur.backsight && !slope) { /* horizontal distance given: keep, reduce as is */ }
+      if (!(cur.backsight ? [hz, vz, sd] : [hz]).every(Number.isFinite)) { problems.push({ code: 'col.shot', line: i + 1 }); return; }
       if (!cur.backsight) { cur.backsight = { id, hz }; return; }
       cur.shots.push({ id, hz, vz, sd, hr, code: '', horizontal: !slope }); return;
     }
