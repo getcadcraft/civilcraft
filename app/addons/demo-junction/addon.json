@@ -1,0 +1,11 @@
+{
+  "id": "demo-junction",
+  "name": "Demo junction",
+  "version": "0.1.0",
+  "apps": ["civilcraft"],
+  "api": "1.6",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "default": "off",
+  "description": "Build and clear a demo junction corridor through api.civil (trial first, one undo step)."
+}
