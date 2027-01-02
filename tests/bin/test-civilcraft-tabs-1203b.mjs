@@ -55,11 +55,16 @@ section('Each command on exactly one tab, none lost');
 for (const k of ['ribbon', 'drafting']) {
   const now = new Set(tabsOf(k).flatMap(idsOf));
   ok(BEFORE[k].every((id) => now.has(id)), k + ': no command lost', BEFORE[k].filter((id) => !now.has(id)));
-  const NEWER = ['surface.table-points', 'surface.table-parcels', 'surface.table-courses', 'surface.parcel-row', 'surface.element-styles', 'surface.fl-flatten', 'surface.fl-elevpoint', 'surface.boundary-extract', 'surface.boundary-remove', 'surface.erosion', 'edit.my-objects', 'surface.offset-alignment', 'surface.points', 'surface.triangles', 'design.alignment-from-line', 'surface.station-offset', 'surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm', 'surface.tin-flip', 'surface.tin-line', 'surface.tin-unedit', 'surface.tin-reset', 'surface.surface-volume'];   /* MW.172 */   // 0.13.1 s-2582 / s-2578: Edit boundary, the Edit surface tools and Station and offset input; 0.13 FX.845 (s-2486): Points and Triangles on the Surfaces tab; 0.13 PO.3 (civil-13): My objects, in the Edit group, not a discipline tool; 0.13 WB.11: Offset alignment, in the Corridors group
+  const NEWER = ['surface.table-points', 'surface.table-parcels', 'surface.table-courses', 'surface.parcel-row', 'surface.element-styles', 'surface.fl-flatten', 'surface.fl-elevpoint', 'surface.boundary-extract', 'surface.boundary-remove', 'surface.erosion', 'edit.my-objects', 'surface.offset-alignment', 'surface.points', 'surface.triangles', 'design.alignment-from-line', 'surface.station-offset', 'surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm', 'surface.tin-flip', 'surface.tin-line', 'surface.tin-unedit', 'surface.tin-reset', 'surface.surface-volume',
+    // 0.17: the coordinate grid, Offset surface, four feature line commands, curve returns and intersections, the machine control export and the rendered picture
+    'surface.coord-grid', 'surface.offset-surface', 'surface.fl-drape', 'surface.fl-update', 'surface.fl-quickft', 'surface.fl-boundary', 'surface.intersection-corridors', 'surface.curve-return', 'surface.ix-new', 'surface.ix-edit', 'surface.ix-rebuild', 'surface.ix-explode', 'export.machine', 'export.render'];   /* MW.172 */   // 0.13.1 s-2582 / s-2578: Edit boundary, the Edit surface tools and Station and offset input; 0.13 FX.845 (s-2486): Points and Triangles on the Surfaces tab; 0.13 PO.3 (civil-13): My objects, in the Edit group, not a discipline tool; 0.13 WB.11: Offset alignment, in the Corridors group
   const DRAWN = (id) => id.startsWith('cvdraw.') || id === 'surface.create-points' || id.startsWith('survey.') || id === 'measure.label-bearing';   // FX.958; s-2732: the surveyor's Inverse, Best fit and bearing labels: the Drawing tab's commands (and today's Tangent arc, Fillet), Create points
   ok([...now].every((id) => BEFORE[k].includes(id) || NEWER.includes(id) || DRAWN(id)), k + ': nothing new appears', [...now].filter((id) => !BEFORE[k].includes(id) && !NEWER.includes(id) && !DRAWN(id)));
   const reg = new Set(IC.COMMANDS.map((c) => c.id));
   ok([...now].every((id) => reg.has(id)), k + ': every listed id is a registry command');
+  const unnamed = NEWER.filter((id) => !EN[IC.COMMANDS.find((c) => c.id === id)?.label]?.trim());
+  ok(!unnamed.length, k + ': every newer command has a name', unnamed);
+  ok(NEWER.every((id) => now.has(id)), k + ': every newer command is on a tab', NEWER.filter((id) => !now.has(id)));
   // Measure is on Home (its own group) and Surfaces > Analyze, as since 0.12: the one command on two tabs
   const twice = [...now].filter((id) => tabHolding(k, id).length !== 1 && id !== 'surface.measure');
   ok(!twice.length, k + ': every other command on exactly one tab', twice.map((id) => [id, tabHolding(k, id)]));
@@ -69,12 +74,13 @@ for (const k of ['ribbon', 'drafting']) {
 
 section('What each tab holds');
 const WANT = {
-  surfaces: ['surface.breakline', 'surface.boundary', 'surface.terrains', 'surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours', 'surface.grades', 'surface.measure', 'surface.eg-earthwork', 'surface.eg-progress', 'surface.geo-soil'],
+  surfaces: ['surface.breakline', 'surface.boundary', 'surface.terrains', 'surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours', 'surface.grades', 'surface.measure', 'surface.eg-earthwork', 'surface.eg-progress', 'surface.geo-soil', 'surface.offset-surface'],
   site: ['design.pad', 'surface.parking', 'surface.fences', 'surface.ramp', 'surface.feature', 'surface.feature-groups', 'surface.erosion', 'surface.mass', 'surface.mass-options', 'surface.solar', 'surface.eg-site',
-    'surface.fl-terrain', 'surface.fl-group', 'surface.fl-offset', 'surface.fl-slope', 'surface.fl-long', 'surface.fl-trim', 'surface.fl-extend', 'surface.fl-break', 'surface.fl-join', 'surface.fl-reverse', 'surface.fl-team', 'surface.fl-flatten', 'surface.fl-elevpoint'],
-  corridors: ['surface.corridors', 'surface.corridor-templates', 'surface.geo-road', 'surface.geo-rail', 'surface.eg-route'],
+    'surface.fl-terrain', 'surface.fl-group', 'surface.fl-offset', 'surface.fl-slope', 'surface.fl-long', 'surface.fl-trim', 'surface.fl-extend', 'surface.fl-break', 'surface.fl-join', 'surface.fl-reverse', 'surface.fl-team', 'surface.fl-flatten', 'surface.fl-elevpoint', 'surface.fl-drape', 'surface.fl-update', 'surface.fl-quickft', 'surface.fl-boundary'],
+  corridors: ['surface.corridors', 'surface.corridor-templates', 'surface.geo-road', 'surface.geo-rail', 'surface.eg-route', 'surface.intersection-corridors', 'surface.curve-return', 'surface.ix-new', 'surface.ix-edit', 'surface.ix-rebuild', 'surface.ix-explode'],
   drainage: ['design.pipe', 'surface.eg-rain', 'surface.eg-pond', 'surface.river', 'surface.utilities', 'surface.util-run', 'surface.water'],
-  geometry: ['surface.sections', 'surface.sample-lines', 'surface.free-section', 'surface.section-lines', 'surface.geo-survey', 'design.alignment', 'design.profile', 'surface.design-point'],
+  geometry: ['surface.sections', 'surface.sample-lines', 'surface.free-section', 'surface.section-lines', 'surface.geo-survey', 'design.alignment', 'design.profile', 'surface.design-point', 'surface.coord-grid'],
+  output: ['export.machine', 'export.render'],
 };
 for (const [tab, ids] of Object.entries(WANT)) for (const k of ['ribbon', 'drafting'])
   ok(ids.every((id) => tabHolding(k, id).includes(tab)), k + ': ' + tab + ' holds its ' + ids.length + ' tools', ids.filter((id) => !tabHolding(k, id).includes(tab)));

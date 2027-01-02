@@ -7,7 +7,7 @@
  *
  *   node bin/test-civilcraft-agent.mjs [--build dev|x.y] [--verbose]
  *
- * Permissions (read lists four tools, edit adds points_select; refused calls change nothing), site_describe, points_list
+ * Permissions (the exact tools each permission lists; batch, since 0.17, grants nothing; refused calls change nothing), site_describe, points_list
  * (groups, text, box, paging, the schema's limit), surface_elevation (eg; off the surface = null; no graded surface = an
  * error result), alignment_station (points → station/offset and back, both ends, the only alignment by default, a wrong
  * name), points_select (numbers, a group, unknown numbers refused), and no answer ever throws.
@@ -67,12 +67,28 @@ for (const def of AG.civilTools(app)) d.tool(def);
 const call = async (name, a) => { const r = await d.call(name, a); return { r, v: r.structuredContent, text: r.content?.[0]?.text || '' }; };
 
 section('the tools and their permissions');
-ok(d.list().map((t) => t.name).join() === 'alignment_station,parcels_list,points_list,profile_sample,site_describe,surface_elevation,surface_volume', 'read tools (the dispatcher lists them in alphabetical order): site_describe, points_list, surface_elevation, alignment_station, parcels_list, surface_volume, profile_sample');
+const listed = () => d.list().map((t) => t.name + ':' + t._meta['com.getcadcraft/tool'].group).join();
+const READ = 'alignment_station:read,batch:read,parcels_list:read,points_list:read,profile_sample:read,site_describe:read,surface_elevation:read,surface_volume:read';   // batch: 0.17 MW.1721, the dispatcher's own (host.js)
+ok(listed() === READ, 'read tools (the dispatcher lists them in alphabetical order): site_describe, points_list, surface_elevation, alignment_station, parcels_list, surface_volume, profile_sample, and batch (0.17); each asks for read: ' + listed());
 allowed = ['read', 'edit'];
-ok(d.list().length === 9 && d.list().some((t) => t.name === 'points_select') && d.list().some((t) => t.name === 'points_add'), 'edit adds points_select (+ 0.7: points_add)');
+ok(listed() === READ.replace('points_list:read,', 'points_add:edit,points_list:read,points_select:edit,'), 'edit adds points_select (+ 0.7: points_add) and nothing else; both ask for edit: ' + listed());
+allowed = [];
+ok(d.list().length === 0, 'nothing allowed: nothing listed, batch neither');
 allowed = ['read'];
 let x = await call('points_select', { group: 'TREE' });
 ok(x.r.isError && /edit permission/.test(x.text) && picked.size === 0, 'points_select is refused without edit, nothing selected');
+{   // batch asks for read only, so it must grant nothing: each call in it is checked on its own
+  const calls = [{ name: 'points_select', arguments: { group: 'TREE' } }, { name: 'points_add', arguments: { points: [{ x: mid.x, y: mid.y, z: 1 }] } }, { name: 'landxml_export' }, { name: 'points_list', arguments: { group: 'TREE' } }];
+  const file = () => JSON.stringify({ ...p.toJSON(), saved: 0 }), was = file(), steps = p.undoStack.length, hint = () => d.list().find((t) => t.name === 'batch').annotations.readOnlyHint;
+  const b = await call('batch', { calls }), R = b.v.results;
+  ok(R.slice(0, 2).every((q) => !q.ok && q.error.code === 'permission_needed' && /edit permission/.test(q.error.message)) && !R[2].ok && /export permission/.test(R[2].error.message), 'batch with read only: select, add and export inside it are refused, each for its own permission', R);
+  ok(R[3].ok && R[3].result.total === 4 && b.v.done === 1 && b.v.failed === 3, 'the read call beside them is answered', b.v);
+  ok(file() === was && p.undoStack.length === steps && picked.size === 0 && !downloads.length && !changed, 'and the project, the selection and the downloads are untouched');
+  ok(hint() === true, 'it is announced as reading only while only read is allowed');
+  allowed = ['read', 'edit'];
+  ok(hint() !== true, 'and no longer once edit is allowed');
+  allowed = ['read'];
+}
 
 section('site_describe');
 x = await call('site_describe', {});

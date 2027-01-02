@@ -15,9 +15,11 @@ registerHooks({ resolve(spec, ctx, next) { const m = manifest.imports?.[spec]; r
 const imp = (f) => import(pathToFileURL(path.join(APP, f)).href), AD = 'addons/intersections/';
 (await imp('i18n.js')).init({ strings: read('lang/en.json') });
 const { Project } = await imp('project.js'), IC = await imp('intersection-corridor.js'), { makeCivilApi } = await imp('addons/civilcraft-api.js');
-const R = await imp(AD + 'registry.js'), C = await imp(AD + 'control.js'), PK = await imp(AD + 'packs.js'), G = await imp(AD + 'parts/path.js'), { flatten: flattenFeature } = await imp('featureline.js');
-const LANG = read(AD + 'lang/en.json'), t = (k, v = {}) => { if (!(k in LANG)) throw new Error('no string ' + k); return LANG[k].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? '')); };
-const pack = PK.cleanPack(read(AD + 'packs/generic.json')).pack;
+// the add-on is not in the public repository: there the checks that need it are skipped, and said. Listed in addons/index.json but not there is a fault, not a skip
+const ADDON = fs.existsSync(path.join(APP, AD)) || /"intersections"/.test(fs.readFileSync(path.join(APP, 'addons/index.json'), 'utf8')), addon = async (f) => (ADDON ? imp(AD + f) : {});
+const R = await addon('registry.js'), C = await addon('control.js'), PK = await addon('packs.js'), G = await addon('parts/path.js'), { flatten: flattenFeature } = await imp('featureline.js');
+const LANG = ADDON ? read(AD + 'lang/en.json') : {}, t = (k, v = {}) => { if (!(k in LANG)) throw new Error('no string ' + k); return LANG[k].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? '')); };
+const pack = ADDON ? PK.cleanPack(read(AD + 'packs/generic.json')).pack : null;
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) pass++; else { fail++; console.log('  FAIL ' + m + (x !== undefined ? ' — ' + JSON.stringify(x).slice(0, 500) : '')); } }, near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 const area = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p.x * q.y - q.x * p.y; } return a / 2; };
@@ -41,6 +43,24 @@ const cutOut = (S) => (S.p.state.featureGroups[0].holes || []).reduce((v, h) => 
 const flat = (S, h) => flattenFeature(S.p.state.features.find((f) => f.id === (h.id ?? h)));
 const good = (S, r, m) => { ok(r.ok && !built(S).problems.length && near(built(S).stats.area2d, Math.abs(area(r.edge)) - cutOut(S), 0.02), m, r.errors || [built(S).problems, built(S).stats.area2d, Math.abs(area(r.edge)), cutOut(S)]); return r.ok; };
 
+// ---------------------------------------------------------------- a shape that draws itself, through api.civil only (no add-on)
+{
+  // a level plate 20 by 10 at 100 with an island 2 by 2 in it: 200 - 4 = 196
+  const S = site([[[[0, 0], [200, 0]], [100, 100]]]), rect = (x, y, w, h, z) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => ({ x: a, y: b, ...(z === undefined ? {} : { z }) }));
+  const draw = (x) => (tx) => { const e = tx.featureLine('edge', { name: 'Edge', closed: true, pts: rect(x, -5, 20, 10, 100) }); tx.corridor({ name: 'Plate', members: [{ kind: 'line', id: e }], boundary: e }); tx.island('island', { name: 'Island', pts: rect(x + 9, -1, 2, 2) }); tx.define({ x }, ['a1']); };
+  const file = () => JSON.stringify({ ...S.p.toJSON(), saved: 0 }), was = file(), steps = S.p.undoStack.length;
+  const no = S.civil.change('Plate', (tx) => { draw(50)(tx); tx.fail('not here'); }); ok(!no.ok && no.errors[0] === 'not here' && file() === was && S.p.undoStack.length === steps, 'a build that stops says why and changes nothing', no.errors);
+  const r = S.civil.change('Plate', draw(50)), g = () => S.p.state.featureGroups[0], ids = JSON.stringify(g()?.def.made);
+  ok(r.ok && near(Math.abs(area(r.edge)), 200) && near(built(S).stats.area2d, 196, 1e-6) && near(cutOut(S), 4) && S.p.undoStack.length === steps + 1, 'a plate 20 by 10 less an island 2 by 2: 196, in one undo step', [r.errors, built(S).stats?.area2d]);
+  ok(near(built(S).surface.elevationAt(52, 0), 100) && built(S).surface.elevationAt(60, 0) === null, 'its surface is at 100, and open where the island is', built(S).surface.elevationAt(60, 0));
+  const again = S.civil.change('Plate', draw(62), { corridor: r.corridor });
+  ok(again.ok && S.p.state.featureGroups.length === 1 && JSON.stringify(g().def.made) === ids && near(Math.min(...again.edge.map((q) => q.x)), 62) && S.civil.corridors()[0].def.x === 62, 'built again 12 further: the same objects, 12 further', again.errors);
+  S.civil.erase(r.corridor, 'erase'); ok(!S.p.state.featureGroups.length && !S.p.state.features.length && S.p.state.alignments.length === 1, 'deleted with its parts; the road stays');
+}
+if (!ADDON) {
+  console.log('  note addons/intersections (the Intersections add-on) is not here (a one-app clone). Skipped: the outline kit, cul-de-sacs and knuckles, roundabouts, interchanges (every one is built by the add-on)');
+  console.log(pass + ' passed, ' + fail + ' failed (all that needs no add-on)'); process.exit(fail ? 1 : 0);
+}
 // ---------------------------------------------------------------- the outline kit
 {
   const sq = (x, y, w, z = 0) => [[x, y], [x + w, y], [x + w, y + w], [x, y + w]].map(([a, b]) => ({ x: a, y: b, z }));
