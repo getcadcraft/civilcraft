@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * detention.js — detention ponds (0.8 EG.12): runoff hydrographs, stage–storage, outlet structures, hydrograph routing through the pond
- * (Modified Puls), a size-the-outlet helper and the checks a reviewer asks for. No DOM, no strings (the UI words the codes), no imports.
+ * (Modified Puls), a size-the-outlet helper and the checks a reviewer asks for. No DOM, no strings (the UI words the codes).
  * SI inside (m, m², m³, m³/s, minutes, mm); the UI converts. Tested by bin/test-civilcraft-detention.mjs. A calculation aid, not a stamped design.
  *
  * Published maths (nothing copied):
@@ -20,6 +20,8 @@
  *   outletFlow(devices, z) → m³/s       devices: [{ kind: 'orifice'|'weir'|'vnotch'|'riser'|'spillway'|'pipe', invert|crest, ... }]
  *   outletTable(devices, zs) → [{ z, q }]
  *   routePond(inflow, dt (min), storage (stageStorage rows), devices, { z0, tailEmpty }) → { dt, z[], q[] (out), storage[], peakOut, peakIn, tPeak, zMax, sMax, attenuation, drawdown (min) }
+ *       the series end with the inflow; drawdown goes on from there with nothing flowing in. null = it never gets back down: water stays below the outlets
+ *   emptyTime(s, o, from, to) → minutes from storage `from` down to `to` with nothing flowing in | null (never)
  *   routeTable(inflow, dt, { s: [..], o: [..] }) → the same on a plain storage–outflow table (tests, linear reservoir)
  *   sizeOrifice(inflow, dt, storage, { target, z0, base, cd, lo, hi }) → { diameter, peakOut, zMax } the orifice that holds the peak to `target`
  *   checkPond(result, { top, target, drawdownMax }) → [{ code, ... }]   codes: overtop, over-target, no-attenuation, draindown, dry
@@ -167,6 +169,22 @@ export function routeTable(inflow, dt, { s, o, s0 = 0 } = {}) {
   return { storage: outS, q: outO };
 }
 
+/** The routing carried on with no inflow, solved between the rows of its own storage–outflow table instead of stepped: O is linear in S there, so dS/dt = −O gives
+ *  t = ΔS·ln(O₁/O₂)/(O₁ − O₂). A pond that takes months costs no more than one that takes an hour. Like the
+ *  routing it leans on the rows: with coarse ones the last shallow water leaves sooner than the outlets' own formulas say. null where nothing flows out any more above `to`. */
+export function emptyTime(s, o, from, to) {
+  let sec = 0, a = from;
+  for (let k = s.length - 1; k >= 0 && a > to; k--) {
+    const b = Math.max(s[k], to);
+    if (b >= a) continue;
+    const qa = interp(s, o, a), qb = interp(s, o, b);
+    if (!(qa > 0) || !(qb > 0)) return null;
+    sec += Math.abs(qa - qb) <= 1e-9 * qa ? (a - b) / qa : ((a - b) * Math.log(qa / qb)) / (qa - qb);
+    a = b;
+  }
+  return sec / 60;
+}
+
 export function routePond(inflow, dt, storage, devices, { z0 = null, tailEmpty = 1e-4 } = {}) {
   const zs = storage.map((r) => r.z), S = storage.map((r) => r.storage), O = zs.map((z) => outletFlow(devices, z));
   const zStart = z0 ?? zs[0], s0 = interp(zs, S, zStart);
@@ -178,10 +196,15 @@ export function routePond(inflow, dt, storage, devices, { z0 = null, tailEmpty =
     if (inflow[i] > peakIn) peakIn = inflow[i];
     if (z[i] > zMax) zMax = z[i]; if (r.storage[i] > sMax) sMax = r.storage[i];
   }
-  // draw-down: the time from the highest level until the storage is back to the starting storage (within a thousandth of the maximum)
+  // draw-down: the time from the highest level until the storage is back to the starting storage (within a thousandth of the maximum), after the inflow has
+  // ended if need be. Never, when no outlet reaches down to that level: what lies under the lowest one stays (the table's rows are too coarse to show it).
   let drawdown = null;
-  const iMax = r.storage.indexOf(sMax);
-  for (let i = iMax; i < r.storage.length; i++) if (r.storage[i] <= s0 + Math.max(1e-6, sMax * 1e-3)) { drawdown = (i - iMax) * dt; break; }
+  const iMax = r.storage.indexOf(sMax), iEnd = r.storage.length - 1, sEmpty = s0 + Math.max(1e-6, sMax * 1e-3);
+  if (sMax <= sEmpty) drawdown = 0;
+  else if (outletFlow(devices, interp(S, zs, sEmpty)) > 0) {
+    for (let i = iMax; i <= iEnd; i++) if (r.storage[i] <= sEmpty) { drawdown = (i - iMax) * dt; break; }
+    if (drawdown === null) { const tail = emptyTime(S, O, r.storage[iEnd], sEmpty); if (tail !== null) drawdown = (iEnd - iMax) * dt + tail; }
+  }
   return { dt, z, q: r.q, storage: r.storage, peakOut, peakIn, tPeak, zMax, sMax, attenuation: peakIn > 0 ? 1 - peakOut / peakIn : 0, drawdown, s0,
     volumeIn: inflow.reduce((a, v, i) => a + (i ? ((inflow[i - 1] + v) / 2) * dt * 60 : 0), 0), volumeOut: r.q.reduce((a, v, i) => a + (i ? ((r.q[i - 1] + v) / 2) * dt * 60 : 0), 0) };
 }
@@ -211,6 +234,7 @@ export function checkPond(res, { top = null, target = null, drawdownMax = 72 * 6
 // A pond as saved in the project file (state.ponds), in the project's units (ft: ft, ft², in, cfs | m: m, m², mm, m³/s)
 
 import { alternatingBlock } from './rain.js';
+import { cleanHydro, idf } from './hydro.js';
 import { pointInPolygon } from './geom2d.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -246,15 +270,16 @@ export function cleanPond(o, units = 'ft') {
   };
 }
 
-/** Run a saved pond: convert to SI, build the inflow, route it, check it; results come back in SI and in the project's units. `hydro` = the project's IDF settings (idf a, b, c) for the IDF storm. */
+/** Run a saved pond: convert to SI, build the inflow, route it, check it; results come back in SI and in the project's units. `hydro` = the network's storm settings for the IDF storm: the
+ *  rule set in force with its return period, else the typed a, b, c (hydro.js idf, the rainfall the pipes use). */
 export function runPond(pond, units = 'ft', { hydro = null } = {}) {
   const p = cleanPond(pond, units); if (!p) return null;
   const m = units === 'm', L = m ? 1 : 0.3048, A = m ? 1 : 0.09290304, areaM2 = m ? p.area : p.area * 4046.8564224, depthMM = (v) => (m ? v : v * 25.4), Q = m ? 1 : 0.028316846592, V = L * L * L;
   const dt = Math.max(1, Math.min(10, Math.round(p.storm.duration / 60)));
   let rain;
   if (p.storm.mode === 'idf' && hydro?.idf) {
-    const f = (tc) => hydro.idf.a / Math.pow(tc + hydro.idf.b, hydro.idf.c);
-    rain = alternatingBlock(f, p.storm.duration, dt).map((r) => ({ t: r.t, i: depthMM(r.i) }));
+    const h = cleanHydro(hydro, units);
+    rain = alternatingBlock((tc) => idf(tc, h), p.storm.duration, dt).map((r) => ({ t: r.t, i: depthMM(r.i) }));
   } else rain = (depthMM(p.storm.depth) / p.storm.duration) * 60;
   const hy = scsHydrograph({ area: areaM2, cn: p.cn, tc: p.tc, rain, duration: p.storm.duration, dt });
   const s = p.storage, rows = stageStorage({ kind: 'slopes', bottom: s.bottom * L, area0: s.area0 * A, perimeter0: s.perimeter0 * L, side: s.side, top: s.top * L, step: Math.max(0.02, (s.top - s.bottom) * L / 30) });

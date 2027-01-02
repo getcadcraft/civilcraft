@@ -467,6 +467,8 @@ export function createEg(ctx) {
 
   // ------------------------------------------------------------------ EG.12 detention ponds
   let pondDraft = null;
+  /** The words for a pond's finding: one that never empties has no hours to give. */
+  const pondWord = (c) => c.code + (c.code === 'draindown' && c.drawdown === null ? '.never' : '');
   function pond() {
     const P = ctx.project();
     openWin(ctx, 'cv-eg-pond', 'eg.pd.title', (body, win) => {
@@ -521,7 +523,7 @@ export function createEg(ctx) {
         const r = runPond(D, U(), { hydro });
         if (!r) { out.replaceChildren(); return; }
         const s = r.show, cv = el('canvas', { width: 560, height: 170, className: 'cv-eg-canvas', role: 'img', 'aria-label': t('eg.pd.chart') });
-        const flagged = r.checks.map((c) => el('li', {}, t('eg.pd.chk.' + c.code, { z: fixed((c.zMax ?? 0) / r.conv.len, 2), by: fixed((c.by ?? 0) / r.conv.len, 2), q: fixed((c.peakOut ?? 0) / r.conv.flow, 2), tg: fixed((c.target ?? 0) / r.conv.flow, 2), h: c.drawdown ? fixed(c.drawdown / 60, 0) : '–', max: fixed((c.max ?? 0) / 60, 0), a: fixed((c.attenuation ?? 0) * 100, 0), u: u, fu })));
+        const flagged = r.checks.map((c) => el('li', {}, t('eg.pd.chk.' + pondWord(c), { z: fixed((c.zMax ?? 0) / r.conv.len, 2), by: fixed((c.by ?? 0) / r.conv.len, 2), q: fixed((c.peakOut ?? 0) / r.conv.flow, 2), tg: fixed((c.target ?? 0) / r.conv.flow, 2), h: c.drawdown ? fixed(c.drawdown / 60, 1) : '–', max: fixed((c.max ?? 0) / 60, 0), a: fixed((c.attenuation ?? 0) * 100, 0), u: u, fu })));
         out.replaceChildren(kv([[t('eg.pd.r.peakin'), fixed(s.peakIn, 2) + ' ' + fu], [t('eg.pd.r.peakout'), fixed(s.peakOut, 2) + ' ' + fu + ' (−' + fixed(r.route.attenuation * 100, 0) + ' %)'],
           [t('eg.pd.r.stage'), fixed(s.zMax, 2) + ' ' + u + ' / ' + fixed(D.storage.top, 2) + ' ' + u], [t('eg.pd.r.stor'), fixed(s.storageMax, 0) + ' / ' + fixed(s.capacity, 0) + ' ' + (M() ? 'm³' : 'ft³')],   // i18n-ignore: unit symbols
           [t('eg.pd.r.run'), fixed(s.runoff, 0) + ' ' + (M() ? 'm³' : 'ft³') + ' (' + fixed(r.hydro.depth / (M() ? 1 : 25.4), 2) + ' ' + du + ')'],
@@ -656,8 +658,8 @@ export function createEg(ctx) {
       let r; try { r = runPond(p, U(), { hydro }); } catch { r = null; }
       if (!r) continue;
       for (const c of r.checks) {
-        const vars = { name: p.name, z: fixed((c.zMax ?? 0) / r.conv.len, 2), by: fixed((c.by ?? 0) / r.conv.len, 2), q: fixed((c.peakOut ?? 0) / r.conv.flow, 2), tg: fixed((c.target ?? 0) / r.conv.flow, 2), h: c.drawdown ? fixed(c.drawdown / 60, 0) : '–', max: fixed((c.max ?? 0) / 60, 0), a: fixed((c.attenuation ?? 0) * 100, 0), u: M() ? 'm' : 'ft', fu: M() ? 'm³/s' : 'ft³/s' };   // i18n-ignore: unit symbols
-        out.push({ code: 'pond.' + c.code, part: c.code + ':' + p.id, severity: c.code === 'overtop' || c.code === 'over-target' ? 'error' : 'warning', msg: { key: 'eg.prob.pond.' + c.code, vars }, text: t('eg.prob.pond.' + c.code, vars), about: [] });
+        const vars = { name: p.name, z: fixed((c.zMax ?? 0) / r.conv.len, 2), by: fixed((c.by ?? 0) / r.conv.len, 2), q: fixed((c.peakOut ?? 0) / r.conv.flow, 2), tg: fixed((c.target ?? 0) / r.conv.flow, 2), h: c.drawdown ? fixed(c.drawdown / 60, 1) : '–', max: fixed((c.max ?? 0) / 60, 0), a: fixed((c.attenuation ?? 0) * 100, 0), u: M() ? 'm' : 'ft', fu: M() ? 'm³/s' : 'ft³/s' };   // i18n-ignore: unit symbols
+        out.push({ code: 'pond.' + c.code, part: c.code + ':' + p.id, severity: c.code === 'overtop' || c.code === 'over-target' ? 'error' : 'warning', msg: { key: 'eg.prob.pond.' + pondWord(c), vars }, text: t('eg.prob.pond.' + pondWord(c), vars), about: [] });
       }
     }
     return out;
