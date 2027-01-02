@@ -3946,6 +3946,7 @@
     "other": "{n} pipes could not be read."
   },
   "project.bad.crs": "The coordinate system in the file could not be read; the project has none.",
+  "project.stripes.stations": "Check the gaps and signs of {list} (Junctions and striping). They are read as stations of the alignment now. This file was saved when they were measured from the alignment's first point, and the alignment does not start at 0, so some may stand in another place than before.",
   "project.bad.site": "The site saved in the file (address, sources, results) could not be read; the project has none.",
   "project.bad.sitenewer": "The site saved in the file was written by a newer CivilCraft, so it was left out. Update CivilCraft to see it.",
   "project.def.crs": "Coordinate system",
@@ -9240,6 +9241,7 @@
   "geo.turnout.straight": "Straight between the turnouts",
   "geo.turnout.placeholder": "Placeholder geometry: your railway's standard and the maker's drawing govern the built turnout.",
   "geo.prob.src": "Soils, roads, survey, mining, links and rail",
+  "geo.prob.stripe-off": "{item}: not on the alignment, which runs from station {from} to {to}: {list}. Gaps and signs are typed as stations of the alignment, not as distances from its start; a sign off the alignment is drawn at its nearest end.",
   "geo.prob.slope.low": "{item}: the factor of safety {fs} is under the {target} target.",
   "geo.prob.slope.nocut": "{item}: no circle cuts the ground here.",
   "geo.prob.slope.ma": "{item}: some slices have a base too steep for the Bishop method; read the result with care.",

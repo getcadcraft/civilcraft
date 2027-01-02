@@ -9,14 +9,15 @@
  *   runSlope(geo, slope, units, ground, { search, circle })     → { geom, fs, critical, problems }
  *   runSettlement(geo, settle, units)                           → { consolidation, immediate, total, rows, time }
  *   runJunction(j, units, { obstacles })                        → { intersection, isd, triangles, problems }
- *   runStripe(item, line, units)                                → { stripe, signs }
+ *   runStripe(item, line, units, start)                         → { stripe, signs }   gaps and signs are typed as stations: `start` is the alignment's start station (0 for a plain line)
+ *   stripeOff(item, start, end)                                 → the gaps and signs whose stations are not on the alignment
  *   runNet(net, opts)                                           → adjustNetwork result
  *   runPit(pit, units)                                          → { model, values, result, summary, gradeTonnage }
  *   runLink(link, units, ground)                                → { los, budget, mast }
  *   runCover(cover, units, ground)                              → { nx, ny, x0, y0, step, pr (dBm, metres), covered, farthest }
  *   runTurnout(t, units)                                        → turnout / crossover result
  *   runTraverse(tv, units)                                       → closing traverse by the compass rule (0.8 round 3)
- *   runDrawing(geo, units, lineOf)                               → plan entities for junctions, striping, signs, crossings and turnouts (window overlay, .dxf, assistant tool)
+ *   runDrawing(geo, units, lineOf, startOf)                      → plan entities for junctions, striping, signs, crossings and turnouts (window overlay, .dxf, assistant tool)
  *   runClearance(c)                                             → { polygon, allowance, spacing } a structure gauge on a curve (metres)
  */
 import { sectionProfile, stackAt, bishop, searchSlip, settlement, timeCurve, timeFor, FS_TARGETS, mirrorGeom } from './geotech.js';
@@ -105,11 +106,17 @@ export function runJunction(j, units, { obstacles = [] } = {}) {
   return { intersection: r, isd: d, triangles: tri, crossings, problems };
 }
 
-export function runStripe(item, line, units) {
+export function runStripe(item, line, units, start = 0) {
   const k = toM(units), m = 1 / k;   // defaults in the engine are metres: scale to project units
   const dflt = { 'centre-double': { width: 0.1 * m, gapBetween: 0.1 * m }, 'centre-dashed': { width: 0.1 * m, dash: 3 * m, gap: 9 * m }, 'lane-dashed': { width: 0.1 * m, dash: 3 * m, gap: 9 * m }, edge: { width: 0.1 * m }, 'lane-solid': { width: 0.1 * m } };
-  const s = stripe(line, { ...item.plan, marking: { ...dflt, ...(item.plan.marking || {}) } });
-  return { stripe: s, signs: signsFor(line, { signs: item.signs || [], repeat: item.repeat || [] }) };
+  const breaks = (item.plan.breaks || []).map((b) => ({ from: b.from - start, to: b.to - start }));   // stripe() measures from the line's first point
+  const s = stripe(line, { ...item.plan, breaks, marking: { ...dflt, ...(item.plan.marking || {}) } });
+  return { stripe: s, signs: signsFor(line, { signs: item.signs || [], repeat: item.repeat || [], start }) };
+}
+/** The gaps and signs of a striping item that lie wholly off an alignment running from station `start` to `end`: [{ from, to }] (a sign has from = to). */
+export function stripeOff(item, start, end) {
+  const all = [...(item.plan?.breaks || []).map((b) => ({ from: b.from, to: b.to })), ...(item.signs || []).map((s) => ({ from: s.station, to: s.station }))], e = 0.01;   // the end as it is shown (15+57.08 for 1557.0796) is on it
+  return all.filter((q) => Math.max(q.from, q.to) < start - e || Math.min(q.from, q.to) > end + e);
 }
 
 export function runNet(net, opts = {}) { return adjustNetwork(net.free === 'yes' ? minimalConstraints(net.points, net.obs) : net.points, net.obs, opts); }
@@ -196,8 +203,8 @@ const along = (line, d) => {   // the point and unit direction at distance d alo
   let acc = 0; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], l = Math.hypot(b.x - a.x, b.y - a.y); if (l > 0 && (d <= acc + l || i === line.length - 1)) { const u = Math.max(0, Math.min(1, (d - acc) / l)); return { p: { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }, d: { x: (b.x - a.x) / l, y: (b.y - a.y) / l } }; } acc += l; }
   return null;
 };
-/** lineOf(alignmentId) → [{x,y}] in the project unit, or null. Everything shown is what the windows save (items with show 'no' are left out). */
-export function runDrawing(geo, units, lineOf) {
+/** lineOf(alignmentId) → [{x,y}] in the project unit, or null; startOf(alignmentId) → its start station, which the stations of gaps, signs and turnouts count from. Everything shown is what the windows save (items with show 'no' are left out). */
+export function runDrawing(geo, units, lineOf, startOf = () => 0) {
   const ents = [], notes = [];
   for (const j of geo?.junctions || []) {
     if (j.show === 'no') continue;
@@ -208,7 +215,7 @@ export function runDrawing(geo, units, lineOf) {
   for (const s of geo?.stripes || []) {
     if (s.show === 'no') continue;
     const line = lineOf(s.alignment); if (!line || line.length < 2) { notes.push({ code: 'geo.draw.noalignment', item: s.id }); continue; }
-    const r = runStripe(s, line, units);
+    const r = runStripe(s, line, units, startOf(s.alignment));
     for (const it of r.stripe.items) ents.push({ type: 'poly', layer: it.colour === 'yellow' ? 'C-ROAD-MARK-YELLOW' : 'C-ROAD-MARK-WHITE', pts: it.pts, closed: false, elev: 0, of: s.id });
     for (const g of r.signs.signs) { ents.push({ type: 'point', layer: 'C-ROAD-SIGN', x: g.x, y: g.y, z: 0, of: s.id }); ents.push({ type: 'text', layer: 'C-ROAD-SIGN', x: g.x, y: g.y, h: 0.6 / toM(units), rot: 0, text: g.code, align: 'left', of: s.id }); }
   }
@@ -216,7 +223,7 @@ export function runDrawing(geo, units, lineOf) {
     if (t.show === 'no' || !t.alignment) continue;
     const line = lineOf(t.alignment); if (!line || line.length < 2) { notes.push({ code: 'geo.draw.noalignment', item: t.id }); continue; }
     const r = runTurnout(t); const T = r.turnout || r; if (!r.ok) continue;
-    const k = toM(units), at = along(line, t.station); if (!at) continue;
+    const k = toM(units), at = along(line, t.station - startOf(t.alignment)); if (!at) continue;
     const place = (x, y) => ({ x: at.p.x + (at.d.x * x - at.d.y * y) / k, y: at.p.y + (at.d.y * x + at.d.x * y) / k });
     const len = (r.length || T.length || 0);
     ents.push({ type: 'poly', layer: 'C-RAIL-MAIN', pts: [place(0, 0), place(len, 0)], closed: false, elev: 0, of: t.id });

@@ -8,8 +8,8 @@
  *   · its design profile and the other profiles of the alignment (profiles.js): each vertex's station
  *   · its corridors (the first and the others): from, to, each template region's start, each named value's rows, each super elevation table row
  *   · the offset alignments that follow it (their tables run on parent stations): plan and profile table rows, from, to
- * Left as they are (their own record names a station and the alignment): road-geometry items of the Roads and rails add-on records (stripes, signs, turnouts),
- * saved sample and section lines, and the alignment's railway design.
+ *   · the striping on it (each gap's from and to, each sign) and the rail turnouts on it: they are typed as stations of the alignment too
+ * Left as they are: saved sample and section lines, and the alignment's railway design.
  *
  *   restation(state, alignmentId, delta) → number of stations moved
  */
@@ -36,5 +36,11 @@ export function restation(state, alignmentId, delta) {
     for (const r of o.hz || []) mv(r, 'sta');
     for (const r of o.vt || []) mv(r, 'sta');
   }
+  for (const s of state.geo?.stripes || []) {
+    if (s.alignment !== alignmentId) continue;
+    for (const b of s.plan?.breaks || []) { mv(b, 'from'); mv(b, 'to'); }
+    for (const g of s.signs || []) mv(g, 'station');
+  }
+  for (const u of state.geo?.turnouts || []) if (u.alignment === alignmentId) mv(u, 'station');
   return n;
 }
