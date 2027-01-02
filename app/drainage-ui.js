@@ -11,7 +11,7 @@
  */
 
 import { t } from './i18n.js';
-import { HYDRO_DEFAULTS, cleanHydro, catchmentArea, rationalFlows, sizePipes, hydraulicGrade } from './hydro.js';
+import { HYDRO_DEFAULTS, cleanHydro, catchmentArea, rationalFlows, sizePipes, hydraulicGrade, manningFull, nOf } from './hydro.js';
 import { DIA_UNIT } from './pipes.js';
 import { createRoute } from './storm-route-ui.js';   // 0.8 LC.16
 import { createRulesets } from './rulesets-ui.js';   // 0.11 SU.1937b
@@ -101,10 +101,7 @@ export function createDrainage(ctx) {
     return out;
   }
   const dia = (p) => (Number(p.dia) || 0) / DIA_UNIT[U() === 'm' ? 'm' : 'ft'].perUnit;
-  function capOf(p, f) {
-    const h = cleanHydro(N().hydro, U()), D = dia(p), A = (Math.PI * D * D) / 4;
-    return f.S > 0 ? ((U() === 'm' ? 1 : 1.486) / h.n) * A * Math.pow(D / 4, 2 / 3) * Math.sqrt(f.S) : 0;
-  }
+  const capOf = (p, f) => manningFull(dia(p), f.S, nOf(p, cleanHydro(N().hydro, U())), U()).Q;   // with the pipe's own material, as the sizing and the grade line
   function sizeAll() {
     const r = results();
     if (!r) return;

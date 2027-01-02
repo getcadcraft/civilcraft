@@ -25,13 +25,13 @@ The starting intensity curve, Manning n (0.013) and junction loss (0.5) are plac
 :::
 
 - **Shortest time of concentration**: no pipe is worked out at a shorter time (10 minutes to start).
-- **Manning n**: the roughness of the pipes.
+- **Manning n**: the roughness of the pipes. A pipe given a {{ui:Material}} from the rule set in force uses that material's n instead: in the table, the sizing, the grade lines and {{ui:Route the storm}}.
 - **Junction loss**: the head lost in each structure, as a share of the velocity head V²/2g of the pipe leaving it.
 - **Water level at the outlet**: the tailwater, where the last pipe empties. Leave it empty when the outlet runs free.
 
 ## How the flows add up
 
-Each pipe carries every catchment above it. Q = C × i × A, where C × A is summed down the network and i is the intensity at the longest time of concentration of the water arriving: a catchment's own time, or the time from an upstream catchment plus the travel time through the pipes (length ÷ the velocity flowing full). Q is in cubic feet per second (A in acres) or cubic meters per second (A in hectares).
+Each pipe carries every catchment above it. Q = C × i × A, where C × A is summed down the network and i is the intensity at the longest time of concentration of the water arriving: a catchment's own time, or the time from an upstream catchment plus the travel time through the pipes (length ÷ the velocity flowing full). A catchment with C = 0 and a pipe that carries no water do not count. Q is in cubic feet per second (A in acres) or cubic meters per second (A in hectares).
 
 ## Size the pipes
 

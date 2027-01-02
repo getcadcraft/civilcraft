@@ -11,6 +11,8 @@
  * normal depth gives back its own flow; flows summed down two pipes with the longest time of concentration; sizing picks
  * 15" for 5 cfs at 1 %; part-full pipes have their HGL at invert + normal depth; a tailwater above the outlet's crown
  * makes it flow full and the HGL rises by the friction slope; an HGL above a rim is flagged; metric Q = CiA/360.
+ * A grate on a grade (HEC-22): Rf = 1 − 0.09·(V − Vo) and Rs = 1 / (1 + 0.15·V^1.8 / (Sx·L^2.3)) in feet, 0.295 and 0.0828 in meters;
+ * one grate takes the same share in both units. An empty pipe and a catchment with C = 0 add nothing to the time of concentration.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,6 +37,8 @@ const I18N = await mod('i18n.js');
 I18N.init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
 const HY = await mod('hydro.js');
 const PJ = await mod('project.js');
+const IN = await mod('inlet.js');
+const DR = await mod('drainage-ui.js');
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
@@ -91,6 +95,50 @@ section('the rational method, summed downstream');
   const loop = { ...N, pipes: [...N.pipes, { id: 'p3', name: 'P3', from: 's3', to: 's1', dia: 12, invUp: 100, invDn: 99 }] };
   ok(HY.rationalFlows(loop, 'ft').problems.some((q) => /loop/.test(q.msg)), 'a loop: said');
   ok(HY.rationalFlows({ ...N, catchments: [{ ...N.catchments[0], to: 'nope' }] }, 'ft').problems.some((q) => /drains to no structure/.test(q.msg)), 'a catchment with no outlet: said');
+}
+
+section('what carries no water adds no time');
+{
+  const N = net(), plain = HY.rationalFlows(N, 'ft'), i = (tc) => 60 / Math.pow(tc + 10, 0.75);
+  // a 600 ft stub with no catchment above it, flat (3 ft/s assumed: 3.33 min): with it S1 counted 13.33 min instead of 10
+  const stub = { structures: [...N.structures, { id: 's9', name: 'S9', x: 0, y: 600 }], pipes: [...N.pipes, { id: 'p9', name: 'P9', from: 's9', to: 's1', dia: 12, invUp: 105, invDn: 105 }] };
+  const s = HY.rationalFlows({ ...N, ...stub }, 'ft');
+  near(s.pipes.get('p1').tc, 10, 1e-12, 'an empty stub into S1: still 10 min'); near(s.pipes.get('p1').Q, 0.5 * i(10), 1e-9, 'and the flow stays 3.172 cfs');
+  near(s.pipes.get('p2').Q, plain.pipes.get('p2').Q, 1e-12, 'nor does it change the pipe below'); ok(s.pipes.get('p9').Q === 0, 'the stub carries nothing');
+  // a catchment with C = 0 sheds nothing, however long its own time; alone at the head of a pipe it leaves that pipe empty
+  const park = (to) => ({ ...N, ...stub, catchments: [...N.catchments, { id: 'k9', name: 'Park', pts: sq(0, 700, 400), C: 0, tc: 60, to }] });
+  for (const to of ['s1', 's9']) near(HY.rationalFlows(park(to), 'ft').pipes.get('p1').Q, 0.5 * i(10), 1e-9, 'a catchment with C 0 and tc 60 min at ' + to + ' changes nothing');
+  // the same stub with a little water in it does count: 0.01 ac at C 1 and tc 10 arrives after 13.33 min
+  const wet = HY.rationalFlows({ ...N, ...stub, catchments: [...N.catchments, { id: 'k9', name: 'Roof', pts: sq(0, 700, Math.sqrt(435.6)), C: 1, tc: 10, to: 's9' }] }, 'ft');
+  near(wet.pipes.get('p1').tc, 10 + 600 / 3 / 60, 1e-9, 'a stub with water in it: 10 min + 600 ft at 3 ft/s = 13.33 min');
+  // a pipe that carries only what an inlet passed on has no C·A of its own, and its water does take the time
+  const g = { Sx: 0.02, SL: 0.02, n: 0.016, W: 0, a: 0 }, inlet = { kind: 'grate', location: 'grade', L: 3, W: 2, Vo: 2.5, clog: 0, gutter: g };
+  const by = { ...N, ...stub }; by.structures = by.structures.map((x) => (x.id === 's2' ? { ...x, inlet: { ...inlet, to: 's9' } } : x.id === 's9' ? { ...x, inlet: { ...inlet, to: null } } : x));
+  const b = HY.rationalFlows(by, 'ft'), p9 = b.pipes.get('p9');
+  ok(p9.CA === 0 && p9.Q > 0, 'the stub carries only the bypass of S2: ' + p9.Q.toFixed(2) + ' cfs'); near(b.pipes.get('p1').tc, 10 + 600 / 3 / 60, 1e-9, 'so its travel time counts');
+}
+
+section('a grate on a grade, in feet and in meters');
+{
+  // Q 3 cfs, grate 2 × 2 ft, splash-over 2.5 ft/s, Sx 0.02, SL 0.04, n 0.016
+  const L = 0.3048, g = { Sx: 0.02, SL: 0.04, n: 0.016, W: 0, a: 0 }, Q = 3, gt = IN.gutter(Q, 0.02, 0.04, 0.016, {}, 'ft');
+  const ft = IN.inletOnGrade('grate', { L: 2, W: 2, Vo: 2.5 }, g, Q, { units: 'ft' }), m = IN.inletOnGrade('grate', { L: 2 * L, W: 2 * L, Vo: 2.5 * L }, g, Q * L ** 3, { units: 'm' });
+  const Eo = 1 - Math.pow(1 - 2 / gt.T, 8 / 3), Rf = 1 - 0.09 * (gt.V - 2.5), Rs = 1 / (1 + (0.15 * Math.pow(gt.V, 1.8)) / (0.02 * Math.pow(2, 2.3)));
+  near(ft.Rf, Rf, 1e-9, 'feet: Rf = 1 − 0.09·(V − Vo)'); near(ft.Rs, Rs, 1e-9, 'feet: Rs with 0.15'); near(ft.captured, Q * (Rf * Eo + Rs * (1 - Eo)), 1e-6, 'feet: captured ' + ft.captured.toFixed(2) + ' cfs'); near(ft.captured, 1.37, 0.005, 'that is 1.37 of 3 cfs');
+  near(m.Rf, 1 - 0.295 * (m.V - 2.5 * L), 1e-9, 'meters: Rf = 1 − 0.295·(V − Vo)'); near(m.Rs, 1 / (1 + (0.0828 * Math.pow(m.V, 1.8)) / (0.02 * Math.pow(2 * L, 2.3))), 1e-9, 'meters: Rs with 0.0828');
+  near(m.E, ft.E, 0.002, 'the same grate takes the same share in both units');
+}
+
+section('a pipe of its own material');
+{
+  const src = { entered: true }, rs = { name: 'R', rainfall: [], materials: [{ key: 'cmp', name: 'Corrugated metal', n: 0.024, ...src }] };
+  const N = net(18, 18); N.pipes = N.pipes.map((p) => ({ ...p, mat: 'cmp', invDn: p.invUp - 1 })); N.hydro = { ...HY.cleanHydro(null, 'ft'), rs, ret: 10 };   // 0.5 %
+  const cap = (1.486 / 0.024) * (Math.PI * 1.5 ** 2 / 4) * Math.pow(1.5 / 4, 2 / 3) * Math.sqrt(0.005);
+  near(cap, 4.02, 0.005, '18" at 0.5 %, n 0.024: 4.02 cfs full');
+  const el = (tag, props, ...kids) => ({ tag, props, kids }), row = (k, v) => [{ k, v }];
+  const dr = DR.createDrainage({ el, row, project: () => ({ state: { network: N }, version: 1, pipeSurface: () => null }), units: () => 'ft', say() {}, select() {}, refresh() {}, tool() {}, numInput: () => ({}) });
+  const rows = dr.pipeRows(N.pipes[0]).flatMap((x) => x.kids || []), full = rows.find((x) => x.k === I18N.t('dr.p.cap'));
+  ok(full?.v === '4.023 cfs', 'Properties of the pipe: flowing full it carries 4.023 cfs, with its own n (' + full?.v + ')');
 }
 
 section('sizing and the grade lines');

@@ -55,7 +55,8 @@ section('grate on grade');
 {
   const gu = { Sx: 0.02, SL: 0.02, n: 0.016, W: 0, a: 0 }, Q = 2, gt = IN.gutter(Q, 0.02, 0.02, 0.016, {}, 'ft');
   const r = IN.inletOnGrade('grate', { L: 3, W: 2, Vo: 2.5 }, gu, Q, { units: 'ft' });
-  const Eo = 1 - Math.pow(1 - 2 / gt.T, 2.67), Rf = 1 - 0.295 * (gt.V - 2.5), Rs = 1 / (1 + (0.0828 * Math.pow(gt.V, 1.8)) / (0.02 * Math.pow(3, 2.3))), E = Rf * Eo + Rs * (1 - Eo);
+  const Eo = 1 - Math.pow(1 - 2 / gt.T, 2.67), Rf = 1 - 0.09 * (gt.V - 2.5), Rs = 1 / (1 + (0.15 * Math.pow(gt.V, 1.8)) / (0.02 * Math.pow(3, 2.3))), E = Rf * Eo + Rs * (1 - Eo);
+  near(r.Rf, Rf, 1e-9, 'frontal flow taken'); near(r.Rs, Rs, 1e-9, 'side flow taken');   // each by itself: at this flow two wrong constants once gave nearly the same efficiency
   near(r.Eo, Eo, 0.002, 'frontal flow ratio'); near(r.E, E, 0.002, `efficiency ${E.toFixed(4)}`); near(r.captured + r.bypass, Q, 1e-12, 'captured + bypass = arriving');
   const slow = IN.inletOnGrade('grate', { L: 3, W: 2, Vo: 50 }, gu, Q, { units: 'ft' }); near(slow.Rf, 1, 1e-12, 'below the splash-over velocity: Rf = 1');
   const cl = IN.inletOnGrade('grate', { L: 3, W: 2, Vo: 2.5, clog: 0.5 }, gu, Q, { units: 'ft' }); near(cl.captured, r.captured * 0.5, 1e-9, 'clogging 50 % halves the capture');

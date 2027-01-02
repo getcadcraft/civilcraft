@@ -94,8 +94,9 @@ export function inletOnGrade(kind, sizes, g, Q, { units = 'ft' } = {}) {
   const grate = (q, gtq) => {
     // frontal flow ratio over the grate width, side flow ratio by velocity and length
     const Eo = Math.min(1, frontalFlow(s.W, gtq.T, g.Sx, g.SL, g.n, gg, u) / q);
-    const Rf = gtq.V > s.Vo ? Math.max(0, 1 - (u === 'm' ? 0.09 : 0.295) * (gtq.V - s.Vo)) : 1;
-    const Rs = 1 / (1 + ((u === 'm' ? 0.15 : 0.0828) * Math.pow(gtq.V, 1.8)) / (g.Sx * Math.pow(s.L, 2.3)));
+    // HEC-22's constants carry units: 0.295 per m/s is 0.09 per ft/s, and 0.0828 in meters is 0.15 in feet (0.0828 · 3.2808^(2.3 − 1.8))
+    const Rf = gtq.V > s.Vo ? Math.max(0, 1 - (u === 'm' ? 0.295 : 0.09) * (gtq.V - s.Vo)) : 1;
+    const Rs = 1 / (1 + ((u === 'm' ? 0.0828 : 0.15) * Math.pow(gtq.V, 1.8)) / (g.Sx * Math.pow(s.L, 2.3)));
     const E = Rf * Eo + Rs * (1 - Eo);
     return { E, Eo, Rf, Rs, captured: q * E };
   };
