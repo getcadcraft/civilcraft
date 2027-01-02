@@ -106,6 +106,8 @@ Its heading says what it shows.
 - **Structure** or **Pipe**: sizes, rims, inverts, slope, cover and any problems.
 - **Point** and its number: the point's coordinates, elevation, description and group (read only).
 
+Below its first fields the panel is in parts, each under its own heading. Click a heading to open or close its part. {{ui:Delete}} stands above the headings, so a closed part never hides it.
+
 Fields take effect when you press {{key:Enter}} or leave the field. A value that is not accepted is marked as invalid and nothing changes.
 
 ## Status bar

@@ -100,7 +100,7 @@ On the plan, in DXF and in PDF: the centerline (tangents as lines, curves as tru
 
 ## Delete an alignment
 
-Select it and press {{key:Delete}}, or click {{ui:Delete}} in the toolbar or at the bottom of the right panel. Its profile and corridor go with it. {{key:Mod+Z}} brings it back.
+Select it and press {{key:Delete}}, or click {{ui:Delete}} in the toolbar or in the right panel, above the headings. Its profile and corridor go with it. {{key:Mod+Z}} brings it back.
 
 :::mac
 On a Mac keyboard, the key labeled **delete** is {{key:Backspace}} to the browser and does not delete a selection. Press {{key:Delete}} (Fn and delete), or use the {{ui:Delete}} button.
